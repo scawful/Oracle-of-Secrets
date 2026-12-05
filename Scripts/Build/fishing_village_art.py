@@ -11,6 +11,9 @@ def _colors(pattern, palette):
     return tuple(pixels)
 
 def load_fish_house(root, source, page_definitions):
+    # The accepted R7 houses use page-local $089; the old one-house variant uses $EB1.
+    if root is not None and tuple(page_definitions.get((0xA0, 0x89), ())) == (10484,) * 4:
+        return _load_art(root / 'Data/graphics/sea_zora_domain/buildings/region-a0.json')
     # Screen, tile coordinate and entrance ID of expanded row $86.
     if (root is None or source[0x2F000A:0x2F000C] != b'\xa0\x00'
             or source[0x2F010A:0x2F010C] != b'\x96\x05' or source[0x2F0205] != 0x47):
@@ -18,6 +21,16 @@ def load_fish_house(root, source, page_definitions):
     if tuple(page_definitions.get((0xa0, 0xeb1), ())) != (10484, 10484, 10484, 10484):
         return {}
     path = root / 'Data/graphics/sea_zora_domain/buildings/fishing-village.json'
+    return _load_art(path)
+
+def load_silver_arch(root, page_definitions):
+    """Recover the accepted R7 arch pixels on their saved semantic page rows."""
+    if root is None or any(tuple(page_definitions.get((0x98, tile), ())) != (7604,) * 4
+                           for tile in (0x80, 0xA1)):
+        return {}
+    return _load_art(root / 'Data/graphics/sea_zora_domain/buildings/region-90.json')
+
+def _load_art(path):
     data = json.loads(path.read_text())
     raw = path.with_suffix('.4bpp').read_bytes()
     static = dict(zip(data['characters'], (raw[i:i+32] for i in range(0, len(raw), 32)), strict=True))

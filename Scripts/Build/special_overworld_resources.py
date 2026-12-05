@@ -13,7 +13,7 @@ import re
 import struct
 import sys
 
-from area_graphics_transfers import resident_characters
+from area_graphics_transfers import resident_characters, resident_metadata
 import lyra_native_loaders as native
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Generate'))
@@ -304,9 +304,13 @@ def _source_sheets(source, authenticated=None):
 
 def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
                page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None,
-               region_chars=None):
+               region_chars=None, region_metadata=None):
     demands, references, claims = {}, [], {}
+    overrides = (region_metadata or {}).get('palette_overrides', {})
+    display_words = (region_metadata or {}).get('display_words', {})
     base_palette = assets[area['parent_map_id'], 0]['palette']['words'][:128]
+    for index, value in overrides.items():
+        base_palette[index] = value
     own_palette = (tuple(area['maps']) == RED_ROCK_SUMMIT_HOSTS
                    and all(RED_ROCK_SKY in (overlay_tiles or {}).get(m, {}) for m in area['maps']))
     for map_id in area['maps']:
@@ -317,7 +321,9 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
         for overlay, context_tiles in contexts:
             source_page = (overlay_asset_contexts or {}).get((map_id, overlay), map_id)
             data = assets[source_page, 0]
-            palette = data['palette']['words']
+            palette = list(data['palette']['words'])
+            for index, value in overrides.items():
+                palette[index] = value
             if own_palette:
                 _require(palette[:128] == base_palette, 'RED_ROCK_RESIDENT_PALETTE_MISMATCH')
             definition_page = map_id if overlay is None else overlay
@@ -336,11 +342,21 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                         demands[key] = dict(animated=len(frames) > 1, colors=frames,
                             color_set=frozenset(c for frame in frames for c in frame if c is not None))
                     else:
-                        display_word = word
+                        display_word = display_words.get(tile, words)[quadrant] if overlay is None else word
+                        key += (display_word,)
                     references.append((map_id, overlay, tile, quadrant, word, display_word, key))
                     if key in demands:
                         continue
-                    char, bank = word & 1023, (word >> 10) & 7
+                    char, bank = display_word & 1023, (display_word >> 10) & 7
+                    if region_chars and (overlay is None or overlay == RED_ROCK_SKY) and char in region_chars:
+                        indices = (region_chars[char],)
+                        colors = tuple(tuple(None if value == 0 else palette[bank * 16 + value]
+                                             for value in frame) for frame in indices)
+                        demands[key] = dict(animated=False, colors=colors,
+                            indices=indices if own_palette else None,
+                            color_set=frozenset(value for frame in colors for value in frame if value is not None))
+                        continue
+                    char, bank = display_word & 1023, (display_word >> 10) & 7
                     slot, index = divmod(char, 64)
                     _require(slot < 8, 'TERRAIN_OBJ_REFERENCE_UNSUPPORTED')
                     animated = 448 <= char < 480
@@ -768,6 +784,52 @@ def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
     return beach_art
 
 
+def _compact_invariant_animation(area):
+    """Keep identical animation frames once in the existing static namespace."""
+    if not area.get('terrain_plan_ready'):
+        return
+    static_raw = bytes.fromhex(area['static_chr']['payload_hex'])
+    static = [static_raw[i:i + 32] for i in range(0, len(static_raw), 32)]
+    frames = [bytes.fromhex(frame['payload_hex']) for frame in area['animation']['frame_payloads']]
+    patterns = [tuple(frame[i:i + 32] for frame in frames)
+                for i in range(0, len(frames[0]), 32)]
+    additions = list(dict.fromkeys(pattern[0] for pattern in patterns
+                     if len(set(pattern)) == 1 and pattern[0] not in static))
+    if not any(len(set(pattern)) == 1 for pattern in patterns) or len(static) + len(additions) > len(STATIC_SLOTS):
+        return
+    original = {slot: (pattern,) * 3 for slot, pattern in zip(area['static_slots'], static)}
+    original.update(zip(area['animation']['slots'], patterns))
+    static.extend(additions)
+    static_slots = list(STATIC_SLOTS[:len(static)])
+    lookup = dict(zip(static, static_slots))
+    changing, remap = [], {}
+    for slot, pattern in zip(area['animation']['slots'], patterns):
+        if len(set(pattern)) == 1:
+            remap[slot] = lookup[pattern[0]]
+        else:
+            remap[slot] = ANIMATED_SLOTS[len(changing)]
+            changing.append(pattern)
+    reconstructed = {slot: (pattern,) * 3 for slot, pattern in zip(static_slots, static)}
+    reconstructed.update(zip(ANIMATED_SLOTS, changing))
+    comparisons = 0
+    for row in area['remaps'] + area.get('overlay_remaps', []):
+        before = row['target_word']
+        char = before & 1023
+        after = (before & ~1023) | remap.get(char, char)
+        _require(original[char] == reconstructed[after & 1023], 'INVARIANT_ANIMATION_RECONSTRUCTION_FAILED')
+        row['target_word'] = after
+        comparisons += 3
+    area.update(static_slots=static_slots, static_pattern_count=len(static),
+                static_chr=_payload(b''.join(static), tile_count=len(static), format='snes4bpp'),
+                animated_pattern_count=len(changing),
+                animation=dict(slots=list(ANIMATED_SLOTS[:len(changing)]), frame_count=3,
+                    frame_payloads=[_payload(b''.join(pattern[frame] for pattern in changing),
+                        tile_count=len(changing), format='snes4bpp') for frame in range(3)]),
+                invariant_animation_compaction=dict(moved_patterns=len(patterns)-len(changing),
+                    saved_bytes=(len(patterns)-len(changing))*96-len(additions)*32,
+                    reconstructed_quadrant_frames=comparisons))
+
+
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                               experimental_page_tile16=False, overlay_asset_contexts=None):
     """Reuse the retained packer with saved-ROM pages, never a terrain sidecar.
@@ -878,16 +940,23 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     _require(all(0 <= tile < len(definitions) // 8
                  for values in conditional_tiles.values() for tile in values),
              'SKY_OVERLAY_TILE_INVALID')
-    from fishing_village_art import load_fish_house
+    from fishing_village_art import load_fish_house, load_silver_arch
     fish_house = load_fish_house(graphics_root, source, page_definitions) if experimental_page_tile16 else {}
+    silver_arch = load_silver_arch(graphics_root, page_definitions) if experimental_page_tile16 else {}
     transfers = resident_characters(graphics_root)
+    metadata = resident_metadata(graphics_root)
     planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
-                          display_tiles=fish_house if area['parent_map_id'] == 0xA0 else None,
-                          region_chars=transfers.get(area['parent_map_id']))
+                          display_tiles=(fish_house if area['parent_map_id'] == 0xA0 else
+                                         silver_arch if area['parent_map_id'] == 0x90 else None),
+                          region_chars=transfers.get(area['parent_map_id']),
+                          region_metadata=metadata.get(area['parent_map_id']))
                for area in areas if area['resident_required']]
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
+    if experimental_page_tile16:
+        for area in planned:
+            _compact_invariant_animation(area)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],

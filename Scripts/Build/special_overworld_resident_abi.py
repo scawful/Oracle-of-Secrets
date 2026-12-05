@@ -447,6 +447,73 @@ def validate_native_resident_abi(native_plan, *, experimental_page_tile16=False)
     return by_label
 
 
+def _share_static_resources(native_plan, by_label):
+    """Share exact contiguous characters through existing native transfer records."""
+    chunks, index, segments = [], {}, {}
+    static_blobs = [b for b in native_plan['blobs'] if b['role'] == 'static_chr']
+    for blob in sorted(static_blobs, key=lambda b: (-b['byte_count'], b['label'])):
+        raw = by_label[blob['label']]
+        spans, pending, cursor, start = [], bytearray(), 0, 0
+        def flush():
+            if not pending:
+                return
+            payload = bytes(pending)
+            label = (blob['label'] if start == 0 and len(payload) == len(raw)
+                     else blob['label'] + f'_Part{len(spans)}')
+            chunks.append(_native_blob(payload, label, 'static_chr'))
+            for offset in range(0, len(payload), 32):
+                index.setdefault(payload[offset:offset + 32], []).append((len(chunks)-1, offset))
+            spans.append((start, len(payload), label, 0))
+            pending.clear()
+        while cursor < len(raw):
+            best = (0, None, None)
+            for chunk, offset in index.get(raw[cursor:cursor + 32], []):
+                previous = bytes.fromhex(chunks[chunk]['payload_hex'])
+                size = 32
+                while (cursor + size < len(raw) and offset + size < len(previous)
+                       and raw[cursor + size:cursor + size + 32] == previous[offset + size:offset + size + 32]):
+                    size += 32
+                if size > best[0]:
+                    best = (size, chunks[chunk]['label'], offset)
+            if best[0] >= 64:
+                flush()
+                size, label, offset = best
+                spans.append((cursor, size, label, offset))
+                cursor += size
+            else:
+                if not pending:
+                    start = cursor
+                pending.extend(raw[cursor:cursor + 32])
+                cursor += 32
+        flush()
+        segments[blob['label']] = spans
+    payloads = {b['label']: bytes.fromhex(b['payload_hex']) for b in chunks}
+    areas = []
+    for area in native_plan['areas']:
+        runs = []
+        for run in area['static_runs']:
+            lo, hi = run['source_offset'], run['source_offset'] + run['byte_count']
+            restored = bytearray()
+            for start, size, label, offset in segments[area['static_label']]:
+                first, end = max(start, lo), min(start + size, hi)
+                if first >= end:
+                    continue
+                source_offset = offset + first - start
+                restored.extend(payloads[label][source_offset:source_offset + end - first])
+                runs.append(dict(run, resource_id=label, source_offset=source_offset,
+                    byte_count=end-first, vram_word_address=run['vram_word_address']+(first-lo)//2,
+                    wram_address=run['wram_address']+first-lo))
+            _require(bytes(restored) == by_label[area['static_label']][lo:hi],
+                     'SHARED_STATIC_RECONSTRUCTION_FAILED')
+        areas.append(dict(area, static_runs=runs))
+    saved = sum(b['byte_count'] for b in static_blobs) - sum(b['byte_count'] for b in chunks)
+    added_runs = sum(len(a['static_runs']) for a in areas) - sum(len(a['static_runs']) for a in native_plan['areas'])
+    if saved <= added_runs * 15:
+        return native_plan, by_label
+    blobs = [b for b in native_plan['blobs'] if b['role'] != 'static_chr'] + chunks
+    return dict(native_plan, blobs=blobs, areas=areas), dict(by_label, **payloads)
+
+
 def _transfer_tables(native_plan, addresses, origin):
     """Retained SharedGraphics22B ABI, with same-bank absolute word pointers.
 
@@ -468,7 +535,7 @@ def _transfer_tables(native_plan, addresses, origin):
         address = origin + start
         profiles[area['parent_map_id']] = address
         by_area[area['area_index']] = address
-        mask = sum(1 << run['native_sheet'] for run in runs)
+        mask = sum(1 << slot for slot in {run['native_sheet'] for run in runs})
         header = bytearray(22)
         struct.pack_into('<HHBB', header, 0, len(runs),
             (origin + normal) & 0xFFFF if runs else 0, mask, 3)
@@ -477,7 +544,7 @@ def _transfer_tables(native_plan, addresses, origin):
         raw.extend(header)
         sources = []
         for run in runs:
-            source = addresses[area['static_label']] + run['source_offset']
+            source = addresses[run.get('resource_id', area['static_label'])] + run['source_offset']
             _require((source & 0xFFFF) + run['byte_count'] <= 0x10000,
                      'TRANSFER_RESOURCE_BANK_CROSSING')
             sources.append(source)
@@ -504,6 +571,8 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
     """
     by_label = validate_native_resident_abi(
         native_plan, experimental_page_tile16=experimental_page_tile16)
+    if experimental_page_tile16:
+        native_plan, by_label = _share_static_resources(native_plan, by_label)
     end = native_plan['end_map']
     page_count = end - FIRST
     _require(type(data_pc) is int and type(capacity) is int
@@ -558,10 +627,9 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
         bytes(page_count * NATIVE_ANIMATION_DIRECTORY_STRIDE), 'animation_directory')
     overlay_directory = (place('LyraResidentOverlayDirectory', bytes(page_count * 16),
                                'overlay_directory') if native_plan.get('overlay_pages') else None)
-    # The Shrine uses the full 1 KiB animation window. Its complete art pack
-    # needs bank-aware ordering to fit around the existing reserved ranges.
-    if any(area['parent_map_id'] == 0x91 and area['animation_byte_count'] == 0x400
-           for area in native_plan['areas']):
+    # Shrine art needs bank-aware ordering even when invariant animation frames
+    # have been compacted into static characters within the same reservation.
+    if any(area['parent_map_id'] == 0x91 for area in native_plan['areas']):
         pending = sorted(native_plan['blobs'], key=lambda item: -item['byte_count'])
         # Keep every resource inside its existing reserved bank. Fill the current
         # interval with the largest remaining complete resource that fits.
@@ -668,7 +736,10 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
         bank_padding_bytes=cursor-data_pc-len(binary)-excluded_bytes,
         excluded_extent_bytes=excluded_bytes,
         binary_path=binary_path, payload_hex=bytes(binary).hex(), payload_sha256=_sha(binary),
-        placements=placements, animation_directory_byte_count=len(animation_raw),
+        placements=placements,
+        **(dict(static_transfer_runs={str(a['parent_map_id']): a['static_runs'] for a in native_plan['areas']})
+           if experimental_page_tile16 else {}),
+        animation_directory_byte_count=len(animation_raw),
         palette_directory_snes=palette_directory['snes'],
         palette_directory_byte_count=len(palette_raw),
         palette_directory_stride=NATIVE_PALETTE_DIRECTORY_STRIDE,
@@ -714,18 +785,18 @@ def resident_runtime_inputs(native_plan, emission, *, preimage,
     resources, profiles, parents = {}, {}, {}
     for area in native_plan['areas']:
         profile_id = f"resident_{area['parent_map_id']:02X}"
-        resource_id = area['static_label']
-        if resource_id is not None:
+        runs = expected.get('static_transfer_runs', {}).get(str(area['parent_map_id']), area['static_runs'])
+        normal, staging = [], []
+        for run in runs:
+            resource_id = run.get('resource_id', area['static_label'])
             row = placements[resource_id]
             resources[resource_id] = {key: row[key] for key in (
                 'label', 'snes', 'byte_count', 'sha256')}
-        normal, staging = [], []
-        for run in area['static_runs']:
             transfer = dict(resource_id=resource_id, **{key: run[key] for key in (
                 'source_offset', 'vram_word_address', 'byte_count')})
             normal.append(transfer)
             staging.append(dict(transfer, wram_address=run['wram_address']))
-        slots = [run['native_sheet'] for run in area['static_runs']]
+        slots = sorted({run['native_sheet'] for run in runs})
         profiles[profile_id] = dict(runtime_enabled=True, normal=normal, staging=staging,
             transition=dict(mode='native_staging', source_bank=0x7F),
             cache_slots=slots, cache_slot_mask=sum(1 << slot for slot in slots), late=None)
