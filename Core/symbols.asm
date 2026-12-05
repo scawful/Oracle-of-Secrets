@@ -1739,8 +1739,9 @@ Slingshot_VramTier       = $7F5F2A ; $00=dirty/uninit, $01=Slingshot VRAM+$7E980
 Slingshot_PrevBowTmp     = $7F5F2B ; Pre-receipt $7EF340 scratch across AncillaAdd_ItemReceipt
 Slingshot_PebbleTimers   = $7F5F2C ; 10B ($7F5F2C..$7F5F35): per-ancilla pebble range countdown
 !SKYD8_LYRA_DROP_DEFINED = 1
-SkyD8_LyraDropPending    = $7F5F36 ; $00=idle, $A4=land mounted on KORL in Lyra Sea OW $A4
-MidframeGuards_WramEnd   = $7F5F37
+SkyD8_LyraDropPending    = $7F5F36 ; $00=idle, $A4=D8 drop into OW $A4, $B7=D7 Kydrog escape to the OW $B7 cove
+SkyD8_ArriveArea         = $7F5F37 ; OW area ($A4 or $B7) whose arrival choreography KORL_FrameTick drives
+MidframeGuards_WramEnd   = $7F5F38
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
 
 ; Twin Cloud Mantas ($C3, Room $0096) runtime state ($7ED400..$7ED477), strictly

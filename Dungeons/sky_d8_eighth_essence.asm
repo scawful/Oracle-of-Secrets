@@ -42,7 +42,20 @@ SkyD8_Bank00RTL      = $00E33A
 if not(defined("SKYD8_LYRA_DROP_DEFINED"))
   !SKYD8_LYRA_DROP_DEFINED = 1
   SkyD8_LyraDropPending = $7F5F36
+  SkyD8_ArriveArea      = $7F5F37
 endif
+
+; D7 Kydrog escape (scawful 2026-12-05, option 1 + cove A, then the Lyra
+; Ship): after Farore's crystal scene in room $00A4, Link lands in the $B7
+; Cresc Sand horseshoe bay, tile (20,15), with Farore beside him; she rises
+; and goes ahead to the Lyra Ship, where she calls the King of Red Lions
+; (Dungeons/d7_cove_ship.asm). No text until scawful OKs the draft lines.
+!D7Cove_Area       = $B7
+!D7Cove_HoldFrames = 40   ; beat on the sand before Farore rises
+; D7Cove_Flags ($7EF4E1, Core/sram.asm): bit 0 met the King of Red Lions at
+; the ship (its own bit: Flippers already set KORL_Unlocked), bit 1 Farore
+; waits at the Lyra Ship.
+!D7Cove_MetKoRL    = $01
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"
 assert read1($00E772) == $B9 || read1($00E772) == $5C || read1($00E772) == $22, "SkyD8 Decompress_sprite_arbitrary moved"
@@ -876,6 +889,8 @@ SkyD8_LyraSeaDropExit:
   .copy_cache
     LDA.l SkyD8_LyraDrop_Cache, X : STA.l $7EC140, X
     DEX #2 : BPL .copy_cache
+  ; D7_LyraCoveExit joins here (M=16 X=16, PHP/PHB pushed, DBR=$00).
+  .tail
   LDA.w #$0000
   STA.w $0696
   STA.w $0698
@@ -920,6 +935,44 @@ SkyD8_LyraDrop_Cache:
   dw $0000                      ; Unused cache word
   dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
 assert pc()-SkyD8_LyraDrop_Cache == $32
+
+; Entry from SkyD8_BossExit ($00F959) for D7 room $00A4 (M=8, X=8), after
+; Farore's crystal scene (stage 8, CrystalMaiden_KickOutOfDungeon). Seeds the
+; exit cache for the OW $B7 cove, arms SkyD8_LyraDropPending = $B7 (picked up
+; by SkyD8_Module10OpenGate) and joins the D8 exit tail: refill, maiden IRQ
+; teardown, music fade, Module $16 sub $04 -> Module $08.
+D7_LyraCoveExit:
+{
+  PHP : PHB
+  SEP #$30
+  PEA $0000 : PLB : PLB
+  LDA.b #!D7Cove_Area : STA.l SkyD8_LyraDropPending
+  REP #$30
+  LDX.w #$0030
+  .copy_cache
+    LDA.l D7Cove_Cache, X : STA.l $7EC140, X
+    DEX #2 : BPL .copy_cache
+  JMP SkyD8_LyraSeaDropExit_tail
+}
+
+; $32-byte exit cache for Lyra Sea OW $B7 (Small 32x32, origin X $0E00 Y $0C00),
+; tile (20,15) -> Link ($0F40,$0CF0) on the inner shore of the horseshoe bay.
+; The tail sets $A0/$A1 = $017F (>= $0124), so LoadCachedEntranceProperties
+; does not lift Link by $10. Scroll = Link - $78; triggers = Link +$1F/+7;
+; $84 = (scrollY & $1F0) << 3 | (scrollX & $1F0) >> 3 (same rule as the Goron
+; checkpoint and bar caches). Bounds are recomputed from the Pool tables.
+D7Cove_Cache:
+  dw $00B7, $0016               ; Area $B7, main/subscreen
+  dw $0C78, $0EC8               ; Scroll Y, Scroll X
+  dw $0CF0, $0F40               ; Link Y, Link X
+  dw $00B7, $0398               ; Area $B7, tilemap origin
+  dw $0D0F, $0F47               ; Camera triggers Y/X
+  dw $0C00, $0D1E, $0E00, $0F00 ; Small 32x32 camera bounds $0600-$0606
+  dw $0B20, $0E00, $0D00, $1000 ; Transition bounds $0610-$0616
+  dw $2000, $0000               ; Graphics bytes $0AA0-$0AA3 (reloaded by Pool)
+  dw $0000                      ; Unused cache word
+  dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
+assert pc()-D7Cove_Cache == $32
 
 ; Minish-Cap 64x48 Sanctuary Cloud ($C0/$C2 top, $CA/$CC mid, $C4/$C6 bottom — synced
 ; with Sprites/Bosses/d8_gyorg_obj.4bpp for zero boss->ceremony pop) + full 16x16
@@ -1017,11 +1070,15 @@ SkyD8_LyraArriveStart:
 ; When intercepted: skips 36f iris + 16f walk-on-water, starts Lyra Sea ambiance & music,
 ; clears hostile OW $A4 sprites, enters Module $09 sub $00 ($11=$FF -> INC $11 = $00),
 ; and starts Stage 1 of the OW $A4 arrival choreography at brightness 0.
+; Pending $B7 (D7 Kydrog escape, D7_LyraCoveExit) is intercepted the same way
+; on OW $B7; only Link's pose and the choreography init differ (D7Cove_ArriveInit).
 SkyD8_Module10OpenGate:
 {
-  LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .vanilla
+  LDA.l SkyD8_LyraDropPending : BEQ .vanilla
+  CMP.b $8A : BNE .vanilla              ; pending names the arrival area
   LDA.b $1B : BNE .vanilla
   LDA.b $8A : CMP.b #$A4 : BEQ .intercept
+  CMP.b #!D7Cove_Area : BEQ .intercept
 .vanilla
   JML $00F295
 
@@ -1029,6 +1086,7 @@ SkyD8_Module10OpenGate:
   PHB : PHX : PHY
   PEA $0000 : PLB : PLB
   LDA.b #$00 : STA.l SkyD8_LyraDropPending
+  LDA.b $8A : STA.l SkyD8_ArriveArea
   ; Neutral COLDATA & clear iris HDMA/windows (preserve $99/$9A Lyra Sea water color math).
   LDA.b #$20 : STA.b $9C
   LDA.b #$40 : STA.b $9D
@@ -1057,16 +1115,21 @@ SkyD8_Module10OpenGate:
 .clr_spr
     STZ.w $0DD0, X
     DEX : BPL .clr_spr
-  ; Hide Link above top of screen in full-body pose ($5D=0, $24=116) ready to plunge.
   STZ.b $13                             ; dark frame 0 -> Stage 1 fades in cleanly 0..15
+  LDA.b #$01 : STA.w $02E4 : STA.l InCutScene
+  LDA.b $8A : CMP.b #$A4 : BEQ .d8_pose
+    JSL D7Cove_ArriveInit               ; Link standing on the $B7 sand, Farore beside him
+    BRA .enter_module
+  .d8_pose
+  ; Hide Link above top of screen in full-body pose ($5D=0, $24=116) ready to plunge.
   LDA.b #$03 : STA.b $30
   LDA.b #$0C : STA.b $4B
   STZ.b $5D : STZ.w $0345
   LDA.b #$02 : STA.b $2F
   LDA.b #116 : STA.b $24
   STZ.b $25
-  LDA.b #$01 : STA.w $02E4 : STA.l InCutScene
   JSL SkyD8_LyraArriveInit
+  .enter_module
   ; Enter Module $09 sub $00 directly AFTER Sheet $55 decompress ($029AEA runs INC $11 -> $00).
   LDA.b #$09 : STA.b $10
   LDA.b #$FF : STA.b $11
@@ -1151,6 +1214,7 @@ SkyD8_LyraLoomiDropInit:
   PHB : PHX : PHY
   PEA $0000 : PLB : PLB
   JSR SkyD8_LoadFaroreSheet55
+  LDA.b #$A4 : STA.l SkyD8_ArriveArea
   LDA.b #$03 : STA.l SkyD8_ArriveStage
   LDA.b #$00 : STA.l SkyD8_ArriveTmr : STA.l SkyD8_LinkDropY : STA.l SkyD8_FaroreSway
   LDA.b #148 : STA.l SkyD8_FaroreOffY
@@ -1178,6 +1242,10 @@ SkyD8_LyraLoomiDropTick:
     PLX
   .no_vram
 
+  ; D7 escape scenes ($B7 cove, Lyra Ship) run in Bank $66.
+  LDA.l SkyD8_ArriveArea : CMP.b #$A4 : BEQ .d8_area
+    JML D7Cove_Tick
+  .d8_area
   LDA.l SkyD8_ArriveStage
   BEQ .idle_ret
   CMP.b #$01 : BEQ .stage1
@@ -1550,6 +1618,18 @@ SkyD8_DrawLyraLoomiDrop:
 
 SkyD8_SwaySin:
   db  0,  2,  4,  5,  6,  5,  4,  2,  0, -2, -4, -5, -6, -5, -4, -2
+
+; D7 Kydrog escape: the cove init/tick and Farore's own draw driver live in
+; Bank $66 (Dungeons/d7_cove_ship.asm). Long entry to the Farore sheet loader
+; for them. Entry/Exit: M=8, X=8; sets DBR=$00 around the call.
+SkyD8_LoadFaroreSheet55_Long:
+{
+  PHB
+  PEA $0000 : PLB : PLB
+  JSR SkyD8_LoadFaroreSheet55
+  PLB
+  RTL
+}
 
 SkyD8_LyraArriveEnd:
 print "Bank6A SkyD8 Lyra Arrive End:    ", pc, " (used ", dec(SkyD8_LyraArriveEnd-SkyD8_LyraArriveStart), " B / 2048 B)"

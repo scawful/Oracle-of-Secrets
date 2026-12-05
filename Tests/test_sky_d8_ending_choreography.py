@@ -176,6 +176,7 @@ org $2C8000
 incsrc "Dungeons/sky_d8_award.asm"
 org $2CE000
 incsrc "Dungeons/sky_d8_eighth_essence.asm"
+incsrc "Dungeons/d7_cove_ship.asm"
 
 ; Real KORL Mount (Bank $60)
 org $608000

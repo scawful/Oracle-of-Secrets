@@ -445,6 +445,265 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
+    # ------------------------------------------------------------------
+    # D7 escape: room $00A4 -> Lyra Sea OW $B7 cove (scawful 2026-12-05,
+    # option 1 + cove A). Exit cache, Module10 gate and cove choreography.
+    # ------------------------------------------------------------------
+    LYRA_PENDING = 0x7F5F36
+    ARRIVE_AREA = 0x7F5F37
+    ARRIVE_STAGE = 0x7F5FBB
+    ARRIVE_TMR = 0x7F5FBC
+    COVE_PHASE = 0x7F5FBD  # D7Cove_Phase = SkyD8_LinkDropY
+    BOAT_OFFX = 0x7F5FBE
+    FARORE_OFFY = 0x7F5FC0
+    KORL_UNLOCKED = 0x7EF439
+    COVE_FLAGS = 0x7EF4E1
+    IN_CUTSCENE = 0x7EF303
+    EXIT_CACHE = 0x7EC140
+    COVE_CACHE = (
+        0x00B7, 0x0016, 0x0C78, 0x0EC8, 0x0CF0, 0x0F40, 0x00B7, 0x0398,
+        0x0D0F, 0x0F47, 0x0C00, 0x0D1E, 0x0E00, 0x0F00, 0x0B20, 0x0E00,
+        0x0D00, 0x1000, 0x2000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+        0x0000,
+    )
+
+    def _boss_exit(self, cpu, room: int) -> None:
+        cpu.put(0x00A0, room)
+        cpu.put(0x00A1, 0x00)
+        cpu.call(0x00F959)  # SkyD8_BossExit hook, JSL frame of PrepareDungeonExitFromBossFight
+
+    def test_d7_escape_code_lives_in_its_slices(self):
+        for name in ("D7_LyraCoveExit", "D7Cove_Cache"):
+            addr = self._sym(name)
+            self.assertTrue(0x6AE000 <= addr < 0x6AF000, f"{name} at ${addr:06X}")
+        addr = self._sym("SkyD8_LoadFaroreSheet55_Long")
+        self.assertTrue(0x6AF800 <= addr < 0x6B0000, f"sheet loader at ${addr:06X}")
+        # Bank $6A has no room: the cove/ship scene and Farore's driver live in $66CC00-$66CFFF.
+        for name in ("D7Cove_ArriveInit", "D7Cove_Tick", "D7Farore_FrameEnd", "D7CoveShip_End"):
+            addr = self._sym(name)
+            self.assertTrue(0x66CC00 <= addr <= 0x66D000, f"{name} at ${addr:06X}")
+        self.assertEqual(self._sym("D7Cove_Flags"), COVE_FLAGS_ADDR)
+
+    def test_d7_room_a4_exit_seeds_b7_cove_cache(self):
+        cpu = self._cpu()
+        try:
+            self._boss_exit(cpu, 0xA4)
+            self.assertEqual(cpu.get(self.LYRA_PENDING), 0xB7)
+            got = tuple(cpu.get16(self.EXIT_CACHE + 2 * i) for i in range(25))
+            self.assertEqual(got, self.COVE_CACHE)
+            # Module $16 sub $04 with $A0/$A1 = $017F (no -$10 Link lift on load).
+            self.assertEqual((cpu.get(0x0010), cpu.get(0x0011), cpu.get(0x0013)), (0x16, 0x04, 0x01))
+            self.assertEqual((cpu.get(0x00A0), cpu.get(0x00A1)), (0x7F, 0x01))
+            self.assertEqual(cpu.bad_writes, [])
+        finally:
+            cpu.close()
+
+    def test_d8_room_96_exit_still_seeds_a4_drop(self):
+        cpu = self._cpu()
+        try:
+            self._boss_exit(cpu, 0x96)
+            self.assertEqual(cpu.get(self.LYRA_PENDING), 0xA4)
+            self.assertEqual(cpu.get16(self.EXIT_CACHE), 0x00A4)
+            self.assertEqual(cpu.get16(self.EXIT_CACHE + 8), 0x0990)  # Link Y, tile (14,25)
+            self.assertEqual(cpu.get16(self.EXIT_CACHE + 10), 0x08E0)
+        finally:
+            cpu.close()
+
+    def _gate(self, cpu, pending: int, area: int) -> None:
+        cpu.add_rtl_stub(0x00F295, "IrisSpotlight_open")
+        cpu.put(self.LYRA_PENDING, pending)
+        cpu.put(0x008A, area)
+        cpu.put(0x001B, 0x00)
+        cpu.put(0x0412, 0x00)
+        cpu.call(self._sym("SkyD8_Module10OpenGate"), limit=3_000_000)
+
+    def test_module10_gate_intercepts_b7_cove_arrival(self):
+        cpu = self._cpu()
+        try:
+            self._gate(cpu, 0xB7, 0xB7)
+            self.assertNotIn("IrisSpotlight_open", cpu.stub_hits)
+            self.assertEqual(cpu.get(self.LYRA_PENDING), 0x00)
+            self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xB7)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x02)
+            self.assertEqual(cpu.get(self.COVE_PHASE), 0x00)
+            self.assertEqual(cpu.get16(self.BOAT_OFFX), 0x0000)  # no boat at the cove
+            self.assertEqual(cpu.get(self.FARORE_OFFY), 0x00)
+            # Link visible and standing on the sand, facing the bay mouth (west).
+            self.assertEqual((cpu.get(0x004B), cpu.get(0x005D), cpu.get(0x002F), cpu.get(0x0024)), (0, 0, 4, 0))
+            self.assertEqual((cpu.get(0x0010), cpu.get(0x0011)), (0x09, 0xFF))
+            self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (1, 1))
+            self.assertEqual(cpu.get(0x0412), 0x0C)  # Farore sheet $55 upload queued
+        finally:
+            cpu.close()
+
+    def test_module10_gate_keeps_d8_and_vanilla_paths(self):
+        cpu = self._cpu()
+        try:
+            self._gate(cpu, 0xA4, 0xA4)  # D8 drop: Link hidden above the sea
+            self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xA4)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x01)
+            self.assertEqual((cpu.get(0x004B), cpu.get(0x0024)), (0x0C, 116))
+            cpu.clear_ram()
+            self._gate(cpu, 0xB7, 0xA4)  # pending names another area
+            self.assertIn("IrisSpotlight_open", cpu.stub_hits)
+            self.assertEqual(cpu.get(self.LYRA_PENDING), 0xB7)
+            cpu.clear_ram()
+            self._gate(cpu, 0x00, 0xB7)  # ordinary arrival on $B7
+            self.assertIn("IrisSpotlight_open", cpu.stub_hits)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x00)
+        finally:
+            cpu.close()
+
+    def test_cove_choreography_farore_goes_ahead_then_releases(self):
+        cpu = self._cpu()
+        try:
+            self._gate(cpu, 0xB7, 0xB7)
+            cpu.put(0x0412, 0x10)  # upload finished
+            cmds, farore = [], []
+            for _ in range(400):
+                cpu.call(self._sym("SkyD8_LyraArriveTick"), db=0x00)  # KORL_FrameTick runs it with DBR=$00
+                cmds.append(cpu.cpu.a & 0xFF)
+                farore.append(cpu.get(self.FARORE_OFFY))
+                if cpu.get(self.ARRIVE_STAGE) == 0:
+                    break
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "scene must release")
+            self.assertLess(len(cmds), 200)
+            # No King of Red Lions at the cove: every KORL command is 0.
+            self.assertEqual(set(cmds), {0})
+            self.assertEqual(cpu.get16(self.BOAT_OFFX), 0x0000)
+            # Farore stands beside Link through the fade-in and the beat, then rises.
+            self.assertTrue(all(f == 0 for f in farore[:72]))
+            self.assertGreaterEqual(max(farore), 156)
+            # release: control back; Farore now waits at the ship; KoRL not met yet.
+            self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (0, 0))
+            self.assertEqual(cpu.get(self.ARRIVE_AREA), 0)
+            self.assertEqual(cpu.get(0x0013), 0x0F)
+            self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x02)
+            self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x00)
+            self.assertEqual(cpu.bad_writes, [])
+        finally:
+            cpu.close()
+
+    # ------------------------------------------------------------------
+    # Lyra Ship ($AD/$B5): Farore waits on deck inside the starboard rail
+    # gap; wading into the notch starts her call and the KoRL sail-in.
+    # ------------------------------------------------------------------
+    LASTSPRSET3 = 0x7EC2FF
+    KORL_HAS_ANCHOR = 0x7FF3DB
+    KORL_ANCHOR_X = 0x7FF3DE
+    KORL_ANCHOR_DIR = 0x7FF3DD
+
+    def _ship(self, cpu, area: int, link_x: int, link_y: int) -> None:
+        cpu.put(COVE_FLAGS_ADDR, 0x02)
+        cpu.put(0x0010, 0x09)
+        cpu.put(0x0011, 0x00)
+        cpu.put(0x001B, 0x00)
+        cpu.put(0x008A, area)
+        cpu.put(self.LASTSPRSET3, 0x55)
+        cpu.put(0x0412, 0x10)
+        cpu.word(0x0022, link_x)
+        cpu.word(0x0020, link_y)
+        cpu.word(0x00E2, 0x0A80)  # camera on the starboard side of the ship
+        cpu.word(0x00E8, 0x0B80)
+        for i in range(128):
+            cpu.put(0x0801 + 4 * i, 0xF0)
+
+    def _farore_oam(self, cpu) -> list[int]:
+        return [cpu.get(0x0802 + 4 * i) for i in range(128)
+                if cpu.get(0x0801 + 4 * i) != 0xF0 and cpu.get(0x0803 + 4 * i) == 0x3B]
+
+    def test_ship_draws_farore_waiting_on_deck(self):
+        cpu = self._cpu()
+        try:
+            self._ship(cpu, 0xAD, 0x0B80, 0x0CB0)  # Link at the pier, outside the notch
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+            self.assertEqual(sorted(self._farore_oam(cpu)), [0xE8, 0xEA])
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0)
+            # Not on the ship's maps: nothing drawn.
+            cpu.clear_ram()
+            self._ship(cpu, 0xB6, 0x0B80, 0x0CB0)
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+            self.assertEqual(self._farore_oam(cpu), [])
+            # Before the cove scene (flag clear): nothing drawn, fast exit.
+            cpu.clear_ram()
+            self._ship(cpu, 0xAD, 0x0B80, 0x0CB0)
+            cpu.put(COVE_FLAGS_ADDR, 0x00)
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+            self.assertEqual(self._farore_oam(cpu), [])
+        finally:
+            cpu.close()
+
+    def test_ship_loads_farore_sheet_on_entry(self):
+        cpu = self._cpu()
+        try:
+            self._ship(cpu, 0xB5, 0x0B80, 0x0CB0)
+            cpu.put(self.LASTSPRSET3, 0x14)  # the area's own slot-3 sheet
+            cpu.put(0x0412, 0x00)
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00, limit=3_000_000)
+            self.assertEqual(cpu.get(self.LASTSPRSET3), 0x55)
+            self.assertEqual(cpu.get(0x0412), 0x0C)  # incremental upload queued
+            self.assertEqual(self._farore_oam(cpu), [])  # not drawn until resident
+        finally:
+            cpu.close()
+
+    def test_ship_notch_starts_korl_first_meeting(self):
+        cpu = self._cpu()
+        try:
+            self._ship(cpu, 0xB5, 0x0B70, 0x0C10)  # wading in the starboard notch
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x02)
+            self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xB5)
+            self.assertEqual(cpu.get(self.COVE_PHASE), 0x04)
+            self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (1, 1))
+            offx, dirs = [], set()
+            for _ in range(400):
+                cpu.call(self._sym("KORL_FrameTick"), limit=500_000)
+                offx.append(cpu.get16(self.BOAT_OFFX))
+                if cpu.get(self.KORL_HAS_ANCHOR):
+                    dirs.add(cpu.get(self.KORL_ANCHOR_DIR))
+                if cpu.get(self.ARRIVE_STAGE) == 0:
+                    break
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
+            # The hull comes in from the open sea (east) and moors 24 px east of Link, facing west.
+            moving = [x for x in offx if 0 < x <= 0xA0]
+            self.assertEqual(moving[0], 0xA0)
+            self.assertEqual(offx[-1], 0x0018)
+            self.assertTrue(all(b <= a for a, b in zip(moving, moving[1:])))
+            self.assertEqual(dirs, {0x04})
+            self.assertEqual(cpu.get(self.KORL_HAS_ANCHOR), 1)
+            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B70 + 0x18)
+            # First meeting recorded; Farore still waits at the ship.
+            self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x01)
+            self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x03)
+            self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (0, 0))
+            # Met: wading back in does not replay the scene.
+            cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0)
+            self.assertEqual(cpu.bad_writes, [])
+        finally:
+            cpu.close()
+
+    def test_korl_frame_tick_drives_cove_arrival_on_b7(self):
+        # KORL_FrameTick's arrival gates compare $8A with SkyD8_ArriveArea
+        # (they hardcoded $A4), so the $B7 scene is not aborted on frame 1.
+        cpu = self._cpu()
+        try:
+            self._gate(cpu, 0xB7, 0xB7)
+            cpu.put(0x0412, 0x10)
+            cpu.put(0x0010, 0x09)
+            cpu.put(0x0011, 0x00)
+            for _ in range(3):
+                cpu.call(self._sym("KORL_FrameTick"), limit=500_000)
+            self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x02)
+            self.assertEqual(cpu.get(self.ARRIVE_TMR), 3)
+            self.assertEqual(cpu.get(self.IN_CUTSCENE), 1)
+        finally:
+            cpu.close()
+
+
+COVE_FLAGS_ADDR = 0x7EF4E1
+KORL_UNLOCKED_ADDR = 0x7EF439
+
 
 if __name__ == "__main__":
     unittest.main()

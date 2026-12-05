@@ -219,12 +219,18 @@ SkyD8_CrystalTilemap:
 ; native death-count, key and room-flag saves. Boss-room list $00F92D has no
 ; $96, so Sky routes directly into SkyD8_LyraSeaDropExit (Bank $6A) to seed
 ; the OW $A4 Lyra Sea cache + King of Red Lions catch and run module $16.
-; Exit: SkyD8_LyraSeaDropExit (Sky $0096) or $00F95D (legacy, X=$0C, A=$A0).
+; Room $00A4 (D7 Kydrog, after Farore's crystal scene) routes into
+; D7_LyraCoveExit instead of the boss table's $A4 -> $D6 (back to Kalyxo).
+; Exit: SkyD8_LyraSeaDropExit (Sky $0096), D7_LyraCoveExit (D7 $00A4) or
+; $00F95D (legacy, X=$0C, A=$A0).
 SkyD8_BossExit:
 {
   LDA.b $A1 : BNE .legacy
-  LDA.b $A0 : CMP.b #$96 : BNE .legacy
+  LDA.b $A0 : CMP.b #$96 : BNE .not_sky
     JML SkyD8_LyraSeaDropExit
+  .not_sky
+  CMP.b #$A4 : BNE .legacy
+    JML D7_LyraCoveExit
   .legacy
   LDX.b #$0C
   LDA.b $A0

@@ -433,7 +433,7 @@ KORL_FrameTick:
     ; Failsafe: abort arrival choreography cleanly if player left OW $A4 / Module $09.
     LDA.l SkyD8_ArriveStage : BEQ .no_arrive_abort
     LDA.b $1B : BNE .do_arrive_abort
-    LDA.b $8A : CMP.b #$A4 : BNE .do_arrive_abort
+    LDA.b $8A : CMP.l SkyD8_ArriveArea : BNE .do_arrive_abort
     LDA.b $10 : CMP.b #$09 : BEQ .no_arrive_abort
     .do_arrive_abort
       LDA.b #$00
@@ -457,7 +457,7 @@ KORL_FrameTick:
 
     ; Tick active 4-stage OW $A4 arrival choreography & apply returned KORL command (0..3).
     LDA.b $1B : BNE .no_arrive_near
-    LDA.b $8A : CMP.b #$A4 : BNE .no_arrive_near
+    LDA.b $8A : CMP.l SkyD8_ArriveArea : BNE .no_arrive_near
     LDA.b $10 : CMP.b #$09 : BNE .no_arrive_near
     LDA.l SkyD8_ArriveStage : BNE .do_arrive_tick
     .no_arrive_near
@@ -486,8 +486,15 @@ KORL_FrameTick:
         LDA.b $22 : CLC : ADC.l SkyD8_BoatOffX : STA.l KORL_AnchorX
         LDA.b $20 : STA.l KORL_AnchorY
         SEP #$20
-        LDA.b #$A4 : STA.l KORL_AnchorArea
-        LDA.b #$06 : STA.l KORL_AnchorDir
+        LDA.b $8A : STA.l KORL_AnchorArea
+        ; Hull faces Link: from the west (BoatOffX < 0) it faces right,
+        ; from the east (D7 Lyra Ship, BoatOffX > 0) it faces left.
+        LDA.l SkyD8_BoatOffX+1 : BMI .arrive_face_right
+          LDA.b #$04 : BRA .arrive_set_dir
+        .arrive_face_right
+        LDA.b #$06
+        .arrive_set_dir
+        STA.l KORL_AnchorDir
         LDA.b #$01 : STA.l KORL_HasAnchor
     .no_arrive_tick
   endif
@@ -1431,7 +1438,7 @@ KORL_DrawPlayerOam_Long:
   ; Render solo Farore & emerald-gold sparkle trail beside KORL during OW $A4 D8 finale (Stages 3-4)
   if defined("SKYD8_LYRA_DROP_DEFINED")
     LDA.b $1B : BNE +
-    LDA.b $8A : CMP.b #$A4 : BNE +
+    LDA.b $8A : CMP.l SkyD8_ArriveArea : BNE +
     LDA.l SkyD8_ArriveStage : BEQ +
       JSL SkyD8_DrawLyraArrive
     +

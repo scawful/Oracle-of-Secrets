@@ -112,6 +112,7 @@ class Proof(sr.MesenRuntime):
         self.w8(M["FOLLOWER"], 0)
         self.w8(M["WORLD"], 0)
         self.w8(0x7E02B2, 0)  # no mask form
+        self.w8(0x7EF356, 1)  # Flippers (owned before D7; the cove-to-ship route swims)
 
     def drop_into_boss_room(self) -> None:
         """Falling transition into $0A4, Link 3 tiles inside the south door."""
@@ -197,6 +198,34 @@ class Proof(sr.MesenRuntime):
             "spr_oam_count": self.spr("NBROAM", k), "spr_gfxprops": self.u8(0x7E0F50 + k),
         }
 
+    def drive_to(self, x: int, y: int, max_frames: int = 1200, tol: int = 6) -> dict:
+        """Hold the D-pad toward world (x, y) (Link's $22/$20). Records swimming."""
+        swam = 0
+        last, still = None, 0
+        for f in range(0, max_frames, 4):
+            if self.u8(M["MODULE"]) == 0x0E:
+                self.tap("A", 4, 8)
+                continue
+            lx, ly = self.u16(M["LINK_X"]), self.u16(M["LINK_Y"])
+            dx, dy = x - lx, y - ly
+            if abs(dx) <= tol and abs(dy) <= tol:
+                return {"ok": True, "frames": f, "swim_frames": swam, "link": [lx, ly], "area": self.u8(M["AREA"])}
+            if self.u8(0x7E005D) == 0x04:
+                swam += 4
+            b = []
+            if abs(dx) > tol:
+                b.append("Right" if dx > 0 else "Left")
+            if abs(dy) > tol:
+                b.append("Down" if dy > 0 else "Up")
+            pos = (lx, ly)
+            still = still + 4 if pos == last else 0
+            last = pos
+            if still >= 48 and len(b) == 2:  # a corner pins one axis: try each axis alone
+                b = [b[(f // 48) % 2]]
+            self.step(4, ",".join(b))
+        return {"ok": False, "frames": max_frames, "swim_frames": swam,
+                "link": [self.u16(M["LINK_X"]), self.u16(M["LINK_Y"])], "area": self.u8(M["AREA"])}
+
     def bot_input(self, k: int) -> str:
         kx = self.spr16("X", "XH", k) + 8
         ky = self.spr16("Y", "YH", k) + 8
@@ -217,7 +246,75 @@ class Proof(sr.MesenRuntime):
         return btn[0]
 
 
-def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
+# Cove -> Lyra Ship (decisions.org "D7 cove-to-ship: swim with Flippers").
+# World targets for Link's $22/$20, read off 03_cove_to_ship_route.png.
+ROUTE = [
+    ("bay", 0x0E7D, 0x0CF5, "swim1"),
+    ("mid", 0x0DF1, 0x0CB2, "swim1"),
+    ("tip", 0x0DA1, 0x0C83, "walk"),
+    ("bar1", 0x0D4C, 0x0CA8, "walk"),
+    ("bar2", 0x0CE8, 0x0CEE, "walk"),
+    ("bar3", 0x0C73, 0x0CE4, "walk"),
+    ("bar4", 0x0C11, 0x0CAA, "walk"),
+    ("pier", 0x0B81, 0x0CAA, "walk"),
+    ("gap", 0x0B71, 0x0C58, "swim2"),
+    ("notch", 0x0B6D, 0x0C0E, "wade"),
+]
+SHOTS = {"bay": ("15_swim1", "Swim 1: $B7 bay toward the $B6 tip"),
+         "tip": ("16_b6_tip", "Ashore on the $B6 sandbar tip"),
+         "pier": ("17_pier_farore_waits", "Pier end: Farore waits on the Lyra Ship deck"),
+         "gap": ("18_swim2", "Swim 2: pier to the starboard shallows")}
+
+
+def ship_route(rt: "Proof") -> dict:
+    res: dict = {"legs": {}}
+    for name, x, y, kind in ROUTE:
+        if rt.u8(0x7F5FBB):  # ship scene started (Link froze in the notch)
+            break
+        leg = rt.drive_to(x, y)
+        leg["kind"] = kind
+        res["legs"][name] = leg
+        print("LEG", name, json.dumps(leg), flush=True)
+        if name in SHOTS:
+            rt.snap(*SHOTS[name], {"leg": leg, "swimming": rt.u8(0x7E005D) == 4,
+                                   "cove_flags": rt.u8(0x7EF4E1), "sheet3": rt.u8(0x7EC2FF)})
+        if not leg["ok"]:
+            res["stuck"] = name
+            return res
+    seen: dict[str, int] = {}
+    for g in range(0, 1200, 4):
+        stage, phase = rt.u8(0x7F5FBB), rt.u8(0x7F5FBD)
+        if stage == 2 and phase == 4 and "call" not in seen:
+            seen["call"] = g
+            rt.step(20)
+            rt.snap("19_farore_calls", "Farore calls the King of Red Lions at the starboard rail gap",
+                    {"area": rt.u8(M["AREA"]), "link": [rt.u16(0x7E0022), rt.u16(0x7E0020)]})
+        if stage == 2 and phase == 5 and "sail" not in seen and rt.u16(0x7F5FBE) < 0x50:
+            seen["sail"] = g
+            rt.snap("20_korl_sails_in", "The King of Red Lions sails in from the open sea",
+                    {"boat_offx": rt.u16(0x7F5FBE), "anchor_dir": rt.u8(0x7FF3DD)})
+        if stage == 2 and phase == 6 and "moored" not in seen:
+            seen["moored"] = g
+            rt.step(16)
+            rt.snap("21_korl_moored", "Moored beside Link in the notch",
+                    {"anchor_x": rt.u16(0x7FF3DE), "anchor_y": rt.u16(0x7FF3E0), "anchor_dir": rt.u8(0x7FF3DD)})
+        if seen and stage == 0:
+            seen["released"] = g
+            rt.step(8)
+            rt.snap("22_first_meeting_done", "Control returns: KoRL met and moored, Farore on deck", {
+                "korl_unlocked": rt.u8(0x7EF439), "cove_flags": rt.u8(0x7EF4E1),
+                "has_anchor": rt.u8(0x7FF3DB), "cutscene": rt.u8(0x7EF303)})
+            break
+        rt.step(4)
+    res["ship"] = seen
+    if "released" in seen:
+        rt.step(10, "R")
+        rt.step(60)
+        rt.snap("23_board_korl", "R: Link boards the King of Red Lions", {"korl_mounted": rt.u8(0x7FF3D4)})
+    return res
+
+
+def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int, hp1: bool = False) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     rt = Proof(rom, work, out, seed)
     report: dict = {"rom": str(rom), "rom_sha256": sr.sha256_file(rom), "fixture": [
@@ -242,6 +339,11 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
             rt.step(2)
         require(k is not None, "Kydrog ($CB) did not spawn in $0A4")
         report["kydrog_slot"] = k
+        if hp1:
+            rt._pause()
+            rt.w8(0x7E0DB0 + k, 2)  # phase 2
+            rt.w8(0x7E0E50 + k, 1)  # one hit left
+            report["fixture"].append("Kydrog set to phase 2 with HP 1 on spawn (fixture, not the earned fight)")
         report["kydrog_subtype"] = rt.spr("SUBTYPE", k)
         rt.snap("01_arrival", "Arrival in $0A4: Kydrog intro pose", rt.sample(k))
         rt.step(60)
@@ -287,6 +389,8 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
             if frame % 63 == 0 and s["act"] not in (0x09,):
                 rt.w8(M["HP_CUR"], rt.u8(M["HP_MAX"]))
             buttons = "" if s["act"] in (0x09, 0x0D) or s["state"] != 0x09 else rt.bot_input(k)
+            if buttons.startswith("Down") and s["link_y"] >= ROOM_A4_Y + 0x1B0:
+                buttons = "Up" + buttons[4:]  # hold the bot inside $A4 (do not leave by the south door)
             if mod == 0x0E:
                 buttons = "A" if frame % 8 < 4 else ""
             rt.step(3, buttons)
@@ -364,6 +468,29 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
                     "module": mod, "area": rt.u8(M["AREA"]), "room": rt.u16(M["ROOM"]),
                     "world": rt.u8(M["WORLD"]), "gamestate": rt.u8(M["GAMESTATE"]),
                     "crystals": rt.u8(M["CRYSTALS"]), "follower": rt.u8(M["FOLLOWER"])})
+                # D7 escape to the $B7 cove: follow the arrival until control returns.
+                if mod == 0x09 and rt.u8(M["AREA"]) == 0xB7:
+                    for g in range(900):
+                        phase, stage = rt.u8(0x7F5FBD), rt.u8(0x7F5FBB)
+                        if stage and phase == 1 and "beside" not in post:
+                            post["beside"] = f + 4 * g
+                            rt.step(8)
+                            rt.snap("12_cove_farore_beside", "Cove: Link wakes on the sand, Farore beside him",
+                                    {"link": [rt.u16(0x7E0022), rt.u16(0x7E0020)]})
+                        if stage and phase == 2 and "rise" not in post:
+                            post["rise"] = f + 4 * g
+                            rt.step(24)
+                            rt.snap("13_cove_farore_rises", "Farore rises and goes ahead to the Lyra Ship")
+                        if stage == 0:
+                            post["released"] = f + 4 * g
+                            rt.step(8)
+                            rt.snap("14_cove_released", "Control returns on the cove sand (no boat here)", {
+                                "korl_unlocked": rt.u8(0x7EF439), "cove_flags": rt.u8(0x7EF4E1),
+                                "cutscene": rt.u8(0x7EF303), "link": [rt.u16(0x7E0022), rt.u16(0x7E0020)]})
+                            break
+                        rt.step(4)
+                    if "released" in post:
+                        post["route"] = ship_route(rt)
                 break
             rt.step(4)
         report["post"] = post
@@ -391,8 +518,10 @@ def main() -> int:
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--max-frames", type=int, default=14000)
+    ap.add_argument("--kydrog-hp1", action="store_true",
+                    help="fixture: Kydrog phase 2 with HP 1 on spawn, so the run reaches the exit")
     a = ap.parse_args()
-    r = run(a.rom.resolve(), a.work.resolve(), a.out.resolve(), a.seed, a.max_frames)
+    r = run(a.rom.resolve(), a.work.resolve(), a.out.resolve(), a.seed, a.max_frames, a.kydrog_hp1)
     print(json.dumps({k: v for k, v in r.items() if k != "shots"}, indent=2))
     return 0 if "error" not in r else 1
 

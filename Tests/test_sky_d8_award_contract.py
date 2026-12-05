@@ -46,7 +46,7 @@ EXITS = {
     "SkyD8_HeartPrizeTag": {"$01C70E", "$01C742", "$01C749", "$01C74D"},
     "SkyD8_CrystalCollector": {"$08CC48", "$08CC40", "$08C453"},
     "SkyD8_CrystalTilemap": {"$0298A7", "$02989B"},
-    "SkyD8_BossExit": {"SkyD8_LyraSeaDropExit", "$00F95D"},
+    "SkyD8_BossExit": {"SkyD8_LyraSeaDropExit", "D7_LyraCoveExit", "$00F95D"},
     "SkyD8_MaidenFollowerGfx": {"SkyD8_EssenceSpawn", "$1ECD90"},
     "SkyD8_MaidenDraw": {"SkyD8_EssenceDraw", "$1ECE20"},
     "SkyD8_MaidenSpeech": {"SkyD8_EssenceSpeech", "$1ECED2"},
@@ -431,8 +431,12 @@ class SkyAwardModel(unittest.TestCase):
         self.assertEqual(machine.writes, {})
         self.assertFalse(set(range(0x00F92D, 0x00F945)) & set(machine.reads))
 
+    def test_boss_exit_d7_kydrog_routes_to_lyra_cove(self):
+        target, machine = self.execute("SkyD8_BossExit", wram(room=0x00A4))
+        self.assertEqual((target, machine.writes), ("D7_LyraCoveExit", {}))
+
     def test_boss_exit_legacy_keeps_native_search(self):
-        for room in (0x0196, 0x00DE, 0x0020):
+        for room in (0x0196, 0x01A4, 0x00DE, 0x0020):
             target, machine = self.execute("SkyD8_BossExit", wram(room=room))
             self.assertEqual((target, machine.x, machine.acc(), machine.writes),
                              ("$00F95D", 0x0C, room & 0xFF, {}))
