@@ -183,6 +183,9 @@ class CourageIslandGateTests(unittest.TestCase):
         asm_path.write_text(
             f"""lorom
 LyraCurrentTailFlags = $7EF4C0
+; Overworld/garo_valley_gate.asm is incsrc'd from the gate file (Core/symbols.asm).
+Goron_RollState = $7ECF03
+Goron_RollDir = $7ECF05
 Overworld_DrawMap16_Persist = ${STUB_DRAW_MAP16_PERSIST:06X}
 org ${STUB_DRAW_MAP16_PERSIST:06X}
   RTL
