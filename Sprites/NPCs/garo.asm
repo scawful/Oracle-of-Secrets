@@ -176,6 +176,7 @@ org $6B9000 ; @manifest-org-bank=$6B
 !GaroValley_WatchY        = $0F48
 !GaroScout_MaxHits        = 2
 !GaroScout_AmbushRange    = 40
+!GaroScout_LensRange      = 80 ; Lens shows a scout from here (ambush stays 40)
 
 ; Garo 4BPP tile IDs in OBJ Page 1 Slot 0 bottom ($5200-$53FF, LW Global SP-4)
 !GaroChr_HeadDown         = $20
@@ -844,10 +845,17 @@ GaroScout_Tick:
   JSR GaroDuel_FacingToLink : STA.w SprMiscE, X
   LDA.w SprMiscG, X : BNE .active
 
-if defined("LENS_TRUESIGHT_API")
-  JSL Lens_IsSpriteRevealed : BCS .reveal
-endif
   JSR GaroDuel_CalcDistances
+if defined("LENS_TRUESIGHT_API")
+  ; The Lens reaches twice the ambush range (decisions.org 2026-12-05).
+  LDA.l Lens_Active : BEQ .no_lens
+  REP #$20
+  LDA.b $08 : CMP.w #!GaroScout_LensRange
+  SEP #$20
+  BCC .reveal
+  RTS
+.no_lens
+endif
   REP #$20
   LDA.b $08 : CMP.w #!GaroScout_AmbushRange
   SEP #$20
