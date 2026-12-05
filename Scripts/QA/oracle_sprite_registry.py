@@ -383,6 +383,7 @@ VANILLA_DAMAGE_PATCHES: dict[int, dict[str, Any]] = {
     0x53: {"oracle_name": "Armos Knight", "damage_class": 3, "hp": 64, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$53 : db $13 (class 3 = 1.00H), HP=64"},
     0x55: {"oracle_name": "Zora", "damage_class": 3, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$55 : db $03 (1.00H)"},
     0x56: {"oracle_name": "Zora Fireball", "damage_class": 3, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$56 : db $03 (1.00H)"},
+    0x58: {"oracle_name": "Crab", "damage_class": 1, "asm_source": "Core/early_game_balance.asm", "notes": "org $0DB266+$58 : db $01 (class 3 -> 1, 0.50H)"},
     0x5D: {"oracle_name": "Roller (Vertical Down)", "damage_class": 5, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$5D : db $05 (2.00H)"},
     0x5E: {"oracle_name": "Roller (Vertical Up)", "damage_class": 5, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$5E : db $05 (2.00H)"},
     0x5F: {"oracle_name": "Roller (Horizontal Right)", "damage_class": 5, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$5F : db $05 (2.00H)"},
@@ -391,6 +392,9 @@ VANILLA_DAMAGE_PATCHES: dict[int, dict[str, Any]] = {
     0x8D: {"oracle_name": "Arrgi", "damage_class": 4, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$8D : db $14 (class 4 = 1.00H)"},
     0x91: {"oracle_name": "Stalfos Knight", "damage_class": 4, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB266+$91 : db $04 (class 5 -> 4, 1.00H)"},
     0x9B: {"oracle_name": "Wizzrobe", "damage_class": 3, "asm_source": "Core/early_game_balance.asm", "notes": "org $0DB266+$9B : db $03 (class 6 -> 3, 1.00H)"},
+    0x99: {"oracle_name": "Pengator", "damage_class": 3, "asm_source": "Core/early_game_balance.asm", "notes": "org $0DB266+$99 : db $03 (class 5 -> 3, 1.00H)"},
+    0xA1: {"oracle_name": "Freezor", "damage_class": 5, "asm_source": "Core/early_game_balance.asm", "notes": "org $0DB266+$A1 : db $05 (class 6 -> 5, 2.00H)"},
+    0xC9: {"oracle_name": "Tektite / Firebat", "damage_class": 3, "asm_source": "Core/early_game_balance.asm", "notes": "org $0DB266+$C9 : db $03 (class 5 -> 3, 1.00H)"},
     0xCA: {"oracle_name": "Chain Chomp", "damage_class": 5, "asm_source": "Dungeons/enemy_damage.asm", "notes": "org $0DB330 ($0DB266+$CA) : db $05 (class 6 -> 5, 2.00H)"},
 }
 

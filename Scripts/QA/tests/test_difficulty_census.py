@@ -59,7 +59,7 @@ class DifficultyCensusTest(unittest.TestCase):
                 },
             ],
         }
-        res = dc.evaluate_room(room_entry, "D5", "Glacia Estate", mail="green", threshold=0.25)
+        res = dc.evaluate_room(room_entry, "D5", "Glacia Estate", mail="green", threshold=0.25, vanilla=True)
         self.assertTrue(res.one_hit_danger)
         self.assertEqual(res.stop_hearts, stop_saves.HEARTS["D5"])
         self.assertEqual(res.max_hit_hp, 32)
@@ -83,7 +83,7 @@ class DifficultyCensusTest(unittest.TestCase):
                 },
             ],
         }
-        res = dc.evaluate_room(room_entry, "D5", "Glacia Estate", mail="blue", threshold=0.25)
+        res = dc.evaluate_room(room_entry, "D5", "Glacia Estate", mail="blue", threshold=0.25, vanilla=True)
         self.assertFalse(res.one_hit_danger)
         self.assertFalse(res.hazard_near_path)
         self.assertFalse(res.flagged)
@@ -171,16 +171,16 @@ class DifficultyCensusTest(unittest.TestCase):
         self.assertEqual(report["flagged"][0]["room"], "0x0BF")
         text = dc.format_text_report(report)
         self.assertIn("0x0BF", text)
-        self.assertIn("IceMan", text)
+        self.assertIn("Freezor", text)
 
     def test_fallback_when_z3ed_census_crashes(self) -> None:
         # Build minimal fake ROM containing bump table and sprite properties
         rom_buf = bytearray(dc.SPRITE_PRIZE_PACK_PC + 256)
         for i, (g, b, r) in enumerate(dc.VANILLA_BUMP_DAMAGE_GROUPS):
             rom_buf[dc.BUMP_DAMAGE_GROUPS_PC + i * 3 : dc.BUMP_DAMAGE_GROUPS_PC + i * 3 + 3] = bytes([g, b, r])
-        # Pengator 0x99: hp=16, bump=5
-        rom_buf[dc.SPRITE_HEALTH_PC + 0x99] = 16
-        rom_buf[dc.SPRITE_BUMP_PC + 0x99] = 0x05
+        # Freezor 0xA1: hp=16, bump=5
+        rom_buf[dc.SPRITE_HEALTH_PC + 0xA1] = 16
+        rom_buf[dc.SPRITE_BUMP_PC + 0xA1] = 0x05
 
         with tempfile.TemporaryDirectory() as td:
             rom_file = Path(td) / "fake.sfc"
@@ -195,7 +195,7 @@ class DifficultyCensusTest(unittest.TestCase):
             }
             fake_sprites = {
                 0x0DB: [],
-                0x0DC: [{"sprite_id": "0x99", "name": "Pengator", "x": 15, "y": 15, "subtype": 0}],
+                0x0DC: [{"sprite_id": "0xA1", "name": "Freezor", "x": 15, "y": 15, "subtype": 0}],
             }
 
             with mock.patch.object(dc, "run_z3ed_encounter_census", return_value=(None, "exit 138")), \
@@ -268,8 +268,8 @@ class DifficultyCensusTest(unittest.TestCase):
                         "room": "0x0DC",
                         "enemies": [
                             {
-                                "sprite_id": "0x99",
-                                "name": "Pengator",
+                                "sprite_id": "0x5D",
+                                "name": "Roller",
                                 "count": 1,
                                 "damage": 5,
                                 "placements": [{"x": 15, "y": 15}],

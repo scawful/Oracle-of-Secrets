@@ -13,7 +13,7 @@
     "0x66",
     "0xEF"
   ],
-  "sprite_count": 88,
+  "sprite_count": 93,
   "sprites": {
     "0x03": {
       "sprite_id": "0x03",
@@ -56,11 +56,11 @@
       "hijacked_vanilla": true,
       "harmless": false,
       "hazard_exempt": false,
-      "damage_class": 4,
-      "damage_hearts_green": 1.0,
-      "damage_hearts_blue": 1.0,
-      "damage_hearts_red": 1.0,
-      "hp": 16,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 8,
       "asm_source": "Sprites/Enemies/helmet_chuchu.asm",
       "notes": "Dungeon Helmet Chuchu (Hookshot removes helmet)",
       "subtypes": {
@@ -265,10 +265,10 @@
       "hijacked_vanilla": true,
       "harmless": false,
       "hazard_exempt": false,
-      "damage_class": 4,
-      "damage_hearts_green": 1.0,
-      "damage_hearts_blue": 1.0,
-      "damage_hearts_red": 1.0,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
       "hp": 8,
       "asm_source": "Sprites/Enemies/business_scrub.asm",
       "notes": "Kalyxo Business Scrub (LW Slot 2 $B8)",
@@ -955,6 +955,22 @@
         }
       }
     },
+    "0x58": {
+      "sprite_id": "0x58",
+      "oracle_name": "Crab",
+      "vanilla_name": "Crab",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$58 : db $01 (class 3 -> 1, 0.50H)"
+    },
     "0x5D": {
       "sprite_id": "0x5D",
       "oracle_name": "Roller (Vertical Down)",
@@ -1288,6 +1304,34 @@
         }
       }
     },
+    "0x87": {
+      "sprite_id": "0x87",
+      "oracle_name": "Swiftblade",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/blade_brothers.asm",
+      "notes": "Outdoor sword demonstration",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Swiftblade",
+          "world_scope": "LW",
+          "room_scope": "OW $23"
+        },
+        "0x01": {
+          "oracle_name": "Waveblade",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $A0"
+        }
+      }
+    },
     "0x88": {
       "sprite_id": "0x88",
       "oracle_name": "Manhandla (D1 Boss)",
@@ -1400,6 +1444,22 @@
       "hp": 40,
       "asm_source": "Sprites/Bosses/king_dodongo_4bpp.asm",
       "notes": "King Dodongo hooks vanilla Helmasaur King ($92). king_dodongo_4bpp.asm L534/L540 set SprHealth=#$28 (40 HP) and SprBump=#$83 (class 3 = 1.00H green / 0.50H blue / 0.25H red). Base ROM holds vanilla Helmasaur class 6 (4.00H)."
+    },
+    "0x99": {
+      "sprite_id": "0x99",
+      "oracle_name": "Pengator",
+      "vanilla_name": "Pengator",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$99 : db $03 (class 5 -> 3, 1.00H)"
     },
     "0x9B": {
       "sprite_id": "0x9B",
@@ -1534,6 +1594,22 @@
           "room_scope": "Any"
         }
       }
+    },
+    "0xA1": {
+      "sprite_id": "0xA1",
+      "oracle_name": "Freezor",
+      "vanilla_name": "Freezor",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$A1 : db $05 (class 6 -> 5, 2.00H)"
     },
     "0xA2": {
       "sprite_id": "0xA2",
@@ -2160,6 +2236,22 @@
           "room_scope": "Any"
         }
       }
+    },
+    "0xC9": {
+      "sprite_id": "0xC9",
+      "oracle_name": "Tektite / Firebat",
+      "vanilla_name": "Tektite / Firebat",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$C9 : db $03 (class 5 -> 3, 1.00H)"
     },
     "0xCA": {
       "sprite_id": "0xCA",
