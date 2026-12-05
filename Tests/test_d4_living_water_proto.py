@@ -369,8 +369,38 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             self.assertEqual(f.cpu.a & 0xFF, 0x40)
 
             f.put(0x0AAB, 1)
+            f.put(0x1B, 0)  # Overworld dive keeps Lift off
             f.call("CheckForMinishLift", a=0x40, long_return=True, m8=True)
             self.assertEqual(f.cpu.a & 0xFF, 0x00)
+
+            # Dive-lift v3: indoor diving Zora lifts submerged pots in every room; boots stay off.
+            f.put(0x1B, 1)
+            for room in (0x37, 0x38, 0x44, 0x12B):
+                f.put(0xA0, room & 0xFF)
+                f.put(0xA1, room >> 8)
+                f.call("CheckForMinishLift", a=0x40, long_return=True, m8=True)
+                self.assertEqual(f.cpu.a & 0xFF, 0x40, hex(room))
+                f.call("CheckForMinishLift", a=0x04, long_return=True, m8=True)
+                self.assertEqual(f.cpu.a & 0xFF, 0x00, hex(room))
+            f.put(0x02B2, 0x00)  # diving without the Zora Mask: no lift
+            f.call("CheckForMinishLift", a=0x40, long_return=True, m8=True)
+            self.assertEqual(f.cpu.a & 0xFF, 0x00)
+            f.put(0x02B2, 0x02)
+
+            # Throw completion keeps dive speed $5E=$08 only for indoor diving Zora in state $00.
+            for diving, indoors, state, expect in ((1, 1, 0, 0x08), (0, 1, 0, 0x00), (1, 0, 0, 0x00), (1, 1, 4, 0x00)):
+                f.put(0x0AAB, diving)
+                f.put(0x1B, indoors)
+                f.put(0x5D, state)
+                f.put(0x5E, 0x0C)
+                f.put(0x0308, 0x80)
+                f.put(0x48, 0x01)
+                f.call("ExtraMasks_ZoraDiveThrowSpeed", long_return=True, m8=True)
+                self.assertEqual(f.get(0x5E), expect, (diving, indoors, state))
+                self.assertEqual(f.get(0x0308), 0x00)
+                self.assertEqual(f.get(0x48), 0x00)
+            f.put(0x5D, 0)
+            f.put(0x0AAB, 1)
 
             # Overlapping coordinates on mismatched floors must return C=0.
             f.cpu.db = 0x2C

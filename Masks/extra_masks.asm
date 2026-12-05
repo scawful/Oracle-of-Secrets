@@ -3004,6 +3004,47 @@ assert (FrogTongueGfx>>16) == ((FrogTongueGfxEnd-1)>>16), "ExtraMasks 4BPP DMA s
 ; Goron ore wagon draw + rubble helpers (out of the full Bank $7B Goron tail).
 incsrc "Sprites/Objects/goron_ore_wagon.asm"
 
+; Dungeon Zora-dive AbilityFlags override called from CheckForMinishLift ($07:F8FF).
+; Entry: M=8, X=8, any DBR. Preserves X, Y, DBR.
+; Exit : C=0 when !ZoraDiving ($7E0AAB) == 0 (caller uses normal FormAbilities_AbilityFlagsMask).
+;        C=1 when diving: A=#$C0 (Lift $40 + Grab/Chest/Sign $80; Boots $04 off) for masked Zora ($02)
+;        indoors ($1B!=0); A=#$80 for non-Zora forms or Overworld ($1B==0).
+ExtraMasks_ZoraDiveAbilityMask:
+{
+  LDA.l $7E0AAB : BEQ .not_diving
+  LDA.l $7E02B2 : CMP.b #$02 : BNE .guard
+  LDA.l $7E001B : BEQ .guard
+  LDA.b #$C0
+  SEC
+  RTL
+.guard
+  LDA.b #$80
+  SEC
+  RTL
+.not_diving
+  CLC
+  RTL
+}
+
+; Preserve dungeon Zora-dive speed ($5E = $08) after throwing a lifted object while diving indoors.
+; Replaces STZ.w $0308 : STZ.b $48 : STZ.b $5E at $07B20B (followed by LDA.b $5D at $07B212).
+; Entry: M=8, X=8, DP=$0000, DBR=$07 (from Link_HandleToss). Preserves X, Y, DBR.
+ExtraMasks_ZoraDiveThrowSpeed:
+{
+  LDA.b #$00
+  STA.l $7E0308
+  STZ.b $48
+  LDA.l $7E0AAB : BEQ .zero_speed              ; Only while !ZoraDiving != 0
+  LDA.l $7E02B2 : CMP.b #$02 : BNE .zero_speed ; Only with Zora Mask equipped
+  LDA.l $7E001B : BEQ .zero_speed              ; Indoors only (Overworld dive uses $5E=0)
+  LDA.b $5D : BNE .zero_speed                  ; LinkState_Default ($00) only
+  LDA.b #$08 : STA.b $5E                       ; Restore established dungeon Zora-dive speed ($08)
+  RTL
+.zero_speed
+  STZ.b $5E
+  RTL
+}
+
 ExtraMasks_Bank6CEnd:
 assert pc() <= $6D0000, "Masks/extra_masks.asm exceeded Bank $6C slice ($6CD000..$6CFFFF)"
 print "Bank6C ExtraMasks End:            ", pc, " (", dec($6D0000-pc()), " B free in slice, used ", dec(ExtraMasks_Bank6CEnd-ExtraMasks_Bank6CStart), " B)"

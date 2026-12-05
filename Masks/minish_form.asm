@@ -100,7 +100,8 @@ FormAbilities_MaskAbilityFlags:
 {
   PHA : PHY : PHX                       ; stack: 3,S = orig A, 2,S = Y, 1,S = X
   LDA.l $7E02E0 : BNE .bunny_state
-  LDA.l $7E0AAB : BNE .bunny_state      ; diving Zora Link (!ZoraDiving)
+  JSL ExtraMasks_ZoraDiveAbilityMask|$800000 ; diving Zora Link (!ZoraDiving): C=1 => A=#$C0 (indoors Zora) or #$80
+  BCS .apply
   LDA.l $7E02B2 : CMP.b #$0F : BCS .unmasked
   TAX
   LDA.l FormAbilities_AbilityFlagsMask, X
@@ -131,11 +132,17 @@ else
 {
   PHA
   LDA.w $02E0 : BNE .no_lift ; bunny form
-  LDA.w $0AAB : BNE .no_lift ; diving Zora Link (!ZoraDiving)
+  LDA.w $0AAB : BNE .zora_diving ; diving Zora Link (!ZoraDiving)
   LDA.w $02B2 : CMP.b #$05 : BNE .return
   .no_lift
     PLA
     AND.l $7EF379 : AND.b #$80
+    RTL
+  .zora_diving
+    LDA.l $7E02B2 : CMP.b #$02 : BNE .no_lift
+    LDA.l $7E001B : BEQ .no_lift
+    PLA
+    AND.l $7EF379 : AND.b #$C0
     RTL
   .return
   PLA
@@ -150,3 +157,11 @@ pushpc
 
 org $079C32 ; @hook module=Masks
   JSL CheckForMinishLift
+
+; Link_HandleToss throw completion ($07B20B): preserve dungeon Zora-dive speed ($5E=$08)
+; across indoor dungeon dives. Replaces STZ.w $0308 : STZ.b $48 : STZ.b $5E (7 bytes).
+org $07B20B ; @hook module=Masks name=ExtraMasks_ZoraDiveThrowSpeed kind=jsl target=ExtraMasks_ZoraDiveThrowSpeed expected_m=8 expected_x=8 protected_size=7
+  assert read4($07B20B) == $6403089C && read3($07B20F) == $5E6448, "Link_HandleToss throw cleanup moved"
+  JSL ExtraMasks_ZoraDiveThrowSpeed|$800000
+  NOP #3
+assert pc() == $07B212
