@@ -20,8 +20,8 @@ pullpc
 !NbrTiles           = 07  ; 4 death poof + max 3 body + 1 shadow (allocates 8 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
-!Health             = $10 ; Number of Health the sprite have
-!Damage             = 04  ; (08 is a whole heart), 04 is half heart
+!Health             = $08 ; Number of Health the sprite have
+!Damage             = 01  ; (08 is a whole heart), 04 is half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow

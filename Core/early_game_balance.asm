@@ -28,6 +28,11 @@ pushpc
 org $0DB266+$9B : db $03   ; Wizzrobe (D1): class 6 -> 3
 org $0DB266+$20 : db $04   ; Sluggula (D1): class 6 -> 4
 org $0DB266+$23 : db $01   ; Red Bari (D1/D2): class 3 -> 1
+org $0DB266+$58 : db $01   ; Crab (Loom Beach): class 3 (1H) -> 1 (0.5H)
+org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H)
+org $0DB266+$D0 : db $05   ; Lynel: class 6 (4H 1-shot) -> 5 (2H/1H/0.5H)
+org $0DB266+$8A : db $05   ; Freezor (D5): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
+org $0DB266+$81 : db $03   ; Pengator (D5): class 5 (2H/1H) -> 3 (1H/0.5H/0.25H)
 
 ; ---------------------------------------------------------
 ; 3. Red Potion price (ShopItem_RedPotion150) and its price digits
