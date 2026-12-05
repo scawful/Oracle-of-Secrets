@@ -129,7 +129,10 @@ Overworld_MinishProbeTileType:
   CMP.w #$2000 : BCC .terrain
   PLA
 .native
-  JML $80882E
+  ; Same answer as $00882E, through the FastROM copy Link's own tile
+  ; detection uses. Human Link runs up to nine of these probes per frame
+  ; while walking into a wall (MinishHop_ProbePreCollision).
+  JML Overworld_GetTileTypeAtLocation_Fast|$800000
 .terrain
   TAX
   LDA.l $7E2000, X : ASL #2 : STA.b $06
