@@ -167,6 +167,16 @@ org $6B9000 ; @manifest-org-bank=$6B
 !GaroSpot_Hit1            = 3
 !GaroSpot_Hit2            = 4
 
+; Valley roles (decisions.org 2026-12-05, Garo A). The $57 within 16 px of the
+; native Watchman spot is the Watchman; every other valley $57 is a cloaked
+; scout, A west of the Watchman and B east. SprSubtype holds the role
+; (0 Watchman, 1 scout A, 2 scout B), so the scout's RedRock bit is subtype << 2.
+; The Watchman stays hidden until both scouts are down.
+!GaroValley_WatchX        = $0580
+!GaroValley_WatchY        = $0F48
+!GaroScout_MaxHits        = 2
+!GaroScout_AmbushRange    = 40
+
 ; Garo 4BPP tile IDs in OBJ Page 1 Slot 0 bottom ($5200-$53FF, LW Global SP-4)
 !GaroChr_HeadDown         = $20
 !GaroChr_HeadSide         = $22
@@ -290,6 +300,12 @@ GaroDuel_Prep:
   LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  JSR GaroValley_AssignRole
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Prep
+    PLB : PLP : RTL
+
+.watchman
   JSL GaroDuel_IsCompleted : BCC .active
     STZ.w SprState, X
     PLB : PLP : RTL
@@ -403,6 +419,13 @@ GaroDuel_Draw:
   LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Draw
+    JMP .exit
+.watchman
+  JSR GaroValley_WatchmanHidden : BCC .not_hidden
+    JMP .exit
+.not_hidden
   JSL GaroDuel_IsCompleted : BCC .alive
     JMP .exit
 .alive
@@ -576,19 +599,27 @@ GaroDuel_CalcDistances:
 ; ------------------------------------------------------------------------------
 GaroDuel_UpdateFacing:
 {
+  JSR GaroDuel_FacingToLink
+  STA.l GaroDuel_Facing
+  RTS
+}
+
+; A = facing toward Link (0=Down, 1=Up, 2=Left, 3=Right). Clobbers $00-$09.
+GaroDuel_FacingToLink:
+{
   JSR GaroDuel_CalcDistances
   REP #$20
   LDA.b $04 : CMP.b $06 : BCC .vertical
     ; Horizontal dominant: Right if LinkX >= GaroX else Left
     LDA.b $22 : CMP.b $00 : BCC .face_left
-      SEP #$20 : LDA.b #$03 : STA.l GaroDuel_Facing : RTS
+      SEP #$20 : LDA.b #$03 : RTS
 .face_left
-    SEP #$20 : LDA.b #$02 : STA.l GaroDuel_Facing : RTS
+    SEP #$20 : LDA.b #$02 : RTS
 .vertical
   LDA.b $20 : CMP.b $02 : BCC .face_up
-    SEP #$20 : LDA.b #$00 : STA.l GaroDuel_Facing : RTS
+    SEP #$20 : LDA.b #$00 : RTS
 .face_up
-  SEP #$20 : LDA.b #$01 : STA.l GaroDuel_Facing : RTS
+  SEP #$20 : LDA.b #$01 : RTS
 }
 
 ; ------------------------------------------------------------------------------
@@ -735,6 +766,189 @@ GaroDuel_LungeContact:
 }
 
 ; ------------------------------------------------------------------------------
+; Garo valley roles and scouts (all M=8, X=8, DBR=$00, X = slot; preserve X).
+; ------------------------------------------------------------------------------
+; C=1 in the Garo valley. Garo_IsMinesNPC already limits $B2 to the lower page.
+GaroValley_IsHere:
+{
+  LDA.b $8A : CMP.b #$B2 : BNE .no
+  SEC
+  RTS
+.no
+  CLC
+  RTS
+}
+
+; C=1 while the valley Watchman waits for both scouts to fall.
+GaroValley_WatchmanHidden:
+{
+  JSR GaroValley_IsHere : BCC .done
+  LDA.l RedRockQuestFlags
+  AND.b #(!RedRock_ScoutA|!RedRock_ScoutB)
+  CMP.b #(!RedRock_ScoutA|!RedRock_ScoutB) : BEQ .shown
+  SEC
+  RTS
+.shown
+  CLC
+.done
+  RTS
+}
+
+; SprSubtype = 0 outside the valley and for the Watchman; 1/2 for scouts A/B.
+GaroValley_AssignRole:
+{
+  STZ.w SprSubtype, X
+  JSR GaroValley_IsHere : BCC .done
+  JSR GaroDuel_CalcDistances             ; $00/$02 = sprite position
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #!GaroValley_WatchX : CLC : ADC.w #16 : CMP.w #32 : BCS .scout
+  LDA.b $02 : SEC : SBC.w #!GaroValley_WatchY : CLC : ADC.w #16 : CMP.w #32 : BCS .scout
+  SEP #$20
+  RTS
+.scout
+  LDA.b $00 : CMP.w #!GaroValley_WatchX
+  SEP #$20
+  LDA.b #$01 : BCC .store                ; west of the Watchman = scout A
+    INC A                                ; east = scout B
+.store
+  STA.w SprSubtype, X
+.done
+  RTS
+}
+
+GaroScout_Prep:
+{
+  LDA.w SprSubtype, X : ASL #2 : AND.l RedRockQuestFlags : BEQ .alive
+    STZ.w SprState, X                    ; this scout is already down
+    RTS
+.alive
+  STZ.w SprMiscB, X                      ; hits taken
+  STZ.w SprMiscD, X                      ; pause / i-frame counter
+  STZ.w SprMiscG, X                      ; 0 = cloaked, 1 = attacking
+  STZ.w SprMiscE, X                      ; facing
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.b #$01 : STA.w SprBump, X          ; class 1 = 1/2 heart in every mail
+  LDA.b #$85 : STA.w SprNbrOAM, X
+  LDA.w SprGfxProps, X : ORA.b #$50 : STA.w SprGfxProps, X ; impervious while cloaked
+  LDA.w SprDefl, X : AND.b #$7F : STA.w SprDefl, X
+  JSR GaroDuel_EnsureVram
+  RTS
+}
+
+; Cloaked until Link comes within !GaroScout_AmbushRange or the Lens finds it;
+; then stalks Link, hits for 1/2 heart on contact, and falls after two hits.
+GaroScout_Tick:
+{
+  LDA.b $10 : CMP.b #$09 : BNE .rts
+  LDA.w SprFloor, X : CMP.b $EE : BNE .rts
+  JSR GaroDuel_FacingToLink : STA.w SprMiscE, X
+  LDA.w SprMiscG, X : BNE .active
+
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCS .reveal
+endif
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $08 : CMP.w #!GaroScout_AmbushRange
+  SEP #$20
+  BCS .rts
+.reveal
+  LDA.b #$01 : STA.w SprMiscG, X
+  LDA.b #$10 : STA.w SprMiscD, X         ; materialize before moving
+  LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
+  JSR GaroDuel_SpawnPoof
+.rts
+  RTS
+
+.active
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.w SprMiscD, X : BEQ .ready
+    DEC A : STA.w SprMiscD, X            ; hold still while flaring / recoiling
+    RTS
+.ready
+  JSR GaroScout_CheckHit : BCS .hit
+  LDA.b $1A : AND.b #$01 : BNE .rts      ; step every 2nd frame
+  JSR GaroDuel_StepTowardLink
+  JMP GaroDuel_LungeContact
+
+.hit
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.b #$08 : STA.w $012E               ; sword strike sfx
+  PHX : JSL Sprite_SpawnPoofGarnish : PLX
+  LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
+  CMP.b #!GaroScout_MaxHits : BCS .down
+  LDA.b #!GaroDuel_HitIFrames : STA.w SprMiscD, X
+  RTS
+.down
+  LDA.w SprSubtype, X : ASL #2
+  ORA.l RedRockQuestFlags : STA.l RedRockQuestFlags
+  LDA.b #$21 : STA.w $012E               ; flame-vanish
+  STZ.w SprState, X
+  RTS
+}
+
+; Same hit rules as the duel: engine damage, or a fresh sword swing in reach.
+GaroScout_CheckHit:
+{
+  JSL Sprite_CheckDamageFromPlayer : BCS .yes
+  LDA.w SprHealth, X : CMP.b #$40 : BCC .yes
+  LDA.l $7EF359 : BEQ .no
+  LDA.b $3C : BEQ .no
+  CMP.b #$09 : BCS .no
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $08 : CMP.w #$001C
+  SEP #$20
+  BCC .yes
+.no
+  CLC
+  RTS
+.yes
+  SEC
+  RTS
+}
+
+GaroScout_Draw:
+{
+  LDA.w SprMiscG, X : BNE .visible
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCS .visible
+endif
+  RTS
+.visible
+  JSR GaroDuel_EnsureVram
+  LDA.l Garo_VramState : CMP.b #$01 : BNE .rts
+  JSL Sprite_PrepOamCoord : BCS .rts
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  LDA.w SprMiscD, X : AND.b #$06 : EOR.b #!GaroPal_Sp4
+  ORA.b #!GaroProp_Base : STA.b $08
+  LDY.b #$00
+
+  LDA.w SprMiscE, X : AND.b #$03 : PHX : TAX
+  LDA.l GaroDuel_HeadChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  PLX
+  STZ.b $0A
+  LDA.b #$F9 : STA.b $0B
+  JSR GaroDuel_Emit16x16                 ; head
+
+  LDA.w SprMiscE, X : AND.b #$03 : PHX : TAX
+  LDA.l GaroDuel_BodyChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  CPX.b #$02 : BCS .body_ready           ; stride flip on Down/Up only
+    LDA.b $1A : AND.b #$08 : BEQ .body_ready
+    LDA.b $0D : EOR.b #$40 : STA.b $0D
+.body_ready
+  PLX
+  STZ.b $0A
+  LDA.b #$01 : STA.b $0B
+  JSR GaroDuel_Emit16x16                 ; body
+  JSL Sprite_DrawShadow
+.rts
+  RTS
+}
+
+; ------------------------------------------------------------------------------
 ; GaroDuel_Tick: Main state machine for OW $36 Garo Watchman encounter.
 ; ------------------------------------------------------------------------------
 GaroDuel_Tick:
@@ -742,11 +956,24 @@ GaroDuel_Tick:
   PHB : LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Tick
+    JMP .exit
+.watchman
+  JSR GaroValley_WatchmanHidden : BCC .not_hidden
+    JMP .exit
+.not_hidden
   JSL GaroDuel_IsCompleted : BCC .not_done
     STZ.w SprState, X
     JMP .exit
 
 .not_done
+  ; First frame the valley Watchman is visible: latch the reveal and flare in.
+  JSR GaroValley_IsHere : BCC .reveal_done
+  LDA.l RedRockQuestFlags : AND.b #!RedRock_WatchmanShown : BNE .reveal_done
+    LDA.l RedRockQuestFlags : ORA.b #!RedRock_WatchmanShown : STA.l RedRockQuestFlags
+    JSR GaroDuel_SpawnPoof
+.reveal_done
   LDA.l GaroDuel_AnimTick : INC A : STA.l GaroDuel_AnimTick
 
   ; Keep alive only in OW gameplay $09 on same floor
