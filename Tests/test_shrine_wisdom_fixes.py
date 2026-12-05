@@ -158,10 +158,12 @@ class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
                     self.assertEqual(fx.cpu.x, slot)
 
     def test_s1_shrine_wisdom_trim_char_077_walkable_in_kit_and_65816(self) -> None:
+        # Master's carpet repair (099bcd67b) passes the carpet trim tile so the
+        # generator types it as floor; the kit/words/CPU checks below are the contract.
         gen_text = (ROOT / "Scripts/Generate/build_wave2b_dungeon_kits.py").read_text(encoding="utf-8")
         self.assertRegex(
             gen_text,
-            r"s1_words\s*=\s*_build_walls_for_kit\([^\n]*trim_tile_type=0x00\)",
+            r"(?s)s1_words\s*=\s*_build_walls_for_kit\(.{0,200}?trim_tile(_type)?=",
         )
 
         kit_data = json.loads((ROOT / "Dungeons/Data/kits/s1_shrine_wisdom.kit.json").read_text(encoding="utf-8"))
