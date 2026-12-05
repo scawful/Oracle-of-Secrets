@@ -93,11 +93,11 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
     def test_repository_source_is_complete(self) -> None:
         contract = validate_contract(REPO_ROOT)
 
-        self.assertEqual(contract.room_count, 42)
-        self.assertEqual(contract.tile_count, 5593)
+        self.assertEqual(contract.room_count, 43)
+        self.assertEqual(contract.tile_count, 5600)
         self.assertEqual(
             contract.source_sha256,
-            "ee1c5df5cb56070c286a84fcef6c66538e468233d089405972e5b2855cc195a6",
+            "91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9",
         )
 
     def test_repository_source_forces_exact_export_bytes(self) -> None:
@@ -118,7 +118,7 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
 
         self.assertIn("source: 42 rooms, 5,593 explicit tiles", readme)
         self.assertIn(
-            "ee1c5df5cb56070c286a84fcef6c66538e468233d089405972e5b2855cc195a6",
+            "91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9",
             readme,
         )
 

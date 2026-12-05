@@ -13,14 +13,23 @@ older nonzero-only tools do not satisfy this contract.
 
 ## Current provenance
 
+The December 5 D4 Zora Temple Layout A adds the room `$45` shelf: seven
+explicit floor cells at x51–57, y49 (tiles 3187–3193). The other 42 rooms keep
+their previous collision maps. The matching editable is a private copy. The
+live project ROM has not been written yet.
+
+- source: 43 rooms, 5,600 explicit tiles
+- source SHA-256: `91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9`
+- matching private editable ROM SHA-256: `3b64d13dd5c084a7bac62ac69e0b4dc9026727d27e58ad4cb5d04333868f4f20`
+
+## Earlier revisions
+
 The December 3 Snowpeak repair adds 259 floor and slope cells in the Old Man’s
-hallway (`$E5`). The other 41 rooms retain their previous collision maps.
+hallway (`$E5`).
 
 - source: 42 rooms, 5,593 explicit tiles
 - source SHA-256: `ee1c5df5cb56070c286a84fcef6c66538e468233d089405972e5b2855cc195a6`
 - matching editable ROM SHA-256: `bffc2a7dd97ac9f0280aaa1578c82568112b17a56c977130f26208667ef0ae12`
-
-## Earlier revisions
 
 The 2026-11-24 Batch 1 consolidation adds D7 Dragon Ship Room `$C4` stepped-hold
 timber-rail custom collision (16 cells: `$B0`/`$B6` along `[3484..3499]`) over
