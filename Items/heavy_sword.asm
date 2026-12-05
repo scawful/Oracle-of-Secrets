@@ -578,5 +578,9 @@ HeavySword_BiggoronTalk:
   PLB : PLP
   RTL
 }
-assert pc() <= $6A9000
+; Bank $6A split (Act II coordinator, 2026-12-05): $6A82A0-$6A8FFF belongs to
+; the goron-region lane for Red Rock scout and role code; the escape lane
+; keeps $6AF800 and up. Code added here must end before $6A9000, where
+; SkyWatchLog_GrantFromGarrisonOwl starts.
+assert pc() <= $6A9000, "heavy_sword/goron-region code overran $6A8FFF"
 pullpc
