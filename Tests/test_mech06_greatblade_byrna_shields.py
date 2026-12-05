@@ -650,7 +650,8 @@ Bank2B_EndMarker:
                 self.assertEqual(pc, 0x06B40C)
                 self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), flags)
 
-            # 3b. Rescued + D6 cleared + broken blade, but NO Summit Ore -> $06B40C, no reforge
+            # 3b. Rescued + D6 cleared + broken blade, but NO Summit Ore -> need-ore hint
+            #     (placeholder message $01B0), exit $06B41C, no reforge even on Carry=1
             for redrock in (0x00, 0x01, 0xFD):
                 cpu.clear_ram()
                 cpu.put(SRAM_ABYSS_FLAGS, 0x20)
@@ -659,9 +660,10 @@ Bank2B_EndMarker:
                 cpu.put(SRAM_REDROCK_FLAGS, redrock)
                 cpu.put(0x7E0484, 0x01)
                 pc = cpu.run_call(smith_entry, long_call=False, x=3, db=0x06, stop_at=stop)
-                self.assertEqual(pc, 0x06B40C)
+                self.assertEqual(pc, 0x06B41C)
+                self.assertEqual(cpu.get16(0x7E0480), 0x01B0)
+                self.assertEqual(cpu.get(0x7E0482), 1)  # exactly one message, no reforge line
                 self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x83)
-                self.assertEqual(cpu.get(0x7E0482), 0)
 
             # 4. Rescued + D6 cleared + ore + broken blade, Carry=0 -> $06B41C without reforge
             cpu.clear_ram()
