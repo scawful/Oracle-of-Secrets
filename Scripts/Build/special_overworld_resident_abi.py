@@ -571,8 +571,13 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
     """
     by_label = validate_native_resident_abi(
         native_plan, experimental_page_tile16=experimental_page_tile16)
+    shared_static = False
     if experimental_page_tile16:
-        native_plan, by_label = _share_static_resources(native_plan, by_label)
+        # Sharing returns the same plan when it saves nothing; only then is the
+        # output byte-identical to the legacy plan and carries no run table.
+        shared_plan, by_label = _share_static_resources(native_plan, by_label)
+        shared_static = shared_plan is not native_plan
+        native_plan = shared_plan
     end = native_plan['end_map']
     page_count = end - FIRST
     _require(type(data_pc) is int and type(capacity) is int
@@ -738,7 +743,7 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
         binary_path=binary_path, payload_hex=bytes(binary).hex(), payload_sha256=_sha(binary),
         placements=placements,
         **(dict(static_transfer_runs={str(a['parent_map_id']): a['static_runs'] for a in native_plan['areas']})
-           if experimental_page_tile16 else {}),
+           if shared_static else {}),
         animation_directory_byte_count=len(animation_raw),
         palette_directory_snes=palette_directory['snes'],
         palette_directory_byte_count=len(palette_raw),
