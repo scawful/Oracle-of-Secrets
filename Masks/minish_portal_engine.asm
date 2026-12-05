@@ -560,6 +560,8 @@ MinishHop_ProbePreCollision:
     LDA.b $8A
     CMP.b #$90 : BEQ .exit_fast
     CMP.b #$AD : BEQ .exit_fast
+    ; Only areas with a stump (Masks/minish_stump_areas.asm). X/Y are 8-bit.
+    TAX : LDA.l MinishStumpAreas|$800000, X : BEQ .exit_fast
 
     REP #$30
     LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
