@@ -525,8 +525,13 @@ class GoronVillagerCastTests(unittest.TestCase):
         expected_tbl = npc_stage.expected_ow_table_bytes()
         self.assertEqual(len(expected_tbl), 12 * 8)
         self.assertEqual(bytes(self.rom[ow_tbl_pc:ow_tbl_pc + len(expected_tbl)]), expected_tbl)
-        self.assertEqual(self.rom[ow_tbl_pc + 12 * 8], 0xFF)
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 12 * 8:ow_tbl_pc + 128]))
+        # Row 13: Biggoron voice on the $B2 summit (decisions.org 2026-12-05), then the $FF tail.
+        self.assertEqual(
+            bytes(self.rom[ow_tbl_pc + 12 * 8:ow_tbl_pc + 13 * 8]),
+            bytes([0xB2, 0x04, 0x00, 0x0A, 0x20, 0x05, 0xC8, 0x0C]),
+        )
+        self.assertEqual(self.rom[ow_tbl_pc + 13 * 8], 0xFF)
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 13 * 8:ow_tbl_pc + 128]))
 
     def test_nmi_8_stage_dma_and_mutual_exclusion(self):
         h = self.make_h()

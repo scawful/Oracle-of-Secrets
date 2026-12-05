@@ -48,6 +48,7 @@
 !GoronRole_GaroRumor     = $07 ; Desert Garo phantom rumor; reacts to GaroMaskOwned
 !GoronRole_DesertGuide   = $08 ; NW Goron Desert trail guide; reacts to Mines Opened
 !GoronRole_DarmaniSpirit = $09 ; SW $B1 NE altar unseen spirit -> Lens reveal -> Song of Healing -> GoronMaskOwned
+!GoronRole_Biggoron      = $0A ; SW $B2 summit: invisible voice under Biggoron's mouth (face is BG art) -> Summit Ore
 
 ; Configurable message IDs — currently wired to verified published expanded IDs.
 ; Provisional [PROVISIONAL DRAFT] replacement lines (proposed 0x234..0x242) live
@@ -895,6 +896,12 @@ endif
   RTS
 }
 
+; Biggoron voice (SW $B2 summit, Role $0A): invisible, solid talk point under
+; his mouth. Logic lives in Bank $6A (Items/heavy_sword.asm HeavySword_BiggoronTalk).
+GoronCast_BiggoronMain:
+  JSL HeavySword_BiggoronTalk
+  RTS
+
 ; ------------------------------------------------------------------------------
 ; Villager AI & Role-Aware Solicited Dialogue.
 ; Faces nearby player cleanly (0=Front, 1=Right, 2=Left), adds 1px slow idle
@@ -912,6 +919,9 @@ GoronCast_Main:
   LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .not_darmani
     JMP GoronCast_DarmaniMain
 .not_darmani
+  CMP.b #!GoronRole_Biggoron : BNE .not_biggoron
+    JMP GoronCast_BiggoronMain
+.not_biggoron
 
   JSL Sprite_PlayerCantPassThrough
 
@@ -985,7 +995,8 @@ GoronCast_EmitOam:
 ; ------------------------------------------------------------------------------
 GoronCast_Draw:
 {
-  LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .check_vram
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_Biggoron : BEQ .skip ; face is BG art
+  CMP.b #!GoronRole_DarmaniSpirit : BNE .check_vram
     LDA.l GoronMaskOwned : CMP.b #$01 : BEQ .skip
     LDA.w SprAction, X : BEQ .skip
 .check_vram
@@ -1347,8 +1358,12 @@ GoronCast_OwAreaTable:
   db $B0, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0260, $0EF0 ; (38,47) $B9 Caldera Trail Curled Boulder
   db $B0, !Sub_Goron_Darmani,  $00, !GoronRole_DarmaniSpirit : dw $0300, $0CC0 ; (48,12) $B1 NE Twin-Pillar Altar Darmani Spirit
 
-  ; Terminator + 3 reserved expansion slots (total exactly 128 B = 96 B + 32 B)
-  fillbyte $FF : fill 32
+  ; --- SW $B2/$BA tall parent: Biggoron summit (1 voice point) ---
+  ; Shelf under the mouth at parent-local (288,200); parent origin $0400,$0C00.
+  db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_Biggoron     : dw $0520, $0CC8 ; (18,12) $B2 Biggoron voice
+
+  ; Terminator + 2 reserved expansion slots (total exactly 128 B = 104 B + 24 B)
+  fillbyte $FF : fill 24
 GoronCast_OwAreaTableEnd:
 assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 
