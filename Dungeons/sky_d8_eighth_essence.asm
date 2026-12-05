@@ -42,7 +42,24 @@ SkyD8_Bank00RTL      = $00E33A
 if not(defined("SKYD8_LYRA_DROP_DEFINED"))
   !SKYD8_LYRA_DROP_DEFINED = 1
   SkyD8_LyraDropPending = $7F5F36
+  SkyD8_ArriveArea      = $7F5F37
 endif
+
+; D7 Kydrog escape (scawful 2026-12-05, option 1 + cove A): after Farore's
+; crystal scene in room $00A4, Link lands in the $B7 Cresc Sand horseshoe bay,
+; tile (20,15), with Farore beside him; the King of Red Lions sails in through
+; the bay's west mouth and moors at the water's edge; Farore rises north,
+; toward Courage. No cove text until scawful OKs the draft lines.
+!D7Cove_Area      = $B7
+!D7Cove_BoatStopX = $FFE8 ; moored hull 24 px west of Link (bay water, x 296 on $B7)
+!D7Cove_HoldFrames = 40   ; beat with the moored boat before Farore rises
+; First meeting with the King of Red Lions at the cove: its own bit (not
+; KORL_Unlocked $7EF439, which Flippers already set). Byte $7EF4E1 is the first
+; byte of FreeBlock_DreamsTail (Core/sram.asm); the assert fails the build if
+; that block is reallocated, so register it in Core/sram.asm when that file is free.
+D7Cove_Flags      = $7EF4E1
+!D7Cove_MetKoRL   = $01
+assert D7Cove_Flags == FreeBlock_DreamsTail, "D7Cove_Flags must be registered in Core/sram.asm"
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"
 assert read1($00E772) == $B9 || read1($00E772) == $5C || read1($00E772) == $22, "SkyD8 Decompress_sprite_arbitrary moved"
@@ -876,6 +893,8 @@ SkyD8_LyraSeaDropExit:
   .copy_cache
     LDA.l SkyD8_LyraDrop_Cache, X : STA.l $7EC140, X
     DEX #2 : BPL .copy_cache
+  ; D7_LyraCoveExit joins here (M=16 X=16, PHP/PHB pushed, DBR=$00).
+  .tail
   LDA.w #$0000
   STA.w $0696
   STA.w $0698
@@ -920,6 +939,44 @@ SkyD8_LyraDrop_Cache:
   dw $0000                      ; Unused cache word
   dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
 assert pc()-SkyD8_LyraDrop_Cache == $32
+
+; Entry from SkyD8_BossExit ($00F959) for D7 room $00A4 (M=8, X=8), after
+; Farore's crystal scene (stage 8, CrystalMaiden_KickOutOfDungeon). Seeds the
+; exit cache for the OW $B7 cove, arms SkyD8_LyraDropPending = $B7 (picked up
+; by SkyD8_Module10OpenGate) and joins the D8 exit tail: refill, maiden IRQ
+; teardown, music fade, Module $16 sub $04 -> Module $08.
+D7_LyraCoveExit:
+{
+  PHP : PHB
+  SEP #$30
+  PEA $0000 : PLB : PLB
+  LDA.b #!D7Cove_Area : STA.l SkyD8_LyraDropPending
+  REP #$30
+  LDX.w #$0030
+  .copy_cache
+    LDA.l D7Cove_Cache, X : STA.l $7EC140, X
+    DEX #2 : BPL .copy_cache
+  JMP SkyD8_LyraSeaDropExit_tail
+}
+
+; $32-byte exit cache for Lyra Sea OW $B7 (Small 32x32, origin X $0E00 Y $0C00),
+; tile (20,15) -> Link ($0F40,$0CF0) on the inner shore of the horseshoe bay.
+; The tail sets $A0/$A1 = $017F (>= $0124), so LoadCachedEntranceProperties
+; does not lift Link by $10. Scroll = Link - $78; triggers = Link +$1F/+7;
+; $84 = (scrollY & $1F0) << 3 | (scrollX & $1F0) >> 3 (same rule as the Goron
+; checkpoint and bar caches). Bounds are recomputed from the Pool tables.
+D7Cove_Cache:
+  dw $00B7, $0016               ; Area $B7, main/subscreen
+  dw $0C78, $0EC8               ; Scroll Y, Scroll X
+  dw $0CF0, $0F40               ; Link Y, Link X
+  dw $00B7, $0398               ; Area $B7, tilemap origin
+  dw $0D0F, $0F47               ; Camera triggers Y/X
+  dw $0C00, $0D1E, $0E00, $0F00 ; Small 32x32 camera bounds $0600-$0606
+  dw $0B20, $0E00, $0D00, $1000 ; Transition bounds $0610-$0616
+  dw $2000, $0000               ; Graphics bytes $0AA0-$0AA3 (reloaded by Pool)
+  dw $0000                      ; Unused cache word
+  dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
+assert pc()-D7Cove_Cache == $32
 
 ; Minish-Cap 64x48 Sanctuary Cloud ($C0/$C2 top, $CA/$CC mid, $C4/$C6 bottom — synced
 ; with Sprites/Bosses/d8_gyorg_obj.4bpp for zero boss->ceremony pop) + full 16x16
@@ -1017,11 +1074,15 @@ SkyD8_LyraArriveStart:
 ; When intercepted: skips 36f iris + 16f walk-on-water, starts Lyra Sea ambiance & music,
 ; clears hostile OW $A4 sprites, enters Module $09 sub $00 ($11=$FF -> INC $11 = $00),
 ; and starts Stage 1 of the OW $A4 arrival choreography at brightness 0.
+; Pending $B7 (D7 Kydrog escape, D7_LyraCoveExit) is intercepted the same way
+; on OW $B7; only Link's pose and the choreography init differ (D7Cove_ArriveInit).
 SkyD8_Module10OpenGate:
 {
-  LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .vanilla
+  LDA.l SkyD8_LyraDropPending : BEQ .vanilla
+  CMP.b $8A : BNE .vanilla              ; pending names the arrival area
   LDA.b $1B : BNE .vanilla
   LDA.b $8A : CMP.b #$A4 : BEQ .intercept
+  CMP.b #!D7Cove_Area : BEQ .intercept
 .vanilla
   JML $00F295
 
@@ -1029,6 +1090,7 @@ SkyD8_Module10OpenGate:
   PHB : PHX : PHY
   PEA $0000 : PLB : PLB
   LDA.b #$00 : STA.l SkyD8_LyraDropPending
+  LDA.b $8A : STA.l SkyD8_ArriveArea
   ; Neutral COLDATA & clear iris HDMA/windows (preserve $99/$9A Lyra Sea water color math).
   LDA.b #$20 : STA.b $9C
   LDA.b #$40 : STA.b $9D
@@ -1057,16 +1119,21 @@ SkyD8_Module10OpenGate:
 .clr_spr
     STZ.w $0DD0, X
     DEX : BPL .clr_spr
-  ; Hide Link above top of screen in full-body pose ($5D=0, $24=116) ready to plunge.
   STZ.b $13                             ; dark frame 0 -> Stage 1 fades in cleanly 0..15
+  LDA.b #$01 : STA.w $02E4 : STA.l InCutScene
+  LDA.b $8A : CMP.b #$A4 : BEQ .d8_pose
+    JSL D7Cove_ArriveInit               ; Link standing on the $B7 sand, Farore beside him
+    BRA .enter_module
+  .d8_pose
+  ; Hide Link above top of screen in full-body pose ($5D=0, $24=116) ready to plunge.
   LDA.b #$03 : STA.b $30
   LDA.b #$0C : STA.b $4B
   STZ.b $5D : STZ.w $0345
   LDA.b #$02 : STA.b $2F
   LDA.b #116 : STA.b $24
   STZ.b $25
-  LDA.b #$01 : STA.w $02E4 : STA.l InCutScene
   JSL SkyD8_LyraArriveInit
+  .enter_module
   ; Enter Module $09 sub $00 directly AFTER Sheet $55 decompress ($029AEA runs INC $11 -> $00).
   LDA.b #$09 : STA.b $10
   LDA.b #$FF : STA.b $11
@@ -1151,6 +1218,7 @@ SkyD8_LyraLoomiDropInit:
   PHB : PHX : PHY
   PEA $0000 : PLB : PLB
   JSR SkyD8_LoadFaroreSheet55
+  LDA.b #$A4 : STA.l SkyD8_ArriveArea
   LDA.b #$03 : STA.l SkyD8_ArriveStage
   LDA.b #$00 : STA.l SkyD8_ArriveTmr : STA.l SkyD8_LinkDropY : STA.l SkyD8_FaroreSway
   LDA.b #148 : STA.l SkyD8_FaroreOffY
@@ -1178,6 +1246,9 @@ SkyD8_LyraLoomiDropTick:
     PLX
   .no_vram
 
+  LDA.b $8A : CMP.b #!D7Cove_Area : BNE .d8_area
+    JMP D7Cove_Tick
+  .d8_area
   LDA.l SkyD8_ArriveStage
   BEQ .idle_ret
   CMP.b #$01 : BEQ .stage1
@@ -1550,6 +1621,113 @@ SkyD8_DrawLyraLoomiDrop:
 
 SkyD8_SwaySin:
   db  0,  2,  4,  5,  6,  5,  4,  2,  0, -2, -4, -5, -6, -5, -4, -2
+
+; ------------------------------------------------------------------------------
+; D7 Kydrog escape: OW $B7 cove arrival (pending $B7 from D7_LyraCoveExit).
+; Runs as ArriveStage 2 throughout, so KORL's docked-hull path draws Farore
+; (SkyD8_DrawLyraArrive) beside Link while the empty hull sails in; Link never
+; mounts here. D7Cove_Phase reuses SkyD8_LinkDropY (unused outside D8 stage 1):
+;   0 wake   32 f fade-in, Link standing on the sand, Farore beside him
+;   1 sail   KoRL glides in from the west (-160 -> -24 px) and moors
+;   2 hold   !D7Cove_HoldFrames beat
+;   3 rise   Farore rises north (toward Courage) in a sparkle trail
+;   4 free   KoRL unlocked + D7Cove_MetKoRL; control returns; the boat stays
+;            moored beside Link (board with A/R as at any dock)
+; ------------------------------------------------------------------------------
+D7Cove_Phase = SkyD8_LinkDropY
+
+; JSL from SkyD8_Module10OpenGate (OW $B7). Entry/Exit: M=8, X=8, DBR=$00.
+D7Cove_ArriveInit:
+{
+  PHX : PHY
+  STZ.b $4B : STZ.b $5D : STZ.w $0345   ; visible, standing, not swimming
+  LDA.b #$04 : STA.b $2F                ; face the bay mouth (west)
+  STZ.b $24 : STZ.b $25
+  JSR SkyD8_LoadFaroreSheet55
+  LDA.b #$02 : STA.l SkyD8_ArriveStage
+  LDA.b #$00
+  STA.l SkyD8_ArriveTmr : STA.l SkyD8_FaroreSway
+  STA.l SkyD8_FaroreOffY : STA.l D7Cove_Phase
+  REP #$20
+  LDA.w #$FF60 : STA.l SkyD8_BoatOffX   ; -160 px, off-screen west
+  SEP #$20
+  LDA.b #$FF : STA.l SkyD8_LoomiDropTmr ; busy flag for QA drivers
+  PLY : PLX
+  RTL
+}
+
+; JMP from SkyD8_LyraArriveTick when $8A == $B7. Entry M=8, X=8, DBR=$00.
+; Exit RTL with A = KORL command (0 none, 1 pre-arm hull, 2 update hull X).
+D7Cove_Tick:
+{
+  LDA.l SkyD8_ArriveStage : BNE .active
+    RTL                                 ; A = 0
+  .active
+  LDA.l D7Cove_Phase : BEQ .wake
+  CMP.b #$01 : BEQ .sail
+  CMP.b #$02 : BEQ .hold
+  CMP.b #$03 : BEQ .rise
+  JMP .free
+
+  .wake
+  LDA.l SkyD8_ArriveTmr
+  CMP.b #$0F : BCC + : LDA.b #$0F : +
+  STA.b $13
+  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+  CMP.b #32 : BCC .cmd1
+    JSR .next_phase
+  .cmd1
+  LDA.b #$01 : RTL
+
+  .sail
+  LDA.b #$0F : STA.b $13
+  ; Ease X offset like D8 stage 2: +3 below -52, then +2, stop at -24.
+  REP #$20
+  LDA.l SkyD8_BoatOffX
+  CMP.w #$FFCC : BCS .spd2
+    INC                                 ; far out: +3
+  .spd2
+  INC : INC
+  CMP.w #!D7Cove_BoatStopX : BCC .moving
+    LDA.w #!D7Cove_BoatStopX : STA.l SkyD8_BoatOffX
+    SEP #$20
+    LDA.b #$2B : STA.w $012F            ; fairy chime as the boat moors
+    JSR .next_phase
+    LDA.b #$02 : RTL
+  .moving
+  STA.l SkyD8_BoatOffX
+  SEP #$20
+  LDA.b #$02 : RTL
+
+  .hold
+  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+  CMP.b #!D7Cove_HoldFrames : BCC .cmd0
+    JSR .next_phase
+  .cmd0
+  LDA.b #$00 : RTL
+
+  .rise
+  LDA.l SkyD8_FaroreSway : CLC : ADC.b #$02 : STA.l SkyD8_FaroreSway
+  LDA.l SkyD8_FaroreOffY : CLC : ADC.b #$02 : STA.l SkyD8_FaroreOffY
+  CMP.b #156 : BCC .cmd0
+    JSR .next_phase
+    BRA .cmd0
+
+  .free
+  LDA.l KORL_Unlocked : ORA.b #$01 : STA.l KORL_Unlocked
+  LDA.l D7Cove_Flags : ORA.b #!D7Cove_MetKoRL : STA.l D7Cove_Flags
+  LDA.b #$00
+  STA.l SkyD8_ArriveStage : STA.l SkyD8_ArriveTmr
+  STA.l SkyD8_LoomiDropTmr : STA.l SkyD8_ArriveArea
+  STA.l D7Cove_Phase : STA.l InCutScene
+  STZ.w $02E4
+  RTL                                   ; A = 0
+
+  .next_phase
+  LDA.l D7Cove_Phase : INC : STA.l D7Cove_Phase
+  LDA.b #$00 : STA.l SkyD8_ArriveTmr
+  RTS
+}
 
 SkyD8_LyraArriveEnd:
 print "Bank6A SkyD8 Lyra Arrive End:    ", pc, " (used ", dec(SkyD8_LyraArriveEnd-SkyD8_LyraArriveStart), " B / 2048 B)"
