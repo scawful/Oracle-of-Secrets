@@ -80,7 +80,7 @@ STEP_REGISTRY: tuple[StepReg, ...] = (
         local_run='python3 Scripts/QA/progression_intent.py --check-change "$LOCAL_CI_PR_BASE_SHA"',
     ),
     StepReg("manifest-tests.yml", "test", "Set up Python", "skip"),
-    StepReg("manifest-tests.yml", "test", "Install map preview test dependency", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || python3.11 -m pip install --user -q Pillow'),
+    StepReg("manifest-tests.yml", "test", "Install map preview test dependency", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || { echo "local_ci: Pillow missing for python3.11; installs need scawful OK (AGENTS.md), so install it yourself" >&2; exit 1; }'),
     StepReg(
         "manifest-tests.yml",
         "test",
@@ -112,7 +112,7 @@ STEP_REGISTRY: tuple[StepReg, ...] = (
     StepReg("sprite-pose-tests.yml", "test", "Run sprite pose tests", "run_yaml"),
     StepReg("sprite-pose-tests.yml", "python", "Checkout", "skip"),
     StepReg("sprite-pose-tests.yml", "python", "Set up Python", "skip"),
-    StepReg("sprite-pose-tests.yml", "python", "Install Pillow", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || python3.11 -m pip install --user -q Pillow'),
+    StepReg("sprite-pose-tests.yml", "python", "Install Pillow", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || { echo "local_ci: Pillow missing for python3.11; installs need scawful OK (AGENTS.md), so install it yourself" >&2; exit 1; }'),
     StepReg(
         "sprite-pose-tests.yml",
         "python",
