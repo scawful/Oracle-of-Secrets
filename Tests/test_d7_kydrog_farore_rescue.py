@@ -344,6 +344,71 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def _sym(self, name: str) -> int:
+        addr = self.labels.get(f"Oracle_{name}") or self.labels.get(name)
+        if addr is None:
+            self.skipTest(f"{name} not in this build")
+        return addr
+
+    def test_kydrog_bounce_sets_hop_and_speed_in_every_phase(self):
+        # Phase 0 used to inherit $08/$09 from the draw (OAM priority bits) and
+        # other sprites, so its hops were erratic. Every phase now sets both.
+        cpu = self._cpu()
+        try:
+            cpu.add_rtl_stub(self._sym("Sprite_BounceTowardPlayer"), "Sprite_BounceTowardPlayer")
+            slot = 3
+            for phase, want in ((0, (0x0C, 0x18)), (1, (0x10, 0x20)), (2, (0x14, 0x28))):
+                cpu.put(SPR_MISCB + slot, phase)
+                cpu.put(0x0008, 0x30)  # leftover OAM priority bits
+                cpu.put(0x0009, 0xFF)  # leftover scratch from another sprite
+                cpu.call(self._sym("BounceBasedOnPhase"), x=slot, long_call=False)
+                self.assertEqual((cpu.get(0x0008), cpu.get(0x0009)), want, f"phase {phase}")
+            self.assertIn("Sprite_BounceTowardPlayer", cpu.stub_hits)
+        finally:
+            cpu.close()
+
+    def test_kydrog_too_close_check_is_symmetric(self):
+        # $0FB5 = |dy| and $0F = signed dx from Sprite_DirectionToFacePlayer.
+        # The old check compared signed bytes and only fired below-right.
+        cpu = self._cpu()
+        try:
+            target = self._sym("Kydrog_LinkWithin32")
+            cases = [
+                (0x10, 0x10, True), (0x10, 0xF0, True),   # right / left, close
+                (0x1F, 0xE1, True),                        # left edge, close
+                (0x10, 0xD0, False), (0x30, 0x00, False),  # far on x / far on y
+                (0x20, 0x00, False),                       # exactly 32 px is not close
+            ]
+            for abs_dy, dx, close in cases:
+                cpu.put(0x0FB5, abs_dy)
+                cpu.put(0x000F, dx)
+                cpu.call(target, x=1, long_call=False)
+                self.assertEqual(not cpu.cpu.c, close, f"|dy|={abs_dy:#x} dx={dx:#x}")
+        finally:
+            cpu.close()
+
+    def test_kydrog_movement_checks_walls_and_abscond_returns_to_walk(self):
+        # DoMovement calls Sprite_BounceFromTileCollision right after the hop.
+        start = self._sym("KydrogBoss_DoMovement")
+        bounce = self._sym("Sprite_BounceFromTileCollision")
+        pc = ((start >> 16) & 0x7F) * 0x8000 + (start & 0x7FFF)
+        body = self.rom_bytes[pc:pc + 48]
+        jsl = bytes([0x22, bounce & 0xFF, (bounce >> 8) & 0xFF, (bounce >> 16) & 0xFF])
+        jsl_hi = bytes([0x22, bounce & 0xFF, (bounce >> 8) & 0xFF, ((bounce >> 16) | 0x80) & 0xFF])
+        self.assertTrue(jsl in body or jsl_hi in body, "DoMovement must JSL Sprite_BounceFromTileCollision")
+
+        cpu = self._cpu()
+        try:
+            slot = 5
+            cpu.put(SPR_ACTION + slot, 0x0C)
+            cpu.put(0x0050, 0x11)  # direct page bytes the old Abscond corrupted
+            cpu.put(0x0040, 0x22)
+            cpu.call(self._sym("KydrogBoss_Abscond"), x=slot, long_call=False)
+            self.assertEqual(cpu.get(SPR_ACTION + slot), 0x01)
+            self.assertEqual((cpu.get(0x0050), cpu.get(0x0040)), (0x11, 0x22))
+        finally:
+            cpu.close()
+
     def test_d7_farore_window_type_forces_framed_box_only_in_d7(self):
         cpu = self._cpu()
         try:
