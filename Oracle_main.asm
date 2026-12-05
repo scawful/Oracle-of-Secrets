@@ -180,6 +180,9 @@ namespace Oracle
   ; Native BRK/COP -> SRAM crash record + crash screen (!ENABLE_CRASH_HANDLER).
   incsrc "Core/crash_handler.asm"
 
+  ; Test-only: pin GetRandomInt's H-counter term (!ENABLE_RNG_PIN, default 0).
+  incsrc "Core/rng_pin.asm"
+
   if !DISABLE_ITEMS == 0
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif

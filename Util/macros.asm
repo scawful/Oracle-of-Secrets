@@ -93,6 +93,10 @@ endif
 ; Native BRK/COP crash handler (Core/crash_handler.asm): SRAM crash record at
 ; $701E00 (Scripts/QA/crash_record.py) and a red hex crash screen. Beta default on.
 !ENABLE_CRASH_HANDLER               = 1
+; Test-only RNG seed pin (Core/rng_pin.asm): GetRandomInt ignores the PPU
+; H-counter so recorded controller tapes replay across builds. QA/replay builds
+; only (--enable ENABLE_RNG_PIN); never on in tester or shipping builds.
+!ENABLE_RNG_PIN                     = 0
 ; Invisible Kalyxo Castle ($0B <-> $4B) breach spot warp at ($07C0, $0400):
 ; Flagged off until physical breach tile/event is placed and wired.
 !ENABLE_FINALE_BREACH_SPOT_WARP     = 0
