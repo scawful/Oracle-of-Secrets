@@ -351,6 +351,10 @@
       "source_set": "shared",
       "path": "Dungeons/sky_d8_eighth_essence.asm"
     },
+    "shared:Dungeons/d7_cove_ship.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/d7_cove_ship.asm"
+    },
     "shared:Dungeons/dungeons.asm": {
       "source_set": "shared",
       "path": "Dungeons/dungeons.asm"
@@ -5474,6 +5478,30 @@
         "org $6AF800 ; @manifest-org-bank=$6A",
         "SkyD8_LyraArriveStart:",
         "SkyD8_LyraArriveEnd:"
+      ]
+    },
+    {
+      "id": "d7_cove_ship_bank66",
+      "owner": "D7 Kydrog escape: $B7 cove scene, Lyra Ship Farore draw driver and King of Red Lions first meeting ($66CC00-$66CFFF)",
+      "space": "snes_rom",
+      "base": 6736896,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Bounded read-only 65816 Bank $66 slice ($66CC00..$66CFFF, 1 KiB, after MmHms_Bank66End $66CB10 and before PortalRod_V2Bank66Start $66D000; zero-filled in the 2026-12-05 build).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $66D000.",
+      "save": "D7Cove_Flags $7EF4E1 (Core/sram.asm): bit 0 met KoRL at the ship, bit 1 Farore waits at the ship.",
+      "provenance": [
+        "shared:Dungeons/d7_cove_ship.asm",
+        "shared:Dungeons/dungeons.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $66CC00 ; @manifest-org-bank=$66",
+        "D7CoveShip_Start:",
+        "D7CoveShip_End:"
       ]
     },
     {

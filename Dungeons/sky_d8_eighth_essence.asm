@@ -45,21 +45,17 @@ if not(defined("SKYD8_LYRA_DROP_DEFINED"))
   SkyD8_ArriveArea      = $7F5F37
 endif
 
-; D7 Kydrog escape (scawful 2026-12-05, option 1 + cove A): after Farore's
-; crystal scene in room $00A4, Link lands in the $B7 Cresc Sand horseshoe bay,
-; tile (20,15), with Farore beside him; the King of Red Lions sails in through
-; the bay's west mouth and moors at the water's edge; Farore rises north,
-; toward Courage. No cove text until scawful OKs the draft lines.
-!D7Cove_Area      = $B7
-!D7Cove_BoatStopX = $FFE8 ; moored hull 24 px west of Link (bay water, x 296 on $B7)
-!D7Cove_HoldFrames = 40   ; beat with the moored boat before Farore rises
-; First meeting with the King of Red Lions at the cove: its own bit (not
-; KORL_Unlocked $7EF439, which Flippers already set). Byte $7EF4E1 is the first
-; byte of FreeBlock_DreamsTail (Core/sram.asm); the assert fails the build if
-; that block is reallocated, so register it in Core/sram.asm when that file is free.
-D7Cove_Flags      = $7EF4E1
-!D7Cove_MetKoRL   = $01
-assert D7Cove_Flags == FreeBlock_DreamsTail, "D7Cove_Flags must be registered in Core/sram.asm"
+; D7 Kydrog escape (scawful 2026-12-05, option 1 + cove A, then the Lyra
+; Ship): after Farore's crystal scene in room $00A4, Link lands in the $B7
+; Cresc Sand horseshoe bay, tile (20,15), with Farore beside him; she rises
+; and goes ahead to the Lyra Ship, where she calls the King of Red Lions
+; (Dungeons/d7_cove_ship.asm). No text until scawful OKs the draft lines.
+!D7Cove_Area       = $B7
+!D7Cove_HoldFrames = 40   ; beat on the sand before Farore rises
+; D7Cove_Flags ($7EF4E1, Core/sram.asm): bit 0 met the King of Red Lions at
+; the ship (its own bit: Flippers already set KORL_Unlocked), bit 1 Farore
+; waits at the Lyra Ship.
+!D7Cove_MetKoRL    = $01
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"
 assert read1($00E772) == $B9 || read1($00E772) == $5C || read1($00E772) == $22, "SkyD8 Decompress_sprite_arbitrary moved"
@@ -1246,8 +1242,9 @@ SkyD8_LyraLoomiDropTick:
     PLX
   .no_vram
 
-  LDA.b $8A : CMP.b #!D7Cove_Area : BNE .d8_area
-    JMP D7Cove_Tick
+  ; D7 escape scenes ($B7 cove, Lyra Ship) run in Bank $66.
+  LDA.l SkyD8_ArriveArea : CMP.b #$A4 : BEQ .d8_area
+    JML D7Cove_Tick
   .d8_area
   LDA.l SkyD8_ArriveStage
   BEQ .idle_ret
@@ -1622,111 +1619,16 @@ SkyD8_DrawLyraLoomiDrop:
 SkyD8_SwaySin:
   db  0,  2,  4,  5,  6,  5,  4,  2,  0, -2, -4, -5, -6, -5, -4, -2
 
-; ------------------------------------------------------------------------------
-; D7 Kydrog escape: OW $B7 cove arrival (pending $B7 from D7_LyraCoveExit).
-; Runs as ArriveStage 2 throughout, so KORL's docked-hull path draws Farore
-; (SkyD8_DrawLyraArrive) beside Link while the empty hull sails in; Link never
-; mounts here. D7Cove_Phase reuses SkyD8_LinkDropY (unused outside D8 stage 1):
-;   0 wake   32 f fade-in, Link standing on the sand, Farore beside him
-;   1 sail   KoRL glides in from the west (-160 -> -24 px) and moors
-;   2 hold   !D7Cove_HoldFrames beat
-;   3 rise   Farore rises north (toward Courage) in a sparkle trail
-;   4 free   KoRL unlocked + D7Cove_MetKoRL; control returns; the boat stays
-;            moored beside Link (board with A/R as at any dock)
-; ------------------------------------------------------------------------------
-D7Cove_Phase = SkyD8_LinkDropY
-
-; JSL from SkyD8_Module10OpenGate (OW $B7). Entry/Exit: M=8, X=8, DBR=$00.
-D7Cove_ArriveInit:
+; D7 Kydrog escape: the cove init/tick and Farore's own draw driver live in
+; Bank $66 (Dungeons/d7_cove_ship.asm). Long entry to the Farore sheet loader
+; for them. Entry/Exit: M=8, X=8; sets DBR=$00 around the call.
+SkyD8_LoadFaroreSheet55_Long:
 {
-  PHX : PHY
-  STZ.b $4B : STZ.b $5D : STZ.w $0345   ; visible, standing, not swimming
-  LDA.b #$04 : STA.b $2F                ; face the bay mouth (west)
-  STZ.b $24 : STZ.b $25
+  PHB
+  PEA $0000 : PLB : PLB
   JSR SkyD8_LoadFaroreSheet55
-  LDA.b #$02 : STA.l SkyD8_ArriveStage
-  LDA.b #$00
-  STA.l SkyD8_ArriveTmr : STA.l SkyD8_FaroreSway
-  STA.l SkyD8_FaroreOffY : STA.l D7Cove_Phase
-  REP #$20
-  LDA.w #$FF60 : STA.l SkyD8_BoatOffX   ; -160 px, off-screen west
-  SEP #$20
-  LDA.b #$FF : STA.l SkyD8_LoomiDropTmr ; busy flag for QA drivers
-  PLY : PLX
+  PLB
   RTL
-}
-
-; JMP from SkyD8_LyraArriveTick when $8A == $B7. Entry M=8, X=8, DBR=$00.
-; Exit RTL with A = KORL command (0 none, 1 pre-arm hull, 2 update hull X).
-D7Cove_Tick:
-{
-  LDA.l SkyD8_ArriveStage : BNE .active
-    RTL                                 ; A = 0
-  .active
-  LDA.l D7Cove_Phase : BEQ .wake
-  CMP.b #$01 : BEQ .sail
-  CMP.b #$02 : BEQ .hold
-  CMP.b #$03 : BEQ .rise
-  JMP .free
-
-  .wake
-  LDA.l SkyD8_ArriveTmr
-  CMP.b #$0F : BCC + : LDA.b #$0F : +
-  STA.b $13
-  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
-  CMP.b #32 : BCC .cmd1
-    JSR .next_phase
-  .cmd1
-  LDA.b #$01 : RTL
-
-  .sail
-  LDA.b #$0F : STA.b $13
-  ; Ease X offset like D8 stage 2: +3 below -52, then +2, stop at -24.
-  REP #$20
-  LDA.l SkyD8_BoatOffX
-  CMP.w #$FFCC : BCS .spd2
-    INC                                 ; far out: +3
-  .spd2
-  INC : INC
-  CMP.w #!D7Cove_BoatStopX : BCC .moving
-    LDA.w #!D7Cove_BoatStopX : STA.l SkyD8_BoatOffX
-    SEP #$20
-    LDA.b #$2B : STA.w $012F            ; fairy chime as the boat moors
-    JSR .next_phase
-    LDA.b #$02 : RTL
-  .moving
-  STA.l SkyD8_BoatOffX
-  SEP #$20
-  LDA.b #$02 : RTL
-
-  .hold
-  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
-  CMP.b #!D7Cove_HoldFrames : BCC .cmd0
-    JSR .next_phase
-  .cmd0
-  LDA.b #$00 : RTL
-
-  .rise
-  LDA.l SkyD8_FaroreSway : CLC : ADC.b #$02 : STA.l SkyD8_FaroreSway
-  LDA.l SkyD8_FaroreOffY : CLC : ADC.b #$02 : STA.l SkyD8_FaroreOffY
-  CMP.b #156 : BCC .cmd0
-    JSR .next_phase
-    BRA .cmd0
-
-  .free
-  LDA.l KORL_Unlocked : ORA.b #$01 : STA.l KORL_Unlocked
-  LDA.l D7Cove_Flags : ORA.b #!D7Cove_MetKoRL : STA.l D7Cove_Flags
-  LDA.b #$00
-  STA.l SkyD8_ArriveStage : STA.l SkyD8_ArriveTmr
-  STA.l SkyD8_LoomiDropTmr : STA.l SkyD8_ArriveArea
-  STA.l D7Cove_Phase : STA.l InCutScene
-  STZ.w $02E4
-  RTL                                   ; A = 0
-
-  .next_phase
-  LDA.l D7Cove_Phase : INC : STA.l D7Cove_Phase
-  LDA.b #$00 : STA.l SkyD8_ArriveTmr
-  RTS
 }
 
 SkyD8_LyraArriveEnd:

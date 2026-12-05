@@ -185,6 +185,7 @@ print  "End of sky_d8_award.asm           ", pc
 incsrc "Dungeons/d7_farore_rescue.asm"
 
 incsrc "Dungeons/sky_d8_eighth_essence.asm"
+incsrc "Dungeons/d7_cove_ship.asm"
 print  "End of d7_farore_rescue.asm       ", pc
 
 incsrc "Dungeons/attract_royal_graphics.asm"

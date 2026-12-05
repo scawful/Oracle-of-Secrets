@@ -230,6 +230,9 @@ Horse_FrameEndScan:
 if not(defined("NO_KORL_MOUNT"))
   JSL KORL_FrameEndDockedOam
 endif
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  JSL D7Farore_FrameEnd                  ; D7 escape: Farore at the cove / Lyra Ship
+endif
 if defined("MAGIC_BEAN_OAM_HOOKS")
   if !DISABLE_SPRITES == 0
     JSL MagicBean_FrameEndScan_Long

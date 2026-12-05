@@ -487,7 +487,14 @@ KORL_FrameTick:
         LDA.b $20 : STA.l KORL_AnchorY
         SEP #$20
         LDA.b $8A : STA.l KORL_AnchorArea
-        LDA.b #$06 : STA.l KORL_AnchorDir
+        ; Hull faces Link: from the west (BoatOffX < 0) it faces right,
+        ; from the east (D7 Lyra Ship, BoatOffX > 0) it faces left.
+        LDA.l SkyD8_BoatOffX+1 : BMI .arrive_face_right
+          LDA.b #$04 : BRA .arrive_set_dir
+        .arrive_face_right
+        LDA.b #$06
+        .arrive_set_dir
+        STA.l KORL_AnchorDir
         LDA.b #$01 : STA.l KORL_HasAnchor
     .no_arrive_tick
   endif

@@ -1025,6 +1025,11 @@ FreeBlock_Dreams   = $7EF43E  ; 97 bytes [F43E,F49F)
 LyraCurrentTailFlags   = $7EF4C0 ; 32 bytes [F4C0,F4E0)
 LyraCurrentTailVersion = $7EF4E0 ; one byte
 FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
+; D7 Kydrog escape, cove -> Lyra Ship (Dungeons/d7_cove_ship.asm): bit 0 met
+; the King of Red Lions at the ship, bit 1 Farore waits at the Lyra Ship.
+; Covered by the native five-page save/checksum/new-file clear.
+D7Cove_Flags           = $7EF4E1
+assert D7Cove_Flags == FreeBlock_DreamsTail
 
 ; ---------------------------------------------------------
 ; FREE BLOCK SUMMARY
@@ -1038,7 +1043,7 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; | $7EF3B3  | $7EF3B3  | 1     | Large prefix       |
 ; | $7EF3C3  | $7EF3C3  | 1     | Large remainder    |
 ; | $7EF43E  | $7EF49E  | 97    | Dreams prefix      |
-; | $7EF4E1  | $7EF4FD  | 29    | Dreams remainder   |
+; | $7EF4E4  | $7EF4FD  | 26    | Dreams remainder (F4E1 D7Cove_Flags, F4E2-3 room flags $14F) |
 ; |----------|----------|-------|--------------------|
 ; | Free-list comments describe candidates, not allocation grants.     |
 ; ---------------------------------------------------------
