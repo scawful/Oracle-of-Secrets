@@ -177,6 +177,9 @@ namespace Oracle
 
   incsrc "Core/fastrom_boot.asm"
 
+  ; Native BRK/COP -> SRAM crash record + crash screen (!ENABLE_CRASH_HANDLER).
+  incsrc "Core/crash_handler.asm"
+
   if !DISABLE_ITEMS == 0
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif

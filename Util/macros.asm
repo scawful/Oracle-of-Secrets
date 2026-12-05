@@ -90,6 +90,9 @@ endif
 ; Overworld $80-$BF cached-exit load and dungeon room fall). Default off so
 ; shipping ROM bytes are unchanged; opt in with --enable ENABLE_DEBUG_TOOLS.
 !ENABLE_DEBUG_TOOLS                 = 0
+; Native BRK/COP crash handler (Core/crash_handler.asm): SRAM crash record at
+; $701E00 (Scripts/QA/crash_record.py) and a red hex crash screen. Beta default on.
+!ENABLE_CRASH_HANDLER               = 1
 ; Invisible Kalyxo Castle ($0B <-> $4B) breach spot warp at ($07C0, $0400):
 ; Flagged off until physical breach tile/event is placed and wired.
 !ENABLE_FINALE_BREACH_SPOT_WARP     = 0
