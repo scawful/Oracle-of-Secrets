@@ -253,11 +253,11 @@ class ShrineBuiltRomTests(unittest.TestCase):
 
         # 2) Global SpriteBlocksets $6C (ss 0x2C) and $72 (ss 0x32) unchanged.
         self.assertEqual(compat.decode_sprite_blockset(rom, 0x6C), [0x92, 0x91, 0x95, 0xC5])
-        self.assertEqual(compat.decode_sprite_blockset(rom, 0x72), [0x92, 0x91, 0x95, 0xC9])
+        self.assertEqual(compat.decode_sprite_blockset(rom, 0x72), [0xB0, 0x82, 0x95, 0xC9])  # Booki split 4d588a70a: Booki $B0, Pols Voice $82
 
         # 3) Shrine rooms 0x00CA..0x007A spritesets and exclusive usage of 0x2C / 0x32.
         layout = RoomLayout.read(rom)
-        expected_ss = {0x00CA: 0x32, 0x00BA: 0x2C, 0x00AA: 0x2C, 0x009A: 0x32, 0x008A: 0x2C, 0x007A: 0x32}
+        expected_ss = {0x00CA: 0x32, 0x00BA: 0x2C, 0x00AA: 0x2C, 0x009A: 0x32, 0x008A: 0x33, 0x007A: 0x32}  # 0x33: Booki split 4d588a70a
         for rid in range(layout.count):
             rh = sic.read_room_header(rom, rid, layout)
             if not rh:
