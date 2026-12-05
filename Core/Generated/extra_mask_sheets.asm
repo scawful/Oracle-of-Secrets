@@ -8,7 +8,9 @@
 ;   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet
 ;   $XX:F000..$XX:F01F ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)
 ;   Bank $7B tail ($7B:F020..$7B:FFFF) -> Reserved for Masks/goron_mask.asm
+;   Bank $7C tail ($7C:F020..$7C:FFFF) -> Abyss GBC Jabu stream segment (gen_abyss_gbc.py)
 ;   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)
+;   Bank $7D tail ($7D:F4C0..$7D:FFFF) -> Abyss GBC Jabu stream segment (gen_abyss_gbc.py)
 ; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.
 ; ==============================================================================
 
@@ -42,7 +44,7 @@ ExtraMaskPal_02_frog:
   dw $599D, $3647, $3B68, $0A4A, $12EF, $2A5C, $1571, $7A18
 assert pc() == $7CF020, "Extra Mask 02 palette must be $0020 bytes"
 ExtraMaskTail_02_frog:
-  fillbyte $00 : fill $0FE0
+  ; $7C:F020..$7C:FFFF owned by Abyss GBC Jabu stream segment (Scripts/Generate/gen_abyss_gbc.py BANK7C_*)
 
 ; Extra Mask #3: FIERCE DEITY (Bank $7D, PC 0x3E8000, gfx sha256:cdf327817e64a6d3)
 org $7D8000 ; @manifest-org-bank=$7D
@@ -68,6 +70,6 @@ assert pc() == $7DF4C0, "Fierce Deity VFX pack must be $0180 bytes"
 FierceDeity_VfxTempestArc = $7DF3C0
 FierceDeity_VfxProps      = $7DF440
 ExtraMaskTail_03_fierce_deity:
-  fillbyte $00 : fill $0B40
+  ; $7D:F4C0..$7D:FFFF ($0B40 B) owned by Abyss GBC Jabu stream segment (Scripts/Generate/gen_abyss_gbc.py BANK7D_*)
 
 pullpc

@@ -94,7 +94,7 @@
 ; group lw_ranch_timber -> lw_ranch_timber: 101 108
 ; group lw_fortune_smith_timber -> lw_fortune_smith_timber: 111 121
 ; group lw_fortune_teller_timber -> lw_fortune_teller_timber: 122
-; group zora_jabu_chambers -> zora_jabu_chambers: 105 130 131 132 133 134
+; group zora_jabu_chambers -> zora_jabu_chambers: 105
 ; group goron_storage -> goron_storage: 10D
 ; group triforce_sanctuary -> triforce_sanctuary: 000 010
 ; group glacia_estate_first_floor -> glacia_estate_first_floor: 0DB 0CB 0BB 0BC 0BD 0AD 0CC
@@ -145,7 +145,7 @@ WallSel_RoomProfile:
   db $06, $26, $25, $25, $25, $28, $25, $25, $26, $25, $11, $0A, $11, $29, $2B, $25
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
   db $21, $27, $2C, $04, $11, $04, $11, $13, $25, $00, $0A, $0A, $00, $00, $0B, $03
-  db $28, $28, $28, $28, $28, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
+  db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
@@ -2457,7 +2457,7 @@ WallSel_RoomSyncStyle:
   db $00, $A1, $A0, $A0, $A0, $A3, $A0, $A0, $A1, $A0, $8C, $85, $8C, $A4, $A7, $A0
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
   db $9D, $A2, $A8, $00, $8C, $00, $8C, $8E, $A0, $00, $85, $85, $00, $00, $86, $81
-  db $A3, $A3, $A3, $A3, $A3, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
+  db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:

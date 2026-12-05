@@ -550,21 +550,6 @@ assert read1($00DD9D) == $22, "kit zora_dark_v10 slot 5 source is not sheet $22"
 
 ; ---- kit zora_jabu_chambers -> profile 40 zora_jabu_chambers ----
 assert read1(($220000|read2($228000+$20A))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$20A))+1)*4)) == $0A, "room $105 header no longer matches kit zora_jabu_chambers"
-if read2($228000+$260) >= $8000
-  assert read1(($220000|read2($228000+$260))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$260))+1)*4)) == $0A, "room $130 header no longer matches kit zora_jabu_chambers"
-endif
-if read2($228000+$262) >= $8000
-  assert read1(($220000|read2($228000+$262))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$262))+1)*4)) == $0A, "room $131 header no longer matches kit zora_jabu_chambers"
-endif
-if read2($228000+$264) >= $8000
-  assert read1(($220000|read2($228000+$264))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$264))+1)*4)) == $0A, "room $132 header no longer matches kit zora_jabu_chambers"
-endif
-if read2($228000+$266) >= $8000
-  assert read1(($220000|read2($228000+$266))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$266))+1)*4)) == $0A, "room $133 header no longer matches kit zora_jabu_chambers"
-endif
-if read2($228000+$268) >= $8000
-  assert read1(($220000|read2($228000+$268))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$268))+1)*4)) == $0A, "room $134 header no longer matches kit zora_jabu_chambers"
-endif
 assert read1($00E07D) == $15, "kit zora_jabu_chambers slot 2 source is not sheet $15"
 assert read1($00DD9B) == $08, "kit zora_jabu_chambers slot 3 source is not sheet $08"
 

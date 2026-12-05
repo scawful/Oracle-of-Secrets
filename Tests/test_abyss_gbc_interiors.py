@@ -239,7 +239,7 @@ class AbyssGbcToolingTests(unittest.TestCase):
     def test_styles_json_schema_and_full_abyss_parity(self) -> None:
         _, defaults, styles, _ = gag.load_styles_config(ABYSS_DIR / "styles.json")
         self.assertEqual([s["name"] for s in styles], [
-            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave", "frost", "minish_house", "maku_inside"
+            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave", "frost", "minish_house", "maku_inside", "jabu"
         ])
         self.assertEqual(defaults["diagonal"], "slope45")
         self.assertTrue(defaults["skip_unchanged_sheets"])
@@ -264,6 +264,8 @@ class AbyssGbcToolingTests(unittest.TestCase):
         self.assertEqual(room_to_style[0x14B], "windmill")
         self.assertEqual(room_to_style[0x14C], "maku_inside")
         self.assertEqual(room_to_style[0x14D], "minish_house")
+        for jabu_room in range(0x130, 0x135):
+            self.assertEqual(room_to_style[jabu_room], "jabu")
         for r in (0x00F, 0x0F4, 0x0F5, 0x100, 0x102, 0x107, 0x110, 0x11C, 0x122):
             self.assertEqual(room_to_style[r], "house", f"Room 0x{r:03X} expected house")
         self.assertNotIn(0x111, room_to_style, "Archery $111 relocated to Light World Toadstool Woods")
