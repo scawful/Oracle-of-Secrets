@@ -364,6 +364,26 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
                     "module": mod, "area": rt.u8(M["AREA"]), "room": rt.u16(M["ROOM"]),
                     "world": rt.u8(M["WORLD"]), "gamestate": rt.u8(M["GAMESTATE"]),
                     "crystals": rt.u8(M["CRYSTALS"]), "follower": rt.u8(M["FOLLOWER"])})
+                # D7 escape to the $B7 cove: follow the arrival until control returns.
+                if mod == 0x09 and rt.u8(M["AREA"]) == 0xB7:
+                    for g in range(900):
+                        phase, stage = rt.u8(0x7F5FBD), rt.u8(0x7F5FBB)
+                        if stage and phase == 2 and "moored" not in post:
+                            post["moored"] = f + 4 * g
+                            rt.snap("12_cove_moored", "King of Red Lions moored beside Link",
+                                    {"boat_offx": rt.u16(0x7F5FBE), "link": [rt.u16(0x7E0022), rt.u16(0x7E0020)]})
+                        if stage and phase == 3 and "rise" not in post:
+                            post["rise"] = f + 4 * g
+                            rt.step(24)
+                            rt.snap("13_cove_farore_rises", "Farore rises north toward Courage")
+                        if stage == 0:
+                            post["released"] = f + 4 * g
+                            rt.step(8)
+                            rt.snap("14_cove_released", "Control returns, boat moored", {
+                                "korl_unlocked": rt.u8(0x7EF439), "cove_flags": rt.u8(0x7EF4E1),
+                                "cutscene": rt.u8(0x7EF303), "link": [rt.u16(0x7E0022), rt.u16(0x7E0020)]})
+                            break
+                        rt.step(4)
                 break
             rt.step(4)
         report["post"] = post
