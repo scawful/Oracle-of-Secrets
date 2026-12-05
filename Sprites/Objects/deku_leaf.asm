@@ -244,12 +244,22 @@ Sprite_DekuLeaf_Main:
       +
 
       LDA.b $10 : CMP.b #$0B : BEQ .exit
-        LDA.b $8A : AND.b #$40 : STA.b $7B : BEQ .no_mirror_portal
-          LDA.b $20 : STA.w $1ADF
-          LDA.b $21 : STA.w $1AEF
-          LDA.b $22 : STA.w $1ABF
-          LDA.b $23 : STA.w $1ACF
-        .no_mirror_portal
+        if !DISABLE_OVERWORLD == 0
+          ; Same origin capture as Mirror_TryToWarp (A4): sets $7B, saves Link's
+          ; coords to $1ABF/$1ACF/$1ADF/$1AEF in BOTH directions and arms
+          ; VortexWorld ($40 Kalyxo->Abyss, $01 Abyss->Kalyxo, $00 on $80+), so
+          ; the arrival screen spawns the $6C return vortex on the landing.
+          ; The old inline copy skipped Kalyxo origins, so Loom Beach $3D ->
+          ; $7D never got a way back (beta3_jabu_route_2026-12-03).
+          JSL AbyssVortex_CaptureOrigin
+        else
+          LDA.b $8A : AND.b #$40 : STA.b $7B : BEQ .no_mirror_portal
+            LDA.b $20 : STA.w $1ADF
+            LDA.b $21 : STA.w $1AEF
+            LDA.b $22 : STA.w $1ABF
+            LDA.b $23 : STA.w $1ACF
+          .no_mirror_portal
+        endif
         LDA.b #$23
 
         #SetGameModeLikeMirror:
