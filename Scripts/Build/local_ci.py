@@ -616,6 +616,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--parallel", type=int, default=1, metavar="N")
     parser.add_argument("--keep-going", action="store_true")
     parser.add_argument("--skip-drift", action="store_true")
+    parser.add_argument(
+        "--keep-workspace",
+        action="store_true",
+        help="Keep the temp workspace clone for debugging (deleted by default)",
+    )
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
 
@@ -643,7 +648,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     payload = {
-        "workspace": str(workspace),
+        "workspace": str(workspace) if args.keep_workspace else None,
         "results": [
             {
                 "job": jr.job_key,
@@ -667,8 +672,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print_human(results)
-        if workspace:
-            print(f"temp workspace: {workspace}")
+        if workspace and args.keep_workspace:
+            print(f"temp workspace kept: {workspace}")
+    if workspace and not args.keep_workspace:
+        shutil.rmtree(workspace, ignore_errors=True)
 
     return 0 if all(jr.success for jr in results) else 1
 
