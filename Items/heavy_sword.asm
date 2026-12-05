@@ -355,6 +355,7 @@ pullpc
 !HEAVY_SWORD_GRANT_MSG       = $01B2 ; placeholder until final story binding
 !HEAVY_SWORD_GRANTED_MSG     = $01B0 ; placeholder until final story binding
 !HEAVY_SWORD_REFORGE_MSG     = $00DE ; placeholder until final story binding
+!HEAVY_SWORD_NEED_ORE_MSG    = $01B0 ; placeholder: smiths ask for summit ore (DIALOGUE_DRAFT.md)
 
 pushpc
 org $06B404 ; @hook module=Items name=HeavySword_SmithState0Hook kind=jml target=HeavySword_SmithState0Hook expected_m=8 expected_x=8 protected_size=8
@@ -498,12 +499,13 @@ HeavySword_SmithState0Hook:
 {
   LDA.l $7EF3C9 : AND.b #$20 : BEQ .not_rescued
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BEQ .vanilla_rescued
-  ; Biggoron's Summit Ore (decisions.org 2026-12-05) is the reforge material.
-  LDA.l RedRockQuestFlags : AND.b #!RedRock_SummitOre : BEQ .vanilla_rescued
   LDA.l SwordSlotFlags
   AND.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged
   CMP.b #!SwordSlot_HeavyOwned
   BNE .vanilla_rescued
+  ; Biggoron's Summit Ore (decisions.org 2026-12-05) is the reforge material.
+  ; Without it the smiths name what they need instead of the vanilla line.
+  LDA.l RedRockQuestFlags : AND.b #!RedRock_SummitOre : BEQ .need_ore
 
   LDY.b #(!HEAVY_SWORD_REFORGE_MSG>>8)
   LDA.b #(!HEAVY_SWORD_REFORGE_MSG&$FF)
@@ -511,6 +513,12 @@ HeavySword_SmithState0Hook:
   BCC .done
     JSL HeavySword_Reforge
   .done
+  JML $06B41C
+
+  .need_ore
+  LDY.b #(!HEAVY_SWORD_NEED_ORE_MSG>>8)
+  LDA.b #(!HEAVY_SWORD_NEED_ORE_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessage
   JML $06B41C
 
   .vanilla_rescued
