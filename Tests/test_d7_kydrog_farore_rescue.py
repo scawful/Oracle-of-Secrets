@@ -664,14 +664,14 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
                 if cpu.get(self.ARRIVE_STAGE) == 0:
                     break
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
-            # The hull comes in from the open sea (east) and moors 24 px east of Link, facing west.
+            # The hull comes in from the open sea (east) and moors 40 px east of Link, facing west.
             moving = [x for x in offx if 0 < x <= 0xA0]
             self.assertEqual(moving[0], 0xA0)
-            self.assertEqual(offx[-1], 0x0018)
+            self.assertEqual(offx[-1], 0x0028)
             self.assertTrue(all(b <= a for a, b in zip(moving, moving[1:])))
             self.assertEqual(dirs, {0x04})
             self.assertEqual(cpu.get(self.KORL_HAS_ANCHOR), 1)
-            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B70 + 0x18)
+            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B70 + 0x28)
             # First meeting recorded; Farore still waits at the ship.
             self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x01)
             self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x03)

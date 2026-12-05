@@ -207,6 +207,9 @@ class Proof(sr.MesenRuntime):
                 self.tap("A", 4, 8)
                 continue
             lx, ly = self.u16(M["LINK_X"]), self.u16(M["LINK_Y"])
+            if self.u8(0x7F5FBB):  # an arrival scene took control (Lyra Ship notch): stop steering
+                return {"ok": True, "scene": True, "frames": f, "swim_frames": swam, "link": [lx, ly],
+                        "area": self.u8(M["AREA"]), "swimming": self.u8(0x7E005D) == 4}
             dx, dy = x - lx, y - ly
             if abs(dx) <= tol and abs(dy) <= tol:
                 return {"ok": True, "frames": f, "swim_frames": swam, "link": [lx, ly], "area": self.u8(M["AREA"])}

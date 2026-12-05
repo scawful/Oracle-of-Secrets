@@ -40,7 +40,7 @@
 !D7Ship_NotchY0      = $0BE0
 !D7Ship_NotchY1      = $0C40
 !D7Ship_BoatStartX   = $00A0      ; +160 px: hull starts off-screen east (open sea)
-!D7Ship_BoatStopX    = $0018      ; +24 px: moors beside Link, facing the ship (west)
+!D7Ship_BoatStopX    = $0028      ; +40 px: moors beside Link (hull clear of him), facing the ship (west)
 !D7Ship_CallFrames   = 48
 !D7Ship_HoldFrames   = 40
 
