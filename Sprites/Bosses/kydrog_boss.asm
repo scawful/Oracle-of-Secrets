@@ -94,15 +94,29 @@ org $1ECD97
   LDA.b #$0A
 pullpc
 
+; Within 32 px on both axes: taunt instead of walking. Sprite_DirectionToFacePlayer
+; leaves signed deltas in $0E (y) / $0F (x) and |dy| in $0FB5; the old check
+; compared the signed bytes, so it fired only when Link was below-right.
 macro StopIfTooClose()
-  LDA $0E : CMP.b #$0020 : BCS +
-  CLC
-  LDA $0F : CMP.b #$0020 : BCS +
+  JSR Kydrog_LinkWithin32 : BCS +
   LDA.b #$20 : STA.w SprTimerD, X ; set timer E to 0x20
   %GotoAction(7)
   RTS
 +
 endmacro
+
+; Carry clear when Link is within 32 px of Kydrog on both axes.
+; Reads Sprite_DirectionToFacePlayer's results ($0FB5 = |dy|, $0F = dx).
+Kydrog_LinkWithin32:
+{
+  LDA.w $0FB5 : CMP.b #$20 : BCS .far
+  LDA.b $0F : BPL .pos_x
+    EOR.b #$FF : INC A
+  .pos_x
+  CMP.b #$20
+  .far
+  RTS
+}
 
 RandomStalfosOffspring:
 {
@@ -125,15 +139,21 @@ RandomStalfosOffspring:
   RTS
 }
 
+; $08 = hop height, $09 = speed for Sprite_BounceTowardPlayer. Every phase
+; sets both: phase 0 used to inherit scratch left by the draw ($08 = OAM
+; priority bits) and by other sprites ($09), so its hops were erratic.
 BounceBasedOnPhase:
 {
-  LDA.w !KydrogPhase, X : BEQ .phase_one
-    CMP.b #$01 : BEQ .phase_two
+  LDA.w !KydrogPhase, X : BEQ .phase_zero
+    CMP.b #$01 : BEQ .phase_one
       LDA.b #$14 : STA.b $08 : LDA.b #$28 : STA.b $09
-      BRA .phase_one
-  .phase_two
-    LDA.b #$10 : STA.b $08 : LDA.b #$20 : STA.b $09
+      BRA .bounce
   .phase_one
+    LDA.b #$10 : STA.b $08 : LDA.b #$20 : STA.b $09
+    BRA .bounce
+  .phase_zero
+    LDA.b #$0C : STA.b $08 : LDA.b #$18 : STA.b $09
+  .bounce
     JSL Sprite_BounceTowardPlayer
   RTS
 }
@@ -147,6 +167,9 @@ KydrogBoss_DoMovement:
 
   JSL Sprite_DamageFlash_Long
   JSR BounceBasedOnPhase
+  ; Sprite_Move has no wall test: bounce off walls so Kydrog (and the heart
+  ; container that drops where he dies) stays on the arena floor.
+  JSL Sprite_BounceFromTileCollision
 
   JSR RandomStalfosOffspring
 
@@ -411,25 +434,12 @@ Sprite_KydrogBoss_Main:
     RTS
   }
 
+  ; Action $0C was an unused dash (its entry in WalkState is commented out)
+  ; that wrote its speeds to direct page (.b SprXSpeed etc.), not the sprite tables.
+  ; Kept as a jump-table slot that returns to walking.
   KydrogBoss_Abscond: ; 0x0C
   {
-    %StartOnFrame(13)
-    %PlayAnimation(13, 13, 10)
-
-    JSL GetRandomInt : AND.b #$3F : BNE +
-      LDA.b SprXSpeed : CLC : ADC.b #$08 : STA.w SprXSpeed
-      LDA.b SprXRound : CLC : ADC.b #$02 : STA.w SprXRound
-      LDA.w SprTimerD, X : BNE .not_done
-        %GotoAction(1)
-        RTS
-    +
-    LDA.b SprYSpeed : CLC : ADC.b #$08 : STA.w SprYSpeed
-    LDA.b SprYRound : CLC : ADC.b #$02 : STA.w SprYRound
-    LDA.w SprTimerD, X : BNE .not_done
     %GotoAction(1)
-
-    .not_done
-    JSL Sprite_Move
     RTS
   }
 }
