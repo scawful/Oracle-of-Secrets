@@ -545,6 +545,10 @@ HeavySword_SmithState0Hook:
 
 HeavySword_BiggoronTalk:
 {
+  ; Goron cast role $0B (!GoronRole_ContractPlaque) shares this entry.
+  LDA.w SprMiscB, X : CMP.b #$0B : BNE .biggoron
+    JML RedRock_ContractPlaqueTalk
+.biggoron
   PHP : PHB
   SEP #$30
   LDA.b #$00 : PHA : PLB
@@ -582,6 +586,33 @@ HeavySword_BiggoronTalk:
 
 .show_and_exit
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+.exit
+  PLB : PLP
+  RTL
+}
+
+; Garrison contract plaque in the $BA court (decisions.org 2026-12-05, Garo A).
+; Called from Sprites/NPCs/goron_villager_cast.asm GoronCast_ContractPlaqueMain
+; (X = sprite slot, M=8/X=8). Invisible, solid read point on the BG plaque.
+; Facing it + A shows the contract and sets !RedRock_ContractRead.
+; $01B0 is a BORROWED placeholder (Goron greeting text) until scawful approves
+; the contract wording (handoffs/goron_region_sprites_2026-12-05/DIALOGUE_DRAFT.md).
+!REDROCK_CONTRACT_MSG = $01B0
+
+RedRock_ContractPlaqueTalk:
+{
+  PHP : PHB
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+
+  JSL Sprite_PlayerCantPassThrough
+  STZ.w SprFrame, X
+  STZ.w SprMiscC, X
+
+  LDY.b #(!REDROCK_CONTRACT_MSG>>8) : LDA.b #(!REDROCK_CONTRACT_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+  BCC .exit
+  LDA.l RedRockQuestFlags : ORA.b #!RedRock_ContractRead : STA.l RedRockQuestFlags
 .exit
   PLB : PLP
   RTL

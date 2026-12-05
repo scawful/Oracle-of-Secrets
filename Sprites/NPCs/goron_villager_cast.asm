@@ -49,6 +49,7 @@
 !GoronRole_DesertGuide   = $08 ; NW Goron Desert trail guide; reacts to Mines Opened
 !GoronRole_DarmaniSpirit = $09 ; SW $B1 NE altar unseen spirit -> Lens reveal -> Song of Healing -> GoronMaskOwned
 !GoronRole_Biggoron      = $0A ; SW $B2 summit: invisible voice under Biggoron's mouth (face is BG art) -> Summit Ore
+!GoronRole_ContractPlaque = $0B ; SW $BA court: invisible solid read point on the Garrison plaque (BG art) -> RedRock bit $20
 
 ; Configurable message IDs — currently wired to verified published expanded IDs.
 ; Provisional [PROVISIONAL DRAFT] replacement lines (proposed 0x234..0x242) live
@@ -899,6 +900,8 @@ endif
 ; Biggoron voice (SW $B2 summit, Role $0A): invisible, solid talk point under
 ; his mouth. Logic lives in Bank $6A (Items/heavy_sword.asm HeavySword_BiggoronTalk).
 GoronCast_BiggoronMain:
+  ; Also the Garrison contract plaque (Role $0B, SW $BA court): the Bank $6A
+  ; entry dispatches it to RedRock_ContractPlaqueTalk (Bank $64 has no room).
   JSL HeavySword_BiggoronTalk
   RTS
 
@@ -919,7 +922,7 @@ GoronCast_Main:
   LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .not_darmani
     JMP GoronCast_DarmaniMain
 .not_darmani
-  CMP.b #!GoronRole_Biggoron : BNE .not_biggoron
+  CMP.b #!GoronRole_Biggoron : BCC .not_biggoron ; $0A Biggoron, $0B plaque
     JMP GoronCast_BiggoronMain
 .not_biggoron
 
@@ -995,7 +998,7 @@ GoronCast_EmitOam:
 ; ------------------------------------------------------------------------------
 GoronCast_Draw:
 {
-  LDA.w SprMiscB, X : CMP.b #!GoronRole_Biggoron : BEQ .skip ; face is BG art
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_Biggoron : BCS .skip ; $0A face / $0B plaque are BG art
   CMP.b #!GoronRole_DarmaniSpirit : BNE .check_vram
     LDA.l GoronMaskOwned : CMP.b #$01 : BEQ .skip
     LDA.w SprAction, X : BEQ .skip
@@ -1362,8 +1365,12 @@ GoronCast_OwAreaTable:
   ; Shelf under the mouth at parent-local (288,200); parent origin $0400,$0C00.
   db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_Biggoron     : dw $0520, $0CC8 ; (18,12) $B2 Biggoron voice
 
-  ; Terminator + 2 reserved expansion slots (total exactly 128 B = 104 B + 24 B)
-  fillbyte $FF : fill 24
+  ; --- SW $BA court (lower page of $B2): Garrison contract plaque (1 read point) ---
+  ; Left plaque of the upper court pair, parent-local (288,800).
+  db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_ContractPlaque : dw $0520, $0F20 ; (18,50) $BA contract plaque
+
+  ; Terminator + 1 reserved expansion slot (total exactly 128 B = 112 B + 16 B)
+  fillbyte $FF : fill 16
 GoronCast_OwAreaTableEnd:
 assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 
