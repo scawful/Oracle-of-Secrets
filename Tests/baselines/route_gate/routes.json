@@ -1,0 +1,545 @@
+{
+ "schema": "oos.route-gate.v1",
+ "note": "Earned controller routes for Scripts/QA/route_gate.py. Paths use ${AFS} (AFS scratchpad/handoffs) and ${SCRATCH} (oracle-of-secrets-scratch); binaries stay there.",
+ "defaults": {
+  "tolerance": 120
+ },
+ "routes": [
+  {
+   "id": "d6_clear",
+   "title": "D6 Goron Mines clear (King Dodongo) + reward save, File 1",
+   "evidence": "${AFS}/beta2_rc2_verify_2026-12-03/d6/3fd7940a/RESULT.md",
+   "expected_runtime_s": 125,
+   "earned_rom": {
+    "path": "${SCRATCH}/beta2-current-tailwalls-syrup-snowpeak-20261203/beta2_current_tailwalls_syrup_snowpeak.sfc",
+    "sha256": "3fd7940ab6dd770b504f0d087695d31591aa9e243e2a1058cf0042a68c2d7c82",
+    "guard_env": {
+     "OOS_GAMEPLAY_SELECTION": "${AFS}/snowpeak_old_man_e5_2026-12-03/landing/previous-selection.json",
+     "OOS_GAMEPLAY_LANE": "beta2-current-cumulative"
+    }
+   },
+   "tape": {
+    "path": "${AFS}/beta2_rc2_verify_2026-12-03/d6/3fd7940a/post-d6.inputs.json",
+    "key": "inputs",
+    "frames": 22984,
+    "sha256": "50a45445fde2ee842aa0514ac400b93152f051166979af62e48848b28296b139"
+   },
+   "seed_sram": {
+    "path": "${AFS}/beta2_rc2_verify_2026-12-03/d6/c169fb5e/upper-finish/big-key.srm",
+    "sha256": "a9d9e4299ce5f42b50c699f8e7551fd919b3544ad4202c572d662d5ba79909f0"
+   },
+   "checkpoints": [
+    {
+     "name": "cold_house",
+     "frame": 1624,
+     "expect": {
+      "indoors": 1,
+      "room": "0x104"
+     }
+    },
+    {
+     "name": "mines_entry",
+     "frame": 5837,
+     "expect": {
+      "bigkey": "0x0580",
+      "hammer": 1,
+      "bombchu": 10,
+      "indoors": 1,
+      "room": "0x098"
+     }
+    },
+    {
+     "name": "lower_mine_two_keys",
+     "frame": 7900,
+     "expect": {
+      "keys": 2,
+      "indoors": 1,
+      "room": "0x0A9"
+     }
+    },
+    {
+     "name": "stair_landing_DA",
+     "frame": 10097,
+     "expect": {
+      "indoors": 1,
+      "room": "0x0DA"
+     }
+    },
+    {
+     "name": "track13_D7",
+     "frame": 14674,
+     "expect": {
+      "indoors": 1,
+      "room": "0x0D7"
+     }
+    },
+    {
+     "name": "bombchu_switch_set",
+     "frame": 16487,
+     "expect": {
+      "goron_switch": {
+       "mask": "0x1000"
+      },
+      "bombchu": 9,
+      "indoors": 1,
+      "room": "0x0D8"
+     }
+    },
+    {
+     "name": "king_arena",
+     "frame": 17142,
+     "expect": {
+      "bigkey": "0x0580",
+      "indoors": 1,
+      "room": "0x0C8"
+     }
+    },
+    {
+     "name": "crystal_and_heart",
+     "frame": 22304,
+     "expect": {
+      "essences": "0x53",
+      "max_hp": 56
+     }
+    },
+    {
+     "name": "red_rock_exit",
+     "frame": 22452,
+     "expect": {
+      "essences": "0x53",
+      "max_hp": 56,
+      "indoors": 0,
+      "area": "0x36"
+     }
+    },
+    {
+     "name": "save_and_quit_title",
+     "frame": 22984,
+     "expect": {
+      "module": 0
+     }
+    }
+   ],
+   "final": {
+    "slot": 1,
+    "sram_sha256": "ebd7d3c855f44c06232a2b8a1467a77a980f4d3dbcd3eec77cbd25146b2b5fcb",
+    "sram_expect": {
+     "essences": "0x53",
+     "max_hp": 56,
+     "hammer": 1,
+     "bombchu": 9,
+     "goron_switch": {
+      "mask": "0x1000"
+     },
+     "bigkey": "0x0580"
+    }
+   },
+   "reopen": {
+    "slot": 1,
+    "expect": {
+     "room": "0x104",
+     "essences": "0x53",
+     "max_hp": 56
+    }
+   }
+  },
+  {
+   "id": "d2_tail_palace",
+   "title": "D2 Tail Palace clear (Mouldrum) + Save and Quit, File 3",
+   "evidence": "${AFS}/act1_d2_earned_export_2026-12-02/beta2-snowpeak-3fd7940a-slot3/RESULT.md",
+   "expected_runtime_s": 240,
+   "earned_rom": {
+    "path": "${SCRATCH}/beta2-current-tailwalls-syrup-snowpeak-20261203/beta2_current_tailwalls_syrup_snowpeak.sfc",
+    "sha256": "3fd7940ab6dd770b504f0d087695d31591aa9e243e2a1058cf0042a68c2d7c82",
+    "guard_env": {
+     "OOS_GAMEPLAY_SELECTION": "${AFS}/snowpeak_old_man_e5_2026-12-03/landing/previous-selection.json",
+     "OOS_GAMEPLAY_LANE": "beta2-current-cumulative"
+    }
+   },
+   "tape": {
+    "path": "${AFS}/act1_d2_earned_export_2026-12-02/beta2-snowpeak-3fd7940a-slot3/route-tape.json",
+    "key": "entries",
+    "frames": 52037,
+    "sha256": "1057e992481d362999380789bdaf762224a8fd44bca3aeace366decab42b647b"
+   },
+   "seed_sram": {
+    "path": "${AFS}/act1_d2_earned_export_2026-12-02/current-201af2c0-transfer/six-bananas.srm",
+    "sha256": "715199ca97e91c23992165b590416632a955ada24ed7c4d0b4274abcede444bb"
+   },
+   "checkpoints": [
+    {
+     "name": "cold_house",
+     "frame": 1674,
+     "expect": {
+      "indoors": 1,
+      "room": "0x104"
+     }
+    },
+    {
+     "name": "tail_palace_entry",
+     "frame": 12020,
+     "expect": {
+      "indoors": 1,
+      "room": "0x05F"
+     }
+    },
+    {
+     "name": "feather_chest_room",
+     "frame": 21672,
+     "expect": {
+      "indoors": 1,
+      "room": "0x07F"
+     }
+    },
+    {
+     "name": "boss_key",
+     "frame": 26469,
+     "expect": {
+      "bigkey": {
+       "mask": "0x0400"
+      },
+      "indoors": 1,
+      "room": "0x08F"
+     }
+    },
+    {
+     "name": "mouldrum_arena",
+     "frame": 45706,
+     "expect": {
+      "max_hp": 32,
+      "indoors": 1,
+      "room": "0x0DE"
+     }
+    },
+    {
+     "name": "heart_container",
+     "frame": 47387,
+     "expect": {
+      "max_hp": 40,
+      "indoors": 1,
+      "room": "0x0DE"
+     }
+    },
+    {
+     "name": "essence_exit",
+     "frame": 51843,
+     "expect": {
+      "essences": {
+       "mask": "0x10"
+      },
+      "max_hp": 40,
+      "indoors": 0,
+      "area": "0x2F"
+     }
+    },
+    {
+     "name": "save_and_quit_title",
+     "frame": 52037,
+     "expect": {
+      "module": 0
+     }
+    }
+   ],
+   "final": {
+    "slot": 3,
+    "sram_sha256": "21126cf3d73584af251c733205e5da65a13132e371f57fea7a8076013bd87e5b",
+    "sram_expect": {
+     "essences": "0x12",
+     "max_hp": 40,
+     "bigkey": {
+      "mask": "0x0400"
+     }
+    }
+   },
+   "reopen": {
+    "slot": 3,
+    "expect": {
+     "room": "0x104",
+     "essences": "0x12",
+     "max_hp": 40
+    }
+   }
+  },
+  {
+   "id": "d3_kalyxo_ferry",
+   "title": "D3 Kalyxo Castle clear + Sea Zora ferry + Save and Quit, File 1",
+   "evidence": "${AFS}/oracle_rom_selection_2026-12-03/KALYXO_FERRY.md",
+   "expected_runtime_s": 450,
+   "earned_rom": {
+    "path": "${SCRATCH}/beta2-current-tailwalls-syrup-snowpeak-20261203/beta2_current_tailwalls_syrup_snowpeak.sfc",
+    "sha256": "3fd7940ab6dd770b504f0d087695d31591aa9e243e2a1058cf0042a68c2d7c82",
+    "guard_env": {
+     "OOS_GAMEPLAY_SELECTION": "${AFS}/snowpeak_old_man_e5_2026-12-03/landing/previous-selection.json",
+     "OOS_GAMEPLAY_LANE": "beta2-current-cumulative"
+    }
+   },
+   "tape": {
+    "path": "${SCRATCH}/beta2-ferry-controller-20261203/pilot_quaySlot1.json",
+    "key": "tape",
+    "frames": 122645,
+    "sha256": "58e9dbc62de2dd8d96faa74d83d938b5f0f68b494f1d67345cfb3be7767fcc7a"
+   },
+   "seed_sram": {
+    "path": "${AFS}/act1_kalyxo_earned_2026-12-02/frozen-3fd7940ab6dd/earned-precastle-slot1.srm",
+    "sha256": "d78c159a7f846bc16a1218031d272e51d32cab79aa34f910ac0ec3093ab53ac8"
+   },
+   "checkpoints": [
+    {
+     "name": "west_keep_entry",
+     "frame": 9311,
+     "expect": {
+      "compass": {
+       "mask": "0x0400"
+      },
+      "indoors": 1,
+      "room": "0x058"
+     }
+    },
+    {
+     "name": "treasure_key",
+     "frame": 11258,
+     "expect": {
+      "compass": {
+       "mask": "0x0080"
+      },
+      "indoors": 1,
+      "room": "0x066"
+     }
+    },
+    {
+     "name": "soldier_key",
+     "frame": 16391,
+     "expect": {
+      "keys": 1,
+      "indoors": 1,
+      "room": "0x072"
+     }
+    },
+    {
+     "name": "tavern_pot_key",
+     "frame": 18935,
+     "expect": {
+      "keys": 2,
+      "indoors": 1,
+      "room": "0x082"
+     }
+    },
+    {
+     "name": "past_library_shutter",
+     "frame": 27614,
+     "expect": {
+      "indoors": 1,
+      "room": "0x081"
+     }
+    },
+    {
+     "name": "boss_key",
+     "frame": 38740,
+     "expect": {
+      "bigkey": {
+       "mask": "0x0080"
+      },
+      "indoors": 1,
+      "room": "0x080"
+     }
+    },
+    {
+     "name": "prison_cell",
+     "frame": 44972,
+     "expect": {
+      "indoors": 1,
+      "room": "0x065"
+     }
+    },
+    {
+     "name": "escaped_outside",
+     "frame": 50212,
+     "expect": {
+      "indoors": 0,
+      "area": "0x0B"
+     }
+    },
+    {
+     "name": "jailer_key",
+     "frame": 80760,
+     "expect": {
+      "keys": 2,
+      "indoors": 1,
+      "room": "0x080"
+     }
+    },
+    {
+     "name": "armos_arena",
+     "frame": 105362,
+     "expect": {
+      "indoors": 1,
+      "room": "0x029"
+     }
+    },
+    {
+     "name": "armos_defeated",
+     "frame": 110181,
+     "expect": {
+      "indoors": 1,
+      "room": "0x029"
+     }
+    },
+    {
+     "name": "castle_clear_exterior",
+     "frame": 114195,
+     "expect": {
+      "essences": {
+       "mask": "0x40"
+      },
+      "max_hp": 48,
+      "indoors": 0,
+      "area": "0x0B"
+     }
+    },
+    {
+     "name": "sea_zora_quay",
+     "frame": 122281,
+     "expect": {
+      "harbor": 1,
+      "module": 9,
+      "indoors": 0,
+      "area": "0x99"
+     }
+    },
+    {
+     "name": "save_and_quit_title",
+     "frame": 122645,
+     "expect": {
+      "module": 0
+     }
+    }
+   ],
+   "final": {
+    "slot": 1,
+    "sram_sha256": "81445749243f6c472173437990f4310bc77a93919a1c1c92b1cd7ab0772fe725",
+    "sram_expect": {
+     "essences": {
+      "mask": "0x40"
+     },
+     "harbor": 1,
+     "max_hp": 48,
+     "sword": 2,
+     "bow": 2,
+     "bigkey": {
+      "mask": "0x0080"
+     },
+     "compass": {
+      "mask": "0x0080"
+     }
+    }
+   },
+   "reopen": {
+    "slot": 1,
+    "expect": {
+     "room": "0x104",
+     "harbor": 1,
+     "essences": {
+      "mask": "0x40"
+     },
+     "max_hp": 48
+    }
+   }
+  },
+  {
+   "id": "d4_two_visit",
+   "title": "D4 Layout A two-visit five-key route (private cart, no save written)",
+   "evidence": "${AFS}/d4_key_origin_2026-12-02/independent-v3/act2/two-visits/dive-lift/APPROVED_TWO_LIFT_ROUTE.md",
+   "optional": true,
+   "expected_runtime_s": 280,
+   "earned_rom": {
+    "path": "${AFS}/d4_key_origin_2026-12-02/independent-v3/act2/two-visits/dive-lift/both.sfc",
+    "sha256": "75098d5a567bb92b4c3a8578ad7c1183364b5dbdbeed6ce4643b990c4ff102b0"
+   },
+   "tape": {
+    "path": "${AFS}/d4_key_origin_2026-12-02/independent-v3/act2/two-visits/dive-lift/both-barrier/past-last-lock.json",
+    "key": "actions",
+    "order": "frames_button",
+    "frames": 80192,
+    "sha256": "7ef1909e088618266f498cef7546c19574d4ea485b1615e1cf44bb20047bb9d8"
+   },
+   "seed_sram": {
+    "path": "${AFS}/act2_codex_review_2026-12-02/return/post-dream1.srm",
+    "sha256": "8464e725708a1129e229a0fa73a4f740092c15aa5df1980a3713b59e8eb59bc0"
+   },
+   "checkpoints": [
+    {
+     "name": "warden_pot_key",
+     "frame": 45324,
+     "expect": {
+      "keys": 1,
+      "indoors": 1,
+      "room": "0x046"
+     }
+    },
+    {
+     "name": "moat_dive_key",
+     "frame": 51484,
+     "expect": {
+      "keys": 2,
+      "indoors": 1,
+      "room": "0x038"
+     }
+    },
+    {
+     "name": "spillway_chest_key",
+     "frame": 57564,
+     "expect": {
+      "keys": 3,
+      "indoors": 1,
+      "room": "0x037"
+     }
+    },
+    {
+     "name": "under_deck_key",
+     "frame": 64400,
+     "expect": {
+      "keys": 4,
+      "indoors": 1,
+      "room": "0x044"
+     }
+    },
+    {
+     "name": "shelf_pot_key",
+     "frame": 76712,
+     "expect": {
+      "keys": 5,
+      "indoors": 1,
+      "room": "0x045"
+     }
+    },
+    {
+     "name": "water_hall_blocks",
+     "frame": 78848,
+     "expect": {
+      "keys": 1,
+      "indoors": 1,
+      "room": "0x018"
+     }
+    },
+    {
+     "name": "gallery_door_paid",
+     "frame": 80075,
+     "expect": {
+      "keys": 0,
+      "indoors": 1,
+      "room": "0x016"
+     }
+    },
+    {
+     "name": "past_last_lock",
+     "frame": 80192,
+     "expect": {
+      "keys": 0,
+      "indoors": 1,
+      "room": "0x016"
+     }
+    }
+   ]
+  }
+ ]
+}
