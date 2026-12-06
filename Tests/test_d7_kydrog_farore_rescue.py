@@ -688,10 +688,32 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
-    def test_ship_notch_starts_korl_first_meeting(self):
+    def test_ship_deck_starts_korl_first_meeting_and_blocks_water(self):
         cpu = self._cpu()
         try:
-            self._ship(cpu, 0xB5, 0x0B70, 0x0C10)  # wading in the starboard notch
+            # 1) Never fires in the starboard water notch or while swimming/wading
+            for label, lx, ly, state, in_water, shallow in (
+                ("starboard notch wading", 0x0B70, 0x0C10, 0x00, 0x00, 0x01),
+                ("starboard notch swimming", 0x0B70, 0x0C10, 0x04, 0x01, 0x00),
+                ("starboard rail edge", 0x0B44, 0x0C04, 0x00, 0x00, 0x00),
+                ("deck coords but swimming", 0x0B34, 0x0C04, 0x04, 0x01, 0x00),
+                ("deck coords but in_water", 0x0B34, 0x0C04, 0x00, 0x01, 0x00),
+                ("deck coords but shallow splash", 0x0B34, 0x0C04, 0x00, 0x00, 0x01),
+            ):
+                cpu.clear_ram()
+                self._ship(cpu, 0xB5, lx, ly)
+                cpu.put(0x005D, state)
+                cpu.put(0x0345, in_water)
+                cpu.put(0x0351, shallow)
+                cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+                self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x00, f"must not trigger: {label}")
+
+            # 2) Standing on the dry wooden ship deck triggers the scene & moors KoRL in water
+            cpu.clear_ram()
+            self._ship(cpu, 0xB5, 0x0B34, 0x0C04)  # dry deck planks west of starboard rail gap
+            cpu.put(0x005D, 0x00)
+            cpu.put(0x0345, 0x00)
+            cpu.put(0x0351, 0x00)
             cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x02)
             self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xB5)
@@ -709,22 +731,80 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
             # Story batch v2: FSH1, FSH2, FSH3 (the call), then FSH4 and FSH4B once moored.
             self.assertEqual(said, [0x027C, 0x027D, 0x027E, 0x027F, 0x0280])
-            # The hull comes in from the open sea (east) and moors 40 px east of Link, facing west.
-            moving = [x for x in offx if 0 < x <= 0xA0]
-            self.assertEqual(moving[0], 0xA0)
-            self.assertEqual(offx[-1], 0x0028)
+            # Hull sails in from open sea east (+$90) to fixed starboard shallow-water mooring ($0B60, $0C04).
+            moving = [x for x in offx if 0 < x <= 0x90]
+            self.assertEqual(moving[0], 0x90)
+            self.assertEqual(offx[-1], 0x0000)
             self.assertTrue(all(b <= a for a, b in zip(moving, moving[1:])))
             self.assertEqual(dirs, {0x04})
             self.assertEqual(cpu.get(self.KORL_HAS_ANCHOR), 1)
-            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B70 + 0x28)
-            # First meeting recorded; Farore still waits at the ship.
+            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B60)
+            self.assertEqual(cpu.get16(0x7FF3E0), 0x0C04)  # KORL_AnchorY
+            # First meeting recorded; KoRL unlocked via KORL_GrantUnlock; Farore still waits on deck.
             self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x01)
             self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x03)
             self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (0, 0))
-            # Met: wading back in does not replay the scene.
+            # Met: standing back on deck does not replay the scene.
             cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0)
             self.assertEqual(cpu.bad_writes, [])
+        finally:
+            cpu.close()
+
+    def test_ship_text_window_pos_forces_bottom_only_during_ship_scene(self):
+        cpu = self._cpu()
+        try:
+            # Ship cutscene active on $AD or $B5 -> overrides X=0 (top $6125) to bottom ($6244)
+            for area in (0xAD, 0xB5):
+                cpu.clear_ram()
+                cpu.put(self.ARRIVE_STAGE, 0x02)
+                cpu.put(self.ARRIVE_AREA, area)
+                cpu.call(0x0ED293, x=0x0000, db=0x0E, long_call=False, m8=False, x8=False)
+                self.assertEqual(cpu.get16(0x1CD2), 0x6244, f"area ${area:02X} must force bottom box")
+
+            # Outside ship cutscene (stage 0 or cove $B7) -> preserves vanilla X=0 ($6125)
+            for stage, area in ((0x00, 0xAD), (0x02, 0xB7), (0x01, 0xA4)):
+                cpu.clear_ram()
+                cpu.put(self.ARRIVE_STAGE, stage)
+                cpu.put(self.ARRIVE_AREA, area)
+                cpu.call(0x0ED293, x=0x0000, db=0x0E, long_call=False, m8=False, x8=False)
+                self.assertEqual(cpu.get16(0x1CD2), 0x6125, f"stage={stage} area=${area:02X} must keep vanilla")
+        finally:
+            cpu.close()
+
+    def test_kydrog_draw_glows_in_intervention_and_death_despite_cleared_sprflash(self):
+        cpu = self._cpu()
+        try:
+            prep_oam = self._sym("Sprite_PrepOamCoord")
+            def fake_prep(f):
+                f.word(0x0000, 0x0080)  # screen X
+                f.word(0x0002, 0x0070)  # screen Y
+                f.cpu.c = False         # on-screen
+            cpu.add_rtl_stub(prep_oam, "Sprite_PrepOamCoord", fake_prep)
+            draw = self._sym("Sprite_KydrogBoss_Draw")
+            slot = 2
+
+            def run_draw(action: int, frame_ctr: int, spr_flash: int) -> int:
+                cpu.clear_ram()
+                cpu.word(0x0090, 0x0800)
+                cpu.word(0x0092, 0x0A20)
+                cpu.put(SPR_ACTION + slot, action)
+                cpu.put(SPR_FRAME + slot, 0x00)
+                cpu.put(FRAME_CTR, frame_ctr)
+                cpu.put(SPR_FLASH + slot, spr_flash)
+                cpu.call(draw, x=slot, db=(draw >> 16) & 0xFF, long_call=False)
+                return cpu.get(0x0803)  # first OAM entry attr (base $39 or $79 -> tile 0 of frame 0 is $39)
+
+            # Normal combat unhit ($0B89=$20 from Sprite_TimersAndOAM): base SP4 ($39)
+            self.assertEqual(run_draw(0x01, 0x04, 0x20), 0x39)
+            # Normal combat hit flash ($0B89=$26): EOR $06 -> SP7 ($3F)
+            self.assertEqual(run_draw(0x01, 0x04, 0x26), 0x3F)
+            # Farore Intervention ($0D): 4-frame aura pulse across SP4..SP7 even with SprFlash=$20
+            got_int = [run_draw(0x0D, fc, 0x20) for fc in (0, 4, 8, 12)]
+            self.assertEqual(got_int, [0x39, 0x3B, 0x3D, 0x3F])
+            # Death Spirit Rise ($09): 2-frame pulse across SP4..SP7 even with SprFlash=$20
+            got_die = [run_draw(0x09, fc, 0x20) for fc in (0, 2, 4, 6)]
+            self.assertEqual(got_die, [0x39, 0x3B, 0x3D, 0x3F])
         finally:
             cpu.close()
 

@@ -533,10 +533,7 @@ KydrogBoss_FaroreInterventionLong:
   PHB : PHK : PLB
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
-  LDA.b #$0C : STA.w SprFrame, X ; stunned/recoil pose
-
-  ; Gentle emerald/gold aura flicker
-  LDA.b $1A : LSR #2 : AND.b #$03 : STA.w SprFlash, X
+  LDA.b #$0C : STA.w SprFrame, X ; stunned/recoil pose (glow driven in Draw)
 
   LDA.w SprMiscD, X : BNE .beat_running
     LDA.b #$01 : STA.w SprMiscD, X
@@ -557,7 +554,6 @@ KydrogBoss_FaroreInterventionLong:
     ; End intervention beat -> restore vulnerability and rush into Phase 2
     LDA.w SprDefl, X : AND.b #$FB : STA.w SprDefl, X
     %SetHarmless(0)
-    STZ.w SprFlash, X
     STZ.w SprMiscD, X
     LDA.b #$01 : STA.w SprAction, X ; KydrogBoss_WalkState
     LDA.b #$1B : STA.w $012F ; Chime ready for Phase 2
@@ -575,11 +571,6 @@ KydrogBoss_DeathSpiritLong:
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   PHX : JSL Sprite_KillFriends : PLX
-
-  LDA.w SprFlash, X : INC A : CMP.b #$08 : BNE .no_wrap
-    LDA.b #$00
-  .no_wrap
-  STA.w SprFlash, X
 
   LDA.w SprTimerA, X : BEQ .trigger_explosion
     CMP.b #$48 : BCS .hold_before_rise
@@ -865,7 +856,19 @@ Sprite_KydrogBoss_Draw:
     LDA .start_index, Y : STA $06 ; Needs to be 16 bit ; Y = 00, 02, 04, 06
     SEP #$20
 
-    LDA.w SprFlash, X : STA $08
+    ; Palette glow/flash modifier ($08, OAM palette bits 3..1 only).
+    ; Sprite_TimersAndOAM overwrites SprFlash ($0B89, X) every frame before
+    ; Draw runs, so compute intervention ($0D) and death spirit ($09) glows
+    ; directly here instead of relying on stale Main writes to $0B89.
+    LDA.w SprAction, X : CMP.b #$0D : BEQ .glow_intervention
+    CMP.b #$09 : BEQ .glow_death
+      LDA.w SprFlash, X : AND.b #$0E : BRA .store_flash
+    .glow_intervention
+      LDA.b $1A : LSR : AND.b #$06 : BRA .store_flash ; 4-frame aura pulse (SP4..SP7)
+    .glow_death
+      LDA.b $1A : AND.b #$06                          ; 2-frame spirit pulse (SP4..SP7)
+    .store_flash
+    STA.b $08
 
     PHX ; Store Sprite ID
     REP #$20
@@ -904,8 +907,8 @@ Sprite_KydrogBoss_Draw:
     LDA .chr, X : STA ($90), Y
     INY
 
-    ; Set palette flash modifier
-    LDA .properties, X : ORA $08 : STA ($90), Y
+    ; Set palette flash/glow modifier (EOR keeps nametable bit 0 & priority intact)
+    LDA .properties, X : EOR $08 : STA ($90), Y
 
     REP #$30
     PHY
