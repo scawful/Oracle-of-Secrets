@@ -337,7 +337,9 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertGreaterEqual(self._labels["Oracle_AbyssGbcSpr_Bank6BStart"], 0x6BF000)
         self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank6BEnd"], 0x6C0000)
         self.assertEqual(self._labels["Oracle_AbyssGbcSpr_DataStart"], 0x699000)
-        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_DataEnd"], 0x69C000)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_DataEnd"], 0x69B000)
+        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank71Start"], 0x71F000)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank71End"], 0x720000)
         for name, addr in self._labels.items():
             if "AbyssGbc" in name and (addr >> 16) == 0x6B:
                 self.assertGreaterEqual(addr, 0x6BF000, f"{name} encroached below $6BF000: ${addr:06X}")
@@ -401,7 +403,7 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
                 # Active ONLY when $1B != 0 && $7EF3CA == $40
                 a_bank, ptr, y_out = self._call_get_ptr(f, func, rel, indoors=1, world=0x40)
                 self.assertEqual(ptr, expected_snes, f"{func} sid=0x{sid:02X}")
-                self.assertEqual(a_bank, 0x69)
+                self.assertEqual(a_bank, (expected_snes >> 16) & 0xFF)
                 self.assertEqual(y_out, rel)
 
                 # Untouched in LW indoors, SW indoors, Abyss outdoors, LW outdoors

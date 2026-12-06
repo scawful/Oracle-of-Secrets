@@ -3,15 +3,23 @@
   "gate": "$1B != 0 && $7EF3CA == $40",
   "data_region": {
     "start_snes": "$699000",
-    "end_snes": "$69C000",
-    "budget_bytes": 12288,
-    "used_bytes": 11242,
-    "free_bytes": 1046
+    "end_snes": "$69B000",
+    "budget_bytes": 8192,
+    "used_bytes": 8055,
+    "free_bytes": 137
+  },
+  "overflow_region": {
+    "start_snes": "$71F000",
+    "end_snes": "$720000",
+    "budget_bytes": 4096,
+    "used_bytes": 3187,
+    "free_bytes": 909
   },
   "sheets": [
     {
       "sheet_id": "0x8F",
       "label": "AbyssGbcSpr_Sheet_8F",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.lz2",
       "orig_comp_bytes": 1214,
@@ -88,6 +96,7 @@
     {
       "sheet_id": "0x91",
       "label": "AbyssGbcSpr_Sheet_91",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_91.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_91.lz2",
       "orig_comp_bytes": 1424,
@@ -164,6 +173,7 @@
     {
       "sheet_id": "0x92",
       "label": "AbyssGbcSpr_Sheet_92",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.lz2",
       "orig_comp_bytes": 1476,
@@ -240,6 +250,7 @@
     {
       "sheet_id": "0x93",
       "label": "AbyssGbcSpr_Sheet_93",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.lz2",
       "orig_comp_bytes": 1382,
@@ -316,6 +327,7 @@
     {
       "sheet_id": "0x98",
       "label": "AbyssGbcSpr_Sheet_98",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.lz2",
       "orig_comp_bytes": 1521,
@@ -392,6 +404,7 @@
     {
       "sheet_id": "0x9A",
       "label": "AbyssGbcSpr_Sheet_9A",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.lz2",
       "orig_comp_bytes": 1168,
@@ -468,6 +481,7 @@
     {
       "sheet_id": "0x9C",
       "label": "AbyssGbcSpr_Sheet_9C",
+      "bank": "$71",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9C.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9C.lz2",
       "orig_comp_bytes": 1102,
@@ -544,6 +558,7 @@
     {
       "sheet_id": "0x9F",
       "label": "AbyssGbcSpr_Sheet_9F",
+      "bank": "$69",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.lz2",
       "orig_comp_bytes": 1245,
@@ -620,6 +635,7 @@
     {
       "sheet_id": "0xC5",
       "label": "AbyssGbcSpr_Sheet_C5",
+      "bank": "$71",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_C5.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_C5.lz2",
       "orig_comp_bytes": 1201,
@@ -696,6 +712,7 @@
     {
       "sheet_id": "0xC6",
       "label": "AbyssGbcSpr_Sheet_C6",
+      "bank": "$71",
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_C6.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_C6.lz2",
       "orig_comp_bytes": 1224,
