@@ -101,6 +101,7 @@ D7Cove_Tick:
   LDA.l SkyD8_ArriveStage : BNE .active
     RTL                                 ; A = 0
   .active
+  LDA.b #$01 : STA.l InCutScene       ; re-arm after a Farore line (D7Cove_Say clears it)
   LDA.l D7Cove_Phase : CMP.b #!D7P_ShipEnd+1 : BCC .known
     JMP .ship_end
   .known
@@ -211,8 +212,11 @@ D7Cove_Tick:
 
 ; Show Farore's line $02xx (A = low byte; JMP from D7Cove_Tick, M=8, X=8,
 ; DBR=$00). The box opens next frame (Module $0E) and D7Cove_Tick resumes
-; after it closes. Exit RTL with A = 0 (no KORL command).
+; after it closes and re-arms InCutScene. Exit RTL with A = 0 (no KORL command).
 D7Cove_Say:
+  PHA
+  LDA.b #$00 : STA.l InCutScene       ; the box needs A: InCutScene clamps the joypad ($0083F8)
+  PLA
   LDY.b #!D7Msg_Hi
   JSL Sprite_ShowMessageUnconditional
   LDA.b #$00

@@ -269,6 +269,17 @@ SHOTS = {"bay": ("15_swim1", "Swim 1: $B7 bay toward the $B6 tip"),
          "gap": ("18_swim2", "Swim 2: pier to the starboard shallows")}
 
 
+def snap_line(rt: "Proof", seen: dict) -> None:
+    """Capture each Farore line once (story batch v2), then close it with A."""
+    msg = rt.u16(M["MSG"])
+    key = f"line_{msg:04X}"
+    if key not in seen:
+        seen[key] = msg
+        rt.step(150)
+        rt.snap(f"line_{msg:04X}", f"Farore line ${msg:04X}", {"message": msg, "area": rt.u8(M["AREA"])})
+    rt.tap("A", 4, 8)
+
+
 def ship_route(rt: "Proof") -> dict:
     res: dict = {"legs": {}}
     for name, x, y, kind in ROUTE:
@@ -287,6 +298,9 @@ def ship_route(rt: "Proof") -> dict:
     seen: dict[str, int] = {}
     for g in range(0, 1200, 4):
         stage, phase = rt.u8(0x7F5FBB), rt.u8(0x7F5FBD)
+        if rt.u8(M["MODULE"]) == 0x0E:
+            snap_line(rt, seen)
+            continue
         if stage == 2 and phase == 4 and "call" not in seen:
             seen["call"] = g
             rt.step(20)
@@ -475,6 +489,9 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int, hp1: bool
                 if mod == 0x09 and rt.u8(M["AREA"]) == 0xB7:
                     for g in range(900):
                         phase, stage = rt.u8(0x7F5FBD), rt.u8(0x7F5FBB)
+                        if rt.u8(M["MODULE"]) == 0x0E:
+                            snap_line(rt, post)
+                            continue
                         if stage and phase == 1 and "beside" not in post:
                             post["beside"] = f + 4 * g
                             rt.step(8)
