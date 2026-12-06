@@ -913,8 +913,8 @@ org $0EC41A ; @hook module=Overworld name=OracleCredits_WaitExit kind=jsl target
   RTS
   assert pc() == $0EC422
 
-; Bank $6A exclusive Lane B spill slice ($6A9160..$6A92FF; File Select badge uses $6A9300..$6A97FF,
-; strictly before @act3-routes at $6A9800). Zero Bank $34 footprint.
+; Bank $6A exclusive Lane B spill slice ($6A9160..$6A923F; File Select badge uses $6A9240..$6A931F,
+; Siege/Maku/Impa use $6A9320..$6A97FF, strictly before @act3-routes at $6A9800). Zero Bank $34 footprint.
 org $6A9160 ; @manifest-org-bank=$6A
 
 ; 1B WRAM settle counter allocated to Lane B (strictly after Weather_WramEnd $7ECFF7, < $7ED000).
@@ -929,6 +929,7 @@ OracleCredits_ExitDelay = $7ECFF7
 OracleCredits_SaveGameCleared:
 {
   LDA.l MakuTreeQuest
+  AND.b #(~!MakuTree_SiegeActive)
   ORA.b #!MakuTree_GameCleared
   STA.l MakuTreeQuest
 
@@ -1001,6 +1002,6 @@ OracleCredits_WaitExit:
   RTL
 }
 
-assert pc() <= $6A9300, "Credits save/exit code exceeded Bank $6A slice ($6A9160..$6A92FF)"
+assert pc() <= $6A9240, "Credits save/exit code exceeded Bank $6A slice ($6A9160..$6A923F)"
 
 pullpc

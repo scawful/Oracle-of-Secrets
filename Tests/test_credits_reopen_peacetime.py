@@ -147,10 +147,10 @@ class CreditsReopenPeacetimeTests(unittest.TestCase):
 
         for addr in (save_fn, wait_fn):
             self.assertGreaterEqual(addr, 0x6A9160)
-            self.assertLess(addr, 0x6A9300)
+            self.assertLess(addr, 0x6A9240)
         for addr in (badge_gfx, badge_draw):
-            self.assertGreaterEqual(addr, 0x6A9300)
-            self.assertLess(addr, 0x6A9800)
+            self.assertGreaterEqual(addr, 0x6A9240)
+            self.assertLess(addr, 0x6A9320)
 
         def jsl(target: int) -> bytes:
             return bytes([0x22, target & 0xFF, (target >> 8) & 0xFF, (target >> 16) & 0xFF])
@@ -177,7 +177,7 @@ class CreditsReopenPeacetimeTests(unittest.TestCase):
             time_hours = self.sym("TimeState_Hours") if "TimeState_Hours" in self.labels or "Oracle_TimeState_Hours" in self.labels else self.sym("TimeState.Hours")
             time_dirty = self.sym("TimeState_GfxDirty") if "TimeState_GfxDirty" in self.labels or "Oracle_TimeState_GfxDirty" in self.labels else self.sym("TimeState.GfxDirty")
 
-            h.put(MAKU_TREE_QUEST, 0x03)       # Met + HasSeed
+            h.put(MAKU_TREE_QUEST, 0x0B)       # Met + HasSeed + SiegeActive
             h.put(SAVED_WORLD, 0x40)           # Vanilla $0EBCD3 wrote Dark World
             h.put(FINALE_CHECKPOINT, 0xA5)     # Armed Sanctum boss checkpoint
             h.put(vortex_world, 0x40)

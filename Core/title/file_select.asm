@@ -149,7 +149,7 @@ OracleFS_LoadGfx:
   LDA.l OracleFS_TextPal+0 : STA.l $7EC332 : STA.l $7EC532
   LDA.l OracleFS_TextPal+2 : STA.l $7EC334 : STA.l $7EC534
 
-  ; Upload Golden Triforce clear-file badge tiles ($EC/$ED/$FC/$FD) & OBJ pal 6 colors 12-15.
+  ; Upload Golden Triforce clear-file badge tile ($EC) & OBJ pal 6 colors 1-4.
   JSL OracleFS_LoadBadgeGfx
 
   SEP #$20
@@ -161,13 +161,13 @@ OracleFS_LoadGfx:
 assert pc() <= $59AB00, "File Select overlaps the Syrup room pages"
 
 ; =========================================================
-; File Select Clear-File Badge (Bank $6A slice $6A9300..$6A97FF,
-; strictly after Credits save/exit $6A9160..$6A92FF and before @act3-routes $6A9800).
+; File Select Clear-File Badge (Bank $6A slice $6A9240..$6A931F,
+; strictly after Credits save/exit $6A9160..$6A923F and before PigMoblin Siege $6A9320).
 ; Draws an 8x8 Golden Triforce Crest in OAM slots 25-27 ($0864/$0868/$086C)
 ; at X=$E0, Y=$48/$68/$88 (exact 8px column between 10th heart $DF and gold frame $E8)
 ; for every valid save slot with !MakuTree_GameCleared set.
 ; =========================================================
-org $6A9300 ; @manifest-org-bank=$6A
+org $6A9240 ; @manifest-org-bank=$6A
 
 !OracleFS_BadgeX     = $E0
 !OracleFS_BadgeChar  = $EC            ; 8x8 OBJ sprite using char $EC (VRAM $4EC0)
@@ -256,5 +256,5 @@ OracleFS_BadgeTiles:
   db $10, $00, $20, $00, $00, $00, $00, $00
   db $44, $00, $88, $00, $00, $00, $00, $00
 
-assert pc() <= $6A9800, "File Select clear badge exceeded Bank $6A slice ($6A9300..$6A97FF)"
+assert pc() <= $6A9320, "File Select clear badge exceeded Bank $6A slice ($6A9240..$6A931F)"
 pullpc
