@@ -130,6 +130,16 @@ JabuWater_CheckDungeonDive:
 {
   JSL JabuWater_IsJabuRoom : BCC .vanilla_y
     JSR JabuWater_TrySurfaceSwitchHook_Near : BCS .no
+    ; On 1F-only builds ($22:FE00 < $8000), 1F Jabu ($0130..$013F) has static
+    ; 0x0C9 water with no B1 dive basin — keep A as a clean swim stroke instead
+    ; of a 1-frame dive + immediate eject bounce.
+    LDA.b $A0 : CMP.b #$40 : BCS .allow_jabu_dive
+    REP #$20
+    LDA.l ExpandedRooms_ExtHeaderPtrs
+    CMP.w #$8000
+    SEP #$20
+    BCC .no
+  .allow_jabu_dive
     LDA.b $F6 : BMI .yes        ; A button new press ($80) dives in Jabu
     BIT.b $3A : BVS .no
     LDA.b $46 : BNE .no
@@ -239,6 +249,18 @@ JabuWater_SyncBasins:
   LDA.b $A1 : CMP.b #$01 : BEQ +
     BRL .done
   +
+  ; Only run dynamic 3-level B1/1F basin overrides on 1F ($0130..$013F) when
+  ; OOSR v2 B1 ($0140) is actually staged ($22:FE00 >= $8000). On 1F-only
+  ; builds where $0130..$0134 author static 0x0C9 deep-water moats directly,
+  ; leave authored COLMAPA/B intact so JabuWaterLevel==0 does not dry them out.
+  LDA.b $A0 : CMP.b #$40 : BCS .allow_basin_sync
+  REP #$20
+  LDA.l ExpandedRooms_ExtHeaderPtrs
+  CMP.w #$8000
+  SEP #$20
+  BCS .allow_basin_sync
+    BRL .done
+.allow_basin_sync
 
   ; Preserve caller's DP $00..$09 before using them as local scratch
   REP #$20

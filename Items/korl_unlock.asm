@@ -5,12 +5,10 @@
 ; Callers must JSL these routines instead of scattering raw ORA/STA against
 ; $7EF439. Masks/korl_mount.asm still owns the KORL_Unlocked label.
 ;
-; Call sites (non-debug):
-;   - Sprites/NPCs/zora.asm        Flippers gift ($09A) -> KORL_GrantUnlock
-;   - Overworld/kalyxo_boat.asm    Boat_SyncKorlUnlock -> KORL_SyncFromFlippers
+; Call site (canonical story unlock, ruling 2026-12-06):
+;   - Dungeons/d7_cove_ship.asm    Farore Lyra Ship meeting -> KORL_GrantUnlock
 ;
-; Beta-only / temp unlocks still live in Core/beta1_temp_unlocks.asm and should
-; call KORL_GrantUnlock when they need the permanent bit.
+; Flippers alone let Link swim without unlocking King of Red Lions.
 ;
 ; Bank: Items free space in Bank $2B (via Items/all_items.asm).
 ; =============================================================================
@@ -34,25 +32,6 @@ KORL_GrantUnlock:
   LDA.l !KORL_Unlocked_Sram
   ORA.b #!KORL_Flag_Unlocked
   STA.l !KORL_Unlocked_Sram
-  PLA
-  PLP
-  RTL
-}
-
-; Grant unlock iff Zora Flippers ($7EF356) are owned. Used by the Kalyxo
-; ferry so crossings after earning Flippers persist the boat unlock without
-; needing a second Flippers gift. Any M/X; preserves A/X/Y and P.
-KORL_SyncFromFlippers:
-{
-  PHP
-  SEP #$30
-  PHA
-  LDA.l Flippers
-  BEQ .done
-    LDA.l !KORL_Unlocked_Sram
-    ORA.b #!KORL_Flag_Unlocked
-    STA.l !KORL_Unlocked_Sram
-  .done
   PLA
   PLP
   RTL

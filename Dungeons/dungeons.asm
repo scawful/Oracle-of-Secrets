@@ -1,4 +1,6 @@
 ; Dungeons
+!GBC_DUNGEON_MECH_DEFINED    = 1
+!GBC_DUNGEON_MECH_NMI_UPLOAD = 1
 
   incsrc "Dungeons/d4_water_control.asm"
   incsrc "Dungeons/d4_living_water.asm"
@@ -228,6 +230,11 @@ incsrc "Dungeons/deku_village_foyer.asm"
 JabuWater_Bank2C_Before = pc()
 incsrc "Dungeons/jabu_water_control.asm"
 assert pc() == JabuWater_Bank2C_Before, "jabu_water_control consumed bank $2C"
+
+; GBC Dungeon Mechanics (currents, switch-bridges, expanded RoomState) owns Bank $62 ($629800..$62A7FF); 0 B in $2C/$2B.
+GbcMech_Bank2C_Before = pc()
+incsrc "Dungeons/gbc_dungeon_mechanics.asm"
+assert pc() == GbcMech_Bank2C_Before, "gbc_dungeon_mechanics consumed bank $2C"
 
 ; D3 Kalyxo Castle prison sequence owns bank $73 tail ($73E000..$73FFFF); 0 B in $2C.
 D3Prison_Bank2C_Before = pc()
