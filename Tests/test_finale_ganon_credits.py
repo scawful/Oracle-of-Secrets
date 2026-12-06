@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ctypes as C
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -31,8 +32,8 @@ sys.path.insert(0, str(ROOT / "Tests"))
 from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
-ROM_PATH = ROOT / "Roms" / "oos168x.sfc"
-SYM_PATH = ROOT / "Roms" / "oos168x.sym"
+ROM_PATH = Path(os.environ.get("OOS_TEST_ROM") or (ROOT / "Roms" / "oos168x.sfc"))
+SYM_PATH = Path(os.environ.get("OOS_TEST_SYM") or (ROOT / "Roms" / "oos168x.sym"))
 ART_DIR = ROOT / "Data" / "graphics" / "ganon_beast"
 ART_SCRIPT = ROOT / "Scripts" / "Generate" / "build_ganon_beast_art.py"
 BEAST_BIN = ROOT / "Sprites" / "Bosses" / "ganon_beast.bin"

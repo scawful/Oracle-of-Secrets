@@ -34,7 +34,7 @@
 
 !SkyD8_FaroreSheet   = $55   ; Farore sprite sheet (dream scenes)
 !SkyD8_FaroreAux1    = $03   ; Farore Aux1 OBJ5 palette
-!SkyD8_EssenceHintMsg = $013B ; Existing Fortress barrier line pending final text
+!SkyD8_EssenceHintMsg = $0286 ; Approved D8 $0096 Farore 8th Essence finale (decisions.org 2026-12-01)
 !SkyD8_PlungePhase   = $04   ; SkyD8_RingPhase after the speech: cloud breaks, Link falls
 !SkyD8_PlungeFrames  = 64    ; crisp plunge length; stage 8 (exit to Lyra Sea $A4) follows
 !SkyD8_CloudPieces   = 12    ; 16x16 pieces in SkyD8_Cloud* tables (Region B holds 12: at the cap)

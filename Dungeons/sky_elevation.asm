@@ -644,7 +644,13 @@ SkyElev_TryAscentShaft_Near:
     LDA.l Elev_ShaftDstRoom : STA.b $A0
     LDA.b $22 : AND.w #$FE00 : STA.b $04
     LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $04 : STA.b $22
-    LDA.b $20 : AND.w #$FE00 : STA.b $06
+    ; Align $20 bit 13 ($2000) with Elev_ShaftDstRoom ($0100..$01FF => $2xxx)
+    ; so ExpandedRooms_LoadSpriteYBase ($09:C29F) spawns destination sprites
+    ; in the same $2xxx Y-plane that SkyElev_LandingFromShaft places Link/camera.
+    LDA.b $20 : AND.w #$DE00 : STA.b $06
+    LDA.l Elev_ShaftDstRoom : BIT.w #$0100 : BEQ +
+      LDA.b $06 : ORA.w #$2000 : STA.b $06
+    +
     LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $06 : STA.b $20
     SEP #$30
     JSR SkyElev_SnapCamWithBase_Near
@@ -1310,6 +1316,36 @@ SkyElev_D8Pipe_PrepLong:
   STZ.w $0BE0, X
   PLB
   RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_CheckOw84Door (JSL from Overworld/entrances.asm, M=16, X=16, D=$0000)
+; Checks OW $84/$85 custom Sky doors (Loomi Temple $039E/$03A0 -> Ent 0x89;
+; Wind Tribe Tower $0564/$0566 -> Ent 0x71). Returns C=1 on match, C=0 on miss.
+; ------------------------------------------------------------------------------
+SkyElev_CheckOw84Door:
+{
+  CPY.w #$039E : BEQ .loomi_left
+  CPY.w #$03A0 : BEQ .loomi_right
+  CPY.w #$0564 : BEQ .wt_left
+  CPY.w #$0566 : BNE .miss
+    TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0CD8 : BNE .miss
+    SEC : RTL
+.wt_left
+  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0CD6 : BNE .miss
+  SEC : RTL
+.loomi_right
+  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D88 : BNE .miss
+  DEY : DEY
+  SEC : RTL
+.loomi_left
+  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D87 : BEQ .hit
+  LDA.b $00 : CMP.w #$00BF : BNE .miss
+  LDA.b $02 : CMP.w #$00BE : BNE .miss
+.hit
+  SEC : RTL
+.miss
+  CLC : RTL
 }
 
 SkyElev_CodeEnd:

@@ -155,9 +155,9 @@ class CheckTile16PinsTests(unittest.TestCase):
         pins = ctp.collect_all_pins(bytes(rom), ROOT)
 
         expected_ids = {
-            # Vanilla Bank $02/$1B open doors & weather vane
+            # Vanilla Bank $02/$1B open doors, patched Castle gate ($02ACF2), & weather vane
             0x0DB4, 0x0DB5,
-            0x0DB6, 0x0DB7, 0x0DB8, 0x0DB9, 0x0DBA, 0x0DBB, 0x0DBC, 0x0DBD,
+            0x045E, 0x045F, 0x0467, 0x0468,
             0x0E24,
             # Overworld/entrances.asm CMP.w doorway triggers + OverworldDoorStyles
             # (0x0F98/0x0F99 retired in 214f8aa9f; Wayward R24 matches $0126/$01A9 below arch)

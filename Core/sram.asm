@@ -280,9 +280,19 @@ StoryProgress2          = $7EF3C6
 ;   bit 0: Has met Link (0=no, 1=yes)
 ;   bit 1: Has the Maku Seed (granted once at 8 essences; opens the
 ;          Fortress of Secrets, see Overworld/overlays.asm)
+;   bit 2: Game cleared / post-game peacetime unlocked (set by credits save
+;          at $0EBCD9; drives File Select clear badge and LW peacetime reopen)
+;   bit 3: Kalyxo/Wayward Moblin siege active (!MakuTree_SiegeActive)
+;   bit 4: Old Maku Tree fallen in SW $80 (!MakuTree_OldMakuDead; triggers
+;          Impa=Zelda reveal and dying-breath 8-Essence Maku Seed handoff)
+;   bit 5: Impa revealed as Princess Zelda (!MakuTree_ZeldaRevealed)
 MakuTreeQuest           = $7EF3D4
 !MakuTree_Met           = $01
 !MakuTree_HasSeed       = $02
+!MakuTree_GameCleared   = $04
+!MakuTree_SiegeActive   = $08
+!MakuTree_OldMakuDead   = $10
+!MakuTree_ZeldaRevealed = $20
 
 ; Reserved for future story flags
 ReservedStory           = $7EF3D5

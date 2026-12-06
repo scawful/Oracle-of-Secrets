@@ -37,10 +37,14 @@ DreamRoom_Stage:
   CPX.b #$03 : BCS .done
   LDA.w $048F : BNE .done                 ; room being loaded
   LDA.w $048E : CMP.l Link_WarpToRoom_room, X : BNE .done
-  CPX.b #$01 : BNE .load_sheets
+  CPX.b #$01 : BNE .check_courage
   JSR DreamRoom_PowerLanding
     ; The scene before the sheets: ClearPPU then uploads its blank HUD.
     JSL DreamPower_Stage                  ; dream_power.asm
+    BRA .load_sheets
+  .check_courage
+  CPX.b #$02 : BNE .load_sheets
+    JSL DreamRoom_CourageStage
   .load_sheets
   JSL DreamRoom_LoadSheets
   .done
@@ -140,3 +144,39 @@ DreamRoom_ClearPPU:
   PLX
   RTS
 }
+
+; ---------------------------------------------------------
+; Dream 3 (Dream_Courage, CurrentDream == 2, room $0031) stage controller.
+; Lives in Wave 1/2 Bank $6A sub-slice ($6A9F00-$6A9FFF, 0 B in tight Bank $30).
+; Configures room $0031's centered NW-quadrant camera/landing (room $31 base
+; X=$0200, Y=$0600) and guarantees DreamReturnTimer is armed so Link returns
+; cleanly to Maple's Hut ($000F) setting Dreams |= !Dream_Courage ($04).
+; Entry/Exit: M = 8, X = 8, DB = $09 preserved.
+; ---------------------------------------------------------
+pushpc
+org $6A9F00 ; @manifest-org-bank=$6A
+DreamRoom_CourageStage:
+{
+  REP #$20
+  LDA.w #$0278 : STA.b $22                ; Link X (room $31 base $0200 + $78)
+  LDA.w #$0670 : STA.b $20                ; Link Y (room $31 base $0600 + $70)
+  LDA.w #$0200 : STA.b $E2                ; camera X
+  LDA.w #$0600 : STA.b $E8                ; camera Y
+  LDA.w #$0600 : STA.w $0600 : STA.w $0602 : STA.w $0604
+  LDA.w #$0700 : STA.w $0606
+  LDA.w #$0200 : STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
+  LDA.w #$0670 : STA.w $0618
+  LDA.w #$0672 : STA.w $061A
+  LDA.w #$0278 : STA.w $061C
+  LDA.w #$027A : STA.w $061E
+  SEP #$20
+  STZ.b $A9                               ; west quadrant
+  STZ.b $AA                               ; north quadrant
+  STZ.b $EE : STZ.w $0476                 ; upper layer, no layer transition
+  LDA.w DreamReturnTimer : BNE .timer_ok
+    LDA.b #!DreamReturn_Ticks : STA.w DreamReturnTimer
+  .timer_ok
+  RTL
+}
+assert pc() <= $6AA000, "DreamRoom_CourageStage crossed Bank $6A slice ($6A9F00-$6A9FFF)"
+pullpc

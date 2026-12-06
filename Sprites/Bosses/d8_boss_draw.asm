@@ -326,14 +326,21 @@ Manta_UpdatePuffOrbitPositions:
   RTS
 
   ; X = owner (0 Mother, 1 Gale), Y = first puff index (0/3). Anchors every frame (0 lag).
+  ; During !MState_Dive, tuck attached puffs 12 px higher so they clear the dive-row wing-draft
+  ; cues and Cloud Pad scanline (prevents 38-sliver SNES OAM scanline overflow).
   .do_owner
   LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .owner_done
+  STA.b $06
   LDA.l Manta_PuffMask, X : BEQ .owner_done
   STA.b $07
   TXA : ASL A : TAX
   REP #$20
   LDA.l Manta_X, X : STA.b $00
-  LDA.l Manta_Y, X : STA.b $02
+  LDA.l Manta_Y, X
+  LDX.b $06 : CPX.b #!MState_Dive : BNE +
+    SEC : SBC.w #12
+  +
+  STA.b $02
   SEP #$20
   LDA.b #$03 : STA.b $06
   .ploop
@@ -347,7 +354,7 @@ Manta_UpdatePuffOrbitPositions:
     REP #$20
     LDA.b $04 : JSR Manta_DrawSext8
     CLC : ADC.b $00 : STA.l Manta_PuffX, X
-    LDA.b $05 : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
+    LDA.b $05 : JSR Manta_DrawSext8
     CLC : ADC.b $02 : STA.l Manta_PuffY, X
     SEP #$20
     .pnext
@@ -1509,6 +1516,7 @@ Manta_DrawPuffsPass:
   .oloop
     TYX
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .onext_tr
+    CMP.b #!MState_Dive : BEQ .onext_tr ; dive keeps 3 tracked puffs only (<= 34 slivers/line)
     LDA.l Manta_PuffMask, X : BNE + : .onext_tr : BRL .onext : +
     AND.b #$07 : TAX : LDA.w Manta_PuffCountTab, X : STA.b $0F
     TYX

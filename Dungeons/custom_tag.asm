@@ -68,9 +68,15 @@ endif
     JSR D9KeyGate_Main
     BRA .game_has_begun
   .not_d9
-  JSL DiveGate_IsRoom : BCC .ordinary_room
+  JSL DiveGate_IsRoom : BCC .not_dive_gate
     JSR DiveGate_Main
     BRA .game_has_begun
+  .not_dive_gate
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+  JSL FortressD9_IsRoom : BCC .ordinary_room
+    JSL FortressD9_ColorFloor_Main
+    BRA .game_has_begun
+endif
   .ordinary_room
   ; A room may keep tag $39 when its optional handler is disabled.
   ; Only Link's house owns the intro position, dialogue and music.

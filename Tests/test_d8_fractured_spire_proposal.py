@@ -135,13 +135,17 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
 
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", sky_txt)
             self.assertIn("dw $008C, $0090, $0091, $0092, $009B, $009C, $009D", sky_txt)
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 71", pit_txt)
-            for size in (142, 148):
+            # Current sky_pit_damage.asm holds the unified 80/83-word table
+            # (base + Goron + Glacia + D8/Wind Tribe + Root Nexus + D1 $0009),
+            # which patch_sandbox_asm preserves idempotently without shrinking.
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 80", pit_txt)
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 83", pit_txt)
+            for size in (160, 166):
                 self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", pit_txt)
             self.assertEqual(pit_txt.count("dw $0079"), 1)
             P.patch_sandbox_asm(sb)
             self.assertEqual((sb / "Dungeons/sky_pit_damage.asm").read_text(encoding="utf-8"), pit_txt)
-            self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", pit_txt)
+            self.assertIn("dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F", pit_txt)
 
     def test_legacy_nine_sky_rooms_shrink_once_with_their_tail_guards(self):
         with tempfile.TemporaryDirectory(prefix="oos-d8-p2-test-") as td:
@@ -149,29 +153,31 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
             (sb / "Dungeons").mkdir()
             shutil.copyfile(ROOT / "Dungeons/sky_room_sky.asm", sb / "Dungeons/sky_room_sky.asm")
             path = sb / "Dungeons/sky_pit_damage.asm"
-            current = (ROOT / "Dungeons/sky_pit_damage.asm").read_text(encoding="utf-8")
-            # The pre-Phase-3 source had one more sky room and no $0079,
-            # thus the same total extent and tail guards as the current table.
-            legacy = "".join(line for line in current.splitlines(keepends=True)
-                             if not line.startswith("  dw $0079"))
-            legacy = legacy.replace(
-                "dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096",
-                "dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7",
-            )
-            path.write_text(legacy, encoding="utf-8")
-            # Legacy nine-sky formula used (N+flags); current source is a fixed 71.
-            # Recreate a shrinkable (71+) formula so patch_sandbox_asm can decrement.
-            legacy = path.read_text(encoding="utf-8").replace(
-                "!PIT_DAMAGE_EXT_WORDS = 71",
-                "!PIT_DAMAGE_EXT_WORDS = (71+0)",
-                1,
+            # Self-contained pre-Phase-3 legacy table fixture (nine sky rooms,
+            # shrinkable (71+0) word formula, and explicit tail read4 guards).
+            legacy = (
+                "if !ENABLE_D5_GLACIA_CHUTES == 1\n"
+                "  !PIT_DAMAGE_EXT_WORDS = 74\n"
+                "else\n"
+                "  !PIT_DAMAGE_EXT_WORDS = (71+0)\n"
+                "endif\n"
+                "if !ENABLE_D5_GLACIA_CHUTES == 1\n"
+                "  org $33F860 ; @hook module=Dungeons kind=data protected_size=148 name=RoomsWithPitDamageExt\n"
+                "  assert read4($33F860) == 0 && read4($33F8EE) == 0\n"
+                "else\n"
+                "  org $33F860 ; @hook module=Dungeons kind=data protected_size=142 name=RoomsWithPitDamageExt\n"
+                "  assert read4($33F860) == 0 && read4($33F8E2) == 0 && read4($33F8E6) == 0 && read4($33F8EA) == 0\n"
+                "endif\n"
+                "RoomsWithPitDamage_Ext:\n"
+                "  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7\n"
+                "RoomsWithPitDamage_Ext_end:\n"
             )
             path.write_text(legacy, encoding="utf-8")
             P.patch_sandbox_asm(sb)
             result = path.read_text(encoding="utf-8")
             self.assertIn("!PIT_DAMAGE_EXT_WORDS = (70+0)", result)
             self.assertIn("protected_size=140 name=RoomsWithPitDamageExt", result)
-            self.assertIn("protected_size=148 name=RoomsWithPitDamageExt", result)
+            self.assertIn("protected_size=146 name=RoomsWithPitDamageExt", result)
             self.assertIn("read4($33F8E0) == 0 && read4($33F8E4) == 0 && read4($33F8E8) == 0", result)
             P.patch_sandbox_asm(sb)
             self.assertEqual(path.read_text(encoding="utf-8"), result)

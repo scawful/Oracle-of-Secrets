@@ -1,0 +1,777 @@
+#!/usr/bin/env python3
+"""Compiled 65816 & contract tests for Royal Garrison Wind-Bell Gate (Q8 Opt A).
+
+Assembles `Sprites/NPCs/farore_d8_follow.asm` + `Dungeons/garrison_wind_bell.asm`
+(or loads `OOS_TEST_ROM` / `OOS_TEST_SYM` when verifying an isolated full ROM build)
+and executes the compiled 65816 code on the cached LakeSnes CPU core to prove:
+  1. Bank $2A ($2AFB00-$2AFFFF) & Bank $6A ($6AD000-$6ADFFF) + WRAM ($7ECFFC-$7ECFFF)
+     bounds and zero SRAM additions (vanilla room-flag $0403 bit $20 / $7EF15B bit $02).
+  2. Generalized partner-swap allowlist (`D8Farore_IsPartnerAllowlisted`) & 16-bit
+     `GarrisonBell_IsRoom` room guards preserving A/X/Y/DBR.
+  3. Full Wind-Bell Gate puzzle loop:
+     - Opposite-sides start (Link West threshold, Farore East gallery)
+     - Closed-louver Gust Jar blast -> ribbon flutter, no latch
+     - L-swap to Playable Farore -> step onto treadle -> louvers swing open (unlimited time)
+     - Step off treadle -> louvers knock shut -> step back on -> louvers reopen
+     - Swap back to Link (`D8Farore_CheckPlateAutoLatch`) -> Farore stays seated, louvers open
+     - Off-axis (wrong dir / wrong Y) & weak (Tier 1) blasts -> ribbon flutter, no latch
+     - Charged Eastward blast (Tier >= 2) through open louvers -> bell rings & latches on stay,
+       persists room flag, unlocks shutter/gate
+     - Farore steps off treadle after ringing -> louvers shut, bell & gate stay latched!
+     - Never teleports Farore across louvers via D8 45f stuck rejoin.
+  4. Room exit, save-and-reopen persistence, and accessible-ground reset (`GarrisonBell_ResetToAccessibleGround`).
+  5. D8 Tower ($04, rooms $90-$B0) regression negative controls (100% unchanged).
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import Cpu, load_lakesnes_lib  # noqa: E402
+from test_farore_d8_follower import (  # noqa: E402
+    FaroreFollowerFixture,
+    ROOT,
+    _assemble_farore_fixture,
+    _pos,
+    _setup_d8_room,
+    _stage_companion,
+)
+
+GARRISON_ROOM = 0x00AD
+GARRISON_SRAM_HI = 0x7EF001 + (GARRISON_ROOM * 2)  # $7EF15B
+BASE_X = (GARRISON_ROOM & 0x0F) * 0x200            # $1A00
+BASE_Y = ((GARRISON_ROOM >> 4) & 0x0F) * 0x200     # $1400
+
+# Exclusive WRAM ($7ECFFC-$7ECFFF)
+WRAM_STATE = 0x7ECFFC
+WRAM_ROOM_LO = 0x7ECFFD
+WRAM_ANIM_TMR = 0x7ECFFE
+WRAM_FLAGS = 0x7ECFFF
+
+# State bits
+STATE_INIT = 0x01
+STATE_LOUVERS_OPEN = 0x02
+STATE_BELL_LATCHED = 0x04
+STATE_FLUTTER = 0x08
+STATE_GATE_OPEN = 0x10
+
+# Flag bits
+FLAG_ON_TREADLE = 0x01
+FLAG_REJ_CLOSED = 0x02
+FLAG_REJ_WEAK = 0x04
+FLAG_REJ_OFFAXIS = 0x08
+FLAG_BELL_HIT = 0x10
+FLAG_RESET_DONE = 0x80
+
+# Gust Jar volatile WRAM ($0273-$027E)
+GUST_STATE = 0x0273
+GUST_TIER = 0x0276
+GUST_DIR = 0x0277
+GUST_WAVE_TMR = 0x027A
+GUST_WAVE_XL = 0x027B
+GUST_WAVE_YL = 0x027D
+
+# Farore L-swap WRAM
+CURRENT_MASK = 0x02B2
+LINK_GFX = 0xBC
+SWAP_ACTIVE = 0x7F5F6F
+SWAP_SAVED_MASK = 0x7F5F72
+SWAP_SAVED_GFX = 0x7F5F73
+HOLD_ACTIVE = 0x7F5F92
+HOLD_ROOM_LO = 0x7F5F95
+
+
+def _parse_wla_sym(sym_path: Path) -> dict[str, int]:
+    labels: dict[str, int] = {}
+    for m in re.finditer(
+        r"(?m)^([\da-fA-F]{2}):([\da-fA-F]{4}) (\S+)$",
+        sym_path.read_text(encoding="utf-8"),
+    ):
+        addr = int(m[1] + m[2], 16)
+        name = m[3]
+        labels[name] = addr
+        if name.startswith("Oracle_"):
+            labels[name[len("Oracle_"):]] = addr
+    return labels
+
+
+def _setup_garrison_room(
+    f: FaroreFollowerFixture,
+    *,
+    link_x: int = BASE_X + 0x68,
+    link_y: int = BASE_Y + 0x98,
+    dungeon_id: int = 0xFF,
+) -> None:
+    f.put(0x10, 0x07)          # Module 07 (Indoors)
+    f.put(0x11, 0x00)          # Settled gameplay
+    f.put(0x1B, 0x01)          # INDOORS = 1
+    f.put(0x040C, dungeon_id)  # Non-D8 interior
+    f.word(0xA0, GARRISON_ROOM)
+    f.word(0x22, link_x)
+    f.word(0x20, link_y)
+    f.put(0x2F, 0x06)          # Facing East toward louvers
+    f.put(0xEE, 0x00)          # Floor 0
+    f.put(0x5D, 0x00)
+    f.put(0x0468, 0x01)        # Shutter locked initially
+    f.put(0x068E, 0x01)
+    f.put(0x0690, 0x01)
+    f.put(0x0466, 0x00)
+    f.put(0x0403, 0x00)
+    f.put(GARRISON_SRAM_HI, 0x00)
+    f.put(SWAP_ACTIVE, 0x00)
+    f.put(CURRENT_MASK, 0x00)
+    f.put(LINK_GFX, 0x00)
+    f.put(HOLD_ACTIVE, 0x00)
+    f.put(WRAM_STATE, 0x00)
+    f.put(WRAM_ROOM_LO, 0x00)
+    f.put(WRAM_ANIM_TMR, 0x00)
+    f.put(WRAM_FLAGS, 0x00)
+    f.put(GUST_STATE, 0x00)
+    f.put(GUST_WAVE_TMR, 0x00)
+    f.put(0x012E, 0x00)
+    f.put(0x012F, 0x00)
+
+
+def _set_gust_blast(
+    f: FaroreFollowerFixture,
+    *,
+    wave_x: int,
+    wave_y: int,
+    direction: int = 6,
+    tier: int = 2,
+    timer: int = 12,
+) -> None:
+    f.put(GUST_STATE, 0x02)
+    f.put(GUST_DIR, direction)
+    f.put(GUST_TIER, tier)
+    f.put(GUST_WAVE_TMR, timer)
+    f.word(GUST_WAVE_XL, wave_x)
+    f.word(GUST_WAVE_YL, wave_y)
+
+
+class TestGarrisonWindBell(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="oos-garrison-bell-")
+        cls.lib = load_lakesnes_lib(cpu_cls=Cpu)
+        env_rom = os.environ.get("OOS_TEST_ROM")
+        env_sym = os.environ.get("OOS_TEST_SYM")
+        if env_rom and env_sym:
+            cls.rom = Path(env_rom).read_bytes()
+            cls.labels = _parse_wla_sym(Path(env_sym))
+            cls.using_full_rom = True
+        else:
+            cls.rom, cls.labels = _assemble_farore_fixture(Path(cls._tmp.name))
+            cls.using_full_rom = False
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def _fixture(self) -> FaroreFollowerFixture:
+        return FaroreFollowerFixture(self.lib, self.rom, self.labels)
+
+    def test_source_bank_and_wram_bounds(self) -> None:
+        bell_src = (ROOT / "Dungeons/garrison_wind_bell.asm").read_text(encoding="utf-8")
+        follow_src = (ROOT / "Sprites/NPCs/farore_d8_follow.asm").read_text(encoding="utf-8")
+
+        code_only = "\n".join(line.split(";", 1)[0] for line in bell_src.splitlines())
+        self.assertIn("!GarrisonBell_Room          = $00AD", code_only)
+        self.assertIn("GarrisonBell_State          = $7ECFFC", code_only)
+        self.assertIn("GarrisonBell_Flags          = $7ECFFF", code_only)
+        for forbidden in ("$7ECFF7", "$7ECFF8", "$7ECFF9", "$7ECFFA", "$7ECFFB"):
+            self.assertNotIn(forbidden, code_only)
+        self.assertIn("org $2AFB00 ; @manifest-org-bank=$2A", follow_src)
+        self.assertIn('incsrc "Dungeons/garrison_wind_bell.asm"', follow_src)
+        self.assertIn("assert pc() <= $2B0000", follow_src)
+
+        bell_start = self.labels["GarrisonBell_CodeStart"]
+        bell_end = self.labels["GarrisonBell_CodeEnd"]
+        self.assertEqual(bell_start, 0x2AFB00)
+        self.assertLessEqual(bell_end, 0x2B0000)
+        self.assertLess(bell_end - bell_start, 1280)
+
+        follow_start = self.labels["D8Farore_FollowStart"]
+        follow_end = self.labels["D8Farore_FollowEnd"]
+        self.assertEqual(follow_start, 0x6AD000)
+        self.assertLessEqual(follow_end, 0x6AE000)
+
+    def test_partner_allowlist_and_room_guards(self) -> None:
+        f = self._fixture()
+        try:
+            # 1. Garrison room $00AD (non-D8 interior) -> IsRoom C=1, Allowlisted C=1 A=2
+            _setup_garrison_room(f)
+            f.cpu.a = 0x5A3C
+            f.cpu.y = 0x09
+            f.cpu.db = 0x30
+            f.call("GarrisonBell_IsRoom", a=0x3C, x=0x06, long_return=True)
+            self.assertTrue(f.cpu.c)
+            self.assertEqual((f.cpu.a, f.cpu.x, f.cpu.y, f.cpu.db), (0x5A3C, 0x06, 0x09, 0x30))
+
+            f.call("D8Farore_IsPartnerAllowlisted", a=0x3C, x=0x06, long_return=True)
+            self.assertTrue(f.cpu.c)
+            self.assertEqual(f.cpu.a & 0xFF, 0x02)
+            self.assertEqual((f.cpu.x, f.cpu.y, f.cpu.db), (0x06, 0x09, 0x30))
+
+            # 2. High-byte alias $01AD -> must NOT match $00AD
+            f.word(0xA0, 0x01AD)
+            f.call("GarrisonBell_IsRoom", long_return=True)
+            self.assertFalse(f.cpu.c)
+            f.call("D8Farore_IsPartnerAllowlisted", long_return=True)
+            self.assertFalse(f.cpu.c)
+
+            # 3. Outdoors ($1B=0) with $A0=$00AD -> must NOT match
+            f.word(0xA0, GARRISON_ROOM)
+            f.put(0x1B, 0x00)
+            f.call("GarrisonBell_IsRoom", long_return=True)
+            self.assertFalse(f.cpu.c)
+            f.call("D8Farore_IsPartnerAllowlisted", long_return=True)
+            self.assertFalse(f.cpu.c)
+
+            # 4. D8 Sky Tower ($040C=$04, pre-crystal) -> IsRoom C=0, Allowlisted C=1 A=1
+            for d8_room in (0x0090, 0x0091, 0x0095, 0x00A0, 0x00A6, 0x00A7, 0x00B0):
+                _setup_d8_room(f, room=d8_room)
+                f.call("GarrisonBell_IsRoom", long_return=True)
+                self.assertFalse(f.cpu.c, f"D8 room {d8_room:#06x} falsely matched Garrison")
+                f.call("D8Farore_IsPartnerAllowlisted", long_return=True)
+                self.assertTrue(f.cpu.c)
+                self.assertEqual(f.cpu.a & 0xFF, 0x01)
+
+            # 5. D8 post-crystal ($7EF37A & $80) -> disallowed
+            _setup_d8_room(f, room=0x0091)
+            f.put(0x7EF37A, 0x80)
+            f.call("D8Farore_IsPartnerAllowlisted", long_return=True)
+            self.assertFalse(f.cpu.c)
+
+            # 6. $00AD inside D8 ($040C=$04) -> GarrisonBell_IsRoom stays C=0
+            _setup_d8_room(f, room=GARRISON_ROOM)
+            f.call("GarrisonBell_IsRoom", long_return=True)
+            self.assertFalse(f.cpu.c)
+        finally:
+            f.close()
+
+    def test_full_puzzle_swap_treadle_negative_controls_and_bell_latch(self) -> None:
+        f = self._fixture()
+        try:
+            _setup_garrison_room(f)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=0, y=0, placed=0)
+            f.cpu.x = 6
+            f.cpu.db = 0x30
+
+            # 1. First tick auto-initializes room and places Farore on East gallery ground
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(f.cpu.db, 0x30)
+            self.assertEqual(f.get(0x0DB6), 1, "Farore should be placed on East gallery")
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+            self.assertEqual(f.get(WRAM_STATE), STATE_INIT)
+            self.assertEqual(f.get(0x0468), 1, "Shutter must start locked")
+
+            # 2. Negative control: Tier 3 Eastward blast while wooden louvers are SHUT
+            _set_gust_blast(f, wave_x=BASE_X + 0xA4, wave_y=BASE_Y + 0x98, direction=6, tier=3)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_REJ_CLOSED)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_FLUTTER)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+            self.assertEqual(f.get(0x012E), 0x09, "Closed-louver blast should flutter ribbon SFX")
+            self.assertEqual(f.get(0x0468), 1, "Shutter must stay locked on closed louvers")
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+            f.put(GUST_STATE, 0x00)
+
+            # 3. Swap to Playable Farore (L-swap): parked Link at slot 6, Farore at ($22,$20)
+            f.put(SWAP_ACTIVE, 0x01)
+            f.put(CURRENT_MASK, 0x0A)
+            f.word(0x22, BASE_X + 0xD0)
+            f.word(0x20, BASE_Y + 0xB8)
+            f.put(0x0D16, (BASE_X + 0x68) & 0xFF)
+            f.put(0x0D36, (BASE_X + 0x68) >> 8)
+            f.put(0x0D06, (BASE_Y + 0x98) & 0xFF)
+            f.put(0x0D26, (BASE_Y + 0x98) >> 8)
+            f.put(0x0DC6, 0x13)  # Parked Link facing Right
+
+            # Off treadle -> louvers stay shut
+            f.put(0x012F, 0x00)
+            f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertEqual(f.get(0x0DC6), 0x13, "Parked Link pose must be preserved")
+
+            # Walk Playable Farore onto treadle -> louvers swing open & hold indefinitely
+            f.word(0x22, BASE_X + 0xD0)
+            f.word(0x20, BASE_Y + 0x90)  # feet center ($D8, $9E) inside [$C8..$E8]x[$88..$A8]
+            f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_ON_TREADLE)
+            self.assertEqual(f.get(0x012F), 0x2B, "Louvers open SFX expected")
+
+            # Unlimited time on treadle: 120 frames later, louvers remain open
+            f.put(0x012F, 0x00)
+            for _ in range(120):
+                f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertEqual(f.get(0x012F), 0x00, "No repeat open SFX while standing still")
+
+            # Step off treadle -> louvers knock shut
+            f.word(0x20, BASE_Y + 0xB8)
+            f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertFalse(f.get(WRAM_FLAGS) & FLAG_ON_TREADLE)
+            self.assertEqual(f.get(0x012F), 0x2C, "Louvers shut SFX expected")
+
+            # Step back onto treadle -> louvers reopen
+            f.put(0x012F, 0x00)
+            f.word(0x20, BASE_Y + 0x90)
+            f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertEqual(f.get(0x012F), 0x2B)
+
+            # 4. Swap back to Link leaving Farore on treadle -> CheckPlateAutoLatch latches Hold
+            f.put(SWAP_ACTIVE, 0x00)
+            f.put(CURRENT_MASK, 0x00)
+            f.word(0x22, BASE_X + 0x68)
+            f.word(0x20, BASE_Y + 0x98)
+            f.put(0x0D16, (BASE_X + 0xD0) & 0xFF)
+            f.put(0x0D36, (BASE_X + 0xD0) >> 8)
+            f.put(0x0D06, (BASE_Y + 0x90) & 0xFF)
+            f.put(0x0D26, (BASE_Y + 0x90) >> 8)
+            f.put(0x2F, 0x04)  # Farore facing West
+            f.cpu.y = 6
+            f.call("D8Farore_CheckPlateAutoLatch", long_return=True)
+            self.assertTrue(f.cpu.c, "Swapping back with Farore on treadle must latch")
+            self.assertEqual(f.get(HOLD_ACTIVE), 1)
+            self.assertEqual(f.get(0x0DC6), 0x0E, "Farore seated facing Left")
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+
+            # Before bell rings, D8Farore_IsHoldingPlate must stay C=0 in Garrison
+            f.call("D8Farore_IsHoldingPlate", long_return=True)
+            self.assertFalse(f.cpu.c, "Gate must NOT unlock until bell is rung")
+
+            # 5. Off-axis & weak negative controls while louvers are OPEN
+            # 5a. Wrong direction (North = 0)
+            f.put(0x012E, 0x00)
+            f.put(WRAM_STATE, f.get(WRAM_STATE) & ~STATE_FLUTTER)
+            _set_gust_blast(f, wave_x=BASE_X + 0x70, wave_y=BASE_Y + 0x90, direction=0, tier=3)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_REJ_OFFAXIS)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_FLUTTER)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+            self.assertEqual(f.get(0x012E), 0x09)
+
+            # 5b. Eastward but Y outside louver aperture ($1470 < $1484)
+            f.put(0x012E, 0x00)
+            f.put(WRAM_STATE, f.get(WRAM_STATE) & ~STATE_FLUTTER)
+            _set_gust_blast(f, wave_x=BASE_X + 0xB8, wave_y=BASE_Y + 0x70, direction=6, tier=3)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_REJ_OFFAXIS)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+
+            # 5c. Weak Tier 1 blast aimed straight through open louvers
+            f.put(0x012E, 0x00)
+            f.put(WRAM_STATE, f.get(WRAM_STATE) & ~STATE_FLUTTER)
+            _set_gust_blast(f, wave_x=BASE_X + 0xB8, wave_y=BASE_Y + 0x98, direction=6, tier=1)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_REJ_WEAK)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_FLUTTER)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+            self.assertEqual(f.get(0x012E), 0x09)
+            self.assertEqual(f.get(0x0468), 1)
+            # Both characters stay untouched for another try
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                             (BASE_X + 0x68, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0x90))
+
+            # 6. Approaching charged Tier 2 blast before louver & inside louver gap -> no false reject
+            f.put(WRAM_STATE, f.get(WRAM_STATE) & ~STATE_FLUTTER)
+            for wx in (BASE_X + 0x84, BASE_X + 0x9C, BASE_X + 0xA8):
+                _set_gust_blast(f, wave_x=wx, wave_y=BASE_Y + 0x98, direction=6, tier=2)
+                f.call("D8Farore_Follow", long_return=True)
+                self.assertEqual(f.get(WRAM_FLAGS) & (FLAG_REJ_CLOSED | FLAG_REJ_WEAK | FLAG_REJ_OFFAXIS), 0)
+                self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+
+            # 7. Charged Tier 2 Eastward blast reaches brass bell ($1AB8) -> RING & LATCH!
+            f.put(0x012F, 0x00)
+            _set_gust_blast(f, wave_x=BASE_X + 0xB8, wave_y=BASE_Y + 0x98, direction=6, tier=2)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_FLAGS) & FLAG_BELL_HIT)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_GATE_OPEN)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_FLUTTER)
+            self.assertEqual(f.get(WRAM_ANIM_TMR), 0x3C)
+            self.assertEqual(f.get(0x012F), 0x1B, "Bell ring chime SFX expected")
+            self.assertTrue(f.get(0x0403) & 0x20, "Live room flag $0403 bit 5 must be set")
+            self.assertTrue(f.get(GARRISON_SRAM_HI) & 0x02, "SRAM room flag $7EF15B bit 1 must be set")
+            self.assertEqual((f.get(0x0468), f.get(0x068E), f.get(0x0690)), (0, 0, 0))
+            self.assertEqual((f.get(0x11), f.get(0x0466)), (0x05, 0x01))
+
+            f.call("D8Farore_IsHoldingPlate", long_return=True)
+            self.assertTrue(f.cpu.c, "Bell latched must satisfy RoomTag $24 gate query")
+
+            # 8. Farore swaps back & steps OFF treadle -> louvers shut, bell & gate STAY LATCHED!
+            f.put(0x11, 0x00)
+            f.put(GUST_STATE, 0x00)
+            f.put(SWAP_ACTIVE, 0x01)
+            f.put(CURRENT_MASK, 0x0A)
+            f.put(HOLD_ACTIVE, 0x00)
+            f.word(0x22, BASE_X + 0xD0)
+            f.word(0x20, BASE_Y + 0xB8)
+            f.put(0x012F, 0x00)
+            f.call("D8Farore_SyncFromPlayable", long_return=True)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertEqual(f.get(0x012F), 0x2C, "Louvers knock shut when Farore steps off")
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED, "Bell must stay latched!")
+            self.assertTrue(f.get(WRAM_STATE) & STATE_GATE_OPEN, "Gate must stay unlocked!")
+            f.call("GarrisonBell_IsBellLatched", long_return=True)
+            self.assertTrue(f.cpu.c)
+
+            # 9. Swap back to Link with Farore off treadle -> 60 frames must NEVER teleport her across louvers
+            f.put(SWAP_ACTIVE, 0x00)
+            f.put(CURRENT_MASK, 0x00)
+            f.word(0x22, BASE_X + 0x68)
+            f.word(0x20, BASE_Y + 0x98)
+            f.put(0x0D16, (BASE_X + 0xD0) & 0xFF)
+            f.put(0x0D36, (BASE_X + 0xD0) >> 8)
+            f.put(0x0D06, (BASE_Y + 0xB8) & 0xFF)
+            f.put(0x0D26, (BASE_Y + 0xB8) >> 8)
+            for _ in range(60):
+                f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+        finally:
+            f.close()
+
+    def test_room_exit_save_reopen_persistence_and_accessible_reset(self) -> None:
+        f = self._fixture()
+        try:
+            _setup_garrison_room(f)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xD0, y=BASE_Y + 0x90, placed=1)
+            f.cpu.x = 6
+            # Simulate already-rung bell in room
+            f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN | STATE_BELL_LATCHED | STATE_GATE_OPEN)
+            f.put(WRAM_ROOM_LO, GARRISON_ROOM & 0xFF)
+            f.put(WRAM_ANIM_TMR, 0x20)
+            f.put(0x0403, 0x20)
+            f.put(GARRISON_SRAM_HI, 0x02)
+
+            # 1. Leave room to $0010 -> OnTransitionWait clears transient WRAM, preserves SRAM flag
+            f.word(0xA0, 0x0010)
+            f.put(0x11, 0x02)
+            f.call("D8Farore_OnTransitionWait", long_return=True)
+            self.assertEqual(f.get(WRAM_STATE), 0x00)
+            self.assertEqual(f.get(WRAM_ANIM_TMR), 0x00)
+            self.assertEqual(f.get(WRAM_ROOM_LO), 0xFF)
+            self.assertEqual(f.get(GARRISON_SRAM_HI), 0x02, "SRAM persistence bit must survive exit")
+
+            # 2. Simulate save & reopen: clear ALL volatile WRAM and live $0403, keep ONLY SRAM bit
+            _setup_garrison_room(f)
+            f.put(GARRISON_SRAM_HI, 0x02)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=0, y=0, placed=0)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED, "Save reopen must restore latched bell")
+            self.assertTrue(f.get(WRAM_STATE) & STATE_GATE_OPEN)
+            self.assertTrue(f.get(0x0403) & 0x20)
+            self.assertEqual((f.get(0x0468), f.get(0x068E), f.get(0x0690), f.get(0x0466)), (0, 0, 0, 1))
+            self.assertEqual(f.get(0x11), 0x05, "Closed trap shutters must fire $11=$05 on persisted re-entry")
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+
+            # If shutters are already open (0,0,0), persisted re-entry must NOT re-trigger $11=$05
+            _setup_garrison_room(f)
+            f.put(0x0468, 0x00)
+            f.put(0x068E, 0x00)
+            f.put(0x0690, 0x00)
+            f.put(GARRISON_SRAM_HI, 0x02)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=0, y=0, placed=0)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(f.get(0x11), 0x00, "Already-open shutters must not re-fire $11=$05")
+
+            # 3. Accessible-ground reset while swapped into Playable Farore (unlatched case)
+            _setup_garrison_room(f)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0x50, y=BASE_Y + 0x50, placed=1, floor=1)
+            f.put(SWAP_ACTIVE, 0x01)
+            f.put(SWAP_SAVED_MASK, 0x00)
+            f.put(SWAP_SAVED_GFX, 0x00)
+            f.put(CURRENT_MASK, 0x0A)
+            f.put(LINK_GFX, 0x61)
+            f.put(HOLD_ACTIVE, 0x01)
+            f.put(0xEE, 0x01)
+            f.word(0x22, BASE_X + 0xF0)
+            f.word(0x20, BASE_Y + 0x40)
+            f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN | STATE_FLUTTER)
+            f.cpu.x = 6
+            f.call("GarrisonBell_ResetToAccessibleGround", long_return=True)
+
+            self.assertEqual(f.get(SWAP_ACTIVE), 0x00, "Reset must restore Link form cleanly")
+            self.assertEqual(f.get(CURRENT_MASK), 0x00)
+            self.assertEqual(f.get(LINK_GFX), 0x00)
+            self.assertEqual(f.get(0xEE), 0x00)
+            self.assertEqual(f.get(0x2F), 0x06)
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                             (BASE_X + 0x68, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+            self.assertEqual(f.get(0x0F26), 0x00)  # SprFloor = 0
+            self.assertEqual(f.get(0x0F76), 0x00)  # SprHeight = 0
+            self.assertEqual(f.get(HOLD_ACTIVE), 0x00)
+            self.assertEqual(f.get(WRAM_STATE), STATE_INIT)
+            self.assertEqual(f.get(WRAM_FLAGS), FLAG_RESET_DONE)
+
+            # 4. Accessible-ground reset AFTER bell rung preserves BellLatched & GateOpen
+            f.put(GARRISON_SRAM_HI, 0x02)
+            f.call("GarrisonBell_ResetToAccessibleGround", long_return=True)
+            self.assertEqual(f.get(WRAM_STATE), STATE_INIT | STATE_BELL_LATCHED | STATE_GATE_OPEN)
+            self.assertTrue(f.get(0x0403) & 0x20)
+        finally:
+            f.close()
+
+    def test_d8_tower_regression_negative_control(self) -> None:
+        f = self._fixture()
+        try:
+            # D8 Room $0091: Farore follow, plate auto-latch, IsHoldingPlate, and Garrison WRAM untouched
+            _setup_d8_room(f, room=0x0091, link_x=0x140, link_y=0x100)
+            _stage_companion(f, slot=6, room=0x0091, x=0x100, y=0x100, placed=1)
+            f.put(WRAM_STATE, 0x00)
+            f.put(WRAM_FLAGS, 0x00)
+            f.cpu.x = 6
+            f.cpu.db = 0x30
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(_pos(f, 6), (0x102, 0x100), "D8 catch-up movement must remain unchanged")
+            self.assertEqual(f.get(WRAM_STATE), 0x00, "D8 must never mutate GarrisonBell WRAM")
+            self.assertEqual(f.get(WRAM_FLAGS), 0x00)
+
+            # Even at Garrison treadle local coords ($D0,$90), D8 CheckPlateAutoLatch MUST still require plate tile
+            _stage_companion(f, slot=6, room=0x0091, x=0x02D0, y=0x1290, placed=1)
+            f.tile = lambda x, y: 0x00
+            f.cpu.y = 6
+            f.call("D8Farore_CheckPlateAutoLatch", long_return=True)
+            self.assertFalse(f.cpu.c, "D8 plain floor must NOT trigger Garrison treadle box")
+
+            # On D8 plate tile $24 -> auto-latches and IsHoldingPlate returns C=1
+            f.tile = lambda x, y: 0x24
+            f.cpu.y = 6
+            f.call("D8Farore_CheckPlateAutoLatch", long_return=True)
+            self.assertTrue(f.cpu.c)
+            self.assertEqual(f.get(HOLD_ACTIVE), 1)
+            f.call("D8Farore_IsHoldingPlate", long_return=True)
+            self.assertTrue(f.cpu.c)
+            self.assertEqual(f.get(WRAM_STATE), 0x00)
+
+            # Garrison swap-back OFF treadle on plain floor returns C=0 and knocks louvers shut
+            _setup_garrison_room(f)
+            f.tile = lambda x, y: 0x00
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xD0, y=BASE_Y + 0xB8, placed=1)
+            f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN)
+            f.put(0x012F, 0x00)
+            f.cpu.y = 6
+            f.call("D8Farore_CheckPlateAutoLatch", long_return=True)
+            self.assertFalse(f.cpu.c)
+            self.assertFalse(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+            self.assertEqual(f.get(0x012F), 0x2C)
+        finally:
+            f.close()
+
+    def test_draw_member_gate_garrison_vs_d8_and_nonmember(self) -> None:
+        f = self._fixture()
+        try:
+            # Garrison $00AD -> D8Farore_Draw allocates OAM & renders Head+Body
+            _setup_garrison_room(f)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xD0, y=BASE_Y + 0xB8, placed=1)
+            f.put(0x90, 0x00)
+            f.put(0x91, 0x08)
+            f.put(0x92, 0x00)
+            f.put(0x93, 0x0A)
+            f.cpu.x = 6
+            f.alloc_calls = 0
+            f.call("D8Farore_Draw", long_return=True)
+            self.assertEqual(f.alloc_calls, 1, "Garrison $00AD must draw companion Farore / Parked Link")
+
+            # Ordinary room $0020 -> D8Farore_Draw does nothing
+            _setup_garrison_room(f)
+            f.word(0xA0, 0x0020)
+            f.alloc_calls = 0
+            f.call("D8Farore_Draw", long_return=True)
+            self.assertEqual(f.alloc_calls, 0, "Non-member room $0020 must NOT draw D8/Garrison Farore")
+
+            # D8 boss room $0096 -> D8Farore_Draw stays hidden
+            _setup_d8_room(f, room=0x0096)
+            f.alloc_calls = 0
+            f.call("D8Farore_Draw", long_return=True)
+            self.assertEqual(f.alloc_calls, 0, "D8 boss room $0096 must stay hidden")
+        finally:
+            f.close()
+
+    def test_live_rom_full_path_stage_frame_gfx_swap_and_reset(self) -> None:
+        """Full live-ROM path proof (breaker P0-1): D8Farore_IsMember -> HeaderPalette ->
+        D8Farore_Stage -> D8Farore_Prep -> D8Farore_Frame (NO bypass!) ->
+        FaroreSwap_FrameTick (L-press swap to Farore) -> treadle -> L-press swap back ->
+        D8Farore_Frame -> Gust Jar bell latch -> OnTransitionWait ($11=$06 reset caller).
+        """
+        if not self.using_full_rom:
+            # Verify source wiring in standalone mode; full 65816 execution runs under OOS_TEST_ROM.
+            gfx_src = (ROOT / "Sprites/NPCs/farore_d8_graphics.asm").read_text(encoding="utf-8")
+            comp_src = (ROOT / "Sprites/NPCs/farore_d8_companion.asm").read_text(encoding="utf-8")
+            form_src = (ROOT / "Masks/farore_form.asm").read_text(encoding="utf-8")
+            bell_src = (ROOT / "Dungeons/garrison_wind_bell.asm").read_text(encoding="utf-8")
+            self.assertIn("JSL GarrisonBell_IsRoom : BCS .yes", gfx_src)
+            self.assertIn("CMP.w #!GarrisonBell_Room : BEQ .follow", comp_src)
+            self.assertIn("JSL D8Farore_IsPartnerAllowlisted : BCS .yes", form_src)
+            self.assertIn("JSL GarrisonBell_ResetToAccessibleGround", bell_src)
+            return
+
+        f = self._fixture()
+        try:
+            # Stub PPU/DMA-touching transform helpers so real Masks/farore_form.asm executes cleanly.
+            noop_stubs = {
+                self.labels["PlayerTransform"],
+                self.labels["Palette_ArmorAndGloves"],
+                self.labels["ResetToLinkGraphics"],
+            }
+
+            def _run_with_noop(limit: int = 200000):
+                steps = 0
+                while steps < limit:
+                    pc = (f.cpu.k << 16) | f.cpu.pc
+                    if pc in noop_stubs:
+                        # Execute RTL manually (pull 24-bit return address + 1)
+                        sp = f.cpu.sp
+                        lo = f.ram[(sp + 1) & 0xFFFF]
+                        hi = f.ram[(sp + 2) & 0xFFFF]
+                        bank = f.ram[(sp + 3) & 0xFFFF]
+                        f.cpu.sp = (sp + 3) & 0xFFFF
+                        ret = ((hi << 8) | lo) + 1
+                        f.cpu.k = bank
+                        f.cpu.pc = ret & 0xFFFF
+                        steps += 1
+                        continue
+                    if pc in f.stubs or pc == 0x00FFF0:
+                        break
+                    f.lib.cpu_runOpcode(f.p)
+                    steps += 1
+
+            # 1. Enter Room $00AD ($040C = $26 Garrison interior): verify D8Farore_IsMember + HeaderPalette
+            _setup_garrison_room(f, dungeon_id=0x26)
+            f.word(0x048E, GARRISON_ROOM)
+            f.call("D8Farore_IsMember", long_return=True)
+            self.assertTrue(f.cpu.c, "D8Farore_IsMember must return C=1 in Garrison $00AD")
+
+            # Verify D8Farore_Presence returns 1 (follow/active) for $00AD (M=16 entry ABI)
+            sp = f.cpu.sp
+            f.ram[sp] = 0x00
+            f.ram[sp - 1] = 0xFF
+            f.ram[sp - 2] = 0xEF
+            f.cpu.sp = (sp - 3) & 0xFFFF
+            paddr = self.labels["D8Farore_Presence"]
+            f.cpu.k = paddr >> 16
+            f.cpu.pc = paddr & 0xFFFF
+            f.cpu.a = GARRISON_ROOM
+            f.cpu.mf = False
+            f.cpu.xf = True
+            _run_with_noop()
+            self.assertEqual(f.cpu.a & 0xFF, 0x01, "D8Farore_Presence must return 1 in $00AD")
+
+            # 2. D8Farore_Stage spawns Sprite_Farore ($73, Subtype $D8) in slot $02
+            f.put(0x02, 0x02)
+            f.call("D8Farore_Stage", long_return=True)
+            self.assertEqual(f.get(0x02), 0x03, "D8Farore_Stage must advance slot counter $02")
+            slot = 2
+            self.assertEqual(f.get(0x0DD0 + slot), 0x08)
+            self.assertEqual(f.get(0x0E20 + slot), 0x73)
+            self.assertEqual(f.get(0x0E30 + slot), 0xD8)
+
+            # 3. D8Farore_Prep initializes slot and transitions to live state 9
+            f.cpu.x = slot
+            f.call("D8Farore_Prep", x=slot, long_return=True)
+            f.put(0x0DD0 + slot, 0x09)
+
+            # 4. Real D8Farore_Frame (NOT bypassed!) keeps Farore alive & stages her on East gallery!
+            f.call("D8Farore_Frame", x=slot, long_return=True)
+            self.assertTrue(f.cpu.c, "D8Farore_Frame must return C=1 (draw) in $00AD")
+            self.assertEqual(f.get(0x0DD0 + slot), 0x09, "D8Farore_Frame must NOT delete Farore on frame 1")
+            self.assertEqual(f.get(0x0DB0 + slot), 0x01, "SprMiscB must be placed")
+            self.assertEqual(_pos(f, slot), (BASE_X + 0xD0, BASE_Y + 0xB8))
+
+            # 5. Real Masks/farore_form.asm L-swap (`FaroreSwap_FrameTick`) activates Playable Farore!
+            f.put(0x7F5F71, 0x00)  # Cooldown = 0
+            f.put(0x7F5F7B, 0x00)  # InputPrev = 0
+            f.put(0xF6, 0x20)      # Rising-edge L button
+            # Run FaroreSwap_FrameTick via manual step loop that handles noop_stubs
+            sp = f.cpu.sp
+            f.ram[sp] = 0x00
+            f.ram[sp - 1] = 0xFF
+            f.ram[sp - 2] = 0xEF
+            f.cpu.sp = (sp - 3) & 0xFFFF
+            addr = self.labels["FaroreSwap_FrameTick"]
+            f.cpu.k = addr >> 16
+            f.cpu.pc = addr & 0xFFFF
+            f.cpu.mf = True
+            f.cpu.xf = True
+            _run_with_noop()
+            self.assertEqual(f.get(SWAP_ACTIVE), 0x01, "L-press in $00AD must swap to Playable Farore")
+            self.assertEqual(f.get(CURRENT_MASK), 0x0A)
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                             (BASE_X + 0xD0, BASE_Y + 0xB8))
+            self.assertEqual(_pos(f, slot), (BASE_X + 0x68, BASE_Y + 0x98))
+
+            # 6. Walk Playable Farore onto treadle -> D8Farore_SyncFromPlayable opens louvers
+            f.word(0x20, BASE_Y + 0x90)
+            f.call("D8Farore_SyncFromPlayable", x=slot, long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+
+            # 7. Real L-press swap BACK to Link via FaroreSwap_FrameTick -> auto-latches HoldActive!
+            f.put(0x7F5F71, 0x00)
+            f.put(0x7F5F7B, 0x00)
+            f.put(0xF6, 0x20)
+            sp = f.cpu.sp
+            f.ram[sp] = 0x00
+            f.ram[sp - 1] = 0xFF
+            f.ram[sp - 2] = 0xEF
+            f.cpu.sp = (sp - 3) & 0xFFFF
+            f.cpu.k = addr >> 16
+            f.cpu.pc = addr & 0xFFFF
+            f.cpu.mf = True
+            f.cpu.xf = True
+            _run_with_noop()
+            self.assertEqual(f.get(SWAP_ACTIVE), 0x00, "Second L-press must restore Link")
+            self.assertEqual(f.get(HOLD_ACTIVE), 0x01, "Farore on treadle must auto-latch on swap back")
+            self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
+
+            # 8. Real D8Farore_Frame with charged Eastward Gust Jar blast latches bell!
+            _set_gust_blast(f, wave_x=BASE_X + 0xB8, wave_y=BASE_Y + 0x98, direction=6, tier=2)
+            f.call("D8Farore_Frame", x=slot, long_return=True)
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
+            self.assertTrue(f.get(0x0403) & 0x20)
+            self.assertTrue(f.get(GARRISON_SRAM_HI) & 0x02)
+
+            # 9. Doorway wipes ($0F) & stairs ($06/$08) must NEVER teleport Link ($20/$22)
+            for non_reset_submod in (0x0F, 0x06, 0x07, 0x08):
+                f.put(0x11, non_reset_submod)
+                f.word(0x22, BASE_X + 0x44)
+                f.word(0x20, BASE_Y + 0xCC)
+                f.put(WRAM_FLAGS, 0x00)
+                f.call("D8Farore_OnTransitionWait", x=slot, long_return=True)
+                self.assertEqual(
+                    (f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                    (BASE_X + 0x44, BASE_Y + 0xCC),
+                    f"Submodule ${non_reset_submod:02X} must NOT overwrite Link's coords",
+                )
+                self.assertEqual(f.get(WRAM_FLAGS) & FLAG_RESET_DONE, 0)
+
+            # 10. Real ROM caller for GarrisonBell_ResetToAccessibleGround via Module07_14 ($11=$14)
+            f.put(0x11, 0x14)
+            f.word(0x22, BASE_X + 0xF0)
+            f.word(0x20, BASE_Y + 0x40)
+            f.call("D8Farore_OnTransitionWait", x=slot, long_return=True)
+            self.assertEqual(f.get(WRAM_FLAGS), FLAG_RESET_DONE)
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                             (BASE_X + 0x68, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, slot), (BASE_X + 0xD0, BASE_Y + 0xB8))
+            self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED, "Reset must preserve latched bell")
+        finally:
+            f.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,746 @@
+"""Fortress of Secrets Tingle Map ($7EF396 bit $80), Q1 Room-Keyed Ganondorf
+Split-Arena ($012C OOSR v1 LW Upper Kalyxo Castle Keep vs $0000 Sanctum), and
+Zero-Forced-Blank NMI VBlank Boss DMA Streaming tests.
+
+Verifies via source contracts and compiled 65816 execution (Lakesnes CPU core):
+1. CheckForTingleMaps ($0288FF hook in Dungeons/dungeons.asm) gates Fortress of
+   Secrets ($040C == $1A) strictly on TingleMaps ($7EF396) bit $80 (Z=1 blocks,
+   Z=0 permits) while preserving OOSX Stage A ($00/$1C/$1E/$FF) parity.
+2. GBC Tingle (Sprites/NPCs/tingle.asm, WORLDFLAG != 0) sells the Fortress map
+   independently for 150 rupees, setting TingleMaps |= $80 and DungeonMapSet1
+   |= $0004 without advancing Light World TingleId, using only existing safe
+   message IDs ($018E/$018F/$0190/$0197/$0198).
+3. Ganondorf ($D3, Sprites/Bosses/ganondorf.asm + ganon_beast.asm +
+   ganondorf_ball_effects.asm + Core/nmi_uploads.asm):
+   - Runs standalone Human/Phantom Ganondorf volley duel in LW Keep ($012C,
+     unclaimed OOSR v1 room behind $0030 North Curtain; strictly excludes
+     $0020 HoS Root Nexus, $002C, $0051, $0061): balls/bats/shards stay inside
+     arena, BossReinject_Set fires on fairy revive, stomp skips Sanctum
+     falling-floor overlords, and Ganondorf_Dead exits cleanly (SRAM $7EF259
+     bit $08) without spawning Beast Ganon or mutating GanondorfFight /
+     FinaleContinueCheckpoint.
+   - Retains full Ganondorf -> Beast Ganon progression in Sanctum ($0000) and
+     supports direct Beast Ganon entry when GanondorfFight == $03 is pre-armed
+     or via Ganondorf_PrepBeastDirect (skipping redundant 8 KiB Human DMA).
+   - Never writes $2100 forced blank during active gameplay ($13 & $80 == 0);
+     arms BossReinject ($80..$9F Human 32x256 B, $C0..$D7 Beast 24x256 B) for
+     real NMI VBlank streaming via Ganondorf_NmiUpload and aborts cleanly on
+     room exit.
+"""
+from __future__ import annotations
+
+import ctypes as C
+import os
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Tests"))
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu  # noqa: E402
+
+ROM_PATH = Path(os.environ.get("OOS_TEST_ROM") or (ROOT / "Roms" / "oos168x.sfc"))
+SYM_PATH = Path(os.environ.get("OOS_TEST_SYM") or (ROOT / "Roms" / "oos168x.sym"))
+
+DUNGEONS_ASM = ROOT / "Dungeons" / "dungeons.asm"
+TINGLE_ASM = ROOT / "Sprites" / "NPCs" / "tingle.asm"
+GANONDORF_ASM = ROOT / "Sprites" / "Bosses" / "ganondorf.asm"
+BEAST_ASM = ROOT / "Sprites" / "Bosses" / "ganon_beast.asm"
+BALL_FX_ASM = ROOT / "Sprites" / "Bosses" / "ganondorf_ball_effects.asm"
+NMI_UPLOADS_ASM = ROOT / "Core" / "nmi_uploads.asm"
+
+KEEP_ROOM = 0x012C
+KEEP_BOSS_SRAM_HI = 0x7EF001 + (KEEP_ROOM * 2)  # $7EF259 (RMFLG12C+1)
+
+TINGLE_MAPS = 0x7EF396
+TINGLE_ID = 0x7EF397
+DUNGEON_MAP_SET1 = 0x7EF368
+RUPEES = 0x7EF360
+WORLDFLAG = 0x7E0FFF
+GANONDORF_FIGHT = 0x7E1EA6
+BOSS_REINJECT = 0x7E1EA7
+FINALE_BEAT = 0x7E1EA8
+FINALE_CHECKPOINT = 0x7EC139
+KYDREEOK_ROOM_FLAG = 0x7EF005
+
+TRACKED_HW_REGS = {
+    0x2100, 0x2115, 0x2116, 0x2117,
+    0x420B, 0x4300, 0x4301, 0x4302, 0x4303, 0x4304, 0x4305, 0x4306,
+}
+
+
+def snes_to_pc(address: int) -> int:
+    return (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF)
+
+
+def load_symbols(sym_path: Path) -> dict[str, int]:
+    labels: dict[str, int] = {}
+    for m in re.finditer(r"(?m)^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", sym_path.read_text(encoding="utf-8")):
+        labels[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
+    for name, val in re.findall(r"(?m)^(\w+)\s*=\s*\$([0-9A-Fa-f]+)", (ROOT / "Core" / "symbols.asm").read_text(encoding="utf-8")):
+        labels.setdefault(name, int(val, 16))
+    return labels
+
+
+class CompiledHarness:
+    """Minimal Lakesnes 65816 execution harness with clean engine JSL stubs."""
+
+    @classmethod
+    def get_lib(cls):
+        return load_lakesnes_lib(root=ROOT, cpu_cls=Cpu, optional=True)
+
+    def __init__(self, lib, rom: bytes, labels: dict[str, int], default_db: int = 0x2A):
+        self.lib = lib
+        self.rom = rom
+        self.labels = labels
+        self.ram = bytearray(0x20000)
+        self.stubs: dict[int, str] = {}
+        self.messages: list[int] = []
+        self.spawns: list[tuple[int, int]] = []
+        self.hw_writes: list[tuple[int, int]] = []
+        self.hw_regs: dict[int, int] = {}
+        self.dmas: list[dict[str, int]] = []
+
+        self.read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self.read(a))
+        self.write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self.write(a, v))
+        self.idle_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_bool)(lambda *_: None)
+        self.p = lib.cpu_init(None, self.read_cb, self.write_cb, self.idle_cb)
+        self.cpu = self.p.contents
+        for flag in ("c", "z", "v", "n", "i", "d", "e", "waiting", "stopped", "irqWanted", "nmiWanted", "intWanted", "resetWanted"):
+            setattr(self.cpu, flag, False)
+        self.cpu.mf = True
+        self.cpu.xf = True
+        self.cpu.dp = 0
+        self.cpu.sp = 0x01FF
+        self.cpu.a = self.cpu.x = self.cpu.y = 0
+        self.cpu.db = default_db
+
+        for name in (
+            "Sprite_ShowMessageUnconditional",
+            "Sprite_SpawnDynamically",
+            "SpriteSFX_QueueSFX2WithPan",
+            "SpriteSFX_QueueSFX3WithPan",
+            "GetRandomInt",
+        ):
+            addr = self.addr(name)
+            if addr is not None:
+                self.stubs[addr] = name
+
+    def addr(self, name: str) -> int | None:
+        return self.labels.get(f"Oracle_{name}", self.labels.get(name))
+
+    @staticmethod
+    def ram_offset(a: int) -> int | None:
+        bank = a >> 16
+        lo = a & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            return a - 0x7E0000
+        if (bank & 0x7F) < 0x40 and lo < 0x2000:
+            return lo
+        return None
+
+    def read(self, a: int) -> int:
+        a &= 0xFFFFFF
+        if a in self.stubs:
+            name = self.stubs[a]
+            if name == "Sprite_ShowMessageUnconditional":
+                msg_id = ((self.cpu.y & 0xFF) << 8) | (self.cpu.a & 0xFF)
+                self.messages.append(msg_id)
+                return 0x6B  # RTL
+            if name == "Sprite_SpawnDynamically":
+                spr_type = self.cpu.a & 0xFF
+                for slot in range(15, -1, -1):
+                    if self.ram[0x0DD0 + slot] == 0:
+                        self.ram[0x0DD0 + slot] = 0x09
+                        self.ram[0x0E20 + slot] = spr_type
+                        self.cpu.y = (self.cpu.y & 0xFF00) | slot
+                        self.cpu.n = False
+                        self.cpu.z = slot == 0
+                        self.spawns.append((slot, spr_type))
+                        return 0x6B
+                self.cpu.y = (self.cpu.y & 0xFF00) | 0xFF
+                self.cpu.n = True
+                self.cpu.z = False
+                return 0x6B
+            return 0x6B
+        off = self.ram_offset(a)
+        if off is not None:
+            return self.ram[off]
+        if (a & 0xFFFF) >= 0x8000:
+            pc = snes_to_pc(a)
+            if 0 <= pc < len(self.rom):
+                return self.rom[pc]
+        return 0
+
+    def write(self, a: int, v: int) -> None:
+        a &= 0xFFFFFF
+        v &= 0xFF
+        off = self.ram_offset(a)
+        if off is not None:
+            self.ram[off] = v
+            return
+        bank = (a >> 16) & 0x7F
+        lo = a & 0xFFFF
+        if bank < 0x40 and lo in TRACKED_HW_REGS:
+            self.hw_writes.append((lo, v))
+            self.hw_regs[lo] = v
+            if lo == 0x420B and (v & 0x01):
+                self.dmas.append({
+                    "vmain": self.hw_regs.get(0x2115, 0),
+                    "vram": self.hw_regs.get(0x2116, 0) | (self.hw_regs.get(0x2117, 0) << 8),
+                    "dmap": self.hw_regs.get(0x4300, 0),
+                    "bbad": self.hw_regs.get(0x4301, 0),
+                    "src": (
+                        self.hw_regs.get(0x4302, 0)
+                        | (self.hw_regs.get(0x4303, 0) << 8)
+                        | (self.hw_regs.get(0x4304, 0) << 16)
+                    ),
+                    "size": self.hw_regs.get(0x4305, 0) | (self.hw_regs.get(0x4306, 0) << 8),
+                })
+
+    def clear_hw_log(self) -> None:
+        self.hw_writes.clear()
+        self.dmas.clear()
+
+    def get(self, a: int) -> int:
+        off = self.ram_offset(a)
+        assert off is not None, f"Non-RAM address 0x{a:06X}"
+        return self.ram[off]
+
+    def get16(self, a: int) -> int:
+        return self.get(a) | (self.get(a + 1) << 8)
+
+    def put(self, a: int, v: int) -> None:
+        off = self.ram_offset(a)
+        assert off is not None, f"Non-RAM address 0x{a:06X}"
+        self.ram[off] = v & 0xFF
+
+    def put16(self, a: int, v: int) -> None:
+        self.put(a, v & 0xFF)
+        self.put(a + 1, (v >> 8) & 0xFF)
+
+    def call(
+        self,
+        name: str,
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        db: int | None = None,
+        mf: bool = True,
+        xf: bool = True,
+        long_call: bool = False,
+        max_steps: int = 50000,
+    ) -> int:
+        target = self.addr(name)
+        assert target is not None, f"Symbol not found: {name}"
+        self.cpu.mf = mf
+        self.cpu.xf = xf
+        self.cpu.a = a & (0xFF if mf else 0xFFFF)
+        self.cpu.x = x & (0xFF if xf else 0xFFFF)
+        self.cpu.y = y & (0xFF if xf else 0xFFFF)
+        self.cpu.k = target >> 16
+        self.cpu.pc = target & 0xFFFF
+        self.cpu.db = (target >> 16) if db is None else db
+        self.cpu.sp = 0x01FF
+        sentinel_pc = 0xFFFE
+        if long_call:
+            self.ram[0x01FF] = 0x00
+            self.ram[0x01FE] = (sentinel_pc >> 8) & 0xFF
+            self.ram[0x01FD] = sentinel_pc & 0xFF
+            self.cpu.sp = 0x01FC
+        else:
+            self.ram[0x01FF] = (sentinel_pc >> 8) & 0xFF
+            self.ram[0x01FE] = sentinel_pc & 0xFF
+            self.cpu.sp = 0x01FD
+        for step in range(max_steps):
+            if self.cpu.pc == (sentinel_pc + 1) & 0xFFFF and (not long_call or self.cpu.k == 0):
+                return step
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(f"{name} did not return within {max_steps} opcodes (PC=${self.cpu.k:02X}:{self.cpu.pc:04X})")
+
+    def close(self) -> None:
+        if self.p:
+            self.lib.cpu_free(self.p)
+            self.p = None
+
+
+class FortressSourceContractTests(unittest.TestCase):
+    def test_dungeons_asm_gates_fortress_1a_on_tingle_bit_80(self) -> None:
+        text = DUNGEONS_ASM.read_text(encoding="utf-8")
+        block = text.split("CheckForTingleMaps:", 1)[1].split("}", 1)[0]
+        self.assertIn("CMP.b #$1A : BEQ .check_fortress", block)
+        self.assertIn("LDA.l TingleMaps : AND.b #$80 : BEQ .no_map", block)
+
+    def test_tingle_asm_wires_dw_fortress_map_without_new_prose(self) -> None:
+        text = TINGLE_ASM.read_text(encoding="utf-8")
+        self.assertIn("!Tingle_FortressMapBit    = $80", text)
+        self.assertIn("!Tingle_FortressMapMask   = $0004", text)
+        self.assertIn("!Tingle_FortressCost      = 150", text)
+        self.assertIn("!Tingle_FortressPromptMsg = $0197", text)
+        self.assertIn("LDA.w WORLDFLAG : BNE .fortress_prompt", text)
+        self.assertIn("JMP Tingle_FortressSale", text)
+        self.assertIn("Tingle_FortressSale:", text)
+
+    def test_ganondorf_split_arena_and_bank2a_guard(self) -> None:
+        ganon = GANONDORF_ASM.read_text(encoding="utf-8")
+        self.assertIn("!GANONDORF_NMI_UPLOAD = 1", ganon)
+        self.assertIn("!Ganondorf_KeepRoom         = $012C", ganon)
+        self.assertIn("!Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2)", ganon)
+        self.assertIn("Ganondorf_IsKeepRoom:", ganon)
+        self.assertIn("Ganondorf_IsArenaRoom:", ganon)
+        self.assertIn("Ganondorf_PrepBeastDirect:", ganon)
+        self.assertIn("Ganondorf_NmiUpload:", ganon)
+        self.assertIn('assert pc() <= $2AF000', ganon)
+        apply_ganon = ganon.split("ApplyGanondorfGraphics:", 1)[1].split("Ganondorf_NmiUpload:", 1)[0]
+        self.assertNotIn("$2100", apply_ganon, "ApplyGanondorfGraphics must never write INIDISP $2100")
+
+        beast = BEAST_ASM.read_text(encoding="utf-8")
+        apply_beast = beast.split("ApplyBeastGraphics:", 1)[1].split("}", 1)[0]
+        self.assertNotIn("$2100", apply_beast, "ApplyBeastGraphics must never write INIDISP $2100")
+
+        nmi_up = NMI_UPLOADS_ASM.read_text(encoding="utf-8")
+        self.assertIn('defined("GANONDORF_NMI_UPLOAD")', nmi_up)
+        self.assertIn("JSL Ganondorf_NmiUpload|$800000", nmi_up)
+
+        ball = BALL_FX_ASM.read_text(encoding="utf-8")
+        self.assertIn("JSR Ganondorf_IsArenaRoom : BCC .outside", ball)
+
+
+class FortressCompiled65816Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not (ROM_PATH.is_file() and SYM_PATH.is_file()):
+            raise unittest.SkipTest(f"Compiled ROM/symbols missing ({ROM_PATH}, {SYM_PATH})")
+        cls.lib = CompiledHarness.get_lib()
+        if cls.lib is None:
+            raise unittest.SkipTest("Lakesnes CPU library unavailable")
+        cls.rom = ROM_PATH.read_bytes()
+        cls.labels = load_symbols(SYM_PATH)
+
+    def _new(self, db: int = 0x2A) -> CompiledHarness:
+        return CompiledHarness(self.lib, self.rom, self.labels, default_db=db)
+
+    def test_check_for_tingle_maps_fortress_1a_gate_and_stage_a_parity(self) -> None:
+        h = self._new(db=0x2C)
+        try:
+            # Fortress ($1A) blocked when bit $80 clear (even if all 7 LW maps owned)
+            for bits in (0x00, 0x7F):
+                h.put(0x7E040C, 0x1A)
+                h.put(TINGLE_MAPS, bits)
+                h.call("CheckForTingleMaps", db=0x02, long_call=True)
+                self.assertEqual(h.cpu.a & 0xFF, 0x00)
+                self.assertTrue(bool(h.cpu.z), f"Expected Z=1 (blocked) for $1A with TingleMaps=${bits:02X}")
+
+            # Fortress ($1A) permitted once bit $80 is set
+            for bits in (0x80, 0xFF):
+                h.put(0x7E040C, 0x1A)
+                h.put(TINGLE_MAPS, bits)
+                h.call("CheckForTingleMaps", db=0x02, long_call=True)
+                self.assertEqual(h.cpu.a & 0xFF, 0x01)
+                self.assertFalse(bool(h.cpu.z), f"Expected Z=0 (unlocked) for $1A with TingleMaps=${bits:02X}")
+
+            # OOSX Stage A parity: $00 permitted, $1C/$1E/$FF blocked
+            h.put(TINGLE_MAPS, 0x00)
+            for dgn_id, expect_z in ((0x00, False), (0x1C, True), (0x1E, True), (0xFF, True)):
+                h.put(0x7E040C, dgn_id)
+                h.call("CheckForTingleMaps", db=0x02, long_call=True)
+                self.assertEqual(bool(h.cpu.z), expect_z, f"Stage A parity failed for $040C=${dgn_id:02X}")
+        finally:
+            h.close()
+
+    def test_gbc_tingle_sells_fortress_map_independently_of_lw_sequence(self) -> None:
+        h = self._new(db=0x37)
+        try:
+            slot = 2
+            # 1. DW GBC Tingle prompt when Fortress map not yet owned
+            h.put(WORLDFLAG, 0x40)
+            h.put(TINGLE_MAPS, 0x03)
+            h.put(TINGLE_ID, 0x02)
+            h.put(0x7E1CE8, 0x00)  # answered yes
+            h.put(0x7E0D80 + slot, 3)  # Tingle_MapPrompt
+            h.call("Tingle_MapPrompt", x=slot, db=0x37, long_call=False)
+            self.assertEqual(h.messages, [0x0197])
+            self.assertEqual(h.get(0x7E0D80 + slot), 4)
+
+            # 2. Insufficient rupees (100 < 150) fails cleanly without changing SRAM
+            h.messages.clear()
+            h.put16(RUPEES, 100)
+            h.put16(DUNGEON_MAP_SET1, 0x0000)
+            h.call("Tingle_MapSales", x=slot, db=0x37, long_call=False)
+            self.assertEqual(h.messages, [0x018F])
+            self.assertEqual(h.get16(RUPEES), 100)
+            self.assertEqual(h.get(TINGLE_MAPS), 0x03)
+            self.assertEqual(h.get16(DUNGEON_MAP_SET1), 0x0000)
+            self.assertEqual(h.get(TINGLE_ID), 0x02)
+            self.assertEqual(h.get(0x7E0D80 + slot), 0)
+
+            # 3. Sufficient rupees (200 >= 150) grants bit $80 + $0004, leaves TingleId unchanged
+            h.messages.clear()
+            h.put16(RUPEES, 200)
+            h.put(0x7E0D80 + slot, 4)
+            h.call("Tingle_MapSales", x=slot, db=0x37, long_call=False)
+            self.assertEqual(h.messages, [0x018E])
+            self.assertEqual(h.get16(RUPEES), 50)
+            self.assertEqual(h.get(TINGLE_MAPS), 0x83)
+            self.assertEqual(h.get16(DUNGEON_MAP_SET1), 0x0004)
+            self.assertEqual(h.get(TINGLE_ID), 0x02)
+            self.assertEqual(h.get(0x7E0D80 + slot), 0)
+
+            # 4. Subsequent DW prompt reports sold out ($0190) and returns to Idle
+            h.messages.clear()
+            h.put(0x7E0D80 + slot, 3)
+            h.call("Tingle_MapPrompt", x=slot, db=0x37, long_call=False)
+            self.assertEqual(h.messages, [0x0190])
+            self.assertEqual(h.get(0x7E0D80 + slot), 0)
+
+            # 5. LW Tingle still sells map #2 (Kalyxo Castle, 100 rupees, bit $04) & keeps bit $80
+            h.messages.clear()
+            h.put(WORLDFLAG, 0x00)
+            h.put16(RUPEES, 120)
+            h.put(0x7E0D80 + slot, 4)
+            h.call("Tingle_MapSales", x=slot, db=0x37, long_call=False)
+            self.assertEqual(h.messages, [0x018E])
+            self.assertEqual(h.get16(RUPEES), 20)
+            self.assertEqual(h.get(TINGLE_MAPS), 0x87)
+            self.assertEqual(h.get16(DUNGEON_MAP_SET1), 0x0084)
+            self.assertEqual(h.get(TINGLE_ID), 0x03)
+        finally:
+            h.close()
+
+    def test_ball_inside_arena_and_boss_reinject_allow_keep_012c_and_sanctum_000(self) -> None:
+        h = self._new(db=0x2A)
+        try:
+            # GanonBall_InsideArena: strictly allows $0000 and $012C; rejects $0020 (HoS), $002C, $0051, $0061, $0030, $0002
+            h.put(0x7E001B, 1)  # indoors
+            h.put(0x7E0023, 0x00)
+            h.put(0x7E0021, 0x00)
+            h.put(0x7E0D30 + 3, 0x00)  # SprXH
+            h.put(0x7E0D20 + 3, 0x00)  # SprYH
+            for room, expect_outside in (
+                (0x0000, False),
+                (KEEP_ROOM, False),
+                (0x0002, True),
+                (0x0020, True),
+                (0x002C, True),
+                (0x0030, True),
+                (0x0051, True),
+                (0x0061, True),
+                (0x0120, True),
+            ):
+                h.put(0x7E00A0, room & 0xFF)
+                h.put(0x7E00A1, (room >> 8) & 0xFF)
+                h.call("GanonBall_InsideArena", x=3, db=0x2A, long_call=False)
+                self.assertEqual(bool(h.cpu.c), expect_outside, f"GanonBall_InsideArena room=${room:04X}")
+
+            # Outdoors ($1B == 0) always outside
+            h.put(0x7E001B, 0)
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.call("GanonBall_InsideArena", x=3, db=0x2A, long_call=False)
+            self.assertTrue(bool(h.cpu.c))
+
+            # BossReinject_Set fires for $0000, $0002, $012C and ignores $0020/$002C/$0030/$0061/$0120
+            for room, expect_reinject in (
+                (0x0000, 1),
+                (0x0002, 1),
+                (KEEP_ROOM, 1),
+                (0x0010, 0),
+                (0x0020, 0),
+                (0x002C, 0),
+                (0x0030, 0),
+                (0x0061, 0),
+                (0x0120, 0),
+            ):
+                h.put(BOSS_REINJECT, 0)
+                h.put(0x7E031F, 0)
+                h.put(0x7E00A0, room & 0xFF)
+                h.put(0x7E00A1, (room >> 8) & 0xFF)
+                h.call("BossReinject_Set", db=0x09, long_call=True)
+                self.assertEqual(h.get(0x7E031F), 0x90)
+                self.assertEqual(h.get(BOSS_REINJECT), expect_reinject, f"BossReinject_Set room=${room:04X}")
+        finally:
+            h.close()
+
+    def test_keep_012c_skips_floor_collapse_and_ends_without_beast_spawn(self) -> None:
+        h = self._new(db=0x2A)
+        try:
+            slot = 1
+            # 1. Floor collapse skipped in $012C, spawned in $0000
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(0x7E0E30 + slot, 0)  # SprSubtype
+            h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0E30 + slot), 0)
+            self.assertEqual(bytes(h.ram[0x0B00:0x0B08]), b"\x00" * 8)
+
+            h.put(0x7E00A0, 0x00)
+            h.put(0x7E00A1, 0x00)
+            h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0E30 + slot), 1)
+            self.assertIn(0x0C, h.ram[0x0B00:0x0B08])
+
+            # 2. Ganondorf_Dead in $012C runs boss dying puff ($06), SFX ($22/$1B),
+            #    persists room boss flag ($0403|$80 & $7EF259|$08), unlocks shutters,
+            #    no Beast spawn, and no Sanctum flag mutation
+            h.spawns.clear()
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(0x7E0DD0 + slot, 0x09)  # SprState active
+            h.put(0x7E0DF0 + slot, 0x00)  # SprTimerA = 0
+            h.put(0x7E0403, 0x00)
+            h.put(KEEP_BOSS_SRAM_HI, 0x00)
+            h.put(0x7E0468, 0x01)
+            h.put(0x7E068E, 0x01)
+            h.put(0x7E0690, 0x01)
+            h.put(0x7E0466, 0x00)
+            h.put(0x7E0011, 0x00)
+            h.put(GANONDORF_FIGHT, 0x00)
+            h.put(FINALE_CHECKPOINT, 0xA5)
+            h.call("Ganondorf_Dead", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x06, "Keep $012C defeat must trigger Sprite_Dying puff burst")
+            self.assertEqual(h.get(0x7E0DF0 + slot), 0x20)
+            self.assertEqual(h.get(0x7E012E), 0x22, "Boss defeat explosion SFX expected")
+            self.assertEqual(h.get(0x7E012F), 0x1B, "Victory shutter-unlock chime expected")
+            self.assertTrue(h.get(0x7E0403) & 0x80, "Live boss-defeated flag $0403 bit 7 expected")
+            self.assertTrue(h.get(KEEP_BOSS_SRAM_HI) & 0x08, "SRAM boss-defeated flag $7EF259 bit 3 expected")
+            self.assertEqual((h.get(0x7E0468), h.get(0x7E068E), h.get(0x7E0690)), (0, 0, 0))
+            self.assertEqual((h.get(0x7E0011), h.get(0x7E0466)), (0x05, 0x01))
+            self.assertEqual(h.spawns, [], "LW Keep $012C defeat must not spawn Beast Ganon")
+            self.assertEqual(h.get(GANONDORF_FIGHT), 0x00)
+            self.assertEqual(h.get(FINALE_CHECKPOINT), 0xA5)
+
+            # 2b. Re-entering $012C after defeat: Sprite_Ganondorf_Prep suppresses respawn
+            #     and keeps shutters unlocked cleanly!
+            h.put(0x7E0DD0 + slot, 0x08)
+            h.put(0x7E0403, 0x00)  # simulate fresh room load before $0403 restore; SRAM $7EF259=$08 persists
+            h.put(0x7E0468, 0x01)
+            h.put(0x7E0466, 0x00)
+            h.call("Sprite_Ganondorf_Prep", x=slot, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x00, "Defeated Keep $012C Ganondorf must NOT respawn")
+            self.assertEqual(h.get(0x7E0468), 0x00)
+            self.assertEqual(h.get(0x7E0466), 0x01)
+            self.assertTrue(h.get(0x7E0403) & 0x80)
+
+            # 3. Ganondorf_Dead in $0000 hands off to Beast Ganon and sets GanondorfFight = 3
+            h.spawns.clear()
+            h.put(0x7E00A0, 0x00)
+            h.put(0x7E00A1, 0x00)
+            h.put(0x7E0DD0 + slot, 0x09)
+            h.put(0x7E0DF0 + slot, 0x00)
+            h.put(GANONDORF_FIGHT, 0x01)
+            h.call("Ganondorf_Dead", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x00)
+            self.assertEqual(len(h.spawns), 1)
+            beast_slot, beast_type = h.spawns[0]
+            self.assertEqual(beast_type, 0xD3)
+            self.assertEqual(h.get(0x7E0D80 + beast_slot), 0x08)  # !Beast_ActEnter
+            self.assertEqual(h.get(GANONDORF_FIGHT), 0x03)
+        finally:
+            h.close()
+
+    def test_sanctum_door_gate_normal_vs_direct_beast_and_keep_012c_prep(self) -> None:
+        h = self._new(db=0x2A)
+        try:
+            # 1. Room $012C: Sprite_Ganondorf_Prep always starts Human Ganondorf even if GanondorfFight == 3
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(0x7E0136, 0x15)
+            h.put(GANONDORF_FIGHT, 0x03)
+            h.call("Sprite_Ganondorf_Prep", x=2, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0D80 + 2), 0x00)  # Human Intro
+            self.assertEqual(h.get(0x7E0EC0 + 2), 0x09)  # SprMiscF = !Ganon_TotalHits
+            self.assertEqual(h.get(0x7E012C), 0x1F)
+
+            # DoorGate in $012C immediately opens (CLC) without spawning
+            h.call("Ganondorf_DoorGate", db=0x01, long_call=True)
+            self.assertFalse(bool(h.cpu.c))
+
+            # 2. Sanctum $0000 normal path (GanondorfFight == 0): spawns Human Ganondorf, sets GanondorfFight = 1
+            h.ram[0x0DD0:0x0DE0] = b"\x00" * 16
+            h.spawns.clear()
+            h.put(0x7E00A0, 0x00)
+            h.put(0x7E00A1, 0x00)
+            h.put(KYDREEOK_ROOM_FLAG, 0x08)
+            h.put(FINALE_BEAT, 0x01)
+            h.put(GANONDORF_FIGHT, 0x00)
+            h.call("Ganondorf_DoorGate", db=0x01, long_call=True)
+            self.assertTrue(bool(h.cpu.c))
+            self.assertEqual(len(h.spawns), 1)
+            s_human = h.spawns[0][0]
+            self.assertEqual(h.get(0x7E0D80 + s_human), 0x00)
+            self.assertEqual(h.get(GANONDORF_FIGHT), 0x01)
+
+            # 3. Sanctum $0000 direct Beast path (GanondorfFight == 3 pre-armed): spawns Beast directly
+            h.ram[0x0DD0:0x0DE0] = b"\x00" * 16
+            h.spawns.clear()
+            h.put(0x7E00A0, 0x00)
+            h.put(0x7E00A1, 0x00)
+            h.put(KYDREEOK_ROOM_FLAG, 0x08)
+            h.put(FINALE_BEAT, 0x01)
+            h.put(GANONDORF_FIGHT, 0x03)
+            h.call("Ganondorf_DoorGate", db=0x01, long_call=True)
+            self.assertTrue(bool(h.cpu.c))
+            self.assertEqual(len(h.spawns), 1)
+            s_beast = h.spawns[0][0]
+            self.assertEqual(h.get(0x7E0D80 + s_beast), 0x08)  # !Beast_ActEnter
+            self.assertEqual(h.get(0x7E0EC0 + s_beast), 0x06)  # SprMiscF = !Beast_CoreHits
+            self.assertEqual(h.get(GANONDORF_FIGHT), 0x03)
+
+            # 4. Direct helper Ganondorf_PrepBeastDirect initializes slot as Beast + guards song $1F
+            h.put(0x7E012C, 0x00)
+            h.put(0x7E0136, 0x00)  # OW song bank -> must NOT write $1F
+            h.put(GANONDORF_FIGHT, 0x00)
+            h.call("Ganondorf_PrepBeastDirect", x=4, db=0x00, long_call=True)
+            self.assertEqual(h.get(0x7E0D80 + 4), 0x08)
+            self.assertEqual(h.get(GANONDORF_FIGHT), 0x03)
+            self.assertEqual(h.get(0x7E012C), 0x00)
+        finally:
+            h.close()
+
+    def test_vblank_boss_dma_zero_midframe_forced_blank_and_stream_completion(self) -> None:
+        h = self._new(db=0x2A)
+        try:
+            ganon_gfx = self.labels["Oracle_GanondorfGraphics"] & 0xFFFFFF
+            floor_gfx = self.labels["Oracle_GanondorfFloorGraphics"] & 0xFFFFFF
+            beast_gfx = self.labels["Oracle_BeastGraphics"] & 0xFFFFFF
+            arbiter_active = h.addr("Slot1_ArbiterActive")
+            frame_spent = h.addr("VBlank_FrameSpent")
+            budget_rem = h.addr("VBlank_BudgetRem")
+
+            # A. Sanctum Direct-Beast ($0000, GanondorfFight == $03, bright display $13=$0F):
+            #    must skip Human 8 KiB DMA, emit ZERO $2100 forced blank & ZERO mid-frame DMAs,
+            #    and arm BossReinject = $C0 for 24-frame (256 B/VBlank) VBlank streaming.
+            h.clear_hw_log()
+            h.put(0x7E001B, 0x01)
+            h.put(0x7E0013, 0x0F)
+            h.put(0x7E00A0, 0x00)
+            h.put(0x7E00A1, 0x00)
+            h.put(0x7E0136, 0x15)
+            h.put(GANONDORF_FIGHT, 0x03)
+            h.put(BOSS_REINJECT, 0x00)
+            h.call("Sprite_Ganondorf_Prep", x=1, db=0x2A, long_call=True)
+            self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
+            self.assertEqual(h.get(0x7E0D80 + 1), 0x08)  # !Beast_ActEnter
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual(h.dmas, [], "No mid-frame DMA permitted while display is bright ($13=$0F)")
+
+            # While BossReinject < 0 ($C0), Sprite_Ganondorf_Long skips draw/main cleanly
+            h.put(0x7E0DD0 + 1, 0x09)
+            h.put(0x7E0DF0 + 1, 0x05)
+            h.call("Sprite_Ganondorf_Long", x=1, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0D80 + 1), 0x08)
+            self.assertEqual(h.get(0x7E0DF0 + 1), 0x05)
+
+            # Stream all 24 Beast stages (256 B/VBlank) via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
+            # ApplyBeastPalette sets $15 = 1 (512 B CGRAM DMA), so the first NMI must defer
+            # Ganondorf_NmiUpload (C=0, 0 DMAs, BossReinject preserved at $C0) to stay within
+            # the VBlank budget, then stream all 24 stages once $14 == $15 == 0.
+            if arbiter_active and frame_spent and budget_rem:
+                h.put(arbiter_active, 1)
+                h.put16(frame_spent, 0)
+                h.put16(budget_rem, 8192)
+            h.clear_hw_log()
+            self.assertEqual(h.get(0x7E0015), 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when CGRAM $15 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0015, 0x00)
+            h.put(0x7E0014, 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when stripes $14 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0014, 0x00)
+            for stage in range(24):
+                h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+                self.assertTrue(bool(h.cpu.c), f"Beast VBlank stage {stage} must return C=1")
+                expected_next = 0x00 if stage == 23 else (0xC0 + stage + 1)
+                self.assertEqual(h.get(BOSS_REINJECT), expected_next)
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual(len(h.dmas), 24)
+            for stage, dma in enumerate(h.dmas):
+                self.assertEqual(dma["vram"], 0x5000 + stage * 0x0080)
+                self.assertEqual(dma["src"], beast_gfx + stage * 0x0100)
+                self.assertEqual(dma["size"], 0x0100)
+                self.assertEqual((dma["vmain"], dma["dmap"], dma["bbad"]), (0x80, 0x01, 0x18))
+            if arbiter_active and frame_spent:
+                self.assertEqual(h.get16(frame_spent), 24 * 256)
+
+            # B. Keep ($012C) Human Ganondorf on bright display ($13=$0F):
+            #    arms BossReinject = $80, streams 24x256 B GanondorfGraphics ($5000..$5B80)
+            #    + 8x256 B GanondorfFloorGraphics ($5C00..$5F80) with ZERO $2100 writes.
+            h.clear_hw_log()
+            h.put(0x7E001B, 0x01)
+            h.put(0x7E0013, 0x0F)
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(KEEP_BOSS_SRAM_HI, 0x00)
+            h.put(0x7E0403, 0x00)
+            h.put(BOSS_REINJECT, 0x00)
+            h.call("Sprite_Ganondorf_Prep", x=2, db=0x2A, long_call=True)
+            self.assertEqual(h.get(BOSS_REINJECT), 0x80)
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual(h.dmas, [])
+
+            # Human Ganondorf Prep also sets $15 = 1 (CGRAM palette update); first NMI defers cleanly.
+            self.assertEqual(h.get(0x7E0015), 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when Human Prep CGRAM $15 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0x80)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0015, 0x00)
+            for stage in range(32):
+                h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+                self.assertTrue(bool(h.cpu.c), f"Ganondorf VBlank stage {stage} must return C=1")
+                expected_next = 0x00 if stage == 31 else (0x80 + stage + 1)
+                self.assertEqual(h.get(BOSS_REINJECT), expected_next)
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual(len(h.dmas), 32)
+            for stage in range(24):
+                self.assertEqual(h.dmas[stage]["vram"], 0x5000 + stage * 0x0080)
+                self.assertEqual(h.dmas[stage]["src"], ganon_gfx + stage * 0x0100)
+                self.assertEqual(h.dmas[stage]["size"], 0x0100)
+            for sub in range(8):
+                dma = h.dmas[24 + sub]
+                self.assertEqual(dma["vram"], 0x5C00 + sub * 0x0080)
+                self.assertEqual(dma["src"], floor_gfx + sub * 0x0100)
+                self.assertEqual(dma["size"], 0x0100)
+
+            # C. Room-exit abort: leaving arena ($0030 or outdoors) aborts cleanly with C=0, 0 DMAs
+            for ind, room in ((0x01, 0x0030), (0x01, 0x0020), (0x00, 0x0000)):
+                h.clear_hw_log()
+                h.put(0x7E001B, ind)
+                h.put(0x7E00A0, room & 0xFF)
+                h.put(0x7E00A1, (room >> 8) & 0xFF)
+                h.put(BOSS_REINJECT, 0x83)
+                h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+                self.assertFalse(bool(h.cpu.c))
+                self.assertEqual(h.get(BOSS_REINJECT), 0x00)
+                self.assertEqual(h.dmas, [])
+
+            # D. Forced-blank synchronous path ($13=$80): DMAs immediately without touching $2100
+            h.clear_hw_log()
+            h.put(0x7E0013, 0x80)
+            h.put(BOSS_REINJECT, 0x01)
+            h.call("ApplyGanondorfGraphics", db=0x2A, long_call=True)
+            self.assertEqual(h.get(BOSS_REINJECT), 0x00)
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual([(d["vram"], d["size"]) for d in h.dmas], [(0x5000, 0x1800), (0x5C00, 0x0800)])
+
+            h.clear_hw_log()
+            h.put(0x7E0013, 0x80)
+            h.put(BOSS_REINJECT, 0x01)
+            h.call("ApplyBeastGraphics", db=0x2A, long_call=False)
+            self.assertEqual(h.get(BOSS_REINJECT), 0x00)
+            self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
+            self.assertEqual([(d["vram"], d["size"]) for d in h.dmas], [(0x5000, 0x1800)])
+        finally:
+            h.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

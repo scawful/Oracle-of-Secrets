@@ -22,6 +22,9 @@
 ; !MapleMsg_MemoryZelda ($0253) and !MapleMsg_MemoryReceipt ($0254) live in
 ; Sprites/NPCs/hyrule_dream.asm, which is assembled first and uses them.
 !DreamMsg_MemoryWake     = $0255
+; Dream 3 (Courage, CurrentDream = 2, room $31): safe existing Maple placeholder
+; until scawful signs off exact Dream 3 wake prose.
+!Dream3_WakeMsg          = $01B7
 
 MapleHandler:
 {
@@ -218,9 +221,9 @@ endif
 
       .lo ; by CurrentDream: Wisdom, Power, Courage, Dream 0 (memory)
         db !DreamMsg_WisdomWake&$FF
-      db !DreamMsg_PowerWake&$FF, $00, !DreamMsg_MemoryWake&$FF
+      db !DreamMsg_PowerWake&$FF, !Dream3_WakeMsg&$FF, !DreamMsg_MemoryWake&$FF
       .hi
-      db !DreamMsg_WisdomWake>>8, !DreamMsg_PowerWake>>8, $00, !DreamMsg_MemoryWake>>8
+      db !DreamMsg_WisdomWake>>8, !DreamMsg_PowerWake>>8, !Dream3_WakeMsg>>8, !DreamMsg_MemoryWake>>8
     }
 
     ; 0A - Runs on the first active frame after !MapleMsg_TeachSongOfTime closes.
@@ -310,6 +313,8 @@ Link_HandleDreams:
 
   Dream_Courage:
   {
+    ; Stage Farore's sheet in slot 3 for Dream 3 (room $31), matching Wisdom/Power.
+    LDA.b #$55 : STA.l LASTSPRSET3
     LDX.b #$02
     JSR Link_WarpToRoom
     RTS
@@ -446,9 +451,9 @@ DreamReturn_Begin:
   ; dying or quitting mid-dream leaves it offerable again.
   LDX.w CurrentDream
   LDA.l Dreams : ORA.l .bit, X : STA.l Dreams
-  ; Dream 0 (memory) has no Dreams bit; the hut's wake-up reads this word and
-  ; Maple says the memory's line ($0255) from Maple_SayWakeLine.
-  LDA.w CurrentDream : CMP.b #$03 : BNE +
+  ; Dream 3 (Courage) and Dream 0 (memory) wake Link in the hut so Maple says
+  ; their line (!Dream3_WakeMsg / !DreamMsg_MemoryWake) from Maple_SayWakeLine.
+  LDA.w CurrentDream : CMP.b #$02 : BCC +
     REP #$20 : LDA.w #!DreamPower_WakeLive : STA.l DreamPower_WakeLine : SEP #$20
   +
   ; Disarm the dream room's tags: room $00's Ganon-door tag would otherwise

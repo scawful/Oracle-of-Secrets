@@ -6,9 +6,12 @@
 ;   His appearance hints at broader Zelda universe connections.
 ;
 ; TERMINOLOGY: "Tingle" = Tingle
-;   - Sells 7 dungeon maps in sequence
-;   - TingleId tracks which map is next
-;   - TingleMaps bitfield tracks purchased maps
+;   - Sells 7 Light World dungeon maps in sequence (TingleId 0-6, bits $01-$40)
+;   - In Eon Abyss (WORLDFLAG != 0), GBC Tingle sells the Fortress of Secrets
+;     map independently using TingleMaps ($7EF396) bit $80 + DungeonMapSet1 $0004
+;     without advancing Light World TingleId.
+;   - TingleId tracks which LW map is next
+;   - TingleMaps bitfield tracks purchased maps (bits $01-$40 LW, bit $80 Fortress)
 ;
 ; STATES:
 ;   0: Forward - Face down, track player
@@ -23,7 +26,7 @@
 ;   0x18E - Purchase successful
 ;   0x18F - Not enough rupees
 ;   0x190 - All maps purchased
-;   0x191-0x197 - Individual map offers (dungeons 1-7)
+;   0x191-0x197 - Individual map offers (dungeons 1-7; 0x197 placeholder for DW Fortress until approved)
 ;   0x198 - Player declined purchase
 ;
 ; MAP COSTS:
@@ -34,6 +37,7 @@
 ;   Map 4: 90 rupees  (bit 0x10)
 ;   Map 5: 60 rupees  (bit 0x20)
 ;   Map 6: 120 rupees (bit 0x40)
+;   DW Fortress (WORLDFLAG != 0): 150 rupees (bit 0x80, DungeonMapSet1 $0004)
 ;
 ; FLAGS READ/WRITTEN:
 ;   TingleId - Current map index (0-7)
@@ -49,6 +53,10 @@
 ; =========================================================
 
 !SPRID              = $22
+!Tingle_FortressMapBit    = $80    ; TingleMaps ($7EF396) bit 7 -> Fortress of Secrets ($040C == $1A)
+!Tingle_FortressMapMask   = $0004  ; DungeonMapSet1 ($7EF368) mask for $040C == $1A (Ganon's Tower slot)
+!Tingle_FortressCost      = 150    ; Rupee cost for GBC Tingle's Fortress of Secrets map
+!Tingle_FortressPromptMsg = $0197  ; Safe existing map-offer placeholder until dedicated Fortress line is approved
 !NbrTiles           = 05  ; Max 5 GBC Tingle OAM slots (balloon+body+hat2+sparkle; shadow is +1); Prep trims LW=2
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
@@ -158,6 +166,7 @@ Sprite_Tingle_Main:
   {
     %PlayAnimation(0,0,10)
     LDA $1CE8 : BNE .said_no
+      LDA.w WORLDFLAG : BNE .fortress_prompt
       PHX
       LDA.l TingleId : ASL : TAX
       LDY.b #$01
@@ -168,6 +177,17 @@ Sprite_Tingle_Main:
         %GotoAction(4)
         RTS
       +
+      %GotoAction(0)
+      RTS
+    .fortress_prompt
+      ; Eon Abyss GBC Tingle sells the Fortress of Secrets map independently
+      ; via TingleMaps ($7EF396) bit $80 without touching LW TingleId.
+      LDA.l TingleMaps : AND.b #!Tingle_FortressMapBit : BNE .fortress_sold_out
+        %ShowUnconditionalMessage(!Tingle_FortressPromptMsg)
+        %GotoAction(4)
+        RTS
+      .fortress_sold_out
+      %ShowUnconditionalMessage($0190) ; All maps purchased
       %GotoAction(0)
       RTS
     .said_no
@@ -188,6 +208,9 @@ Sprite_Tingle_Main:
   {
     %PlayAnimation(0,0,10)
     LDA $1CE8 : BNE .said_no
+      LDA.w WORLDFLAG : BEQ .lw_sale
+        JMP Tingle_FortressSale
+      .lw_sale
       REP #$20
       LDA.l TingleId : ASL : TAY
       LDA.l $7EF360 : CMP.w .cost, Y
@@ -242,6 +265,36 @@ Sprite_Tingle_Main:
     db 16
     db 32
     db 64
+  }
+
+  ; Eon Abyss GBC Tingle (WORLDFLAG != 0) Fortress of Secrets map sale.
+  ; Sets TingleMaps ($7EF396) bit $80 and DungeonMapSet1 ($7EF368) mask $0004
+  ; independently without advancing Light World TingleId.
+  Tingle_FortressSale:
+  {
+    LDA.l TingleMaps : AND.b #!Tingle_FortressMapBit : BNE .already_owned
+    REP #$20
+    LDA.l $7EF360 : CMP.w #!Tingle_FortressCost
+    BCC .not_enough
+      SEC : SBC.w #!Tingle_FortressCost
+      STA.l $7EF360
+      LDA.l DungeonMapSet1
+      ORA.w #!Tingle_FortressMapMask
+      STA.l DungeonMapSet1
+      SEP #$20
+      LDA.l TingleMaps : ORA.b #!Tingle_FortressMapBit : STA.l TingleMaps
+      %ShowUnconditionalMessage($018E) ; Purchased
+      STZ.w SprAction, X
+      RTS
+    .not_enough
+    SEP #$20
+    %ShowUnconditionalMessage($018F) ; Not enough rupees
+    STZ.w SprAction, X
+    RTS
+    .already_owned
+    %ShowUnconditionalMessage($0190) ; All maps purchased
+    STZ.w SprAction, X
+    RTS
   }
 
   Tingle_PlayerSaidNo:

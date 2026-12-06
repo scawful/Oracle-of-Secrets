@@ -87,6 +87,7 @@ def _assemble_farore_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_text = (
         "lorom\n"
         "!ENABLE_D8_FARORE_GRAPHICS = 1\n"
+        "!FarorePedestal_Area = $40\n"
         f"{defs}\n"
         "Sprite_Farore = $73\n"
         "InCutScene = $7EF303\n"
@@ -103,6 +104,8 @@ def _assemble_farore_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         "Sprite_HyruleDream_Prep: INC.w $1FF1 : RTS\n"
         "Sprite_HyruleDream_Main: INC.w $1FF2 : RTS\n"
         "Sprite_Farore_Main: INC.w $1FF4 : RTS\n"
+        "Farore_Beat25Pedestal_Prep_Long: RTL\n"
+        "Farore_Beat25Pedestal_Main_Long: RTL\n"
         f"{draw_block}\n"
         f'incsrc "{ROOT / "Sprites/NPCs/farore_d8_follow.asm"}"\n'
     )
