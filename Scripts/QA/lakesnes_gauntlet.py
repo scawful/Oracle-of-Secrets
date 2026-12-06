@@ -1167,6 +1167,24 @@ class LakeSnesRuntime:
         high_oam = bytes(hoam_ptr[i] for i in range(32))
         return decode_oam_entries(oam_words, high_oam, only_visible=only_visible)
 
+    def scene_dump(self) -> dict[str, Any]:
+        """Raw buffers of the current paused frame for Scripts/QA/scene_check.py (read only)."""
+        ctx = self._check_open()
+        vram_ptr = self.lib.gauntlet_vram_ptr(ctx)
+        vram = bytes(C.string_at(C.addressof(vram_ptr.contents), 0x10000))
+        cgram = bytes(C.string_at(C.addressof(self.lib.gauntlet_cgram_ptr(ctx).contents), 512))
+        oam = bytes(C.string_at(C.addressof(self.lib.gauntlet_oam_ptr(ctx).contents), 512))
+        high = bytes(C.string_at(C.addressof(self.lib.gauntlet_high_oam_ptr(ctx).contents), 32))
+        return {
+            "rgba": self.screenshot_rgba(),
+            "vram": vram,
+            "cgram": cgram,
+            "oam": oam + high,
+            "wram": self.read_wram_block(0x7E0000, 0x2000),
+            "save": self.read_wram_block(0x7EF000, 0x500),
+            "ppu": self.ppu_snapshot(),
+        }
+
     def ppu_snapshot(self) -> dict[str, Any]:
         snap = GauntletPpuSnapshot()
         self.lib.gauntlet_get_ppu_snapshot(self._check_open(), C.byref(snap))

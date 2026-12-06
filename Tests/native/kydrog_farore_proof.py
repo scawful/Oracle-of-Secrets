@@ -76,9 +76,22 @@ class Proof(sr.MesenRuntime):
         path = self.out / f"{name}.png"
         path.write_bytes(png)
         rec = {"name": name, "label": label, "path": str(path), "probe": self.probe(), **(extra or {})}
+        if getattr(self, "scene_dir", None):
+            rec["scene"] = self.scene_dump(name, label)
         self.shots.append(rec)
         print(f"SNAP {name}: {json.dumps(rec['probe'])} {json.dumps(extra or {})}", flush=True)
         return rec
+
+    def scene_dump(self, name: str, label: str) -> str:
+        """Same paused frame as the PNG: VRAM/CGRAM/OAM/WRAM + raw picture for Scripts/QA/scene_check.py."""
+        sys.path.insert(0, str(REPO / "Scripts" / "QA"))
+        import hashlib
+        import scene_check
+        meta = {"frame": self._frames(), "label": label, "provenance": "fixture",
+                "cart_sha256": hashlib.sha256(self.rom.read_bytes()).hexdigest(),
+                "start": {"driver": "Tests/native/kydrog_farore_proof.py", "seed": str(self.seed)}}
+        dump = scene_check.capture_mesen(self.bridge, self.bridge.screenshot(), meta)
+        return str(dump.write(self.scene_dir / f"{name}.scene.gz"))
 
     def boot_file(self) -> None:
         self.open()
@@ -540,7 +553,12 @@ def main() -> int:
     ap.add_argument("--max-frames", type=int, default=14000)
     ap.add_argument("--kydrog-hp1", action="store_true",
                     help="fixture: Kydrog phase 2 with HP 1 on spawn, so the run reaches the exit")
+    ap.add_argument("--scene-check", type=Path,
+                    help="also write a Scripts/QA/scene_check.py dump (.scene.gz) for every snap into this folder")
     a = ap.parse_args()
+    if a.scene_check:
+        a.scene_check.mkdir(parents=True, exist_ok=True)
+        Proof.scene_dir = a.scene_check.resolve()
     r = run(a.rom.resolve(), a.work.resolve(), a.out.resolve(), a.seed, a.max_frames, a.kydrog_hp1)
     print(json.dumps({k: v for k, v in r.items() if k != "shots"}, indent=2))
     return 0 if "error" not in r else 1
