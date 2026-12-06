@@ -555,7 +555,7 @@
     "path": "${AFS}/route_gate_v2_2026-12-05/earned_pin1.sfc",
     "sha256": "96a6c2a825a145def44ceba072345989a3e06238d6f29185a0b8a8abe154df7f",
     "guard_env": {
-     "OOS_GAMEPLAY_SELECTION": "/private/tmp/claude-501/s/077848368359/scratchpad/qa/rngpin/selection.json",
+     "OOS_GAMEPLAY_SELECTION": "${AFS}/route_gate_v2_2026-12-05/route_gate_selection.json",
      "OOS_GAMEPLAY_LANE": "rngpin-earned-1"
     }
    },
