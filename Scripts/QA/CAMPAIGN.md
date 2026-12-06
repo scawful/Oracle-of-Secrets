@@ -198,6 +198,34 @@ Each play session owns its temporary ROM and process group. Episode inputs and o
 `series.json` distinguishes an observed objective, exhausted budget, a blocked policy, and a worker error. `resume_receipt` points to the last completed checkpoint. A navigation block is evidence about this player at this save. Inspect `coverage.md`, `review.md`, and the controller replay before recording a design issue.
 
 
+## Check a scene
+
+Use `Scripts/QA/scene_check.py` for each screenshot sent as proof. It reads the picture, VRAM, CGRAM, OAM and WRAM from the same paused frame. It writes uncropped nearest-neighbour `_1x`, `_2x` and `_3x` PNGs. The label strip gives the cart SHA, frame, room or area and Link's position. It also writes `_sheet.png` (768 px wide, at most four panels, boxed by severity) and `.findings.json`. Send the sheet and give the findings counts. It never writes a ROM. During capture the console receives only controller input.
+
+Capture from a pilot or walk state, or from a battery and tape, under the usual session wrapper:
+
+```sh
+python3 Scripts/Agents/rom_guard.py check --rom "$CART"
+python3 Scripts/Agents/native_session.py run --lane lakesnes --owner "$AGENT_NAME" --purpose "scene check" \
+  --run-dir "$RUN" -- python3 Scripts/QA/scene_check.py capture --rom "$CART" --state "$STATE" \
+  --tape "$TAPE" --at 1,120 --out "$OUT" --label "D4 \$12B Main Drain" --provenance fixture
+```
+
+`--state` takes a LakeSnes state (pilot `.bin`, walk `.state`). `--sram SAVE --boot` cold-boots a battery by controller instead. `--tape` takes a pilot tape (`{"actions": [[n, "BTN+BTN"], ...]}`) or a route tape v2. `--at` counts frames after the start, and frame 1 is the first rendered frame. For Mesen proofs, `Tests/native/kydrog_farore_proof.py --scene-check DIR` writes a `.scene.gz` for every snap. Check saved dumps with `scene_check.py analyze DUMP... --rom CART`.
+
+| Severity | Kind | Meaning |
+|---|---|---|
+| error | `wrong_sheet` | A live sprite draws from slot X, its rule needs sheet S, and VRAM holds Y (the runtime "needs slot X, loaded Y"). |
+| error | `half_loaded`, `unloaded_tile` | A drawn tile differs from its loaded sheet in some rows, or its VRAM is blank. |
+| error | `palette_row_black` | Every colour a drawn tile uses is black in its CGRAM row. |
+| error | `subject_outside_visible`, `subject_missing` | Link or the `--subject` sprite leaves x 0..255 / y 24..216. |
+| warn | `oam_outside_visible`, `under_hud` | A drawn OAM entry crosses the rule-4 frame or sits in the HUD band. |
+| warn | `not_drawn` | A live slot on screen draws no OAM. Declare a deliberate trigger with `--invisible F2:4@1312,3264`. |
+| warn | `subject_outside_safe`, `cut_off`, `foreign_tile` | Subject outside the 16 px inset, a sprite cut by the edge, or a tile from another sheet. |
+| info | `custom_slot`, `slot_override`, `placed_not_loaded`, `palette_row_mismatch` | Streamed art (not judged against ROM sheets), a runtime sheet swap, a placed z3ed sprite with no slot, or OAM palette ≠ `$0F50`. |
+
+The header line `OBJ pixels vs VRAM` reports how many opaque sprite pixels in the picture match VRAM and CGRAM decoded for that frame. A value near 100% shows the picture comes from that frame. Colour math on OBJ palettes 4-7 (for example the Zora dive) is excluded. Followers such as Farore are drawn but have no sprite slot, so frame them by eye or with a named `--subject`. `python3 Scripts/QA/scene_check.py selftest` runs `Tests/test_scene_check.py`.
+
 ## Inspect a reported obstruction
 
 Use the player’s room, travel direction, inventory and room-local **8-pixel** foot tile. Room IDs are hexadecimal and coordinates are decimal. Set `ROM` to the cartridge or authoring copy under review and `PROJECT` to its matching Yaze descriptor.
