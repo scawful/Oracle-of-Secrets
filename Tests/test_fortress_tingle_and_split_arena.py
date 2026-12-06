@@ -239,7 +239,8 @@ class FortressSourceContractTests(unittest.TestCase):
 
     def test_ganondorf_split_arena_and_bank2a_guard(self) -> None:
         ganon = GANONDORF_ASM.read_text(encoding="utf-8")
-        self.assertIn("!Ganondorf_KeepRoom    = $20", ganon)
+        self.assertIn("!Ganondorf_KeepRoom         = $20", ganon)
+        self.assertIn("!Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2)", ganon)
         self.assertIn("Ganondorf_IsKeepRoom:", ganon)
         self.assertIn("Ganondorf_IsArenaRoom:", ganon)
         self.assertIn("Ganondorf_PrepBeastDirect:", ganon)
@@ -400,19 +401,47 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0E30 + slot), 1)
             self.assertIn(0x0C, h.ram[0x0B00:0x0B08])
 
-            # 2. Ganondorf_Dead in $0020 clears sprite cleanly, no Beast, no Sanctum flag mutation
+            # 2. Ganondorf_Dead in $0020 runs boss dying puff ($06), SFX ($22/$1B),
+            #    persists room boss flag ($0403|$80 & $7EF041|$08), unlocks shutters,
+            #    no Beast spawn, and no Sanctum flag mutation
             h.spawns.clear()
             h.put(0x7E00A0, 0x20)
             h.put(0x7E00A1, 0x00)
             h.put(0x7E0DD0 + slot, 0x09)  # SprState active
             h.put(0x7E0DF0 + slot, 0x00)  # SprTimerA = 0
+            h.put(0x7E0403, 0x00)
+            h.put(0x7EF041, 0x00)
+            h.put(0x7E0468, 0x01)
+            h.put(0x7E068E, 0x01)
+            h.put(0x7E0690, 0x01)
+            h.put(0x7E0466, 0x00)
+            h.put(0x7E0011, 0x00)
             h.put(GANONDORF_FIGHT, 0x00)
             h.put(FINALE_CHECKPOINT, 0xA5)
             h.call("Ganondorf_Dead", x=slot, db=0x2A, long_call=False)
-            self.assertEqual(h.get(0x7E0DD0 + slot), 0x00)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x06, "Keep $0020 defeat must trigger Sprite_Dying puff burst")
+            self.assertEqual(h.get(0x7E0DF0 + slot), 0x20)
+            self.assertEqual(h.get(0x7E012E), 0x22, "Boss defeat explosion SFX expected")
+            self.assertEqual(h.get(0x7E012F), 0x1B, "Victory shutter-unlock chime expected")
+            self.assertTrue(h.get(0x7E0403) & 0x80, "Live boss-defeated flag $0403 bit 7 expected")
+            self.assertTrue(h.get(0x7EF041) & 0x08, "SRAM boss-defeated flag $7EF041 bit 3 expected")
+            self.assertEqual((h.get(0x7E0468), h.get(0x7E068E), h.get(0x7E0690)), (0, 0, 0))
+            self.assertEqual((h.get(0x7E0011), h.get(0x7E0466)), (0x05, 0x01))
             self.assertEqual(h.spawns, [], "LW Keep $0020 defeat must not spawn Beast Ganon")
             self.assertEqual(h.get(GANONDORF_FIGHT), 0x00)
             self.assertEqual(h.get(FINALE_CHECKPOINT), 0xA5)
+
+            # 2b. Re-entering $0020 after defeat: Sprite_Ganondorf_Prep suppresses respawn
+            #     and keeps shutters unlocked cleanly!
+            h.put(0x7E0DD0 + slot, 0x08)
+            h.put(0x7E0403, 0x00)  # simulate fresh room load before $0403 restore; SRAM $7EF041=$08 persists
+            h.put(0x7E0468, 0x01)
+            h.put(0x7E0466, 0x00)
+            h.call("Sprite_Ganondorf_Prep", x=slot, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x00, "Defeated Keep $0020 Ganondorf must NOT respawn")
+            self.assertEqual(h.get(0x7E0468), 0x00)
+            self.assertEqual(h.get(0x7E0466), 0x01)
+            self.assertTrue(h.get(0x7E0403) & 0x80)
 
             # 3. Ganondorf_Dead in $0000 hands off to Beast Ganon and sets GanondorfFight = 3
             h.spawns.clear()

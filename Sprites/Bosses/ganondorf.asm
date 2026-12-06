@@ -25,8 +25,11 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 
 !Ganon_HitsPerStun  = 3
 !Ganon_TotalHits    = 9
-!Ganondorf_SanctumRoom = $00 ; Sanctum ($0000): Ganondorf -> Beast Ganon (or direct Beast)
-!Ganondorf_KeepRoom    = $20 ; LW Upper Kalyxo Castle Keep ($0020): standalone volley duel
+!Ganondorf_SanctumRoom      = $00 ; Sanctum ($0000): Ganondorf -> Beast Ganon (or direct Beast)
+!Ganondorf_KeepRoom         = $20 ; LW Upper Kalyxo Castle Keep ($0020): standalone volley duel
+!Ganondorf_KeepBossFlagLive = $80 ; $0403 bit 7 (vanilla room boss-defeated flag)
+!Ganondorf_KeepBossFlagSram = $08 ; $7EF001+($20*2) bit 3 ($0403>>4)
+!Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2) ; $7EF041 checksummed room SRAM
 !Ganon_BallSpeed    = $10
 !Ganon_BallSpeedMid = $14
 !Ganon_BallSpeedEnd = $18
@@ -123,6 +126,20 @@ Sprite_Ganondorf_Long:
 Sprite_Ganondorf_Prep:
 {
   PHB : PHK : PLB
+  ; LW Upper Kalyxo Castle Keep ($0020): suppress respawn once defeated and
+  ; keep room shutters unlocked cleanly on re-entry.
+  JSR Ganondorf_IsKeepRoom : BCC .prep_alive
+    LDA.w $0403 : BIT.b #!Ganondorf_KeepBossFlagLive : BNE .keep_already_defeated
+    LDA.l !Ganondorf_KeepBossSramHi : BIT.b #!Ganondorf_KeepBossFlagSram : BEQ .prep_alive
+  .keep_already_defeated
+    LDA.w $0403 : ORA.b #!Ganondorf_KeepBossFlagLive : STA.w $0403
+    LDA.l !Ganondorf_KeepBossSramHi : ORA.b #!Ganondorf_KeepBossFlagSram : STA.l !Ganondorf_KeepBossSramHi
+    STZ.w $0468 : STZ.w $068E : STZ.w $0690
+    LDA.b #$01 : STA.w $0466
+    STZ.w SprState, X
+    PLB
+    RTL
+  .prep_alive
   LDA.b #$FF : STA.w SprHealth, X
   LDA.b #!Ganon_TotalHits : STA.w SprMiscF, X
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X ; impervious
@@ -442,11 +459,22 @@ Ganondorf_Main:
     LDA.b #$02 : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .run
       ; Room $0020 (LW Upper Kalyxo Castle Keep): standalone Human/Phantom
-      ; Ganondorf volley duel finishes cleanly without spawning Beast Ganon
-      ; and without mutating Sanctum's GanondorfFight ($7E1EA6) or checkpoint.
+      ; Ganondorf volley duel finishes with boss explosion SFX, vanilla dying
+      ; puff burst (SprState=$06), room boss-defeated persistence ($0403|$80 &
+      ; $7EF041|$08), and shutter unlock — without spawning Beast Ganon or
+      ; mutating Sanctum's GanondorfFight ($7E1EA6) or checkpoint.
       JSR Ganondorf_IsKeepRoom : BCC .sanctum_handoff
         JSR Ganondorf_StopQuake
-        STZ.w SprState, X
+        JSL Sprite_KillFriends
+        LDA.b #$22 : STA.w $012E ; boss defeat explosion SFX
+        LDA.b #$1B : STA.w $012F ; victory / shutter-unlock chime
+        LDA.w $0403 : ORA.b #!Ganondorf_KeepBossFlagLive : STA.w $0403
+        LDA.l !Ganondorf_KeepBossSramHi : ORA.b #!Ganondorf_KeepBossFlagSram : STA.l !Ganondorf_KeepBossSramHi
+        STZ.w $0468 : STZ.w $068E : STZ.w $0690
+        LDA.b #$05 : STA.b $11   ; animate room shutters open
+        LDA.b #$01 : STA.w $0466
+        LDA.b #$06 : STA.w SprState, X ; vanilla Sprite_Dying puff burst
+        LDA.b #$20 : STA.w SprTimerA, X
         RTS
       .sanctum_handoff
       ; Hand-off: the beast takes over. No free slot: stay here, retry next frame.
