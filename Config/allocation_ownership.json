@@ -267,6 +267,18 @@
       "source_set": "shared",
       "path": "Sprites/NPCs/farore.asm"
     },
+    "shared:Sprites/Enemies/booki.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/booki.asm"
+    },
+    "shared:Sprites/Enemies/pols_voice.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/pols_voice.asm"
+    },
+    "shared:Sprites/NPCs/garo.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/garo.asm"
+    },
     "shared:Sprites/NPCs/eon_owl.asm": {
       "source_set": "shared",
       "path": "Sprites/NPCs/eon_owl.asm"
@@ -3693,6 +3705,32 @@
         "org $37F200",
         "Bank37NpcTail_CodeStart:",
         "Bank37NpcTail_CodeEnd:"
+      ]
+    },
+    {
+      "id": "bank35_sprite_tail_code",
+      "owner": "Booki, Pols Voice and Garo entry gateways relocated from sprite code Bank $31 into the Bank $35 tail after the Deku mask code",
+      "space": "snes_rom",
+      "base": 3536896,
+      "size": 2048,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Compiled ROM code and draw tables in fixed LoROM Bank $35 slot $35F800-$35FFFF; Masks/all_masks.asm keeps the Deku code below $35F800.",
+      "reset": "Build owns this slot; no runtime ROM writes.",
+      "save": "No SRAM format changes; entries use PHB/PHK/PLB and reach outward code by JSL/JML.",
+      "provenance": [
+        "shared:Sprites/all_sprites.asm",
+        "shared:Sprites/Enemies/booki.asm",
+        "shared:Sprites/Enemies/pols_voice.asm",
+        "shared:Sprites/NPCs/garo.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $35F800",
+        "Bank35SpriteTail_CodeStart:",
+        "Bank35SpriteTail_CodeEnd:"
       ]
     },
     {

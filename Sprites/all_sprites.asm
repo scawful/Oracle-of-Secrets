@@ -358,8 +358,14 @@ incsrc "Sprites/Bosses/wolfos.asm"
 ; tables are local, JSR targets stay inside this pair, and outward calls are
 ; JSL. Bank $35 mirrors low WRAM like $30. Masks/all_masks.asm asserts the Deku
 ; code stays below $35F800.
+; Garo's bank-neutral entry gateways (Garo_Prep/DrawHook/Healing, 90 B) joined
+; this tail on 2026-12-05: bank $31 had 33 B free under the beta flag profile
+; (fail floor 64 B). Vanilla hooks reach them by JSL/JML, they set DBR with
+; PHB/PHK/PLB, JSR stays inside the block and outward calls are JSL/JML. Its
+; Bank $6B duel slice keeps its own org.
 pushpc
 org $35F800
+Bank35SpriteTail_CodeStart:
   %log_start("booki", !LOG_SPRITES)
   incsrc "Sprites/Enemies/booki.asm"
   %log_end("booki", !LOG_SPRITES)
@@ -368,7 +374,12 @@ org $35F800
   incsrc "Sprites/Enemies/pols_voice.asm"
   %log_end("pols_voice", !LOG_SPRITES)
 
-  assert pc() <= $360000, "Booki/Pols Voice crossed bank $35"
+  %log_start("garo", !LOG_SPRITES)
+  incsrc "Sprites/NPCs/garo.asm"
+  %log_end("garo", !LOG_SPRITES)
+Bank35SpriteTail_CodeEnd:
+
+  assert pc() <= $360000, "Bank $35 sprite tail (Booki/Pols Voice/Garo) crossed bank $35"
   assert pc() >= $35F800, "Booki/Pols Voice left their bank $35 slot (org without pushpc/pullpc?)"
   print "Bank35 sprite tail used: ", dec(pc()-$35F800), " bytes"
 pullpc
@@ -376,9 +387,7 @@ pullpc
 ; ice_block moved to the end of Bank $30 (2026-09-26): Bank $31 had 10 bytes
 ; free and Bank $30 had ~4.4 KB. Append new sprites to Bank $30 or $32 first.
 
-%log_start("garo", !LOG_SPRITES)
-incsrc "Sprites/NPCs/garo.asm"
-%log_end("garo", !LOG_SPRITES)
+; garo entry gateways live in the bank $35 tail (2026-12-05), see the block after wolfos.
 
 ; Moved from bank $32 (full after the Finale boss code, 2026-11-04). Both are
 ; bank-neutral: JSL entry; Garo sets DBR via PHK/PLB and reads WRAM only.

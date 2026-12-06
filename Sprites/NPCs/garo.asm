@@ -9,7 +9,8 @@
 ; granting GaroMaskOwned ($7EF3AF).
 ;
 ; Hardware & Bank Ownership Contract:
-;   - Bank $30: thin entry gateways only (Garo_Prep, Garo_Healing, Garo_DrawHook).
+;   - Bank $35 tail ($35F800+, Sprites/all_sprites.asm): thin entry gateways only
+;               (Garo_Prep, Garo_Healing, Garo_DrawHook).
 ;   - Bank $6B: exclusive slice $6B9000..$6B9FFF (code + 1,024 B 4BPP art);
 ;               0 bytes in Bank $2B, Bank $63, Bank $31, or Bank $32.
 ;   - VRAM    : 1,024 B (8 x 16x16 blocks) streamed in 4 x 256 B NMI stages
