@@ -1104,7 +1104,7 @@ Hey [L], did you come from
 [V]Dragon Ship, off the coast of
 [V]Kalyxo where Kydrog is hiding[...]
 
-** 138 - Farore Kydrog Ship (crystal rescue, Act II story batch v2)
+** 138 - Farore Kydrog Ship (crystal rescue; source-built in Core/farore_crystal_rescue_138.asm)
 [S:02][P:01][W:02]You heard me through the
 [2]blade. I could not stay hidden
 [3]while you fought.[K]

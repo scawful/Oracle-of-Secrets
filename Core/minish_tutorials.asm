@@ -27,6 +27,7 @@ MinishTutorialPointers:
   LDA.w #Kaepora_146 : STA.l $7F71C0+($146*3)
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   LDA.w #FaroreMeadowBlade_070 : STA.l $7F71C0+($070*3) ; Core/farore_meadow_blade_070.asm
+  LDA.w #FaroreCrystalRescue_138 : STA.l $7F71C0+($138*3) ; Core/farore_crystal_rescue_138.asm (bank $6A)
   SEP #$20
   LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
@@ -36,6 +37,7 @@ MinishTutorialPointers:
   LDA.b #Kaepora_146>>16 : STA.l $7F71C2+($146*3)
   LDA.b #FinaleTriforceSpeech_173>>16 : STA.l $7F71C2+($173*3)
   LDA.b #FaroreMeadowBlade_070>>16 : STA.l $7F71C2+($070*3)
+  LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
   REP #$20
   PLA
   ; Replay SEP #$30 / PLB / RTL; PLB consumes the original routine's PHB.
