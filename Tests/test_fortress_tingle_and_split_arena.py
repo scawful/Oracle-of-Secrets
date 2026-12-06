@@ -23,7 +23,7 @@ Verifies via source contracts and compiled 65816 execution (Lakesnes CPU core):
      supports direct Beast Ganon entry when GanondorfFight == $03 is pre-armed
      or via Ganondorf_PrepBeastDirect (skipping redundant 8 KiB Human DMA).
    - Never writes $2100 forced blank during active gameplay ($13 & $80 == 0);
-     arms BossReinject ($80..$87 Human 8x1 KiB, $C0..$C5 Beast 6x1 KiB) for
+     arms BossReinject ($80..$9F Human 32x256 B, $C0..$D7 Beast 24x256 B) for
      real NMI VBlank streaming via Ganondorf_NmiUpload and aborts cleanly on
      room exit.
 """
@@ -612,7 +612,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
 
             # A. Sanctum Direct-Beast ($0000, GanondorfFight == $03, bright display $13=$0F):
             #    must skip Human 8 KiB DMA, emit ZERO $2100 forced blank & ZERO mid-frame DMAs,
-            #    and arm BossReinject = $C0 for 6-frame VBlank streaming.
+            #    and arm BossReinject = $C0 for 24-frame (256 B/VBlank) VBlank streaming.
             h.clear_hw_log()
             h.put(0x7E001B, 0x01)
             h.put(0x7E0013, 0x0F)
@@ -634,10 +634,10 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0D80 + 1), 0x08)
             self.assertEqual(h.get(0x7E0DF0 + 1), 0x05)
 
-            # Stream all 6 Beast stages via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
+            # Stream all 24 Beast stages (256 B/VBlank) via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
             # ApplyBeastPalette sets $15 = 1 (512 B CGRAM DMA), so the first NMI must defer
             # Ganondorf_NmiUpload (C=0, 0 DMAs, BossReinject preserved at $C0) to stay within
-            # the VBlank budget, then stream all 6 stages once $14 == $15 == 0.
+            # the VBlank budget, then stream all 24 stages once $14 == $15 == 0.
             if arbiter_active and frame_spent and budget_rem:
                 h.put(arbiter_active, 1)
                 h.put16(frame_spent, 0)
@@ -655,24 +655,24 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
             self.assertEqual(h.dmas, [])
             h.put(0x7E0014, 0x00)
-            for stage in range(6):
+            for stage in range(24):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Beast VBlank stage {stage} must return C=1")
-                expected_next = 0x00 if stage == 5 else (0xC0 + stage + 1)
+                expected_next = 0x00 if stage == 23 else (0xC0 + stage + 1)
                 self.assertEqual(h.get(BOSS_REINJECT), expected_next)
             self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
-            self.assertEqual(len(h.dmas), 6)
+            self.assertEqual(len(h.dmas), 24)
             for stage, dma in enumerate(h.dmas):
-                self.assertEqual(dma["vram"], 0x5000 + stage * 0x0200)
-                self.assertEqual(dma["src"], beast_gfx + stage * 0x0400)
-                self.assertEqual(dma["size"], 0x0400)
+                self.assertEqual(dma["vram"], 0x5000 + stage * 0x0080)
+                self.assertEqual(dma["src"], beast_gfx + stage * 0x0100)
+                self.assertEqual(dma["size"], 0x0100)
                 self.assertEqual((dma["vmain"], dma["dmap"], dma["bbad"]), (0x80, 0x01, 0x18))
             if arbiter_active and frame_spent:
-                self.assertEqual(h.get16(frame_spent), 6 * 1024)
+                self.assertEqual(h.get16(frame_spent), 24 * 256)
 
             # B. Keep ($012C) Human Ganondorf on bright display ($13=$0F):
-            #    arms BossReinject = $80, streams 6x1 KiB GanondorfGraphics ($5000..$5A00)
-            #    + 2x1 KiB GanondorfFloorGraphics ($5C00..$5E00) with ZERO $2100 writes.
+            #    arms BossReinject = $80, streams 24x256 B GanondorfGraphics ($5000..$5B80)
+            #    + 8x256 B GanondorfFloorGraphics ($5C00..$5F80) with ZERO $2100 writes.
             h.clear_hw_log()
             h.put(0x7E001B, 0x01)
             h.put(0x7E0013, 0x0F)
@@ -693,22 +693,22 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(BOSS_REINJECT), 0x80)
             self.assertEqual(h.dmas, [])
             h.put(0x7E0015, 0x00)
-            for stage in range(8):
+            for stage in range(32):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Ganondorf VBlank stage {stage} must return C=1")
-                expected_next = 0x00 if stage == 7 else (0x80 + stage + 1)
+                expected_next = 0x00 if stage == 31 else (0x80 + stage + 1)
                 self.assertEqual(h.get(BOSS_REINJECT), expected_next)
             self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
-            self.assertEqual(len(h.dmas), 8)
-            for stage in range(6):
-                self.assertEqual(h.dmas[stage]["vram"], 0x5000 + stage * 0x0200)
-                self.assertEqual(h.dmas[stage]["src"], ganon_gfx + stage * 0x0400)
-                self.assertEqual(h.dmas[stage]["size"], 0x0400)
-            for sub in range(2):
-                dma = h.dmas[6 + sub]
-                self.assertEqual(dma["vram"], 0x5C00 + sub * 0x0200)
-                self.assertEqual(dma["src"], floor_gfx + sub * 0x0400)
-                self.assertEqual(dma["size"], 0x0400)
+            self.assertEqual(len(h.dmas), 32)
+            for stage in range(24):
+                self.assertEqual(h.dmas[stage]["vram"], 0x5000 + stage * 0x0080)
+                self.assertEqual(h.dmas[stage]["src"], ganon_gfx + stage * 0x0100)
+                self.assertEqual(h.dmas[stage]["size"], 0x0100)
+            for sub in range(8):
+                dma = h.dmas[24 + sub]
+                self.assertEqual(dma["vram"], 0x5C00 + sub * 0x0080)
+                self.assertEqual(dma["src"], floor_gfx + sub * 0x0100)
+                self.assertEqual(dma["size"], 0x0100)
 
             # C. Room-exit abort: leaving arena ($0030 or outdoors) aborts cleanly with C=0, 0 DMAs
             for ind, room in ((0x01, 0x0030), (0x01, 0x0020), (0x00, 0x0000)):

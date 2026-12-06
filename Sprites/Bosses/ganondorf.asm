@@ -107,8 +107,8 @@ Sprite_Ganondorf_Long:
   ; BossReinject ($7E1EA7):
   ;   $00      = VRAM ready
   ;   $01      = fairy revive (Game Over reloaded sheets/palettes -> re-inject)
-  ;   $80..$87 = Human Ganondorf NMI VBlank DMA stream in flight (8 x 1 KiB)
-  ;   $C0..$C5 = Beast Ganon NMI VBlank DMA stream in flight (6 x 1 KiB)
+  ;   $80..$9F = Human Ganondorf NMI VBlank DMA stream in flight (32 x 256 B)
+  ;   $C0..$D7 = Beast Ganon NMI VBlank DMA stream in flight (24 x 256 B)
   LDA.w BossReinject : BEQ .no_reinject
   BMI .streaming
     STZ.w BossReinject
@@ -1495,7 +1495,7 @@ pullpc
 ; Graphics -> second OBJ name table (VRAM $5000), like Twinrova.
 ; Zero mid-frame forced blank: if INIDISP mirror $13 has forced-blank bit 7 set
 ; ($13 & $80 != 0), DMA synchronously; on bright display ($13 & $80 == 0), arm
-; BossReinject = #$80 so Core/nmi_uploads.asm streams 8 x 1 KiB safely in VBlank!
+; BossReinject = #$80 so Core/nmi_uploads.asm streams 32 x 256 B safely in VBlank!
 
 ApplyGanondorfGraphics:
 {
@@ -1527,9 +1527,9 @@ ApplyGanondorfGraphics:
 
 ; Called from Core/nmi_uploads.asm (MidframeGuards_NmiDispatch, Bank $69) during
 ; real NMI VBlank when BossReinject ($7E1EA7) has bit 7 set:
-;   $80..$87 -> Human Ganondorf (6x1 KiB GanondorfGraphics + 2x1 KiB FloorGraphics)
-;   $C0..$C5 -> Beast Ganon     (6x1 KiB BeastGraphics -> VRAM $5000..$5BFF)
-; Entry: M=8, X=16, DBR=$00. Exit: M=8, X=16, DBR=$00, C=1 DMA done, C=0 aborted.
+;   $80..$9F -> Human Ganondorf (24x256 B GanondorfGraphics + 8x256 B FloorGraphics)
+;   $C0..$D7 -> Beast Ganon     (24x256 B BeastGraphics -> VRAM $5000..$5BFF)
+; Entry: M=8, X=16, DBR=$00. Exit: M=8, X=16, DBR=$00, C=1 DMA done, C=0 aborted/deferred.
 Ganondorf_NmiUpload:
 {
   LDA.b $1B : BEQ .abort
@@ -1546,57 +1546,54 @@ Ganondorf_NmiUpload:
   +
   LDA.w BossReinject : BIT.b #$40 : BNE .beast
 
-  ; --- Human Ganondorf ($80..$87: 8 x $0400 B) ---
-  AND.b #$07 : CMP.b #$06 : BCS .ganon_floor
+  ; --- Human Ganondorf ($80..$9F: 32 x $0100 B = 8,192 B) ---
+  AND.b #$3F : CMP.b #$18 : BCS .ganon_floor
     REP #$20
-    AND.w #$0007 : XBA : ASL A       ; stage * $0200 (VRAM words)
-    PHA : CLC : ADC.w #$5000 : STA.w $2116
-    PLA : ASL A                      ; stage * $0400 (ROM bytes)
-    CLC : ADC.w #GanondorfGraphics : STA.w $4302
+    AND.w #$003F : XBA               ; stage * $0100 (ROM bytes)
+    PHA : LSR A : CLC : ADC.w #$5000 : STA.w $2116 ; stage * $0080 (VRAM words)
+    PLA : CLC : ADC.w #GanondorfGraphics : STA.w $4302
     SEP #$20
     LDA.b #GanondorfGraphics>>16 : STA.w $4304
     BRA .fire_ganon
 .ganon_floor
-    SEC : SBC.b #$06
+    SEC : SBC.b #$18
     REP #$20
-    AND.w #$0003 : XBA : ASL A       ; sub * $0200 (VRAM words)
-    PHA : CLC : ADC.w #$5C00 : STA.w $2116
-    PLA : ASL A                      ; sub * $0400 (ROM bytes)
-    CLC : ADC.w #GanondorfFloorGraphics : STA.w $4302
+    AND.w #$0007 : XBA               ; sub * $0100 (ROM bytes)
+    PHA : LSR A : CLC : ADC.w #$5C00 : STA.w $2116 ; sub * $0080 (VRAM words)
+    PLA : CLC : ADC.w #GanondorfFloorGraphics : STA.w $4302
     SEP #$20
     LDA.b #GanondorfFloorGraphics>>16 : STA.w $4304
 .fire_ganon
   JSR .fire_dma
-  LDA.w BossReinject : INC A : CMP.b #$88 : BCC .store_done
+  LDA.w BossReinject : INC A : CMP.b #$A0 : BCC .store_done
     LDA.b #$00
 .store_done
   STA.w BossReinject
   SEC : RTL
 
 .beast
-  ; --- Beast Ganon ($C0..$C5: 6 x $0400 B) ---
-  AND.b #$07
+  ; --- Beast Ganon ($C0..$D7: 24 x $0100 B = 6,144 B) ---
+  AND.b #$3F
   REP #$20
-  AND.w #$0007 : XBA : ASL A         ; stage * $0200 (VRAM words)
-  PHA : CLC : ADC.w #$5000 : STA.w $2116
-  PLA : ASL A                        ; stage * $0400 (ROM bytes)
-  CLC : ADC.w #BeastGraphics : STA.w $4302
+  AND.w #$003F : XBA                 ; stage * $0100 (ROM bytes)
+  PHA : LSR A : CLC : ADC.w #$5000 : STA.w $2116 ; stage * $0080 (VRAM words)
+  PLA : CLC : ADC.w #BeastGraphics : STA.w $4302
   SEP #$20
   LDA.b #BeastGraphics>>16 : STA.w $4304
   JSR .fire_dma
-  LDA.w BossReinject : INC A : CMP.b #$C6 : BCC .store_done
+  LDA.w BossReinject : INC A : CMP.b #$D8 : BCC .store_done
     LDA.b #$00
   BRA .store_done
 
 .fire_dma
   REP #$20
   LDA.w #$1801 : STA.w $4300
-  LDA.w #$0400 : STA.w $4305
+  LDA.w #$0100 : STA.w $4305
   SEP #$20
   LDA.b #$80 : STA.w $2115
   LDA.b #$01 : STA.w $420B
   if defined("NMI_ARBITER_DEFINED")
-    REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+    REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
   endif
   RTS
 }

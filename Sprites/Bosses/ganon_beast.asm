@@ -246,7 +246,7 @@ Beast_Reinject:
 ; In: M=8 X=8. Keeps X.
 ; Zero mid-frame forced blank: if INIDISP mirror $13 has bit 7 set (already in
 ; forced blank), DMA synchronously; on bright display ($13 & $80 == 0), arm
-; BossReinject = #$C0 so Core/nmi_uploads.asm streams 6 x 1 KiB safely in VBlank!
+; BossReinject = #$C0 so Core/nmi_uploads.asm streams 24 x 256 B safely in VBlank!
 ApplyBeastGraphics:
 {
   LDA.b $13 : BMI .sync_blank
