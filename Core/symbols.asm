@@ -1689,7 +1689,8 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MapleEvent    = $07     ; World-aware Overworld Maple Event (MC LW / GBC Abyss)
 !Slot1Owner_AbyssGbcEnm   = $08     ; Lane 7 Eon Abyss GBC Enemy variants ($47/$49/$4D/$B4)
 !Slot1Owner_SkyLoomi      = $09     ; Sky Loomi ($2F) 4BPP NMI sheet -> Slot 1 ($5400..$57FF)
-!Slot1Owner_Count         = $0A
+!Slot1Owner_FrogChoir     = $0A     ; Lyra Sea $AA 5-Color Frog Choir 4BPP -> Slot 1 ($5400..$55FF)
+!Slot1Owner_Count         = $0B
 assert !Slot1Owner_Count <= 12, "Slot1_Lane* arrays hold at most 12 owners (0..11)"
 
 Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..8=registered Slot-1 owner ID
@@ -2115,6 +2116,12 @@ assert SkyLoomi_LastInd+1 <= $7F5B00, "SkyLoomi WRAM overlapped TEXTDECOMP ($7F5
 RunningMan_VramState = $7F5ADB ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live
 RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
 RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
+
+; Lyra Sea $AA 5-Color Frog Choir Slot-1 linear 4BPP NMI VRAM cache ($7F5ADE..$7F5ADF inside UNUSED_7F5A58..$7F5AFF)
+!FROG_CHOIR_WRAM_DEFINED = 1
+FrogChoir_VramState = $7F5ADE ; 1B: 0=idle, $80..$83=4-stage 256B/f NMI DMA -> $5400..$55FF, $01=live
+FrogChoir_LastArea  = $7F5ADF ; 1B: cached $8A overworld area ($AA)
+assert FrogChoir_LastArea+1 <= $7F5AE0, "FrogChoir WRAM overlapped Minecart_VramState ($7F5AE0)"
 assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"
 
 ; MC Stretch-Mushroom ($32) Slot-2 linear 4BPP NMI VRAM cache ($7F5AB7..$7F5AB9 inside UNUSED_7F5A58..$7F5AFF)

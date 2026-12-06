@@ -188,6 +188,36 @@ LyraQuest_AddSplash      = $0998FC ; AddTransitionSplash (A=$15, Y=$00)
 !LyraQ2_FrogHalfSize   = $0024 ; +/- 36 px forgiving Song of Healing radius
 !LyraQ2_FrogFullSize   = $0049 ; 73 px inclusive
 
+; --- Q2: $AA 5-Color Frog Choir world coordinates (syncable with @island-builder!) ---
+; Origin $0400, $0A00: 3 choir frogs frame the 2x2 Salt Basin; Conductor + Bass flank E Perch
+; strictly clear of Link's (25,16) stand tile AND (25,15) overhead Frog Mask receipt pose!
+!LyraQ2_Frog0_X        = $05A2 ; Emerald Green Conductor (SP-4, E Perch NE sand tile 26,15)
+!LyraQ2_Frog0_Y        = $0AF2
+!LyraQ2_Frog1_X        = $05B2 ; Pearl-White Bass        (SP-1 alt, E Perch E sand tile 27,16)
+!LyraQ2_Frog1_Y        = $0B04
+!LyraQ2_Frog2_X        = $04BE ; Sky-Blue Soprano        (SP-2, Basin SW grass tile 12,12 -2px)
+!LyraQ2_Frog2_Y        = $0AC0
+!LyraQ2_Frog3_X        = $04D8 ; Coral-Red Alto          (SP-1, Basin N-center grass tile 13.5,10 -2px)
+!LyraQ2_Frog3_Y        = $0A9E
+!LyraQ2_Frog4_X        = $04F2 ; Golden Tenor            (SP-4 alt, Basin SE grass tile 15,12 +2px)
+!LyraQ2_Frog4_Y        = $0AC0
+
+; Frog Choir Slot-1 NMI upload enable + isolated-test WRAM fallbacks
+!FROG_CHOIR_NMI_UPLOAD = 1
+if not(defined("FROG_CHOIR_WRAM_DEFINED"))
+  !FROG_CHOIR_WRAM_DEFINED = 1
+  FrogChoir_VramState = $7F5ADE
+  FrogChoir_LastArea  = $7F5ADF
+endif
+if not(defined("Slot1Owner_FrogChoir"))
+  !Slot1Owner_FrogChoir = $0A
+endif
+!FrogChoir_ChrNote1    = $4C ; 8x8 single eighth note (♪), Page 1 Slot 1
+!FrogChoir_ChrNote2    = $4D ; 8x8 beamed double eighth note (♫), Page 1 Slot 1
+!FrogChoir_ChrShadow   = $5C ; 8x8 oval hop ground shadow, Page 1 Slot 1
+!FrogChoir_ChrCrown    = $5D ; 8x8 golden conductor crown, Page 1 Slot 1
+!FrogChoir_AttrAccent  = $39 ; Priority 3, SP-4 (gold/white/outline), Page 1
+
 ; --- Q3: $B6 Frost-Sealed Wreck (origin $0C00, $0C00; synced #38) ---
 !LyraQ3_Area           = $B6
 !LyraQ3_WreckX         = $0D70 ; frost-sealed lockbox 0x0B7 on eastern horn (tile 23, 10)
@@ -623,6 +653,9 @@ LyraQ1_DiveYTbl:
 ; =============================================================================
 LyraQ2_TickSpring:
 {
+  ; Always ensure 5-Color Frog Choir 4BPP art is resident in Slot 1 while on $AA!
+  JSL FrogChoir_EnsureVram|$800000
+
   LDA.l LyraSeaQuestFlags : BIT.b #!LyraQ2_SpringFilled : BNE .spring_filled
 
   ; --- Pre-Storms: check if Song of Storms rain ($7EE00E != 0) is active on $AA! ---
@@ -1117,18 +1150,9 @@ LyraQuests_FrameEndOam:
     JSR LyraQuest_EmitOam8
 
 .chk_frog_oam
-  ; 2) Q2 Frog-spirit sparkle on $AA post-Storms, pre-FrogMask
+  ; 2) Q2 5-Color Frog Choir animated OAM sprites on $AA (all 3 quest states!)
   LDA.b $8A : CMP.b #!LyraQ2_Area : BNE .chk_regatta_oam
-  LDA.l LyraSeaQuestFlags
-  AND.b #(!LyraQ2_SpringFilled|!LyraQ2_FrogMask)
-  CMP.b #!LyraQ2_SpringFilled : BNE .chk_regatta_oam
-    REP #$20
-    LDA.w #!LyraQ2_FrogX : STA.b $00
-    LDA.b $1A : LSR #3 : AND.w #$0003 : EOR.w #$FFFF : INC A
-    CLC : ADC.w #(!LyraQ2_FrogY-8) : STA.b $02
-    SEP #$20
-    LDA.b #!LyraOam_FrogAttr : STA.b $04
-    JSR LyraQuest_EmitOam8
+    JSL FrogChoir_DrawOam|$800000
 
 .chk_regatta_oam
   ; 3) Q4 Regatta active gate buoy flares (Horizontal: X +/-48, Vertical: Y +/-48)
@@ -1220,4 +1244,399 @@ LyraQuest_EmitOam8:
 LyraSeaQuests_Bank6BEnd:
 print "LyraSeaQuests Bank $6B end PC:    ", pc, " (", dec(LyraSeaQuests_Bank6BEnd-LyraSeaQuests_Bank6BStart), " bytes, ", dec($6B9000-pc()), " B free)"
 assert pc() <= $6B9000, "Overworld/lyra_sea_quests.asm exceeded Bank $6B slice ($6B8500..$6B8FFF)"
+
+; =============================================================================
+; BANK $6B SLICE 2 ($6B:B880..$6B:BFFF, 1,920 B) — $AA 5-Color Frog Choir
+; Cleanly after weather_system.asm ($6BB600..$6BB847) and strictly before
+; Wayward MC Cast ($6BC000). High-Bank DBR=$00 invariant throughout.
+; =============================================================================
+org $6BB880 ; @manifest-org-bank=$6B
+FrogChoir_Bank6BStart:
+
+; -----------------------------------------------------------------------------
+; FrogChoir_EnsureVram: Acquire Slot-1 ($5400..$55FF) on $AA & arm 4x256B DMA.
+; Preserves full 16-bit A, X, Y, caller P, and DBR. Pure stack+Long (0 DP writes).
+; -----------------------------------------------------------------------------
+FrogChoir_EnsureVram:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$30
+
+  LDA.b $1B : BNE .done
+  LDA.b $8A : CMP.b #!LyraQ2_Area : BNE .done
+
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  LDX.w #!LyraQ2_Area                      ; (ind=0 << 8) | $AA
+  LDY.w #$0000                             ; substate = 0
+  SEP #$20
+  LDA.b #!Slot1Owner_FrogChoir
+  JSL Slot1_Acquire|$800000
+  BCC .check_reload
+    LDA.b #!LyraQ2_Area : STA.l FrogChoir_LastArea
+    BRA .done
+.check_reload
+  SEP #$20
+  LDA.b $19 : BNE .rearm
+  LDA.l $7E0412 : BEQ .done
+  CMP.b #$10 : BCC .rearm
+  BRA .done
+.rearm
+  LDA.b #$80
+  STA.l FrogChoir_VramState
+  STA.l Slot1_Stage
+  STA.l Slot1_LaneVramMirror+!Slot1Owner_FrogChoir
+  LDA.b #!LyraQ2_Area : STA.l FrogChoir_LastArea
+else
+  LDA.b $19 : BNE .arm_local
+  LDA.l $7E0412 : BEQ +
+  CMP.b #$10 : BCC .arm_local
++
+  LDA.l FrogChoir_VramState : BEQ .arm_local
+  LDA.l FrogChoir_LastArea : CMP.b #!LyraQ2_Area : BEQ .done
+.arm_local
+  LDA.b #!LyraQ2_Area : STA.l FrogChoir_LastArea
+  LDA.b #$80 : STA.l FrogChoir_VramState
+endif
+
+.done
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+; Verify active outdoor $AA location & cached area (M=8, X=16, DBR=$00).
+; Out: C=1 valid, C=0 abort.
+FrogChoir_CheckCtx:
+{
+  LDA.b $1B : BNE .bad
+  LDA.b $8A : CMP.b #!LyraQ2_Area : BNE .bad
+  CMP.l FrogChoir_LastArea : BNE .bad
+    SEC : RTS
+.bad
+  CLC : RTS
+}
+
+; Stream one 256-byte linear chunk -> Slot 1 ($5400 + s*$80), 4 stages ($80..$83 -> $01).
+; Entry/Exit: M=8, X=16, DBR=$00. Restores $4304=#$7E, $4302=$0ADC for $008B5C.
+FrogChoir_DmaOneStage:
+{
+  PHX : PHY
+  LDA.b #$80 : STA.w $2115
+  LDA.b #FrogChoir_GfxStart>>16 : STA.w $4304
+
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.l FrogChoir_VramState : AND.w #$0003
+  XBA                                      ; s << 8 ($0000..$0300)
+  PHA
+  CLC : ADC.w #FrogChoir_GfxStart&$FFFF : STA.w $4302
+  PLA
+  LSR A                                    ; s << 7 ($0000..$0180)
+  CLC : ADC.w #$5400 : STA.w $2116
+  LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  LDA.l FrogChoir_VramState : INC A
+  CMP.b #$84 : BCC +
+    LDA.b #$01                             ; Stage 3 complete -> live!
+  +
+  STA.l FrogChoir_VramState
+if defined("NMI_ARBITER_DEFINED")
+  STA.l Slot1_LaneVramMirror+!Slot1Owner_FrogChoir
+  BPL .stage_done
+    STA.l Slot1_Stage
+    BRA .stage_sync_end
+.stage_done
+  PHA
+  LDA.b #$00 : STA.l Slot1_Stage
+  PLA
+.stage_sync_end
+endif
+
+  ; Restore animated BG DMA defaults for $008B5C
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX
+  RTS
+}
+
+; Priority-2 MidframeGuards NMI entry (M=8, X=16, DBR=$00).
+; Out: M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC; C=1 if DMA ran.
+FrogChoir_NmiUpload:
+{
+  SEP #$20
+  REP #$10
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_FrogChoir : BNE .abort
+endif
+  JSR FrogChoir_CheckCtx : BCC .abort
+
+  LDA.l FrogChoir_VramState
+  BPL .idle
+  CMP.b #$84 : BCS .abort
+  LDA.b $19 : BNE .yield
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .yield
++
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .yield
+endif
+  JSR FrogChoir_DmaOneStage
+  SEC
+  RTL
+
+.abort
+  LDA.b #$00 : STA.l FrogChoir_VramState
+.yield
+.idle
+  CLC
+  RTL
+}
+
+; Priority-3 NmiArbiter_RunSlot1 entry (M=8, X=16, DBR=$00; 256 B already spent).
+; Out: A = updated FrogChoir_VramState (M=8, X=16, DBR=$00).
+FrogChoir_ArbiterStage:
+{
+  SEP #$20
+  REP #$10
+  JSR FrogChoir_CheckCtx : BCC .abort
+  LDA.l FrogChoir_VramState
+  BPL .ret_state
+  CMP.b #$84 : BCS .abort
+  LDA.b $19 : BNE .ret_state
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .ret_state
++
+  JSR FrogChoir_DmaOneStage
+  LDA.l FrogChoir_VramState
+.ret_state
+  RTL
+.abort
+  LDA.b #$00 : STA.l FrogChoir_VramState
+  RTL
+}
+
+; -----------------------------------------------------------------------------
+; FrogChoir_DrawOam: Draw all 5 animated colorful Frog Choir sprites on $AA.
+; Entry from LyraQuests_FrameEndOam: M=8, X=8, DBR=$00, DP=$0000, $00..$0B saved.
+; Never emits a single OAM tile until FrogChoir_VramState == #$01 (0 garbage flash).
+;   - Pre-Storms ($7EF487 & $20 == 0): quiet seated frogs gently alternating Sit/Croak.
+;   - Post-Storms ($7EF487 & $20 != 0): joyful hopping + singing open-mouth frogs with
+;     ground shadows, floating golden ♪/♫ notes, and golden Conductor crown on Frog 0!
+; -----------------------------------------------------------------------------
+FrogChoir_DrawOam:
+{
+  LDA.l FrogChoir_VramState : CMP.b #$01 : BNE .exit_early
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_FrogChoir : BNE .exit_early
+endif
+  LDA.b $19 : BEQ .ready
+.exit_early
+  RTL
+.ready
+
+  ; $09 = singing mode (0 = quiet pre-Storms, non-zero = joyful post-Storms/post-Healing)
+  LDA.l LyraSeaQuestFlags : AND.b #!LyraQ2_SpringFilled : STA.b $09
+
+  LDX.b #$04
+.frog_loop
+  STX.b $0A                                ; $0A = frog index (4 down to 0)
+  STZ.b $07                                ; $07 = hop offset (0..8 px)
+
+  ; Compute staggered 64-frame phase: $0B = ($1A + phase[i]) & #$3F
+  LDA.b $1A : CLC : ADC.l FrogChoir_PhaseTbl, X : AND.b #$3F : STA.b $0B
+
+  ; Load frog world X ($00) and base Y ($02) (65816 long-indexed requires X!)
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.l FrogChoir_XTbl, X : STA.b $00
+  LDA.l FrogChoir_YTbl, X : STA.b $02
+  SEP #$20
+
+  ; Select pose offset (0=Sit, 2=Croak, 4=Hop/Sing) & hop height ($07)
+  LDA.b $09 : BEQ .quiet_pose
+
+  ; --- Post-Storms Joyful Singing Choir ---
+  LDA.b $0B
+  CMP.b #16 : BCC .do_hop
+  CMP.b #36 : BCC .do_croak
+    LDA.b #$00 : BRA .have_pose            ; Sit (frames 36..63)
+
+.do_croak
+  LDA.b #$02 : BRA .have_pose              ; Puffed-throat Croak (frames 16..35)
+
+.do_hop
+  ; Frames 0..15: Parabolic 8px hop + ground shadow + open-mouth sing + ♪/♫ note!
+  TAX
+  LDA.l FrogChoir_HopArcTbl, X : STA.b $07
+  ; 1) Emit 8x8 ground shadow FIRST (higher OAM slot = renders BEHIND frog!)
+  REP #$20
+  LDA.b $00 : PHA : CLC : ADC.w #$0004 : STA.b $00
+  LDA.b $02 : PHA : CLC : ADC.w #$000B : STA.b $02
+  SEP #$20
+  LDA.b #!FrogChoir_ChrShadow : STA.b $04
+  LDA.b #!FrogChoir_AttrAccent : STA.b $05
+  JSR FrogChoir_EmitOam8
+  REP #$20
+  PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  LDA.b #$04                               ; Hop/Sing open-mouth pose
+  BRA .have_pose
+
+.quiet_pose
+  ; --- Pre-Storms Thirsty Basin: stationary Sit (0..47) / slow Croak (48..63) ---
+  LDA.b $0B : CMP.b #48 : BCS .quiet_croak
+    LDA.b #$00 : BRA .have_pose
+.quiet_croak
+  LDA.b #$02
+
+.have_pose
+  ; 2) Emit 16x16 Frog body at (X, Y - hop) without touching $07/$09
+  LDX.b $0A
+  CLC : ADC.l FrogChoir_BaseChrTbl, X : STA.b $04
+  LDA.l FrogChoir_AttrTbl, X : STA.b $05
+  LDA.b $07 : BEQ .emit_body
+    REP #$20
+    AND.w #$00FF : EOR.w #$FFFF : INC A : CLC : ADC.b $02 : STA.b $02
+    SEP #$20
+.emit_body
+  JSR FrogChoir_EmitOam16
+
+  ; Post-Storms accents (drawn AFTER body -> lower OAM slot = renders ON TOP!)
+  LDA.b $09 : BEQ .next_frog
+  LDX.b $0A
+
+  ; 3a) Conductor's golden crown atop Frog 0 (Emerald Green Lead)
+  CPX.b #$00 : BNE .chk_note
+    REP #$20
+    LDA.b $00 : PHA : CLC : ADC.w #$0004 : STA.b $00
+    LDA.b $02 : PHA : SEC : SBC.w #$0006 : STA.b $02
+    SEP #$20
+    LDA.b #!FrogChoir_ChrCrown : STA.b $04
+    LDA.b #!FrogChoir_AttrAccent : STA.b $05
+    JSR FrogChoir_EmitOam8
+    REP #$20
+    PLA : STA.b $02 : PLA : STA.b $00
+    SEP #$20
+
+.chk_note
+  ; 3b) Rising golden music note ♪/♫ during hop frames 0..15
+  LDA.b $0B : CMP.b #16 : BCS .next_frog
+    LSR A
+    REP #$20
+    AND.w #$00FF : CLC : ADC.w #$0008
+    EOR.w #$FFFF : INC A : CLC : ADC.b $02 : STA.b $02
+    LDA.b $00 : CLC : ADC.w #$000A : STA.b $00
+    SEP #$20
+    LDA.b $0A : AND.b #$01 : BNE .note_double
+      LDA.b #!FrogChoir_ChrNote1 : BRA .emit_note
+.note_double
+      LDA.b #!FrogChoir_ChrNote2
+.emit_note
+    STA.b $04
+    LDA.b #!FrogChoir_AttrAccent : STA.b $05
+    JSR FrogChoir_EmitOam8
+
+.next_frog
+  LDX.b $0A
+  DEX : BMI .exit_done
+    BRL .frog_loop
+
+.exit_done
+  RTL
+}
+
+; Emit one 16x16 OAM sprite at world ($00, $02), CHR $04, attr $05.
+; Strictly clips to [0..239] x [$18..$D0]; scans slots 123 ($09EC) down to 64 ($0900).
+; Entry/Exit: M=8, X=8, DBR=$00, DP=$0000. Preserves $00..$05, $07, $09..$0B.
+FrogChoir_EmitOam16:
+{
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $E2 : CMP.w #240 : BCS .skip16
+  SEP #$20 : STA.b $06 : REP #$20
+  LDA.b $02 : SEC : SBC.b $E8 : CMP.w #$0018 : BCC .skip16
+  CMP.w #$00D1 : BCS .skip16
+  SEP #$20 : STA.b $08
+  LDA.b #$02                               ; 16x16 size bit
+  BRA FrogChoir_EmitOamCommon
+.skip16
+  SEP #$20
+  RTS
+}
+
+; Emit one 8x8 OAM accent at world ($00, $02), CHR $04, attr $05.
+; Strictly clips to [0..247] x [$18..$D8]; scans slots 123 ($09EC) down to 64 ($0900).
+FrogChoir_EmitOam8:
+{
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $E2 : CMP.w #248 : BCS .skip8
+  SEP #$20 : STA.b $06 : REP #$20
+  LDA.b $02 : SEC : SBC.b $E8 : CMP.w #$0018 : BCC .skip8
+  CMP.w #$00D9 : BCS .skip8
+  SEP #$20 : STA.b $08
+  LDA.b #$00                               ; 8x8 size bit
+  BRA FrogChoir_EmitOamCommon
+.skip8
+  SEP #$20
+  RTS
+}
+
+FrogChoir_EmitOamCommon:
+{
+  PHA                                      ; save size byte (0 or 2)
+  REP #$10
+  LDY.w #$01EC                             ; slot 123 (strictly below KoRL $09F0..$09FC)
+.find_slot
+  LDA.w $0801, Y : CMP.b #$F0 : BEQ .write_slot
+  DEY #4
+  CPY.w #$0100 : BCS .find_slot
+  SEP #$10
+  PLA
+  RTS
+.write_slot
+  LDA.b $06 : STA.w $0800, Y
+  LDA.b $08 : STA.w $0801, Y
+  LDA.b $04 : STA.w $0802, Y
+  LDA.b $05 : STA.w $0803, Y
+  REP #$20 : TYA : LSR #2 : TAX : SEP #$20
+  PLA : STA.w $0A20, X                     ; size (0=8x8, 2=16x16), X-high = 0
+  SEP #$10
+  RTS
+}
+
+; --- 5-Color Frog Choir Data Tables (index 0..4: Green, White, Blue, Red, Gold) ---
+FrogChoir_XTbl:
+  dw !LyraQ2_Frog0_X, !LyraQ2_Frog1_X, !LyraQ2_Frog2_X, !LyraQ2_Frog3_X, !LyraQ2_Frog4_X
+FrogChoir_YTbl:
+  dw !LyraQ2_Frog0_Y, !LyraQ2_Frog1_Y, !LyraQ2_Frog2_Y, !LyraQ2_Frog3_Y, !LyraQ2_Frog4_Y
+FrogChoir_BaseChrTbl:
+  db $40, $46, $40, $40, $46               ; Primary ramp ($40): G/B/R; Alt ramp ($46): White/Gold
+FrogChoir_AttrTbl:
+  db $39, $33, $35, $33, $39               ; SP-4 Green, SP-1 Silver, SP-2 Blue, SP-1 Red, SP-4 Gold (Prio3, Page1)
+FrogChoir_PhaseTbl:
+  db 0, 12, 24, 36, 48                     ; Staggered choir animation phases across 64-frame bar
+FrogChoir_HopArcTbl:
+  db 1, 3, 5, 6, 7, 8, 8, 8, 8, 8, 7, 6, 5, 3, 1, 0
+
+; 1,024-byte linear 128x16 4BPP sheet -> Slot 1 CHR $40..$5F ($5400..$55FF)
+FrogChoir_GfxStart:
+  incbin "../Data/graphics/npcs/lyra_frog_choir.4bpp"
+FrogChoir_GfxEnd:
+assert FrogChoir_GfxEnd-FrogChoir_GfxStart == $0400, "FrogChoir 4BPP sheet must be 1024 bytes"
+assert (FrogChoir_GfxStart>>16) == ((FrogChoir_GfxEnd-1)>>16), "FrogChoir DMA source crossed bank"
+
+FrogChoir_Bank6BEnd:
+print "FrogChoir Bank $6B end PC:        ", pc, " (", dec(FrogChoir_Bank6BEnd-FrogChoir_Bank6BStart), " bytes, ", dec($6BC000-pc()), " B free)"
+assert pc() <= $6BC000, "FrogChoir exceeded Bank $6B slice ($6BB900..$6BBFFF)"
 pullpc

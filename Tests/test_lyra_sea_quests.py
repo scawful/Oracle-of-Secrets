@@ -75,6 +75,8 @@ WRAM_REG_GATE = 0x7ED243
 WRAM_REG_TIMER = 0x7ED244
 WRAM_REG_CHOICE = 0x7ED246
 WRAM_COOLDOWN = 0x7ED247
+WRAM_FROG_VRAM = 0x7F5ADE
+WRAM_FROG_AREA = 0x7F5ADF
 
 # Mocked KORL WRAM block (matches Masks/korl_mount.asm)
 KORL_MOUNTED = 0x7ECF80
@@ -96,6 +98,9 @@ class LyraQuestCpu:
         self.rom = rom
         self.labels = labels
         self.ram = bytearray(0x20000)
+        self.vram = bytearray(0x10000)
+        self.io: dict[int, int] = {}
+        self.dma_log: list[tuple[int, int, int]] = []
         self.bad_writes: list[tuple[int, int]] = []
         self.events: list[tuple] = []
         self.solicit_accept = True
@@ -114,6 +119,9 @@ class LyraQuestCpu:
 
     def reset(self) -> None:
         self.ram[:] = b"\x00" * len(self.ram)
+        self.vram[:] = b"\x00" * len(self.vram)
+        self.io.clear()
+        self.dma_log.clear()
         self.bad_writes.clear()
         self.events.clear()
         self.solicit_accept = True
@@ -142,10 +150,25 @@ class LyraQuestCpu:
 
     def _write(self, addr: int, val: int) -> None:
         off = self._ram_offset(addr)
-        if off is None:
-            self.bad_writes.append((addr, val))
+        if off is not None:
+            self.ram[off] = val & 0xFF
             return
-        self.ram[off] = val & 0xFF
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if (bank & 0x7F) < 0x40 and lo in (0x2115, 0x2116, 0x2117, 0x4300, 0x4301, 0x4302, 0x4303, 0x4304, 0x4305, 0x4306, 0x420B):
+            self.io[lo] = val & 0xFF
+            if lo == 0x420B and (val & 0x01):
+                src = (self.io.get(0x4304, 0) << 16) | (self.io.get(0x4303, 0) << 8) | self.io.get(0x4302, 0)
+                cnt = (self.io.get(0x4306, 0) << 8) | self.io.get(0x4305, 0)
+                if cnt == 0:
+                    cnt = 0x10000
+                vword = (self.io.get(0x2117, 0) << 8) | self.io.get(0x2116, 0)
+                vbyte = (vword * 2) & 0xFFFF
+                for i in range(cnt):
+                    self.vram[(vbyte + i) & 0xFFFF] = self._read(src + i)
+                self.dma_log.append((vword, src, cnt))
+            return
+        self.bad_writes.append((addr, val))
 
     def get(self, addr: int) -> int:
         return self._read(addr)
@@ -817,13 +840,32 @@ incsrc "{QUESTS_ASM}"
             h.call_jsl("LyraQuests_FrameEndOam")
             self.assertEqual(h.get(0x09EC + 1), 0xF0)
 
-            # $AA Frog sparkle at (25,16 -> $0598, $0B08) post-Storms pre-FrogMask
+            # $AA 5-Color Frog Choir: silent while VRAM streaming ($80), active once resident ($01)!
             h.reset()
             h.put(0x10, 0x09); h.put(0x8A, 0xAA); h.put16(0xE2, 0x0500); h.put16(0xE8, 0x0A90)
             h.put(SRAM_FLAGS1, 0x20)
+            h.put(WRAM_FROG_VRAM, 0x80)  # still streaming -> ZERO OAM flash!
             h.call_jsl("LyraQuests_FrameEndOam")
-            self.assertEqual(h.get(0x09EC + 2), 0xB7)
-            self.assertEqual(h.get(0x09EC + 3), 0x2A)
+            self.assertEqual(h.get(0x09EC + 1), 0xF0)
+
+            h.put(WRAM_FROG_VRAM, 0x01)  # resident -> Conductor (Green SP-4 $39) + Bass (White SP-1 $33) emit!
+            h.put(0x1A, 0x04)  # Conductor (phase 0) hopping at t=4!
+            h.call_jsl("LyraQuests_FrameEndOam")
+            emitted = []
+            for slot in range(123, 63, -1):
+                base = 0x0800 + slot * 4
+                if h.get(base + 1) != 0xF0:
+                    emitted.append((h.get(base + 2), h.get(base + 3), h.get(0x0A20 + slot)))
+            # Expect shadow ($5C,8x8), Green hopping frog ($44,$39,16x16), crown ($5D,8x8), note ($4C,8x8), + Bass frog ($48,$33,16x16)
+            chrs = [e[0] for e in emitted]
+            self.assertIn(0x44, chrs)  # Emerald Conductor hopping/singing
+            self.assertIn(0x5C, chrs)  # Ground shadow behind hop
+            self.assertIn(0x5D, chrs)  # Conductor golden crown
+            self.assertIn(0x4C, chrs)  # Floating eighth note ♪
+            self.assertIn(0x48, chrs)  # Pearl-White Bass croaking at t=(4+12)=16!
+            # Shadow MUST occupy higher OAM slot index (emitted BEFORE frog body) so it draws behind frog!
+            self.assertLess(chrs.index(0x5C), chrs.index(0x44))
+            self.assertLess(chrs.index(0x44), chrs.index(0x5D))
 
             # Q4 Regatta Horizontal buoys on Gate 0 ($A3, X +/-48 -> 96 px apart)
             h.reset()
@@ -900,6 +942,94 @@ incsrc "{QUESTS_ASM}"
                 h.put(0x8A, 0xBD); h.put(0x012F, 0x00)
                 ret, _ = h.call_jsl("LostWoods", db=0x02, a=0xBD, x=step_x, check_regs=False)
                 self.assertEqual((ret, h.get(0x1CF7), h.get(0x012F)), (exp_ret, exp_c, exp_sfx))
+        finally:
+            h.close()
+
+    def test_q2_frog_choir_nmi_stream_choreography_and_sp4_receipt(self) -> None:
+        import json
+
+        # 1. Verify Frog Mask ($54) extended receipt uses invariant SP-4 green (prop=4) and 0 ice-blue pixels
+        reg = json.loads((ROOT / "Data/items/extended_receipts.json").read_text(encoding="utf-8"))
+        frog_entry = next(r for r in reg["receipts"] if r["symbol"] == "FrogMask")
+        self.assertEqual(frog_entry["prop"], 4)
+        fm_bytes = (ROOT / "Data/graphics/item_receipts/frog_mask.4bpp").read_bytes()
+        self.assertEqual(len(fm_bytes), 128)
+        used = set()
+        for t in range(4):
+            tb = fm_bytes[t * 32 : (t + 1) * 32]
+            for y in range(8):
+                p0, p1, p2, p3 = tb[y * 2], tb[y * 2 + 1], tb[16 + y * 2], tb[16 + y * 2 + 1]
+                for x in range(8):
+                    bit = 7 - x
+                    used.add(((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1) | (((p2 >> bit) & 1) << 2) | (((p3 >> bit) & 1) << 3))
+        self.assertEqual(used, {0, 9, 11, 12, 13}, "Frog Mask 4BPP must use SP-4 emerald/lime/white/outline indices only")
+
+        # 2. Verify Frog Choir 4-stage NMI VRAM stream writes exact 1,024 B asset to $5400..$55FF
+        expected_gfx = (ROOT / "Data/graphics/npcs/lyra_frog_choir.4bpp").read_bytes()
+        self.assertEqual(len(expected_gfx), 1024)
+        h = self._new_ow(0xAA, x=0x04E0, y=0x0AD0, cam_x=0x0460, cam_y=0x0A50)
+        try:
+            h.put16(0x0ADC, 0x3456)  # animated BG DMA restore sentinel
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(WRAM_FROG_VRAM), 0x80)
+            self.assertEqual(h.get(WRAM_FROG_AREA), 0xAA)
+
+            # Stream 4 x 256 B stages via FrogChoir_NmiUpload (M=8, X=16, DBR=$00)
+            for stage, exp_vword, exp_next in (
+                (0, 0x5400, 0x81),
+                (1, 0x5480, 0x82),
+                (2, 0x5500, 0x83),
+                (3, 0x5580, 0x01),
+            ):
+                _, ran = h.call_jsl("FrogChoir_NmiUpload", db=0x00, mf=True, xf=False, check_regs=False)
+                self.assertTrue(ran, f"Stage {stage} must execute DMA")
+                self.assertEqual(h.get(WRAM_FROG_VRAM), exp_next)
+                self.assertEqual(h.dma_log[-1][0], exp_vword)
+                self.assertEqual(h.dma_log[-1][2], 256)
+                self.assertEqual(h.io.get(0x4304), 0x7E)
+                self.assertEqual((h.io.get(0x4303, 0) << 8) | h.io.get(0x4302, 0), 0x3456)
+            self.assertEqual(bytes(h.vram[0xA800:0xAC00]), expected_gfx)
+            self.assertEqual(h.bad_writes, [])
+
+            # 3. Pre-Storms ($7EF487=0) Basin camera: 3 Basin frogs visible (Blue $35, Red $33, Gold $39), ZERO shadows/notes!
+            h.put(SRAM_FLAGS1, 0x00)
+            h.put(0x1A, 0x00)
+            h.call_jsl("LyraQuests_FrameEndOam")
+            slots = [
+                (h.get(0x0800 + s * 4 + 2), h.get(0x0800 + s * 4 + 3), h.get(0x0A20 + s))
+                for s in range(123, 63, -1)
+                if h.get(0x0800 + s * 4 + 1) != 0xF0
+            ]
+            self.assertEqual(len(slots), 3, f"Expected 3 Basin frogs pre-Storms, got {slots}")
+            self.assertEqual(sorted(a for _, a, _ in slots), [0x33, 0x35, 0x39])
+            self.assertTrue(all(sz == 0x02 for _, _, sz in slots))
+            self.assertTrue(all(ch not in (0x4C, 0x4D, 0x5C, 0x5D) for ch, _, _ in slots))
+
+            # 4. Post-Healing ($7EF487=$60) Basin camera at $1A=40: Blue (phase 24 -> t=0) hops & sings with shadow + note!
+            for s in range(64, 124):
+                h.put(0x0800 + s * 4 + 1, 0xF0)
+            h.put(SRAM_FLAGS1, 0x60)
+            h.put(0x1A, 40)  # Blue t=(40+24)&63=0 (hop!), Red t=12 (hop!), Gold t=24 (croak!)
+            h.call_jsl("LyraQuests_FrameEndOam")
+            chrs = [
+                h.get(0x0800 + s * 4 + 2)
+                for s in range(123, 63, -1)
+                if h.get(0x0800 + s * 4 + 1) != 0xF0
+            ]
+            self.assertIn(0x44, chrs)  # Blue/Red hopping open-mouth frog
+            self.assertIn(0x48, chrs)  # Gold croaking alt-ramp frog
+            self.assertIn(0x5C, chrs)  # Hop ground shadow
+            self.assertIn(0x4C, chrs)  # Single note ♪ (Frog 2 even)
+            self.assertIn(0x4D, chrs)  # Double note ♫ (Frog 3 odd)
+
+            # 5. Leaving $AA mid-stream aborts cleanly (0 DMA, VramState cleared to 0)
+            h.put(WRAM_FROG_VRAM, 0x81)
+            h.put(0x8A, 0xAB)
+            dma_before = len(h.dma_log)
+            _, ran = h.call_jsl("FrogChoir_NmiUpload", db=0x00, mf=True, xf=False, check_regs=False)
+            self.assertFalse(ran)
+            self.assertEqual(h.get(WRAM_FROG_VRAM), 0x00)
+            self.assertEqual(len(h.dma_log), dma_before)
         finally:
             h.close()
 
