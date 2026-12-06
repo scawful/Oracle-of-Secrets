@@ -76,7 +76,7 @@
 ; 0 = leave the pits as they are.
 !Beast_MaliceR0    = 1
 
-!Malice_CellsPerFrame = 4
+!Malice_CellsPerFrame = 2 ; 2 cells/frame (8 $7E1002 stripes, 0 VBlank overrun; finishes 46 R0 cells in 23f < 96f Beast_Enter)
 !Malice_QueueMax      = $00E4 ; last $1000 value that still fits one 24-byte entry
 !Malice_WarnTime      = 60
 
