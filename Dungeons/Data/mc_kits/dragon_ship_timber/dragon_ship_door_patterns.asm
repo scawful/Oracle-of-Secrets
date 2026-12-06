@@ -31,25 +31,25 @@ DragonShipArt_Passage_E:
 DragonShipArt_Shutter_N:
   dw $FFFF, $28C1, $2880, $2881, $68C1, $FFFF
   dw $0882, $0883, $0884, $0885, $4883, $4882
-  dw $0886, $0887, $089C, $489C, $4887, $4886
-  dw $0888, $0889, $089E, $489E, $4889, $4888
+  dw $0886, $0887, $189C, $589C, $4887, $4886
+  dw $0888, $0889, $189E, $589E, $4889, $4888
 DragonShipArt_Shutter_S:
-  dw $8888, $8889, $089C, $489C, $C889, $C888
-  dw $8886, $8887, $089E, $489E, $C887, $C886
+  dw $8888, $8889, $989E, $D89E, $C889, $C888
+  dw $8886, $8887, $989C, $D89C, $C887, $C886
   dw $8882, $8883, $8884, $8885, $C883, $C882
   dw $FFFF, $A8C1, $A880, $A881, $E8C1, $FFFF
 DragonShipArt_Shutter_W:
   dw $FFFF, $A8CB, $288A, $288B
   dw $08CB, $88C7, $0894, $0895
-  dw $08C7, $089A, $089C, $089E
-  dw $08CB, $089B, $489C, $489E
+  dw $08C7, $089A, $98A6, $98A7
+  dw $08CB, $089B, $18A6, $18A7
   dw $08C7, $08C7, $8894, $8895
   dw $FFFF, $28CB, $A88A, $A88B
 DragonShipArt_Shutter_E:
   dw $688B, $688A, $E8CB, $FFFF
   dw $4895, $4894, $C8C7, $48CB
-  dw $489E, $489C, $489A, $48C7
-  dw $089E, $089C, $489B, $48CB
+  dw $D8A7, $D8A6, $489A, $48C7
+  dw $58A7, $58A6, $489B, $48CB
   dw $C895, $C894, $48C7, $48C7
   dw $E88B, $E88A, $68CB, $FFFF
 DragonShipArt_StairUp_N:
