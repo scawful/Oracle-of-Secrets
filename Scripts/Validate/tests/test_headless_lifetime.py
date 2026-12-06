@@ -1,5 +1,6 @@
 """The shared launcher must reap its own child even if an episode drops its socket."""
 
+import hashlib
 import os
 import json
 from pathlib import Path
@@ -56,11 +57,27 @@ class HeadlessLifetimeTest(unittest.TestCase):
     def launch(self, owner=None):
         rom = self.root / "fixture.sfc"
         rom.touch()
+        rom_sha = hashlib.sha256(rom.read_bytes()).hexdigest()
+        project = self.root / "project.yaze"
+        project.write_text("[files]\nrom_filename=fixture.sfc\n[build]\nbuild_target=fixture.sfc\n")
+        selection = self.root / "gameplay_cartridge.json"
+        selection.write_text(json.dumps({
+            "version": 1,
+            "current": {
+                "project": str(project),
+                "editable": str(rom),
+                "editable_sha256": rom_sha,
+                "playable": str(rom),
+                "playable_sha256": rom_sha,
+            },
+        }))
         instance = f"lifetime-{self.root.name}"
         log = Path("/tmp") / f"mesen2_{instance}.log"
         self.addCleanup(log.unlink, missing_ok=True)
         env = dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(self.root / "records"),
+                   OOS_GAMEPLAY_SELECTION=str(selection),
                    OOS_NATIVE_SPECTATE="0", OOS_NATIVE_RECORD="0")
+        env.pop("OOS_GAMEPLAY_LANE", None)
         env.pop("OOS_NATIVE_SESSION_REGISTRY", None)
         env.pop("OOS_NATIVE_SESSION_OWNER_PID", None)
         if owner is not None:

@@ -123,7 +123,7 @@ class CompactionTripwireTests(unittest.TestCase):
             )
             self.assertEqual(res_stop_0.stdout.strip(), "")
 
-            # 1..2 compactions -> HANDOFF RECOMMENDED on both UserPromptSubmit and Stop
+            # 1..2 compactions -> HAND OFF NOW on both UserPromptSubmit and Stop
             for sid, n in (("sid1", 1), ("sid2", 2)):
                 res_up = _run_hook(
                     TRIPWIRE,
@@ -132,8 +132,8 @@ class CompactionTripwireTests(unittest.TestCase):
                     env=env,
                 )
                 up_ctx = json.loads(res_up.stdout)["hookSpecificOutput"]["additionalContext"]
-                self.assertIn(f"HANDOFF RECOMMENDED: compaction #{n}", up_ctx)
-                self.assertIn("1st compaction reached", up_ctx)
+                self.assertIn(f"HAND OFF NOW: compaction #{n}", up_ctx)
+                self.assertIn("AGENTS.md rule 6", up_ctx)
 
                 res_stop = _run_hook(
                     TRIPWIRE,
@@ -141,9 +141,9 @@ class CompactionTripwireTests(unittest.TestCase):
                     {"session_id": sid, "cwd": str(cwd), "hook_event_name": "Stop"},
                     env=env,
                 )
-                self.assertIn(f"HANDOFF RECOMMENDED: compaction #{n}", json.loads(res_stop.stdout)["systemMessage"])
+                self.assertIn(f"HAND OFF NOW: compaction #{n}", json.loads(res_stop.stdout)["systemMessage"])
 
-            # >=3 compactions via transcript_path -> HARD STOP RECOMMENDED
+            # >=3 compactions via transcript_path -> HAND OFF NOW (OVERDUE)
             res_3 = _run_hook(
                 TRIPWIRE,
                 ["--host", "codex"],
@@ -151,7 +151,7 @@ class CompactionTripwireTests(unittest.TestCase):
                 env=env,
             )
             self.assertIn(
-                "HARD STOP RECOMMENDED: compaction #3 (>=3",
+                "HAND OFF NOW (OVERDUE): compaction #3",
                 json.loads(res_3.stdout)["hookSpecificOutput"]["additionalContext"],
             )
 
@@ -176,10 +176,10 @@ class CompactionTripwireTests(unittest.TestCase):
             self.assertEqual(res0.stdout.strip(), "")
 
             res1 = _run_hook(TRIPWIRE, ["--host", "claude"], {"session_id": "cl1", "cwd": str(cwd), "hook_event_name": "Stop"}, env=env)
-            self.assertIn("HANDOFF RECOMMENDED: compaction #1", json.loads(res1.stdout)["systemMessage"])
+            self.assertIn("HAND OFF NOW: compaction #1", json.loads(res1.stdout)["systemMessage"])
 
             res3 = _run_hook(TRIPWIRE, ["--host", "claude"], {"session_id": "cl3", "cwd": str(cwd), "hook_event_name": "UserPromptSubmit"}, env=env)
-            self.assertIn("HARD STOP RECOMMENDED: compaction #3 (>=3", json.loads(res3.stdout)["hookSpecificOutput"]["additionalContext"])
+            self.assertIn("HAND OFF NOW (OVERDUE): compaction #3", json.loads(res3.stdout)["hookSpecificOutput"]["additionalContext"])
 
             # Bad JSON stdin must fail open (exit 0, no traceback)
             bad = _run_hook(TRIPWIRE, ["--host", "claude"], "{bad json", env=env)

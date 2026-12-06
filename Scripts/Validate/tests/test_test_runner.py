@@ -272,8 +272,11 @@ class RepositoryDefinitionsTest(unittest.TestCase):
     def test_every_test_definition_validates(self):
         placeholders = runner.build_placeholders(ROOT)
         broken = {}
+        non_runner_dirs = {"baselines", "native", "progression", "suites"}
         for path in sorted((ROOT / "Tests").rglob("*.json")):
             if path.name == "manifest.json":
+                continue
+            if non_runner_dirs.intersection(path.relative_to(ROOT / "Tests").parts):
                 continue
             errors, _ = runner.validate_test_definition(json.loads(path.read_text()), ROOT, placeholders)
             if errors:

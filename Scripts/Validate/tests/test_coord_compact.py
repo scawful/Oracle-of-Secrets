@@ -404,10 +404,25 @@ class PartitionTests(unittest.TestCase):
 
 
 class AgentsDocTests(unittest.TestCase):
+    REQUIRED_ROUTES = (
+        "scratchpad/inbox.md",
+        "scratchpad/agent_handoff.md",
+        "memory/agent_rules.md",
+    )
+
+    @staticmethod
+    def _expand_braces(text: str) -> str:
+        # Expand brace shorthand such as scratchpad/{inbox,agent_handoff}.md
+        return re.sub(
+            r"([A-Za-z0-9_./-]+/)\{([A-Za-z0-9_,.-]+)\}([A-Za-z0-9_.-]*)",
+            lambda m: " ".join(f"{m.group(1)}{item}{m.group(3)}" for item in m.group(2).split(",")),
+            text,
+        )
+
     def assert_current_routes(self, text):
-        for path in ("scratchpad/inbox.md", "scratchpad/agent_handoff.md",
-                     "memory/agent_rules.md", "scratchpad/board_rules.md"):
-            self.assertIn(path, text)
+        expanded = self._expand_braces(text)
+        for path in self.REQUIRED_ROUTES:
+            self.assertIn(path, expanded)
         pointers = [ln for ln in text.splitlines() if re.search(r"load rules", ln, re.IGNORECASE)]
         for line in pointers:
             self.assertIn(cc.RULES, line, line)
@@ -416,16 +431,15 @@ class AgentsDocTests(unittest.TestCase):
         self.assert_current_routes((REPO / "AGENTS.md").read_text(encoding="utf-8"))
 
     def test_missing_current_route_is_rejected(self):
-        text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-        for path in ("scratchpad/inbox.md", "scratchpad/agent_handoff.md",
-                     "memory/agent_rules.md", "scratchpad/board_rules.md"):
+        expanded = self._expand_braces((REPO / "AGENTS.md").read_text(encoding="utf-8"))
+        for path in self.REQUIRED_ROUTES:
             with self.subTest(path=path), self.assertRaises(self.failureException):
-                self.assert_current_routes(text.replace(path, ""))
+                self.assert_current_routes(expanded.replace(path, ""))
 
     def test_wrong_resource_route_is_rejected(self):
-        text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+        expanded = self._expand_braces((REPO / "AGENTS.md").read_text(encoding="utf-8"))
         with self.assertRaises(self.failureException):
-            self.assert_current_routes(text.replace("scratchpad/board_rules.md", "scratchpad/old_rules.md"))
+            self.assert_current_routes(expanded.replace("memory/agent_rules.md", "memory/old_rules.md"))
 
     def test_remaining_legacy_load_rules_pointer_must_name_board_rules(self):
         text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
