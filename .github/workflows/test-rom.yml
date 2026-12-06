@@ -61,9 +61,14 @@ jobs:
           # a one-entry D7 room $A2 sprite list with the big-key drop, and vanilla bytes for
           # tile types $055/$07C, the pit-damage table tail, the item-receipt operand and
           # King Dodongo health. Not real ROM content; real-ROM checks run in build_rom.sh.
-          printf '\x00\xC8' | dd of=test.sfc bs=1 seek=$((0x4C298)) conv=notrunc 2>/dev/null  # $09C298 RoomData_SpritePointers operand -> fixture table $09:C800
-          printf '\x00\xCA' | dd of=test.sfc bs=1 seek=$((0x4C944)) conv=notrunc 2>/dev/null  # $09C944 room $A2 sprite list -> $09:CA00
+          printf '\xB2\xD2' | dd of=test.sfc bs=1 seek=$((0x4C298)) conv=notrunc 2>/dev/null  # $09C298 RoomData_SpritePointers operand -> $09:D2B2
+          printf '\x00\xCA' | dd of=test.sfc bs=1 seek=$((0x4D3F6)) conv=notrunc 2>/dev/null  # $09D3F6 ($D2B2+$A2*2) room $A2 sprite list -> $09:CA00
           printf '\x00\xFD\x00\xE4\xFF' | dd of=test.sfc bs=1 seek=$((0x4CA00)) conv=notrunc 2>/dev/null  # $09CA00 header, big-key drop $FD,$00,$E4, end $FF
+          printf '\x10\xCA' | dd of=test.sfc bs=1 seek=$((0x4D36E)) conv=notrunc 2>/dev/null  # $09D36E ($D2B2+$5E*2) room $5E sprite list -> $09:CA10
+          printf '\x00\x0A\x12\x91\xFF' | dd of=test.sfc bs=1 seek=$((0x4CA10)) conv=notrunc 2>/dev/null  # $09CA10 room $5E sprite list
+          printf '\x00\x80\x22' | dd of=test.sfc bs=1 seek=$((0xB5DD)) conv=notrunc 2>/dev/null  # $01B5DD room header ptr table -> $228000
+          printf '\x22' | dd of=test.sfc bs=1 seek=$((0xB5E7)) conv=notrunc 2>/dev/null          # $01B5E7 room header bank -> $22
+          printf '\x6E\xE9\x01' | dd of=test.sfc bs=1 seek=$((0xEBFB)) conv=notrunc 2>/dev/null  # $01EBFB RoomData_ChestItems ptr -> $01E96E
           printf '\x02' | dd of=test.sfc bs=1 seek=$((0x716AE)) conv=notrunc 2>/dev/null  # $0E96AE tile $055 type (vanilla $02)
           printf '\x00' | dd of=test.sfc bs=1 seek=$((0x716D5)) conv=notrunc 2>/dev/null  # $0E96D5 tile $07C type (vanilla $00)
           # Sky overworld route (sky_tile_types.asm hook preimages, vanilla bytes)
@@ -72,8 +77,8 @@ jobs:
           printf '\xBF\x59\x94\x0E' | dd of=test.sfc bs=1 seek=$((0xDBF2A)) conv=notrunc 2>/dev/null  # $1BBF2A LDA.l $0E9459,X
           printf '\xBF\x59\x94\x0E' | dd of=test.sfc bs=1 seek=$((0xDC04E)) conv=notrunc 2>/dev/null  # $1BC04E LDA.l $0E9459,X
           printf '\xAD\x7A\x03\x29\xFF\x00\xC9\x01\x00\xD0\xF2' | dd of=test.sfc bs=1 seek=$((0xDBE3E)) conv=notrunc 2>/dev/null  # $1BBE3E entrance check (vanilla)
-          printf '\x11' | dd of=test.sfc bs=1 seek=$((0x79F29)) conv=notrunc 2>/dev/null  # $0F9F29 entrance $29 song (vanilla $11)
-          printf '\x16' | dd of=test.sfc bs=1 seek=$((0x79F37)) conv=notrunc 2>/dev/null  # $0F9F37 entrance $37 song (vanilla $16)
+          printf '\x0F' | dd of=test.sfc bs=1 seek=$((0x79F29)) conv=notrunc 2>/dev/null  # $0F9F29 entrance $29 song (authored Stone Tower $0F)
+          printf '\x0D' | dd of=test.sfc bs=1 seek=$((0x79F37)) conv=notrunc 2>/dev/null  # $0F9F37 entrance $37 song (authored Dungeon Theme $0D)
           printf '\x23\x01' | dd of=test.sfc bs=1 seek=$((0x1976)) conv=notrunc 2>/dev/null  # $009976 pit-damage table filler $0123 (vanilla)
           printf '\x23\x01' | dd of=test.sfc bs=1 seek=$((0x1978)) conv=notrunc 2>/dev/null  # $009978 pit-damage table filler $0123 (vanilla)
           printf '\x23\x01' | dd of=test.sfc bs=1 seek=$((0x197A)) conv=notrunc 2>/dev/null  # $00997A pit-damage table filler $0123 (vanilla)
@@ -192,6 +197,7 @@ jobs:
           printf '\xA9\xF5' | dd of=test.sfc bs=1 seek=$((0x00913)) conv=notrunc 2>/dev/null  # $008913 LDA.b #$F5
           printf '\x9E' | dd of=test.sfc bs=1 seek=$((0x00918)) conv=notrunc 2>/dev/null  # $008918 OW chain high byte
           printf '\x1A' | dd of=test.sfc bs=1 seek=$((0x0091C)) conv=notrunc 2>/dev/null  # $00891C OW chain bank
+          printf '\xA9\x00\x85\x00\xA9\x80\x85\x01\xA9\x1B\x80\xEC' | dd of=test.sfc bs=1 seek=$((0x00925)) conv=notrunc 2>/dev/null  # $008925 LoadUnderworldSongs original 12 bytes
           printf '\xAE\x2D\x00\xD0' | dd of=test.sfc bs=1 seek=$((0xD1EF5)) conv=notrunc 2>/dev/null  # $1A9EF5 OW main size/ARAM
           printf '\x88\x06\x00\x2B' | dd of=test.sfc bs=1 seek=$((0xD4CA7)) conv=notrunc 2>/dev/null  # $1ACCA7 OW aux size/ARAM
           printf '\x0C\x05\x00\x2B' | dd of=test.sfc bs=1 seek=$((0xDACC3)) conv=notrunc 2>/dev/null  # $1BACC3 UW aux size/ARAM
@@ -245,25 +251,39 @@ jobs:
           printf '\xF4\x0B\xA8\x0C\x5C\x0D' | dd of=test.sfc bs=1 seek=$((0xDEC6D)) conv=notrunc 2>/dev/null  # $1BEC6D palette $22/$24/$26 offsets
           printf '\xA0\x05' | dd of=test.sfc bs=1 seek=$((0xDEC5B)) conv=notrunc 2>/dev/null  # $1BEC5B palette $10 offset
           printf '\xD0\x02' | dd of=test.sfc bs=1 seek=$((0xDEC53)) conv=notrunc 2>/dev/null  # $1BEC53 palette $08 offset
-          # Room headers: three synthetic records with the real header bytes of a default
-          # room, D1 room $007 (palette set $0F -> $10, blockset $07) and Glacia room $09E
-          # (palette set $13 -> $08, blockset $0B). Each kit room points at its record.
+          # Room headers: synthetic records matching every kit room guard in kits.asm
+          # (room ptr $228000+off -> synthetic header with palette set + blockset).
           python3 - <<'PY'
           import re
           src = open('Dungeons/Data/kits/kits.asm').read()
-          d1 = {int(m, 16) for m in re.findall(r'read2\(\$228000\+\$([0-9A-F]+)\)\)\+1\)\*4\)\) == \$10', src)}
-          gl = {int(m, 16) for m in re.findall(r'read2\(\$228000\+\$([0-9A-F]+)\)\)\+2\) == \$0B', src)}
+          pat = re.compile(
+              r'read1\(\(\$220000\|read2\(\$228000\+\$([0-9A-Fa-f]+)\)\)\+2\)\s*==\s*\$([0-9A-Fa-f]+)\s*&&\s*'
+              r'read1\(\$0ED460\+\(read1\(\(\$220000\|read2\(\$228000\+\$\1\)\)\+1\)\*4\)\)\s*==\s*\$([0-9A-Fa-f]+)'
+          )
+          pairs = {}
+          room_pair = {}
+          for m in pat.finditer(src):
+              off = int(m.group(1), 16)
+              blk, pal = int(m.group(2), 16), int(m.group(3), 16)
+              key = (blk, pal)
+              if key not in pairs:
+                  pairs[key] = len(pairs) + 1
+              room_pair[off] = key
           with open('test.sfc', 'r+b') as f:
-              for room in range(0x128):
-                  off = room * 2
-                  ptr = 0x8310 if off in d1 else 0x8320 if off in gl else 0x8300
-                  f.seek(0x110000 + off); f.write(ptr.to_bytes(2, 'little'))  # $228000 header pointers
               f.seek(0x110300); f.write(bytes([0x00, 0x00, 0x00]))  # $228300 default
-              f.seek(0x110310); f.write(bytes([0xC0, 0x0F, 0x07]))  # $228310 D1 grotto
-              f.seek(0x110320); f.write(bytes([0x20, 0x13, 0x0B]))  # $228320 Glacia
-              f.seek(0x7549C); f.write(b'\x10')  # $0ED49C palette set $0F
-              f.seek(0x754AC); f.write(b'\x08')  # $0ED4AC palette set $13
-          print(f'kit header fixture: {len(d1)} D1 rooms, {len(gl)} Glacia rooms')
+              for (blk, pal), idx in pairs.items():
+                  pset = 0x20 + idx  # distinct synthetic palette set index (avoids Sky $05/$08 at $0ED474/$0ED480)
+                  ptr = 0x8300 + idx * 0x10
+                  f.seek(0x110000 + (ptr & 0x7FFF))
+                  f.write(bytes([0x00, pset, blk]))
+                  f.seek(0x75460 + pset * 4)
+                  f.write(bytes([pal]))
+              for room in range(0x140):
+                  off = room * 2
+                  ptr = 0x8300 + pairs[room_pair[off]] * 0x10 if off in room_pair else 0x8300
+                  f.seek(0x110000 + off); f.write(ptr.to_bytes(2, 'little'))
+              # Preserve Sky room $090-$093 explicit header bytes ($228A61..$228A8B)
+          print(f'kit header fixture: {len(room_pair)} rooms across {len(pairs)} kit profiles')
           PY
 
           # Common item-receipt completion guarded by Sprites/Enemies/custom_guard.asm.
@@ -294,7 +314,7 @@ jobs:
           printf '\x0A\x01\x15\x08\x0E\x22\x1B\x0F' | dd of=test.sfc bs=1 seek=$((0x607B)) conv=notrunc 2>/dev/null  # $00E07B Sky source main group
           printf '\x61\x01\x10\x62\x0E\x26\x1B\x0F' | dd of=test.sfc bs=1 seek=$((0x60B3)) conv=notrunc 2>/dev/null  # $00E0B3 Sky destination main group
           printf '\x5D\x5D\x5D\x5D\x5D\x5D\x5F\x5D' | dd of=test.sfc bs=1 seek=$((0x1011F)) conv=notrunc 2>/dev/null  # $02811F Sky animation group bytes $02811F/$028126
-          printf '\x01' | dd of=test.sfc bs=1 seek=$((0x79629)) conv=notrunc 2>/dev/null  # $0F9629 Sky entrance $29 main group
+          printf '\x08' | dd of=test.sfc bs=1 seek=$((0x79629)) conv=notrunc 2>/dev/null  # $0F9629 Sky entrance $29 blockset ($08, authored in yaze)
           printf '\x08\x00\x22\x1B' | dd of=test.sfc bs=1 seek=$((0x5D9B)) conv=notrunc 2>/dev/null  # $00DD9B Sky source secondary group
           printf '\x0C\x00\x26\x1B' | dd of=test.sfc bs=1 seek=$((0x5DBF)) conv=notrunc 2>/dev/null  # $00DDBF Sky destination secondary group
           printf '\x1B' | dd of=test.sfc bs=1 seek=$((0x5DC2)) conv=notrunc 2>/dev/null  # $00DDC2 Sky secondary group0A slot6
@@ -351,6 +371,87 @@ jobs:
           # 2 MiB image. Keeps zero-filled bank $50 in bounds for the D4 water slot
           # guard at $508000-$50A000 (PC $280000).
           dd if=/dev/zero of=test.sfc bs=1024 count=2048 seek=2048 conv=notrunc 2>/dev/null
+
+          # Seed remaining literal `assert readN($ADDR[+$OFF]) == $VAL` preimages
+          # across ASM sources (never overwriting earlier explicit seeds), plus
+          # expression-based guards for Maku door, OpenItemChest, and Kalyxo boat.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          rom = bytearray(Path('test.sfc').read_bytes())
+          def put(snes, data):
+              bank = (snes >> 16) & 0x7F
+              if bank >= 0x7E or (snes & 0xFFFF) < 0x8000:
+                  return
+              pc = bank * 0x8000 + (snes & 0x7FFF)
+              if pc + len(data) > len(rom):
+                  return
+              if all(rom[pc + i] in (0, b) for i, b in enumerate(data)):
+                  for i, b in enumerate(data):
+                      rom[pc + i] = b
+          term_re = re.compile(
+              r'read([1234])\(\$([0-9A-Fa-f]{6})(?:\+\$([0-9A-Fa-f]+)|\+(\d+))?\)\s*==\s*\$([0-9A-Fa-f]+)\b'
+          )
+          for p in sorted(Path('.').rglob('*.asm')):
+              if any(part in ('Roms', 'Backups', 'build', '.git') for part in p.parts):
+                  continue
+              for raw in p.read_text(encoding='utf-8', errors='ignore').splitlines():
+                  code = raw.split(';', 1)[0]
+                  if 'assert' not in code or 'read' not in code:
+                      continue
+                  for clause in code.split('&&'):
+                      first_alt = clause.split('||', 1)[0]
+                      m = term_re.search(first_alt)
+                      if not m:
+                          continue
+                      w = int(m.group(1))
+                      addr = int(m.group(2), 16)
+                      if m.group(3):
+                          addr += int(m.group(3), 16)
+                      elif m.group(4):
+                          addr += int(m.group(4), 10)
+                      val = int(m.group(5), 16)
+                      if val < (1 << (8 * w)):
+                          put(addr, val.to_bytes(w, 'little'))
+          # Expression-based & define-based guards (Maku arch, OpenItemChest, Kalyxo Boat, Estate doors, Ship C3, OOSR, TapRoll)
+          put(0x3D8000 + 0x0247 * 8, (0x01EE).to_bytes(2, 'little'))
+          put(0x01EBF6, bytes([0xF8, 0x01, 0xF0, 0xE6]))
+          put(0x00FC9C + 0x30, bytes([0x18]))
+          put(0x00FC9C + 0x99, bytes([0x0B]))
+          put(0x3D8000 + 0x0FC0 * 8, bytes([0x01, 0x00]))
+          put(0x3D8000 + 0x085E * 8, bytes([0x01, 0x00]))
+          put(0x02A570, bytes([0x60]))  # Boat_BoardReturn RTS
+          for site, target in (
+              (0x01A97F, 0x01A968), (0x01AAD2, 0x01AABB), (0x01AB94, 0x01AB78), (0x01AC36, 0x01AC1A),
+              (0x01FB06, 0x01FAE9), (0x01FBBD, 0x01FBA0), (0x01FC7B, 0x01FC57), (0x01FD39, 0x01FD15),
+          ):
+              put(site + 3, bytes([(target - (site + 4)) & 0xFF]))
+          put(0x0188E3, bytes([0x6B]))
+          put(0x01C7DE, bytes([0xC2, 0x30, 0x9C, 0x00, 0x10, 0x9C]))
+          put(0x00AFEE, bytes([0xE1, 0x19, 0xF1, 0x19]))
+          put(0x00AFF6, bytes([0xE2, 0x19, 0xF2, 0x19]))
+          put(0x0FFE80, bytes([0xFF] * 0x50))
+          put(0x0680FA, bytes([0x8B, 0x4B, 0xAB, 0xA5]))
+          put(0x0993F3, bytes([0x8B, 0x4B, 0xAB, 0x20]))
+          put(0x098FBA, bytes([0x8B, 0x4B, 0xAB, 0xA2]))
+          put(0x02E4C2, bytes([0xF0, 0x10, 0xC9, 0x80, 0x01]))  # OOSX exit branch
+          put(0x0986AE, bytes([0xC2, 0x20, 0xBD, 0xCC, 0x85]))  # OOSX receipt mask
+          for site, qoff, dst in (
+              (0x02FE1B, 0x8000, 0x7F2000), (0x02FE22, 0x8004, 0x7F2040),
+              (0x02FE2B, 0x8002, 0x7F2000), (0x02FE32, 0x8006, 0x7F2040),
+          ):
+              put(site, bytes([0xB9]) + qoff.to_bytes(2, 'little') + bytes([0x9F]) + dst.to_bytes(3, 'little'))
+          for site, qoff in (
+              (0x02F456, 0), (0x02F45D, 2), (0x02F466, 4), (0x02F46D, 6),
+              (0x02F51E, 0), (0x02F525, 4), (0x02F52E, 2), (0x02F535, 6),
+              (0x1BC9B2, 0), (0x1BC9B9, 2), (0x1BC9C0, 4), (0x1BC9C7, 6),
+              (0x1BCA3F, 0), (0x1BCA46, 2), (0x1BCA4D, 4), (0x1BCA54, 6),
+              (0x008864, 0), (0x0EDE4E, 0), (0x0EDEE8, 0), (0x1BBEF5, 0),
+              (0x1BBF22, 0), (0x1BC040, 0),
+          ):
+              put(site, bytes([0xBF]) + (0x3D8000 + qoff).to_bytes(3, 'little'))
+          Path('test.sfc').write_bytes(rom)
+          PY
 
           # Run Asar against the synthetic headerless ROM.
           set -o pipefail
