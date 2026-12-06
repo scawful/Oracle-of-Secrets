@@ -55,7 +55,7 @@
    "remap_from": "0x13",
    "copy_of": "0x13",
    "source": "dragon_ship_timber.slot2.txt",
-   "decoded_sha256": "25178b2ee3da34c61d13b11942f62b6c0d53b091e602707ad2c8e26181ca9d69"
+   "decoded_sha256": "e44e5ef06f139d87852326291e810d2d2e7f4229255e8bd28807ff0fe2c03157"
   },
   {
    "slot": 3,
@@ -63,7 +63,7 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "dragon_ship_timber.slot3.txt",
-   "decoded_sha256": "e1787e0c7c8c4ea52ce3d07a75739826364978de17c9f8087ec7e2e0754bf31d"
+   "decoded_sha256": "84c35914cf4b09ac6df4acdac00d4be936e912fb17a2e793789c42d6eaa861f9"
   },
   {
    "slot": 5,
@@ -71,7 +71,7 @@
    "remap_from": "0x23",
    "copy_of": "0x23",
    "source": "dragon_ship_timber.slot5.txt",
-   "decoded_sha256": "c1b1c8c1b4ba36f284c813bfcc9dd89956f7ff9155e5a219b5ccea9a747af649",
+   "decoded_sha256": "c1f6512fb593e6d7e24a3788e1a7c4356ed73ee5e381dff3a4057d346a61c270",
    "stream_bank": "0x71",
    "stream_slice": 2,
    "compact_stream": true
@@ -197,8 +197,6 @@
   "0E3",
   "0E4",
   "0E5",
-  "0E6",
-  "0E7",
   "0E8",
   "0E9",
   "0EA",
@@ -208,8 +206,6 @@
   "0F3",
   "0F4",
   "0F5",
-  "0F6",
-  "0F7",
   "0F8",
   "0F9",
   "0FA",
@@ -217,17 +213,20 @@
   "145",
   "146",
   "147",
+  "14D",
   "14E",
   "14F",
   "154",
   "155",
   "156",
   "157",
+  "15D",
   "15E",
   "15F",
   "164",
   "165",
   "16C",
+  "16D",
   "16E",
   "16F",
   "178",
