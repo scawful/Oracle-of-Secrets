@@ -109,6 +109,7 @@ CheckForTingleMaps:
                 CMP.b #$12 : BEQ .check_glacia
                 CMP.b #$0E : BEQ .check_goron
                 CMP.b #$18 : BEQ .check_ship
+                CMP.b #$1A : BEQ .check_fortress
                 JMP +
   .check_mush
     LDA.l TingleMaps : AND.b #$01 : BEQ +
@@ -130,6 +131,11 @@ CheckForTingleMaps:
       JMP ++
   .check_ship
     LDA.l TingleMaps : AND.b #$40 : BEQ +
+      JMP ++
+  .check_fortress
+    ; Fortress of Secrets ($040C == $1A) map is sold by GBC Tingle in Eon Abyss
+    ; and gated strictly on TingleMaps ($7EF396) bit $80 (Z=1 blocks map).
+    LDA.l TingleMaps : AND.b #$80 : BEQ .no_map
   ++
   LDA.b #$01 : RTL
   +

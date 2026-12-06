@@ -25,6 +25,8 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 
 !Ganon_HitsPerStun  = 3
 !Ganon_TotalHits    = 9
+!Ganondorf_SanctumRoom = $00 ; Sanctum ($0000): Ganondorf -> Beast Ganon (or direct Beast)
+!Ganondorf_KeepRoom    = $20 ; LW Upper Kalyxo Castle Keep ($0020): standalone volley duel
 !Ganon_BallSpeed    = $10
 !Ganon_BallSpeedMid = $14
 !Ganon_BallSpeedEnd = $18
@@ -160,8 +162,59 @@ Sprite_Ganondorf_Prep:
     LDA.b #$1F : STA.w $012C ; final-boss theme, independent of Kydreeok's death fanfare
   .keep_song
   STZ.w BossReinject
+  ; Sanctum ($0000) direct Beast Ganon entry when GanondorfFight == $03 is
+  ; pre-armed (e.g. post-Q1 direct-Beast route or mid-Beast reload recovery).
+  ; LW Upper Kalyxo Castle Keep ($0020) always runs standalone Human/Phantom Ganondorf.
+  LDA.b $A0 : ORA.b $A1 : BNE .prep_done
+  LDA.l GanondorfFight : CMP.b #$03 : BNE .prep_done
+    JSR Beast_Init
+  .prep_done
   PLB
   RTL
+}
+
+; Long entry point for direct Beast Ganon initialization on slot X (Sanctum $0000).
+; Entry/Exit: M=8, X=8, X = sprite slot. Sets GanondorfFight = $03 and starts Beast_Init.
+Ganondorf_PrepBeastDirect:
+{
+  PHB : PHK : PLB
+  LDA.w $0136 : BEQ .keep_song
+    LDA.b #$1F : STA.w $012C
+  .keep_song
+  STZ.w BossReinject
+  LDA.b #$03 : STA.l GanondorfFight
+  JSR Beast_Init
+  PLB
+  RTL
+}
+
+; Carry set if current room ($A0/$A1) is LW Upper Kalyxo Castle Keep ($0020).
+; Entry/Exit: M=8, X=8, A clobbered.
+Ganondorf_IsKeepRoom:
+{
+  LDA.b $A1 : BNE .no
+  LDA.b $A0 : CMP.b #!Ganondorf_KeepRoom : BEQ .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
+}
+
+; Carry set if current room ($A0/$A1) is a valid Ganondorf arena ($0000 or $0020).
+; Entry/Exit: M=8, X=8, A clobbered.
+Ganondorf_IsArenaRoom:
+{
+  LDA.b $A1 : BNE .no
+  LDA.b $A0 : BEQ .yes
+  CMP.b #!Ganondorf_KeepRoom : BEQ .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
 }
 
 Ganondorf_Main:
@@ -388,6 +441,14 @@ Ganondorf_Main:
   {
     LDA.b #$02 : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .run
+      ; Room $0020 (LW Upper Kalyxo Castle Keep): standalone Human/Phantom
+      ; Ganondorf volley duel finishes cleanly without spawning Beast Ganon
+      ; and without mutating Sanctum's GanondorfFight ($7E1EA6) or checkpoint.
+      JSR Ganondorf_IsKeepRoom : BCC .sanctum_handoff
+        JSR Ganondorf_StopQuake
+        STZ.w SprState, X
+        RTS
+      .sanctum_handoff
       ; Hand-off: the beast takes over. No free slot: stay here, retry next frame.
       JSR Beast_Spawn : BCS .beast
         RTS
@@ -974,6 +1035,9 @@ Ganondorf_SpawnStompWave:
 
 Ganondorf_SpawnFloorCollapse:
 {
+  ; Sanctum $0000 only: skip vanilla falling-floor overlords in LW Keep $0020
+  ; so stomp impacts never punch pits into the Agahnim-style Keep room.
+  JSR Ganondorf_IsKeepRoom : BCS .done
   LDA.w SprSubtype, X : CMP.b #$04 : BCS .done
   LDY.b #$07
   .next
@@ -1327,7 +1391,8 @@ Ganondorf_DoorGate:
     LDA.b $21 : STA.w SprYH, X
     LDA.b $EE : STA.w SprFloor, X
     JSL Sprite_Ganondorf_Prep
-    LDA.b #$01 : STA.l GanondorfFight
+    LDA.l GanondorfFight : CMP.b #$03 : BEQ .full
+      LDA.b #$01 : STA.l GanondorfFight
   .full
   .wait
   PLY : PLX
@@ -1367,14 +1432,17 @@ Finale_BeatRumble:
 ; Fairy revive hook. GameOver_ResituateLink ($09F742) is the last step of the fairy path
 ; (it hands Module12 back to the previous module); the room is not reloaded and sprites keep
 ; their state. Replaces `LDA.b #$90 : STA.w $031F` (A9 90 8D 1F 03 in the base ROM).
-; Room $00 only (and room $02 with KYDREEOK_CHAMBER): Kydreeok and Ganondorf see
-; BossReinject on their next frame.
+; Room $00, Kydreeok's chamber $02, and LW Upper Kalyxo Castle Keep $20: Kydreeok and
+; Ganondorf see BossReinject on their next frame.
 
 BossReinject_Set:
 {
   LDA.b #$90 : STA.w $031F ; original
   LDA.b $A1 : BNE .not_finale_room
-  LDA.b $A0 : AND.b #$FD : BNE .not_finale_room ; room $00, or Kydreeok's chamber $02
+  LDA.b $A0
+  CMP.b #!Ganondorf_KeepRoom : BEQ .set
+  AND.b #$FD : BNE .not_finale_room ; room $00, or Kydreeok's chamber $02
+  .set
     LDA.b #$01 : STA.w BossReinject
   .not_finale_room
   RTL

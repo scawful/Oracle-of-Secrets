@@ -109,12 +109,13 @@ GanonBall_DissipateMain:
   RTS
 }
 
-; Reject coordinates outside Link's current 512px room, before native tile
-; lookup can wrap its low nine coordinate bits into the opposite room edge.
+; Reject coordinates outside Link's current 512px arena room ($0000 Sanctum or
+; $0020 LW Upper Kalyxo Castle Keep), before native tile lookup can wrap its
+; low nine coordinate bits into the opposite room edge.
 GanonBall_InsideArena:
 {
   LDA.b $1B : BEQ .outside
-  LDA.b $A0 : ORA.b $A1 : BNE .outside
+  JSR Ganondorf_IsArenaRoom : BCC .outside
   LDA.w SprXH, X : EOR.b $23 : AND.b #$FE : BNE .outside
   LDA.w SprYH, X : EOR.b $21 : AND.b #$FE : BNE .outside
   CLC

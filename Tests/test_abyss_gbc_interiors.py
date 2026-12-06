@@ -106,11 +106,19 @@ def seed_abyss_hook_sites(image: bytearray) -> None:
         (0x01B967, b"\xC2\x30\xAE\x32\x04"),
         (0x01A9DB, b"\xA0\x56\x26"),
         (0x01A9E1, b"\x4C\xA2\x9D"),
+        (0x01AA42, b"\xA2\xF6\x26\xA9\x0A\x00\x4C\xED\x97"),
         (0x01A563, b"\xA9\x04\x00\x20\x80\x8D"),
+        (0x01852C, b"\xA8\x11\xC8\x11\xE8\x11\x08\x12"),
+        (0x018540, b"\x68\x12\x88\x12"),
+        (0x018464, b"\x78\x11\x90\x11"),
+        (0x01A65F, b"\xC6\x0E\xD0\xD8\x60"),
+        (0x01A796, b"\xC6\x0E\xD0\xD4\xA5\x08"),
+        (0x01A5B1, b"\xA9\x04\x00\x20\x80\x8D"),
     ):
         pc = _snes_to_pc(snes_addr)
         image[pc : pc + len(raw_bytes)] = raw_bytes
     image[_snes_to_pc(0x01A583)] = 0x60
+    image[_snes_to_pc(0x01A5D1)] = 0x60
 
 
 def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -126,10 +134,14 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_path = folder / "harness.asm"
     asm_path.write_text(
         "lorom\n"
-        # Minimal RoomState_TestRoom_Long stub used by EstateDoor_SpiralStair
+        # Minimal external stubs used by abyss_gbc_interiors.asm and estate_door_frames.asm
         "org $2C8E00\n"
         "RoomState_TestRoom_Long:\n"
         "  CLC\n"
+        "  RTL\n"
+        "WallSel_D4SpillwayStyle:\n"
+        "Dodongo_LoadLavaPalette:\n"
+        "DoorFrame_StoreTerrain:\n"
         "  RTL\n"
         # Minimal vanilla Palettes_Load_UnderworldSet body at $1BEE79:
         # writes sentinel word $2468 across aux BG rows 2-7 ($7EC342..$7EC3FE),
@@ -504,6 +516,14 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             (name, addr) for name, addr in self._labels.items()
             if (addr >> 16) == 0x72 and name.startswith("AbyssGbc_")
         ]
+        bank7c_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x7C and name.startswith("AbyssGbc_")
+        ]
+        bank7d_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x7D and name.startswith("AbyssGbc_")
+        ]
         bank6d_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x6D]
         self.assertTrue(bank5a_syms, "Expected Bank $5A symbols")
         self.assertTrue(abyss_5b_syms, "Expected Bank $5B AbyssGbc symbols")
@@ -519,12 +539,26 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
         if bank72_syms:
             self.assertGreaterEqual(min(addr for _, addr in bank72_syms), gag.BANK72_START)
             self.assertLess(max(addr for _, addr in bank72_syms), gag.BANK72_END)
+        if bank7c_syms:
+            self.assertGreaterEqual(min(addr for _, addr in bank7c_syms), gag.BANK7C_START)
+            self.assertLess(max(addr for _, addr in bank7c_syms), gag.BANK7C_END)
+        if bank7d_syms:
+            self.assertGreaterEqual(min(addr for _, addr in bank7d_syms), gag.BANK7D_START)
+            self.assertLess(max(addr for _, addr in bank7d_syms), gag.BANK7D_END)
         metrics = self._coverage["bank_metrics"]
         self.assertLessEqual(metrics["bank5a_stream_bytes"], metrics["bank5a_stream_budget"])
         self.assertLessEqual(metrics["bank5b_stream_bytes"], gag.BANK5B_CAPACITY)
         self.assertLessEqual(metrics["bank56_stream_bytes"], gag.BANK56_CAPACITY)
         self.assertLessEqual(metrics.get("bank72_stream_bytes", 0), gag.BANK72_CAPACITY)
-        self.assertGreater(metrics["bank56_free_bytes"] + metrics.get("bank72_free_bytes", 0), 512)
+        self.assertLessEqual(metrics.get("bank7c_stream_bytes", 0), gag.BANK7C_CAPACITY)
+        self.assertLessEqual(metrics.get("bank7d_stream_bytes", 0), gag.BANK7D_CAPACITY)
+        tail_free = (
+            metrics["bank56_free_bytes"]
+            + metrics.get("bank72_free_bytes", 0)
+            + metrics.get("bank7c_free_bytes", 0)
+            + metrics.get("bank7d_free_bytes", 0)
+        )
+        self.assertGreater(tail_free, 512)
 
     def test_every_styled_room_activates_gbc_sheets_and_palettes_in_abyss(self) -> None:
         f = self._new_fixture()
