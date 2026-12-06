@@ -298,20 +298,14 @@ endif
       JMP FindEntrance
   .not_sky87_gate
 
-  ; OW $84 Loomi Temple entrance (Ent #127 eid=0x87 -> $0129, mpos=$039E/$03A0, $0D87/$0D88).
+if !DISABLE_ITEMS == 0 && !DISABLE_DUNGEON == 0
+  ; OW $84 Loomi Temple (Expanded OW Ent $5E:8000 eid=0x89 -> $0129, mpos=$039E/$03A0)
+  ; & Wind Tribe Tower (east half $85, vanilla Ent 111/3 eid=0x71 -> $00F7, mpos=$0564/$0566).
   LDA.w $040A : CMP.w #$0084 : BNE .scan_door_types
-    CPY.w #$039E : BEQ .sky84_left_pair
-    CPY.w #$03A0 : BNE .scan_door_types
-      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D88 : BNE .scan_door_types
-      DEY : DEY
-      JMP FindEntrance
-    .sky84_left_pair
-      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D87 : BEQ .sky84_enter
-      LDA.b $00 : CMP.w #$00BF : BNE .scan_door_types
-      LDA.b $02 : CMP.w #$00BE : BNE .scan_door_types
-    .sky84_enter
-      JMP FindEntrance
+    JSL SkyElev_CheckOw84Door : BCC .scan_door_types
+    JMP FindEntrance
   .scan_door_types
+endif
 endif
 
   ; Shrine of Courage ($A6) right arch cell:
