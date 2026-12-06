@@ -192,6 +192,7 @@ assert pc() <= $688900, "Overworld_LyraWordMemo overran $6888FF"
 pullpc
 endif
 
+if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
 ; Overworld_UseEntrance reads four terrain words around Link's feet every frame
 ; he holds UP (Lyra_SemanticEntrance*/Neighbor*, ~4.2k master clocks each on
 ; $80-$BF). Same memo, keyed by the raw terrain offset (A) and the
@@ -242,6 +243,7 @@ Lyra_TerrainWordMemo:
   PLA : PLX : PLP
   JML Lyra_SemanticTerrainSourceWord|$800000
 }
+endif
 
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1 && !DISABLE_MASKS == 0
 ; Minish samples a strip ahead of Link. Small special-overworld areas always

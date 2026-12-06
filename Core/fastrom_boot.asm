@@ -16,6 +16,10 @@ assert NmiArbiter_Bank68End <= $688800, "NmiArbiter Bank $68 overlapped $688800 
 FastRom_BootInit:
 {
   LDA.b #$01 : STA.l $00420D
+  ; InitializeMemoryAndSRAM clears $7E0000-$7E1FFF only; zero !LyraStripe_Req
+  ; ($7F80BE/$7F80BF) before NMI enable so non-zero RAM power-on cannot trigger
+  ; Lyra_StripeStashFill/Commit before the first stripe scroll.
+  LDA.b #$00 : STA.l $7F80BE : STA.l $7F80BF
   LDA.b #$81 : STA.l $004200
   RTL
 }

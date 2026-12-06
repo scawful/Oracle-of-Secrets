@@ -610,7 +610,7 @@ pullpc
   LDA $1B : BEQ .return_overworld ; We are in overworld actually
 
   ; Check if the player is actually diving
-  LDA !ZoraDiving : BEQ .return_default
+  LDA !ZoraDiving : BNE + : JMP .return_default : +
 
   ; Keep Zora dive intact on $012B shutter/doorway tiles ($80..$FF) so Link can
   ; bump the closed gate or walk through the open pos-7 shutter without ejecting.
