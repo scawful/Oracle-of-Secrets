@@ -1366,8 +1366,11 @@ GoronCast_OwAreaTable:
   db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_Biggoron     : dw $0520, $0CC8 ; (18,12) $B2 Biggoron voice
 
   ; --- SW $BA court (lower page of $B2): Garrison contract plaque (1 read point) ---
-  ; Left plaque of the upper court pair, parent-local (288,800).
-  db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_ContractPlaque : dw $0520, $0F20 ; (18,50) $BA contract plaque
+  ; Left plaque of the upper court pair, art at parent-local (288,800) = tile (18,50).
+  ; The $F2 read point stands on the walkable sand row just below it, (18,51):
+  ; on the 4/4-solid plaque tile Link was held 32 px off and never touched it.
+  ; Y $0F28 sits between rows 50 and 51 (same +8 pattern as Biggoron above).
+  db $B2, !Sub_Goron_MmKalyxo, $00, !GoronRole_ContractPlaque : dw $0520, $0F28 ; (18,51) $BA contract plaque
 
   ; Terminator + 1 reserved expansion slot (total exactly 128 B = 112 B + 16 B)
   fillbyte $FF : fill 16
