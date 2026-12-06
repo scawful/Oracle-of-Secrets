@@ -757,6 +757,17 @@ def _raw_catalog_spec() -> dict[str, Any]:
                 "palette_set": "0x01",
                 "maps": [f"0x{m:02X}" for m in (0xA3, 0xA6, 0xA7, 0xAC, 0xAE, 0xAF)],
                 "reference_maps": ["0xA3", "0xAC", "0xA6"],
+                "display_word_overrides": {
+                    "note": (
+                        "0xF68..0xF6B (3944..3947) use Tile8 0x070 with pal=4 in global Tile16, "
+                        "which renders cyan-grey under aux1=0x0A on $A3/$AC/$A4. Overriding ONLY "
+                        "0x070 to pal=2 matches 0xF60..0xF63 seamlessly with 0 CHRs and 0 blast radius."
+                    ),
+                    "0xF68": ["0x8870", "0x494C", "0x495B", "0x495C"],
+                    "0xF69": ["0x494B", "0xC870", "0x495B", "0x495C"],
+                    "0xF6A": ["0x494B", "0x494C", "0x0870", "0x495C"],
+                    "0xF6B": ["0x494B", "0x494C", "0x495B", "0x4870"],
+                },
                 "terrain": jng_terrain,
             },
         },
@@ -767,7 +778,17 @@ def _raw_catalog_spec() -> dict[str, Any]:
 def _collect_all_tile_ids(obj: Any, out: set[int]) -> None:
     if isinstance(obj, dict):
         for k, v in obj.items():
-            if k in ("maps", "reference_maps", "sheets", "source_map", "anim_sheet", "main_palette", "palette_set"):
+            if k in (
+                "maps",
+                "reference_maps",
+                "sheets",
+                "source_map",
+                "anim_sheet",
+                "main_palette",
+                "palette_set",
+                "display_word_overrides",
+                "grass_sand_edges",
+            ):
                 continue
             _collect_all_tile_ids(v, out)
     elif isinstance(obj, list):
@@ -831,6 +852,25 @@ def build_verified_catalog(rom_path: Path) -> dict[str, Any]:
             footprint.append(frow)
         stamp["collision_footprint"] = footprint
         stamp["slots_used"] = sorted(used_slots)
+
+    # Exact 2-subtile visual border signatures (N, S, W, E) for grass/sand tiles.
+    # Used by ow_sculpt.py's deterministic terrain corner/seam auditor.
+    catalog["grass_sand_edges"] = {
+        "0x034": {"N": "GG", "S": "GG", "W": "GG", "E": "GG"},
+        "0xC82": {"N": "SS", "S": "SS", "W": "SS", "E": "SS"},
+        "0xF60": {"N": "GG", "S": "SS", "W": "GS", "E": "GS"},
+        "0xF61": {"N": "SG", "S": "SG", "W": "SS", "E": "GG"},
+        "0xF62": {"N": "SS", "S": "GG", "W": "SG", "E": "SG"},
+        "0xF63": {"N": "GS", "S": "GS", "W": "GG", "E": "SS"},
+        "0xF64": {"N": "GG", "S": "GS", "W": "GG", "E": "GS"},
+        "0xF65": {"N": "GG", "S": "SG", "W": "GS", "E": "GG"},
+        "0xF66": {"N": "GS", "S": "GG", "W": "GG", "E": "SG"},
+        "0xF67": {"N": "SG", "S": "GG", "W": "SG", "E": "GG"},
+        "0xF68": {"N": "GS", "S": "SS", "W": "GS", "E": "SS"},
+        "0xF69": {"N": "SG", "S": "SS", "W": "SS", "E": "GS"},
+        "0xF6A": {"N": "SS", "S": "GS", "W": "SG", "E": "SS"},
+        "0xF6B": {"N": "SS", "S": "SG", "W": "SS", "E": "SG"},
+    }
 
     return catalog
 

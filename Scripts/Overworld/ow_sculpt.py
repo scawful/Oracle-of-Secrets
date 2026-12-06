@@ -220,6 +220,20 @@ def _char_at(grid: list[str], x: int, y: int) -> str:
     return grid[cy][cx]
 
 
+def _is_covered_by_2x2(mask_fn, x: int, y: int) -> bool:
+    """True iff (x,y) belongs to at least one complete 2x2 block inside mask_fn."""
+    for ox in (-1, 0):
+        for oy in (-1, 0):
+            if (
+                mask_fn(x + ox, y + oy)
+                and mask_fn(x + ox + 1, y + oy)
+                and mask_fn(x + ox, y + oy + 1)
+                and mask_fn(x + ox + 1, y + oy + 1)
+            ):
+                return True
+    return False
+
+
 def _check_mask_autotile_valid(
     mask_fn,
     w: int,
@@ -227,6 +241,7 @@ def _check_mask_autotile_valid(
     layer_name: str,
     *,
     allow_double_diagonals: bool = False,
+    require_2x2: bool = True,
 ) -> list[str]:
     """Validate that a binary elevation/layer mask has zero impossible ALTTP corners."""
     errors: list[str] = []
@@ -241,6 +256,12 @@ def _check_mask_autotile_valid(
             if (n and s) or (ww and e):
                 errors.append(
                     f"1-tile pinch in '{layer_name}' at ({x},{y}) (out: N={n} S={s} W={ww} E={e}); widen to >=2 tiles"
+                )
+                continue
+            if require_2x2 and not _is_covered_by_2x2(mask_fn, x, y):
+                errors.append(
+                    f"1-tile spike/finger in '{layer_name}' at ({x},{y}) not covered by any 2x2 block; "
+                    "widen to >=2x2 or prune spike"
                 )
                 continue
             if not (n or s or ww or e) and not allow_double_diagonals:
@@ -260,6 +281,135 @@ def _check_mask_autotile_valid(
                         "ALTTP Tile16 only supports single-diagonal inner bevels"
                     )
     return errors
+
+
+def normalize_terrain_grid(grid: list[str]) -> list[str]:
+    """Deterministically normalize a rough ASCII island blueprint to clean ALTTP morphology.
+
+    Guarantees:
+      1. >=2x2 grass polygon thickness (prunes 1-tile spikes/fingers without touching cliffs 'c'/'=').
+      2. >=1 full interior 0xC82 sand tile between grass ('g'/'p') and sand-to-shallow shore tiles.
+      3. No 1-tile-wide south cove notches in sand (so 0xB02/0xB0A emit cleanly).
+      4. >=1 shallow collar around all sand edges with >=2x2 shallow thickness (zero sand->deep snaps).
+    """
+    h = len(grid)
+    w = len(grid[0])
+    cells = [list(r) for r in grid]
+
+    def lvl(x: int, y: int) -> int:
+        cx = min(max(x, 0), w - 1)
+        cy = min(max(y, 0), h - 1)
+        return TERRAIN_LEVEL[cells[cy][cx]]
+
+    # 1. Iteratively prune 1-tile grass spikes/fingers (only mutable 'g', never cliffs/paths).
+    for _ in range(4):
+        changed = False
+        mask_g = lambda x, y: lvl(x, y) >= 3
+        to_demote = [
+            (x, y)
+            for y in range(h)
+            for x in range(w)
+            if cells[y][x] == "g" and not _is_covered_by_2x2(mask_g, x, y)
+        ]
+        for x, y in to_demote:
+            cells[y][x] = "s"
+            changed = True
+        if not changed:
+            break
+
+    # 2. Dilate >=2-tile sand buffer around every grass/cliff cell (Chebyshev dist 1..2 -> sand),
+    # guaranteeing every sand cell cardinally adjacent to grass has all 8 neighbors >= sand (pure 0xC82).
+    grass_pts = [(x, y) for y in range(h) for x in range(w) if TERRAIN_LEVEL[cells[y][x]] >= 3]
+    for gx, gy in grass_pts:
+        # Ring 1: direct 8-neighbors of grass -> at least sand
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                nx, ny = gx + dx, gy + dy
+                if 0 <= nx < w and 0 <= ny < h and cells[ny][nx] != "#" and TERRAIN_LEVEL[cells[ny][nx]] < 2:
+                    cells[ny][nx] = "s"
+        # Ring 2 around cardinal neighbors of grass -> ensure those cardinal sand cells stay pure 0xC82
+        for cdx, cdy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+            sx, sy = gx + cdx, gy + cdy
+            if 0 <= sx < w and 0 <= sy < h and TERRAIN_LEVEL[cells[sy][sx]] == 2:
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = sx + dx, sy + dy
+                        if 0 <= nx < w and 0 <= ny < h and cells[ny][nx] != "#" and TERRAIN_LEVEL[cells[ny][nx]] < 2:
+                            cells[ny][nx] = "s"
+
+    # 3. Fill 1-tile notches/pinches in sand (especially 1-tile south bays that break B02/B0A) & prune spikes.
+    for _ in range(4):
+        changed = False
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                if cells[y][x] in (".", "~") and TERRAIN_LEVEL[cells[y][x]] < 2:
+                    w_s = lvl(x - 1, y) >= 2
+                    e_s = lvl(x + 1, y) >= 2
+                    n_s = lvl(x, y - 1) >= 2
+                    s_s = lvl(x, y + 1) >= 2
+                    if (w_s and e_s) or (n_s and s_s):
+                        cells[y][x] = "s"
+                        changed = True
+        mask_s = lambda x, y: lvl(x, y) >= 2
+        for y in range(h):
+            for x in range(w):
+                if cells[y][x] == "s" and not _is_covered_by_2x2(mask_s, x, y):
+                    # Only prune if not directly buffering grass.
+                    if all(lvl(x + dx, y + dy) < 3 for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                        cells[y][x] = "."
+                        changed = True
+        if not changed:
+            break
+
+    # 4. Auto-dilate rounded octagonal shallow collar around every sand cell
+    #    (cardinal dist <= 2, diagonal dist <= 1) so outer shallow corners are naturally beveled
+    #    with zero sharp 90-degree fangs (H 2DA|2F6, H 2F6|B04, H 2DB|2D9, H 2D9|2DC).
+    sand_pts = [(x, y) for y in range(h) for x in range(w) if TERRAIN_LEVEL[cells[y][x]] >= 2]
+    for sx, sy in sand_pts:
+        for dy in (-2, -1, 0, 1, 2):
+            for dx in (-2, -1, 0, 1, 2):
+                if abs(dx) + abs(dy) > 2:
+                    continue
+                nx, ny = sx + dx, sy + dy
+                if 0 <= nx < w and 0 <= ny < h and cells[ny][nx] in ("~", "r", "<", ">"):
+                    cells[ny][nx] = "."
+    # Ensure shallow bays >= 2 tiles wide and bevel any sharp 90-degree shallow outer corners
+    # that aren't directly buffering sand.
+    for _ in range(4):
+        changed = False
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                if cells[y][x] in ("~", "r", "<", ">"):
+                    if (lvl(x - 1, y) >= 1 and lvl(x + 1, y) >= 1) or (lvl(x, y - 1) >= 1 and lvl(x, y + 1) >= 1):
+                        cells[y][x] = "."
+                        changed = True
+        mask_sh = lambda x, y: lvl(x, y) >= 1
+        for y in range(h):
+            for x in range(w):
+                if cells[y][x] == ".":
+                    if not _is_covered_by_2x2(mask_sh, x, y):
+                        if all(lvl(x + dx, y + dy) < 2 for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                            cells[y][x] = "~"
+                            changed = True
+                            continue
+                    # Bevel sharp 90-degree shallow corners (N&W with NE&SW deep, etc.) if not touching sand.
+                    n_d = not mask_sh(x, y - 1)
+                    s_d = not mask_sh(x, y + 1)
+                    w_d = not mask_sh(x - 1, y)
+                    e_d = not mask_sh(x + 1, y)
+                    is_sharp_90 = (
+                        (n_d and w_d and not mask_sh(x + 1, y - 1) and not mask_sh(x - 1, y + 1))
+                        or (n_d and e_d and not mask_sh(x - 1, y - 1) and not mask_sh(x + 1, y + 1))
+                        or (s_d and w_d and not mask_sh(x + 1, y + 1) and not mask_sh(x - 1, y - 1))
+                        or (s_d and e_d and not mask_sh(x - 1, y + 1) and not mask_sh(x + 1, y - 1))
+                    )
+                    if is_sharp_90 and all(lvl(x + dx, y + dy) < 2 for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                        cells[y][x] = "~"
+                        changed = True
+        if not changed:
+            break
+
+    return ["".join(r) for r in cells]
 
 
 def _extract_cliff_components(grid: list[str]) -> list[set[tuple[int, int]]]:
@@ -314,11 +464,51 @@ def validate_terrain_morphology(grid: list[str], biome_def: dict[str, Any], path
         if len(errors) >= 12:
             break
 
-    # 2. Check shallow, sand, grass autotile masks for pinches / unsolvable corners.
+    # 2. Check shallow, sand, grass autotile masks for >=2x2 thickness, pinches, and unsolvable corners.
     if not errors:
         errors.extend(_check_mask_autotile_valid(lambda x, y: _level_at(grid, x, y) >= 1, w, h, "shallow"))
         errors.extend(_check_mask_autotile_valid(lambda x, y: _level_at(grid, x, y) >= 2, w, h, "sand"))
         errors.extend(_check_mask_autotile_valid(lambda x, y: _level_at(grid, x, y) >= 3, w, h, "grass"))
+
+    # 2b. Enforce >=1 full interior 0xC82 sand tile between grass (F60..F6B) and shoreline tiles,
+    #     and forbid 1-tile-wide south cove notches in sand (which break B02/B0A).
+    if not errors:
+        for y in range(h):
+            for x in range(w):
+                lvl = TERRAIN_LEVEL[grid[y][x]]
+                if lvl >= 3:
+                    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                        sx, sy = x + dx, y + dy
+                        if 0 <= sx < w and 0 <= sy < h and TERRAIN_LEVEL[grid[sy][sx]] == 2:
+                            if any(
+                                _level_at(grid, sx + ndx, sy + ndy) <= 1
+                                for ndx in (-1, 0, 1)
+                                for ndy in (-1, 0, 1)
+                            ):
+                                errors.append(
+                                    f"Grass at ({x},{y}) touches shoreline sand at ({sx},{sy}) with no full 0xC82 "
+                                    "sand buffer (would produce V F60/B10, V C90/F62, or V F68/542); widen sand band "
+                                    "by >=1 tile or use --auto-smooth"
+                                )
+                                break
+                elif lvl == 2:
+                    # Forbid 1-tile south shallow bay notch directly below sand (not sw and not se -> breaks B02/B0A).
+                    s_out = _level_at(grid, x, y + 1) < 2
+                    n_out = _level_at(grid, x, y - 1) < 2
+                    w_out = _level_at(grid, x - 1, y) < 2
+                    e_out = _level_at(grid, x + 1, y) < 2
+                    if s_out and not (n_out or w_out or e_out):
+                        sw_out = _level_at(grid, x - 1, y + 1) < 2
+                        se_out = _level_at(grid, x + 1, y + 1) < 2
+                        if not sw_out and not se_out:
+                            errors.append(
+                                f"1-tile-wide south cove notch below sand at ({x},{y}) breaks 0xB02/0xB0A cove pairing; "
+                                "widen south cove to >=2 shallow tiles or fill notch"
+                            )
+                if len(errors) >= 16:
+                    break
+            if len(errors) >= 16:
+                break
 
     # 3. Check path mask if autotile_8 path style is used.
     paths = biome_def["terrain"].get("paths", {})
@@ -1053,10 +1243,18 @@ def sculpt_blueprint(
     clear_crumbs = bool(bp.get("clear_border_crumbs", True))
 
     grid = _parse_terrain_grid(bp)
+    if bp.get("auto_smooth", False):
+        grid = normalize_terrain_grid(grid)
     h, w = len(grid), len(grid[0])
 
     tiles, ground_kind = solve_terrain(grid, biome_def, path_style=path_style)
     stamp_report = apply_stamps_with_checks(tiles, ground_kind, bp, catalog, biome_id)
+
+    # Self-verify solved interior terrain against deterministic seam/corner grammar before preservation overlay.
+    self_audit = audit_tile_grid(tiles, catalog, map_label=f"0x{map_id:02X}")
+    if self_audit:
+        details = "\n  - ".join(f"{f['code']} at ({f['x']},{f['y']}): {f['message']}" for f in self_audit[:12])
+        raise MorphologyError(f"Post-solve corner/seam self-audit found {len(self_audit)} error(s):\n  - {details}")
 
     preserved = _preserved_mask(bp, w, h)
     crumb_tiles = {parse_hex_int(t) for t in catalog.get("border_crumb_tiles", ["0xC80", "0xC7C", "0x387"])}
@@ -1121,6 +1319,188 @@ def sculpt_blueprint(
     }
 
 
+DEEP_WATER_TILES: frozenset[int] = frozenset({0x2C3, 0x81A, 0x7F4, 0x7F6})
+SAND_SHORE_TILES: frozenset[int] = frozenset({
+    0xC90, 0xB10, 0xB14, 0xAFF, 0xB09, 0xC88, 0xC91, 0xC92,
+    0xB11, 0xB0E, 0xB07, 0xB0A, 0xB0F, 0xB08, 0x542, 0xB02, 0xB0D,
+})
+ALL_SAND_TILES: frozenset[int] = SAND_SHORE_TILES | frozenset({0xC82})
+GRASS_AND_EDGE_TILES: frozenset[int] = frozenset({0x034, *range(0xF60, 0xF6C)})
+SHALLOW_OUTER_CORNERS: frozenset[int] = frozenset({0x2D8, 0x2DB, 0x2D7, 0x2DC, 0x2DA, 0xB04, 0xB13, 0xB12})
+
+
+def audit_tile_grid(
+    tiles: list[list[int]],
+    catalog: dict[str, Any],
+    *,
+    map_label: str = "grid",
+) -> list[dict[str, Any]]:
+    """Deterministically audit a Tile16 grid for coast, grass, shallow, and cliff corner defects."""
+    h = len(tiles)
+    w = len(tiles[0]) if h else 0
+    raw_edges = catalog.get("grass_sand_edges", {})
+    gs_edges: dict[int, dict[str, str]] = {parse_hex_int(k): v for k, v in raw_edges.items()}
+    findings: list[dict[str, Any]] = []
+
+    def add(code: str, x: int, y: int, msg: str) -> None:
+        findings.append({"map": map_label, "code": code, "x": x, "y": y, "message": msg})
+
+    for y in range(h):
+        for x in range(w):
+            t = tiles[y][x]
+            right = tiles[y][x + 1] if x + 1 < w else None
+            down = tiles[y + 1][x] if y + 1 < h else None
+
+            # 1. Sand touching deep water directly without a shallow buffer.
+            if t in ALL_SAND_TILES:
+                if right is not None and right in DEEP_WATER_TILES:
+                    add("SAND-TOUCHES-DEEP", x, y, f"H 0x{t:03X}|0x{right:03X}: sand touches deep water directly (missing shallow collar)")
+                if down is not None and down in DEEP_WATER_TILES:
+                    add("SAND-TOUCHES-DEEP", x, y, f"V 0x{t:03X}/0x{down:03X}: sand touches deep water directly (missing shallow collar)")
+            if t in DEEP_WATER_TILES:
+                if right is not None and right in ALL_SAND_TILES:
+                    add("SAND-TOUCHES-DEEP", x + 1, y, f"H 0x{t:03X}|0x{right:03X}: deep water touches sand directly (missing shallow collar)")
+                if down is not None and down in ALL_SAND_TILES:
+                    add("SAND-TOUCHES-DEEP", x, y + 1, f"V 0x{t:03X}/0x{down:03X}: deep water touches sand directly (missing shallow collar)")
+
+            # 2. South-coast cove/headland missing 0xB02 / 0xB0A pairing.
+            if right is not None:
+                if t == 0x542 and right == 0xB10:
+                    add("S-COVE-MISSING-B02-B0A", x, y, "H 0x542|0xB10: missing 0xB02 cove transition (use 0x542|0xB02|0xB10)")
+                elif t == 0xB10 and right == 0xB07:
+                    add("S-COVE-MISSING-B02-B0A", x, y, "H 0xB10|0xB07: missing 0xB0A headland transition (use 0xB10|0xB0A|0xB07)")
+
+            # 3. Grass/grass-edge touching sand shoreline directly (missing >=1 full 0xC82 sand buffer).
+            if t in GRASS_AND_EDGE_TILES:
+                if right is not None and right in SAND_SHORE_TILES:
+                    add("GRASS-SHORE-NO-SAND-BUFFER", x, y, f"H 0x{t:03X}|0x{right:03X}: grass edge touches shoreline without full 0xC82 sand buffer")
+                if down is not None and down in SAND_SHORE_TILES:
+                    add("GRASS-SHORE-NO-SAND-BUFFER", x, y, f"V 0x{t:03X}/0x{down:03X}: grass edge touches shoreline without full 0xC82 sand buffer")
+            if t in SAND_SHORE_TILES:
+                if right is not None and right in GRASS_AND_EDGE_TILES:
+                    add("GRASS-SHORE-NO-SAND-BUFFER", x + 1, y, f"H 0x{t:03X}|0x{right:03X}: shoreline touches grass edge without full 0xC82 sand buffer")
+                if down is not None and down in GRASS_AND_EDGE_TILES:
+                    add("GRASS-SHORE-NO-SAND-BUFFER", x, y + 1, f"V 0x{t:03X}/0x{down:03X}: shoreline touches grass edge without full 0xC82 sand buffer")
+
+            # 4. Exact 2-subtile grass/sand edge parity (catches stray F62/F6A over C82, inverted corners, etc.).
+            if t in gs_edges:
+                if right is not None and right in gs_edges:
+                    if gs_edges[t]["E"] != gs_edges[right]["W"]:
+                        add(
+                            "GRASS-EDGE-SEAM-MISMATCH",
+                            x,
+                            y,
+                            f"H 0x{t:03X}|0x{right:03X}: east edge '{gs_edges[t]['E']}' != west edge '{gs_edges[right]['W']}'",
+                        )
+                if down is not None and down in gs_edges:
+                    if gs_edges[t]["S"] != gs_edges[down]["N"]:
+                        add(
+                            "GRASS-EDGE-SEAM-MISMATCH",
+                            x,
+                            y,
+                            f"V 0x{t:03X}/0x{down:03X}: south edge '{gs_edges[t]['S']}' != north edge '{gs_edges[down]['N']}'",
+                        )
+
+            # 5. Shallow-to-deep squared collars & inside-shallow sawtooth corners.
+            if t == 0x2BC:
+                if right is not None and right in DEEP_WATER_TILES:
+                    add("SHALLOW-SEAM-MISMATCH", x, y, f"H 0x2BC|0x{right:03X}: raw shallow fill touches deep water")
+                if down is not None and down in DEEP_WATER_TILES:
+                    add("SHALLOW-SEAM-MISMATCH", x, y, f"V 0x2BC/0x{down:03X}: raw shallow fill touches deep water")
+            if t in DEEP_WATER_TILES:
+                if right is not None and right == 0x2BC:
+                    add("SHALLOW-SEAM-MISMATCH", x + 1, y, f"H 0x{t:03X}|0x2BC: deep water touches raw shallow fill")
+                if down is not None and down == 0x2BC:
+                    add("SHALLOW-SEAM-MISMATCH", x, y + 1, f"V 0x{t:03X}/0x2BC: deep water touches raw shallow fill")
+            if down is not None:
+                if t in (0x2DD, 0x2DC, 0x2F5, 0x2DB) and down in DEEP_WATER_TILES:
+                    add("SHALLOW-SEAM-MISMATCH", x, y, f"V 0x{t:03X}/0x{down:03X}: vertical shallow edge/shoulder ends squarely on deep water")
+                if t in DEEP_WATER_TILES and down in (0x2DD, 0x2F5, 0x2DA, 0xB04):
+                    add("SHALLOW-SEAM-MISMATCH", x, y + 1, f"V 0x{t:03X}/0x{down:03X}: deep water above vertical/south shallow edge")
+            if right is not None:
+                if (t, right) in ((0x2DA, 0x2F6), (0x2F6, 0xB04), (0x2DB, 0x2D9), (0x2D9, 0x2DC)):
+                    add(
+                        "SHALLOW-SEAM-MISMATCH",
+                        x,
+                        y,
+                        f"H 0x{t:03X}|0x{right:03X}: sharp 90-degree shallow corner fang (bevel shallow corner by 1 tile)",
+                    )
+            if t in SHALLOW_OUTER_CORNERS:
+                has_deep_nbr = any(
+                    0 <= x + dx < w and 0 <= y + dy < h and tiles[y + dy][x + dx] in DEEP_WATER_TILES
+                    for dx in (-1, 0, 1)
+                    for dy in (-1, 0, 1)
+                    if not (dx == 0 and dy == 0)
+                )
+                if not has_deep_nbr and 0 < x < w - 1 and 0 < y < h - 1:
+                    add("SHALLOW-SEAM-MISMATCH", x, y, f"0x{t:03X}: shallow outer corner sits inside shallow with no deep neighbor")
+
+            # 6. Dangling vertical cliff wall abruptly terminating in flat 0x034 grass.
+            if down is not None:
+                if (t in (0x0CE, 0x0D5) and down == 0x034) or (t == 0x034 and down in (0x0CE, 0x0D5)):
+                    add(
+                        "CLIFF-DEAD-END",
+                        x,
+                        y,
+                        f"V 0x{t:03X}/0x{down:03X}: vertical cliff wall abruptly terminates in flat grass (missing cliff corner cap)",
+                    )
+
+    return findings
+
+
+def audit_rom_maps(rom_path: Path, map_ids: list[int], catalog: dict[str, Any]) -> dict[str, Any]:
+    """Read-only terrain corner/seam/cliff audit of selected maps in a ROM (stitched by parent area)."""
+    import check_overworld_seams as cos  # noqa: E402
+
+    ctx = cos.OverworldContext(rom_path.read_bytes())
+    footprints = {0: (1, 1), 1: (2, 2), 2: (2, 1), 3: (1, 2)}
+    parents_seen: list[int] = []
+    for m in map_ids:
+        parent, _ = ctx.parent_and_size(m)
+        if parent not in parents_seen:
+            parents_seen.append(parent)
+
+    all_findings: list[dict[str, Any]] = []
+    per_area: dict[str, int] = {}
+    for parent in parents_seen:
+        _, size_code = ctx.parent_and_size(parent)
+        cols, rows = footprints[size_code]
+        grid = _read_rom_area_grid(rom_path, parent, cols * 32, rows * 32)
+        label = f"0x{parent:02X}"
+        f = audit_tile_grid(grid, catalog, map_label=label)
+        per_area[label] = len(f)
+        all_findings.extend(f)
+
+    by_code: dict[str, int] = {}
+    for item in all_findings:
+        by_code[item["code"]] = by_code.get(item["code"], 0) + 1
+
+    return {
+        "rom": str(rom_path.expanduser().resolve()),
+        "areas_checked": [f"0x{p:02X}" for p in parents_seen],
+        "total_findings": len(all_findings),
+        "by_code": by_code,
+        "per_area": per_area,
+        "findings": all_findings,
+    }
+
+
+def _parse_map_list(spec: str) -> list[int]:
+    out: list[int] = []
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if "-" in tok:
+            a_s, b_s = tok.split("-", 1)
+            a = parse_hex_int(a_s if a_s.strip().startswith(("0x", "$")) else "0x" + a_s.strip())
+            b = parse_hex_int(b_s if b_s.strip().startswith(("0x", "$")) else "0x" + b_s.strip())
+            out.extend(range(a, b + 1))
+        else:
+            out.append(parse_hex_int(tok if tok.startswith(("0x", "$")) else "0x" + tok))
+    return out
+
+
 def _extract_json_object(stdout_text: str) -> dict[str, Any]:
     start = stdout_text.find("{")
     if start < 0:
@@ -1171,11 +1551,14 @@ def invoke_z3ed_set_tiles(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--blueprint", type=Path, required=True, help="Declarative JSON or ASCII island blueprint")
-    parser.add_argument("--rom", type=Path, required=True, help="Explicit scratch ROM path (NEVER live ROM)")
+    parser.add_argument("--blueprint", type=Path, help="Declarative JSON or ASCII island blueprint")
+    parser.add_argument("--rom", type=Path, help="Explicit scratch ROM path (NEVER live ROM)")
+    parser.add_argument("--audit-rom", type=Path, help="Read-only ROM path to audit for coast/grass/cliff corner defects")
+    parser.add_argument("--maps", help="Comma-separated hex map IDs for --audit-rom (e.g. 0xA3,0xA4,0xA5,0xAC,0xB3)")
     parser.add_argument("--catalog", type=Path, default=lbc.DEFAULT_CATALOG_PATH, help="Biome catalog JSON path")
     parser.add_argument("--out-plan", type=Path, help="Write native z3ed overworld-set-tiles plan JSON here")
     parser.add_argument("--z3ed", type=Path, help="Explicit Dev z3ed binary (defaults to ~/.local/yaze/dev/current/z3ed)")
+    parser.add_argument("--auto-smooth", action="store_true", help="Normalize 1-tile spikes & dilate sand/shallow collars before solving")
     parser.add_argument("--write", action="store_true", help="Apply changes to --rom via native z3ed (default: dry-run)")
     parser.add_argument("--no-z3ed", action="store_true", help="Emit/validate plan JSON only without invoking z3ed")
     parser.add_argument("--all-tiles", action="store_true", help="Emit all WxH cells instead of changed cells only")
@@ -1184,13 +1567,36 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Print compact JSON summary to stdout")
     args = parser.parse_args(argv)
 
+    catalog = lbc.load_catalog(args.catalog)
+
+    if args.audit_rom:
+        if not args.audit_rom.is_file():
+            parser.error(f"ROM not found: {args.audit_rom}")
+        if not args.maps:
+            parser.error("--audit-rom requires --maps <hex,...>")
+        report = audit_rom_maps(args.audit_rom, _parse_map_list(args.maps), catalog)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(
+                f"[AUDIT] {args.audit_rom.name}: {len(report['areas_checked'])} areas, "
+                f"{report['total_findings']} findings {report['by_code']}"
+            )
+            for item in report["findings"][:40]:
+                print(f"  [{item['code']}] {item['map']} ({item['x']},{item['y']}): {item['message']}")
+        return 1 if report["total_findings"] else 0
+
+    if not args.blueprint or not args.rom:
+        parser.error("Specify --blueprint and --rom (or --audit-rom with --maps)")
     if not args.rom.is_file():
         parser.error(f"ROM not found: {args.rom}")
     if args.write:
         assert_scratch_rom_path(args.rom)
 
     bp = load_blueprint(args.blueprint)
-    catalog = lbc.load_catalog(args.catalog)
+    if args.auto_smooth:
+        bp = dict(bp)
+        bp["auto_smooth"] = True
     grid = _parse_terrain_grid(bp)
     map_id = parse_hex_int(bp["map"])
     existing = _read_rom_area_grid(args.rom, map_id, len(grid[0]), len(grid))
