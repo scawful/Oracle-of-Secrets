@@ -15,7 +15,7 @@ D8Farore_Presence:
   PHA
   SEP #$20
   LDA.l $7E001B : BEQ .none
-  LDA.l $7E040C : CMP.b #$04 : BNE .none
+  LDA.l $7E040C : CMP.b #$04 : BNE .non_d8
   LDA.l $7EF37A : AND.b #$80 : BNE .none
   REP #$20 : PLA
   CMP.w #$0090 : BCC .absent
@@ -26,12 +26,16 @@ D8Farore_Presence:
   CMP.w #$00A6 : BEQ .follow
 .absent
   SEP #$20 : LDA.b #$00 : RTL
+.non_d8
+  REP #$20 : PLA
+if defined("GARRISON_WIND_BELL_DEFINED")
+  CMP.w #!GarrisonBell_Room : BEQ .follow
+endif
+  BRA .absent
 .none
   REP #$20 : PLA : BRA .absent
 .follow
   SEP #$20 : LDA.b #$01 : RTL
-.wait
-  SEP #$20 : LDA.b #$02 : RTL
 }
 
 ; Called only at native room sprite-list completion. $048E is loaded room,
