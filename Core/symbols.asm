@@ -568,6 +568,21 @@ Weather_OverlaySubState     = $7ECFF6 ; 1B: sync tag (Source<<4 | Current) from 
 Weather_WramEnd             = $7ECFF7
 assert Weather_Current == $7ECFF1 && Weather_WramEnd <= $7ED000
 
+; GBC Dungeon Mechanics transient WRAM ($7ECFF7..$7ECFFE, 8 bytes),
+; strictly between Weather_WramEnd ($7ECFF7) and Lens_HdmaTable ($7ED000).
+!GBC_DUNGEON_MECH_WRAM_DEFINED = 1
+GbcMech_WramStart           = $7ECFF7
+GbcMech_LastRoomLo          = $7ECFF7 ; 1B: cached $A0 low byte for room-entry edge detection
+GbcMech_LastRoomHi          = $7ECFF8 ; 1B: cached $A1 high byte
+GbcMech_PrevCrystal         = $7ECFF9 ; 1B: cached ($7EC172 & 1) crystal switch state in current room
+GbcMech_NmiPending          = $7ECFFA ; 1B: $00=idle, $80=pending NMI bridge BG1 VRAM DMA
+GbcMech_NmiBridgeIdx        = $7ECFFB ; 1B: byte offset into GbcMech_BridgeTable
+GbcMech_FlashTimer          = $7ECFFC ; 1B: bridge materialization shimmer countdown
+GbcMech_PrevShutter         = $7ECFFD ; 1B: cached $0468 shutter state for room-clear persistence
+GbcMech_CurrentRipple       = $7ECFFE ; 1B: active water-current zone latch/cadence
+GbcMech_WramEnd             = $7ECFFF
+assert GbcMech_WramStart == Weather_WramEnd && GbcMech_WramEnd <= $7ED000, "GbcMech WRAM overlapped Weather or Lens_HdmaTable"
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

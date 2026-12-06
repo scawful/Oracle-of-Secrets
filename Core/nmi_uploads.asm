@@ -78,6 +78,9 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("BLADE_BROTHERS_NMI")
       LDA.l Blade_Pending : BNE .check_module
     endif
+    if defined("GBC_DUNGEON_MECH_NMI_UPLOAD")
+      LDA.l GbcMech_NmiPending : BMI .check_module
+    endif
   .vanilla_continue
     BRL .vanilla_tail
 
@@ -226,6 +229,14 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("D1BOSS_GFX_NMI_UPLOAD")
       LDA.l D1BossGfx_VramState : BPL +
         JSL D1BossGfx_NmiUpload|$800000
+        BCC +
+          BRL .done_custom_dma
+      +
+    endif
+  .try_gbc_mech_bridge
+    if defined("GBC_DUNGEON_MECH_NMI_UPLOAD")
+      LDA.l GbcMech_NmiPending : BPL +
+        JSL GbcMech_BridgeNmiUpload|$800000
         BCC +
           BRL .done_custom_dma
       +

@@ -136,6 +136,9 @@ D4Water_PlayerControl:
     JSL DreamReturn_PlayerControl
   JSL D4Water_Tick
   JSL JabuWater_Tick
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_Tick
+endif
   JSL D4Rotunda_Tick
 if !ENABLE_D4_LIVING_WATER_ROOMS == 1
   JSL D4LivingWater_Tick

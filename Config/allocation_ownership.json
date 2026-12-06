@@ -650,6 +650,10 @@
     "shared:Sprites/Enemies/giant_helmet_chuchu.asm": {
       "source_set": "shared",
       "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
+    },
+    "shared:Dungeons/gbc_dungeon_mechanics.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/gbc_dungeon_mechanics.asm"
     }
   },
   "claims": [
@@ -6773,6 +6777,96 @@
         "Act1FarTail_End:"
       ],
       "aliases": []
+    },
+    {
+      "id": "gbc_dungeon_mechanics_bank62",
+      "owner": "GBC Dungeon Mechanics engine (water currents, crystal/floor switch-bridges, expanded RoomState $0128-$014F) in Bank $62 ($629800-$62A7FF)",
+      "space": "snes_rom",
+      "base": 6461440,
+      "size": 4096,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable ROM code and tables in Bank $62 ($629800-$62A7FF, 4 KiB), strictly above Shrine of Origins / Minish Portal Engine ($628000-$6297FF) and strictly below Minish Door Warps ($62A800). Zero bytes in Bank $2B or Bank $2C.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $62A800.",
+      "save": "Not persisted in ROM; runtime state uses GbcDungeonBridgeFlags ($7EF487) and GbcExpandedSolvedBits ($7EF488-$7EF48C).",
+      "provenance": [
+        "shared:Dungeons/dungeons.asm",
+        "shared:Dungeons/gbc_dungeon_mechanics.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $629800 ; @manifest-org-bank=$62",
+        "GbcMech_Bank62Start:",
+        "GbcMech_CurrentTable:",
+        "GbcMech_BridgeTable:",
+        "GbcMech_ExpandedRoomMode:",
+        "GbcMech_Bank62End:"
+      ]
+    },
+    {
+      "id": "gbc_dungeon_mechanics_sram_7ef487",
+      "owner": "GBC Dungeon Mechanics persistent switch-bridges ($7EF487) and expanded RoomState solved bits $0128-$014F ($7EF488-$7EF48C)",
+      "space": "save_buffer",
+      "base": 8320135,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file 6-byte block inside FreeBlock_Dreams ($7EF487-$7EF48C, strictly after DreamMemoryFlags $7EF486 and below $7EF49F): GbcDungeonBridgeFlags ($7EF487, 1B) and GbcExpandedSolvedBits ($7EF488-$7EF48C, 5B = 40 rooms $0128-$014F).",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF487-$7EF48C.",
+      "save": "Saved and checksummed inside SRAM page 7E:F000..7E:F4FF.",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Dungeons/gbc_dungeon_mechanics.asm"
+      ],
+      "aliases": [
+        "!GbcBridge_Jabu131          = $01",
+        "!GbcBridge_Jabu132          = $02",
+        "GbcExpandedSolvedBits         = $7EF488"
+      ],
+      "anchors": [
+        "GbcDungeonBridgeFlags         = $7EF487 ; 1 byte",
+        "GbcExpandedSolvedBits         = $7EF488 ; 5 bytes ($7EF488..$7EF48C) for rooms $0128..$014F"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "GbcDungeonBridgeFlags",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "gbc_dungeon_mechanics_wram_7ecff7",
+      "owner": "GBC Dungeon Mechanics transient WRAM ($7ECFF7-$7ECFFE)",
+      "space": "wram",
+      "base": 8310775,
+      "size": 8,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 8-byte WRAM block strictly between Weather_WramEnd ($7ECFF7) and Lens_HdmaTable ($7ED000): LastRoomLo/Hi, PrevCrystal, NmiPending ($80 sentinel), NmiBridgeIdx, FlashTimer, PrevShutter, CurrentRipple.",
+      "reset": "Initialized on every room load in GbcMech_OnRoomLoad and room-change edge in GbcMech_Tick; NMI upload requires exact $80 sentinel.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/gbc_dungeon_mechanics.asm"
+      ],
+      "aliases": [
+        "GbcMech_LastRoomLo          = $7ECFF7",
+        "GbcMech_LastRoomHi          = $7ECFF8",
+        "GbcMech_PrevCrystal         = $7ECFF9",
+        "GbcMech_NmiPending          = $7ECFFA",
+        "GbcMech_NmiBridgeIdx        = $7ECFFB",
+        "GbcMech_FlashTimer          = $7ECFFC",
+        "GbcMech_PrevShutter         = $7ECFFD",
+        "GbcMech_CurrentRipple       = $7ECFFE"
+      ],
+      "anchors": [
+        "GbcMech_WramStart           = $7ECFF7",
+        "GbcMech_WramEnd             = $7ECFFF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "GbcMech_WramStart",
+        "bank00_mirror": false
+      }
     }
   ],
   "lifetime_aliases": [],

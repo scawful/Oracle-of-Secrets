@@ -457,6 +457,9 @@ GlaciaProto_AfterColLoad:
   TXA : CLC : ADC.w #$0040 : TAX
   DEY : BNE .dc_loop
 .done
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_AfterColLoad
+endif
   REP #$30 : PLY : PLX : PLA : PLP
   JML $01BE16
 }

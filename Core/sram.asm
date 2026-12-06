@@ -1239,6 +1239,24 @@ DreamMemoryFlags              = $7EF486
 assert DreamMemoryFlags+1 <= $7EF49F, "DreamMemoryFlags overlapped $7EF49F"
 
 ; =========================================================
+; GBC Dungeon Mechanics persistent state ($7EF487..$7EF48C, 6 bytes)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save
+; checksum ($7EF000-$7EF4FF), zeroed on new-file init ($0CC321).
+;   - GbcDungeonBridgeFlags ($7EF487, 1B): bitmask of materialized switch-bridges
+;       bit 0 ($01) = Jabu $0131 Sluice Canal bridge (x=28..35, y=34..37)
+;       bit 1 ($02) = Jabu $0132 Siphon Vault bridge (x=38..45, y=34..37)
+;       bits 2..7   = reserved for future GBC chambers
+;   - GbcExpandedSolvedBits ($7EF488..$7EF48C, 5B = 40 bits):
+;       1 bit per OOSR v1+v2 expanded room ($0128..$014F):
+;       byte = (room - $0128) >> 3, mask = 1 << ((room - $0128) & 7).
+!GBC_DUNGEON_MECH_SRAM_DEFINED = 1
+GbcDungeonBridgeFlags         = $7EF487 ; 1 byte
+  !GbcBridge_Jabu131          = $01
+  !GbcBridge_Jabu132          = $02
+GbcExpandedSolvedBits         = $7EF488 ; 5 bytes ($7EF488..$7EF48C) for rooms $0128..$014F
+assert GbcDungeonBridgeFlags == $7EF487 && GbcExpandedSolvedBits+5 <= $7EF49F, "GBC dungeon mechanics SRAM overlapped $7EF49F"
+
+; =========================================================
 ; Jabu offering route & OOA water level state.
 ; Exact signatures keep unrelated old-save values inert.
 ; Allocated in FreeBlock_Dreams right after OOSD ($7EF46B..$7EF480).

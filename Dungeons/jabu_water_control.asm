@@ -239,6 +239,18 @@ JabuWater_SyncBasins:
   LDA.b $A1 : CMP.b #$01 : BEQ +
     BRL .done
   +
+  ; Only run dynamic 3-level B1/1F basin overrides on 1F ($0130..$013F) when
+  ; OOSR v2 B1 ($0140) is actually staged ($22:FE00 >= $8000). On 1F-only
+  ; builds where $0130..$0134 author static 0x0C9 deep-water moats directly,
+  ; leave authored COLMAPA/B intact so JabuWaterLevel==0 does not dry them out.
+  LDA.b $A0 : CMP.b #$40 : BCS .allow_basin_sync
+  REP #$20
+  LDA.l ExpandedRooms_ExtHeaderPtrs
+  CMP.w #$8000
+  SEP #$20
+  BCS .allow_basin_sync
+    BRL .done
+.allow_basin_sync
 
   ; Preserve caller's DP $00..$09 before using them as local scratch
   REP #$20
