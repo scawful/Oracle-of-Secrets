@@ -6633,7 +6633,7 @@
     },
     {
       "id": "lyra_stripe_stash_code_4dc100",
-      "owner": "Lyra stripe stash helpers and Lyra_ResidentReadTerrainWord ($4DC100-$4DC1FF)",
+      "owner": "Lyra stripe stash helpers, Lyra_ResidentReadTerrainWord, and Lyra_ResidentIndexToRow ($4DC100-$4DC1FF)",
       "space": "snes_rom",
       "base": 5095680,
       "size": 256,

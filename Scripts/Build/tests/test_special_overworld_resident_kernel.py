@@ -106,7 +106,14 @@ class SpecialOverworldResidentKernelTest(unittest.TestCase):
                              N.RESIDENT_WORD_CODE_LIMIT)
         start = labels['Lyra_ResidentAtlasCodeStart']
         end = labels['Lyra_ResidentAtlasCodeEnd']
-        permitted = [(N.pc(start), N.pc(start) + end - start)]
+        stash_start = labels['Lyra_StripeStashCodeStart']
+        stash_end = labels['Lyra_StripeStashCodeEnd']
+        self.assertEqual(stash_start, 0x4DC100)
+        self.assertLessEqual(stash_end, 0x4DC200)
+        permitted = [
+            (N.pc(start), N.pc(start) + end - start),
+            (N.pc(stash_start), N.pc(stash_start) + stash_end - stash_start),
+        ]
         for site, suffix, size in HOOKS:
             target = labels['Lyra_Resident' + suffix]
             expected = b'\x22' + target.to_bytes(3, 'little') + b'\xEA' * (size - 4)
@@ -133,9 +140,15 @@ class SpecialOverworldResidentKernelTest(unittest.TestCase):
                 result, image, labels = assemble(directory, original, constants(capacity))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 start, end = (labels['Lyra_ResidentAtlasCode' + suffix] for suffix in ('Start', 'End'))
+                stash_start, stash_end = (labels['Lyra_StripeStashCode' + suffix] for suffix in ('Start', 'End'))
                 self.assertEqual(start, N.RESIDENT_WORD_CODE_BASE)
                 self.assertLessEqual(end, N.RESIDENT_WORD_CODE_LIMIT)
-                permitted = [(N.pc(start), N.pc(start) + end - start)]
+                self.assertEqual(stash_start, 0x4DC100)
+                self.assertLessEqual(stash_end, 0x4DC200)
+                permitted = [
+                    (N.pc(start), N.pc(start) + end - start),
+                    (N.pc(stash_start), N.pc(stash_start) + stash_end - stash_start),
+                ]
                 for site, suffix, size in HOOKS:
                     target = labels['Lyra_Resident' + suffix]
                     expected = b'\x22' + target.to_bytes(3, 'little') + b'\xEA' * (size - 4)

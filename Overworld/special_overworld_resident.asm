@@ -113,20 +113,14 @@ endif
 endif
 ?special:
 if <full> == 1
-    JML ?fast|$800000
-?fast:
-    PHP : PHD : PEA.w $0000 : PLD : CLD
-    LDA.w <old>, Y
-    PHA : PHX : PHY
-    LDA.w #<quadrant> : PHA
-    JSR <source>
-    BCC ?restore
-    STA $07,S
-?restore:
-    PLA : PLY : PLX : PLA : PLD : PLP
-    PHA : PLA
-    STA.l <destination>, X
-    RTL
+    PHP : PHD
+    LDA.w <old>, Y : PHA
+    LDA.w #<quadrant>
+  if <destination> == $7F2000
+    JML Lyra_ResidentFull2000Tail|$800000
+  else
+    JML Lyra_ResidentFull2040Tail|$800000
+  endif
 else
 if <stash> == 1
   if <quadrant> == $0000
@@ -154,6 +148,28 @@ endmacro
 pushpc
 org !LYRA_CURRENT_RESIDENT_CODE_BASE
 Lyra_ResidentAtlasCodeStart:
+Lyra_ResidentFull2000Tail:
+    PEA.w $0000 : PLD : CLD
+    PHX : PHY : PHA
+    JSR Lyra_ResidentFullWord
+    BCC .restore
+    STA $07,S
+.restore:
+    PLA : PLY : PLX : PLA : PLD : PLP
+    PHA : PLA
+    STA.l $7F2000, X
+    RTL
+Lyra_ResidentFull2040Tail:
+    PEA.w $0000 : PLD : CLD
+    PHX : PHY : PHA
+    JSR Lyra_ResidentFullWord
+    BCC .restore
+    STA $07,S
+.restore:
+    PLA : PLY : PLX : PLA : PLD : PLP
+    PHA : PLA
+    STA.l $7F2040, X
+    RTL
 Lyra_ResidentHorizontalWordTail:
     PEA.w $0000 : PLD : CLD
     PHX : PHY : PHA
@@ -442,24 +458,6 @@ Lyra_ResidentPageLookup:
     PLA : STA.b $02 : PLA : STA.b $00
 .native:
     CLC : RTS
-
-; Shared two-level block->row index lookup.
-; In: [$00] = FastROM index table, Y = origY (Tile16*8 + quad*2).
-; Out: C=1, A = nonzero row_id (1..255), Y = origY; or C=0 on miss. Preserves X.
-Lyra_ResidentIndexToRow:
-    PHY                                ; 1,S = origY
-    TYA : XBA : AND.w #$00FF : TAY
-    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
-    CMP.w #$0081 : BCS .miss
-    DEC : ASL #5 : CLC : ADC.w #$0080 : PHA
-    LDA $03,S : LSR #3 : AND.w #$001F : CLC : ADC $01,S : TAY
-    PLA
-    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
-    PLY
-    SEC : RTS
-.miss:
-    PLY
-    CLC : RTS
 Lyra_ResidentLookup_End:
 
 
@@ -555,6 +553,25 @@ endif
     PLX : PLA : PLD : PLP
     CLC : RTL
 Lyra_ResidentReadTerrainWord_End:
+
+; Shared two-level block->row index lookup (same bank $4D: plain JSR).
+; In: [$00] = FastROM index table, Y = origY (Tile16*8 + quad*2).
+; Out: C=1, A = nonzero row_id (1..255), Y = origY; or C=0 on miss. Preserves X.
+Lyra_ResidentIndexToRow:
+    PHY                                ; 1,S = origY
+    TYA : XBA : AND.w #$00FF : TAY
+    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
+    CMP.w #$0081 : BCS .miss
+    DEC : ASL #5 : CLC : ADC.w #$0080 : PHA
+    LDA $03,S : LSR #3 : AND.w #$001F : CLC : ADC $01,S : TAY
+    PLA
+    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
+    PLY
+    SEC : RTS
+.miss:
+    PLY
+    CLC : RTS
+Lyra_ResidentIndexToRow_End:
 Lyra_StripeStashCodeEnd:
 assert pc() <= !LYRA_STRIPE_STASH_CODE_END, "Stripe stash code exceeds its slice"
 pullpc
