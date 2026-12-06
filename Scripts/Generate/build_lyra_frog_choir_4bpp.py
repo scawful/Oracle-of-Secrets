@@ -365,8 +365,8 @@ def render_preview(blob: bytes, out_png: Path, map_aa_png: Path | None = None) -
             (12 * 16 - 2, 12 * 16 + 0, SP2, 0, 4, False, True),   # Blue Soprano SW of Basin (clears mushroom!)
             (13 * 16 + 8, 10 * 16 - 2, SP1, 0, 2, False, False),  # Red Alto N center of Basin
             (15 * 16 + 2, 12 * 16 + 0, SP4, 6, 4, False, True),   # Gold Tenor SE of Basin (clears flower!)
-            (26 * 16 + 2, 15 * 16 + 2, SP4, 0, 4, True, True),    # Emerald Conductor E Perch NE sand (clears Link+Mask!)
-            (27 * 16 + 2, 16 * 16 + 4, SP1, 6, 2, False, False),  # Pearl-White Bass E Perch E sand
+            (26 * 16 + 4, 16 * 16 + 0, SP4, 0, 4, True, True),    # Emerald Conductor E Perch sand (clears Link+Mask+conch!)
+            (27 * 16 + 4, 16 * 16 + 14, SP1, 6, 2, False, False), # Pearl-White Bass E Perch E sand
         ]
         for px, py, pal, base_col, pose_off, has_crown, has_note in placements:
             if pose_off == 4:

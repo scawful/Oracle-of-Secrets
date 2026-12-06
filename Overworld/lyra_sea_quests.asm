@@ -190,11 +190,11 @@ LyraQuest_AddSplash      = $0998FC ; AddTransitionSplash (A=$15, Y=$00)
 
 ; --- Q2: $AA 5-Color Frog Choir world coordinates (syncable with @island-builder!) ---
 ; Origin $0400, $0A00: 3 choir frogs frame the 2x2 Salt Basin; Conductor + Bass flank E Perch
-; strictly clear of Link's (25,16) stand tile AND (25,15) overhead Frog Mask receipt pose!
-!LyraQ2_Frog0_X        = $05A2 ; Emerald Green Conductor (SP-4, E Perch NE sand tile 26,15)
-!LyraQ2_Frog0_Y        = $0AF2
-!LyraQ2_Frog1_X        = $05B2 ; Pearl-White Bass        (SP-1 alt, E Perch E sand tile 27,16)
-!LyraQ2_Frog1_Y        = $0B04
+; strictly clear of Link's (25,16) stand tile, (25,15) Frog Mask pose, & (26,14) conch shell!
+!LyraQ2_Frog0_X        = $05A4 ; Emerald Green Conductor (SP-4, E Perch open sand tile 26,16 +4px)
+!LyraQ2_Frog0_Y        = $0B00
+!LyraQ2_Frog1_X        = $05B4 ; Pearl-White Bass        (SP-1 alt, E Perch open sand tile 27,17 +4px)
+!LyraQ2_Frog1_Y        = $0B0E
 !LyraQ2_Frog2_X        = $04BE ; Sky-Blue Soprano        (SP-2, Basin SW grass tile 12,12 -2px)
 !LyraQ2_Frog2_Y        = $0AC0
 !LyraQ2_Frog3_X        = $04D8 ; Coral-Red Alto          (SP-1, Basin N-center grass tile 13.5,10 -2px)
