@@ -1541,6 +1541,9 @@ Ganondorf_NmiUpload:
   CLC : RTL
 
 .room_ok
+  LDA.b $14 : ORA.b $15 : BEQ +         ; defer 1 VBlank if stripes ($14) or CGRAM ($15) pending
+    CLC : RTL
+  +
   LDA.w BossReinject : BIT.b #$40 : BNE .beast
 
   ; --- Human Ganondorf ($80..$87: 8 x $0400 B) ---
