@@ -13,7 +13,12 @@ A v2 tape (schema ``oos.route-tape.v2``) instead:
   ``!ENABLE_RNG_PIN`` build so the seed never reads the H-counter);
 * holds one controller input per *game* frame: a step sets the pad and runs
   hardware frames until the frame counter ``$1A`` ticks, so lag frames hold the
-  same input instead of consuming the next one;
+  same input instead of consuming the next one. With ``"pad_timing": "read"``
+  (new tapes) a step also waits until the main loop is idle (``$12 = 0``), so the
+  pad is latched for the next joypad read and every game frame reads the previous
+  step's pad on any build; tapes without the field use the original ``tick``
+  timing, whose pad-to-frame mapping depends on the build's lag frames (see
+  PAD_TIMINGS);
 * tags each step with a state key ``[module, indoors, loc, x, y]`` (``loc`` is
   the room when indoors, else the overworld area);
 * collapses every transition (door, stairs, scroll, scene load, spotlight,
@@ -42,6 +47,8 @@ CLI:
   route_tape.py observe  --rom R --sram S --hw-tape T [--start-frame F] --out tape.json
       convert a v1 hardware-frame run into a draft v2 tape by observing it
   route_tape.py replay   --rom R --tape tape.json [--no-rng-anchor] [--json out]
+      a tape with an ``end`` block (end_state fields: key, hp, max_hp, keys, bigkey,
+      rupees, room_flags) also fails (exit 1) unless the replay ends there
 Both honour OOS_GAMEPLAY_SELECTION / OOS_GAMEPLAY_LANE (cartridge guard).
 """
 from __future__ import annotations
@@ -73,6 +80,26 @@ TRANSITION_START_WINDOW = 60  # game frames the replay waits for a recorded tran
 
 A_MODULE, A_SUB, A_BRIGHT, A_FRAME = 0x7E0010, 0x7E0011, 0x7E0013, 0x7E001A
 A_INDOORS, A_Y, A_X, A_AREA, A_ROOM, A_SEED = 0x7E001B, 0x7E0020, 0x7E0022, 0x7E008A, 0x7E00A0, 0x7E0FA1
+A_ROOM_FLAGS = 0x7EF000
+A_NMI_FLAG = 0x7E0012  # 0 = main loop idle (next NMI reads the pads, then INC $1A); 1 = frame still running
+
+# Pad timing. The NMI reads the joypad only when $12 = 0 and the main loop increments
+# $1A right after; in LakeSnes the pad it reads is the one held through the previous
+# hardware frame. ``tick`` steps (the original v2 engine) return as soon as $1A ticks,
+# so the next pad is set before the frame finishes: without lag the game reads the
+# previous step's pad, after a lag frame it reads the current one and the previous
+# step's pad is never read. Which pad a game frame gets then depends on the build's
+# lag frames, and a tape recorded on one build desyncs on a build with fewer lag
+# frames. ``read`` steps run until $1A has ticked AND the main loop is idle ($12 = 0):
+# each step's pad is latched for the next read, so game frame k+1 always reads step
+# k's pad and the observed key is the finished frame, whatever the lag. Tapes carry
+# ``pad_timing``; tapes without it are ``tick`` (d6_clear_v2).
+PAD_TICK, PAD_READ = "tick", "read"
+PAD_TIMINGS = (PAD_TICK, PAD_READ)
+END_FIELDS = {  # name: (WRAM address, width) read for the replay end state
+    "hp": (0x7EF36D, 1), "max_hp": (0x7EF36C, 1), "keys": (0x7EF36F, 1),
+    "bigkey": (0x7EF366, 2), "rupees": (0x7EF360, 2),
+}
 
 BUTTONS = ("B", "Y", "SELECT", "START", "UP", "DOWN", "LEFT", "RIGHT", "A", "X", "L", "R")
 
@@ -107,6 +134,24 @@ def mask_of(buttons: str | int | None) -> int:
 
 def buttons_of(mask: int) -> str:
     return "+".join(b for i, b in enumerate(BUTTONS) if mask >> i & 1)
+
+
+def hw_inputs(runs: list[Any]) -> list[int]:
+    """Expand a v1 run-length input list into one pad mask per hardware frame.
+
+    Accepts ``[buttons, count]`` (route_gate inputs) and ``[count, buttons]`` (pilot
+    ``actions``, e.g. proof_tape.json) pairs; the count is the int member."""
+    out: list[int] = []
+    for i, pair in enumerate(runs):
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise TapeError(f"inputs[{i}]: expected a [buttons, count] pair, got {pair!r}")
+        a, b = pair
+        if isinstance(a, int) and not isinstance(b, int):
+            a, b = b, a
+        if not isinstance(b, int) or b < 0:
+            raise TapeError(f"inputs[{i}]: count must be a non-negative int, got {pair!r}")
+        out.extend([mask_of(a)] * b)
+    return out
 
 
 def phase(module: int, sub: int, bright: int) -> str:
@@ -208,6 +253,33 @@ def validate_steps(steps: list[Any]) -> None:
             raise TapeError(f"steps[{i}]: play rows are [mask, module, indoors, loc, x, y]")
 
 
+def end_state(emu: Any) -> dict[str, Any]:
+    """Where the replay ended: state key plus the battery fields a smoke compares."""
+    r8, r16 = emu.r8, emu.r16
+    indoors = r8(A_INDOORS)
+    loc = r16(A_ROOM) if indoors else r8(A_AREA)
+    out: dict[str, Any] = dict(key=[r8(A_MODULE), indoors, loc, r16(A_X), r16(A_Y)])
+    for name, (addr, width) in END_FIELDS.items():
+        out[name] = r16(addr) if width == 2 else r8(addr)
+    # door/chest/key-block flags of the current room ($7EF000 + 2*room, low nibble is quadrants)
+    out["room_flags"] = r16(A_ROOM_FLAGS + 2 * (loc & 0x1FF)) & 0xFFF0 if indoors else None
+    return out
+
+
+def compare_end(expected: dict[str, Any], observed: dict[str, Any], tol: int) -> dict[str, list[Any]] | None:
+    """None when every expected field matches (x/y within `tol`); else {field: [expected, observed]}."""
+    diff: dict[str, list[Any]] = {}
+    for name, want in expected.items():
+        got = observed.get(name)
+        if name == "key":
+            kd = compare_key(Key.of(want), Key.of(got), tol)
+            if kd:
+                diff["key"] = [want, got]
+        elif want != got:
+            diff[name] = [want, got]
+    return diff or None
+
+
 def game_frames(steps: list[Any]) -> int:
     return sum(int(r["n"]) if is_transition(r) else 1 for r in steps)
 
@@ -305,11 +377,18 @@ class LakeSnesEmu:
 
 
 class Engine:
-    """Game-frame stepping with transition collapse. Records rows as it plays."""
+    """Game-frame stepping with transition collapse. Records rows as it plays.
 
-    def __init__(self, emu: Any, *, max_lag: int = MAX_LAG_FRAMES):
+    ``pad_timing`` says when a step's pad reaches the game (see PAD_TIMINGS):
+    ``tick`` (legacy) returns as soon as ``$1A`` ticks; ``read`` returns once the
+    main loop is idle again, so every step's pad is the one the next NMI reads."""
+
+    def __init__(self, emu: Any, *, max_lag: int = MAX_LAG_FRAMES, pad_timing: str = PAD_TICK):
+        if pad_timing not in PAD_TIMINGS:
+            raise TapeError(f"pad_timing must be one of {PAD_TIMINGS}, got {pad_timing!r}")
         self.emu = emu
         self.max_lag = max_lag
+        self.pad_timing = pad_timing
         self.rows: list[Any] = []
         self.hw_frames = 0
         self.lag_frames = 0
@@ -325,14 +404,17 @@ class Engine:
         return phase(r8(A_MODULE), r8(A_SUB), r8(A_BRIGHT))
 
     def tick(self, mask: int) -> None:
-        """One game frame: hold `mask` until the frame counter changes."""
+        """One game frame: hold `mask` until the frame counter changes (``read``: and the
+        main loop is idle again, so `mask` is latched for the next joypad read)."""
         emu = self.emu
         before = emu.r8(A_FRAME)
         emu.set_mask(mask)
+        ticked = False
         for i in range(self.max_lag):
             emu.frame()
             self.hw_frames += 1
-            if emu.r8(A_FRAME) != before:
+            ticked = ticked or emu.r8(A_FRAME) != before
+            if ticked and (self.pad_timing == PAD_TICK or emu.r8(A_NMI_FLAG) == 0):
                 self.lag_frames += i
                 return
         raise Stall(f"frame counter stuck at {before} for {self.max_lag} hardware frames")
@@ -448,11 +530,22 @@ def sha256_bytes(blob: bytes) -> str:
 
 def make_doc(*, route: str, rom_sha256: str, start: dict[str, Any], steps: list[Any],
              checkpoints: list[dict[str, Any]] | None = None, tol: int = DEFAULT_TOL_PX,
-             provenance: dict[str, Any] | None = None) -> dict[str, Any]:
+             provenance: dict[str, Any] | None = None, end: dict[str, Any] | None = None,
+             pad_timing: str = PAD_TICK) -> dict[str, Any]:
+    """``end`` (optional): the end_state() fields ``replay`` must reproduce (smoke tapes).
+    ``pad_timing``: the Engine timing the rows were recorded with (stored unless ``tick``)."""
     validate_steps(steps)
-    return dict(schema=SCHEMA, route=route, recorded_on=rom_sha256, start=start, tolerance_px=tol,
-                rows=len(steps), game_frames=game_frames(steps), checkpoints=checkpoints or [],
-                provenance=provenance or {}, steps=steps)
+    if pad_timing not in PAD_TIMINGS:
+        raise TapeError(f"pad_timing must be one of {PAD_TIMINGS}, got {pad_timing!r}")
+    doc = dict(schema=SCHEMA, route=route, recorded_on=rom_sha256, start=start, tolerance_px=tol,
+               rows=len(steps), game_frames=game_frames(steps), checkpoints=checkpoints or [],
+               provenance=provenance or {})
+    if pad_timing != PAD_TICK:
+        doc["pad_timing"] = pad_timing
+    if end:
+        doc["end"] = end
+    doc["steps"] = steps
+    return doc
 
 
 def dump_doc(doc: dict[str, Any]) -> str:
@@ -470,8 +563,17 @@ def load_doc(path: Path, sha256: str | None = None) -> dict[str, Any]:
     doc = json.loads(blob)
     if doc.get("schema") != SCHEMA:
         raise TapeError(f"tape {path}: schema must be {SCHEMA}")
+    pad_timing_of(doc)
     validate_steps(doc["steps"])
     return doc
+
+
+def pad_timing_of(doc: dict[str, Any]) -> str:
+    """The Engine pad timing a tape was recorded with (tapes before ``pad_timing``: tick)."""
+    timing = doc.get("pad_timing", PAD_TICK)
+    if timing not in PAD_TIMINGS:
+        raise TapeError(f"tape pad_timing must be one of {PAD_TIMINGS}, got {timing!r}")
+    return timing
 
 
 # --------------------------------------------------------------------------------------
@@ -513,27 +615,31 @@ def _cli_replay(args: argparse.Namespace) -> int:
         boot_start(rt, Path(os.path.expandvars(start["sram_path"])).read_bytes(), int(start["slot"]))
         emu = LakeSnesEmu(rt)
         start_anchor(emu)
-        engine = Engine(emu)
+        engine = Engine(emu, pad_timing=pad_timing_of(doc))
         t0 = time.monotonic()
         res = replay_steps(engine, doc["steps"], tol=args.tol if args.tol is not None else doc["tolerance_px"],
                            rng_anchor=not args.no_rng_anchor)
         res["wall_seconds"] = round(time.monotonic() - t0, 1)
         res["end_key"] = engine.key().as_list()
+        res["end_state"] = end_state(emu)
         res["sram_sha256"] = sha256_bytes(rt.read_sram())
     finally:
         rt.close()
+    tol = args.tol if args.tol is not None else doc["tolerance_px"]
+    res["end_diff"] = compare_end(doc["end"], res["end_state"], tol) if doc.get("end") else None
+    res["end_match"] = None if not doc.get("end") else res["end_diff"] is None
     text = json.dumps(res, indent=1)
     if args.json:
         Path(args.json).write_text(text + "\n")
     print(text)
-    return 0 if res["status"] == "complete" else 1
+    return 0 if res["status"] == "complete" and res["end_match"] is not False else 1
 
 
 def _cli_observe(args: argparse.Namespace) -> int:
     raw = json.loads(Path(args.hw_tape).read_text())
     for part in args.key.split("."):
         raw = raw[part]
-    hw = [mask_of(b) for b, n in raw for _ in range(int(n))]
+    hw = hw_inputs(raw)
     rt = open_runtime(Path(args.rom).read_bytes())
     try:
         rt.load_sram(Path(args.sram).read_bytes())

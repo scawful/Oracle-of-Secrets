@@ -933,7 +933,7 @@ def replay_v2(route: Route, rom_bytes: bytes, *, artifacts: Path | None = None, 
         rtp.boot_start(rt, seed, route.slot)
         emu = rtp.LakeSnesEmu(rt)
         rtp.start_anchor(emu)
-        engine = rtp.Engine(emu)
+        engine = rtp.Engine(emu, pad_timing=rtp.pad_timing_of(doc))
 
         def read(name: str) -> int:
             addr, width = FIELDS[name]
