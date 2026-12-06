@@ -54,6 +54,14 @@ D8Farore_Follow:
     DEC : STA.l D8Farore_HoldTouchGrace
   +
 
+  ; Royal Garrison Wind-Bell gallery: stay grounded in East gallery across
+  ; wooden louvers (never chase/teleport across louvers) and run Wind-Bell tick.
+  JSL GarrisonBell_IsRoom : BCC .not_garrison
+    JSL GarrisonBell_Tick
+    JSR D8Farore_ApplyRestingPose
+    JMP .done
+  .not_garrison
+
   ; --- Active Hold-on-Plate / Grounded Sitting state ---
   LDA.l D8Farore_HoldActive : BNE + : JMP .not_holding : +
     LDA.l D8Farore_HoldRoomLo : CMP.b $A0 : BEQ .hold_same_room
@@ -686,18 +694,35 @@ D8Farore_ProbeSpriteOnPlate:
   SEC : RTS
 }
 
+; Generalized partner-swap / hold allowlist (D8 Sky Tower + Garrison Wind-Bell).
+; Out: C=1 allowed (A=$01 D8 Tower, A=$02 Garrison Wind-Bell), C=0 disallowed (A=$00).
+; Preserves X, Y, DBR, and P bits except N/Z/C.
+D8Farore_IsPartnerAllowlisted:
+{
+  PHP : PHB : PEA $0000 : PLB : PLB
+  SEP #$30
+  LDA.b $1B : BEQ .no
+  LDA.w $040C : CMP.b #$04 : BNE .check_garrison
+  LDA.l $7EF37A : AND.b #$80 : BNE .no
+    LDA.b #$01 : PLB : PLP : SEC : RTL
+.check_garrison
+  JSL GarrisonBell_IsRoom : BCC .no
+    LDA.b #$02 : PLB : PLP : SEC : RTL
+.no
+  LDA.b #$00 : PLB : PLP : CLC : RTL
+}
+
 ; Called by FaroreSwap_RestoreLink (Y = companion slot, M/X=8, DBR=$00).
 ; Preserves Playable Farore's facing ($2F) on conversion to sprite, grounds
 ; SprHeight=0, clears trail latch so next follow tick re-seeds cleanly, syncs
-; render coords/priority, and latches seated HoldActive if restored on a plate.
+; render coords/priority, and latches seated HoldActive if restored on a plate
+; (D8 Tower) or floor treadle (Garrison Wind-Bell gallery).
 ; Out: C=1 latched, C=0 not latched. Preserves X and Y.
 D8Farore_CheckPlateAutoLatch:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
-  LDA.b $1B : BEQ .no
-  LDA.w $040C : CMP.b #$04 : BNE .no
-  LDA.l $7EF37A : AND.b #$80 : BNE .no
+  JSL D8Farore_IsPartnerAllowlisted : BCC .no
   PHX
   TYX
   STZ.w SprHeight,X
@@ -706,8 +731,12 @@ D8Farore_CheckPlateAutoLatch:
   LDA.b $2F : AND.b #$06 : LSR A
   STA.l D8Farore_LastDir
   STA.w SprMiscC,X
+  JSL GarrisonBell_IsRoom : BCC .probe_d8
+    JSL GarrisonBell_IsSpriteOnTreadle : BCS .do_latch
+.probe_d8
   JSR D8Farore_ProbeSpriteOnPlate
   BCC .not_plate
+.do_latch
     LDA.b #$01 : STA.l D8Farore_HoldActive
     LDA.b $A0  : STA.l D8Farore_HoldRoomLo
     LDA.b #$18 : STA.l D8Farore_HoldTouchGrace
@@ -716,22 +745,30 @@ D8Farore_CheckPlateAutoLatch:
     LDA.b #$2B : STA.w $012F
     JSR D8Farore_ApplySitPose
     JSR D8Farore_SyncRenderStateLocal
+    JSL GarrisonBell_OnSwapBackLatch
     PLX
     PLB : PLP : SEC : RTL
 .not_plate
   JSR D8Farore_ApplyIdlePose
   JSR D8Farore_SyncRenderStateLocal
+  JSL GarrisonBell_OnSwapBackRelease
   PLX
 .no
   PLB : PLP : CLC : RTL
 }
 
 ; Queried by RoomTag_SomariaSocketDoor ($24) in Dungeons/custom_tag.asm.
-; Preserves DBR, D, X, Y, M/X widths, and Carry reports plate-held state (C=1 held).
+; In D8 Tower: C=1 iff Farore is actively holding a floor plate in this room.
+; In Garrison Wind-Bell gallery: C=1 iff the brass bell is latched on its stay.
+; Preserves DBR, D, X, Y, M/X widths, and Carry reports gate-held state.
 D8Farore_IsHoldingPlate:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
+  JSL GarrisonBell_IsRoom : BCC .check_d8
+    JSL GarrisonBell_IsBellLatched : BCC .no
+      PLB : PLP : SEC : RTL
+.check_d8
   LDA.b $1B : BEQ .no
   LDA.w $040C : CMP.b #$04 : BNE .no
   LDA.l D8Farore_HoldActive : BEQ .no
@@ -860,6 +897,7 @@ D8Farore_OnTransitionWait:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
+  JSL GarrisonBell_OnTransitionWait
   LDA.b $10 : CMP.b #$07 : BNE .done
   LDA.b $11 : CMP.b #$01 : BNE .done
   LDA.l D8Farore_HoldActive : BNE .done
@@ -874,6 +912,7 @@ D8Farore_OnTransitionWait:
 ; Mirror Playable Farore's live facing ($2F) into D8Farore_LastDir while L-swapped
 ; and arm D8Farore_Reserved + clear SprMiscA so conversion back to companion is seamless.
 ; Preserves Parked Link pose ($10..$13) in SprGfx,X (defaulting to $11 Down if unset).
+; In Garrison Wind-Bell gallery, ticks treadle & wooden louvers live as Farore walks.
 D8Farore_SyncFromPlayable:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
@@ -890,6 +929,9 @@ D8Farore_SyncFromPlayable:
   LDA.b #$11 : STA.w SprGfx,X         ; Parked Link Down Idle fallback
 .pose_ok
   LDA.b #$01 : STA.l D8Farore_Reserved
+  JSL GarrisonBell_IsRoom : BCC .sync_done
+    JSL GarrisonBell_Tick
+.sync_done
   PLB : PLP : RTL
 }
 
@@ -932,11 +974,20 @@ D8Farore_SyncRenderStateLocal:
 ; - Uses layer-matched OAM priority ($05 & #$30) and true v8 MC7 side-profile
 ;   body tiles ($A6 Stand, $AE Stride A, $E8 Stride B) for Left/Right poses.
 ; Preserves DP $00..$05, X, Y, DBR, and P for D8Farore_DrawGroundShadow.
+; Returns C=1 iff current room is a D8 Farore member OR Garrison Wind-Bell gallery.
+D8Farore_IsDrawMember:
+{
+  JSL D8Farore_IsMember : BCS .yes
+  JSL GarrisonBell_IsRoom
+.yes
+  RTS
+}
+
 D8Farore_Draw:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
-  JSL D8Farore_IsMember : BCC .done
+  JSR D8Farore_IsDrawMember : BCC .done
   JSL D8Farore_HideInBossArena : BCS .done
   JSL Sprite_PrepOamCoord : BCS .done
   JSL Sprite_OAM_AllocateDeferToPlayer
@@ -1032,7 +1083,7 @@ D8Farore_EmitOam16:
 D8Farore_DrawGroundShadow:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
-  JSL D8Farore_IsMember : BCC .done
+  JSR D8Farore_IsDrawMember : BCC .done
   REP #$20
   LDA.b $00
   CMP.w #$0100 : BCC .visible_x
@@ -1189,4 +1240,12 @@ assert pc()-D8Farore_SideBodyTiles == $0180, "D8Farore_SideBodyTiles must be 384
 
 D8Farore_FollowEnd:
 assert pc() <= $6AE000, "Bank $6A D8Farore follow exceeded $6AD000-$6ADFFF"
+pullpc
+
+; Royal Garrison Wind-Bell Gate (Bank $2A tail $2AFB00-$2AFFFF, 1,280 B;
+; strictly >= $2AFB00 so it never collides with Fortress D9 $2AF820-$2AFAFF).
+pushpc
+org $2AFB00 ; @manifest-org-bank=$2A
+incsrc "Dungeons/garrison_wind_bell.asm"
+assert pc() <= $2B0000, "Bank $2A Garrison Wind-Bell exceeded $2AFB00-$2AFFFF"
 pullpc
