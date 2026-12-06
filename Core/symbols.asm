@@ -623,6 +623,23 @@ Minecart_RubbleParking = LooseRubble_RoomAttrs+$40
 assert Minecart_RubbleParking+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
+; GBC Dungeon Mechanics transient WRAM ($7EDD80..$7EDD87, 8 bytes),
+; strictly inside the free gap ($7EDD80..$7EDDFF) after Minecart_RubbleParking
+; ($7EDD40..$7EDD7F) and below KingDodongo ($7EDE00), leaving $7ECFF7..$7ECFFF
+; free for Act III (OracleCredits_ExitDelay / D9ColorFloor / GarrisonBell).
+!GBC_DUNGEON_MECH_WRAM_DEFINED = 1
+GbcMech_WramStart           = $7EDD80
+GbcMech_LastRoomLo          = $7EDD80 ; 1B: cached $A0 low byte for room-entry edge detection
+GbcMech_LastRoomHi          = $7EDD81 ; 1B: cached $A1 high byte
+GbcMech_PrevCrystal         = $7EDD82 ; 1B: cached ($7EC172 & 1) crystal switch state in current room
+GbcMech_NmiPending          = $7EDD83 ; 1B: $00=idle, $80=pending NMI bridge BG1 VRAM DMA
+GbcMech_NmiBridgeIdx        = $7EDD84 ; 1B: byte offset into GbcMech_BridgeTable
+GbcMech_FlashTimer          = $7EDD85 ; 1B: bridge materialization shimmer countdown
+GbcMech_PrevShutter         = $7EDD86 ; 1B: cached $0468 shutter state for room-clear persistence
+GbcMech_CurrentRipple       = $7EDD87 ; 1B: active water-current zone latch/cadence
+GbcMech_WramEnd             = $7EDD88
+assert GbcMech_WramStart == Minecart_RubbleParking+$40 && GbcMech_WramEnd <= $7EDE00, "GbcMech WRAM overlapped Minecart_RubbleParking or $7EDE00"
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this

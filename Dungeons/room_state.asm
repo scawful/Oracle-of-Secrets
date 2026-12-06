@@ -81,22 +81,27 @@ RoomState_BitMask:
 ; Internal helpers: M16 X16, room id in A. Clobber A and X only.
 ; ---------------------------------------------------------
 
-; Out: A = mode byte (0 for rooms >= $128).
+; Out: A = mode byte (0 for rooms >= $128 unless GBC expanded mechanics handles $0128..$014F).
 RoomState_ModeOf:
 {
-  CMP.w #$0128 : BCS .none
+  CMP.w #$0128 : BCS .expanded
   TAX
   LDA.l RoomStateMode,X : AND.w #$00FF
   RTS
-  .none
+  .expanded
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_ExpandedModeOf
+  RTS
+else
   LDA.w #$0000
   RTS
+endif
 }
 
 ; Out: carry set if the room's bit is set.
 RoomState_TestRoom:
 {
-  CMP.w #$0128 : BCS .no
+  CMP.w #$0128 : BCS .expanded
   PHA                                  ; 3,S = room
   AND.w #$0007 : TAX
   LDA.l RoomState_BitMask,X : AND.w #$00FF
@@ -106,15 +111,20 @@ RoomState_TestRoom:
   CMP.w #$0001                         ; carry = bit set
   PLA : PLA                            ; PLA keeps carry
   RTS
-  .no
+  .expanded
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_TestExpandedRoom
+  RTS
+else
   CLC
   RTS
+endif
 }
 
 ; Sets the room's bit.
 RoomState_SetRoom:
 {
-  CMP.w #$0128 : BCS .out
+  CMP.w #$0128 : BCS .expanded
   PHA                                  ; 3,S = room
   AND.w #$0007 : TAX
   LDA.l RoomState_BitMask,X : AND.w #$00FF
@@ -124,7 +134,11 @@ RoomState_SetRoom:
   LDA.l RoomSolvedBits,X : ORA 1,S : STA.l RoomSolvedBits,X
   REP #$20
   PLA : PLA
-  .out
+  RTS
+  .expanded
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_SetExpandedRoom
+endif
   RTS
 }
 
@@ -295,6 +309,9 @@ RoomState_RestoreStarFloor:
 {
   JSL GlaciaProto_OnRoomLoad
   JSL ShrinePearl_OnRoomLoad
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_OnRoomLoad
+endif
   LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BNE .done
   JSL RoomState_IsSolved : BCC .done
   PHX

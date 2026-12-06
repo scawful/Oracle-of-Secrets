@@ -8,7 +8,7 @@ Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratc
 3. **Never Steal Overlay/Event/Door/Reveal/Shared Tile16s or Sheets:** `0` static uses != free. Allocate via `check_tile16_pins.py` + `z3ed overworld-tile16-refs --free --asm-root . --pins Data/tile16_pins.json`; never `--update` pins; keep Tile8 `OverworldTileTypes` (`$0E9459`); prove `0 px` diff on foreign maps (`$00-$BF`).
 4. **Slow Down & Double-Check (`>=2x` Image Gate):** Check PNGs via `read_file` at `>=2x`/`3x` vs MC/SePH/ALTTP donors & neighbors: N/S & W/E flips, 8px shifts, inner/outer corners, 4-wall trim shade, BG1 idx-0 black boxes, 2x2 (`16x16px`) Link clearance, closed bounds, `dungeon-doctor --all`, & real door/stair entry + OAM `0..255 x 24..216`. Asks: `<=4`-panel `>=2x` (`>=768px`) cropped/boxed PNGs (ROM-font text).
 5. **Lease & Repo-ROM Lockstep:** `lane_lease.py claim` first; commit `Data/dungeons/custom_collision.json`/manifests with live writes; no ASM `*-remix.bin`/collision swaps.
-6. **One Task Per Session:** `<=40`-line handoff (`scratchpad/handoffs/<lane>/`); stop at land, **1st compaction**, or `2h`.
+6. **One Task Per Session:** `<=40`-line handoff (`scratchpad/handoffs/<lane>/`); lanes stop at task done or `2h` (not at compaction; scawful 2026-12-06); coordinators hand off at 1st compaction or `2h`.
 
 ## Room and campaign handoffs
 

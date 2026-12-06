@@ -69,6 +69,19 @@ endif
     JSL ShieldWorld_SyncBoth
     BRA .return
   .dark_world
+if defined("MERMAID_FORM_DEFINED")
+    JSL Mermaid_IsUnderwaterArea : BCC .want_gbc
+      LDA.w !CurrentMask : CMP.b #$0E : BNE .apply_mermaid
+      LDA.b $BC : CMP.b #$3B : BEQ .return
+    .apply_mermaid
+      LDA.b #$0E : STA.w $02B2
+      LDA.b #$3B : STA.b $BC
+      LDA.b #$FF : STA.l Mermaid_UploadedFrame
+      JSL UpdateGbcPalette|$800000
+      JSL ShieldWorld_SyncBoth
+      BRA .return
+    .want_gbc
+endif
     LDA.w !CurrentMask : CMP.b #$06 : BNE .apply_gbc
     LDA.b $BC : CMP.b #$3B : BEQ .return
   .apply_gbc

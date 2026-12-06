@@ -345,54 +345,66 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         cls._lib = C.CDLL(str(lib_path))
         cls._lib.cpu_init.restype = C.POINTER(Cpu)
 
-        work = cls._tmp_path / "src"
-        stage_test_build_sources(ROOT, work)
-        (work / "Roms").mkdir(exist_ok=True)
-        (work / ".cache").mkdir(exist_ok=True)
-        rom = work / "Roms" / "oos168x.sfc"
-        shutil.copy2(BASE_ROM, rom)
+        env_rom = os.environ.get("OOS_TEST_COMPILED_ROM")
+        env_sym = os.environ.get("OOS_TEST_COMPILED_SYM")
+        if env_rom and env_sym and Path(env_rom).is_file() and Path(env_sym).is_file():
+            rom = Path(env_rom)
+            sym_path = Path(env_sym)
+            cls._build_stdout = ""
+            cls._work_dir = ROOT
+            cls._sym_path = sym_path
+            cls._build_log_path = cls._tmp_path / "asar_build.log"
+            cls._build_log_path.write_text("", encoding="utf-8")
+            cls._rom = rom.read_bytes()
+        else:
+            work = cls._tmp_path / "src"
+            stage_test_build_sources(ROOT, work)
+            (work / "Roms").mkdir(exist_ok=True)
+            (work / ".cache").mkdir(exist_ok=True)
+            rom = work / "Roms" / "oos168x.sfc"
+            shutil.copy2(BASE_ROM, rom)
 
-        subprocess.run(
-            [
-                sys.executable, "Scripts/Build/lyra_native_loaders.py",
-                "--rom", str(rom),
-                "--constants", ".cache/special_overworld_reader_constants.asm",
-                "--build-cache", ".cache",
-                "--z3ed", str(Z3ED_BIN),
-            ],
-            cwd=work, check=True, stdout=subprocess.DEVNULL,
-        )
-        subprocess.run(
-            [
-                sys.executable, "Scripts/Rooms/d4_water_rooms.py", "--derive-saved",
-                "--root", str(work), "--source", str(rom),
-                "--output", str(work / "Dungeons/generated"),
-                "--z3ed", str(Z3ED_BIN),
-            ],
-            cwd=work, check=True, stdout=subprocess.DEVNULL,
-        )
-        subprocess.run(
-            [
-                sys.executable, "Scripts/Generate/generate_water_fill_table.py",
-                "--rom", str(rom), "--count-width", "8",
-                "--out-asm", str(work / "Dungeons/generated/water_fill_table.asm"),
-            ],
-            cwd=work, check=True, stdout=subprocess.DEVNULL,
-        )
-        res = subprocess.run(
-            ["asar", "--no-title-check", "--symbols=wla", "Oracle_main.asm", str(rom)],
-            cwd=work, capture_output=True, text=True,
-        )
-        if res.returncode != 0:
-            raise AssertionError(f"Full ROM asar build failed:\n{res.stdout}\n{res.stderr}")
-        cls._build_stdout = res.stdout
-        cls._work_dir = work
-        cls._sym_path = rom.with_suffix(".sym")
-        cls._build_log_path = cls._tmp_path / "asar_build.log"
-        cls._build_log_path.write_text(res.stdout + "\n" + res.stderr, encoding="utf-8")
-        cls._rom = rom.read_bytes()
+            subprocess.run(
+                [
+                    sys.executable, "Scripts/Build/lyra_native_loaders.py",
+                    "--rom", str(rom),
+                    "--constants", ".cache/special_overworld_reader_constants.asm",
+                    "--build-cache", ".cache",
+                    "--z3ed", str(Z3ED_BIN),
+                ],
+                cwd=work, check=True, stdout=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                [
+                    sys.executable, "Scripts/Rooms/d4_water_rooms.py", "--derive-saved",
+                    "--root", str(work), "--source", str(rom),
+                    "--output", str(work / "Dungeons/generated"),
+                    "--z3ed", str(Z3ED_BIN),
+                ],
+                cwd=work, check=True, stdout=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                [
+                    sys.executable, "Scripts/Generate/generate_water_fill_table.py",
+                    "--rom", str(rom), "--count-width", "8",
+                    "--out-asm", str(work / "Dungeons/generated/water_fill_table.asm"),
+                ],
+                cwd=work, check=True, stdout=subprocess.DEVNULL,
+            )
+            res = subprocess.run(
+                ["asar", "--no-title-check", "--symbols=wla", "Oracle_main.asm", str(rom)],
+                cwd=work, capture_output=True, text=True,
+            )
+            if res.returncode != 0:
+                raise AssertionError(f"Full ROM asar build failed:\n{res.stdout}\n{res.stderr}")
+            cls._build_stdout = res.stdout
+            cls._work_dir = work
+            cls._sym_path = rom.with_suffix(".sym")
+            cls._build_log_path = cls._tmp_path / "asar_build.log"
+            cls._build_log_path.write_text(res.stdout + "\n" + res.stderr, encoding="utf-8")
+            cls._rom = rom.read_bytes()
 
-        sym = rom.with_suffix(".sym").read_text(errors="ignore")
+        sym = cls._sym_path.read_text(errors="ignore")
         labels: dict[str, int] = {}
         defines: dict[str, int] = {}
         for line in sym.splitlines():
@@ -800,7 +812,8 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
 
         c = self._cpu()
 
-        # KORL unlock via Boat_SyncKorlUnlock
+        # Ruling 2026-12-06: Flippers & ferry crossings do NOT unlock KORL_Unlocked;
+        # only Farore's Lyra Ship meeting (Dungeons/d7_cove_ship.asm) grants $7EF439 bit 0.
         c.clear_ram()
         c.put(0x7EF356, 0)           # No Flippers
         c.put(0x7EF439, 0)           # KORL_Unlocked = 0
@@ -809,9 +822,9 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
 
         c.put(0x7EF356, 1)           # Flippers owned
         c.run_jsr(c.addr("Boat_SyncKorlUnlock"), db=0x00)
-        self.assertEqual(c.get(0x7EF439) & 0x01, 1, "Boat must grant KORL_Unlocked once Flippers owned")
+        self.assertEqual(c.get(0x7EF439) & 0x01, 0, "Boat must NOT auto-unlock KORL from Flippers")
 
-        # KORL unlock via Zora Shrine Keeper Flippers grant ($09A -> Link_ReceiveItem $1E)
+        # Zora Shrine Keeper Flippers grant ($09A -> Link_ReceiveItem $1E) leaves KORL_Unlocked=0
         c.clear_ram()
         recv_items: list[int] = []
         link_receive_item = 0x0799AD
@@ -822,7 +835,7 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         c.cpu.x = 2
         c.run_jsr(c.addr("Zora_HandleDialogue"), db=0x36)
         self.assertEqual(recv_items, [0x1E])
-        self.assertEqual(c.get(0x7EF439) & 0x01, 0x01, "Zora Flippers gift must grant permanent KORL_Unlocked")
+        self.assertEqual(c.get(0x7EF439) & 0x01, 0x00, "Zora Flippers gift must NOT auto-unlock KORL")
 
         # Ranch Girl D5 curse lift: pre-D5 -> $010E curse text; post-D5 -> auto-lift & Milk $0187
         msgs: list[int] = []

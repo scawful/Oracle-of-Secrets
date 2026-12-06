@@ -245,6 +245,11 @@ if defined("DEKU_STICK_DEFINED")
   JSL DekuStick_RenderOam|$800000
   PLY : PLX
 endif
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  PHX : PHY
+  JSL GbcMech_RenderCurrentAndDiveOam|$800000
+  PLY : PLX
+endif
   STY.w $0354
   CPY.b #$05
   RTL
