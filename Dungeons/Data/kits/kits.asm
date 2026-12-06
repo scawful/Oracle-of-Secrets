@@ -47,7 +47,7 @@
 ; lw_fortune_smith_timber (W3_0xA2) [routed]: Wing 3 Fortune & Smithy Interiors ($A2, rooms 111/121): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + tamed mahogany/forge palette.
 ; lw_fortune_teller_timber (W3_0xA8) [routed]: Wing 3 Fortune Teller ($A8, shared Kalyxo/Abyss room 122): lw_fortune_smith_timber sheets/words/doors; expanded palette splices only row 2 hi (the timber wall colours) so the crystal ball, cobble floor and stair blocks keep palette $1E.
 ; lw_houses_timber (W3_0xA0) [routed]: Wing 3 Light World Houses & Link's House ($A0, 18 rooms incl. 11F/128/14F + shared Kalyxo/Abyss 102/107, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.
-; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): shares LW Houses Slots 1/2 & D7 Slot 6 + dedicated Ranch Slot 5 (Bank $FE: MC windows, hooped barrels, golden hay troughs $FDE, milk-jug pantry $FDC) + golden barn Row 4 HI.
+; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): shares LW Houses Slots 1/2 & D7 Slot 6 + Ranch Slot 5 (Bank $FE: MC windows, MC barrels/crates, milk-jug pantry) + warm barn floor/void & darker BG2 walls.
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
 ; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MinishCave2 Volcanic Boulders, Rounded Cavern Doors & Molten $5D Lava
@@ -1112,8 +1112,8 @@ WallSel_ExpandedPal_lw_fortune_smith_timber:
   dw read2($1BE1E4), read2($1BE1E6), read2($1BE1E8), read2($1BE1EA), read2($1BE1EC), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D
   dw $1084, $24EA, $252F, $39D3, $4E57, $5EDE
-  dw $739E, read2($1BE20A), $0C43, $18A7, $252B, $31AF
-  dw $3E33, $4EB7, $677C, read2($1BE21A), read2($1BE21C), read2($1BE21E)
+  dw $739E, read2($1BE20A), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BE21A), read2($1BE21C), read2($1BE21E)
   dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), $0C43
   dw $18A6, $252A, $35CE, $4673, $5B18, $739E
   dw read2($1BE238), read2($1BE23A), read2($1BE23C), read2($1BE23E), read2($1BE240), read2($1BE242)
@@ -1129,8 +1129,8 @@ WallSel_ExpandedPal_lw_houses_timber:
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D
   dw $14A7, $214F, $21B3, $3258, $46BC, $5B5E
-  dw $73FF, read2($1BD8E6), $0843, $14A6, $210A, $2D6E
-  dw $3612, $4296, $5F3A, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
+  dw $73FF, read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), read2($1BD906)
   dw read2($1BD908), read2($1BD90A), read2($1BD90C), read2($1BD90E), read2($1BD910), read2($1BD912)
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
@@ -1146,15 +1146,15 @@ WallSel_ExpandedPal_lw_ranch_timber:
   dw read2($1BDE60), read2($1BDE62), read2($1BDE64), read2($1BDE66), read2($1BDE68), $0C43
   dw $18A6, $252B, $35B0, $4654, $56F9, $6F9E
   dw $0C43, $14A7, $1D2B, $29B0, $3A54, $4AD8
-  dw $635B, read2($1BDE86), $0C43, $14A7, $1D2C, $25B0
-  dw $167A, $273E, $63BF, read2($1BDE96), read2($1BDE98), read2($1BDE9A)
-  dw read2($1BDE9C), read2($1BDE9E), read2($1BDEA0), read2($1BDEA2), read2($1BDEA4), read2($1BDEA6)
-  dw read2($1BDEA8), read2($1BDEAA), read2($1BDEAC), read2($1BDEAE), read2($1BDEB0), read2($1BDEB2)
+  dw $635B, read2($1BDE86), $0821, $0C64, $14A7, $1D2C
+  dw $2990, $3A34, $4ED9, $14A7, $2D8F, $25B4
+  dw $3638, $739C, $5294, $56B5, read2($1BDEA4), $1084
+  dw $256F, $31D2, $4256, $3634, $571A, $6FBF
   dw read2($1BDEB4), read2($1BDEB6), read2($1BDEB8), read2($1BDEBA), read2($1BDEBC), read2($1BDEBE)
   dw read2($1BDEC0), read2($1BDEC2), read2($1BDEC4), read2($1BDEC6), read2($1BDEC8), read2($1BDECA)
   dw read2($1BDECC), read2($1BDECE), read2($1BDED0), read2($1BDED2), read2($1BDED4), read2($1BDED6)
-  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), read2($1BDEE2)
-  dw read2($1BDEE4), read2($1BDEE6), read2($1BDEE8), read2($1BDEEA), read2($1BDEEC), read2($1BDEEE)
+  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), $0843
+  dw $1085, $14A6, $1928, $1928, $0C43, $14A7
 assert read2($1BEC5D) == $0654, "kit s1_shrine_wisdom expanded palette source $12 offset moved"
 WallSel_ExpandedPal_s1_shrine_wisdom:
   dw $0842, $1085, $1D09, $296D, $35F1, $4275
@@ -1695,8 +1695,8 @@ WallSel_ExpandedPal_lw_fortune_teller_timber:
   dw read2($1BE1E4), read2($1BE1E6), read2($1BE1E8), read2($1BE1EA), read2($1BE1EC), read2($1BE1EE)
   dw read2($1BE1F0), read2($1BE1F2), read2($1BE1F4), read2($1BE1F6), read2($1BE1F8), read2($1BE1FA)
   dw read2($1BE1FC), read2($1BE1FE), read2($1BE200), read2($1BE202), read2($1BE204), read2($1BE206)
-  dw read2($1BE208), read2($1BE20A), read2($1BE20C), read2($1BE20E), read2($1BE210), read2($1BE212)
-  dw read2($1BE214), read2($1BE216), read2($1BE218), read2($1BE21A), read2($1BE21C), read2($1BE21E)
+  dw read2($1BE208), read2($1BE20A), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BE21A), read2($1BE21C), read2($1BE21E)
   dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), read2($1BE22A)
   dw read2($1BE22C), read2($1BE22E), read2($1BE230), read2($1BE232), read2($1BE234), read2($1BE236)
   dw read2($1BE238), read2($1BE23A), read2($1BE23C), read2($1BE23E), read2($1BE240), read2($1BE242)

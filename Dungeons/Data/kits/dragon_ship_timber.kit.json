@@ -71,7 +71,7 @@
    "remap_from": "0x23",
    "copy_of": "0x23",
    "source": "dragon_ship_timber.slot5.txt",
-   "decoded_sha256": "62ae93749ae06b250c8b1730863aa42a781ef9477ad62f060d3b90e0bb06efac",
+   "decoded_sha256": "b586cb46eeb08b1dca87d9accdc64655320fa48745d00af3d601eaa3fb3acc96",
    "stream_bank": "0x71",
    "stream_slice": 2,
    "compact_stream": true
