@@ -230,6 +230,8 @@ Test_CallSlotsBusy:
   STA.l $7F5F48
   RTL
 
+incsrc "Items/korl_unlock.asm"
+
 ; Tiny Bank $6A local JSR->RTL wrappers right inside free space before $6AF000
 org $6AEFC0
 Test_PlungeInit_6A:
@@ -283,6 +285,7 @@ assert pc() <= $6AF000
         seed(0x02DE28 + 0x42, bytes.fromhex("87"))
         seed(0x079665, bytes.fromhex("AF56F37E"))
         seed(0x07E42A, bytes.fromhex("64276428"))
+        seed(0x0ED293, bytes.fromhex("BD91D3"))
         rom_path.write_bytes(rom)
 
         asm_path = tmp / "ending_test.asm"

@@ -370,12 +370,11 @@ Boat_Arrive:
   RTS
 }
 
-; M8. Grants permanent KORL_Unlocked ($7EF439 bit 0) once Zora Flippers ($7EF356)
-; are owned, so ferry crossings after earning Flippers persist the boat unlock.
-; Canonical writer lives in Items/korl_unlock.asm (KORL_SyncFromFlippers).
+; M8. No-op after 2026-12-06 ruling: Flippers/ferry crossings do NOT unlock
+; King of Red Lions. KORL_Unlocked ($7EF439 bit 0) is granted only at Farore's
+; Lyra Ship meeting (Dungeons/d7_cove_ship.asm -> KORL_GrantUnlock).
 Boat_SyncKorlUnlock:
 {
-  JSL KORL_SyncFromFlippers
   RTS
 }
 

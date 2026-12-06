@@ -13,22 +13,41 @@ pushpc
 org $71EC00 ; @manifest-org-bank=$71
 
 ; Returns C=1 when on Overworld ($1B == 0) in an Abyss underwater area
-; ($70..$75 or $78..$7D); returns C=0 otherwise. Preserves A/X/Y/DBR widths.
+; ($70..$75 or $78..$7D), OR indoors ($1B != 0) inside Jabu-Jabu
+; ($0130..$0134 or $0140..$0144) while deep-swimming ($5D == $04).
+; Returns C=0 otherwise. Preserves A (full 16-bit), X, Y, DBR, and caller M/X flags.
 Mermaid_IsUnderwaterArea:
 {
   PHP
+  REP #$20
+  PHA
   SEP #$20
-  LDA.b $1B : BNE .no
+  LDA.b $1B : BNE .indoors
   LDA.b $8A
   CMP.b #$70 : BCC .no
   CMP.b #$76 : BCC .yes        ; $70..$75 (Underwater Area + Octobos Arena)
   CMP.b #$78 : BCC .no
   CMP.b #$7E : BCC .yes        ; $78..$7D (Underwater Area)
 .no
+  REP #$20
+  PLA
   PLP
   CLC
   RTL
+.indoors
+  ; Inside Jabu-Jabu ($0130..$0134 / $0140..$0144), deep-swimming ($5D == $04)
+  ; activates GBC Mermaid swimming form ($0E).
+  LDA.b $5D : CMP.b #$04 : BNE .no
+  REP #$20
+  LDA.b $A0
+  CMP.w #$0130 : BCC .no
+  CMP.w #$0135 : BCC .yes
+  CMP.w #$0140 : BCC .no
+  CMP.w #$0145 : BCC .yes
+  BRA .no
 .yes
+  REP #$20
+  PLA
   PLP
   SEC
   RTL
@@ -46,21 +65,25 @@ Mermaid_ClearState:
 }
 
 ; Frame-tick maintainer called from LinkMain_FrameHook (any M/X, any DBR).
-; - On Abyss underwater areas ($70..$75, $78..$7D): auto-activates Mermaid ($0E)
-;   when Link is in base ($00) or GBC ($06) form; never hijacks explicit masks/mounts.
-; - Elsewhere: cleanly restores GBC ($06) on Abyss dry land ($40..$7F) or Human ($00).
+; - On Abyss underwater areas ($70..$75, $78..$7D) or swimming indoors in Jabu-Jabu
+;   ($0130..$0134 / $0140..$0144, $5D == $04): auto-activates Mermaid ($0E) when
+;   Link is in base ($00) or GBC ($06) form; never hijacks explicit masks/mounts.
+; - Elsewhere: cleanly restores GBC ($06) on Abyss dry land ($40..$7F) or Abyss
+;   indoors ($7EF3CA != 0), or Human ($00) on Light World / non-Abyss indoors.
 Mermaid_Maintain:
 {
   PHP
   SEP #$20
-  ; Fast exit outside Abyss (< $40 or >= $80 or indoors) unless restoring from Mermaid ($0E).
-  LDA.b $1B : BNE .chk_restore_only
+  LDA.b $1B : BNE .check_indoors
   LDA.b $8A
   CMP.b #$40 : BCC .chk_restore_only
   CMP.b #$80 : BCS .chk_restore_only
   JSL Mermaid_IsUnderwaterArea|$800000
   BCC .not_underwater
   BRA .in_water
+.check_indoors
+  JSL Mermaid_IsUnderwaterArea|$800000
+  BCS .in_water
 .chk_restore_only
   LDA.w !CurrentMask : CMP.b #!MERMAID_FORM_ID : BEQ .not_underwater
   PLP
@@ -86,14 +109,19 @@ Mermaid_Maintain:
   LDA.w !CurrentMask
   CMP.b #!MERMAID_FORM_ID : BNE .done
   LDA.b #$FF : STA.l Mermaid_UploadedFrame
-  LDA.b $1B : BNE .restore_human
+  LDA.b $1B : BNE .restore_indoors
   LDA.b $8A
   CMP.b #$40 : BCC .restore_human
   CMP.b #$80 : BCS .restore_human
+.restore_gbc
     LDA.b #$06 : STA.w !CurrentMask
     LDA.b #$3B : STA.b $BC
     JSL UpdateGbcPalette
     BRA .done
+.restore_indoors
+  ; In Eon Abyss interiors ($7EF3CA != 0), climbing out of Jabu water onto dry
+  ; floor restores GBC Link ($06); in Light World interiors restore Human ($00).
+  LDA.l $7EF3CA : BNE .restore_gbc
 .restore_human
   STZ.w !CurrentMask
   LDA.b #$10 : STA.b $BC

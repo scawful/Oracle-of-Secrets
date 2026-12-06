@@ -682,8 +682,8 @@ WallSel_ExpandedPal_d3_kalyxo_castle:
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
-  dw read2($1BD77C), read2($1BD77E), $1064, $18C7, $252B, $318E
-  dw $3DF2, $4E75, $5AF8, read2($1BD78E), read2($1BD790), read2($1BD792)
+  dw read2($1BD77C), read2($1BD77E), $1063, $18A6, $24E9, $2D2C
+  dw $398F, $45D1, $4E33, read2($1BD78E), read2($1BD790), read2($1BD792)
   dw read2($1BD794), read2($1BD796), read2($1BD798), read2($1BD79A), read2($1BD79C), $1464
   dw $20C8, $2D2C, $3D90, $4E14, $5E97, $6B1B
   dw read2($1BD7AC), read2($1BD7AE), read2($1BD7B0), read2($1BD7B2), read2($1BD7B4), read2($1BD7B6)
@@ -699,8 +699,8 @@ WallSel_ExpandedPal_d3_kalyxo_main:
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
-  dw read2($1BD77C), read2($1BD77E), $1064, $18C7, $252B, $318E
-  dw $3DF2, $4E75, $5AF8, read2($1BD78E), read2($1BD790), read2($1BD792)
+  dw read2($1BD77C), read2($1BD77E), $1063, $18A6, $24E9, $2D2C
+  dw $398F, $45D1, $4E33, read2($1BD78E), read2($1BD790), read2($1BD792)
   dw read2($1BD794), read2($1BD796), read2($1BD798), read2($1BD79A), read2($1BD79C), $1464
   dw $20C8, $2D2C, $3D90, $4E14, $5E97, $6B1B
   dw read2($1BD7AC), read2($1BD7AE), read2($1BD7B0), read2($1BD7B2), read2($1BD7B4), read2($1BD7B6)

@@ -688,10 +688,38 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
-    def test_ship_notch_starts_korl_first_meeting(self):
+    def test_ship_deck_starts_korl_first_meeting_and_blocks_water(self):
         cpu = self._cpu()
         try:
-            self._ship(cpu, 0xB5, 0x0B70, 0x0C10)  # wading in the starboard notch
+            # 1) Never fires in the starboard water notch or while swimming/wading
+            for label, lx, ly, state, in_water, shallow in (
+                ("starboard notch wading", 0x0B70, 0x0C10, 0x00, 0x00, 0x01),
+                ("starboard notch swimming", 0x0B70, 0x0C10, 0x04, 0x01, 0x00),
+                ("starboard rail edge", 0x0B44, 0x0C04, 0x00, 0x00, 0x00),
+                ("outer deck threshold", 0x0B34, 0x0C04, 0x00, 0x00, 0x00),
+                ("deck coords but swimming", 0x0B28, 0x0C04, 0x04, 0x01, 0x00),
+                ("deck coords but in_water", 0x0B28, 0x0C04, 0x00, 0x01, 0x00),
+                ("deck coords but shallow splash", 0x0B28, 0x0C04, 0x00, 0x00, 0x01),
+            ):
+                cpu.clear_ram()
+                self._ship(cpu, 0xB5, lx, ly)
+                cpu.put(0x005D, state)
+                cpu.put(0x0345, in_water)
+                cpu.put(0x0351, shallow)
+                cpu.word(0x0618, 0x0C80)  # stale $B6-entry scroll trigger ($E8=$0B80 -> +$100)
+                cpu.word(0x061A, 0x0C7E)
+                cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
+                self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x00, f"must not trigger: {label}")
+                # Camera vertical trigger capped to $E8 + $86 so Link frames above the bottom box
+                self.assertEqual(cpu.get16(0x0618), 0x0B80 + 0x86)
+                self.assertEqual(cpu.get16(0x061A), 0x0B80 + 0x84)
+
+            # 2) Standing 1-2 tiles onto the dry wooden ship deck triggers the scene & moors KoRL in water
+            cpu.clear_ram()
+            self._ship(cpu, 0xB5, 0x0B28, 0x0C04)  # dry deck planks 1-2 tiles west of rail gap
+            cpu.put(0x005D, 0x00)
+            cpu.put(0x0345, 0x00)
+            cpu.put(0x0351, 0x00)
             cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x02)
             self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xB5)
@@ -709,22 +737,84 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
             # Story batch v2: FSH1, FSH2, FSH3 (the call), then FSH4 and FSH4B once moored.
             self.assertEqual(said, [0x027C, 0x027D, 0x027E, 0x027F, 0x0280])
-            # The hull comes in from the open sea (east) and moors 40 px east of Link, facing west.
-            moving = [x for x in offx if 0 < x <= 0xA0]
-            self.assertEqual(moving[0], 0xA0)
-            self.assertEqual(offx[-1], 0x0028)
+            # Hull sails in from open sea east (+$90) to fixed deep-water mooring ($0B78, $0BC0).
+            moving = [x for x in offx if 0 < x <= 0x90]
+            self.assertEqual(moving[0], 0x90)
+            self.assertEqual(offx[-1], 0x0000)
             self.assertTrue(all(b <= a for a, b in zip(moving, moving[1:])))
             self.assertEqual(dirs, {0x04})
             self.assertEqual(cpu.get(self.KORL_HAS_ANCHOR), 1)
-            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B70 + 0x28)
-            # First meeting recorded; Farore still waits at the ship.
+            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B78)
+            self.assertEqual(cpu.get16(0x7FF3E0), 0x0BC0)  # KORL_AnchorY
+            # First meeting recorded; KoRL unlocked via KORL_GrantUnlock; Farore still waits on deck.
             self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x01)
             self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x03)
             self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (0, 0))
-            # Met: wading back in does not replay the scene.
+            # Met: standing back on deck does not replay the scene.
             cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0)
             self.assertEqual(cpu.bad_writes, [])
+        finally:
+            cpu.close()
+
+    def test_kydrog_sp4_shadow_color_is_dark_not_red(self):
+        # Link/enemy shadows draw on SP4 using exclusively index C13 ($0D).
+        # Kydrog's SP4 palette must keep near-black ($0C42) in C13 and deep crimson ($1073) in C10.
+        pal = (ROOT / "Data/graphics/bosses/kydrog.pal").read_bytes()
+        self.assertEqual(len(pal), 32)
+        c10 = int.from_bytes(pal[20:22], "little")
+        c13 = int.from_bytes(pal[26:28], "little")
+        self.assertEqual(c13, 0x0C42, "SP4 C13 must be near-black for Link/enemy shadows")
+        self.assertEqual(c10, 0x1073, "SP4 C10 must hold Kydrog's deep crimson")
+
+    def test_lyra_ship_ad_central_stair_top_is_walkable_without_affecting_other_maps(self):
+        cpu = self._cpu()
+        try:
+            fast = self._sym("Overworld_GetTileTypeAtLocation_Fast")
+
+            def probe(area: int, tile16: int, quad_y: int = 0) -> int:
+                cpu.clear_ram()
+                cpu.put(0x001B, 0x00)
+                cpu.put(0x008A, area)
+                cpu.word(0x040A, area)
+                # Map16 index = 0 -> $7E2000 holds tile16
+                cpu.word(0x0708, 0x0000)
+                cpu.word(0x070A, 0x0000)
+                cpu.word(0x070C, 0x0000)
+                cpu.word(0x070E, 0x0000)
+                cpu.word(0x7E2000, tile16)
+                cpu.word(0x0000, quad_y)  # Y px (0 -> top half, 8 -> bottom half)
+                cpu.word(0x0002, 0x0000)  # X tile8 (0 -> left half)
+                cpu.call(fast, db=0x00)
+                return cpu.cpu.a & 0xFF
+
+            # On $AD: central stair top 0x0E92 TL ($FB:10, ch=$0D0) -> walkable ($00);
+            # port barrel 0x0E8F TL (ch=$0C8) stays solid ($02).
+            self.assertEqual(probe(0xAD, 0x0E92, 0), 0x00, "$AD central stair top 0x0E92 ($0D0) must be walkable")
+            self.assertEqual(probe(0xAD, 0x0E8F, 0), 0x02, "$AD port barrels 0x0E8F ($0C8) must stay solid")
+            # On another special map ($A4): same ch=$0D0 stays vanilla solid ($02) — zero blast radius!
+            self.assertEqual(probe(0xA4, 0x0E92, 0), 0x02, "Non-$AD maps must keep ch=$0D0 solid ($02)")
+        finally:
+            cpu.close()
+
+    def test_ship_text_window_pos_forces_bottom_only_during_ship_scene(self):
+        cpu = self._cpu()
+        try:
+            # Ship cutscene active on $AD or $B5 -> overrides X=0 (top $6125) to bottom ($6244)
+            for area in (0xAD, 0xB5):
+                cpu.clear_ram()
+                cpu.put(self.ARRIVE_STAGE, 0x02)
+                cpu.put(self.ARRIVE_AREA, area)
+                cpu.call(0x0ED293, x=0x0000, db=0x0E, long_call=False, m8=False, x8=False)
+                self.assertEqual(cpu.get16(0x1CD2), 0x6244, f"area ${area:02X} must force bottom box")
+
+            # Outside ship cutscene (stage 0 or cove $B7) -> preserves vanilla X=0 ($6125)
+            for stage, area in ((0x00, 0xAD), (0x02, 0xB7), (0x01, 0xA4)):
+                cpu.clear_ram()
+                cpu.put(self.ARRIVE_STAGE, stage)
+                cpu.put(self.ARRIVE_AREA, area)
+                cpu.call(0x0ED293, x=0x0000, db=0x0E, long_call=False, m8=False, x8=False)
+                self.assertEqual(cpu.get16(0x1CD2), 0x6125, f"stage={stage} area=${area:02X} must keep vanilla")
         finally:
             cpu.close()
 

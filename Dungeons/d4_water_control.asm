@@ -136,6 +136,9 @@ D4Water_PlayerControl:
     JSL DreamReturn_PlayerControl
   JSL D4Water_Tick
   JSL JabuWater_Tick
+if defined("GBC_DUNGEON_MECH_DEFINED")
+  JSL GbcMech_Tick
+endif
   JSL D4Rotunda_Tick
 if !ENABLE_D4_LIVING_WATER_ROOMS == 1
   JSL D4LivingWater_Tick
@@ -271,22 +274,47 @@ D4Water37ClosedCollision:
 ; Room $26 d4-polish (#9): resize Ceiling 0xC0 (24,29) s13->s14 ($75->$76)
 ; and Floor 3 0xC5 (24,49) s12->s13 ($C4->$C5) in both water-state streams
 ; (matches editable $26; 26-{low,high}.bin have no native z3ed editor yet).
+; $26 rim walls (scawful 2026-12-06, "dont add those walls / just remove
+; them"): both streams skip bin offsets $128..$136, the last five L0 records
+; that c93cb8c83 added and the saved Yaze room does not have:
+;   061 (48,37) s2, 001 (44,41) s2, 061 (48,40) s1, 104 (48,41), 106 (40,41).
+; The L0 terminator at $137 and everything after it stay as they play.
+macro D4Water26_AssertRimWalls(bin)
+  assert readfile3("<bin>", $128) == $6196C0, "26 rim wall 061 (48,37) moved"
+  assert readfile3("<bin>", $12B) == $01A6B0, "26 rim wall 001 (44,41) moved"
+  assert readfile3("<bin>", $12E) == $61A1C0, "26 rim wall 061 (48,40) moved"
+  assert readfile3("<bin>", $131) == $440AFF, "26 rim wall 104 (48,41) moved"
+  assert readfile3("<bin>", $134) == $468AFE, "26 rim wall 106 (40,41) moved"
+  assert readfile2("<bin>", $137) == $FFFF, "26 L0 terminator moved"
+endmacro
+%D4Water26_AssertRimWalls("Data/Rooms/d4_water/26-low.bin")
+%D4Water26_AssertRimWalls("Data/Rooms/d4_water/26-high.bin")
 D4Water26Low:
   assert filesize("Data/Rooms/d4_water/26-low.bin") == $1B5
   incbin "Data/Rooms/d4_water/26-low.bin":$0..$3
   db $76 ; off $003: 0xC0 (24,29) s13 ($75) -> s14 ($76)
   incbin "Data/Rooms/d4_water/26-low.bin":$4..$6C
   db $C5 ; off $06C: 0xC5 (24,49) s12 ($C4) -> s13 ($C5)
-  incbin "Data/Rooms/d4_water/26-low.bin":$6D..$1B5
-assert pc() == D4Water26Low+$1B5
+  incbin "Data/Rooms/d4_water/26-low.bin":$6D..$128
+  incbin "Data/Rooms/d4_water/26-low.bin":$137..$1B5
+assert pc() == D4Water26Low+$1B5-$F
+; $26 HIGH stray water stair (scawful 2026-12-06, "Pull it now"): with the
+; rim walls gone, the HIGH-only C9 water tile and 0x133 water stair at (40,41)
+; sit on open floor. The HIGH stream also skips bin offsets $1A5..$1A7 (last
+; L1 record, C9) and $1B0..$1B2 (L2 record, 0x133). 26-low.bin has neither.
+assert readfile3("Data/Rooms/d4_water/26-high.bin", $1A5) == $C9A4A0, "26 high stray C9 (40,41) moved"
+assert readfile3("Data/Rooms/d4_water/26-high.bin", $1B0) == $738AFE, "26 high stray 0x133 (40,41) moved"
 D4Water26High:
   assert filesize("Data/Rooms/d4_water/26-high.bin") == $1BB
   incbin "Data/Rooms/d4_water/26-high.bin":$0..$3
   db $76 ; off $003: 0xC0 (24,29) s13 ($75) -> s14 ($76)
   incbin "Data/Rooms/d4_water/26-high.bin":$4..$6C
   db $C5 ; off $06C: 0xC5 (24,49) s12 ($C4) -> s13 ($C5)
-  incbin "Data/Rooms/d4_water/26-high.bin":$6D..$1BB
-assert pc() == D4Water26High+$1BB
+  incbin "Data/Rooms/d4_water/26-high.bin":$6D..$128
+  incbin "Data/Rooms/d4_water/26-high.bin":$137..$1A5 ; skip $1A5..$1A7: stray C9 (40,41) L1
+  incbin "Data/Rooms/d4_water/26-high.bin":$1A8..$1B0 ; skip $1B0..$1B2: stray 0x133 water stair (40,41) L2
+  incbin "Data/Rooms/d4_water/26-high.bin":$1B3..$1BB
+assert pc() == D4Water26High+$1BB-$F-6
 D4Water25Low:  incbin "Dungeons/generated/d4_water/25-low.bin"
 D4Water25High: incbin "Dungeons/generated/d4_water/25-high.bin"
 D4Water37Closed: incbin "Data/Rooms/d4_water/37-closed.bin"
