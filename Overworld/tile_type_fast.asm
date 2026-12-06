@@ -70,6 +70,7 @@ Overworld_GetTileTypeAtLocation_Fast:
   CPX.w #$0153 : BEQ .maybe_swamp_bog
 .fast_vanilla_tt
   LDA.l $8E9459, X
+#Overworld_GetTileTypeAtLocation_have_tt:
 .have_tt
   SEP #$30
   CMP.b #$10 : BCC .exit
@@ -112,37 +113,53 @@ if !SPECIAL_OVERWORLD_NATIVE == 1 && !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1 &&
 ; Link's tile detection asks for the same tile8 cells many times: up to 14
 ; probes a frame on a diagonal step (6 straight), and Link moves about one
 ; pixel a frame, so the next frame asks again. On $80-$BF each answer is a full
-; Lyra_SemanticCollisionWord (~4.6k master clocks, Lyra Ship $AD 2026-12-06).
-; Keep the last answer per hash slot: 8 direct-mapped entries keyed by the
+; Lyra_SemanticCollisionWord (~4.6k master clocks, Lyra Ship $AD 2026-12-06)
+; plus its tile type (Oracle_SkyTileType, ~0.8k).
+; Keep the last answer per slot: 16 direct-mapped entries keyed by the
 ; query cell ($00 & $FFF8 pixel Y, $02 tile8 X) and the Tile16*8+quadrant
-; index. The word depends only on those, the area and fixed ROM tables, so
-; a map write (new Tile16) or another cell misses and an area change drops
-; every entry. Same word as the full lookup.
+; index. Slot = (Y/8 & 3, X8 & 3): Link's probes span a 3x3 cell block (4x4
+; while stepping), so they never evict each other. The word depends only on
+; those, the area and fixed ROM tables; its tile type only on the word, $1B
+; (0 here), $8A, $040A and ROM tables. A map
+; write (new Tile16) or another cell misses; a change of $8A or $040A drops
+; every entry. Same word, same 16-bit tile type, same X/$06 as the full path.
+; Lives in the unused tail of the FastROM boot slot ($688820-$6888FF).
 ; Entry from .upper_map16: M16/X16, X = Tile16*8+quadrant*2, $00/$02 query
-; point. Exit: JMP .special_word with A = source word; Y and $00-$05 kept.
-!LyraWordMemo_Area = $7F8040 ; word: $A500 | $8A of the live entries
-!LyraWordMemo_Y    = $7F8042 ; 8 words each, slot = 2 * ((Y/8 * 3 + X8) & 7)
-!LyraWordMemo_X    = $7F8052
-!LyraWordMemo_T    = $7F8062
-!LyraWordMemo_W    = $7F8072 ; ends $7F8082
+; point. Exit: JMP .have_tt with A = 16-bit tile type, X = word & $01FF,
+; $06 = word; Y and $00-$05 kept.
+!LyraWordMemo_Area = $7F7F00 ; word: $A500 ^ $8A (16-bit) of the live entries
+!LyraWordMemo_Par  = $7F7F02 ; word: $040A of the live entries
+!LyraWordMemo_Y    = $7F7F04 ; 16 words each, slot = (Y & $18) | (X8 & 3) * 2
+!LyraWordMemo_X    = $7F7F24
+!LyraWordMemo_T    = $7F7F44
+!LyraWordMemo_W    = $7F7F64
+!LyraWordMemo_TT   = $7F7F84 ; tile type read for W (16-bit, as returned); ends $7F7FA4
+pushpc
+assert Oracle_FastRom_BootInit_End <= $688820, "FastRom_BootInit grew into the Lyra word memo ($688820)"
+org $688820 ; @manifest-org-bank=$68
 Overworld_LyraWordMemo:
 {
   STX.b $06                               ; Tile16*8+quadrant (caller rewrites $06)
-  LDA.l $7E008A : AND.w #$00FF : ORA.w #$A500
-  CMP.l !LyraWordMemo_Area : BEQ .slot
-    STA.l !LyraWordMemo_Area
-    LDA.w #$FFFF : LDX.w #$000E
+  LDA.l $7E008A : EOR.w #$A500
+  CMP.l !LyraWordMemo_Area : BNE .flush
+  LDA.l $7E040A : CMP.l !LyraWordMemo_Par : BEQ .slot
+  .flush
+    LDA.l $7E008A : EOR.w #$A500 : STA.l !LyraWordMemo_Area
+    LDA.l $7E040A : STA.l !LyraWordMemo_Par
+    LDA.w #$FFFF : LDX.w #$001E
     .clear
       STA.l !LyraWordMemo_Y, X
       DEX #2 : BPL .clear
   .slot
-  LDA.b $00 : LSR #3 : PHA : ASL : CLC : ADC $01, S : ADC.b $02
-  AND.w #$0007 : ASL : TAX : PLA
+  LDA.b $02 : AND.w #$0003 : ASL         ; (X8 & 3) * 2 in bits 1-2
+  EOR.b $00 : AND.w #$0006 : EOR.b $00   ; ... with $00 bits 3-4 (Y/8 & 3)
+  AND.w #$001E : TAX
   LDA.b $00 : AND.w #$FFF8 : CMP.l !LyraWordMemo_Y, X : BNE .miss
   LDA.b $02 : CMP.l !LyraWordMemo_X, X : BNE .miss
   LDA.b $06 : CMP.l !LyraWordMemo_T, X : BNE .miss
-    LDA.l !LyraWordMemo_W, X
-    JMP Overworld_GetTileTypeAtLocation_special_word
+    LDA.l !LyraWordMemo_W, X : STA.b $06
+    LDA.l !LyraWordMemo_TT, X
+    BRA .out
   .miss
   PHX
   LDX.b $06
@@ -152,9 +169,27 @@ Overworld_LyraWordMemo:
   LDA.b $06 : STA.l !LyraWordMemo_T, X
   LDA.b $02 : STA.l !LyraWordMemo_X, X
   LDA.b $00 : AND.w #$FFF8 : STA.l !LyraWordMemo_Y, X
-  LDA.l !LyraWordMemo_W, X
-  JMP Overworld_GetTileTypeAtLocation_special_word
+  LDA.l !LyraWordMemo_W, X : STA.b $06
+  PHX
+  AND.w #$01FF : TAX
+  ; Same read as .special_word.
+  if !ENABLE_SKY_OVERWORLD_ROUTE == 1 || !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
+    JSL Oracle_SkyTileType|$800000
+  else
+    LDA.l $8E9459, X
+  endif
+  PLX
+  STA.l !LyraWordMemo_TT, X
+  .out
+  PHA
+  LDA.b $06 : AND.w #$01FF : TAX
+  PLA
+  JMP Overworld_GetTileTypeAtLocation_have_tt
 }
+Overworld_LyraWordMemo_End:
+print "Bank68 LyraWordMemo End:         ", pc, " (", dec($688900-pc()), " B free before $688900)"
+assert pc() <= $688900, "Overworld_LyraWordMemo overran $6888FF"
+pullpc
 endif
 
 ; Overworld_UseEntrance reads four terrain words around Link's feet every frame
@@ -163,7 +198,7 @@ endif
 ; Tile16*8+quadrant index (X). Same ABI as Lyra_SemanticTerrainSourceWord:
 ; M16/X16 in, A = word with LDA N/Z out; X/Y/D/DBR and other P kept.
 !LyraTerrainMemo_Area = $7F8082 ; word: $A600 | $8A of the live entries
-!LyraTerrainMemo_Off  = $7F8084 ; 8 words each, slot = 2 * ((A/2 + X/2) & 7)
+!LyraTerrainMemo_Off  = $7F8084 ; 8 words each, slot = (X & 6) | (A & 2) << 2
 !LyraTerrainMemo_T    = $7F8094
 !LyraTerrainMemo_W    = $7F80A4 ; ends $7F80B4
 Lyra_TerrainWordMemo:
@@ -178,9 +213,12 @@ Lyra_TerrainWordMemo:
       STA.l !LyraTerrainMemo_Off, X
       DEX #2 : BPL .clear
   .slot
-  LDA $03, S : LSR : PHA                ; $01 X/2, $03 offset, $05 X
-  LDA $03, S : LSR : CLC : ADC $01, S
-  AND.w #$0007 : ASL : TAX : PLA
+  ; Overworld_UseEntrance asks five words a frame: Entrance0/2 at the offset,
+  ; Neighbor0/4/6 at offset+2. Their quadrants and offset bit 1 differ, so
+  ; slot = quadrant | (offset & 2) << 2 gives each its own entry.
+  LDA $03, S : AND.w #$0006 : PHA       ; $01 quadrant, $03 offset, $05 X
+  LDA $03, S : AND.w #$0002 : ASL #2
+  ORA $01, S : TAX : PLA
   LDA $01, S : CMP.l !LyraTerrainMemo_Off, X : BNE .miss
   LDA $03, S : CMP.l !LyraTerrainMemo_T, X : BNE .miss
   LDA.l !LyraTerrainMemo_W, X

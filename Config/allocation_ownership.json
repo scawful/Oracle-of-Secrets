@@ -27,10 +27,6 @@
       "source_set": "shared",
       "path": "Masks/mask_routines.asm"
     },
-    "shared:Masks/goron_mask.asm": {
-      "source_set": "shared",
-      "path": "Masks/goron_mask.asm"
-    },
     "shared:Masks/mermaid_form.asm": {
       "source_set": "shared",
       "path": "Masks/mermaid_form.asm"
@@ -6552,14 +6548,14 @@
     },
     {
       "id": "lyra_word_memo_7f8040",
-      "owner": "Lyra special overworld semantic/terrain word memo ($7F8040-$7F80B3)",
+      "owner": "Lyra special overworld terrain word memo ($7F8082-$7F80B3); $7F8040-$7F8081 unused since the word memo moved to $7F7F00",
       "space": "wram",
       "base": 8355904,
       "size": 116,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile cache inside vanilla UNUSED_7F74D8, below the attract storybook buffer at $7F8100: area stamp + 8 direct-mapped Lyra_SemanticCollisionWord entries ($7F8040-$7F8081) and area stamp + 8 Lyra_TerrainWordMemo entries ($7F8082-$7F80B3). Only read outdoors on Lyra maps $80-$BF.",
-      "reset": "Each memo clears itself when its stamp ($A500|$8A / $A600|$8A) differs from the live area; stale data from other users only costs a miss after an area change.",
+      "lifetime": "Volatile cache inside vanilla UNUSED_7F74D8, below the attract storybook buffer at $7F8100: area stamp + 8 direct-mapped Lyra_TerrainWordMemo entries ($7F8082-$7F80B3, slot = quadrant | (offset & 2) << 2). $7F8040-$7F8081 held the 8-entry collision word memo until 2026-12-06 (now lyra_word_memo16_7f7f00) and is unused. Only read outdoors on Lyra maps $80-$BF.",
+      "reset": "The memo clears itself when its stamp ($A600|$8A) differs from the live area; stale data from other users only costs a miss after an area change.",
       "save": "Volatile WRAM; not saved.",
       "provenance": [
         "shared:Overworld/tile_type_fast.asm",
@@ -6567,8 +6563,45 @@
       ],
       "aliases": [],
       "anchors": [
-        "!LyraWordMemo_Area = $7F8040",
         "!LyraTerrainMemo_Area = $7F8082"
+      ]
+    },
+    {
+      "id": "lyra_word_memo16_7f7f00",
+      "owner": "Lyra collision word + tile type memo, 16 entries ($7F7F00-$7F7FA3)",
+      "space": "wram",
+      "base": 8355584,
+      "size": 164,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile cache inside vanilla UNUSED_7F74D8: stamps ($A500^$8A, $040A) then 16 direct-mapped entries of query cell Y, tile8 X, Tile16*8+quadrant, Lyra_SemanticCollisionWord answer and its 16-bit tile type. Slot = (Y/8 & 3, X8 & 3). Read and written only by Overworld_LyraWordMemo (outdoors, $8A $80-$BF).",
+      "reset": "Every entry is dropped when $8A or $040A differs from the stamps; a different cell or Tile16 misses. Power-on contents only cost a miss unless all keys and both stamps match.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Overworld/tile_type_fast.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "!LyraWordMemo_Area = $7F7F00"
+      ]
+    },
+    {
+      "id": "lyra_word_memo_code_688820",
+      "owner": "Overworld_LyraWordMemo code in the FastROM boot slot tail ($688820-$6888FF)",
+      "space": "snes_rom",
+      "base": 6850592,
+      "size": 224,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Unused tail of the $688800-$6888FF FastRom_BootInit slot (BootInit is 13 B; Core/fastrom_boot.asm asserts it ends by $688820). Bank $68, reached with JMP from Overworld_GetTileTypeAtLocation_Fast and returns by JMP.",
+      "reset": "Code only.",
+      "save": "Source-built code; normal Save writes no bytes here.",
+      "provenance": [
+        "shared:Overworld/tile_type_fast.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "Overworld_LyraWordMemo:"
       ]
     },
     {
