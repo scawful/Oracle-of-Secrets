@@ -80,6 +80,12 @@ KORL_Unlocked       = $7EF439 ; bit 0 (!KORL_Flag_Unlocked = $01): King of Red L
 !KORL_AccelStep     = $00A0   ; snappy wind-catch acceleration (top speed in ~5f)
 !KORL_DecelStep     = $0050   ; gentle sailboat water glide when D-pad released
 
+; D7 Lyra Ship starboard shallow-water mooring coordinates (shared with Dungeons/d7_cove_ship.asm)
+if not(defined("D7Ship_MoorX"))
+  !D7Ship_MoorX     = $0B60
+  !D7Ship_MoorY     = $0C04
+endif
+
 ; Vanilla routines referenced long
 KORL_GetTileAttr          = $00882E ; (DP $00=Ypx, $02=Xpx>>3) -> A=8x8 tiletype
 KORL_ResetSwimmingState   = $07983A ; resets vanilla swim accumulators cleanly
@@ -466,7 +472,7 @@ KORL_FrameTick:
       JSL SkyD8_LyraArriveTick
       CMP.b #$01 : BEQ .arrive_prearm
       CMP.b #$02 : BEQ .arrive_update_x
-      CMP.b #$03 : BNE .no_arrive_tick
+      CMP.b #$03 : BEQ + : BRL .no_arrive_tick : +
         LDA.l KORL_Unlocked : ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
         LDA.b #$00 : STA.l KORL_HasAnchor
         LDA.b #$06 : STA.b $2F                  ; Link + KoRL facing RIGHT
@@ -482,9 +488,18 @@ KORL_FrameTick:
         JSL KORL_LoadPalette|$800000
         ; fall through to seed AnchorX/Y/Area/Dir/HasAnchor
       .arrive_update_x
+        LDA.l SkyD8_ArriveArea : CMP.b #$A4 : BEQ .arrive_d8_anchor
+          ; D7 Lyra Ship ($AD/$B5): Link stands on deck, so moor KoRL in the
+          ; fixed starboard shallow-water notch beside the boarding gap.
+          REP #$20
+          LDA.w #!D7Ship_MoorX : CLC : ADC.l SkyD8_BoatOffX : STA.l KORL_AnchorX
+          LDA.w #!D7Ship_MoorY : STA.l KORL_AnchorY
+          BRA .arrive_anchor_done
+        .arrive_d8_anchor
         REP #$20
         LDA.b $22 : CLC : ADC.l SkyD8_BoatOffX : STA.l KORL_AnchorX
         LDA.b $20 : STA.l KORL_AnchorY
+        .arrive_anchor_done
         SEP #$20
         LDA.b $8A : STA.l KORL_AnchorArea
         ; Hull faces Link: from the west (BoatOffX < 0) it faces right,

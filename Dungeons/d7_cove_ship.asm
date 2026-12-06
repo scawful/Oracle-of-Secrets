@@ -11,11 +11,14 @@
 ;   Sets D7Cove_FaroreAtShip; control returns.
 ; Crossing: no map writes. Link swims with Flippers ($B7 bay -> $B6 tip, then
 ;   pier -> starboard shallows).
-; Ship ($AD/$B5, tall parent $AD): Farore waits on deck inside the starboard
-;   rail gap (her own draw driver below; sheet $55 loads on entry). When Link
-;   wades into the starboard notch she calls, the King of Red Lions sails in
-;   from the open sea and moors beside Link (first meeting: KORL_Unlocked and
-;   D7Cove_MetKoRL). Board with A/R as at any dock.
+; Ship ($AD/$B5, tall parent $AD): Farore waits on the wooden deck inside the
+;   starboard rail gap (her own draw driver below; sheet $55 loads on entry).
+;   The scene does NOT fire while Link is swimming/wading in water; it waits
+;   until Link climbs onto the dry wooden ship deck ($5D/$0345/$0351 == 0 and
+;   inside deck bounds). Then she calls, the King of Red Lions sails in from
+;   the open sea and moors in the starboard shallow-water notch beside the gap
+;   (first meeting: KORL_Unlocked via KORL_GrantUnlock and D7Cove_MetKoRL).
+;   Board with A/R from the rail gap or shallow water.
 ; Text (Act II story batch v2, scawful 2026-12-06, decisions.org): cove FCOVE
 ;   before she rises; ship FSH1, FSH2, FSH3 after the call chime; FSH4 and
 ;   FSH4B once the boat moors. The scene waits while each box is open
@@ -34,16 +37,23 @@
 !D7Ship_Parent       = $AD        ; Lyra Ship tall area ($AD top, $B5 bottom)
 !D7Ship_Lower        = $B5
 
-; Farore on deck, just inside the starboard rail gap (tall-map px (312, 512)).
-!D7Ship_FaroreX      = $0B38      ; world X of her 16 px body
-!D7Ship_FaroreY      = $0C01      ; world Y of her lower half (upper half 12 px above)
-; Starboard notch: shallow water between the rail gap and the open sea.
-!D7Ship_NotchX0      = $0B48
-!D7Ship_NotchX1      = $0BA0
-!D7Ship_NotchY0      = $0BE0
-!D7Ship_NotchY1      = $0C40
-!D7Ship_BoatStartX   = $00A0      ; +160 px: hull starts off-screen east (open sea)
-!D7Ship_BoatStopX    = $0028      ; +40 px: moors beside Link (hull clear of him), facing the ship (west)
+; Farore on deck, on the wooden planks NW of the starboard rail gap.
+; Positioned clear of the boarding threshold ($0B40) and high enough that
+; she + Link stay cleanly above the forced-bottom text box (screen Y 144..208).
+!D7Ship_FaroreX      = $0B20      ; world X of her 16 px body
+!D7Ship_FaroreY      = $0BE0      ; world Y of her lower half (upper half 12 px above)
+; Dry wooden deck trigger bounds (excludes the rail edge $0B40+ and water $0B50+).
+!D7Ship_DeckX0       = $0AC0
+!D7Ship_DeckX1       = $0B3B
+!D7Ship_DeckY0       = $0BC0
+!D7Ship_DeckY1       = $0C40
+; Fixed mooring spot in the starboard shallow-water notch beside the rail gap
+; (hull spans MoorX-8..MoorX+24 = $0B58..$0B78, clear of deck edge $0B50 and
+; within +/-28 px re-board distance of the starboard rail gap edge $0B44..$0B4F).
+!D7Ship_MoorX        = $0B60
+!D7Ship_MoorY        = $0C04
+!D7Ship_BoatStartX   = $0090      ; +144 px east of MoorX: hull starts off-screen east (open sea)
+!D7Ship_BoatStopX    = $0000      ; moors at exact MoorX ($0B60), facing the ship (west)
 !D7Ship_CallFrames   = 48
 !D7Ship_HoldFrames   = 40
 
@@ -192,7 +202,7 @@ D7Cove_Tick:
   BRA .release
 
   .ship_end
-  LDA.l KORL_Unlocked : ORA.b #$01 : STA.l KORL_Unlocked
+  JSL KORL_GrantUnlock
   LDA.l D7Cove_Flags : ORA.b #!D7Cove_MetKoRL : STA.l D7Cove_Flags
   ; fall through
 
@@ -307,15 +317,17 @@ D7Ship_Update:
 
   JSR D7Ship_DrawFarore
 
-  ; Starboard-notch trigger: Farore calls the King of Red Lions.
+  ; On-deck trigger: wait until Link has climbed out of the water onto the
+  ; dry wooden Lyra Ship deck before Farore speaks and calls the King of Red Lions.
   LDA.l D7Cove_Flags : AND.b #!D7Cove_MetKoRL : BNE .done
   LDA.l SkyD8_ArriveStage : BNE .done
-  ; Wading or swimming: the notch water is swimmable on the native map.
+  ; Never trigger while swimming ($5D=$04), in water ($0345!=0), or wading ($0351!=0).
+  LDA.b $5D : ORA.w $0345 : ORA.w $0351 : BNE .done
   REP #$20
-  LDA.b $22 : CMP.w #!D7Ship_NotchX0 : BCC .out16
-  CMP.w #!D7Ship_NotchX1 : BCS .out16
-  LDA.b $20 : CMP.w #!D7Ship_NotchY0 : BCC .out16
-  CMP.w #!D7Ship_NotchY1 : BCS .out16
+  LDA.b $22 : CMP.w #!D7Ship_DeckX0 : BCC .out16
+  CMP.w #!D7Ship_DeckX1 : BCS .out16
+  LDA.b $20 : CMP.w #!D7Ship_DeckY0 : BCC .out16
+  CMP.w #!D7Ship_DeckY1 : BCS .out16
   LDA.w #$0000 : STA.l SkyD8_BoatOffX
   SEP #$20
   LDA.b $8A : STA.l SkyD8_ArriveArea
@@ -408,7 +420,32 @@ D7Farore_EmitOam:
   RTS
 }
 
+; Hook at $0ED293 (RenderText_SetDefaultWindowPosition), M=16, X=16, DBR=$0E.
+; Forces the bottom text box ($6244, screen Y 144..208) during the Lyra Ship
+; deck cutscene so Farore and Link stay cleanly framed above the box border.
+D7Ship_TextWindowPos:
+{
+  SEP #$20
+  LDA.l SkyD8_ArriveStage : CMP.b #$02 : BNE .vanilla
+  LDA.l SkyD8_ArriveArea
+  CMP.b #!D7Ship_Parent : BEQ .bottom
+  CMP.b #!D7Ship_Lower : BNE .vanilla
+  .bottom
+  LDX.w #$0002                          ; RenderText_TextPosition[1] = $6244 (bottom)
+  .vanilla
+  REP #$20
+  LDA.w $D391, X                        ; DBR=$0E -> RenderText_TextPosition, X
+  STA.w $1CD2
+  JML $0ED299
+}
+
 D7CoveShip_End:
 print "Bank66 D7 cove/ship End:         ", pc, " (used ", dec(D7CoveShip_End-D7CoveShip_Start), " B / 1152 B)"
 assert pc() <= $66D000, "Bank $66 D7 cove/ship exceeded $66CB80-$66CFFF"
+
+; RenderText_SetDefaultWindowPosition ($0ED293): LDA.w $D391, X : STA.w $1CD2 (6 bytes)
+assert read3($0ED293) == $D391BD, "RenderText_SetDefaultWindowPosition moved"
+org $0ED293
+  JML D7Ship_TextWindowPos ; @hook module=Dungeons name=D7Ship_TextWindowPos kind=jml target=D7Ship_TextWindowPos expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=6
+  NOP : NOP
 pullpc
