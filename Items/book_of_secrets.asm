@@ -47,7 +47,7 @@ LinkItem_BookOfSecrets:
   LDA.b $1B : BNE .check_field_scroll
 
   ; Outdoors ($1B == 0): anchor OW $1B Castle bridge to moat approach or $02ED plaque.
-  LDA.b $8A : CMP.b #$1B : BNE .fallback_sfx
+  LDA.b $8A : CMP.b #$1B : BNE .chk_lyra_book
     LDA.w $02ED : BNE .check_bridge_idle
     REP #$20
     LDA.b $22 : SEC : SBC.w #!CastleBridge_MinX
@@ -66,6 +66,15 @@ LinkItem_BookOfSecrets:
       LDA.w $0618 : STA.w CameraCache
       SEP #$20
       JML $07A493
+
+.chk_lyra_book
+if defined("LYRA_SEA_QUESTS_DEFINED")
+  JSL LyraQ1_TryBookOfSecrets|$800000
+  BCC .fallback_sfx
+  JML $07A493
+else
+  BRA .fallback_sfx
+endif
 
 .out_of_moat_range
   SEP #$20

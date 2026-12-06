@@ -2079,6 +2079,9 @@ endif ; [ACT1_REDROCK_GATE_REMOVE]
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick|$800000
 endif
+if defined("LYRA_SEA_QUESTS_DEFINED")
+  JSL LyraQuests_FrameTick|$800000
+endif
 if defined("COURAGE_GATE_DEFINED")
   JSL CourageGate_FrameTick|$800000
   JSL GaroValleyGate_FrameTick|$800000

@@ -2,7 +2,7 @@
  "schema_version": 2,
  "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16/table/doorway callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles reveals, and custom reveal overrides). Protected build input; rebase only after an approved ASM/pin re-home.",
  "category_counts": {
-  "asm_draw_persist": 163,
+  "asm_draw_persist": 166,
   "bank1b_interactive": 55,
   "overlay_stream": 244,
   "bank02_map32_update": 65,
@@ -854,6 +854,16 @@
    "users": [
     "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "2BC": {
+   "def": "b41db41db41db41d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/lyra_sea_quests.asm:LyraQ2_ApplyBasinTiles"
    ]
   },
   "2BD": {
@@ -3059,6 +3069,16 @@
     "ov2F"
    ]
   },
+  "AFD": {
+   "def": "4d914dd14d114d51",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/lyra_sea_quests.asm:LyraQ3_TickWreck"
+   ]
+  },
   "B82": {
    "def": "e808e910f808f910",
    "categories": [
@@ -3132,6 +3152,16 @@
    "users": [
     "Sprites/NPCs/maku_tree.asm:.seal",
     "Sprites/NPCs/maku_tree.asm:MakuTree_EnsureMouthSealed"
+   ]
+  },
+  "C82": {
+   "def": "4b494c495b495c49",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/lyra_sea_quests.asm:LyraQ3_TickWreck"
    ]
   },
   "CCC": {

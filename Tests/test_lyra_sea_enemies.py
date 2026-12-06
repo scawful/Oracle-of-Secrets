@@ -411,6 +411,17 @@ class CompiledLyraSeaEnemiesTests(unittest.TestCase):
     def test_blooper_floats_jets_diagonally_and_stops_at_shore(self):
         h = self.harness()
         h.reset()
+        # Overworld $AC ROM sprites carry SprSubtype=0; Prep must promote $AC $AB to Blooper (1).
+        h.set_spr(SPR_STATE, 0x09)
+        h.set_spr(SPR_SUBTYPE, 0x00)
+        h.set_spr_pos(128, 128)
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0xAC)
+        h.call("Sprite_LyraSea_Prep")
+        self.assertEqual(h.spr(SPR_MISCD), 1)
+        self.assertEqual(h.spr(SPR_TIMERA), 0x18)
+
+        h.reset()
         h.set_spr(SPR_STATE, 0x09)
         h.set_spr(SPR_SUBTYPE, 0x01)
         h.set_spr_pos(128, 128)

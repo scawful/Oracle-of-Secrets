@@ -222,7 +222,7 @@ SpecialOverworldEdgeGuard:
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $A2: Lyra Sea <-> $9A, $A1, $A3, $AA
   db !EG_R|!EG_L|!EG_D                    ; $A3: Twin-Tree Island <-> $A2, $A4, $AB ($9B N blocked)
   db !EG_R|!EG_L|!EG_D                    ; $A4: Twin Sandbars <-> $A3, $A5, $AC ($9C overlay N blocked)
-  db !EG_ALL                              ; $A5: Lost Sea (Tiny Atoll) <-> $A4, $A6, $AD, plus N self-loop via Oracle_LostWoods (never enters $9D)
+  db !EG_R|!EG_L|!EG_D                    ; $A5: Archipelago E <-> $A4, $A6, $AD ($9D overlay N blocked; Lost Sea moved to $BD)
   db !EG_R|!EG_L|!EG_D                    ; $A6: Shrine of Courage NW <-> $A5, $A7, $AE ($9E overlay N blocked)
   db !EG_L|!EG_D                          ; $A7: Shrine of Courage NE <-> $A6, $AF ($9F overlay N / col 7 E blocked)
 
@@ -243,8 +243,8 @@ SpecialOverworldEdgeGuard:
   db !EG_R|!EG_D|!EG_U                    ; $B3: Crescent NW: from $AB by sea, east to $B4 or south to $BB
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $B4: Crescent NE <-> $AC, $B3, $B5, $BC
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $B5: Tower Island N <-> $AD, $B4, $B6, $BD
-  db !EG_R|!EG_L|!EG_D|!EG_U              ; $B6: Sandbar <-> $AE, $B5, $B7, $BE
-  db !EG_L|!EG_D|!EG_U                    ; $B7: Crescent Sandbar <-> $AF, $B6, $BF (col 7 E blocked)
+  db !EG_R|!EG_L|!EG_U                    ; $B6: Frost Wreck Sandbar <-> $AE, $B5, $B7 ($BE Glacier N reef S blocked)
+  db !EG_L|!EG_U                          ; $B7: Crescent Sandbar <-> $AF, $B6 ($BF Glacier N reef S / col 7 E blocked)
 
   ; Row 7 ($B8-$BF): Goron Desert S ($B8-$B9), Lyra Sea S ($BA-$BF)
   db !EG_R|!EG_L|!EG_U                    ; $B8: Goron Desert SW <-> $B0, $B9, and LW $3F West cross-world (row 7 S blocked)
@@ -252,9 +252,9 @@ SpecialOverworldEdgeGuard:
   db !EG_L                                ; $BA: Garo valley: west to $B9
   db !EG_R|!EG_U                          ; $BB: Crescent SW: north to $B3 or east to $BC ($BA W blocked)
   db !EG_R|!EG_L|!EG_U                    ; $BC: Crescent SE <-> $B4, $BB, $BD
-  db !EG_R|!EG_L|!EG_U                    ; $BD: Tower Island S <-> $B5, $BC, $BE
-  db !EG_R|!EG_L|!EG_U                    ; $BE: Snow Island W <-> $B6, $BD, $BF
-  db !EG_L|!EG_U                          ; $BF: Snow Island E <-> $B7, $BE (col 7 E / row 7 S blocked)
+  db !EG_R|!EG_L|!EG_U                    ; $BD: Twin-Isle / Glacier Mist <-> $B5, $BC, $BE (E->W->W->E mist route)
+  db !EG_R|!EG_L                          ; $BE: Snow Island W <-> $BD, $BF ($B6 N glacial reef / row 7 S blocked)
+  db !EG_L                                ; $BF: Snow Island E <-> $BE ($B7 N glacial reef / col 7 E / row 7 S blocked)
 }
 
 print  "End of special_overworld/edge_guard.asm ", pc

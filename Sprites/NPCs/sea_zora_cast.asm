@@ -321,7 +321,11 @@ SeaZoraCast_Main:
   CMP.b #!Sub_SeaZora_Sentinel  : BEQ .msg_1a4
   CMP.b #!Sub_SeaZora_Guitarist : BEQ .msg_1a5
   CMP.b #!Sub_SeaZora_Docker    : BEQ .msg_1a5
+if defined("LYRA_SEA_QUESTS_DEFINED")
+  JSL LyraQ4_TrySeaZoraTalk|$800000 ; $A2 Citizen Regatta or default $01A6 (-4B in Bank $67)
+else
   %ShowSolicitedMessage($01A6) ; $09 Sea Zora Citizen
+endif
   RTS
 .msg_1a4
   %ShowSolicitedMessage($01A4) ; $0C Elder / $0A Deep-Sea Sentinel

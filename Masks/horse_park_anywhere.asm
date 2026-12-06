@@ -241,6 +241,9 @@ endif
 if defined("D4_ROOM37_SPIKES_OAM")
   JSL D4Room37_SpikeFrameEnd
 endif
+if defined("LYRA_SEA_QUESTS_DEFINED")
+  JSL LyraQuests_FrameEndOam|$800000
+endif
   REP #$30 : PLY : PLX : PLA
   PLB : PLP
   RTL
