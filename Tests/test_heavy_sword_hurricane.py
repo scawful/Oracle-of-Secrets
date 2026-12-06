@@ -298,12 +298,22 @@ SprY                       = $0D00
 SprX                       = $0D10
 SprYH                      = $0D20
 SprXH                      = $0D30
+SprFrame                   = $0D90
+SprMiscB                   = $0DB0
+SprMiscC                   = $0DE0
 SprMiscE                   = $0EB0
+SprHitbox                  = $0F60
 EonGoronQuest              = $7EF3BE
+RedRockQuestFlags          = $7EF449
+!RedRock_MetBiggoron       = $01
+!RedRock_SummitOre         = $02
+!RedRock_ContractRead      = $20
 Gloves                     = $7EF354
 RockMeat                   = $7EF38F
 Link_ReceiveItem           = $0799AD
+Sprite_PlayerCantPassThrough = $1EF4F3
 Sprite_ShowSolicitedMessage = $05E1A7
+Sprite_ShowSolicitedMessageIfPlayerFacing = $05E1A7
 Tunic_SetWorn              = $2B8000
 
 org $2BC000

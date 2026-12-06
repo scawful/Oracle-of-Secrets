@@ -5,7 +5,7 @@
     "Leinglo"
   ],
   "bank70_used_bytes": 13107,
-  "bank70_max_bytes": 32768,
+  "bank70_max_bytes": 16384,
   "sheets_3bpp": {
     "0x83": {
       "lz2_bytes": 1394,
@@ -89,5 +89,5 @@
       "dma_sha256": "babc27d3975b5851e01a0b09c0c95c8b274e18851c750bb26969a3c4438e1b2c"
     }
   },
-  "asm_sha256": "ec217440233af3d657266dfe8287bb02e9f228f706378b24fb3fcab2d8a3d8de"
+  "asm_sha256": "3340b010e8d9333e344a5c0a369a264925331aba9c3feec6326c71e22e4807ef"
 }

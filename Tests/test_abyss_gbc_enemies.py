@@ -76,7 +76,8 @@ def _make_base_image() -> bytes:
     """Create minimal 4MB LoROM image with Asar read-asserts & baseline sheet table."""
     rom = bytearray(b"\xFF" * 0x400000)
 
-    # Seed NMI_DoUpdates header ($0089E0) & SaveMenu tail ($00FA06) asserted by Core/nmi_arbiter.asm
+    # Seed MainGameLoop frame-ready handoff ($00805D), NMI_DoUpdates header ($0089E0) & SaveMenu tail ($00FA06)
+    rom[lorom_pc(0x00805D) : lorom_pc(0x008061)] = bytes.fromhex("64 12 80 D3")
     rom[lorom_pc(0x0089E0) : lorom_pc(0x0089E7)] = bytes.fromhex("C2 10 A9 80 8D 15 21")
     rom[lorom_pc(0x00FA06) : lorom_pc(0x00FA0B)] = bytes.fromhex("64 16 9C 10 07")
 
@@ -129,8 +130,12 @@ MmDeku_ArbiterStage:
 SeaZoraCast_ArbiterStage:
 MmHms_ArbiterStage:
 Korok_NmiUpload:
+HUD_NMIUpload:
   LDA.b #$00
   RTL
+HUD_StripAndMoonTiles:
+HUD_StripAndSunTiles:
+  db $00, $00
 
 ; Include real NMI arbiter + indoor Abyss remapper + our Lane 7 module
 incsrc "Core/nmi_arbiter.asm"

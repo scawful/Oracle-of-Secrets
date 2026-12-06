@@ -19,6 +19,7 @@ import ctypes as C
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -117,6 +118,7 @@ incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
 !SPECIAL_OVERWORLD_NATIVE = 0
+!NMI_ARBITER_DEFINED = 1
 incsrc "Core/sram.asm"
 incsrc "Core/structs.asm"
 incsrc "Core/symbols.asm"
@@ -142,11 +144,13 @@ D6ChuActor_IsLoadedRoom = $30FE14
 Sprite_Move                    = $30FE78
 Sprite_InvertSpeed_XY          = $30FE79
 Sprite_BounceFromTileCollision = $30FE7A
+Sprite_Darknut_WeaponHitbox    = $30FE7C
 Link_ReceiveItem               = $0799AD
 RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
 HeavySword_LupoGoronTalk = $30FE60
+HeavySword_BiggoronTalk  = $30FE64
 pushpc
 org $30F800
 incsrc "Sprites/NPCs/eon_goron_feast.asm"
@@ -186,6 +190,20 @@ incsrc "Sprites/Enemies/deku_baba.asm"
 
 org $2C8000
 incsrc "Sprites/NPCs/goron.asm"
+
+org $00DB00
+MmDeku_ArbiterStage:
+SeaZoraCast_ArbiterStage:
+MmHms_ArbiterStage:
+Korok_NmiUpload:
+HUD_NMIUpload:
+  LDA.b #$00
+  RTL
+HUD_StripAndMoonTiles:
+HUD_StripAndSunTiles:
+  db $00, $00
+
+incsrc "Core/nmi_arbiter.asm"
 """
 
 _LIB = None
@@ -226,6 +244,9 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         src.write_text(HARNESS_ASM, encoding="utf-8")
         # Allocate 4 MiB LoROM so Bank $64 ($320000..$327FFF) fits cleanly
         buf = bytearray(0x400000)
+        buf[lorom_pc(0x00805D):lorom_pc(0x008061)] = bytes([0x64, 0x12, 0x80, 0xD3])
+        buf[lorom_pc(0x0089E0):lorom_pc(0x0089E7)] = bytes([0xC2, 0x10, 0xA9, 0x80, 0x8D, 0x15, 0x21])
+        buf[lorom_pc(0x00FA06):lorom_pc(0x00FA0B)] = bytes([0x64, 0x16, 0x9C, 0x10, 0x07])
         buf[lorom_pc(0x00E33A)] = 0x6B
         buf[lorom_pc(0x00E772)] = 0x22
         buf[lorom_pc(0x00DFB8):lorom_pc(0x00DFBA)] = bytes([0x84, 0x0C])
@@ -243,11 +264,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         # Data/overworld/sprite_sets_night_p2_vram.asm (base_oos168 anchor preimages via hylian_guard.asm)
         for snes_a, val16 in (
-            (0x2896EC, 0xCFC0), (0x2896EE, 0xCFD0), (0x2896F0, 0xCFD7),
-            (0x28971C, 0xD08E), (0x289722, 0xD0C0),
+            (0x2896EC, 0xCF31), (0x2896EE, 0xCF41), (0x2896F0, 0xCF48),
+            (0x28971C, 0xD00E), (0x289722, 0xD03A),
         ):
             buf[lorom_pc(snes_a):lorom_pc(snes_a) + 2] = bytes([val16 & 0xFF, val16 >> 8])
-        for snes_term in (0x09CFCF, 0x09CFD6, 0x09CFE0, 0x09D09D, 0x09D0C9):
+        for snes_term in (0x09CF40, 0x09CF47, 0x09CF57, 0x09D020, 0x09D049):
             buf[lorom_pc(snes_term)] = 0xFF
         rom.write_bytes(buf)
         res = subprocess.run(
@@ -521,17 +542,28 @@ class GoronVillagerCastTests(unittest.TestCase):
         expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
         self.assertEqual(bytes(self.rom[gfx_pc:gfx_pc + 2048]), expected_4bpp)
         ow_tbl_pc = lorom_pc(self.labels["GoronCast_OwAreaTable"])
-        # Populated 12 x 8-byte OW table matches stage_goron_npcs_20261122 bit-for-bit + 32 B $FF tail
-        expected_tbl = npc_stage.expected_ow_table_bytes()
-        self.assertEqual(len(expected_tbl), 12 * 8)
+        # Populated 14 x 8-byte OW table (5 OW $36 + 7 SW $B0 + Biggoron $B2 + ContractPlaque $BA) + 16 B $FF tail
+        expected_rows = [
+            (0x36, SUB_MM_KALYXO, 0x00, ROLE_DESERT_GUIDE,   0x0CC0, 0x0CD0),
+            (0x36, SUB_ELDER,     0x00, ROLE_VILLAGE_ELDER,  0x0CD0, 0x0E70),
+            (0x36, SUB_SON,       0x02, ROLE_YOUNG_GORON,    0x0CE0, 0x0F40),
+            (0x36, SUB_BOULDER,   0x00, ROLE_BOULDER_NAP,    0x0EC0, 0x0D50),
+            (0x36, SUB_MM_KALYXO, 0x01, ROLE_GARO_RUMOR,     0x0DA0, 0x0EC0),
+            (0xB0, SUB_ELDER,     0x00, ROLE_VILLAGE_ELDER,  0x00B0, 0x0EC0),
+            (0xB0, SUB_MM_KALYXO, 0x00, ROLE_PUNCH_TRAINER,  0x00E0, 0x0F10),
+            (0xB0, SUB_SON,       0x01, ROLE_YOUNG_GORON,    0x0060, 0x0F10),
+            (0xB0, SUB_MM_KALYXO, 0x00, ROLE_SCOUT_SHRINE,   0x00A0, 0x0D40),
+            (0xB0, SUB_MM_KALYXO, 0x02, ROLE_SCOUT_CLIFFS,   0x02C0, 0x0D50),
+            (0xB0, SUB_BOULDER,   0x00, ROLE_BOULDER_NAP,    0x0260, 0x0EF0),
+            (0xB0, SUB_DARMANI,   0x00, ROLE_DARMANI_SPIRIT, 0x0300, 0x0CC0),
+            (0xB2, SUB_MM_KALYXO, 0x00, 0x0A,                0x0520, 0x0CC8),  # Biggoron voice
+            (0xB2, SUB_MM_KALYXO, 0x00, 0x0B,                0x0520, 0x0F28),  # Garrison contract plaque
+        ]
+        expected_tbl = b"".join(struct.pack("<BBBBHH", *r) for r in expected_rows)
+        self.assertEqual(len(expected_tbl), 14 * 8)
         self.assertEqual(bytes(self.rom[ow_tbl_pc:ow_tbl_pc + len(expected_tbl)]), expected_tbl)
-        # Row 13: Biggoron voice on the $B2 summit (decisions.org 2026-12-05), then the $FF tail.
-        self.assertEqual(
-            bytes(self.rom[ow_tbl_pc + 12 * 8:ow_tbl_pc + 13 * 8]),
-            bytes([0xB2, 0x04, 0x00, 0x0A, 0x20, 0x05, 0xC8, 0x0C]),
-        )
-        self.assertEqual(self.rom[ow_tbl_pc + 13 * 8], 0xFF)
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 13 * 8:ow_tbl_pc + 128]))
+        self.assertEqual(self.rom[ow_tbl_pc + 14 * 8], 0xFF)
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 14 * 8:ow_tbl_pc + 128]))
 
     def test_nmi_8_stage_dma_and_mutual_exclusion(self):
         h = self.make_h()
@@ -543,14 +575,16 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put16(0x0ADC, 0x1234)
         h.put(0x4304, 0x7E)
 
+        # Simulate stale Wayward / HylianGuard Slot-1 states — Slot1_Claim in Prep must clear them
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(HG_VRAM_STATE, 0x01)
+
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
         self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 0x07)
         self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
         self.assertEqual(h.get(GC_LAST_AREA), 0x36)
-
-        # Simulate stale Wayward / HylianGuard Slot-1 states — GoronCast NMI must clear them
-        h.put(WW_VRAM_STATE, 0x01)
-        h.put(HG_VRAM_STATE, 0x01)
+        self.assertEqual(h.get(WW_VRAM_STATE), 0x00)
+        self.assertEqual(h.get(HG_VRAM_STATE), 0x00)
 
         # Non-gameplay module ($0E dialogue) must fast-exit without DMA
         h.put(0x10, 0x0E)
@@ -561,25 +595,27 @@ class GoronVillagerCastTests(unittest.TestCase):
         # Switch back to gameplay module ($09) -> 8 NMI ticks stream 2,048 B linear to $5400-$57FF
         h.put(0x10, 0x09)
         for step in range(8):
+            h.put(self.labels["Nmi_CustomDmaUsed"], 0x00)
             h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
             self.assertEqual(h.get(0x4304), 0x7E)
             self.assertEqual(h.get16(0x4302), 0x1234)
             expected_vm = 0x5400 + (step << 7)
             vm, src, sz = h.dma_transfers[-1]
             self.assertEqual((vm, sz), (expected_vm, 0x0100))
-            if step == 0:
-                self.assertEqual(h.get(WW_VRAM_STATE), 0x00)
-                self.assertEqual(h.get(HG_VRAM_STATE), 0x00)
 
         self.assertEqual(h.get(GC_VRAM_STATE), 0x01)
         expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
         self.assertEqual(bytes(h.vram[0xA800:0xB000]), expected_4bpp)
 
-        # Mutual exclusion in reverse: WaywardNpc NMI & HylianGuard NMI must clear GoronCast_VramState
+        # Mutual exclusion in reverse: WaywardNpc & HylianGuard legacy adoption clears GoronCast_VramState
+        h.put(self.labels["Nmi_CustomDmaUsed"], 0x00)
+        h.put(self.labels["Slot1_Stage"], 0x00)
         h.put(WW_VRAM_STATE, 0x80)
         h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
         self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
 
+        h.put(self.labels["Nmi_CustomDmaUsed"], 0x00)
+        h.put(self.labels["Slot1_Stage"], 0x00)
         h.put(GC_VRAM_STATE, 0x01)
         h.put(HG_VRAM_STATE, 0x80)
         h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
@@ -723,20 +759,18 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
         h.put(0x8A, 0x36)
 
-        #    SW $B0 (16,36) -> $0100,$0E40 -> OW Subtype 2 Punching Trainer (Slot 3, NOT Slot 1!)
+        #    SW $B0 (14,49) -> $00E0,$0F10 -> Sub 4 MM Kalyxo Sparring Trainer (Slot 1, frees Slot 3)
         h.put(GC_VRAM_STATE, 0x00)
         h.put(0x8A, 0xB0)
-        h.set_spr_pos(0x0100, 0x0E40, slot=4)
+        h.set_spr_pos(0x00E0, 0x0F10, slot=4)
         h.put(SPR_SUBTYPE + 4, 0)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=4)
-        self.assertEqual(h.get(SPR_SUBTYPE + 4), SUB_PUNCH)
+        self.assertEqual(h.get(SPR_SUBTYPE + 4), SUB_MM_KALYXO)
         self.assertEqual(h.get(SPR_MISCB + 4), ROLE_PUNCH_TRAINER)
-        self.assertEqual(h.get(SPR_ACTION + 4), 0x06)
-        self.assertEqual(h.get(SPR_PROPS0 + 4) & 0x1F, 5)
-        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
 
-        #    SW $B0 (38,40) -> $0260,$0E80 -> Sub 7 Curled Boulder, Role 4 BoulderNap
-        h.set_spr_pos(0x0260, 0x0E80, slot=5)
+        #    SW $B0 (38,47) -> $0260,$0EF0 -> Sub 7 Curled Boulder, Role 4 BoulderNap
+        h.set_spr_pos(0x0260, 0x0EF0, slot=5)
         h.put(SPR_SUBTYPE + 5, 0)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=5)
         self.assertEqual(h.get(SPR_SUBTYPE + 5), SUB_BOULDER)
@@ -784,6 +818,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(0x8A, 0x36)
         h.put(GC_VRAM_STATE, 0x01)
         h.put(GC_LAST_AREA, 0x36)
+        h.put(self.labels["Slot1_ActiveOwner"], 0x03)
         h.put(SPR_STATE, 0x09)
         h.put16(CAM_X, 0x0100)
         h.put16(CAM_Y, 0x0100)
@@ -887,6 +922,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(0x8A, 0x36)
         h.put(GC_VRAM_STATE, 0x01)
         h.put(GC_LAST_AREA, 0x36)
+        h.put(self.labels["Slot1_ActiveOwner"], 0x03)
         h.put(SPR_STATE, 0x09)
         h.put16(CAM_X, 0x0100)
         h.put16(CAM_Y, 0x0100)
@@ -979,7 +1015,7 @@ class GoronVillagerCastTests(unittest.TestCase):
                     h.put(SPR_ACTION, action)
                     h.msg_log.clear()
                     h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-                    self.assertEqual(h.msg_log, [0x0032])
+                    self.assertEqual(h.msg_log, [0x01E2])
                     self.assertEqual(h.get(0x04C6), 0)
                     self.assertEqual(h.get(SRAM_OW36_FLAG), event)
                     self.assertEqual(h.get(SRAM_ROCK_MEAT), meat)
@@ -1055,7 +1091,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(SPR_MISCB, 0x00)
         h.put(SPR_ACTION, 0x02)
         h.put(SPR_MISCD, 0x00)
-        for ham, crys, expected in ((0, 0x00, 0x0032), (1, 0x76, 0x0032), (1, 0x77, 0x01E4)):
+        for ham, crys, expected in ((0, 0x00, 0x01E2), (1, 0x76, 0x01E1), (1, 0x77, 0x01E4)):
             h.put(SRAM_HAMMER, ham)
             h.put(SRAM_CRYSTALS, crys)
             h.msg_log.clear()

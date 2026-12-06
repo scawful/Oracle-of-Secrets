@@ -62,7 +62,7 @@ DEFAULT_BASE_ROM = Path(
 # Strictly Bank $70 ($708000-$70FFFF) for compressed 3BPP overlays;
 # Bank $6F ($6F8000-$6FFFFF) for 4BPP DMA packs + AbyssGbcEnemies ASM.
 BANK70_START = 0x708000
-BANK70_END = 0x710000
+BANK70_END = 0x70C000
 BANK70_MAX_BYTES = BANK70_END - BANK70_START
 
 TARGET_3BPP_SHEETS = (0x83, 0x84, 0x88, 0x8B, 0x8C, 0x8E, 0x9B, 0xA1, 0xB0, 0xBC)
@@ -1035,7 +1035,7 @@ def _emit_asm_data(sheet_lz2_sizes: dict[int, int]) -> str:
         )
     lines.extend([
         "AbyssGbcEnm_Bank70End:",
-        'assert pc() <= $710000, "AbyssGbcEnm Bank $70 compressed sheets exceeded $70FFFF"',
+        'assert pc() <= $70C000, "AbyssGbcEnm Bank $70 compressed sheets exceeded $70BFFF"',
         "",
         "org $6F8000 ; @manifest-org-bank=$6F",
         "AbyssGbcEnm_Bank6FDataStart:",
