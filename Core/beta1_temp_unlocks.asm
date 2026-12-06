@@ -183,6 +183,9 @@ if defined("KORL_MOUNT_DEFINED")
 Beta1_CheckKorlDocksMooring: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 {
   LDA.b $8A : CMP.b #!BETA1_KORL_DOCKS_AREA : BNE .done
+  ; Ruling 2026-12-06: never auto-unlock KoRL before Farore's Lyra Ship meeting.
+  ; Only auto-moor at Kalyxo Docks ($30) once KORL_Unlocked is already set.
+  LDA.l KORL_Unlocked : AND.b #!KORL_Flag_Unlocked : BEQ .done
   LDA.l KORL_HasAnchor : ORA.l KORL_Mounted : BNE .done
     LDA.b #$01 : STA.l KORL_HasAnchor
     LDA.b #!BETA1_KORL_DOCKS_AREA : STA.l KORL_AnchorArea
@@ -193,8 +196,6 @@ Beta1_CheckKorlDocksMooring: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     SEP #$30
     LDA.b #$00 : PHA : PLB            ; KORL_InitDockedMoored requires DBR=$00
     JSR KORL_InitDockedMoored
-    ; Canonical permanent bit writer (Items/korl_unlock.asm).
-    JSL KORL_GrantUnlock
   .done
   RTS
 }
@@ -473,16 +474,8 @@ Beta1_EvalUnlockRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 ; Add single-condition rows here for any Beta 1 unobtainable/WIP-gated items.
 ; -----------------------------------------------------------------------------
 Beta1_UnlockRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
-if defined("KORL_MOUNT_DEFINED")
-  ; Flippers owned ($7EF356 != 0) -> unlock King of Red Lions summon ($7EF439 |= $01)
-  %Beta1_Rule(!B1RULE_SRAM_NZ, $00, $7EF356, KORL_Unlocked, !B1MODE_ORA_BITS, !KORL_Flag_Unlocked)
-  ; Lyra Sea / Special Overworld ($8A >= $80) -> unlock King of Red Lions
-  %Beta1_Rule(!B1RULE_AREA_GE, $80, $000000, KORL_Unlocked, !B1MODE_ORA_BITS, !KORL_Flag_Unlocked)
-  ; Loom Beach ($8A == $33) -> unlock King of Red Lions
-  %Beta1_Rule(!B1RULE_AREA_EQ, $33, $000000, KORL_Unlocked, !B1MODE_ORA_BITS, !KORL_Flag_Unlocked)
-  ; Kalyxo Docks ($8A == $30) -> unlock King of Red Lions
-  %Beta1_Rule(!B1RULE_AREA_EQ, $30, $000000, KORL_Unlocked, !B1MODE_ORA_BITS, !KORL_Flag_Unlocked)
-endif
+  ; Ruling 2026-12-06: KoRL unlocks only at Farore's Lyra Ship meeting
+  ; (Dungeons/d7_cove_ship.asm), not on Flippers or overworld entry.
   ; Terminator
   db !B1RULE_END, $00
   dw $0000, $0000

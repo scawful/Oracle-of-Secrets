@@ -430,6 +430,19 @@ class TestBeta1TempUnlocks(unittest.TestCase):
     # 1. OW $30 Auto-Moor & Immediate Pier Boarding (A or R)
     # ------------------------------------------------------------------
     def test_ow30_auto_moor_and_a_r_boarding(self):
+        # Ruling 2026-12-06: before Farore's Lyra Ship meeting (KORL_Unlocked=0),
+        # visiting OW $30 must NOT auto-unlock or auto-moor KoRL.
+        fx0 = self.make_fx()
+        fx0.put(0x1B, 0x00)
+        fx0.put(0x10, 0x09)
+        fx0.put(0x11, 0x00)
+        fx0.put(0x8A, 0x30)
+        fx0.put(KORL_UNLOCKED, 0x00)
+        fx0.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True, db=0x07)
+        self.assertEqual(fx0.get(KORL_UNLOCKED), 0x00)
+        self.assertEqual(fx0.get(KORL_HAS_ANCHOR), 0x00)
+
+        # Once unlocked (post-Farore / showcase), OW $30 auto-moors and allows A/R boarding.
         for btn_name, btn_mask in (("A", 0x80), ("R", 0x10)):
             with self.subTest(button=btn_name):
                 fx = self.make_fx()
@@ -438,7 +451,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                 fx.put(0x10, 0x09)
                 fx.put(0x11, 0x00)
                 fx.put(0x8A, 0x30)
-                fx.put(KORL_UNLOCKED, 0x00)
+                fx.put(KORL_UNLOCKED, 0x01)
 
                 fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True, db=0x07)
 
@@ -514,12 +527,13 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         self.assertEqual(fx.get(KORL_ANCHOR_AREA), 0x32)
         self.assertEqual(fx.get(KORL_ANCHOR_X) | (fx.get(KORL_ANCHOR_X + 1) << 8), 0x0510)
         self.assertEqual(fx.get(KORL_ANCHOR_Y) | (fx.get(KORL_ANCHOR_Y + 1) << 8), 0x0E20)
-        # Still grants KORL_Unlocked bit 0 on OW $30!
-        self.assertEqual(fx.get(KORL_UNLOCKED), 0x01)
+        # Does NOT auto-unlock KORL_Unlocked on OW $30
+        self.assertEqual(fx.get(KORL_UNLOCKED), 0x00)
 
         # 2) Currently mounted with HasAnchor == 0 -> must not seed docked state
         fx2 = self.make_fx()
         fx2.word(KORL_MARKER, 0x4B4C)
+        fx2.put(KORL_UNLOCKED, 0x01)
         fx2.put(KORL_MOUNTED, 1)
         fx2.put(KORL_HAS_ANCHOR, 0)
         fx2.put(0x1B, 0x00)
@@ -531,21 +545,23 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         self.assertEqual(fx2.get(KORL_UNLOCKED), 0x01)
 
     # ------------------------------------------------------------------
-    # 2. KORL Auto-Unlock Conditions & Deep-Water R-Summon
+    # 2. KORL Unlock Gating (Farore-only) & Deep-Water R-Summon once unlocked
     # ------------------------------------------------------------------
     def test_korl_auto_unlock_rules_and_r_summon(self):
-        unlock_cases = [
-            ("Flippers owned on Wayward $23", 0x23, 0x01, 0x09, True),
-            ("Lyra Sea $80", 0x80, 0x00, 0x09, True),
-            ("Lyra Sea $99 (module $0B)", 0x99, 0x00, 0x0B, True),
-            ("Lyra Sea $BF", 0xBF, 0x00, 0x09, True),
-            ("Loom Beach $33", 0x33, 0x00, 0x09, True),
-            ("Kalyxo Docks $30", 0x30, 0x00, 0x09, True),
-            ("Unrelated LW $23 without Flippers", 0x23, 0x00, 0x09, False),
-            ("Unrelated DW $40 without Flippers", 0x40, 0x00, 0x09, False),
-            ("Out-of-range area $C0 without Flippers", 0xC0, 0x00, 0x09, False),
+        # Ruling 2026-12-06: none of Flippers / Lyra Sea / Loom Beach / Kalyxo Docks
+        # may auto-unlock KORL_Unlocked bit 0 (only Farore's Lyra Ship meeting does).
+        cases = [
+            ("Flippers owned on Wayward $23", 0x23, 0x01, 0x09),
+            ("Lyra Sea $80", 0x80, 0x00, 0x09),
+            ("Lyra Sea $99 (module $0B)", 0x99, 0x00, 0x0B),
+            ("Lyra Sea $BF", 0xBF, 0x00, 0x09),
+            ("Loom Beach $33", 0x33, 0x00, 0x09),
+            ("Kalyxo Docks $30", 0x30, 0x00, 0x09),
+            ("Unrelated LW $23 without Flippers", 0x23, 0x00, 0x09),
+            ("Unrelated DW $40 without Flippers", 0x40, 0x00, 0x09),
+            ("Out-of-range area $C0 without Flippers", 0xC0, 0x00, 0x09),
         ]
-        for label, area, flippers, mod, should_unlock in unlock_cases:
+        for label, area, flippers, mod in cases:
             with self.subTest(case=label):
                 fx = self.make_fx()
                 fx.put(0x1B, 0x00)
@@ -555,10 +571,10 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                 fx.put(0x7EF356, flippers)
                 fx.put(KORL_UNLOCKED, 0xA2)  # upper bits + bit 1 set, bit 0 clear
                 fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-                exp = 0xA3 if should_unlock else 0xA2
-                self.assertEqual(fx.get(KORL_UNLOCKED), exp)
+                self.assertEqual(fx.get(KORL_UNLOCKED), 0xA2)
 
         # Verify end-to-end R-summon in deep water ($5D == $04) on Loom Beach ($33)
+        # fails while KORL_Unlocked == 0 and succeeds once unlocked (post-Farore).
         fx = self.make_fx()
         fx.put(0x1B, 0x00)
         fx.put(0x10, 0x09)
@@ -571,7 +587,12 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         fx.word(0x22, 0x0850)
         fx.word(0x20, 0x0F00)
         fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True, db=0x07)
-        self.assertEqual(fx.get(KORL_UNLOCKED), 0x01)
+        self.assertEqual(fx.get(KORL_UNLOCKED), 0x00)
+        fx.run_jsl("KORL_FrameTick", mf=True, xf=True, db=0x07)
+        self.assertEqual(fx.get(KORL_MOUNTED), 0)
+
+        fx.put(KORL_UNLOCKED, 0x01)
+        fx.put(0xF6, 0x10)
         fx.run_jsl("KORL_FrameTick", mf=True, xf=True, db=0x07)
         self.assertEqual(fx.get(KORL_MOUNTED), 1)
         self.assertEqual(fx.get(0x5D), 0x04)
@@ -655,10 +676,11 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         # 1) Verify Beta1_UnlockRules has 4 x 8-byte entries + 8-byte terminator = 40 bytes
         tbl_start = self.labels["Beta1_UnlockRules"]
         tbl_end = self.labels["Beta1_UnlockRules_End"]
-        self.assertEqual(tbl_end - tbl_start, 5 * 8)
+        # Table holds just the terminator entry (8 B) after removing early KoRL auto-unlocks
+        self.assertEqual(tbl_end - tbl_start, 1 * 8)
         pc = ((tbl_start >> 16) & 0x7F) * 0x8000 + (tbl_start & 0x7FFF)
-        raw = self.rom[pc:pc + 40]
-        self.assertEqual(raw[32], 0xFF)
+        raw = self.rom[pc:pc + 8]
+        self.assertEqual(raw[0], 0xFF)
 
         # 2) Execute real Beta1_TempUnlocks_Tick on custom_rules variant:
         #    - !B1RULE_ALWAYS + !B1MODE_SET_MIN raises $7EF359 (Sword) 0 -> 2, preserves 3
@@ -674,7 +696,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         fx.put(KORL_UNLOCKED, 0x00)
         fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
         self.assertEqual(fx.get(0x7EF359), 0x02)
-        self.assertEqual(fx.get(KORL_UNLOCKED), 0x05)
+        self.assertEqual(fx.get(KORL_UNLOCKED), 0x04)
 
         # Higher Sword tier (3) must never be downgraded by SET_MIN(2)
         fx.put(0x7EF359, 0x03)

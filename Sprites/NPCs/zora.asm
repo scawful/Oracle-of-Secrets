@@ -207,9 +207,8 @@ Zora_HandleDialogue:
   LDA.w SprMiscE, X : BEQ .no_pending
     STZ.w SprMiscE, X
     LDA.l Flippers : BNE .no_pending
-    ; Permanent in-game KORL unlock once Zora Flippers are obtained
-    ; (canonical writer: Items/korl_unlock.asm -> KORL_Unlocked $7EF439 bit 0).
-    JSL KORL_GrantUnlock
+    ; Flippers alone let Link swim; King of Red Lions unlocks at Farore's
+    ; Lyra Ship meeting (Dungeons/d7_cove_ship.asm -> KORL_GrantUnlock).
     LDY.b #$1E : STZ.w $02E9
     PHX : JSL Link_ReceiveItem : PLX
     RTS
