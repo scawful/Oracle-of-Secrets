@@ -73,7 +73,7 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xA2: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xA3: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA4: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
-    0xA5: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
+    0xA5: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA6: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA7: BIT_LEFT | BIT_DOWN,
     # Row 5 ($A8-$AF)
@@ -92,8 +92,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xB3: BIT_RIGHT | BIT_DOWN | BIT_UP,
     0xB4: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xB5: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
-    0xB6: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
-    0xB7: BIT_LEFT | BIT_DOWN | BIT_UP,
+    0xB6: BIT_RIGHT | BIT_LEFT | BIT_UP,
+    0xB7: BIT_LEFT | BIT_UP,
     # Row 7 ($B8-$BF)
     0xB8: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0xB9: BIT_RIGHT | BIT_LEFT | BIT_UP,
@@ -101,8 +101,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xBB: BIT_RIGHT | BIT_UP,
     0xBC: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0xBD: BIT_RIGHT | BIT_LEFT | BIT_UP,
-    0xBE: BIT_RIGHT | BIT_LEFT | BIT_UP,
-    0xBF: BIT_LEFT | BIT_UP,
+    0xBE: BIT_RIGHT | BIT_LEFT,
+    0xBF: BIT_LEFT,
 }
 
 EXPECTED_INTRO_PERMISSIONS: dict[int, int] = {
@@ -508,10 +508,8 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
                     self.assertFalse(EXPECTED_PERMISSIONS[m] & BIT_LEFT, f"West of ${m:02X} open")
             if c == 7:
                 self.assertFalse(EXPECTED_PERMISSIONS[m] & BIT_RIGHT, f"East of ${m:02X} open")
-            # No allowed transition may step onto a hard-zero overlay/indoor/unused map,
-            # except documented Oracle_LostWoods self-loop edges (which loop back to `m`
-            # and never enter `nb`).
-            self_loop_overlay_edges = {(0xA5, BIT_UP, 0x9D)}
+            # No allowed transition may step onto a hard-zero overlay/indoor/unused map.
+            self_loop_overlay_edges: set[tuple[int, int, int]] = set()
             neighbors = (
                 (BIT_RIGHT, m + 1 if c < 7 else None),
                 (BIT_LEFT, m - 1 if c > 0 else None),

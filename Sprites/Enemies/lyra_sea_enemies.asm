@@ -61,7 +61,15 @@ LyraSea_CodeStart:
 Sprite_LyraSea_Prep:
 {
   PHB : PHK : PLB
-  LDA.w SprSubtype, X : AND.b #$01 : STA.w SprMiscD, X
+  ; Overworld sprite lists leave SprSubtype==0; promote $AC (Hooked Cove) $AB to Blooper (1).
+  LDA.w SprSubtype, X : AND.b #$01 : BNE .subtype_ready
+  LDA.b $1B : BNE .subtype_zero
+  LDA.b $8A : CMP.b #$AC : BNE .subtype_zero
+    LDA.b #$01 : BRA .subtype_ready
+.subtype_zero
+  LDA.b #$00
+.subtype_ready
+  STA.w SprMiscD, X
   STZ.w SprAction, X
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X

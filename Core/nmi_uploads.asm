@@ -1,4 +1,4 @@
-if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD") || defined("D4_ROOM37_SPIKES_NMI") || defined("GANONDORF_NMI_UPLOAD")
+if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD") || defined("D4_ROOM37_SPIKES_NMI") || defined("GBC_DUNGEON_MECH_NMI_UPLOAD") || defined("GANONDORF_NMI_UPLOAD") || defined("FROG_CHOIR_NMI_UPLOAD")
   pushpc
   org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
     assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -21,13 +21,13 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
       +
     endif
     if defined("GOLDSTAR_NMI_UPLOAD")
-      LDA.l Goldstar_NmiPending : BNE .check_module
+      LDA.l Goldstar_NmiPending : BEQ + : BRL .check_module : +
     endif
     if defined("WOLFOS_NMI_UPLOAD")
-      LDA.l Wolfos_VramState : BMI .check_module
+      LDA.l Wolfos_VramState : BPL + : BRL .check_module : +
     endif
     if defined("D8BOSS_NMI_UPLOAD")
-      LDA.l D8Boss_NmiState : BMI .check_module
+      LDA.l D8Boss_NmiState : BPL + : BRL .check_module : +
     endif
     if defined("SLINGSHOT_NMI_UPLOAD")
       LDA.l Slingshot_NmiPending : BNE .check_module
@@ -46,6 +46,9 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     endif
     if defined("SKY_LOOMI_NMI_UPLOAD")
       LDA.l SkyLoomi_VramState : BMI .check_module
+    endif
+    if defined("FROG_CHOIR_NMI_UPLOAD")
+      LDA.l FrogChoir_VramState : BMI .check_module
     endif
     if defined("RUNNING_MAN_NMI_UPLOAD")
       LDA.l RunningMan_VramState : BMI .check_module
@@ -248,6 +251,14 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("GANONDORF_NMI_UPLOAD")
       LDA.l BossReinject : BPL +
         JSL Ganondorf_NmiUpload|$800000
+        BCC +
+          BRL .done_custom_dma
+      +
+    endif
+  .try_frog_choir
+    if defined("FROG_CHOIR_NMI_UPLOAD")
+      LDA.l FrogChoir_VramState : BPL +
+        JSL FrogChoir_NmiUpload|$800000
         BCC +
           BRL .done_custom_dma
       +

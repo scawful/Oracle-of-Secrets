@@ -311,5 +311,5 @@ if read4($02A4C9) == $0DDB7522
 endif
 endif
 
-assert pc() <= $6BC000, "weather_system.asm Bank $6B overflow crossed $6BC000 (Wayward MC Cast)"
+assert pc() <= $6BB880, "weather_system.asm Bank $6B slice crossed $6BB880 (FrogChoir)"
 pullpc

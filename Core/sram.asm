@@ -1266,6 +1266,14 @@ GbcDungeonBridgeFlags         = $7EF487 ; 1 byte
 GbcExpandedSolvedBits         = $7EF488 ; 5 bytes ($7EF488..$7EF48C) for rooms $0128..$014F
 assert GbcDungeonBridgeFlags == $7EF487 && GbcExpandedSolvedBits+5 <= $7EF49F, "GBC dungeon mechanics SRAM overlapped $7EF49F"
 
+; Lyra Sea Four-Isle Quests persistent flags ($7EF48D..$7EF48E, 2 bytes)
+; Inside FreeBlock_Dreams ($7EF43E..$7EF49E), checksummed $7EF000-$7EF4FF,
+; strictly after GbcExpandedSolvedBits ($7EF488..$7EF48C). Leaves $7EF48F..$7EF49E free.
+!LYRA_SEA_QUESTS_SRAM_DEFINED = 1
+LyraSeaQuestFlags             = $7EF48D ; 1 byte (Q1 Stele/Dives/Capstone, Q2 Spring/FrogMask, Q3 WreckOpened)
+LyraSeaQuestFlags2            = $7EF48E ; 1 byte (Q4 RegattaWon/Gold, Q3 WreckMelted)
+assert LyraSeaQuestFlags == $7EF48D && LyraSeaQuestFlags2+1 <= $7EF49F, "LyraSeaQuestFlags SRAM overlapped $7EF49F"
+
 ; =========================================================
 ; Jabu offering route & OOA water level state.
 ; Exact signatures keep unrelated old-save values inert.

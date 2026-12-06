@@ -165,13 +165,13 @@
       "gfx_kind": "menu_2bpp",
       "menu_words": ["0x3C48", "0x7C48", "0x3C50", "0x7C50"],
       "gfx_output": "Data/graphics/item_receipts/frog_mask.4bpp",
-      "prop": 2,
+      "prop": 4,
       "width": 2,
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
       "message_id": "0xFFFF",
-      "notes": "Extra Mask #8 (5-Color Frog Choir)."
+      "notes": "Extra Mask #8 (5-Color Frog Choir; SP-4 invariant emerald/lime green)."
     },
     {
       "id": "0x55",

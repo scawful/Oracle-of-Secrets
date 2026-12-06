@@ -292,9 +292,11 @@ class TestOverworldSeams(unittest.TestCase):
         self.assertFalse(ctx.special_seam_permitted(0xA0, 0xA8, "V"))
         self.assertFalse(ctx.special_seam_permitted(0xA9, 0xAA, "H"))
         self.assertFalse(ctx.special_seam_permitted(0x90, 0x91, "H"))
-        # SW $A5 North is open in edge_guard.asm ONLY for Lost Sea self-loop; never enters overlay $9D
-        self.assertEqual(perms[0xA5 - 0x80], cos.EG_ALL)
+        # SW $A5 blocks overlay $9D North (Lost Sea relocated to $BD); $B6/$B7 South reef sealed
+        self.assertEqual(perms[0xA5 - 0x80], cos.EG_R | cos.EG_L | cos.EG_D)
         self.assertFalse(ctx.special_seam_permitted(0x9D, 0xA5, "V"))
+        self.assertFalse(ctx.special_seam_permitted(0xB6, 0xBE, "V"))
+        self.assertFalse(ctx.special_seam_permitted(0xB7, 0xBF, "V"))
 
     def test_exit_and_entrance_arrival_clearance(self) -> None:
         g0 = [[0] * 32 for _ in range(32)]

@@ -1,5 +1,5 @@
 ;===========================================================
-; Lost Woods ($29) & Lost Sea ($A5) Loop Puzzles
+; Lost Woods ($29) & Glacier Mist / Lost Sea ($BD) Loop Puzzles
 ;
 ; Lost Woods — LW $29 (Small 1x1):
 ;   East  $2A : free return to Forest Glade
@@ -8,12 +8,14 @@
 ;   West  $28 : Small 1x1                (ByScreen Left = +$0040)
 ;   Combo: N($21) -> W($28) -> S($31) -> W($28) exits West to $28 with chime.
 ;
-; Lost Sea — SW $A5 (Tiny Atoll, Small 1x1):
-;   West  $A4 : free return to Twin Sandbars
-;   North $9D : Fog overlay — ALWAYS loops back to $A5 (never enters $9D!)
-;   South $AD : Green Island E           (ByScreen Down = +$1800)
-;   East  $A6 : Shrine of Courage NW     (Large 2x2, ByScreen Right = +$0060)
-;   Combo: N($9D) -> E($A6) -> S($AD) -> E($A6) exits East to $A6 with chime.
+; Glacier Mist (Lost Sea) — SW $BD (Twin-Isle / Tower Island S, Small 1x1):
+;   South     : hard-blocked by edge_guard.asm (row 7 outer edge, solid reef)
+;   North $B5 : ALWAYS exits freely (clears combo; zero trap at any step!)
+;   West  $BC : free return at Combo==0; mist-loops cleanly (x=0->31 open water)
+;               when Combo>0 (advances on steps 1 & 2, resets on step 3)
+;   East  $BE : Frost Glacier W — mist-loops on steps 0/1/2 (blocks KoRL
+;               brute-force!); completes combo on step 3 with chime into $BE!
+;   Combo: E($BE) -> W($BC) -> W($BC) -> E($BE) exits East to $BE with chime.
 ;
 ; Self-loop $84 invariant:
 ;   OverworldHandleTransitions ($02A9C4) has already applied
@@ -29,10 +31,10 @@
 !SouthArea    = #$31
 !EastArea     = #$2A
 
-!LS_North     = #$9D
-!LS_West      = #$A4
-!LS_South     = #$AD
-!LS_East      = #$A6
+!LS_Area      = #$BD
+!LS_North     = #$B5
+!LS_West      = #$BC
+!LS_East      = #$BE
 
 !ComboCounter = $1CF7 ; shared combo counter (cleared on every non-puzzle exit/entry)
 
@@ -47,10 +49,10 @@ Overworld_ActualScreenID = $02A5EC
 org $A0F000
 LostWoods:
 {
-  ; Dispatch puzzle areas ($29 Lost Woods, $A5 Lost Sea)
+  ; Dispatch puzzle areas ($29 Lost Woods, $BD Glacier Mist / Lost Sea)
   LDA.b $8A
   CMP.b #$29 : BEQ begincode
-  CMP.b #$A5 : BNE +
+  CMP.b !LS_Area : BNE +
     JMP lost_sea
   +
 
@@ -110,32 +112,35 @@ LostWoods:
     JMP CASE_DOWN
 
   ; ----------------------------------------------------------
-  ; Lost Sea ($A5): N($9D) -> E($A6) -> S($AD) -> E($A6)
-  ;   - West ($A4) always exits freely (never traps players).
-  ;   - North ($9D) is a fog overlay and ALWAYS loops back to $A5.
+  ; Glacier Mist / Lost Sea ($BD): E($BE) -> W($BC) -> W($BC) -> E($BE)
+  ;   - North ($B5) ALWAYS exits freely at any combo state (zero trap).
+  ;   - West ($BC) exits freely at Combo==0 (casual Stele visits unaffected).
+  ;   - All mist loops use open-water E<->W wraps (x=31<->0); row-7 S stays sealed.
   ; ----------------------------------------------------------
   lost_sea:
-    CPX !LS_West : BNE +
+    CPX !LS_North : BNE +
       JMP normalfinish
     +
     LDA !ComboCounter
     BNE .ls_combo1
-      CPX !LS_North : BNE LS_INCORRECT
-      JMP UP_CORRECT
-
-  .ls_combo1:
-    CMP #$01 : BNE .ls_combo2
+      CPX !LS_West : BNE +
+        JMP normalfinish
+      +
       CPX !LS_East : BNE LS_INCORRECT
       JMP RIGHT_CORRECT
 
+  .ls_combo1:
+    CMP #$01 : BNE .ls_combo2
+      CPX !LS_West : BNE LS_INCORRECT
+      JMP LEFT_CORRECT
+
   .ls_combo2:
     CMP #$02 : BNE .ls_combo3
-      CPX !LS_South : BNE LS_INCORRECT
-      JMP DOWN_CORRECT
+      CPX !LS_West : BNE LS_INCORRECT
+      JMP LEFT_CORRECT
 
   .ls_combo3:
-    ; Step 3: East ($A6 Shrine of Courage) exits with chime.
-    ; North ($9D) can never satisfy CPX !LS_East, so $9D never reaches normalfinish.
+    ; Step 3: East ($BE Frost Glacier W) exits with chime.
     CMP #$03 : BNE LS_INCORRECT
       CPX !LS_East : BNE LS_INCORRECT
       LDA #$1B : STA $012F ; play fanfare
@@ -143,9 +148,8 @@ LostWoods:
 
   LS_INCORRECT:
     STZ !ComboCounter
-    CPX !LS_North : BNE + : JMP CASE_UP    : +
-    CPX !LS_East  : BNE + : JMP CASE_RIGHT : +
-    JMP CASE_DOWN
+    CPX !LS_West : BNE + : JMP CASE_LEFT : +
+    JMP CASE_RIGHT
 
   ; ----------------------------------------------------------
   ; Shared Small 1x1 self-loop coordinate shifts + exact $84 clamps

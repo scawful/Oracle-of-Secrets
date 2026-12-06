@@ -714,6 +714,10 @@
     "shared:Core/minish_tutorials.asm": {
       "source_set": "shared",
       "path": "Core/minish_tutorials.asm"
+    },
+    "shared:Overworld/lyra_sea_quests.asm": {
+      "source_set": "shared",
+      "path": "Overworld/lyra_sea_quests.asm"
     }
   },
   "claims": [
@@ -2515,13 +2519,13 @@
     },
     {
       "id": "glacia_proto_bank6b",
-      "owner": "Bank $6B Post-Beta-1 Quest Custody + Eon Jabu GFX + Ice Block GFX + Glacia D5 Fire-Rod Proto ($6BA000-$6BBFFF)",
+      "owner": "Bank $6B Post-Beta-1 Quest Custody + Eon Jabu GFX + Ice Block GFX + Glacia D5 Fire-Rod Proto ($6BA000-$6BB5FF)",
       "space": "snes_rom",
       "base": 7053312,
-      "size": 8192,
+      "size": 5632,
       "status": "shared",
       "condition": {},
-      "lifetime": "Bounded Bank $6B slice ($6BA000-$6BBFFF, 8 KiB) strictly before Wayward MC Cast at $6BC000 and asserted via GlaciaProto_Bank6BEnd <= $6BC000 and Bank6B_FreeSpaceStart <= $6BC000.",
+      "lifetime": "Bounded Bank $6B slice ($6BA000-$6BB5FF, 5,632 B) strictly before Overworld/weather_system.asm at $6BB600 and asserted via Core/quest_bank6b.asm pc() <= $6BB600.",
       "reset": "Immutable compiled ROM; no runtime allocation or SRAM format changes.",
       "save": "No new SRAM format; reuses existing $7EF220+/$7EF15A RoomSolvedBits and RAM room state.",
       "provenance": [
@@ -7316,6 +7320,165 @@
       "binding": {
         "source": "shared:Sprites/Enemies/pig_moblin.asm",
         "symbol": "PigMoblin_SiegeArea",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "weather_system_bank6b",
+      "owner": "Overworld Weather System Bank $6B runtime ($6BB600-$6BB87F)",
+      "space": "snes_rom",
+      "base": 7058944,
+      "size": 640,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $6B weather runtime strictly above Core/quest_bank6b.asm ($6BB600) and below FrogChoir ($6BB880).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6BB880.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Overworld/weather_system.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6BB600 ; @manifest-org-bank=$6B"
+      ]
+    },
+    {
+      "id": "lyra_sea_quests_bank6b",
+      "owner": "Lyra Sea Four-Isle Quests Q1-Q4 runtime in Bank $6B ($6B8500-$6B8FFF)",
+      "space": "snes_rom",
+      "base": 7046400,
+      "size": 2816,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $6B quest runtime strictly above Sprites/NPCs/ferryman.asm ($6B83F8) and below Sprites/NPCs/garo.asm ($6B9000).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6B9000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6B8500 ; @manifest-org-bank=$6B",
+        "LyraSeaQuests_Bank6BStart:",
+        "LyraSeaQuests_Bank6BEnd:"
+      ],
+      "binding": {
+        "source": "shared:Overworld/lyra_sea_quests.asm",
+        "symbol": "LyraSeaQuests_Bank6BStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "lyra_frog_choir_bank6b",
+      "owner": "Lyra Sea $AA 5-Color Frog Choir 4BPP/OAM/NMI runtime in Bank $6B ($6BB880-$6BBFFF)",
+      "space": "snes_rom",
+      "base": 7059584,
+      "size": 1920,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $6B Frog Choir code & 4BPP art strictly above Overworld/weather_system.asm ($6BB880) and below Wayward MC Cast ($6BC000).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6BC000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6BB880 ; @manifest-org-bank=$6B",
+        "FrogChoir_Bank6BStart:"
+      ],
+      "binding": {
+        "source": "shared:Overworld/lyra_sea_quests.asm",
+        "symbol": "FrogChoir_Bank6BStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "lyra_sea_quests_sram_7ef48d",
+      "owner": "Lyra Sea Four-Isle Quests persistent flags ($7EF48D-$7EF48E)",
+      "space": "save_buffer",
+      "base": 8320141,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent 2-byte quest bitfield inside FreeBlock_Dreams ($7EF48D-$7EF48E, strictly after GbcExpandedSolvedBits $7EF488-$7EF48C and below $7EF49F).",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF48D-$7EF48E.",
+      "save": "Saved and checksummed inside SRAM page 7E:F000..7E:F4FF.",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [
+        "LyraSeaQuestFlags2            = $7EF48E"
+      ],
+      "anchors": [
+        "LyraSeaQuestFlags             = $7EF48D ; 1 byte (Q1 Stele/Dives/Capstone, Q2 Spring/FrogMask, Q3 WreckOpened)",
+        "LyraSeaQuestFlags2            = $7EF48E ; 1 byte (Q4 RegattaWon/Gold, Q3 WreckMelted)"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "LyraSeaQuestFlags",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "lyra_sea_quests_wram_7ed240",
+      "owner": "Lyra Sea Four-Isle Quests transient WRAM ($7ED240-$7ED247)",
+      "space": "wram",
+      "base": 8311360,
+      "size": 8,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 8-byte WRAM block inside $7ED240-$7ED2FF strictly after MinishReturn_WramEnd ($7ED23F) and below MirrorLight_HdmaTable ($7ED300); guarded by $514C cold-init sentinel.",
+      "reset": "Cold-initialized via $514C sentinel at $7ED240 on first tick.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [
+        "LyraQuest_Marker         = $7ED240",
+        "LyraQuest_RegattaState   = $7ED242",
+        "LyraQuest_RegattaGate    = $7ED243",
+        "LyraQuest_RegattaTimerLo = $7ED244",
+        "LyraQuest_RegattaTimerHi = $7ED245",
+        "LyraQuest_RegattaChoice  = $7ED246",
+        "LyraQuest_Cooldown       = $7ED247"
+      ],
+      "anchors": [
+        "LyraQuest_WramStart      = $7ED240",
+        "LyraQuest_WramEnd        = $7ED248"
+      ],
+      "binding": {
+        "source": "shared:Overworld/lyra_sea_quests.asm",
+        "symbol": "LyraQuest_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "lyra_frog_choir_wram_7f5ade",
+      "owner": "Lyra Sea $AA Frog Choir Slot-1 NMI VRAM cache ($7F5ADE-$7F5ADF)",
+      "space": "wram",
+      "base": 8346334,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte NMI VRAM streamer state inside UNUSED_7F5A58..$7F5AFF strictly after RunningMan ($7F5ADB-$7F5ADD) and below Minecart_VramState ($7F5AE0).",
+      "reset": "Cleared on area leave / transition.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [
+        "FrogChoir_LastArea  = $7F5ADF"
+      ],
+      "anchors": [
+        "FrogChoir_VramState = $7F5ADE",
+        "FrogChoir_LastArea  = $7F5ADF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "FrogChoir_VramState",
         "bank00_mirror": false
       }
     }

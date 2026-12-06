@@ -224,12 +224,20 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
                 "A8 0D A9 0D AA 0D AB 0D AC 0D AD 0D AE 0D AF 0D "
                 "B0 0D B1 0D B2 0D B3 0D"
             ),
+            0x02ACF2: bytes.fromhex(
+                "B6 0D B7 0D B8 0D B9 0D BA 0D BB 0D BC 0D BD 0D"
+            ),
+            0x02AD02: bytes.fromhex("CD 0D CE 0D CF 0D D0 0D"),
             0x02AD0A: bytes.fromhex(
                 "D3 0D D4 0D D5 0D D6 0D D7 0D D8 0D D9 0D DA 0D "
                 "D1 0D D2 0D D3 0D D4 0D D1 0D D2 0D D7 0D D8 0D "
                 "18 09 19 09 1A 09 1B 09 "
                 "DB 0D DC 0D DD 0D DE 0D D1 0D D2 0D DB 0D DC 0D"
             ),
+            0x1BBDE3: bytes.fromhex("A9 CB 0D"),
+            0x1BBE58: bytes.fromhex("A0 C9 0D"),
+            0x0EDD45: bytes.fromhex("C9 C9 0D"),
+            0x1BC89C: bytes.fromhex("CC 0D 12 02"),
             0x08EE0D: bytes.fromhex("A9 10 22 84 BA 0D"),  # LDA.b #$10 : JSL $0DBA84
             0x0DBA84: bytes.fromhex("8F FE 1F 7E 6B"),     # stub: STA.l $7E1FFE : RTL
         }
@@ -511,6 +519,10 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
             (0x15, 0x0036, 0x1BC008, 0x0DC7),  # LW bush -> $0DC7
             (0x5B, 0x0036, 0x1BC008, 0x0DC7),  # DW bush -> $0DC7
             (0x63, 0x0036, 0x1BC008, 0x0172),  # DW $63 (Sheet $F8) bush -> $0172 DW grass!
+            (0x8F, 0x0036, 0x1BC008, 0x0DC7),  # SW $80-$8F stays $0DC7
+            (0x90, 0x0036, 0x1BC008, 0x0034),  # SW $90-$BF (Lyra Sea) -> $0034 walkable grass!
+            (0xB3, 0x0036, 0x1BC008, 0x0034),  # Crescent Island $B3 -> $0034 walkable grass!
+            (0xBF, 0x0036, 0x1BC008, 0x0034),  # Frost Glacier $BF -> $0034 walkable grass!
             (0x15, 0x020F, 0x1BC008, 0x0DCA),  # LW small light rock -> $0DCA
             (0x50, 0x020F, 0x1BC008, 0x0DCA),  # DW small light rock -> $0DCA
             (0x48, 0x0239, 0x1BC008, 0x0DCA),  # DW small heavy rock -> $0DCA
@@ -533,7 +545,11 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
 
     def test_bank1b_bush_cut_dash_and_bomb_dw63_and_072a_guard(self):
         # 1) OverworldTileAction_Bush reveal ($1BBEAF -> $1BBEBA)
-        for area, exp_y in ((0x15, 0x0DC7), (0x5B, 0x0DC7), (0x63, 0x0172), (0x80, 0x0DC7)):
+        for area, exp_y in (
+            (0x15, 0x0DC7), (0x5B, 0x0DC7), (0x63, 0x0172),
+            (0x80, 0x0DC7), (0x8F, 0x0DC7), (0x90, 0x0034),
+            (0xB3, 0x0034), (0xBD, 0x0034), (0xBF, 0x0034),
+        ):
             h = self.make_harness()
             h.put(0x8A, area)
             dest = h.run_until(0x1BBEAF, {0x1BBEBA}, a=0x0036, x=0x0120, m8=False, x8=False)
@@ -546,6 +562,7 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
         for area, tid, exp_stop, exp_y in (
             (0x15, 0x0036, 0x1BC008, 0x0DC7),
             (0x63, 0x0036, 0x1BC008, 0x0172),
+            (0xB3, 0x0036, 0x1BC008, 0x0034),
             (0x22, 0x072A, 0x1BC05D, None),
         ):
             h = self.make_harness()
@@ -559,6 +576,7 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
         for area, tid, exp_stop, exp_y, exp_x in (
             (0x15, 0x0036, 0x1BC197, 0x0DC7, 0x0002),
             (0x63, 0x0036, 0x1BC197, 0x0172, 0x0002),
+            (0xB3, 0x0036, 0x1BC197, 0x0034, 0x0002),
             (0x15, 0x037E, 0x1BC197, 0x0DC5, 0x0003),
             (0x22, 0x072A, 0x1BC1D6, None, None),
         ):

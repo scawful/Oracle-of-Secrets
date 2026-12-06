@@ -302,9 +302,94 @@ def _source_sheets(source, authenticated=None):
     return read, records
 
 
-def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
-               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None,
-               region_chars=None, region_metadata=None):
+def _pack_color_sets(sets, initial_bins=(), *, freeze_prefix=0):
+    """Pack BGR555 color sets into <= 6 palette rows of <= 15 colors each.
+
+    When freeze_prefix > 0, bins[:freeze_prefix] are canonical shared rows kept
+    immutable so identical tiles across areas encode to identical 4bpp bytes.
+    """
+    bins = [set(row) for row in initial_bins]
+    assignment = {}
+    if freeze_prefix > 0:
+        if len(bins) > 6:
+            return None, None
+        remaining = []
+        for colors in sets:
+            hit = next((idx for idx in range(freeze_prefix) if colors <= bins[idx]), None)
+            if hit is not None:
+                assignment[colors] = hit
+            else:
+                remaining.append(colors)
+        for colors in remaining:
+            choices = [(len(colors - bins[idx]), idx) for idx in range(freeze_prefix, len(bins))
+                       if len(bins[idx] | colors) <= 15]
+            if choices:
+                _, index = min(choices)
+                bins[index].update(colors)
+            elif len(bins) < 6 and len(colors) <= 15:
+                index = len(bins)
+                bins.append(set(colors))
+            else:
+                return None, None
+            assignment[colors] = index
+        return bins, assignment
+    for colors in sets:
+        choices = [(len(colors - existing), index) for index, existing in enumerate(bins)
+                   if len(existing | colors) <= 15]
+        if choices:
+            _, index = min(choices)
+            bins[index].update(colors)
+        elif len(bins) < 6 and len(colors) <= 15:
+            index = len(bins)
+            bins.append(set(colors))
+        else:
+            return None, None
+        assignment[colors] = index
+    return bins, assignment
+
+
+def _shared_canonical_bins(extracted):
+    """Build immutable canonical palette bins from color sets shared by >=2 eligible areas."""
+    eligible = [
+        item for item in extracted
+        if not item['own_palette'] and item['display_tiles'] is None
+        and item['area']['parent_map_id'] not in (0x91, 0x99)
+    ]
+    if len(eligible) < 2:
+        return {}
+    freq = {}
+    for item in eligible:
+        for colors in item['sets']:
+            freq[colors] = freq.get(colors, 0) + 1
+    shared = sorted((c for c, count in freq.items() if count >= 2),
+                    key=lambda values: (-freq[values], -len(values), tuple(sorted(values))))
+    canon = []
+    for colors in shared:
+        choices = [(len(colors - existing), index) for index, existing in enumerate(canon)
+                   if len(existing | colors) <= 15]
+        if choices:
+            _, index = min(choices)
+            canon[index].update(colors)
+        elif len(colors) <= 15:
+            canon.append(set(colors))
+    frozen = [frozenset(row) for row in canon]
+    per_area = {}
+    for item in eligible:
+        used_indices = []
+        seen = set()
+        for colors in item['sets']:
+            hit = next((idx for idx, row in enumerate(frozen) if colors <= row), None)
+            if hit is not None and hit not in seen:
+                seen.add(hit)
+                used_indices.append(hit)
+        if used_indices:
+            per_area[item['area']['parent_map_id']] = [frozen[idx] for idx in sorted(used_indices)]
+    return per_area
+
+
+def _extract_area_demands(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
+                          page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None,
+                          display_tiles=None, region_chars=None, region_metadata=None):
     demands, references, claims = {}, [], {}
     overrides = (region_metadata or {}).get('palette_overrides', {})
     display_words = (region_metadata or {}).get('display_words', {})
@@ -398,21 +483,34 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                         color_set=frozenset(value for frame in colors for value in frame if value is not None))
     sets = sorted({row['color_set'] for row in demands.values()},
                   key=lambda values: (-len(values), tuple(sorted(values))))
-    bins = [set(row) for row in display_tiles['rows']] if (display_tiles and not own_palette) else []
-    assignment, refused = {}, []
-    for colors in ([] if own_palette else sets):
-        choices = [(len(colors - existing), index) for index, existing in enumerate(bins)
-                   if len(existing | colors) <= 15]
-        if choices:
-            _, index = min(choices)
-            bins[index].update(colors)
-        elif len(bins) < 6 and len(colors) <= 15:
-            index = len(bins)
-            bins.append(set(colors))
-        else:
+    return dict(area=area, demands=demands, references=references, claims=claims,
+                base_palette=base_palette, own_palette=own_palette, sets=sets,
+                display_tiles=display_tiles, overlay_asset_contexts=overlay_asset_contexts)
+
+
+def _finalize_area_plan(extracted, assets, *, canonical_bins=None):
+    area = extracted['area']
+    demands = extracted['demands']
+    references = extracted['references']
+    claims = extracted['claims']
+    base_palette = extracted['base_palette']
+    own_palette = extracted['own_palette']
+    sets = extracted['sets']
+    display_tiles = extracted['display_tiles']
+    overlay_asset_contexts = extracted['overlay_asset_contexts']
+    refused = []
+    if own_palette:
+        bins, assignment = [], {}
+    else:
+        bins = assignment = None
+        if canonical_bins and not display_tiles:
+            bins, assignment = _pack_color_sets(sets, canonical_bins, freeze_prefix=len(canonical_bins))
+        if bins is None:
+            initial = display_tiles['rows'] if display_tiles else ()
+            bins, assignment = _pack_color_sets(sets, initial)
+        if bins is None:
+            bins, assignment = [], {}
             refused.append('TERRAIN_PALETTE_PACKING_UNKNOWN')
-            break
-        assignment[colors] = index
     if any(assets[map_id, 0]['palette']['words'][:32] != base_palette[:32]
            for map_id in area['maps']):
         refused.append('HUD_PALETTE_CONFLICT')
@@ -493,6 +591,19 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                      reconstructed_colors_sha256=reconstructed.hexdigest(),
                      transparency='native index0 preserved; opaque black is a distinct color'))
     return result
+
+
+def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
+               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None,
+               region_chars=None, region_metadata=None, canonical_bins=None, _extracted=None):
+    extracted = _extracted if _extracted is not None else _extract_area_demands(
+        area, page_tiles, assets, definitions, read_sheet,
+        conditional_tiles=conditional_tiles, page_definitions=page_definitions,
+        overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
+        display_tiles=display_tiles, region_chars=region_chars,
+        region_metadata=region_metadata,
+    )
+    return _finalize_area_plan(extracted, assets, canonical_bins=canonical_bins)
 
 
 def _validate_address_overrides(source, overrides):
@@ -839,6 +950,52 @@ def _compact_invariant_animation(area):
                     reconstructed_quadrant_frames=comparisons))
 
 
+def _order_shared_static_chr(areas):
+    """Order each area's static 4bpp tiles by shared area-membership blocks.
+
+    Grouping tiles shared by the exact same set of areas into contiguous runs
+    lets _share_static_resources deduplicate entire multi-tile blocks cleanly
+    without altering any rendered pixel or runtime transfer ABI.
+    """
+    ready = [area for area in areas if area.get('terrain_plan_ready')]
+    if len(ready) < 2:
+        return
+    members = {}
+    parsed = {}
+    for area in ready:
+        raw = bytes.fromhex(area['static_chr']['payload_hex'])
+        tiles = [raw[i:i + 32] for i in range(0, len(raw), 32)]
+        parsed[area['parent_map_id']] = tiles
+        for tile in set(tiles):
+            members.setdefault(tile, set()).add(area['parent_map_id'])
+    sigs = {tile: tuple(sorted(pids)) for tile, pids in members.items()}
+    for area in ready:
+        tiles = parsed[area['parent_map_id']]
+        # Only reorder areas with unique static tile patterns (skip duplicate-slot custom packs)
+        if len(set(tiles)) != len(tiles) or len(tiles) != len(area['static_slots']):
+            continue
+        ordered = sorted(tiles, key=lambda tile: (-len(sigs[tile]), sigs[tile], tile))
+        if ordered == tiles:
+            continue
+        old_slots = area['static_slots']
+        new_slots = list(STATIC_SLOTS[:len(ordered)])
+        before_by_slot = dict(zip(old_slots, tiles))
+        after_by_slot = dict(zip(new_slots, ordered))
+        new_by_tile = dict(zip(ordered, new_slots))
+        slot_remap = {old_slots[i]: new_by_tile[tiles[i]] for i in range(len(tiles))}
+        for row in area['remaps'] + area.get('overlay_remaps', []):
+            before = row['target_word']
+            char = before & 1023
+            if char not in slot_remap:
+                continue
+            after_char = slot_remap[char]
+            _require(before_by_slot[char] == after_by_slot[after_char],
+                     'SHARED_STATIC_REORDER_FAILED')
+            row['target_word'] = (before & ~1023) | after_char
+        area.update(static_slots=new_slots,
+                    static_chr=_payload(b''.join(ordered), tile_count=len(ordered), format='snes4bpp'))
+
+
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                               experimental_page_tile16=False, overlay_asset_contexts=None):
     """Reuse the retained packer with saved-ROM pages, never a terrain sidecar.
@@ -954,19 +1111,46 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     silver_arch = load_silver_arch(graphics_root, page_definitions) if experimental_page_tile16 else {}
     transfers = resident_characters(graphics_root)
     metadata = resident_metadata(graphics_root)
-    planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
-                          conditional_tiles=conditional_tiles, page_definitions=page_definitions,
-                          overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
-                          display_tiles=(None if area['parent_map_id'] in metadata else
-                                         fish_house if area['parent_map_id'] == 0xA0 else
-                                         silver_arch if area['parent_map_id'] == 0x90 else None),
-                          region_chars=transfers.get(area['parent_map_id']),
-                          region_metadata=metadata.get(area['parent_map_id']))
-               for area in areas if area['resident_required']]
+    resident_areas = [area for area in areas if area['resident_required']]
+    area_display = {
+        area['parent_map_id']: (None if area['parent_map_id'] in metadata else
+                                fish_house if area['parent_map_id'] == 0xA0 else
+                                silver_arch if area['parent_map_id'] == 0x90 else None)
+        for area in resident_areas
+    }
+    canonical, extracted_by_id = {}, {}
+    if experimental_page_tile16 and value['directory_revision'] == 5 and len(resident_areas) >= 2:
+        extracted_list = [_extract_area_demands(
+                              area, tiles, assets, definitions, read_sheet,
+                              conditional_tiles=conditional_tiles, page_definitions=page_definitions,
+                              overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
+                              display_tiles=area_display[area['parent_map_id']],
+                              region_chars=transfers.get(area['parent_map_id']),
+                              region_metadata=metadata.get(area['parent_map_id']))
+                          for area in resident_areas]
+        canonical = _shared_canonical_bins(extracted_list)
+        extracted_by_id = {item['area']['parent_map_id']: item for item in extracted_list}
+    planned = []
+    for area in resident_areas:
+        pid = area['parent_map_id']
+        kwargs = dict(
+            conditional_tiles=conditional_tiles, page_definitions=page_definitions,
+            overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
+            display_tiles=area_display[pid],
+            region_chars=transfers.get(pid),
+            region_metadata=metadata.get(pid),
+        )
+        if pid in canonical:
+            kwargs['canonical_bins'] = canonical[pid]
+        if pid in extracted_by_id:
+            kwargs['_extracted'] = extracted_by_id[pid]
+        planned.append(_plan_area(area, tiles, assets, definitions, read_sheet, **kwargs))
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     if experimental_page_tile16:
         for area in planned:
             _compact_invariant_animation(area)
+        if value['directory_revision'] == 5:
+            _order_shared_static_chr(planned)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],

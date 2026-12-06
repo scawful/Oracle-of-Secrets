@@ -33,9 +33,10 @@ ASM_OUT_PATH = ROOT / "Core/Generated/extended_receipts.asm"
 
 WRITE_MODES = {"set_val": 0, "max_val": 1, "or_bits": 2}
 
-# LW+DW invariant SP-0 (prop=1) and SP-1 (prop=2) 4BPP color indices:
+# LW+DW+UW invariant SP-0 (prop=1), SP-1 (prop=2), and SP-4 (prop=4) 4BPP indices:
 #   SP-0 (prop=1): 9=white, 11=crimson, 12=coral, 13=outline black, 14=bone/gold
 #   SP-1 (prop=2): 9=white, 11=royal blue, 12=sky blue, 13=outline black, 14=gold, 15=bronze, 6=aqua
+#   SP-4 (prop=4): 9=white, 10=red, 11=emerald green, 12=bright lime green, 13=outline black, 14=gold, 15=amber
 MAGIC_HALF_GRID = [
     "....KKKKKKKK....",
     "...KGGGGGGGGK...",
@@ -197,6 +198,18 @@ def menu_2bpp_to_4bpp(words: list[int], prop: int, sheets: dict[int, bytes]) -> 
                     grid[y][x] = 12 if ci == 1 else 9
                 else:
                     grid[y][x] = 14 if ci == 1 else 9
+            elif prop == 4:
+                # SP-4 (LW+DW+UW invariant emerald/lime green, gold, red, white, black)
+                if pal == 0:
+                    grid[y][x] = 11 if ci == 1 else 13
+                elif pal == 1:
+                    grid[y][x] = 10 if ci == 1 else 9
+                elif pal in (2, 5):
+                    grid[y][x] = 14 if ci == 1 else 9
+                elif pal == 7:
+                    grid[y][x] = 12 if ci == 1 else 9
+                else:
+                    grid[y][x] = 11 if ci == 1 else 9
             else:
                 # SP-1 (gold/bronze/sky/royal/aqua/white/black)
                 if pal == 0:
@@ -226,6 +239,22 @@ def menu_2bpp_to_4bpp(words: list[int], prop: int, sheets: dict[int, bytes]) -> 
                 if 0 <= nx < 16 and 0 <= ny < 16 and grid[ny][nx] not in (0, 13):
                     outlined[y][x] = 13
                     break
+
+    # Subtle lower-rim 2-tone frog/emerald shading for SP-4 bright lime (12 -> 11)
+    if prop == 4:
+        shaded = [row[:] for row in outlined]
+        for y in range(16):
+            for x in range(16):
+                if outlined[y][x] != 12:
+                    continue
+                if (
+                    y >= 11
+                    or (y < 15 and outlined[y + 1][x] == 13)
+                    or (y >= 7 and x < 15 and outlined[y][x + 1] == 13)
+                    or (y >= 7 and x > 0 and outlined[y][x - 1] == 13)
+                ):
+                    shaded[y][x] = 11
+        outlined = shaded
     return encode_4bpp_16x16(outlined)
 
 
