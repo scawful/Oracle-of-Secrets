@@ -14,8 +14,22 @@ walls that start or end at a 4-tile corner line up). Every cell keeps its tile
 type (corner_beams.json kinds). A cell equal to an existing kit char (any flip)
 of the same type reuses it; the rest take chars from POOL.
 
-  apply [--check]   write kit sheet text, the $100-$103 words of every member
-                    profile, tile types and the Yaze editable pages (no ROM).
+A group may opt in to two more passes (scawful's style-audit flags, 2026-12-06):
+  convex  the block corners $104-$107: the same mitre and knob/beam on the outer
+          corner of a block that juts into the room. A block face looks away from
+          the block, so its top face is the room's south wall $002, its left face
+          the east wall $062, and so on; the knob sits on the block's inner
+          (wall-top) corner and the beam's thin end on the floor corner, as MC
+          draws its pit frames (scawful 2026-12-06: "beams reversed").
+  lower   the lower-floor walls $003/$004/$063/$064 and corners $108-$10F draw the
+          upper walls' and corners' tiles ($001/$002/$061/$062, $100-$107). A cell
+          whose tile type differs (the jump-down ledge $28/$2A row) gets its own
+          char with the upper art and the lower cell's type. "lower_pal" (0-7)
+          draws them on another palette row (unset: the upper walls' row).
+
+  apply [--check] [--group G]   write kit sheet text, the corner (and lower wall)
+                    words of every member profile, tile types and the Yaze editable
+                    pages (no ROM). --group limits it to one art kit.
 Then run gen_wall_profiles.py build. restore_corner_beams.py no longer owns these
 groups; its `apply` must not run on them.
 """
@@ -49,7 +63,14 @@ GROUPS = {
             1: [0x06C, 0x079, 0x009, 0x01D, 0x02C, 0x02D, 0x03C, 0x03D, 0x08C,
                 0x004, 0x005, 0x010, 0x027, 0x02B, 0x034, 0x0A2, 0x0A3, 0x0BC, 0x092, 0x09E],
             0: [0x090, 0x095, 0x096],
+            # any type, after the above: chars only the old $104-$10F / $003/$004/$063/$064
+            # words used, plus the rest traced free in all 20 rooms (style audit 2026-12-06)
+            "any": [0x045, 0x04C, 0x052, 0x055, 0x05C, 0x062, 0x063, 0x064, 0x07A, 0x07F,
+                    0x084, 0x085, 0x08A, 0x093, 0x094, 0x097, 0x098, 0x099, 0x09B, 0x0A7,
+                    0x0A8, 0x0B4],
         },
+        "convex": True,
+        "lower": True,
     },
     "zora_dark_v10": {
         "members": ("zora_dark_v10",),
@@ -100,6 +121,22 @@ CORNERS = {
 }
 
 
+# Block (convex) corners: the block's top face is a south wall, its left face an east wall.
+# MC draws the knob at the wall-top end of the corner and the beam's thin end at the floor
+# (castle_hallway_01.bmp: room corners have the knob outside, the pit frame's corners have it
+# on the inner, wall-top end). So a block corner takes the donor turned to its inner corner.
+CONVEX = (0x104, 0x105, 0x106, 0x107)
+CORNERS.update({
+    0x107: ("002", "062", lambda x, y: x < y, lambda x, y: (31 - x, 31 - y)),      # block NW
+    0x106: ("001", "062", lambda x, y: x < 31 - y, lambda x, y: (31 - x, y)),      # block SW
+    0x105: ("002", "061", lambda x, y: x > 31 - y, lambda x, y: (x, 31 - y)),      # block NE
+    0x104: ("001", "061", lambda x, y: x > y, lambda x, y: (x, y)),                # block SE
+})
+# lower-floor wall class -> the upper class whose tiles it draws
+LOWER_FROM = {"003": "001", "004": "002", "063": "061", "064": "062",
+              **{f"{0x108 + i:03X}": f"{0x100 + i:03X}" for i in range(8)}}
+
+
 def word_tile(grids, w: int) -> list[list[int]]:
     c = w & 0x3FF
     g = grids[c >> 6]
@@ -129,12 +166,14 @@ def compose(grids, classes, cid: int, donor) -> list[list[int]]:
     return out
 
 
-def build_outputs() -> dict[Path, bytes]:
+def build_outputs(only: str | None = None) -> dict[Path, bytes]:
     cfg = json.loads(rcb.CONFIG.read_text())
     manifest = json.loads(rcb.MANIFEST.read_text())
     import sync_yaze_editable_art as ysync  # noqa: E402
     outputs: dict[Path, bytes] = {}
     for art, g in GROUPS.items():
+        if only and art != only:
+            continue
         kinds = cfg["groups"][art]["kinds"]
         owner = rcb.load_kit(art)
         grids = {int(s["slot"]): sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())
@@ -154,28 +193,44 @@ def build_outputs() -> dict[Path, bytes]:
         assigned: dict[tuple, tuple[int, int]] = {}
         words: dict[str, list[str]] = {}
         pal = 0x1400  # kit wall row (Pal 5), as every $100-$103 word today
-        for cid in OUTER:
+
+        def place(t, kind: int) -> tuple[int, int]:
+            """(char, flip) drawing tile t with tile type kind: an existing char, else a pool char."""
+            can, flip = rcb.canonical(t)
+            hit = existing.get((can, kind)) or assigned.get((can, kind))
+            if hit is None:
+                src = pool.get(kind) or pool.get("any")
+                if not src:
+                    raise SystemExit(f"{art}: char pool for tile type {kind} is empty")
+                ch = src.pop(0)
+                hit = assigned[(can, kind)] = (ch, 0)
+                grid = grids[ch >> 6]
+                tx, ty = (ch & 15) * 8, ((ch & 63) >> 4) * 8
+                for y in range(8):
+                    grid[ty + y][tx:tx + 8] = list(can[y])
+            ch, cflip = hit
+            return ch, cflip ^ flip
+
+        for cid in OUTER + (CONVEX if g.get("convex") else ()):
             key = f"{cid:03X}"
             art_px = compose(grids, prof0["classes"], cid, donor)
             ws = []
             for i in range(16):
                 cx, cy = divmod(i, 4)  # column-major
                 t = [art_px[cy * 8 + y][cx * 8:cx * 8 + 8] for y in range(8)]
-                kind = kinds[key][i]
-                can, flip = rcb.canonical(t)
-                hit = existing.get((can, kind)) or assigned.get((can, kind))
-                if hit is None:
-                    if not pool[kind]:
-                        raise SystemExit(f"{art}: char pool for tile type {kind} is empty")
-                    ch = pool[kind].pop(0)
-                    hit = assigned[(can, kind)] = (ch, 0)
-                    grid = grids[ch >> 6]
-                    tx, ty = (ch & 15) * 8, ((ch & 63) >> 4) * 8
-                    for y in range(8):
-                        grid[ty + y][tx:tx + 8] = list(can[y])
-                ch, cflip = hit
-                ws.append(f"${pal | (cflip ^ flip) | ch:04X}")
+                ch, f = place(t, kinds[key][i])
+                ws.append(f"${pal | f | ch:04X}")
             words[key] = ws
+        if g.get("lower"):
+            upper = {**prof0["classes"], **words}
+            for low, up in LOWER_FROM.items():
+                ws = []
+                for i, w in enumerate(upper[up]):
+                    wv = int(w[1:], 16)
+                    ch, f = place(word_tile(grids, wv), kinds[low][i])
+                    bits = wv & 0x3C00 if g.get("lower_pal") is None else (wv & 0x2000) | g["lower_pal"] << 10
+                    ws.append(f"${bits | f | ch:04X}")
+                words[low] = ws
         new_chars = sorted(ch for ch, _ in assigned.values())
         new_types = {f"{ch:03X}": f"0x{kind:02X}" for (_c, kind), (ch, _f) in assigned.items()}
         for s in owner["sheets"]:
@@ -209,7 +264,7 @@ def build_outputs() -> dict[Path, bytes]:
 
 
 def cmd_apply(a) -> int:
-    outs = build_outputs()
+    outs = build_outputs(a.group)
     if a.check:
         stale = [p for p, b in outs.items() if not p.exists() or p.read_bytes() != b]
         for p in stale:
@@ -221,7 +276,9 @@ def cmd_apply(a) -> int:
             print(f"wrote {p.relative_to(REPO)}")
     import sync_yaze_editable_art as ysync  # noqa: E402
     manifest = json.loads(rcb.MANIFEST.read_text())
-    for g in GROUPS.values():
+    for art, g in GROUPS.items():
+        if a.group and art != a.group:
+            continue
         ysync.export_asset(next(e for e in manifest["assets"] if e["id"] == g["asset"]), root=REPO)
     return 0
 
@@ -231,6 +288,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     ap_ = sub.add_parser("apply")
     ap_.add_argument("--check", action="store_true")
+    ap_.add_argument("--group", choices=sorted(GROUPS), help="only this art kit")
     return cmd_apply(ap.parse_args())
 
 
