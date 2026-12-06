@@ -845,6 +845,7 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
                 f.put(0x0AAB, 1)
                 f.word(0x22, 0x1400 | x)
                 f.word(0x20, 0x0400 | y)
+                f.word(0xE8, 0x041F)  # $012A basin camera, past $012B's $x10 bound
                 f.call("D4Rotunda_Tick", long_return=True, m8=True)
                 self.assertEqual(f.get(0xA0) | (f.get(0xA1) << 8), 0x012B)
                 self.assertEqual(f.get(0x11), 0x15)
@@ -852,6 +853,10 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
                 ly = f.get(0x20) | (f.get(0x21) << 8)
                 self.assertEqual(lx, 0x1400 | want_x, (hex(x), hex(y)))
                 self.assertEqual(ly, 0x0400 | 0x0078, (hex(x), hex(y)))
+                for a in (0xE8, 0xE6):
+                    self.assertEqual(f.get(a) | (f.get(a + 1) << 8), 0x0410)
+                self.assertEqual(f.get(0x0618) | (f.get(0x0619) << 8), 0x0087)
+                self.assertEqual(f.get(0x061A) | (f.get(0x061B) << 8), 0x0089)
             finally:
                 f.close()
 
