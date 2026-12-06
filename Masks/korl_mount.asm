@@ -1814,6 +1814,11 @@ KORL_FrameEndDockedOam:
   ; Module $0E overlay: safe overlays keep docked boat OAM frozen behind menu;
   ; unsafe overlays hide docked OAM immediately BEFORE NMI restores $5C00/$5D00 (0 glitch frames!).
   LDA.b $10 : CMP.b #$0E : BNE .not_overlay
+    ; Outdoor text box ($0E/$02): Sprite_Main and Link rebuild OAM every frame,
+    ; so the frozen hull would vanish -> draw it as in play.
+    LDA.b $11 : CMP.b #$02 : BNE .overlay
+    LDA.b $1B : BEQ .text_box
+    .overlay
     JSL Horse_IsSafeOverlay : BCS .exit_near
     BRL .hide_reset
   .exit_near
@@ -1825,6 +1830,7 @@ KORL_FrameEndDockedOam:
   CMP.b #$0B : BNE .hide_top
   .mod_ok
   LDA.b $1B : ORA.b $11 : BNE .hide_top
+  .text_box
   LDA.l KORL_Mounted : BNE .hide_top
   LDA.l KORL_HasAnchor : BEQ .hide_top
   LDA.b $8A : CMP.l KORL_AnchorArea : BNE .hide_top
