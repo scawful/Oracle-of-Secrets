@@ -132,10 +132,10 @@ PRIVATE_ROWS = {0x17: (0x09, 0x00, 0x24, 0x1B), 0x18: (0x08, 0x00, 0x22, 0x1B),
 PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45C000
-SYNC_STYLE_ORG, SYNC_STYLE_END = 0x62C800, 0x62DF80
-WSR3_BANK_ORG, WSR3_BANK_END = SYNC_STYLE_END, 0x630000
-REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63B800
-WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63BE00, 0x640000
+SYNC_STYLE_ORG, SYNC_STYLE_END = 0x62C800, 0x62D900
+WSR3_BANK_ORG, WSR3_BANK_END = 0x62DF80, 0x630000
+REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63AA00
+WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63B000, 0x640000
 SLOT_TABLE_ORG, SLOT_TABLE_END = 0x68C000, 0x68F000
 SYNC_BANK_ORG, SYNC_BANK_END = 0x64A000, 0x64C000
 STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
@@ -148,8 +148,10 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # D2 overflow shares the free gap after GoronCast (goron_villager_cast.asm asserts <= $649300).
     0x60: ((0x60E100, 0x60F300), (0x649300, 0x649900)),
     0x62: ((WSR3_BANK_ORG, WSR3_BANK_END),),
-    # $63B800..$63BDFF = S3 Courage DFR1 door table (build_wave2a_kits.py).
-    0x63: ((REMAP_BANK_ORG, 0x63B800),),
+    # $63AA00..$63AFFF = S3 Courage DFR1 door table (build_wave2a_kits.py).
+    # Overflow spills into WallSel-owned tails: $62D900..$62DF80 (after RoomSyncStyle),
+    # $60FA00..$610000 (after D2 tail DFR1), $6FF9A0..$700000 (after D4 Zora DFR1).
+    0x63: ((REMAP_BANK_ORG, 0x63AA00), (0x62D900, 0x62DF80), (0x60FA00, 0x610000), (0x6FF9A0, 0x700000)),
     0x64: ((SYNC_BANK_ORG, SYNC_BANK_END),),
     0x65: ((0x65A000, 0x65AA40), (0x65F000, 0x660000)),  # $65AA40.. = graveyard DFR1 table
     0x66: ((0x669C00, 0x66A700),),  # $66A700..$66BFFF = caves/LW/Jabu/Triforce DFR1 tables

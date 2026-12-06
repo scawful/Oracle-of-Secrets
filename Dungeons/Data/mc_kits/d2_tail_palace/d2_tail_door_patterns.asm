@@ -226,5 +226,5 @@ D2TailDoor_PatternLookup:
   dw $301A, D2TailArt_Blasted_E
   dw $27BE, D2TailArt_Key_N
   dw $FFFF
-assert pc() <= $610000, "d2_tail_door_patterns.asm exceeded Bank $60"
+assert pc() <= $60FA00, "d2_tail_door_patterns.asm exceeded $60F300-$60F9FF"
 pullpc

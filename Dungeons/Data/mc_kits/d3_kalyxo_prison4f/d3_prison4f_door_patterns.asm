@@ -4,24 +4,24 @@ pushpc
 org $71BE88
 
 D3Prison4FArt_Passage_N:
-  dw $FFFF, $280C, $281C, $281B, $680C, $FFFF
+  dw $FFFE, $280C, $281C, $281B, $680C, $FFFE
   dw $080B, $083A, $0829, $4829, $483A, $480B
   dw $080E, $081E, $0827, $0827, $481E, $480E
   dw $0834, $082A, $FFFF, $FFFF, $482A, $4834
 D3Prison4FArt_Passage_W:
-  dw $FFFF, $0828, $0823, $0830
+  dw $FFFE, $0828, $0823, $0830
   dw $2837, $0835, $0824, $0826
   dw $283F, $0820, $0827, $FFFF
   dw $2822, $8820, $0827, $FFFF
   dw $A837, $8835, $8824, $8826
-  dw $FFFF, $8828, $8823, $8830
+  dw $FFFE, $8828, $8823, $8830
 D3Prison4FArt_Passage_E:
-  dw $4830, $4823, $4828, $FFFF
+  dw $4830, $4823, $4828, $FFFE
   dw $4826, $4824, $4835, $6837
   dw $FFFF, $0827, $4820, $683F
   dw $FFFF, $0827, $C820, $6822
   dw $C826, $C824, $C835, $E837
-  dw $C830, $C823, $C828, $FFFF
+  dw $C830, $C823, $C828, $FFFE
 D3Prison4FDoor_PatternLookup:
   dw $2716, D3Prison4FArt_Passage_N
   dw $28F6, D3Prison4FArt_Passage_N

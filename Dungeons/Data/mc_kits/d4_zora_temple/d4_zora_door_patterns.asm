@@ -223,5 +223,5 @@ D4ZoraDoor_PatternLookup:
   dw $2F2A, D4ZoraArt_Sealed_E
   dw $301A, D4ZoraArt_Blasted_E
   dw $FFFF
-assert pc() <= $700000, "d4_zora_door_patterns.asm exceeded Bank $6F"
+assert pc() <= $6FF9A0, "d4_zora_door_patterns.asm exceeded $6FF300-$6FF99F"
 pullpc

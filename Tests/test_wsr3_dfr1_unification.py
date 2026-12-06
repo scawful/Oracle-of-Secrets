@@ -316,7 +316,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         self.assertGreaterEqual(slot_src, 0x68C000)
         self.assertLess(slot_src, slot_len)
         self.assertLessEqual(slot_end, 0x68F000)
-        self.assertGreaterEqual(wall_data, 0x63BE00)
+        self.assertGreaterEqual(wall_data, 0x63B000)
         self.assertLessEqual(wall_data_end, 0x640000)
 
     def test_remap_bg_sync_streams_across_glacia_d3_and_shrine(self) -> None:

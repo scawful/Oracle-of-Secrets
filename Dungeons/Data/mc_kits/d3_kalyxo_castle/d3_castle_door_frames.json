@@ -135,12 +135,12 @@
    "width": 6,
    "height": 4,
    "words": [
-    "FFFF",
+    "FFFE",
     "343A",
     "340C",
     "740C",
     "743A",
-    "FFFF",
+    "FFFE",
     "141C",
     "141B",
     "140B",
@@ -183,12 +183,12 @@
     "D40B",
     "D41B",
     "D41C",
-    "FFFF",
+    "FFFE",
     "B43A",
     "B40C",
     "F40C",
     "F43A",
-    "FFFF"
+    "FFFE"
    ]
   },
   "D3CastleArt_Passage_W": {
@@ -315,12 +315,12 @@
    "width": 6,
    "height": 4,
    "words": [
-    "FFFF",
+    "FFFE",
     "343A",
     "340C",
     "740C",
     "743A",
-    "FFFF",
+    "FFFE",
     "141C",
     "141B",
     "140B",
@@ -345,12 +345,12 @@
    "width": 6,
    "height": 4,
    "words": [
-    "FFFF",
+    "FFFE",
     "343A",
     "340C",
     "740C",
     "743A",
-    "FFFF",
+    "FFFE",
     "141C",
     "141B",
     "140B",
@@ -393,12 +393,12 @@
     "D40B",
     "D41B",
     "D41C",
-    "FFFF",
+    "FFFE",
     "B43A",
     "B40C",
     "F40C",
     "F43A",
-    "FFFF"
+    "FFFE"
    ]
   },
   "D3CastleArt_Shutter_W": {
@@ -509,8 +509,8 @@
     "FFFE",
     "FFFE",
     "1429",
-    "15EF",
-    "15EF",
+    "140E",
+    "140E",
     "5429",
     "FFFE",
     "FFFE",

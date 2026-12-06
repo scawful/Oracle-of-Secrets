@@ -4,7 +4,7 @@ pushpc
 org $71BA76
 
 D3DungeonArt_Passage_N:
-  dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
+  dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
   dw $0857, $084A, $085B, $485B, $484A, $4857
   dw $0872, $0873, $0858, $0858, $4873, $4872
   dw $0865, $0875, $FFFF, $FFFF, $4875, $4865
@@ -12,23 +12,23 @@ D3DungeonArt_Passage_S:
   dw $8865, $8875, $FFFF, $FFFF, $C875, $C865
   dw $8872, $8873, $0858, $0858, $C873, $C872
   dw $8857, $884A, $885B, $C85B, $C84A, $C857
-  dw $FFFF, $A87C, $A849, $A84B, $E87C, $FFFF
+  dw $FFFE, $A87C, $A849, $A84B, $E87C, $FFFE
 D3DungeonArt_Passage_W:
-  dw $FFFF, $0847, $0848, $0877
+  dw $FFFE, $0847, $0848, $0877
   dw $2844, $0876, $0856, $086F
   dw $2861, $0867, $0858, $FFFF
   dw $2854, $8867, $0858, $FFFF
   dw $A844, $8876, $8856, $886F
-  dw $FFFF, $8847, $8848, $8877
+  dw $FFFE, $8847, $8848, $8877
 D3DungeonArt_Passage_E:
-  dw $4877, $4848, $4847, $FFFF
+  dw $4877, $4848, $4847, $FFFE
   dw $486F, $4856, $4876, $6844
   dw $FFFF, $0858, $4867, $6861
   dw $FFFF, $0858, $C867, $6854
   dw $C86F, $C856, $C876, $E844
-  dw $C877, $C848, $C847, $FFFF
+  dw $C877, $C848, $C847, $FFFE
 D3DungeonArt_Key_N:
-  dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
+  dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
   dw $0857, $084A, $085B, $485B, $484A, $4857
   dw $0872, $0873, $0871, $4871, $4873, $4872
   dw $0865, $0875, $084F, $484F, $4875, $4865
@@ -36,23 +36,23 @@ D3DungeonArt_Key_S:
   dw $8865, $8875, $884F, $C84F, $C875, $C865
   dw $8872, $8873, $8871, $C871, $C873, $C872
   dw $8857, $884A, $885B, $C85B, $C84A, $C857
-  dw $FFFF, $A87C, $A849, $A84B, $E87C, $FFFF
+  dw $FFFE, $A87C, $A849, $A84B, $E87C, $FFFE
 D3DungeonArt_Key_W:
-  dw $FFFF, $0847, $0848, $0877
+  dw $FFFE, $0847, $0848, $0877
   dw $2844, $0876, $0856, $086F
   dw $2861, $0867, $0860, $0870
   dw $2854, $8867, $8860, $8870
   dw $A844, $8876, $8856, $886F
-  dw $FFFF, $8847, $8848, $8877
+  dw $FFFE, $8847, $8848, $8877
 D3DungeonArt_Key_E:
-  dw $4877, $4848, $4847, $FFFF
+  dw $4877, $4848, $4847, $FFFE
   dw $486F, $4856, $4876, $6844
   dw $4870, $4860, $4867, $6861
   dw $C870, $C860, $C867, $6854
   dw $C86F, $C856, $C876, $E844
-  dw $C877, $C848, $C847, $FFFF
+  dw $C877, $C848, $C847, $FFFE
 D3DungeonArt_Shutter_N:
-  dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
+  dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
   dw $0857, $084A, $085B, $485B, $484A, $4857
   dw $0872, $0873, $0874, $4874, $4873, $4872
   dw $0865, $0875, $0859, $4859, $4875, $4865
@@ -60,26 +60,26 @@ D3DungeonArt_Shutter_S:
   dw $8865, $8875, $0874, $4874, $C875, $C865
   dw $8872, $8873, $0859, $4859, $C873, $C872
   dw $8857, $884A, $885B, $C85B, $C84A, $C857
-  dw $FFFF, $A87C, $A849, $A84B, $E87C, $FFFF
+  dw $FFFE, $A87C, $A849, $A84B, $E87C, $FFFE
 D3DungeonArt_Shutter_W:
-  dw $FFFF, $0847, $0848, $0877
+  dw $FFFE, $0847, $0848, $0877
   dw $2844, $0876, $0856, $086F
   dw $2861, $0867, $085F, $085A
   dw $2854, $8867, $885F, $885A
   dw $A844, $8876, $8856, $886F
-  dw $FFFF, $8847, $8848, $8877
+  dw $FFFE, $8847, $8848, $8877
 D3DungeonArt_Shutter_E:
-  dw $4877, $4848, $4847, $FFFF
+  dw $4877, $4848, $4847, $FFFE
   dw $486F, $4856, $4876, $6844
   dw $085F, $085A, $4867, $6861
   dw $885F, $885A, $C867, $6854
   dw $C86F, $C856, $C876, $E844
-  dw $C877, $C848, $C847, $FFFF
+  dw $C877, $C848, $C847, $FFFE
 D3DungeonArt_StairUp_N:
   dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
   dw $FFFE, $084A, $085B, $485B, $484A, $FFFE
-  dw $FFFE, $0873, $082E, $082F, $4873, $FFFE
-  dw $FFFE, $0875, $083E, $083F, $4875, $FFFE
+  dw $FFFE, $0873, $082E, $482E, $4873, $FFFE
+  dw $FFFE, $0875, $083E, $483E, $4875, $FFFE
 D3DungeonArt_StairDown_N:
   dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
   dw $FFFE, $084A, $085B, $485B, $484A, $FFFE
