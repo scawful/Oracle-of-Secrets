@@ -2010,20 +2010,13 @@ endif
 
 pushpc
 
-org $07A94F : JSL CheckForTwoWayMirror ; @hook module=Masks name=CheckForTwoWayMirror kind=jsl target=CheckForTwoWayMirror
+; LinkItem_Mirror world check ($07A94F): vanilla bytes. The mirror warps only
+; Eon Abyss -> Kalyxo. The old all-pendants two-way override is removed
+; (scawful 2026-12-06: "stupid restriction incorrect leave them as normal").
+org $07A94F : LDA.b $8A : AND.b #$40 ; @hook module=Masks name=MirrorWorldCheckVanilla kind=patch
+assert pc() == $07A953
 
 pullpc
-
-CheckForTwoWayMirror:
-{
-  LDA.l $7EF374 : CMP.b #$07 : BNE .vanilla_code
-    LDA.b #$01
-    RTL
-  .vanilla_code
-  LDA.b $8A
-  AND.b #$40
-  RTL
-}
 
 CheckNewRButtonPress:
 {
