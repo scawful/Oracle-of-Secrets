@@ -45,10 +45,21 @@ DATA_MAX_BYTES = DATA_ORG_END - DATA_ORG_START  # 12,288 B
 
 # Sheet IDs remapped when ($1B != 0 && $7EF3CA == $40).
 # Preserved completely on Light World ($00), Special World ($80), and outdoors ($1B == 0).
-TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9F)
+TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9C, 0x9F, 0xC5, 0xC6)
 
 # Spriteset slot that each target sheet occupies (first OAM char of the slot).
-SHEET_SLOT_BASE = {0x8F: 0x80, 0x91: 0x40, 0x92: 0x00, 0x93: 0x40, 0x98: 0x80, 0x9A: 0x80, 0x9F: 0x40}
+SHEET_SLOT_BASE = {
+    0x8F: 0x80,
+    0x91: 0x40,
+    0x92: 0x00,
+    0x93: 0x40,
+    0x98: 0x80,
+    0x9A: 0x80,
+    0x9C: 0x80,
+    0x9F: 0x40,
+    0xC5: 0xC0,
+    0xC6: 0xC0,
+}
 
 # ---------------------------------------------------------------------------
 # Tile ownership manifest.
@@ -70,8 +81,8 @@ SPECIES_TILES: tuple[tuple, ...] = (
     (0x91, "MiniMoldorm $18", "vanilla", (0x60, 0x62), (0x5D,), "bank_1D #_1DF7D3 (sizes inferred)", "inferred"),
     (0x92, "Stalfos $A7", "gbc", (0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0E, 0x24), (0x2E,), "bank_0D #_0DC0F3-#_0DC20B SpriteDraw_Stalfos", "verified"),
     (0x92, "StalfosBone (thrown)", "vanilla", (), (0x2F, 0x3F), "bank_0D StalfosBone draw (8x8)", "inferred"),
-    (0x92, "Bari $23/$24 + Biri", "vanilla", (0x20, 0x26), (0x22, 0x23, 0x32, 0x33, 0x30, 0x21), "bank_06 SpriteDraw_Bari #_06A39C + electrified SingleLarge", "verified"),
-    (0x92, "Sparks $5B/$5C", "vanilla", (0x28,), (), "bank_06 SingleLarge ClassToChar[$5B]", "verified"),
+    (0x92, "Bari $23/$24 + Biri", "gbc", (0x26,), (0x20, 0x21, 0x30, 0x22, 0x23, 0x32, 0x33), "bank_06 SpriteDraw_Bari #_06A39C + SingleLarge/SingleSmall ClassToChar[$23/$24]", "verified"),
+    (0x92, "Sparks $5B/$5C", "gbc", (0x28,), (), "bank_06 SingleLarge ClassToChar[$5B/$5C]", "verified"),
     (0x93, "Blob $8F", "vanilla", (0x40, 0x42, 0x44), (0x60, 0x70), "bank_1E SpriteDraw_Blob #_1EB214", "verified"),
     (0x93, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
     (0x93, "StalfosKnight $91", "vanilla", (), (0x46, 0x48, 0x49, 0x4B, 0x4C, 0x61, 0x62, 0x64, 0x65, 0x66, 0x68, 0x69, 0x74), "bank_1E SpriteDraw_StalfosKnight (sizes inferred)", "inferred"),
@@ -80,7 +91,12 @@ SPECIES_TILES: tuple[tuple, ...] = (
     (0x9A, "Pokey $C7", "gbc", (0x80, 0x82, 0xA0, 0xA2), (), "bank_1D #_1DC7B7-#_1DC7C7 SpriteDraw_Pokey", "verified"),
     (0x9A, "ChainChomp $CA", "vanilla", (0x86, 0x8C, 0xA6, 0xA8, 0xAA), (0x8B,), "bank_06 SingleLarge + bank_1D #_1DC1F0 chain", "verified"),
     (0x9A, "SpikedRoller", "vanilla", (0x88, 0x89, 0x8E, 0x9E), (), "bank_05 #_058EA1 .char (16x16 via ORA #$02)", "verified"),
+    (0x9C, "Wizzrobe $9B", "gbc", (0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xA4), (0xB2, 0xB3), "bank_0D #_0DBD46 SpriteDraw_Wizzrobe", "verified"),
     (0x9F, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
+    (0xC5, "CrystalSwitch $1E", "gbc", (0xE4,), (), "bank_06 Sprite_1E_CrystalSwitch SingleLarge ClassToChar[$1E]", "verified"),
+    (0xC5, "SpikeBlock $8A", "gbc", (0xE6,), (), "bank_1E Sprite_8A_SpikeBlock SingleLarge ClassToChar[$8A]", "verified"),
+    (0xC6, "CrystalSwitch $1E", "gbc", (0xE4,), (), "bank_06 Sprite_1E_CrystalSwitch SingleLarge ClassToChar[$1E]", "verified"),
+    (0xC6, "SpikeBlock $8A", "gbc", (0xE6,), (), "bank_1E Sprite_8A_SpikeBlock SingleLarge ClassToChar[$8A]", "verified"),
 )
 
 
@@ -251,7 +267,7 @@ def _shift_y(block: list[list[int]], dy: int, out_h: int) -> list[list[int]]:
 
 
 def _apply_0x92(grid: list[list[int]]) -> None:
-    """Sheet 0x92 (Slot 0): GBC Stalfos $A7 only. Bari, Sparks and the bone stay vanilla.
+    """Sheet 0x92 (Slot 0): GBC Stalfos $A7 + GBC Bari/Biri $23/$24 + GBC Sparks $5B/$5C.
 
     SpriteDraw_Stalfos (bank_0D #_0DC0F3) draws a head char at dy -10/-9/-8/-6
     (x 0/+-2) over a body char at dy 0/1. A literal split of the 16x16 GBC frame
@@ -260,9 +276,18 @@ def _apply_0x92(grid: list[list[int]]) -> None:
     Donor frames (oracles-disasm enemyOamData.s, Stalfos enemy $31):
       A  = x16..31 (walk; A' = h-flip, drawn by groups 1/3 via prop $40)
       C  = x32..39 + mirror (hop)
+    Bari/Biri ($23/$24, SP1 Red / SP2 Blue LEFT) from OOA spr_armmimic_spikedroller_bari_biri.png:
+      $22/$32 = x96..103 (8x16 left half F0, H-flipped by SpriteDraw_Bari)
+      $23/$33 = x104..111 (8x16 left half F1, H-flipped by SpriteDraw_Bari)
+      $26     = x112..119 mirrored (16x16 electrified Bari)
+      $20/$30/$21 = x120..127 (8x8 Biri F0/F1/electrified)
+    Sparks ($5B/$5C, flashes SP1 <-> SP2 LEFT) from spr_gibdo_...png x88..103 -> $28.
     """
     stalfos_png = _load_donor(
         "gfx_compressible/common/spr_gibdo_stalfos_rope_whisp_spark_bubble_beetle.png"
+    )
+    bari_png = _load_donor(
+        "gfx_compressible/ages/spr_armmimic_spikedroller_bari_biri.png"
     )
     # SP3 (Stalfos $A7): 1->5 outline, 2->4 bone, 3->1 white
     stalfos_pal = {0: 0, 1: 5, 2: 4, 3: 1}
@@ -287,6 +312,32 @@ def _apply_0x92(grid: list[list[int]]) -> None:
         _paste_block(grid, tx, ty, blk)
     # $2E 8x8 hand drawn over $24 at (5,5)/(3,5): blank.
     _clear_rect(grid, 112, 16, 8, 8)
+
+    # Bari $23/$24 (SP1 Red: 2=CD3110, 6=FFCD20; SP2 Blue: 2=4A52D5, 6=8BD5FF)
+    bari_pal = {0: 0, 1: 5, 2: 2, 3: 1}
+    bari_elec_pal = {0: 0, 1: 5, 2: 6, 3: 1}
+    bari_f0_half = _map_palette(_crop(bari_png, 96, 0, 8, 16), bari_pal)
+    bari_f1_half = _map_palette(_crop(bari_png, 104, 0, 8, 16), bari_pal)
+    bari_elec = _mirror_lr(_map_palette(_crop(bari_png, 112, 0, 8, 16), bari_elec_pal))
+    _clear_rect(grid, 16, 16, 16, 16)  # $22/$32 + $23/$33
+    _paste_block(grid, 16, 16, bari_f0_half)
+    _paste_block(grid, 24, 16, bari_f1_half)
+    _clear_rect(grid, 48, 16, 16, 16)  # $26 electrified 16x16
+    _paste_block(grid, 48, 16, bari_elec)
+
+    # Biri 8x8 ($20 F0, $30 F1, $21 electrified; leave $31 untouched!)
+    biri_f0 = _map_palette(_crop(bari_png, 120, 3, 8, 8), bari_pal)
+    biri_f1 = _map_palette(_crop(bari_png, 120, 4, 8, 8), bari_pal)
+    biri_elec = _map_palette(_crop(bari_png, 120, 3, 8, 8), bari_elec_pal)
+    _paste_block(grid, 0, 16, biri_f0)    # $20
+    _paste_block(grid, 0, 24, biri_f1)    # $30
+    _paste_block(grid, 8, 16, biri_elec)  # $21
+
+    # Sparks $5B/$5C ($28 16x16; flashes SP1 <-> SP2 via EOR #$06)
+    spark_pal = {0: 0, 1: 5, 2: 7, 3: 1}
+    spark_blk = _map_palette(_crop(stalfos_png, 88, 0, 16, 16), spark_pal)
+    _clear_rect(grid, 64, 16, 16, 16)
+    _paste_block(grid, 64, 16, spark_blk)
 
 
 def _merge_wizzrobe_side(left8: list[list[int]], right8: list[list[int]]) -> list[list[int]]:
@@ -427,6 +478,37 @@ def _apply_0x91(grid: list[list[int]]) -> None:
     _paste_block(grid, 32, 0, legs_b)    # $44
 
 
+def _apply_0x9C(grid: list[list[int]]) -> None:
+    """Sheet 0x9C (Slot 2): GBC Wizzrobe ($86-$8F, $A4-$A5, $B2-$B3) matching 0x98."""
+    _apply_0x98(grid)
+
+
+def _apply_crystal_and_spike_slot3(grid: list[list[int]]) -> None:
+    """Sheets 0xC5 & 0xC6 (Slot 3, RightPal +8): GBC CrystalSwitch $1E ($E4) + SpikeBlock $8A ($E6).
+
+    Slot 3 (SP7, OAM chars $C0..$FF) decompresses with RightPal (+8 -> indices 9..15):
+      - CrystalSwitch $1E ($E4, SP1 RIGHT $02 Red / SP2 RIGHT $04 Blue):
+          1(+9)=#FFFFFF white gleam, 3(+11)=#B42929 red / #526AAC blue, 5(+13)=#292929 outline.
+        Donor: OOA spr_roller_owl_barrier_orb.png x120..127 mirrored L/R.
+      - SpikeBlock $8A ($E6, SP6 RIGHT $0D = sprite_00_right):
+          1(+9)=#FFFFFF razor spikes, 6(+14)=#BDBDCD silver steel body, 5(+13)=#292929 outline/eyes.
+        Donor: OOA/OOS spr_bladetraps.png x0..7 mirrored L/R.
+    All other Slot 3 sprites on $C5/$C6 stay 100% vanilla.
+    """
+    orb_png = _load_donor("gfx_compressible/ages/spr_roller_owl_barrier_orb.png")
+    blade_png = _load_donor("gfx_compressible/common/spr_bladetraps.png")
+
+    orb_pal = {0: 0, 1: 5, 2: 3, 3: 1}
+    orb_blk = _mirror_lr(_map_palette(_crop(orb_png, 120, 0, 8, 16), orb_pal))
+    _clear_rect(grid, 32, 16, 16, 16)  # $E4
+    _paste_block(grid, 32, 16, orb_blk)
+
+    blade_pal = {0: 0, 1: 5, 2: 6, 3: 1}
+    blade_blk = _mirror_lr(_map_palette(_crop(blade_png, 0, 0, 8, 16), blade_pal))
+    _clear_rect(grid, 48, 16, 16, 16)  # $E6
+    _paste_block(grid, 48, 16, blade_blk)
+
+
 BUILDERS: dict[int, Callable[[list[list[int]]], None]] = {
     0x8F: _apply_0x8F,
     0x91: _apply_0x91,
@@ -434,7 +516,10 @@ BUILDERS: dict[int, Callable[[list[list[int]]], None]] = {
     0x93: _apply_0x93,
     0x98: _apply_0x98,
     0x9A: _apply_0x9A,
+    0x9C: _apply_0x9C,
     0x9F: _apply_0x9F,
+    0xC5: _apply_crystal_and_spike_slot3,
+    0xC6: _apply_crystal_and_spike_slot3,
 }
 
 

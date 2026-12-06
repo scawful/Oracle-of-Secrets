@@ -23,8 +23,14 @@ AbyssGbcSpr_DataStart:
     incbin "Dungeons/Data/abyss_gbc_sprites/sheet_98.lz2"
   AbyssGbcSpr_Sheet_9A:
     incbin "Dungeons/Data/abyss_gbc_sprites/sheet_9A.lz2"
+  AbyssGbcSpr_Sheet_9C:
+    incbin "Dungeons/Data/abyss_gbc_sprites/sheet_9C.lz2"
   AbyssGbcSpr_Sheet_9F:
     incbin "Dungeons/Data/abyss_gbc_sprites/sheet_9F.lz2"
+  AbyssGbcSpr_Sheet_C5:
+    incbin "Dungeons/Data/abyss_gbc_sprites/sheet_C5.lz2"
+  AbyssGbcSpr_Sheet_C6:
+    incbin "Dungeons/Data/abyss_gbc_sprites/sheet_C6.lz2"
 AbyssGbcSpr_DataEnd:
 assert pc() <= $69C000, "AbyssGbcSpr data exceeded $69:9000..$69:BFFF"
 pullpc
