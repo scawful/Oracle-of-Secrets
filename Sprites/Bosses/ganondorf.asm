@@ -25,11 +25,12 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 
 !Ganon_HitsPerStun  = 3
 !Ganon_TotalHits    = 9
-!Ganondorf_SanctumRoom      = $00 ; Sanctum ($0000): Ganondorf -> Beast Ganon (or direct Beast)
-!Ganondorf_KeepRoom         = $20 ; LW Upper Kalyxo Castle Keep ($0020): standalone volley duel
-!Ganondorf_KeepBossFlagLive = $80 ; $0403 bit 7 (vanilla room boss-defeated flag)
-!Ganondorf_KeepBossFlagSram = $08 ; $7EF001+($20*2) bit 3 ($0403>>4)
-!Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2) ; $7EF041 checksummed room SRAM
+!GANONDORF_NMI_UPLOAD = 1
+!Ganondorf_SanctumRoom      = $0000 ; Sanctum ($0000): Ganondorf -> Beast Ganon (or direct Beast)
+!Ganondorf_KeepRoom         = $012C ; LW Upper Kalyxo Castle Keep ($012C, OOSR v1 behind $0030 North Curtain)
+!Ganondorf_KeepBossFlagLive = $80   ; $0403 bit 7 (vanilla room boss-defeated flag)
+!Ganondorf_KeepBossFlagSram = $08   ; $7EF001+($012C*2) = $7EF259 bit 3 ($0403>>4)
+!Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2) ; $7EF259 (RMFLG12C+1, checksummed room SRAM)
 !Ganon_BallSpeed    = $10
 !Ganon_BallSpeedMid = $14
 !Ganon_BallSpeedEnd = $18
@@ -103,21 +104,28 @@ org $2A8000
 Sprite_Ganondorf_Long:
 {
   PHB : PHK : PLB
-  ; Fairy revive: the game over module reloaded the sheets and palettes. Graphics only; the
-  ; fight (hits, stun count, action, teleport spot, ball) keeps running from where it was.
+  ; BossReinject ($7E1EA7):
+  ;   $00      = VRAM ready
+  ;   $01      = fairy revive (Game Over reloaded sheets/palettes -> re-inject)
+  ;   $80..$87 = Human Ganondorf NMI VBlank DMA stream in flight (8 x 1 KiB)
+  ;   $C0..$C5 = Beast Ganon NMI VBlank DMA stream in flight (6 x 1 KiB)
   LDA.w BossReinject : BEQ .no_reinject
+  BMI .streaming
     STZ.w BossReinject
     LDA.w SprAction, X : CMP.b #$08 : BCC .ganon_reinject
       JSR Beast_Reinject ; beast sheet + palette + malice colors
-      BRA .no_reinject
+      BRA .check_stream
     .ganon_reinject
     JSL ApplyGanondorfGraphics
     JSL ApplyGanondorfPalette
+  .check_stream
+  LDA.w BossReinject : BMI .streaming
   .no_reinject
   JSR Ganondorf_Draw
   JSL Sprite_CheckActive : BCC .not_active
     JSR Ganondorf_Main
   .not_active
+  .streaming
   PLB
   RTL
 }
@@ -126,7 +134,7 @@ Sprite_Ganondorf_Long:
 Sprite_Ganondorf_Prep:
 {
   PHB : PHK : PLB
-  ; LW Upper Kalyxo Castle Keep ($0020): suppress respawn once defeated and
+  ; LW Upper Kalyxo Castle Keep ($012C): suppress respawn once defeated and
   ; keep room shutters unlocked cleanly on re-entry.
   JSR Ganondorf_IsKeepRoom : BCC .prep_alive
     LDA.w $0403 : BIT.b #!Ganondorf_KeepBossFlagLive : BNE .keep_already_defeated
@@ -159,6 +167,21 @@ Sprite_Ganondorf_Prep:
   STZ.w SprMiscE, X
   STZ.w SprMiscC, X ; logical return: 0 front, 1 right, 2 left, 3 back
   LDA.b #$40 : STA.w SprTimerA, X
+  ; Final-boss theme $1F only exists in the underworld song bank ($0136 != 0).
+  ; Guard like kydreeok.asm so an overworld song bank cannot crash the SPC driver
+  ; and hang Module19_02_LoadMusicAndScreen at $008891.
+  LDA.w $0136 : BEQ .keep_song
+    LDA.b #$1F : STA.w $012C ; final-boss theme, independent of Kydreeok's death fanfare
+  .keep_song
+  STZ.w BossReinject
+  ; Sanctum ($0000) direct Beast Ganon entry when GanondorfFight == $03 is
+  ; pre-armed: skip redundant Human Ganondorf 8 KiB DMA and jump straight to Beast_Init!
+  ; LW Upper Kalyxo Castle Keep ($012C) always runs standalone Human/Phantom Ganondorf.
+  LDA.b $A0 : ORA.b $A1 : BNE .human_gfx
+  LDA.l GanondorfFight : CMP.b #$03 : BNE .human_gfx
+    JSR Beast_Init
+    BRA .prep_done
+  .human_gfx
   JSL ApplyGanondorfGraphics
   JSL ApplyGanondorfPalette
   ; Start black on screen; Ganondorf_Intro fades the live row up to the
@@ -172,19 +195,6 @@ Sprite_Ganondorf_Prep:
     DEX : DEX : BPL .black
   SEP #$20
   PLX
-  ; Final-boss theme $1F only exists in the underworld song bank ($0136 != 0).
-  ; Guard like kydreeok.asm so an overworld song bank cannot crash the SPC driver
-  ; and hang Module19_02_LoadMusicAndScreen at $008891.
-  LDA.w $0136 : BEQ .keep_song
-    LDA.b #$1F : STA.w $012C ; final-boss theme, independent of Kydreeok's death fanfare
-  .keep_song
-  STZ.w BossReinject
-  ; Sanctum ($0000) direct Beast Ganon entry when GanondorfFight == $03 is
-  ; pre-armed (e.g. post-Q1 direct-Beast route or mid-Beast reload recovery).
-  ; LW Upper Kalyxo Castle Keep ($0020) always runs standalone Human/Phantom Ganondorf.
-  LDA.b $A0 : ORA.b $A1 : BNE .prep_done
-  LDA.l GanondorfFight : CMP.b #$03 : BNE .prep_done
-    JSR Beast_Init
   .prep_done
   PLB
   RTL
@@ -205,12 +215,12 @@ Ganondorf_PrepBeastDirect:
   RTL
 }
 
-; Carry set if current room ($A0/$A1) is LW Upper Kalyxo Castle Keep ($0020).
+; Carry set if current room ($A0/$A1) is LW Upper Kalyxo Castle Keep ($012C).
 ; Entry/Exit: M=8, X=8, A clobbered.
 Ganondorf_IsKeepRoom:
 {
-  LDA.b $A1 : BNE .no
-  LDA.b $A0 : CMP.b #!Ganondorf_KeepRoom : BEQ .yes
+  LDA.b $A1 : CMP.b #(!Ganondorf_KeepRoom>>8) : BNE .no
+  LDA.b $A0 : CMP.b #(!Ganondorf_KeepRoom&$FF) : BEQ .yes
   .no
   CLC
   RTS
@@ -219,16 +229,12 @@ Ganondorf_IsKeepRoom:
   RTS
 }
 
-; Carry set if current room ($A0/$A1) is a valid Ganondorf arena ($0000 or $0020).
+; Carry set if current room ($A0/$A1) is a valid Ganondorf arena ($0000 or $012C).
 ; Entry/Exit: M=8, X=8, A clobbered.
 Ganondorf_IsArenaRoom:
 {
-  LDA.b $A1 : BNE .no
-  LDA.b $A0 : BEQ .yes
-  CMP.b #!Ganondorf_KeepRoom : BEQ .yes
-  .no
-  CLC
-  RTS
+  LDA.b $A0 : ORA.b $A1 : BEQ .yes
+  JMP Ganondorf_IsKeepRoom
   .yes
   SEC
   RTS
@@ -458,7 +464,7 @@ Ganondorf_Main:
   {
     LDA.b #$02 : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .run
-      ; Room $0020 (LW Upper Kalyxo Castle Keep): standalone Human/Phantom
+      ; Room $012C (LW Upper Kalyxo Castle Keep): standalone Human/Phantom
       ; Ganondorf volley duel finishes with boss explosion SFX, vanilla dying
       ; puff burst (SprState=$06), room boss-defeated persistence ($0403|$80 &
       ; $7EF041|$08), and shutter unlock — without spawning Beast Ganon or
@@ -1063,7 +1069,7 @@ Ganondorf_SpawnStompWave:
 
 Ganondorf_SpawnFloorCollapse:
 {
-  ; Sanctum $0000 only: skip vanilla falling-floor overlords in LW Keep $0020
+  ; Sanctum $0000 only: skip vanilla falling-floor overlords in LW Keep $012C
   ; so stomp impacts never punch pits into the Agahnim-style Keep room.
   JSR Ganondorf_IsKeepRoom : BCS .done
   LDA.w SprSubtype, X : CMP.b #$04 : BCS .done
@@ -1466,10 +1472,13 @@ Finale_BeatRumble:
 BossReinject_Set:
 {
   LDA.b #$90 : STA.w $031F ; original
-  LDA.b $A1 : BNE .not_finale_room
+  LDA.b $A1 : BEQ .page0
+  CMP.b #(!Ganondorf_KeepRoom>>8) : BNE .not_finale_room
+  LDA.b $A0 : CMP.b #(!Ganondorf_KeepRoom&$FF) : BEQ .set
+  BRA .not_finale_room
+  .page0
   LDA.b $A0
-  CMP.b #!Ganondorf_KeepRoom : BEQ .set
-  AND.b #$FD : BNE .not_finale_room ; room $00, or Kydreeok's chamber $02
+  AND.b #$FD : BNE .not_finale_room ; room $0000, or Kydreeok's chamber $0002
   .set
     LDA.b #$01 : STA.w BossReinject
   .not_finale_room
@@ -1484,12 +1493,18 @@ pullpc
 
 ; =========================================================
 ; Graphics -> second OBJ name table (VRAM $5000), like Twinrova.
+; Zero mid-frame forced blank: if INIDISP mirror $13 has forced-blank bit 7 set
+; ($13 & $80 != 0), DMA synchronously; on bright display ($13 & $80 == 0), arm
+; BossReinject = #$80 so Core/nmi_uploads.asm streams 8 x 1 KiB safely in VBlank!
 
 ApplyGanondorfGraphics:
 {
+  LDA.b $13 : BMI .sync_blank
+    LDA.b #$80 : STA.w BossReinject
+    RTL
+  .sync_blank
   PHX
   REP #$20
-  LDX.b #$80 : STX.w $2100
   LDX.b #$80 : STX.w $2115
   LDA.w #$5000 : STA.w $2116
   LDA.w #$1801 : STA.w $4300
@@ -1505,9 +1520,82 @@ ApplyGanondorfGraphics:
   LDA.w #$0800 : STA.w $4305
   LDX.b #$01 : STX.w $420B
   SEP #$30
-  LDA.b $13 : STA.w $2100
+  STZ.w BossReinject
   PLX
   RTL
+}
+
+; Called from Core/nmi_uploads.asm (MidframeGuards_NmiDispatch, Bank $69) during
+; real NMI VBlank when BossReinject ($7E1EA7) has bit 7 set:
+;   $80..$87 -> Human Ganondorf (6x1 KiB GanondorfGraphics + 2x1 KiB FloorGraphics)
+;   $C0..$C5 -> Beast Ganon     (6x1 KiB BeastGraphics -> VRAM $5000..$5BFF)
+; Entry: M=8, X=16, DBR=$00. Exit: M=8, X=16, DBR=$00, C=1 DMA done, C=0 aborted.
+Ganondorf_NmiUpload:
+{
+  LDA.b $1B : BEQ .abort
+  LDA.b $A0 : ORA.b $A1 : BEQ .room_ok
+  LDA.b $A1 : CMP.b #(!Ganondorf_KeepRoom>>8) : BNE .abort
+  LDA.b $A0 : CMP.b #(!Ganondorf_KeepRoom&$FF) : BEQ .room_ok
+.abort
+  STZ.w BossReinject
+  CLC : RTL
+
+.room_ok
+  LDA.w BossReinject : BIT.b #$40 : BNE .beast
+
+  ; --- Human Ganondorf ($80..$87: 8 x $0400 B) ---
+  AND.b #$07 : CMP.b #$06 : BCS .ganon_floor
+    REP #$20
+    AND.w #$0007 : XBA : ASL A       ; stage * $0200 (VRAM words)
+    PHA : CLC : ADC.w #$5000 : STA.w $2116
+    PLA : ASL A                      ; stage * $0400 (ROM bytes)
+    CLC : ADC.w #GanondorfGraphics : STA.w $4302
+    SEP #$20
+    LDA.b #GanondorfGraphics>>16 : STA.w $4304
+    BRA .fire_ganon
+.ganon_floor
+    SEC : SBC.b #$06
+    REP #$20
+    AND.w #$0003 : XBA : ASL A       ; sub * $0200 (VRAM words)
+    PHA : CLC : ADC.w #$5C00 : STA.w $2116
+    PLA : ASL A                      ; sub * $0400 (ROM bytes)
+    CLC : ADC.w #GanondorfFloorGraphics : STA.w $4302
+    SEP #$20
+    LDA.b #GanondorfFloorGraphics>>16 : STA.w $4304
+.fire_ganon
+  JSR .fire_dma
+  LDA.w BossReinject : INC A : CMP.b #$88 : BCC .store_done
+    LDA.b #$00
+.store_done
+  STA.w BossReinject
+  SEC : RTL
+
+.beast
+  ; --- Beast Ganon ($C0..$C5: 6 x $0400 B) ---
+  AND.b #$07
+  REP #$20
+  AND.w #$0007 : XBA : ASL A         ; stage * $0200 (VRAM words)
+  PHA : CLC : ADC.w #$5000 : STA.w $2116
+  PLA : ASL A                        ; stage * $0400 (ROM bytes)
+  CLC : ADC.w #BeastGraphics : STA.w $4302
+  SEP #$20
+  LDA.b #BeastGraphics>>16 : STA.w $4304
+  JSR .fire_dma
+  LDA.w BossReinject : INC A : CMP.b #$C6 : BCC .store_done
+    LDA.b #$00
+  BRA .store_done
+
+.fire_dma
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.w #$0400 : STA.w $4305
+  SEP #$20
+  LDA.b #$80 : STA.w $2115
+  LDA.b #$01 : STA.w $420B
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+  endif
+  RTS
 }
 
 ; =========================================================

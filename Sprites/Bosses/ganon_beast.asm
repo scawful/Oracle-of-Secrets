@@ -243,13 +243,19 @@ Beast_Reinject:
 
 ; Beast sheet -> second OBJ name table (VRAM $5000-$5BFF), like
 ; ApplyGanondorfGraphics. Ganondorf's falling-floor sheet at $5C00 stays.
-; Forced blank during the DMA. In: M=8 X=8. Keeps X.
+; In: M=8 X=8. Keeps X.
+; Zero mid-frame forced blank: if INIDISP mirror $13 has bit 7 set (already in
+; forced blank), DMA synchronously; on bright display ($13 & $80 == 0), arm
+; BossReinject = #$C0 so Core/nmi_uploads.asm streams 6 x 1 KiB safely in VBlank!
 ApplyBeastGraphics:
 {
+  LDA.b $13 : BMI .sync_blank
+    LDA.b #$C0 : STA.w BossReinject
+    RTS
+  .sync_blank
   PHX
   REP #$20
-  LDX.b #$80 : STX.w $2100
-  STX.w $2115
+  LDX.b #$80 : STX.w $2115
   LDA.w #$5000 : STA.w $2116
   LDA.w #$1801 : STA.w $4300
   LDA.w #BeastGraphics : STA.w $4302
@@ -257,7 +263,7 @@ ApplyBeastGraphics:
   LDA.w #$1800 : STA.w $4305
   LDX.b #$01 : STX.w $420B
   SEP #$30
-  LDA.b $13 : STA.w $2100
+  STZ.w BossReinject
   PLX
   RTS
 }
