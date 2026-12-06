@@ -339,6 +339,10 @@ D4Rotunda_Tick:
   LDA.b $00 : CMP.w #$00EA : BCC .chute_x_ok : CMP.w #$0108 : BCS .chute_x_ok
     LDA.b $22 : AND.w #$FE00 : ORA.w #$00E2 : STA.b $22
 .chute_x_ok
+  ; Land on the clear band north of the valve statues (tile8 rows 19..24 at
+  ; cols 27-28 / 35-36): y=$78 keeps the feet on rows 16-17. The chute window
+  ; is y $78..$AF, so a kept y could land Link on a statue.
+  LDA.b $20 : AND.w #$FE00 : ORA.w #$0078 : STA.b $20
   LDA.w #$012A : STA.b $A2
   LDA.w #$012B : STA.b $A0
   SEP #$20
