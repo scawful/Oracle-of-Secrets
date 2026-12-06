@@ -529,7 +529,7 @@ class SkyAwardSource(unittest.TestCase):
                 else:
                     self.assertIn(f"{operand}:", eighth_text, f"{name} -> {operand}")
         self.assertIn(0x08CC3A, self.asserts, "native PHX before the collector")
-        self.assertIn("!SkyD8_EssenceHintMsg = $013B", eighth_text)
+        self.assertIn("!SkyD8_EssenceHintMsg = $0286", eighth_text)
         self.assertIn("STZ.w $0AA9", eighth_text)
         self.assertIn("SkyD8_CrystalLowTop:", eighth_text)
         self.assertIn("SkyD8_SocketLowTop:", eighth_text)

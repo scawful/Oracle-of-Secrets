@@ -726,6 +726,7 @@ class TestSkyProgressionAndGate(unittest.TestCase):
         fix.write(SPR_MISC_D, 0x00)
         fix.run_proc("Drive_LoomiLong", x=0x00)
         self.assertEqual(fix.read(SKY_QUEST_FLAGS), 0x01)
+        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0281)
         self.assertEqual(fix.read(0x7E012F), 0x1B)
         self.assertEqual(fix.read(0x7E012E), 0x2C)
         self.assertEqual(fix.read(GATE_CEREMONY_TMR), 48)
@@ -742,6 +743,7 @@ class TestSkyProgressionAndGate(unittest.TestCase):
         fix.write16(0x7E00A0, 0x0129)
         fix.run_proc("Drive_LoomiLong", x=0x00)
         self.assertEqual(fix.read(TEMPEST_HARP_OWNED), 0x01)
+        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0282)
         self.assertEqual(fix.read(SKY_QUEST_FLAGS), 0x03)
         self.assertEqual(fix.read(0x7E012F), 0x0F)
         self.assertEqual(fix.read(0x7E012E), 0x2C)
@@ -864,7 +866,20 @@ class TestSkyProgressionAndGate(unittest.TestCase):
         self.assertEqual(fix.read(0x7EF303), 0x00)
         self.assertEqual(fix.read(GATE_BEAT_PENDING), 0x00)
         self.assertEqual(fix.read(TEST_UNCOND_COUNT), 0x01)
-        self.assertEqual(fix.read16(TEST_UNCOND_LO), 0x013B)
+        self.assertEqual(fix.read16(TEST_UNCOND_LO), 0x0285)
+
+        # Solicited talk with gate open ($0285) and sealed ($0284)
+        fix.write(TEST_SOLICIT_ALLOW, 0x01)
+        fix.write(TEST_SOLICIT_COUNT, 0x00)
+        fix.run_proc("Drive_FaroreLong", x=0x00)
+        self.assertEqual(fix.read(TEST_SOLICIT_COUNT), 0x01)
+        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0285)
+
+        fix.write(SKY_QUEST_FLAGS, 0x00)
+        fix.write(0x7E0010, 0x09)
+        fix.run_proc("Drive_FaroreLong", x=0x00)
+        self.assertEqual(fix.read(TEST_SOLICIT_COUNT), 0x02)
+        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0284)
 
 
 if __name__ == "__main__":

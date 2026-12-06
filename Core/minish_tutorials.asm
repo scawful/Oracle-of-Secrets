@@ -12,6 +12,12 @@ org $0ED447 ; @hook module=Core name=MinishTutorialPointers kind=jml target=Mini
 assert pc() == $0ED44B, "Minish tutorial hook exceeded vanilla epilogue"
 pullpc
 
+; Relocated from tight Bank $2F tail into Wave 1 Bank $6A slice ($6A9800-$6A9FFF)
+; so expanded messages ($0281-$0288+) stay cleanly below $2FFE00.
+; RenderText_ParseMessage reads 24-bit pointers via LDA [$04],Y from any bank.
+pushpc
+org $6A9800 ; @manifest-org-bank=$6A
+
 MinishTutorialPointers:
 {
   ; Preserve the accumulator; X/Y and the direct-page scratch stay untouched.
@@ -145,5 +151,6 @@ Kaepora_146:
   db $59, $59, $59, $59, $59, $59, $59, $18, $1E, $2C, $42, $59, $2D, $28, $2D, $1A
   db $25, $25, $32, $3E, $68, $7F
 
-; Share the existing dialogue allocation; progression owns $2FFE00 onward.
-assert pc() <= $2FFE00, "Minish tutorials crossed dialogue allocation"
+; Keep inside the allocated Bank $6A slice ($6A9800-$6A9FFF; Ocarina engine starts $6AA000).
+assert pc() <= $6AA000, "Minish tutorials crossed Bank $6A slice ($6A9800-$6A9FFF)"
+pullpc

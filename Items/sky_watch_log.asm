@@ -1,9 +1,9 @@
 ; Watch-log completion grants the existing Sky Soaring destination token.
-; Included by default with Special Overworld Soaring. The target
-; is deliberately unbound: no message ID, text or teaching site is allocated.
-; Set this existing Asar source-define seam only with a registry-backed approved
-; message. $0000-$000A are engine/save/choice helpers, never teaching targets.
-!SKY_SOARING_WATCH_LOG_MESSAGE ?= $FFFF
+; Included by default with Special Overworld Soaring. Default target is bound
+; to the approved Garrison Owl Sky Soaring message ($0287, decisions.org
+; 2026-11-15). Callers/tests may override to $FFFF to verify zero-emission
+; unbound behavior. $0000-$000A are engine/save/choice helpers, never targets.
+!SKY_SOARING_WATCH_LOG_MESSAGE ?= $0287
 
 if !SKY_SOARING_WATCH_LOG_MESSAGE != $FFFF
 assert !SKY_SOARING_WATCH_LOG_MESSAGE >= $000B && !SKY_SOARING_WATCH_LOG_MESSAGE < $FFFF, "Sky watch log needs an explicit non-helper message binding"
