@@ -248,8 +248,15 @@ D7Farore_FrameEnd:
   SEP #$30
   LDA.b #$00 : PHA : PLB
 
-  LDA.b $10 : CMP.b #$09 : BNE .exit
-  LDA.b $11 : ORA.b $1B : BNE .exit
+  ; Outdoor play ($09/$00) or a text box ($0E/$02: Sprite_Main and Link still
+  ; draw, so she must too while she talks).
+  LDA.b $10 : CMP.b #$0E : BNE .play
+    LDA.b $11 : EOR.b #$02 : BRA .text
+  .play
+  CMP.b #$09 : BNE .exit
+  LDA.b $11
+  .text
+  ORA.b $1B : BNE .exit
 
   ; Cove: Farore beside Link, then rising (SkyD8_DrawLyraArrive, stage 2).
   LDA.l SkyD8_ArriveStage : BEQ .ship
