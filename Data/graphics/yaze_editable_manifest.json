@@ -14152,8 +14152,8 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 128,
-        "compiled_bytes": 8192,
+        "sheet_height": 192,
+        "compiled_bytes": 12288,
         "pages": [
           {
             "offset": 0,
@@ -14200,11 +14200,31 @@
               "dragon_ship_timber_0c0",
               "dragon_ship_timber_bs09"
             ]
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 ($23) \u2014 D7 Ship Furniture (barrel, crate, bookcase, bar, bowl, range base)",
+            "kit_sheet": "dragon_ship_timber.slot5.txt",
+            "kit_users": [
+              "dragon_ship_timber"
+            ]
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "doors",
+            "label": "Slot 6 ($1C) \u2014 D7 Ship Furniture (range, bottles, bar edge, bookcase base)",
+            "kit_sheet": "dragon_ship_timber.slot6.txt",
+            "kit_users": [
+              "dragon_ship_timber"
+            ]
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 8192,
+        "max_bytes": 12288,
         "allowed_indices": [
           0,
           1,
@@ -14215,7 +14235,7 @@
           6,
           7
         ],
-        "dma_budget": "4x 3BPP Bank-$71 slice 1 WallSel_SyncStreamTable sheets ($71C000..$71D5FF)",
+        "dma_budget": "4x 3BPP Bank-$71 slice 1 ($71C000..$71D5FF) + 2x slice 2 ($71F700..$71FFFF) WallSel_SyncStreamTable sheets",
         "strict_gutters": true
       }
     },

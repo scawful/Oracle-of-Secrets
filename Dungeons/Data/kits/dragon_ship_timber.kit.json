@@ -39,7 +39,7 @@
    "remap_from": "0x61",
    "copy_of": "0x61",
    "source": "dragon_ship_timber.slot0.txt",
-   "decoded_sha256": "725a9440f106534dabaabff774f3902df776eb27335dca3dcb1f3dc0a60ca159"
+   "decoded_sha256": "8c478123614a76c52d0f248d5b854b68a6a01b2c75721caf536188729fd38e26"
   },
   {
    "slot": 1,
@@ -47,7 +47,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "dragon_ship_timber.slot1.txt",
-   "decoded_sha256": "7e73652b8c7927c357519149a37be15b421e7ddd100bc8cd463d7578076c1748"
+   "decoded_sha256": "4a2b674d08a4c23ba5925eda3a9c84f7b2fd66013b672c98d216f4d7578d7413"
   },
   {
    "slot": 2,
@@ -63,11 +63,37 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "dragon_ship_timber.slot3.txt",
-   "decoded_sha256": "84c35914cf4b09ac6df4acdac00d4be936e912fb17a2e793789c42d6eaa861f9"
+   "decoded_sha256": "468d709195a0d1477fdb8134356b07f9977ff9cba14e67550e19e4ca337a9765"
+  },
+  {
+   "slot": 5,
+   "sheet": null,
+   "remap_from": "0x23",
+   "copy_of": "0x23",
+   "source": "dragon_ship_timber.slot5.txt",
+   "decoded_sha256": "54811acba568237ddbbd6ec3069074ac0fc8b90bdfbc66c0244126e2f05c128b",
+   "stream_bank": "0x71",
+   "stream_slice": 2,
+   "compact_stream": true
+  },
+  {
+   "slot": 6,
+   "sheet": null,
+   "remap_from": "0x1C",
+   "copy_of": "0x1C",
+   "source": "dragon_ship_timber.slot6.txt",
+   "decoded_sha256": "43cf9893bfc2ea9ffab56739b20fdab6318a1990d04cd47a82fa5fe04185c1cd",
+   "stream_bank": "0x71",
+   "stream_slice": 2,
+   "compact_stream": true
   }
  ],
  "char_map": {},
  "in_place": [
+  "013",
+  "040",
+  "041",
+  "042",
   "044",
   "047",
   "048",
@@ -152,6 +178,7 @@
   "0CD",
   "0CE",
   "0CF",
+  "0D0",
   "0D1",
   "0D8",
   "0D9",
@@ -167,6 +194,8 @@
   "0E3",
   "0E4",
   "0E5",
+  "0E6",
+  "0E7",
   "0E8",
   "0E9",
   "0EA",
@@ -176,9 +205,42 @@
   "0F3",
   "0F4",
   "0F5",
+  "0F6",
+  "0F7",
   "0F8",
   "0F9",
-  "0FA"
+  "0FA",
+  "146",
+  "147",
+  "14D",
+  "14E",
+  "14F",
+  "156",
+  "157",
+  "15D",
+  "15E",
+  "15F",
+  "16C",
+  "16D",
+  "16E",
+  "16F",
+  "176",
+  "177",
+  "178",
+  "179",
+  "17C",
+  "17D",
+  "17E",
+  "17F",
+  "184",
+  "185",
+  "186",
+  "192",
+  "196",
+  "1AA",
+  "1AB",
+  "1AE",
+  "1AF"
  ],
  "tile_types": {
   "044": "0x01",
@@ -292,7 +354,7 @@
  },
  "blocked": [],
  "free_chars_left": 67,
- "note": "D7 Dread Galleon main hull (18 rooms, bs=$03, pal=$04, Bank $71 slice 1).",
+ "note": "D7 Dread Galleon main hull (18 rooms, bs=$03, pal=$04, Bank $71 slice 1). Slots 5/6: ship-only copies of $23/$1C carrying MC furniture (Bank $71 slice 2, $71F700).",
  "classes": [
   "034",
   "071",

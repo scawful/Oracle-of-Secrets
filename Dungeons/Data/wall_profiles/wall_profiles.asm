@@ -1916,7 +1916,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_RowRemapTable
   dl WallSel_SyncRemapTable
   dl WallSel_ExpandedPalTable
-  db 148, 41
+  db 150, 41
   dl WallSel_SyncStreamTable
   dl WallSel_DoorFrameStyleTable
   pullns
