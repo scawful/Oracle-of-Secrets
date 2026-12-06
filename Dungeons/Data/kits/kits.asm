@@ -1116,8 +1116,8 @@ WallSel_ExpandedPal_lw_fortune_smith_timber:
   dw read2($1BE268), read2($1BE26A), read2($1BE26C), read2($1BE26E), read2($1BE270), read2($1BE272)
 assert read2($1BEC4F) == $0168, "kit lw_houses_timber expanded palette source $04 offset moved"
 WallSel_ExpandedPal_lw_houses_timber:
-  dw $0843, $1087, $190B, $256F, $3614, $4ED9
-  dw $6FBE, read2($1BD8AA), $0843, $1087, $190B, $256F
+  dw $0843, $14A7, $190B, $256F, $3614, $4ED9
+  dw $6FBE, read2($1BD8AA), $0843, $14A7, $190B, $256F
   dw $3614, $4ED9, $6FBE, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D
