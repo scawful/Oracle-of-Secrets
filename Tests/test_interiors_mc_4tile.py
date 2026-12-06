@@ -160,11 +160,12 @@ class InteriorsMc4TileTests(unittest.TestCase):
                 chars = [int(word[1:], 16) & 0x3FF for line in stamp[row:row + 2]
                          for word in line[col:col + 2]]
                 self.assertCountEqual(chars, [0x072, 0x072, sill, sill])
-        # W/E side doorways stay fully open ($FFFF): a sill slab plugs the passage.
-        for face, col in (("W", 2), ("E", 0)):
+        # W/E side doorways: room-side open column is floor ($FFFF), wall-side column is the dark box.
+        for face, wall, room in (("W", 2, 3), ("E", 1, 0)):
             with self.subTest(face=face):
                 stamp = stamps[f"LwHouseArt_Passage_{face}"]
-                self.assertEqual([w for line in stamp[2:4] for w in line[col:col + 2]], ["$FFFF"] * 4)
+                self.assertEqual([stamp[r][wall] for r in (2, 3)], ["$0872", "$0872"])
+                self.assertEqual([stamp[r][room] for r in (2, 3)], ["$FFFF", "$FFFF"])
 
     def test_door_patterns_wired_disjoint_and_selector_abyss_guard(self) -> None:
         edf = (ROOT / "Dungeons/estate_door_frames.asm").read_text(encoding="utf-8")
