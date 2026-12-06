@@ -22,6 +22,7 @@ from generate_hack_manifest import (  # noqa: E402
     CUSTOM_COLLISION_POINTER_TABLE_PC,
     DUNGEON_MESSAGE_IDS_PC,
     DUNGEON_ROOM_COUNT,
+    OBJECT_ROOM_COUNT,
     OBJECT_DATA_REGIONS_PC,
     OBJECT_TABLE_POINTER_OPERAND_PC,
     POT_BANK_LOADER_PC,
@@ -110,12 +111,15 @@ class ManifestFixture:
         data[OBJECT_TABLE_POINTER_OPERAND_PC : OBJECT_TABLE_POINTER_OPERAND_PC + 3] = (
             _pc_to_snes(object_table_pc).to_bytes(3, "little")
         )
-        for room_id in range(DUNGEON_ROOM_COUNT):
+        for room_id in range(OBJECT_ROOM_COUNT):
             pointer_pc = object_table_pc + room_id * 3
             data[pointer_pc : pointer_pc + 3] = _pc_to_snes(0x50000).to_bytes(
                 3, "little"
             )
         data[0x50000 : 0x50008] = b"\x00\x00\xFF\xFF\xFF\xFF\xFF\xFF"
+        # Seed the 10-byte shared empty placeholder at $1F:8780 (PC 0xF8780)
+        # used by unpopulated OOSR rooms ($012C/$012D/$012E/$013F).
+        data[0xF8780 : 0xF878A] = bytes.fromhex("0000fffffffff0ffffff")
 
         sprite_table_pc = 0x4D2B2
         data[SPRITE_TABLE_POINTER_OPERAND_PC : SPRITE_TABLE_POINTER_OPERAND_PC + 2] = (
@@ -2340,12 +2344,12 @@ class DungeonStreamRegionsTest(unittest.TestCase):
             {
                 "objects": {
                     "pointer_table": "0x1F8000",
-                    "pointer_count": DUNGEON_ROOM_COUNT,
+                    "pointer_count": OBJECT_ROOM_COUNT,
                     "pointer_encoding": "long24",
                     "strategy": "copy_on_write",
                     "data_regions": [
                         {"start": "0x0A8000", "end": "0x0AB730"},
-                        {"start": "0x1F878A", "end": "0x208000"},
+                        {"start": "0x1F8780", "end": "0x208000"},
                         {"start": "0x03EB90", "end": "0x048000"},
                         {"start": "0x278000", "end": "0x288000"},
                         {"start": "0x298000", "end": "0x2A8000"},
@@ -2374,6 +2378,23 @@ class DungeonStreamRegionsTest(unittest.TestCase):
                     "allocation_regions": [{"start": "0x01DDE7", "end": "0x01E6B2"}],
                 },
             },
+        )
+
+    def test_oosr_objects_320_accepts_shared_empty_placeholder_at_1f8780(self) -> None:
+        rom_path = self.fixture.write_dev_rom()
+        data = bytearray(rom_path.read_bytes())
+        # Point OOSR Wind Tribe / expanded rooms ($012C..$012E, $013F) at $1F:8780
+        for rid in (0x12C, 0x12D, 0x12E, 0x13F):
+            off = 0xF8000 + rid * 3
+            data[off : off + 3] = (0x1F8780).to_bytes(3, "little")
+        rom_path.write_bytes(data)
+
+        regions = derive_dungeon_stream_regions(rom_path)
+        self.assertEqual(regions["objects"]["pointer_count"], 320)
+        self.assertEqual(regions["sprites"]["pointer_count"], 296)
+        self.assertEqual(
+            regions["objects"]["data_regions"][1],
+            {"start": "0x1F8780", "end": "0x208000"},
         )
 
     def test_pot_items_layout_follows_the_loader_bank_operand(self) -> None:
@@ -3221,7 +3242,7 @@ class ExperimentalNativeManifestTest(unittest.TestCase):
         self.write_native(self.native.fixture.source)
         manifest=generate_manifest(self.fixture.root)
         raw=json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(),'cabeffdb4056e9e548674d228b1f720e70eeb4fb68c02928a8304cf03f538ebf')
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),'a535dec9f7bc727dab5a23afeba7ab64dddcd98e2829d66c8b93bc263bbcc88a')
 
     def test_source_attribute_tail_requires_exact_literal_513_byte_span(self):
         root=self.fixture.root

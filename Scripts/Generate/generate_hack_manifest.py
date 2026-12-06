@@ -146,6 +146,7 @@ MINECART_TRACK_SOURCE_CONTRACT = {
     "path": MINECART_TRACK_SOURCE.as_posix(),
 }
 DUNGEON_ROOM_COUNT = 296
+OBJECT_ROOM_COUNT = 320
 OBJECT_TABLE_POINTER_OPERAND_PC = 0x874C
 SPRITE_TABLE_POINTER_OPERAND_PC = 0x4C298
 POT_POINTER_TABLE_PC = 0xDB69
@@ -195,7 +196,7 @@ CUSTOM_COLLISION_MAP_TILES = (
 
 OBJECT_DATA_REGIONS_PC = (
     (0x50000, 0x53730),
-    (0xF878A, 0x100000),
+    (0xF8780, 0x100000),
     (0x1EB90, 0x20000),
     (0x138000, 0x140000),
     (0x148000, 0x150000),
@@ -1498,7 +1499,7 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
     object_table_pc = _strict_lorom_to_pc(
         object_table_snes, "Object pointer-table operand"
     )
-    object_table_size = DUNGEON_ROOM_COUNT * 3
+    object_table_size = OBJECT_ROOM_COUNT * 3
     _require_rom_span(data, object_table_pc, object_table_size, "object pointer table")
     _validate_regions(
         data,
@@ -1506,7 +1507,7 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
         OBJECT_DATA_REGIONS_PC,
         OBJECT_ALLOCATION_REGIONS_PC,
     )
-    for room_id in range(DUNGEON_ROOM_COUNT):
+    for room_id in range(OBJECT_ROOM_COUNT):
         object_pointer = _read_u24(
             data,
             object_table_pc + room_id * 3,
@@ -1712,7 +1713,7 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
             (
                 "objects.door_pointer_table",
                 0xF83C0,
-                0xF83C0 + DUNGEON_ROOM_COUNT * 3,
+                0xF83C0 + OBJECT_ROOM_COUNT * 3,
             ),
         )
     )
@@ -1735,7 +1736,7 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
     return {
         "objects": {
             "pointer_table": f"0x{_pc_to_snes(object_table_pc):06X}",
-            "pointer_count": DUNGEON_ROOM_COUNT,
+            "pointer_count": OBJECT_ROOM_COUNT,
             "pointer_encoding": "long24",
             "strategy": "copy_on_write",
             "data_regions": [

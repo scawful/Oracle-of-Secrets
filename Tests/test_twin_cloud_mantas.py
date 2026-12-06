@@ -184,6 +184,8 @@ AbyssGbc_CopyBgRows_Long                  = $30FEA0
 BossKit_Reset                             = $30FEB0
 BossKit_CanSpend                          = $30FEC0
 BossKit_FrameEnd                          = $30FED0
+D7Cove_ArriveInit                         = $30FEE0
+D7Cove_Tick                               = $30FEF0
 
 org $30FE00 : SEC : RTL
 org Sprite_PrepOamCoord : REP #$20 : LDA.w #$0800 : STA.b $90 : LDA.w #$0A00 : STA.b $92 : SEP #$20 : RTL
@@ -209,6 +211,8 @@ org $30FEA0 : RTL
 org $30FEB0 : RTL
 org $30FEC0 : SEC : RTL
 org $30FED0 : RTL
+org $30FEE0 : RTL
+org $30FEF0 : RTL
 org FeatherFlip_LinkDmaPrefix : RTL
 org HorseItemRestore : fillbyte $00 : fill 512
 
@@ -1861,6 +1865,162 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(shield_abs), 1, "Right band reaching shield_x=64 must begin absorption")
         self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Right band contact must set !Cue_Absorb")
         self.assertEqual(h.get(ecl_start + 0), 64, "Right band left edge must clamp to shield_x=64 on contact")
+
+    def test_gale_dive_full_armor_scanline_slivers_within_snes_limit(self) -> None:
+        """Reproduce the 9-frame Storm Gale Dive overflow pose (vf=4678: gale_state=6,
+        armor=7, dive_tmr=12, belly-up flip=$80, Link on Cloud Pad ride=3) and prove
+        every scanline stays well below the 34-sliver SNES OAM limit while keeping all
+        3 wing-draft dive cues and 5-puff Orbit dome intact."""
+        h = self.make()
+        for sym in ("Sprite_PrepOamCoord", "Sprite_CheckActive", "Sprite_SetSpawnedCoordinates"):
+            if sym in self.labels:
+                h.stubs.pop(self.labels[sym], None)
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(INDOORS, 0x01)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
+        self._tick_boss(h, 1)     # complete first-combat-frame pattern init
+        cam_x = 0x0C00
+        cam_y = 0x1200
+        self._put16(h, 0x00E2, cam_x)
+        self._put16(h, 0x00E8, cam_y)
+        self._put16(h, MANTA_ORIGIN_X, cam_x)
+        self._put16(h, MANTA_ORIGIN_Y, cam_y)
+
+        dive_t = self.labels["Manta_DiveT"]
+        dive_dir = self.labels["Manta_DiveDir"]
+        dive_y = self.labels["Manta_DiveY"]
+        gpos_x = self.labels["Manta_GPosX"]
+        gpos_y = self.labels["Manta_GPosY"]
+
+        # Storm phase: Mother dead/out of row, Gale full armor (7) belly-up in Dive tell
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 0, 0)
+        h.put(MANTA_STATE + 0, 4)   # !MState_Dead
+        h.put(MANTA_PUFF_MASK + 0, 0)
+        h.put(MANTA_HP + 1, 6)
+        h.put(MANTA_STATE + 1, 6)   # !MState_Dive
+        h.put(MANTA_PUFF_MASK + 1, 0x07)
+        for p in range(6):
+            h.put(MANTA_PUFF_MODE + p, 0)
+        h.put(dive_t, 12)           # coiled solid anticipation (< 18 -> 3 wing-draft cues drawn)
+        h.put(dive_dir, 1)          # diving right from left edge X=$24
+        self._put16(h, dive_y, cam_y + 158)
+        self._put16(h, MANTA_X + 2, cam_x + 0x24)
+        self._put16(h, MANTA_Y + 2, cam_y + 158)
+        h.put(MANTA_GALE_FLIP, 0x80)  # belly-up !MPose_Under V-flipped
+
+        # Link standing on Cloud Pad (ride=3) at the exact vf=4678 row (y=149..153)
+        h.put(MANTA_RIDE_STATE, 3)
+        h.put(MANTA_PAD_STATE, 0)
+        self._put16(h, MANTA_CLOUD_PAD_X, cam_x + 185)
+        self._put16(h, MANTA_CLOUD_PAD_Y, cam_y + 165)
+        self._put16(h, LINK_X, cam_x + 186)
+        self._put16(h, LINK_Y, cam_y + 144)
+        h.put(0x0024, 0)            # Link Z = 0
+        h.put(MANTA_ECL_TMR, 0)
+        h.put(MANTA_BOLT_TMR, 0)
+        h.put(MANTA_VORTEX_TMR, 0)
+
+        def collect_oam_and_peak_slivers(frame_ctr: int) -> tuple[list[tuple[int, int, int, int, int]], int, int]:
+            h.put(FRAME_CTR, frame_ctr)
+            h.put(0x0FE2, 0xD0)
+            h.put(0x0FE3, 0x01)
+            # Clear Region A ($0800..$087F) and Region B ($09D0..$09FF)
+            for off in range(0x0800, 0x0880, 4):
+                h.put(off + 1, 0xF0)
+            for off in range(0x09D0, 0x0A00, 4):
+                h.put(off + 1, 0xF0)
+            # Sprite_D8Boss_Long draws first then updates puffs; tick once to enter steady-state
+            # Dive puff positions before sampling OAM (matching multi-frame Dive tells vf=4674..4761).
+            h.call_jsl("Manta_PreLinkOam_Long", x=0)
+            h.call_jsl("Sprite_D8Boss_Long", x=0)
+            h.put(FRAME_CTR, frame_ctr)
+            h.put(0x0FE2, 0xD0)
+            h.put(0x0FE3, 0x01)
+            for off in range(0x0800, 0x0880, 4):
+                h.put(off + 1, 0xF0)
+            for off in range(0x09D0, 0x0A00, 4):
+                h.put(off + 1, 0xF0)
+            h.call_jsl("Manta_PreLinkOam_Long", x=0)
+            h.call_jsl("Sprite_D8Boss_Long", x=0)
+
+            sprites: list[tuple[int, int, int, int, int]] = []
+            for base, ext_base, count in ((0x0800, 0x0A00, 32), (0x09D0, 0x0A74, 12)):
+                for slot in range(count):
+                    y = h.get(base + slot * 4 + 1)
+                    if y == 0xF0:
+                        continue
+                    x = h.get(base + slot * 4 + 0)
+                    tile = h.get(base + slot * 4 + 2)
+                    attr = h.get(base + slot * 4 + 3)
+                    ext = h.get(ext_base + slot)
+                    size = 16 if (ext & 0x02) else 8
+                    sprites.append((x, y, tile, attr, size))
+
+            # Include Link's 3 worst-case 16x16 OAM pieces from vf=4678 (head y=144, body y=153, shield y=147)
+            link_oams = [(186, 144, 0x00, 0x2E, 16), (186, 153, 0x02, 0x2E, 16), (194, 147, 0x07, 0x2A, 16)]
+            all_spr = sprites + link_oams
+            peak_slivers = 0
+            peak_line = 0
+            for line in range(224):
+                sl = 0
+                for _x, y, _t, _a, sz in all_spr:
+                    if y <= line < y + sz:
+                        sl += sz // 8
+                if sl > peak_slivers:
+                    peak_slivers = sl
+                    peak_line = line
+            return sprites, peak_slivers, peak_line
+
+        # Test across all 4 puff bob phases ($1A = 0, 8, 16, 24) while Gale is in Dive tell
+        for f in (0x00, 0x08, 0x10, 0x18):
+            h.put(MANTA_STATE + 1, 6)
+            h.put(dive_t, 12)
+            h.put(MANTA_PUFF_MASK + 1, 0x07)
+            h.put(MANTA_GALE_FLIP, 0x80)
+            self._put16(h, dive_y, cam_y + 158)
+            self._put16(h, MANTA_X + 2, cam_x + 0x24)
+            self._put16(h, MANTA_Y + 2, cam_y + 158)
+            self._put16(h, gpos_x, cam_x + 0x24)
+            self._put16(h, gpos_y, cam_y + 158)
+            self._put16(h, MANTA_CLOUD_PAD_X, cam_x + 185)
+            self._put16(h, MANTA_CLOUD_PAD_Y, cam_y + 165)
+            self._put16(h, LINK_X, cam_x + 186)
+            self._put16(h, LINK_Y, cam_y + 144)
+            sprites, peak_slivers, peak_line = collect_oam_and_peak_slivers(f)
+            drafts = [s for s in sprites if s[2] == 0xAA]
+            puffs = [s for s in sprites if s[2] in (0xA0, 0xA2)]
+            self.assertEqual(len(drafts), 3, f"frame {f}: all 3 dive-row wing-draft cues must remain visible")
+            self.assertEqual(len(puffs), 3, f"frame {f}: dive skips 2 extra dome puffs, keeping 3 tracked puffs")
+            self.assertLessEqual(
+                peak_slivers, 32,
+                f"frame {f}: line {peak_line} reached {peak_slivers} slivers (must stay <= 32, SNES cap 34)",
+            )
+
+        # Verify Orbit with full armor still draws all 5 Gale canopy puffs (3 tracked + 2 heavy dome)
+        h.put(MANTA_STATE + 1, 0)  # !MState_Orbit
+        h.put(dive_t, 0)
+        h.put(MANTA_PUFF_MASK + 1, 0x07)
+        h.put(MANTA_GALE_FLIP, 0x00)
+        self._put16(h, MANTA_X + 2, cam_x + 0x80)
+        self._put16(h, MANTA_Y + 2, cam_y + 0x60)
+        self._put16(h, gpos_x, cam_x + 0x80)
+        self._put16(h, gpos_y, cam_y + 0x60)
+        sprites_orbit, _peak, _line = collect_oam_and_peak_slivers(0x04)
+        puffs_orbit = [s for s in sprites_orbit if s[2] in (0xA0, 0xA2)]
+        self.assertEqual(len(puffs_orbit), 5, "Orbit full-armor Gale must still emit all 5 canopy puffs")
 
 if __name__ == "__main__":
     unittest.main()
