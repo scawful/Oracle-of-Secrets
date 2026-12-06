@@ -58,11 +58,22 @@ endif
   ; room $106 bottom-left house). This skips the OverworldDoorStyles
   ; open-door draw, whose $0DA4/$0DA6 art is broken (entrance audit F4).
   ; Drop the village part once F4 lands.
-  CMP.w #$00A0 : BNE .not_ours
+  CMP.w #$00A0 : BNE .not_village
     CPY.w #!FishHouseRight : BNE .hut_left
       LDY.w #!FishHouseLeft
     .hut_left
     CPY.w #!FishHouseLeft : BEQ .enter
+    CLC : RTL
+  .not_village
+
+  ; Lyra Ship ($AD tall area, parent $AD; cell = row*$80 + col*2).
+  ; Upper cabin doorway ($0E7F/$0E80 at (15..16, 21), cells $0A9E/$0AA0) ->
+  ; Ent $8A -> Captain's Cabin room $0126 (expanded row #7, OOSX Exit row $50).
+  CMP.w #$00AD : BNE .not_ours
+    CPY.w #$0AA0 : BNE .ship_cabin_left
+      LDY.w #$0A9E
+    .ship_cabin_left
+    CPY.w #$0A9E : BEQ .enter
   .not_ours
   CLC : RTL
 

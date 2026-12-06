@@ -71,7 +71,7 @@
 ; group d3_kalyxo_prison -> d3_kalyxo_prison: 054 055 070 080
 ; group d3_kalyxo_throne_059 -> d3_kalyxo_throne_059: 059
 ; group shrine_power -> shrine_power_lava: 073 074 075 076 083 084 085 086
-; group kalyxo_regional_caves -> kalyxo_regional_caves: 03C 0E0 0E1 0E2 0E8 0EA 0ED 0F0 0F1 0F8 0F9 0FA 0FD 0FE 0FF 10A 10C 02C 02F 126 13C 13D 13E 124
+; group kalyxo_regional_caves -> kalyxo_regional_caves: 03C 0E0 0E1 0E2 0E8 0EA 0ED 0F0 0F1 0F8 0F9 0FA 0FD 0FE 0FF 10A 10C 02C 02F 13C 13D 13E 124
 ; group kalyxo_regional_caves_p02 -> kalyxo_regional_caves_p02: 0E6 0E7 11B 003 115 114 11E
 ; group kalyxo_regional_caves_p0e -> kalyxo_regional_caves_p0e: 0E3 127
 ; group d7_dragon_ship_bs03 -> dragon_ship_timber: 0A1 0A2 0A3 0A4 0A5 0B1 0B2 0B3 0B4 0B5 0B6 0C1 0C2 0C3 0C4 0C5 0D5 0D6
@@ -90,7 +90,7 @@
 ; group frostpeak_caves_p0e -> frostpeak_caves_p0e: 10E
 ; group kalyxo_fairy_fountain -> kalyxo_fairy_fountain: 008
 ; group graveyard_cavern -> graveyard_cavern: 113
-; group lw_houses_timber -> lw_houses_timber: 0AB 0E9 0F2 0F3 103 104 106 109 10F 118 119 11A 11D 11F 128 14F 102 107
+; group lw_houses_timber -> lw_houses_timber: 0AB 0E9 0F2 0F3 103 104 106 109 10F 118 119 11A 11D 11F 126 128 14F 102 107
 ; group lw_ranch_timber -> lw_ranch_timber: 101 108
 ; group lw_fortune_smith_timber -> lw_fortune_smith_timber: 111 121
 ; group lw_fortune_teller_timber -> lw_fortune_teller_timber: 122
@@ -144,7 +144,7 @@ WallSel_RoomProfile:
   db $11, $11, $25, $25, $06, $06, $04, $0B, $11, $11, $11, $21, $21, $11, $11, $11
   db $06, $26, $25, $25, $25, $28, $25, $25, $26, $25, $11, $0A, $11, $29, $2B, $25
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
-  db $21, $27, $2C, $04, $11, $04, $11, $13, $25, $00, $0A, $0A, $00, $00, $0B, $03
+  db $21, $27, $2C, $04, $11, $04, $25, $13, $25, $00, $0A, $0A, $00, $00, $0B, $03
   db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
@@ -2456,7 +2456,7 @@ WallSel_RoomSyncStyle:
   db $8C, $8C, $A0, $A0, $00, $00, $00, $86, $8C, $8C, $8C, $9D, $9D, $8C, $8C, $8C
   db $00, $A1, $A0, $A0, $A0, $A3, $A0, $A0, $A1, $A0, $8C, $85, $8C, $A4, $A7, $A0
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
-  db $9D, $A2, $A8, $00, $8C, $00, $8C, $8E, $A0, $00, $85, $85, $00, $00, $86, $81
+  db $9D, $A2, $A8, $00, $8C, $00, $A0, $8E, $A0, $00, $85, $85, $00, $00, $86, $81
   db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.

@@ -435,7 +435,6 @@ assert read1(($220000|read2($228000+$1FE))+2) == $06 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$214))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$214))+1)*4)) == $18, "room $10A header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$218))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$218))+1)*4)) == $18, "room $10C header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$248))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$248))+1)*4)) == $18, "room $124 header no longer matches kit kalyxo_regional_caves"
-assert read1(($220000|read2($228000+$24C))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$24C))+1)*4)) == $18, "room $126 header no longer matches kit kalyxo_regional_caves"
 if read2($228000+$278) >= $8000
   assert read1(($220000|read2($228000+$278))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$278))+1)*4)) == $18, "room $13C header no longer matches kit kalyxo_regional_caves"
 endif
@@ -466,6 +465,7 @@ assert read1(($220000|read2($228000+$232))+2) == $03 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$234))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$234))+1)*4)) == $04, "room $11A header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$23A))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$23A))+1)*4)) == $04, "room $11D header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$23E))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$23E))+1)*4)) == $04, "room $11F header no longer matches kit lw_houses_timber"
+assert read1(($220000|read2($228000+$24C))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$24C))+1)*4)) == $04, "room $126 header no longer matches kit lw_houses_timber"
 if read2($228000+$250) >= $8000
   assert read1(($220000|read2($228000+$250))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$250))+1)*4)) == $04, "room $128 header no longer matches kit lw_houses_timber"
 endif

@@ -68,7 +68,7 @@ Overworld_UseEntrance:
     BRL .no_door
   .up_input_ok
 
-  ; Sea Zora region door cells ($90 temple gate, $A0 village huts).
+  ; Sea Zora / Lyra Sea door cells ($90 temple gate, $A0 village huts, $AD ship cabin).
   JSL SeaZoraRegion_DoorCell : BCC .not_sea_zora_region
 if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
 if read2($1BBB71) == $069A
@@ -686,16 +686,19 @@ if !OOSX_EntNeedsInit == 1
     ; Fishing village $A1 hut door (wide $A0 x39 y17, cell $08CE) -> Ent $47
     ; (room $106 bottom-left house; no exit row, so leaving uses the cached
     ; OW position). Entered by the village door case in Overworld_UseEntrance.
-    dw $0063, $0063, $0063, $0018, $0090, $00A0
-    fillbyte $FF : fill 244
+    ; Slot #6 ($FFFF) reserved margin for Act III OW $84 Loomi Temple (Ent $89).
+    ; Slot #7: Lyra Ship $AD upper cabin doorway (tile16 (15,21), cell $0A9E)
+    ; -> Ent $8A -> Captain's Cabin room $0126 (OOSX Exit row $50 returns to $AD).
+    dw $0063, $0063, $0063, $0018, $0090, $00A0, $FFFF, $00AD
+    fillbyte $FF : fill 240
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362, $10BC, $031E, $08CE
-    fillbyte $FF : fill 244
+    dw $035C, $0360, $0362, $10BC, $031E, $08CE, $FFFF, $0A9E
+    fillbyte $FF : fill 240
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
-    db $33, $33, $33, $87, $88, $47
-    fillbyte $FF : fill 250
+    db $33, $33, $33, $87, $88, $47, $FF, $8A
+    fillbyte $FF : fill 248
   assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
   Overworld_ExpandedEntrances_End:
   pullpc
@@ -705,6 +708,41 @@ else
   Overworld_ExpandedEntranceTileIndex   = $5E8100
   Overworld_ExpandedEntranceID          = $5E8200
   Overworld_ExpandedEntrances_End       = $5E8300
+  ; Conditional slot #7 init for pre-OOSX base ROMs whose $5E:8000 already holds
+  ; slots 0..5. Skips once OOSX header is sealed so Yaze edits stay preserved.
+  if read4($68A000) != $58534F4F && read2($5E800E) == $FFFF && read2($5E810E) == $FFFF && read1($5E8207) == $FF
+    pushpc
+    org $5E800E : dw $00AD
+    org $5E810E : dw $0A9E
+    org $5E8207 : db $8A
+    pullpc
+  endif
+endif
+
+; Expanded Entrance $8A: Lyra Ship ($AD) upper cabin door -> Captain's Cabin ($0126).
+; Single-screen SW quadrant (layout=0, S6 south exit door at (14,58), blockset=3,
+; music=$12). Conditional-init yields immediately once Yaze saves Ent $8A in base ROM.
+if read2($0F8114) == $0000 && read2($0F9E14) == $FFFF
+  pushpc
+  org $0F8114 : dw $0126                                 ; Room ($0F:8000 + $8A*2)
+  org $0F8650 : db $25, $24, $25, $25, $0C, $0C, $0C, $0D ; ScrollEdge ($0F:8200 + $8A*8)
+  org $0F8B14 : dw $0C00                                 ; XScroll ($0F:8A00 + $8A*2)
+  org $0F8D14 : dw $2510                                 ; YScroll ($0F:8C00 + $8A*2)
+  org $0F8F14 : dw $25D8                                 ; YPos ($0F:8E00 + $8A*2)
+  org $0F9114 : dw $0C78                                 ; XPos ($0F:9000 + $8A*2)
+  org $0F9314 : dw $0187                                 ; CamY ($0F:9200 + $8A*2)
+  org $0F9514 : dw $007F                                 ; CamX ($0F:9400 + $8A*2)
+  org $0F968A : db $03                                   ; Blockset ($0F:9600 + $8A)
+  org $0F978A : db $00                                   ; Floor ($0F:9700 + $8A)
+  org $0F988A : db $FF                                   ; Dungeon ($0F:9800 + $8A)
+  org $0F998A : db $01                                   ; Door ($0F:9900 + $8A)
+  org $0F9A8A : db $00                                   ; LadderBG ($0F:9A00 + $8A)
+  org $0F9B8A : db $00                                   ; Scrolling ($0F:9B00 + $8A)
+  org $0F9C8A : db $02                                   ; ScrollQuad ($0F:9C00 + $8A)
+  org $0F9E14 : dw $0000                                 ; Exit ($0F:9D00 + $8A*2)
+  org $0F9F8A : db $12                                   ; Music ($0F:9F00 + $8A)
+  org $0FA08A : db $00                                   ; Extra ($0F:A000 + $8A)
+  pullpc
 endif
 
 ; Open-door art keyed by the closed map16 pair at $7E2000,X / $7E2002,X.
