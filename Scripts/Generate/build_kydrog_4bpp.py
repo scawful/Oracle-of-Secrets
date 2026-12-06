@@ -70,10 +70,10 @@ _KYDROG_V2_WORDS: tuple[int, ...] = (
     kit.rgb_to_bgr555(80, 112, 200),   # 7: bright admiral cobalt blue tricorn & coat highlight
     kit.rgb_to_bgr555(224, 216, 184),  # 8: weathered ivory skull & jaw bone midtone
     kit.rgb_to_bgr555(152, 144, 112),  # 9: weathered bone cheekbone & eye-socket shadow
-    kit.rgb_to_bgr555(16, 16, 24),     # 10: crisp deep obsidian ink outline
+    kit.rgb_to_bgr555(152, 24, 32),    # 10: deep crimson sash, shoulder & plume shadow
     kit.rgb_to_bgr555(24, 48, 96),     # 11: deep midnight navy cloak & coat fold shadow
     kit.rgb_to_bgr555(56, 80, 152),    # 12: rich indigo coat / tricorn midtone fold
-    kit.rgb_to_bgr555(152, 24, 32),    # 13: deep crimson sash, shoulder & plume shadow
+    kit.rgb_to_bgr555(16, 16, 24),     # 13: crisp deep obsidian ink outline (shared with Link/enemy SP-4 C13 shadow!)
     kit.rgb_to_bgr555(240, 192, 56),   # 14: warm burnished pirate gold trim, clasp & buttons
     kit.rgb_to_bgr555(104, 56, 24),    # 15: deep umber fur collar & leather boot shadow
 )
@@ -221,17 +221,17 @@ def build_kydrog_grids() -> tuple[kit.Grid, kit.Grid, kit.Grid]:
                 continue
             u, d, l, r = _neighbors4(cleaned, x, y)
             if v == 5:
-                # Exterior border pixels become crisp obsidian ink (10);
+                # Exterior border pixels become crisp obsidian ink (13, shared with SP-4 shadow);
                 # interior coat/hat body receives clean midnight navy (11) & indigo crease (12) + slate (5)
                 if 0 in (u, d, l, r):
-                    after[y][x] = 10
+                    after[y][x] = 13
                 elif u == 5 and d == 5 and l == 5 and r == 5:
                     # Smooth vertical/diagonal cloak folds without random noise dots
                     after[y][x] = 12 if ((y & 3) == 1 and (x & 1) == 0) else 11
                 elif d == 5 and u in (7, 12) and (l == 5 and r == 5):
                     after[y][x] = 5  # deep slate-charcoal seam along coat belt & brim crease
                 elif d == 0 or r == 0:
-                    after[y][x] = 10
+                    after[y][x] = 13
                 else:
                     after[y][x] = 11
             elif v == 6:
@@ -249,9 +249,9 @@ def build_kydrog_grids() -> tuple[kit.Grid, kit.Grid, kit.Grid]:
                 elif (r in (5, 0) or l == 5) and (u == 7 or d == 7):
                     after[y][x] = 12
             elif v == 2:
-                # Crimson bandana/plume/sash -> scarlet (2) lit top + deep crimson shadow (13)
+                # Crimson bandana/plume/sash -> scarlet (2) lit top + deep crimson shadow (10)
                 if d in (5, 0) or r in (5, 0):
-                    after[y][x] = 13
+                    after[y][x] = 10
             elif v == 3:
                 if _is_hook_pixel(x, y):
                     # Hook cuff / blade underside edge -> dark steel-slate (4)
