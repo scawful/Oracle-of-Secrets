@@ -34,7 +34,7 @@ Overworld_GetTileTypeAtLocation_Fast:
   if !SPECIAL_OVERWORLD_NATIVE == 1
     if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
       if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
-        JSL Lyra_SemanticCollisionWord|$800000
+        JMP Overworld_LyraWordMemo
       else
         LDA.l !OOST_WORLD0_MAP16_FAST, X
       endif
@@ -108,6 +108,103 @@ endif
 .done
   RTL
 }
+if !SPECIAL_OVERWORLD_NATIVE == 1 && !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1 && !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
+; Link's tile detection asks for the same tile8 cells many times: up to 14
+; probes a frame on a diagonal step (6 straight), and Link moves about one
+; pixel a frame, so the next frame asks again. On $80-$BF each answer is a full
+; Lyra_SemanticCollisionWord (~4.6k master clocks, Lyra Ship $AD 2026-12-06).
+; Keep the last answer per hash slot: 8 direct-mapped entries keyed by the
+; query cell ($00 & $FFF8 pixel Y, $02 tile8 X) and the Tile16*8+quadrant
+; index. The word depends only on those, the area and fixed ROM tables, so
+; a map write (new Tile16) or another cell misses and an area change drops
+; every entry. Same word as the full lookup.
+; Entry from .upper_map16: M16/X16, X = Tile16*8+quadrant*2, $00/$02 query
+; point. Exit: JMP .special_word with A = source word; Y and $00-$05 kept.
+!LyraWordMemo_Area = $7F8040 ; word: $A500 | $8A of the live entries
+!LyraWordMemo_Y    = $7F8042 ; 8 words each, slot = 2 * ((Y/8 * 3 + X8) & 7)
+!LyraWordMemo_X    = $7F8052
+!LyraWordMemo_T    = $7F8062
+!LyraWordMemo_W    = $7F8072 ; ends $7F8082
+Overworld_LyraWordMemo:
+{
+  STX.b $06                               ; Tile16*8+quadrant (caller rewrites $06)
+  LDA.l $7E008A : AND.w #$00FF : ORA.w #$A500
+  CMP.l !LyraWordMemo_Area : BEQ .slot
+    STA.l !LyraWordMemo_Area
+    LDA.w #$FFFF : LDX.w #$000E
+    .clear
+      STA.l !LyraWordMemo_Y, X
+      DEX #2 : BPL .clear
+  .slot
+  LDA.b $00 : LSR #3 : PHA : ASL : CLC : ADC $01, S : ADC.b $02
+  AND.w #$0007 : ASL : TAX : PLA
+  LDA.b $00 : AND.w #$FFF8 : CMP.l !LyraWordMemo_Y, X : BNE .miss
+  LDA.b $02 : CMP.l !LyraWordMemo_X, X : BNE .miss
+  LDA.b $06 : CMP.l !LyraWordMemo_T, X : BNE .miss
+    LDA.l !LyraWordMemo_W, X
+    JMP Overworld_GetTileTypeAtLocation_special_word
+  .miss
+  PHX
+  LDX.b $06
+  JSL Lyra_SemanticCollisionWord|$800000
+  PLX
+  STA.l !LyraWordMemo_W, X
+  LDA.b $06 : STA.l !LyraWordMemo_T, X
+  LDA.b $02 : STA.l !LyraWordMemo_X, X
+  LDA.b $00 : AND.w #$FFF8 : STA.l !LyraWordMemo_Y, X
+  LDA.l !LyraWordMemo_W, X
+  JMP Overworld_GetTileTypeAtLocation_special_word
+}
+endif
+
+; Overworld_UseEntrance reads four terrain words around Link's feet every frame
+; he holds UP (Lyra_SemanticEntrance*/Neighbor*, ~4.2k master clocks each on
+; $80-$BF). Same memo, keyed by the raw terrain offset (A) and the
+; Tile16*8+quadrant index (X). Same ABI as Lyra_SemanticTerrainSourceWord:
+; M16/X16 in, A = word with LDA N/Z out; X/Y/D/DBR and other P kept.
+!LyraTerrainMemo_Area = $7F8082 ; word: $A600 | $8A of the live entries
+!LyraTerrainMemo_Off  = $7F8084 ; 8 words each, slot = 2 * ((A/2 + X/2) & 7)
+!LyraTerrainMemo_T    = $7F8094
+!LyraTerrainMemo_W    = $7F80A4 ; ends $7F80B4
+Lyra_TerrainWordMemo:
+{
+  PHP : PHX : PHA                       ; $01 offset, $03 X, $05 P
+  LDA.l $7E001B : AND.w #$00FF : BNE .direct
+  LDA.l $7E008A : AND.w #$00FF : ORA.w #$A600
+  CMP.l !LyraTerrainMemo_Area : BEQ .slot
+    STA.l !LyraTerrainMemo_Area
+    LDA.w #$FFFF : LDX.w #$000E
+    .clear
+      STA.l !LyraTerrainMemo_Off, X
+      DEX #2 : BPL .clear
+  .slot
+  LDA $03, S : LSR : PHA                ; $01 X/2, $03 offset, $05 X
+  LDA $03, S : LSR : CLC : ADC $01, S
+  AND.w #$0007 : ASL : TAX : PLA
+  LDA $01, S : CMP.l !LyraTerrainMemo_Off, X : BNE .miss
+  LDA $03, S : CMP.l !LyraTerrainMemo_T, X : BNE .miss
+  LDA.l !LyraTerrainMemo_W, X
+  .out
+  STA $01, S
+  PLA : PLX : PLP
+  PHA : PLA
+  RTL
+  .miss
+  PHX                                   ; $01 slot, $03 offset, $05 X
+  LDA $05, S : TAX
+  LDA $03, S
+  JSL Lyra_SemanticTerrainSourceWord|$800000
+  PLX
+  STA.l !LyraTerrainMemo_W, X
+  LDA $01, S : STA.l !LyraTerrainMemo_Off, X
+  LDA $03, S : STA.l !LyraTerrainMemo_T, X
+  LDA.l !LyraTerrainMemo_W, X
+  BRA .out
+  .direct
+  PLA : PLX : PLP
+  JML Lyra_SemanticTerrainSourceWord|$800000
+}
+
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1 && !DISABLE_MASKS == 0
 ; Minish samples a strip ahead of Link. Small special-overworld areas always
 ; resolve every valid terrain offset to the area's parent. Reuse that parent

@@ -1814,6 +1814,11 @@ KORL_FrameEndDockedOam:
   ; Module $0E overlay: safe overlays keep docked boat OAM frozen behind menu;
   ; unsafe overlays hide docked OAM immediately BEFORE NMI restores $5C00/$5D00 (0 glitch frames!).
   LDA.b $10 : CMP.b #$0E : BNE .not_overlay
+    ; Outdoor text box ($0E/$02): Sprite_Main and Link rebuild OAM every frame,
+    ; so the frozen hull would vanish -> draw it as in play.
+    LDA.b $11 : CMP.b #$02 : BNE .overlay
+    LDA.b $1B : BEQ .text_box
+    .overlay
     JSL Horse_IsSafeOverlay : BCS .exit_near
     BRL .hide_reset
   .exit_near
@@ -1825,6 +1830,7 @@ KORL_FrameEndDockedOam:
   CMP.b #$0B : BNE .hide_top
   .mod_ok
   LDA.b $1B : ORA.b $11 : BNE .hide_top
+  .text_box
   LDA.l KORL_Mounted : BNE .hide_top
   LDA.l KORL_HasAnchor : BEQ .hide_top
   LDA.b $8A : CMP.l KORL_AnchorArea : BNE .hide_top
@@ -1864,14 +1870,8 @@ endif
   CLC : ADC.w #$0020 : CMP.w #$0128 : BCS .offscreen_cull
   SEP #$20
   REP #$10
-  LDX.w #$01FC
-  .scan_oam
-    LDA.w $0801, X : CMP.b #$F0 : BEQ .scan_next
-    LDA.w $0803, X : LSR : BCC .scan_next          ; page 0 -> safe
-    LDA.w $0802, X : AND.b #$E8 : CMP.b #$C0 : BEQ .hide_tramp ; Page 1 $C0-$C7 or $D0-$D7 -> yield!
-    .scan_next
-    DEX #4
-    BPL .scan_oam
+  JSR KORL_DockScanFast                ; C set: a visible Page 1 $C0-$C7/$D0-$D7 tile -> yield!
+  BCS .hide_tramp
   BRA .scan_clean
   .offscreen_cull
   SEP #$20
@@ -1990,4 +1990,38 @@ KORL_HideDockedOam:
   LDA.b #$00 : STA.l KORL_DockOam : STA.l KORL_DockOam+1
   RTS
 }
+; All 128 OAM slots, 8 per pass, with D = $0800 (the Horse_FrameEndScanFast6C
+; pattern). Same answer as the old one-slot loop: carry set when a visible
+; slot draws Page 1 chr $C0-$C7 or $D0-$D7 (the hull cells). About half its
+; cost (~9k master clocks a frame while the moored hull is on screen; Lyra
+; Ship deck profile 2026-12-06).
+; Entry/Exit: M=8, X=16, DBR=$00. Clobbers X; preserves D.
+macro KorlDockScan(off)
+  LDA.b <off>+1, X : CMP.b #$F0 : BEQ ?skip
+  LDA.b <off>+3, X : LSR : BCC ?skip          ; page 0 -> safe
+  LDA.b <off>+2, X : AND.b #$E8 : CMP.b #$C0 : BNE ?skip
+  BRL .hit
+?skip:
+endmacro
+KORL_DockScanFast:
+{
+  PHD
+  REP #$20 : LDA.w #$0800 : TCD : SEP #$20
+  LDX.w #$01E0
+  .scan
+    %KorlDockScan($00) : %KorlDockScan($04) : %KorlDockScan($08) : %KorlDockScan($0C)
+    %KorlDockScan($10) : %KorlDockScan($14) : %KorlDockScan($18) : %KorlDockScan($1C)
+    REP #$20
+    TXA : SEC : SBC.w #$0020 : TAX
+    SEP #$20
+    BCC .clear
+    JMP .scan
+  .clear
+  PLD : CLC
+  RTS
+  .hit
+  PLD : SEC
+  RTS
+}
+
 KORL_CodeEnd:

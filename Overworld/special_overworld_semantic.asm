@@ -256,7 +256,11 @@ macro SemanticEntranceWord(name, quadrant, delta)
     PHP : PHX : PHY : CLD
     TXA : CLC : ADC.w #<quadrant> : TAX
     TYA : CLC : ADC.w #<delta>
+if defined("LYRA_TERRAIN_MEMO")
+    JSL Lyra_TerrainWordMemo|$800000   ; Overworld/tile_type_fast.asm: same word, memoized
+else
     JSL Lyra_SemanticTerrainSourceWord|$800000
+endif
     PLY : PLX : PLP
     PHA : PLA
     RTL

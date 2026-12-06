@@ -239,6 +239,7 @@ endif
 if !SPECIAL_OVERWORLD_NATIVE == 1
   assert !DISABLE_OVERWORLD == 0, "Native special overworld requires the overworld module"
   incsrc "Overworld/lyra_native_loaders.asm"
+  !LYRA_TERRAIN_MEMO = 1                ; entrance reads go through Lyra_TerrainWordMemo (tile_type_fast.asm)
   incsrc "Overworld/special_overworld_resident.asm"
   incsrc "Overworld/special_overworld_graphics.asm"
   incsrc "Overworld/special_overworld_palette.asm"
