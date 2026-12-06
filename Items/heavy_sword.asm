@@ -625,5 +625,5 @@ RedRock_ContractPlaqueTalk:
 ; the goron-region lane for Red Rock scout and role code; the escape lane
 ; keeps $6AF800 and up. Code added here must end before $6A9000, where
 ; SkyWatchLog_GrantFromGarrisonOwl starts.
-assert pc() <= $6A9000, "heavy_sword/goron-region code overran $6A8FFF"
+assert pc() <= $6A8800, "heavy_sword/goron-region code overran $6A87FF before AbyssGbcSpr Bank $6A overflow"
 pullpc

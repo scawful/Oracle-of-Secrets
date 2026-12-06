@@ -338,8 +338,10 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank6BEnd"], 0x6C0000)
         self.assertEqual(self._labels["Oracle_AbyssGbcSpr_DataStart"], 0x699000)
         self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_DataEnd"], 0x69B000)
-        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank71Start"], 0x71F000)
-        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank71End"], 0x720000)
+        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank72Start"], 0x72F700)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank72End"], 0x730000)
+        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank6AStart"], 0x6A8800)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank6AEnd"], 0x6A9000)
         for name, addr in self._labels.items():
             if "AbyssGbc" in name and (addr >> 16) == 0x6B:
                 self.assertGreaterEqual(addr, 0x6BF000, f"{name} encroached below $6BF000: ${addr:06X}")
