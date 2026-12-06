@@ -559,11 +559,12 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         try:
             self._gate(cpu, 0xB7, 0xB7)
             cpu.put(0x0412, 0x10)  # upload finished
-            cmds, farore = [], []
+            cmds, farore, said = [], [], []
             for _ in range(400):
                 cpu.call(self._sym("SkyD8_LyraArriveTick"), db=0x00)  # KORL_FrameTick runs it with DBR=$00
                 cmds.append(cpu.cpu.a & 0xFF)
                 farore.append(cpu.get(self.FARORE_OFFY))
+                self._close_textbox(cpu, said)
                 if cpu.get(self.ARRIVE_STAGE) == 0:
                     break
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "scene must release")
@@ -574,6 +575,8 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             # Farore stands beside Link through the fade-in and the beat, then rises.
             self.assertTrue(all(f == 0 for f in farore[:72]))
             self.assertGreaterEqual(max(farore), 156)
+            # Story batch v2 FCOVE before she rises (scawful 2026-12-06).
+            self.assertEqual(said, [0x027B])
             # release: control back; Farore now waits at the ship; KoRL not met yet.
             self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (0, 0))
             self.assertEqual(cpu.get(self.ARRIVE_AREA), 0)
@@ -607,6 +610,14 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         cpu.word(0x00E8, 0x0B80)
         for i in range(128):
             cpu.put(0x0801 + 4 * i, 0xF0)
+
+    def _close_textbox(self, cpu, said: list[int]) -> None:
+        # Sprite_ShowMessageUnconditional enters Module $0E; the game runs no
+        # Link frame hook (KORL_FrameTick) until the box closes back to $09.
+        if cpu.get(0x0010) == 0x0E:
+            said.append(cpu.get16(0x1CF0))
+            cpu.put(0x0010, 0x09)
+            cpu.put(0x0011, 0x00)
 
     def _farore_oam(self, cpu) -> list[int]:
         return [cpu.get(0x0802 + 4 * i) for i in range(128)
@@ -655,15 +666,18 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertEqual(cpu.get(self.ARRIVE_AREA), 0xB5)
             self.assertEqual(cpu.get(self.COVE_PHASE), 0x04)
             self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (1, 1))
-            offx, dirs = [], set()
+            offx, dirs, said = [], set(), []
             for _ in range(400):
                 cpu.call(self._sym("KORL_FrameTick"), limit=500_000)
+                self._close_textbox(cpu, said)
                 offx.append(cpu.get16(self.BOAT_OFFX))
                 if cpu.get(self.KORL_HAS_ANCHOR):
                     dirs.add(cpu.get(self.KORL_ANCHOR_DIR))
                 if cpu.get(self.ARRIVE_STAGE) == 0:
                     break
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
+            # Story batch v2: FSH1, FSH2, FSH3 (the call), then FSH4 and FSH4B once moored.
+            self.assertEqual(said, [0x027C, 0x027D, 0x027E, 0x027F, 0x0280])
             # The hull comes in from the open sea (east) and moors 40 px east of Link, facing west.
             moving = [x for x in offx if 0 < x <= 0xA0]
             self.assertEqual(moving[0], 0xA0)

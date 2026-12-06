@@ -355,7 +355,7 @@ pullpc
 !HEAVY_SWORD_GRANT_MSG       = $01B2 ; placeholder until final story binding
 !HEAVY_SWORD_GRANTED_MSG     = $01B0 ; placeholder until final story binding
 !HEAVY_SWORD_REFORGE_MSG     = $00DE ; placeholder until final story binding
-!HEAVY_SWORD_NEED_ORE_MSG    = $01B0 ; placeholder: smiths ask for summit ore (DIALOGUE_DRAFT.md)
+!HEAVY_SWORD_NEED_ORE_MSG    = $0276 ; smiths ask for summit ore (Act II story batch v2 SMITH)
 
 pushpc
 org $06B404 ; @hook module=Items name=HeavySword_SmithState0Hook kind=jml target=HeavySword_SmithState0Hook expected_m=8 expected_x=8 protected_size=8
@@ -536,12 +536,11 @@ HeavySword_SmithState0Hook:
 ;   Goron Mask, no blade    -> greeting, sets !RedRock_MetBiggoron
 ;   Goron Mask + Greatblade -> gives the Summit Ore (Met + SummitOre)
 ; Takes nothing. Preserves X; returns with caller's DBR and P.
-; Placeholder messages until scawful approves the drafts
-; (handoffs/goron_region_sprites_2026-12-05/DIALOGUE_DRAFT.md).
-!BIGGORON_MSG_RUMBLE = $01B1
-!BIGGORON_MSG_GREET  = $01B0
-!BIGGORON_MSG_ORE    = $01B2
-!BIGGORON_MSG_AFTER  = $01E1
+; Act II story batch v2 text $0272-$0275 (scawful 2026-12-06, decisions.org).
+!BIGGORON_MSG_RUMBLE = $0272
+!BIGGORON_MSG_GREET  = $0273
+!BIGGORON_MSG_ORE    = $0274
+!BIGGORON_MSG_AFTER  = $0275
 
 HeavySword_BiggoronTalk:
 {
@@ -595,9 +594,8 @@ HeavySword_BiggoronTalk:
 ; Called from Sprites/NPCs/goron_villager_cast.asm GoronCast_ContractPlaqueMain
 ; (X = sprite slot, M=8/X=8). Invisible, solid read point on the BG plaque.
 ; Facing it + A shows the contract and sets !RedRock_ContractRead.
-; $01B0 is a BORROWED placeholder (Goron greeting text) until scawful approves
-; the contract wording (handoffs/goron_region_sprites_2026-12-05/DIALOGUE_DRAFT.md).
-!REDROCK_CONTRACT_MSG = $01B0
+; Act II story batch v2 PLAQ text $027A (scawful 2026-12-06, decisions.org).
+!REDROCK_CONTRACT_MSG = $027A
 
 RedRock_ContractPlaqueTalk:
 {

@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 229,
+    "expanded": 244,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1149,6 +1149,81 @@
       "bank": "expanded",
       "id": 228,
       "text": "Easy with that second turn.[2]It costs magic, and it'll[3]leave your head spinning."
+    },
+    {
+      "bank": "expanded",
+      "id": 229,
+      "text": "[S:02]The mountain rumbles. A voice[2]is too deep to make out."
+    },
+    {
+      "bank": "expanded",
+      "id": 230,
+      "text": "[S:02]Little brother! You climbed all[2]this way? Few Gorons visit an[3]old giant now.[K][V]If you ever need my help,[V]just ask."
+    },
+    {
+      "bank": "expanded",
+      "id": 231,
+      "text": "[S:02]That blade[...] A Goron forged it,[2]long ago. Steel like that wants[3]summit ore.[K][V]Take this from my hoard. Any[V]good smith will know what[V]to do."
+    },
+    {
+      "bank": "expanded",
+      "id": 232,
+      "text": "[S:02]Has the blade sung again? I'd[2]like to hear it, even from up[3]here."
+    },
+    {
+      "bank": "expanded",
+      "id": 233,
+      "text": "[S:02]This blade needs better steel[2]than ours.[K][V]They say the giant atop Red[V]Rock hoards ore that never[V]rusts."
+    },
+    {
+      "bank": "expanded",
+      "id": 234,
+      "text": "[S:02]Kydrog's contract still binds[2]us. Turn back, stranger."
+    },
+    {
+      "bank": "expanded",
+      "id": 235,
+      "text": "[S:02]You fight like one of us.[2]Then face the last watchman."
+    },
+    {
+      "bank": "expanded",
+      "id": 236,
+      "text": "[S:02]The oath held me past death.[2]Play the Song of Healing, and[3]let a soldier rest."
+    },
+    {
+      "bank": "expanded",
+      "id": 237,
+      "text": "[S:02]By order of the Garrison, guard[2]the Goron quarry and the[3]Shrine of Power.[K][V]Report to Captain Kydrog."
+    },
+    {
+      "bank": "expanded",
+      "id": 238,
+      "text": "[S:02]We are safe, [L]. This is[2]the Lyra Sea."
+    },
+    {
+      "bank": "expanded",
+      "id": 239,
+      "text": "[S:02]We are safe here. The sea will[2]hide us a while."
+    },
+    {
+      "bank": "expanded",
+      "id": 240,
+      "text": "[S:02]The Pendant of Courage lies on[2]the island to the east. See[3]where the canopy splits?"
+    },
+    {
+      "bank": "expanded",
+      "id": 241,
+      "text": "[S:02]Come, King of Red Lions!"
+    },
+    {
+      "bank": "expanded",
+      "id": 242,
+      "text": "[S:02]He will carry you through the[2]current. I will meet you on[3]the shore."
+    },
+    {
+      "bank": "expanded",
+      "id": 243,
+      "text": "[S:02]He has carried heroes before[2]you. That current turns[3]swimmers back. Not him."
     }
   ],
   "version": 1

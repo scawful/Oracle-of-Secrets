@@ -521,22 +521,22 @@ Bank2B_EndMarker:
                 self.assertEqual(cpu.cpu.db, 0x6A)
                 self.assertEqual(cpu.get(0x7E048A), 1)  # solid talk point
 
-            # 1. No Goron Mask -> rumble ($01B1), nothing set, even with the blade.
+            # 1. No Goron Mask -> rumble ($0272), nothing set, even with the blade.
             for form in (0x00, 0x08, 0x0C):
                 run(form, 0x81, 0x00, 1)
-                self.assertEqual(cpu.get16(0x7E0480), 0x01B1)
+                self.assertEqual(cpu.get16(0x7E0480), 0x0272)
                 self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x00)
 
-            # 2. Goron Mask, no Greatblade -> greeting ($01B0) sets only MetBiggoron.
+            # 2. Goron Mask, no Greatblade -> greeting ($0273) sets only MetBiggoron.
             run(0x0B, 0x80, 0x00, 1)
-            self.assertEqual(cpu.get16(0x7E0480), 0x01B0)
+            self.assertEqual(cpu.get16(0x7E0480), 0x0273)
             self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x01)
             run(0x0B, 0x80, 0x00, 0)  # not talked yet -> no flag
             self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x00)
 
-            # 3. Goron Mask + Broken Greatblade, talked -> ore ($01B2), Met|Ore, jingle.
+            # 3. Goron Mask + Broken Greatblade, talked -> ore ($0274), Met|Ore, jingle.
             run(0x0B, 0x81, 0x00, 1)
-            self.assertEqual(cpu.get16(0x7E0480), 0x01B2)
+            self.assertEqual(cpu.get16(0x7E0480), 0x0274)
             self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x03)
             self.assertEqual(cpu.get(0x012F), 0x2D)
             self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x81)  # takes nothing
@@ -545,9 +545,9 @@ Bank2B_EndMarker:
             run(0x0B, 0x81, 0x00, 0)
             self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x00)
 
-            # 5. Ore already given -> after line ($01E1), other bits preserved.
+            # 5. Ore already given -> after line ($0275), other bits preserved.
             run(0x00, 0x85, 0x22, 1)
-            self.assertEqual(cpu.get16(0x7E0480), 0x01E1)
+            self.assertEqual(cpu.get16(0x7E0480), 0x0275)
             self.assertEqual(cpu.get(SRAM_REDROCK_FLAGS), 0x22)
         finally:
             cpu.close()
@@ -651,7 +651,7 @@ Bank2B_EndMarker:
                 self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), flags)
 
             # 3b. Rescued + D6 cleared + broken blade, but NO Summit Ore -> need-ore hint
-            #     (placeholder message $01B0), exit $06B41C, no reforge even on Carry=1
+            #     (story batch SMITH $0276), exit $06B41C, no reforge even on Carry=1
             for redrock in (0x00, 0x01, 0xFD):
                 cpu.clear_ram()
                 cpu.put(SRAM_ABYSS_FLAGS, 0x20)
@@ -661,7 +661,7 @@ Bank2B_EndMarker:
                 cpu.put(0x7E0484, 0x01)
                 pc = cpu.run_call(smith_entry, long_call=False, x=3, db=0x06, stop_at=stop)
                 self.assertEqual(pc, 0x06B41C)
-                self.assertEqual(cpu.get16(0x7E0480), 0x01B0)
+                self.assertEqual(cpu.get16(0x7E0480), 0x0276)
                 self.assertEqual(cpu.get(0x7E0482), 1)  # exactly one message, no reforge line
                 self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x83)
 

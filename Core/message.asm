@@ -89,6 +89,7 @@ MessageExpandedData:
 incsrc "Core/minish_tutorials.asm"
 incsrc "Core/finale_triforce_speech.asm"
 incsrc "Core/farore_meadow_blade_070.asm"
+incsrc "Core/farore_crystal_rescue_138.asm"
 
 print "End of expanded dialogue          ", pc
 
