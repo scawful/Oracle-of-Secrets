@@ -6624,8 +6624,7 @@
       "reset": "Core/fastrom_boot.asm:FastRom_BootInit zeroes !LyraStripe_Req ($7F80BE/$7F80BF) at power-on/reset before NMI enable. Quadrant 0 always rewrites key and words before quadrants 1-3 read them; the request word returns to 0 at the end of every quadrant-0 read.",
       "save": "Volatile WRAM; not saved.",
       "provenance": [
-        "shared:Overworld/special_overworld_resident.asm",
-        "shared:Core/fastrom_boot.asm"
+        "shared:Overworld/special_overworld_resident.asm"
       ],
       "aliases": [],
       "anchors": [
