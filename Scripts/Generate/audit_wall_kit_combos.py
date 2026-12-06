@@ -188,7 +188,11 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                             diag_floor_pals.add(pal)
                         elif is_explicit_walkable_lip:
                             uses_explicit_lip = True
-                            wall_lip_pals.add(pal)
+                            # Commit 109826a45 (scawful 2026-11-30): D3 barracks $072 intentionally draws
+                            # Cave-of-Flames wood corner beams ($E8 on $100-$103) with pal 2 brown while
+                            # stone wall lips ($001/$061/$104-$107) stay pal 5.
+                            if not (kname == "d3_kalyxo_sewer_072" and cid in (0x100, 0x101, 0x102, 0x103)):
+                                wall_lip_pals.add(pal)
                         elif is_vanilla_trim:
                             trim_pals.add(pal)
                         else:

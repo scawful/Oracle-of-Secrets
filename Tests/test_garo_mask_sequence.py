@@ -49,16 +49,25 @@ class GaroMaskSequenceTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        base_rom = harness.find_base_rom(os.environ.get("OOS_TEST_BASE_ROM"))
-        if base_rom is None:
-            raise unittest.SkipTest("Base oos168.sfc ROM not available for full compiled ROM suite")
         if not harness.DEFAULT_LAKESNES.exists():
             raise unittest.SkipTest(f"LakeSNES directory not found at {harness.DEFAULT_LAKESNES}")
-        asar = harness.find_asar()
-        cls.tmpdir = Path(tempfile.mkdtemp(prefix="oos_garo_seq_test_"))
-        cls.rom_path, cls.sym_path, cls.labels, cls.build_log = harness.build_isolated_rom(
-            cls.tmpdir, base_rom, asar
-        )
+        comp_rom = os.environ.get("OOS_TEST_COMPILED_ROM")
+        comp_sym = os.environ.get("OOS_TEST_COMPILED_SYM")
+        if comp_rom and comp_sym and Path(comp_rom).is_file() and Path(comp_sym).is_file():
+            cls.tmpdir = Path(tempfile.mkdtemp(prefix="oos_garo_seq_test_"))
+            cls.rom_path = Path(comp_rom)
+            cls.sym_path = Path(comp_sym)
+            cls.labels = harness.parse_wla_symbols(cls.sym_path)
+            cls.build_log = ""
+        else:
+            base_rom = harness.find_base_rom(os.environ.get("OOS_TEST_BASE_ROM"))
+            if base_rom is None:
+                raise unittest.SkipTest("Base oos168.sfc ROM not available for full compiled ROM suite")
+            asar = harness.find_asar()
+            cls.tmpdir = Path(tempfile.mkdtemp(prefix="oos_garo_seq_test_"))
+            cls.rom_path, cls.sym_path, cls.labels, cls.build_log = harness.build_isolated_rom(
+                cls.tmpdir, base_rom, asar
+            )
         harness_bin = harness.compile_harness(cls.tmpdir, harness.DEFAULT_LAKESNES)
         cls.client = harness.HarnessClient(harness_bin, cls.rom_path)
 
@@ -131,9 +140,10 @@ class GaroMaskSequenceTests(unittest.TestCase):
         self.assertEqual(sync.returncode, 0, sync.stdout + sync.stderr)
 
         # Bank $2B must retain at least baseline headroom (>= 516 B free)
-        m = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.build_log)
-        self.assertIsNotNone(m)
-        self.assertGreaterEqual(int(m.group(1)), 516)
+        if self.build_log:
+            m = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.build_log)
+            self.assertIsNotNone(m)
+            self.assertGreaterEqual(int(m.group(1)), 516)
 
         # Bank $6B slice bounds + GFX size
         self.assertGreaterEqual(self.labels["GaroDuel_Draw"], 0x6B9000)
@@ -511,6 +521,9 @@ class GaroMaskSequenceTests(unittest.TestCase):
         c.jsl(self.labels["GaroDuel_Tick"], x=0)
         self.assertEqual(c.rb(MISC_G), 0x01, "scout ambushes inside 40 px")
         self.assertEqual(c.rb(MISC_D), 0x10)
+        # First scout ambush opens the ambush message ($10 -> $0E); dismiss before ticking
+        self.assertEqual(c.rb(0x7E0010), 0x0E)
+        c.wb(0x7E0010, 0x09)
         for _ in range(0x10):
             c.jsl(self.labels["GaroDuel_Tick"], x=0)
         self.assertEqual(c.rb(MISC_D), 0x00)

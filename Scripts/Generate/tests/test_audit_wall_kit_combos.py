@@ -28,20 +28,20 @@ class WallKitComboAuditTests(unittest.TestCase):
     def test_glacia_cave_art17_uses_alttp_trim_and_non_purple_pal24(self):
         wdoc = json.loads((gw.DATA_DIR / "glacia_cave_art17.words.json").read_text())
         cls = {gw.hx(k): [gw.hx(w) for w in v] for k, v in wdoc["classes"].items()}
-        # Upper straight walls use $0AC/$0AD on p3 matching ice decals $090/$091/$0B6/$0B7
-        self.assertEqual(cls[0x001][3] & 0x1FFF, (3 << 10) | 0x0AC)
-        self.assertEqual(cls[0x061][3] & 0x1FFF, (3 << 10) | 0x0AD)
-        self.assertEqual(cls[0x100][15] & 0x1FFF, (3 << 10) | 0x0AE)
-        self.assertEqual(cls[0x104][15] & 0x1FFF, (3 << 10) | 0x0AF)
+        # Rev2 MC trimless curbs (a6fc4ab56 / 6d3c2e651): upper walls/corners on p5,
+        # upper diagonals ($009-$010) on p3 $07A, lower walls on p3, lower diagonals on p4 $07A.
+        self.assertEqual(cls[0x001][3] & 0x1FFF, (5 << 10) | 0x023)
+        self.assertEqual(cls[0x061][3] & 0x1FFF, (5 << 10) | 0x052)
+        self.assertEqual(cls[0x100][15] & 0x1FFF, (5 << 10) | 0x09A)
+        self.assertEqual(cls[0x104][15] & 0x1FFF, (5 << 10) | 0x09E)
         for diag in range(0x009, 0x011):
             idx = 4 if (diag & 1) else 0
-            self.assertEqual(cls[diag][idx] & 0x1FFF, (3 << 10) | 0x0AB)
-        # Lower walls/diagonals use p4 matching BG2 lower floor
-        self.assertEqual(cls[0x003][3] & 0x1FFF, (4 << 10) | 0x0AC)
-        self.assertEqual(cls[0x063][3] & 0x1FFF, (4 << 10) | 0x0AD)
+            self.assertEqual(cls[diag][idx] & 0x1FFF, (3 << 10) | 0x07A)
+        self.assertEqual(cls[0x003][3] & 0x1FFF, (3 << 10) | 0x023)
+        self.assertEqual(cls[0x063][3] & 0x1FFF, (3 << 10) | 0x052)
         for diag in range(0x011, 0x015):
             idx = 4 if (diag & 1) else 0
-            self.assertEqual(cls[diag][idx] & 0x1FFF, (4 << 10) | 0x0AB)
+            self.assertEqual(cls[diag][idx] & 0x1FFF, (4 << 10) | 0x07A)
 
         # Cave-style outer corners $100-$103 have zero palace banister squares ($09E)
         for cid in (0x100, 0x101, 0x102, 0x103):
