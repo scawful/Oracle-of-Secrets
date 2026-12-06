@@ -62,6 +62,9 @@ class FakeGame:
         self.hw += 1
         if self.lag_every and self.hw % self.lag_every == 0:
             return
+        self.game_frame(self.mask)
+
+    def game_frame(self, pad):
         m = self.mem
         m[rtp.A_FRAME] = (m[rtp.A_FRAME] + 1) & 0xFF
         m[rtp.A_SEED] = (m[rtp.A_SEED] * 2 + m[rtp.A_FRAME]) & 0xFF
@@ -70,16 +73,46 @@ class FakeGame:
             if self.left <= 0:
                 m[rtp.A_SUB], m[rtp.A_AREA], self.x = 0, 0x34, 0
             return
-        if self.mask & RIGHT:
+        if pad & RIGHT:
             self.x += self.speed
-        if self.mask & LEFT:
+        if pad & LEFT:
             self.x -= self.speed
         if self.x >= self.door and m[rtp.A_AREA] == 0x33 and not self.never_scroll:
             m[rtp.A_SUB], self.left = 1, self.scroll
 
 
-def record(game, masks):
-    eng = rtp.Engine(game)
+class LatchedGame(FakeGame):
+    """The ALTTP NMI handshake as LakeSnes runs it. The NMI at the start of a hardware
+    frame reads the pad held through the previous hardware frame, but only when the
+    main loop is idle ($12 = 0); the main loop then ticks $1A and runs the game frame.
+    Game frames whose counter is a multiple of `lag_every` overrun into the next
+    hardware frame ($12 = 1 at its end; that frame's NMI is a lag NMI and reads nothing)."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.latch, self.busy = 0, False
+        self.mem[rtp.A_NMI_FLAG] = 0
+
+    def frame(self):
+        self.hw += 1
+        if self.busy:
+            self.busy = False             # lag NMI: no read; the main loop finishes the frame
+        else:
+            self.game_frame(self.latch)
+            self.busy = bool(self.lag_every) and self.mem[rtp.A_FRAME] % self.lag_every == 0
+        self.mem[rtp.A_NMI_FLAG] = int(self.busy)
+        self.latch = self.mask
+
+    def save(self):
+        return json.dumps([self.mem, self.x, self.y, self.left, self.latch, self.busy])
+
+    def load(self, blob):
+        mem, self.x, self.y, self.left, self.latch, self.busy = json.loads(blob)
+        self.mem = {int(k): v for k, v in mem.items()}
+
+
+def record(game, masks, pad_timing=rtp.PAD_TICK):
+    eng = rtp.Engine(game, pad_timing=pad_timing)
     for m in masks:
         eng.drive(m)
     return eng
@@ -241,6 +274,91 @@ class EngineTests(unittest.TestCase):
         seen = []
         rtp.replay_steps(rtp.Engine(FakeGame(scroll=5)), rec.rows, on_row=seen.append)
         self.assertEqual(seen, list(range(1, len(rec.rows) + 1)))
+
+    # A walk with pad changes and a door, used by the pad-timing tests below.
+    WALK = [RIGHT] * 3 + [0] + [RIGHT] * 2 + [LEFT, 0, RIGHT, RIGHT, 0, RIGHT] + [RIGHT] * 8 + [0, LEFT, LEFT]
+
+    def test_tick_timing_drops_a_pad_when_lag_changes(self):
+        # The original engine: after a lag frame the game reads the current step's pad
+        # and the previous one is never read, so a build with other lag desyncs.
+        rec = record(LatchedGame(door=99, lag_every=3), self.WALK)
+        res = rtp.replay_steps(rtp.Engine(LatchedGame(door=99)), rec.rows, tol=0)
+        self.assertIsNotNone(res["first_divergence"])
+
+    def test_read_timing_replays_across_lag_patterns(self):
+        rec = record(LatchedGame(scroll=5, lag_every=3), self.WALK, pad_timing=rtp.PAD_READ)
+        self.assertGreater(rec.lag_frames, 0)
+        for lag_every in (0, 2, 5):
+            other = rtp.Engine(LatchedGame(scroll=5, lag_every=lag_every), pad_timing=rtp.PAD_READ)
+            res = rtp.replay_steps(other, rec.rows, tol=0)
+            self.assertIsNone(res["first_divergence"], lag_every)
+            self.assertEqual((other.emu.x, other.emu.mem[rtp.A_AREA]), (rec.emu.x, rec.emu.mem[rtp.A_AREA]))
+            self.assertEqual(other.rows, rec.rows)
+
+    def test_read_timing_step_pad_reaches_the_next_game_frame(self):
+        g = LatchedGame(door=99, lag_every=2)
+        eng = rtp.Engine(g, pad_timing=rtp.PAD_READ)
+        xs = [eng.step(m).x for m in (RIGHT, 0, RIGHT, RIGHT, 0, 0)]
+        self.assertEqual(xs, [0, 1, 1, 2, 3, 3])     # each pad moves Link one game frame later
+        self.assertEqual(g.mem[rtp.A_NMI_FLAG], 0)   # every step ends with the main loop idle
+        self.assertEqual(eng.lag_frames, 3)          # frames 2, 4, 6 overran by one hardware frame
+
+    def test_pad_timing_is_stored_and_validated(self):
+        rec = record(LatchedGame(scroll=5), self.WALK, pad_timing=rtp.PAD_READ)
+        doc = rtp.make_doc(route="t", rom_sha256="0" * 64, start={}, steps=rec.rows, pad_timing=rtp.PAD_READ)
+        self.assertEqual(rtp.pad_timing_of(doc), rtp.PAD_READ)
+        legacy = rtp.make_doc(route="t", rom_sha256="0" * 64, start={}, steps=rec.rows)
+        self.assertNotIn("pad_timing", legacy)
+        self.assertEqual(rtp.pad_timing_of(legacy), rtp.PAD_TICK)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "t.json"
+            p.write_text(rtp.dump_doc(dict(doc, pad_timing="frame")))
+            with self.assertRaises(rtp.TapeError):
+                rtp.load_doc(p)
+        with self.assertRaises(rtp.TapeError):
+            rtp.Engine(LatchedGame(), pad_timing="frame")
+
+    def test_hw_inputs_accepts_both_pair_orders(self):
+        gate = [["", 2], ["RIGHT+A", 3]]          # route_gate inputs: [buttons, count]
+        pilot = [[2, ""], [3, "RIGHT+A"]]         # pilot actions (proof_tape.json): [count, buttons]
+        want = [0, 0, RIGHT | A, RIGHT | A, RIGHT | A]
+        self.assertEqual(rtp.hw_inputs(gate), want)
+        self.assertEqual(rtp.hw_inputs(pilot), want)
+        self.assertEqual(rtp.hw_inputs([[0, "UP"]]), [])
+        self.assertEqual(rtp.hw_inputs([[RIGHT, 2]]), [RIGHT, RIGHT])   # two ints: [mask, count]
+        for bad in ([["UP"]], [["UP", -1]], [["UP", "2"]], [["JUMP", 1]]):
+            with self.assertRaises(rtp.TapeError):
+                rtp.hw_inputs(bad)
+
+    def test_end_state_and_compare_end(self):
+        g = FakeGame(door=99)
+        g.mem.update({0x7EF36D: 6, 0x7EF36C: 48, 0x7EF36F: 1, rtp.A_INDOORS: 1})
+        g.mem.update({rtp.A_ROOM: 0x36, rtp.A_ROOM + 1: 0})
+        g.mem.update({0x7EF06C: 0x0F, 0x7EF06D: 0x84})   # room $36 flags (low nibble = quadrants)
+        eng = rtp.Engine(g)
+        eng.drive(RIGHT)
+        end = rtp.end_state(g)
+        self.assertEqual(end["key"], [9, 1, 0x36, 1, 100])
+        self.assertEqual((end["hp"], end["max_hp"], end["keys"], end["rupees"]), (6, 48, 1, 0))
+        self.assertEqual(end["room_flags"], 0x8400)
+        self.assertIsNone(rtp.compare_end(end, end, 0))
+        moved = dict(end, key=[9, 1, 0x36, 4, 100])
+        self.assertIsNone(rtp.compare_end(end, moved, 4))
+        self.assertEqual(rtp.compare_end(end, moved, 2), {"key": [end["key"], moved["key"]]})
+        self.assertEqual(rtp.compare_end({"hp": 6}, dict(end, hp=4), 4), {"hp": [6, 4]})
+        g.mem[rtp.A_INDOORS] = 0
+        self.assertIsNone(rtp.end_state(g)["room_flags"])
+
+    def test_doc_end_block_roundtrip(self):
+        rec = record(FakeGame(scroll=5), [RIGHT] * 12)
+        end = rtp.end_state(rec.emu)
+        doc = rtp.make_doc(route="t", rom_sha256="0" * 64, start={}, steps=rec.rows, end=end)
+        self.assertEqual(list(doc)[-1], "steps")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "t.json"
+            p.write_text(rtp.dump_doc(doc))
+            self.assertEqual(rtp.load_doc(p)["end"], end)
+        self.assertNotIn("end", rtp.make_doc(route="t", rom_sha256="0" * 64, start={}, steps=rec.rows))
 
     def test_mark_restore(self):
         g = FakeGame(door=99)
