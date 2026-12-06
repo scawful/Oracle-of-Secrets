@@ -80,10 +80,10 @@ KORL_Unlocked       = $7EF439 ; bit 0 (!KORL_Flag_Unlocked = $01): King of Red L
 !KORL_AccelStep     = $00A0   ; snappy wind-catch acceleration (top speed in ~5f)
 !KORL_DecelStep     = $0050   ; gentle sailboat water glide when D-pad released
 
-; D7 Lyra Ship starboard shallow-water mooring coordinates (shared with Dungeons/d7_cove_ship.asm)
+; D7 Lyra Ship deep-water mooring coordinates (shared with Dungeons/d7_cove_ship.asm)
 if not(defined("D7Ship_MoorX"))
-  !D7Ship_MoorX     = $0B60
-  !D7Ship_MoorY     = $0C04
+  !D7Ship_MoorX     = $0B78
+  !D7Ship_MoorY     = $0BC0
 endif
 
 ; Vanilla routines referenced long

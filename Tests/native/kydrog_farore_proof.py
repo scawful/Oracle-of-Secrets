@@ -135,8 +135,18 @@ class Proof(sr.MesenRuntime):
         and $AA=1, causing 1:1 camera drift across adjacent quadrants.
         """
         self._pause()
+        # Seed Module07_15_WarpPad target record ($7EC9EE..$7EC9F7) so $B4 lands
+        # cleanly in its NW quadrant (e2=0x800, quad=(0,0)) right below the north door.
         self.w16(M["PREV_ROOM"], 0x00D6)
         self.w16(M["ROOM"], 0x00B4)
+        self.w8(0x7EC9EE, 0xB4)
+        self.w8(0x7EC9EF, 0x00)
+        self.w8(0x7EC9F4, 0x02)
+        self.w8(0x7EC9F5, 120)
+        self.w8(0x7EC9F7, 72)
+        self.w8(0x7E0024, 0)
+        self.w8(0x7E0025, 0)
+        self.w8(0x7E00EE, 0)
         self.w8(M["SUBSUB"], 0)
         self.w8(M["SUB"], 0x15)  # Module07_15_WarpPad initializes $0600..$060E cleanly
         for _ in range(240):
@@ -145,11 +155,7 @@ class Proof(sr.MesenRuntime):
                 break
             self.step(4)
         require(self.u16(M["ROOM"]) == 0x00B4, f"did not reach $B4: room={self.u16(M['ROOM']):04X}")
-        # Position Link directly south of $B4's north boss door (local 120, 72) and walk UP into $A4.
-        self._pause()
-        self.w16(M["LINK_X"], ROOM_B4_X + 120)
-        self.w16(M["LINK_Y"], ROOM_B4_Y + 72)
-        self.w8(M["DIR"], 0)
+        # Walk UP through $B4's north boss door directly into $A4 SW quadrant.
         self.step(8)
         for _ in range(180):
             if (self.u8(M["MODULE"]) == 0x07 and self.u8(M["SUB"]) == 0
@@ -331,11 +337,19 @@ def ship_route(rt: "Proof") -> dict:
         rt.step(4)
     res["ship"] = seen
     if "released" in seen:
-        # Walk back to the starboard rail gap edge ($0B48, $0C04) within +/-28 px of moored KoRL ($0B60, $0C04)
-        rt.drive_to(0x0B48, 0x0C04, max_frames=240, tol=6)
+        # Step out the starboard rail gap into the shallow water notch and approach
+        # the deep-water KoRL mooring ($0B78, $0BC0) within +/-28 px before pressing R.
+        rt.drive_to(0x0B64, 0x0C04, max_frames=240, tol=8)
+        rt.drive_to(0x0B78, 0x0BD4, max_frames=240, tol=8)
         rt.step(10, "R")
         rt.step(60)
-        rt.snap("23_board_korl", "R: Link boards the King of Red Lions", {"korl_mounted": rt.u8(0x7FF3D4)})
+        mounted = rt.u8(0x7FF3D4)
+        state = rt.u8(0x7E005D)
+        rt.snap("23_board_korl", "R: Link boards the King of Red Lions", {
+            "korl_mounted": mounted, "link_state": state,
+            "link": [rt.u16(0x7E0022), rt.u16(0x7E0020)],
+        })
+        require(mounted == 1 and state == 4, f"KoRL did not stay mounted after 60f: mounted={mounted} state={state}")
     return res
 
 

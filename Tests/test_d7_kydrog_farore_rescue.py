@@ -731,15 +731,15 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "ship scene must release")
             # Story batch v2: FSH1, FSH2, FSH3 (the call), then FSH4 and FSH4B once moored.
             self.assertEqual(said, [0x027C, 0x027D, 0x027E, 0x027F, 0x0280])
-            # Hull sails in from open sea east (+$90) to fixed starboard shallow-water mooring ($0B60, $0C04).
+            # Hull sails in from open sea east (+$90) to fixed deep-water mooring ($0B78, $0BC0).
             moving = [x for x in offx if 0 < x <= 0x90]
             self.assertEqual(moving[0], 0x90)
             self.assertEqual(offx[-1], 0x0000)
             self.assertTrue(all(b <= a for a, b in zip(moving, moving[1:])))
             self.assertEqual(dirs, {0x04})
             self.assertEqual(cpu.get(self.KORL_HAS_ANCHOR), 1)
-            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B60)
-            self.assertEqual(cpu.get16(0x7FF3E0), 0x0C04)  # KORL_AnchorY
+            self.assertEqual(cpu.get16(self.KORL_ANCHOR_X), 0x0B78)
+            self.assertEqual(cpu.get16(0x7FF3E0), 0x0BC0)  # KORL_AnchorY
             # First meeting recorded; KoRL unlocked via KORL_GrantUnlock; Farore still waits on deck.
             self.assertEqual(cpu.get(KORL_UNLOCKED_ADDR) & 0x01, 0x01)
             self.assertEqual(cpu.get(COVE_FLAGS_ADDR), 0x03)

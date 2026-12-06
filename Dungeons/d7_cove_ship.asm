@@ -47,11 +47,12 @@
 !D7Ship_DeckX1       = $0B3B
 !D7Ship_DeckY0       = $0BC0
 !D7Ship_DeckY1       = $0C40
-; Fixed mooring spot in the starboard shallow-water notch beside the rail gap
-; (hull spans MoorX-8..MoorX+24 = $0B58..$0B78, clear of deck edge $0B50 and
-; within +/-28 px re-board distance of the starboard rail gap edge $0B44..$0B4F).
-!D7Ship_MoorX        = $0B60
-!D7Ship_MoorY        = $0C04
+; Fixed mooring spot in pure deep water ($02C3, $09) just north of the
+; starboard shallow-water notch (y=28 $0BC0..$0BCF, x=23..24 $0B70..$0B8F).
+; Keeps KoRL in deep water so A/R re-board stays mounted ($5D=$04, no shallow
+; auto-dismount) AND cleanly framed above the bottom text box during FSH4/4B.
+!D7Ship_MoorX        = $0B78
+!D7Ship_MoorY        = $0BC0
 !D7Ship_BoatStartX   = $0090      ; +144 px east of MoorX: hull starts off-screen east (open sea)
 !D7Ship_BoatStopX    = $0000      ; moors at exact MoorX ($0B60), facing the ship (west)
 !D7Ship_CallFrames   = 48
