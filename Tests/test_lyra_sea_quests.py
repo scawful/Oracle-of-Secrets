@@ -420,6 +420,14 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.get(SRAM_FLAGS1), 0x01)
             self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
 
+            # 5b. Book pose $037A stays $20 while $02E4!=0, and MUST clear (&= $DF) on next live OW frame!
+            h.put(0x02E4, 0x01)
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(0x037A), 0x20)
+            h.put(0x02E4, 0x00)
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(0x037A), 0x00, "$037A Book pose stayed stuck after textbox close!")
+
             # 6. Zora Dive Spot 0 ($BD east shelf (29,14)): rejects non-diving, then awards Heart Piece ($17)
             h.events.clear()
             h.put(WRAM_COOLDOWN, 0)
@@ -466,8 +474,9 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.get16(SRAM_RUPEES), 999)  # clamped at 999
             self.assertEqual(h.get(SRAM_SEASHELLS), 10)  # capped at 10
 
-            # 8. Return to $BD Stele with all 3 dives -> Capstone awards Mana Ring ($57)!
+            # 8. Return to $BD Stele with all 3 dives -> Capstone awards Mana Ring ($57) WITHOUT setting $037A=$20!
             h.events.clear()
+            h.put(0x037A, 0x00)
             h.put(0x8A, 0xBD)
             h.put(0x5D, 0x00)
             h.put16(0x22, 0x0AF8)
@@ -475,6 +484,7 @@ incsrc "{QUESTS_ASM}"
             h.put(0x2F, 0x00)
             _, carry = h.call_jsl("LyraQ1_TryBookOfSecrets", check_regs=True)
             self.assertTrue(carry)
+            self.assertEqual(h.get(0x037A), 0x00, "Capstone receipt must not set $037A=$20 Book pose")
             self.assertEqual(h.get(SRAM_FLAGS1), 0x1F)
             self.assertEqual(h.events, [("receive_item", 0x57, 0, 0, 0, 0, 0, 0, 0)])
 

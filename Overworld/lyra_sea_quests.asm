@@ -469,6 +469,10 @@ LyraQuest_DrawTileGuarded:
 ; A-button inspection of $BD Stele (called from FrameTick on $8A == $BD).
 LyraQ1_TickSteleInteract:
 {
+  ; Clear Book-reading pose ($037A bit 5) once textbox/cutscene finishes (matches $05:F313).
+  LDA.w $0FFC : ORA.w $02E4 : BNE .keep_pose
+    LDA.w $037A : AND.b #$DF : STA.w $037A
+.keep_pose
   JSR LyraQ1_InSteleFrontBox : BCC .done
   JSR LyraQuest_CheckShoreAPress : BCC .done
 
@@ -511,10 +515,8 @@ LyraQ1_TryBookOfSecrets:
   LDA.b $8A : CMP.b #!LyraQ1_SteleArea : BNE .not_stele
   JSR LyraQ1_InSteleFrontBox : BCC .not_stele
 
-  ; Reading pose on Book use ($037A = #$20, matching Items/book_of_secrets.asm)
-  LDA.b #$20 : STA.w $037A
-
   ; If all 3 dives are already claimed and Capstone not yet claimed -> award Mana Ring!
+  ; Do NOT set $037A=$20 here so Link holds the Mana Ring overhead cleanly.
   LDA.l LyraSeaQuestFlags
   AND.b #!LyraQ1_AllDivesMask : CMP.b #!LyraQ1_AllDivesMask : BNE .decipher
   LDA.l LyraSeaQuestFlags : BIT.b #!LyraQ1_Capstone : BNE .decipher
@@ -525,6 +527,8 @@ LyraQ1_TryBookOfSecrets:
     BRA .handled
 
 .decipher
+  ; Reading pose on Book textbox ($037A = #$20); cleared by LyraQ1_TickSteleInteract on close.
+  LDA.b #$20 : STA.w $037A
   LDA.l LyraSeaQuestFlags
   BIT.b #!LyraQ1_SteleRead : BNE .already_read
     ORA.b #!LyraQ1_SteleRead : STA.l LyraSeaQuestFlags
