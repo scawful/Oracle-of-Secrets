@@ -38,6 +38,7 @@
 !KydrogRescueStage     = SprMiscF ; cleared on prep and death; no reader (rescue text: d7_farore_rescue.asm)
 !Kydrog_InterventionMsg = $FFFF   ; sentinel no-op until canon dialogue ID lands
 !Kydrog_DeathRiseFrames = $60     ; 96 frames ascending spirit beat before vanilla explosion
+!Kydrog_RiseCeilingY    = 40      ; head top stays at screen y >= 40 (HUD meter ends at y 34)
 
 Sprite_KydrogBoss_Long:
 {
@@ -583,6 +584,7 @@ KydrogBoss_DeathSpiritLong:
   LDA.w SprTimerA, X : BEQ .trigger_explosion
     CMP.b #$48 : BCS .hold_before_rise
       AND.b #$01 : BNE .no_climb
+        JSR KydrogBoss_RiseHasHeadroom : BCC .no_climb
         LDA.w SprHeight, X : CLC : ADC.b #$02
         CMP.b #$B0 : BCC .store_h
           LDA.b #$B0
@@ -603,6 +605,28 @@ KydrogBoss_DeathSpiritLong:
   LDA.b #$E0 : STA.w SprTimerA, X
   PLB
   RTL
+}
+
+; Carry set when Kydrog may climb 2 more px of SprHeight and keep his head
+; (frame 0 top tile, y offset -23) at or below screen y !Kydrog_RiseCeilingY.
+; The HUD is BG3 with BG3 priority, above every OAM priority (his tiles are
+; already priority 3), so the rise stops under the HUD instead of passing
+; under it or off the top. Uses $00/$01. Entry/exit: M=8, X=8, X = slot.
+KydrogBoss_RiseHasHeadroom:
+{
+  LDA.w SprHeight, X : CLC : ADC.b #$02+23+!Kydrog_RiseCeilingY : STA.b $00
+  STZ.b $01
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $E8 ; screen y of the shadow
+  SEC : SBC.b $00 ; minus (height + 2), head offset and ceiling
+  SEP #$20
+  BMI .no_room
+    SEC
+    RTS
+  .no_room
+  CLC
+  RTS
 }
 
 ; Spawn Ancilla $3C sparkle at Link ($20/$21, $22/$23) with small signed jitter. Preserves X.
