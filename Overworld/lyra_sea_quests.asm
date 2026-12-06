@@ -455,8 +455,9 @@ LyraQuest_DrawTileGuarded:
     LDA.b #$01 : STA.b $14
     RTS
 .offscreen
+  ; Skip off-screen tiles without mutating $7E2000 so re-entry persistence
+  ; redraws BOTH $7E2000 and BG1 VRAM cleanly as soon as the tile scrolls in!
   PLX : PLA
-  STA.l $7E2000, X
   SEP #$30
   RTS
 }
@@ -646,15 +647,10 @@ LyraQ2_TickSpring:
   RTS
 
 .spring_filled
-  ; Re-entry persistence: if $7E2000 basin tile reverted to dry ROM tile, re-apply!
+  ; Re-entry persistence: check all 4 basin tiles whenever $14 == 0 so off-screen
+  ; or partially-visible tiles draw into BOTH $7E2000 & VRAM on scroll-in!
   LDA.b $14 : BNE .after_persist
-  REP #$20
-  LDA.l $7E2000+!LyraQ2_BasinOff0 : CMP.w #!LyraQ2_FilledTile : BEQ .persist_ok16
-    SEP #$20
     JSR LyraQ2_ApplyBasinTiles
-    BRA .after_persist
-.persist_ok16
-  SEP #$20
 .after_persist
 
   ; If Frog Mask already claimed, nothing left to do on $AA
@@ -693,7 +689,8 @@ LyraQ2_TickSpring:
   RTS
 }
 
-; Swaps the 4 dry-basin tiles on $AA to shallow water ($02BC), viewport-guarded!
+; Swaps any unfilled dry-basin tiles on $AA to shallow water ($02BC), viewport-guarded!
+; Skips already-filled tiles & off-screen tiles (partial-viewport scroll-in safe).
 ; Preserves DP $08..$0B.
 LyraQ2_ApplyBasinTiles:
 {
@@ -705,11 +702,18 @@ LyraQ2_ApplyBasinTiles:
   PHY
   TYA : ASL A : TAX
   REP #$30
-  LDA.l LyraQ2_BasinX_Tbl, X : STA.b $08
-  LDA.l LyraQ2_BasinY_Tbl, X : STA.b $0A
   LDA.l LyraQ2_BasinOff_Tbl, X : TAX
-  LDA.w #!LyraQ2_FilledTile
-  JSR LyraQuest_DrawTileGuarded
+  LDA.l $7E2000, X : CMP.w #!LyraQ2_FilledTile : BEQ .skip_tile16
+    TYA : ASL A : TAX
+    LDA.l LyraQ2_BasinX_Tbl, X : STA.b $08
+    LDA.l LyraQ2_BasinY_Tbl, X : STA.b $0A
+    LDA.l LyraQ2_BasinOff_Tbl, X : TAX
+    LDA.w #!LyraQ2_FilledTile
+    JSR LyraQuest_DrawTileGuarded
+    BRA .next_tile
+.skip_tile16
+  SEP #$30
+.next_tile
   PLY
   INY : CPY.b #$04 : BCC .loop
   REP #$20
@@ -893,7 +897,7 @@ LyraQ4_TrySeaZoraTalk:
   JSL LyraQuest_ShowMsgSolicit
   BCC .handled
     LDA.l LyraQuest_RegattaState : BNE .handled
-      STZ.w $1CE8 ; default 0 for placeholder $01A4; [CH2I] overwrites 0/1 on close
+      LDA.b #$00 : STA.l $7E1CE8 ; DBR-proof default 0 for placeholder $01A4; [CH2I] overwrites 0/1
       LDA.b #$01 : STA.l LyraQuest_RegattaChoice
 
 .handled
@@ -992,7 +996,7 @@ LyraQ4_TickRegatta:
   ; Tier 1: First Win (<=45s) -> Charge Ring ($58)
   LDA.l LyraSeaQuestFlags2 : BIT.b #!LyraQ4_RegattaWon : BNE .chk_gold
     ORA.b #!LyraQ4_RegattaWon : STA.l LyraSeaQuestFlags2
-    JSL KORL_DockAtShore               ; moor KoRL cleanly so overhead ring pose renders!
+    JSL KORL_DockAtShore|$800000       ; moor KoRL cleanly so overhead ring pose renders!
     LDY.b #!LyraReward_ChargeRing
     JSR LyraQuest_AwardReceiptY
     RTS
@@ -1005,7 +1009,7 @@ LyraQ4_TickRegatta:
   SEP #$20
   BCC .repeat_win
     LDA.l LyraSeaQuestFlags2 : ORA.b #!LyraQ4_RegattaGold : STA.l LyraSeaQuestFlags2
-    JSL KORL_DockAtShore
+    JSL KORL_DockAtShore|$800000
     LDY.b #!LyraReward_WhispRing
     JSR LyraQuest_AwardReceiptY
     RTS

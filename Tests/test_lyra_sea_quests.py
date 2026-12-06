@@ -210,6 +210,7 @@ class LyraQuestCpu:
             elif pc24 == ADDR_SHOW_MSG_SOLICIT:
                 msg_id = (c.a & 0xFF) | ((c.y & 0xFF) << 8)
                 self.events.append(("msg_solicit", msg_id, c.x & 0xFF, self.solicit_accept))
+                c.db = 0x05  # stress-test DBR clobber after $05E1A7
                 c.c = self.solicit_accept
             elif pc24 == ADDR_RECEIVE_ITEM:
                 item_id = c.y & 0xFF
@@ -486,11 +487,12 @@ incsrc "{QUESTS_ASM}"
             h.close()
 
     def test_q2_rain_spring_viewport_guard_persist_and_frog_mask(self) -> None:
-        # 1. Off-screen Storms trigger updates $7E2000 RAM-only ($14=0, 0 DrawMap16_Persist calls)
-        h = self._new_ow(0xAA, x=0x0408, y=0x0A08, cam_x=0x0400, cam_y=0x0A00)
+        # 1. Off-screen Storms trigger (entering $AA from $AB East, $E2=$0500) skips off-screen tiles
+        #    without mutating $7E2000 so scroll-in redraws BOTH $7E2000 and VRAM (zero visual desync!)
+        h = self._new_ow(0xAA, x=0x0580, y=0x0AC0, cam_x=0x0500, cam_y=0x0A40)
         try:
-            h.put16(0xE2, 0x0600)  # camera far east of basin ($04D0,$0AF0)
-            h.put16(0xE8, 0x0C00)
+            for off in (0x059A, 0x059C, 0x061A, 0x061C):
+                h.put16(0x7E2000 + off, 0x0AFD)
             h.put16(0x00, 0x1111)
             h.put16(0x02, 0x2222)
             h.put16(0x08, 0x8888)
@@ -502,17 +504,30 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.get(0x14), 0x00)
             self.assertEqual([e for e in h.events if e[0] == "draw_persist"], [])
             for off in (0x059A, 0x059C, 0x061A, 0x061C):
-                self.assertEqual(h.get16(0x7E2000 + off), 0x02BC)
+                self.assertEqual(h.get16(0x7E2000 + off), 0x0AFD)
             self.assertEqual(
                 (h.get16(0x00), h.get16(0x02), h.get16(0x08), h.get16(0x0A), h.get16(0x0C)),
                 (0x1111, 0x2222, 0x8888, 0xAAAA, 0x3333),
             )
 
-            # 2. Simulate $AA map reload reverting $7E2000 back to dry tiles, now ON-SCREEN!
-            for off in (0x059A, 0x059C, 0x061A, 0x061C):
-                h.put16(0x7E2000 + off, 0x0AFD)
-            h.put16(0xE2, 0x0460)
-            h.put16(0xE8, 0x0A40)
+            # 2a. Partial-viewport scroll-in ($E2=$04EF): ONLY right col (14,11)/(14,12) visible!
+            h.put16(0xE2, 0x04EF)
+            h.events.clear()
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(0x14), 0x01)
+            self.assertEqual(
+                h.events,
+                [
+                    ("draw_persist", 0x059C, 0x02BC),
+                    ("draw_persist", 0x061C, 0x02BC),
+                ],
+            )
+            self.assertEqual(h.get16(0x7E2000 + 0x059A), 0x0AFD)  # left col still off-screen
+            self.assertEqual(h.get16(0x7E2000 + 0x059C), 0x02BC)
+
+            # 2b. Scroll left 16px more ($E2=$04DF, NMI flushed $14=0): ONLY remaining left col draws!
+            h.put(0x14, 0x00)
+            h.put16(0xE2, 0x04DF)
             h.events.clear()
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get(0x14), 0x01)
@@ -520,15 +535,20 @@ incsrc "{QUESTS_ASM}"
                 h.events,
                 [
                     ("draw_persist", 0x059A, 0x02BC),
-                    ("draw_persist", 0x059C, 0x02BC),
                     ("draw_persist", 0x061A, 0x02BC),
-                    ("draw_persist", 0x061C, 0x02BC),
                 ],
             )
             self.assertEqual(
                 (h.get16(0x00), h.get16(0x02), h.get16(0x08), h.get16(0x0A), h.get16(0x0C)),
                 (0x1111, 0x2222, 0x8888, 0xAAAA, 0x3333),
             )
+
+            # 2c. Once all 4 filled, subsequent frames draw 0 stripes
+            h.put(0x14, 0x00)
+            h.events.clear()
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.events, [])
+            self.assertEqual(h.get(0x14), 0x00)
 
             # 3. Approach Frog Stone (25,16 -> $0598, $0B08): A gives hint; Song of Healing ($FE=$01) gives Frog Mask ($54)
             h.events.clear()
@@ -588,12 +608,21 @@ incsrc "{QUESTS_ASM}"
                 (0x4444, 0x5555, 0x6666, 0x7777),
             )
 
-            # 3. Map reload restores thawed tile cleanly
+            # 3. Map reload from $B5 West ($E2=$0C00): off-screen wreck skips $7E2000 write,
+            #    then draws BOTH $7E2000 & VRAM the instant camera scrolls east ($E2=$0CE0)!
             h.events.clear()
             h.put(0x14, 0x00)
             h.put16(0x7E2000 + 0x052E, 0x00B7)
+            h.put16(0xE2, 0x0C00)
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.events, [])
+            self.assertEqual(h.get(0x14), 0x00)
+            self.assertEqual(h.get16(0x7E2000 + 0x052E), 0x00B7)
+
+            h.put16(0xE2, 0x0CE0)
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.events, [("draw_persist", 0x052E, 0x0AFD)])
+            self.assertEqual(h.get(0x14), 0x01)
 
             # 4a. Reward branch 1: empty bottle slot -> Empty Bottle ($16)
             h.events.clear()
