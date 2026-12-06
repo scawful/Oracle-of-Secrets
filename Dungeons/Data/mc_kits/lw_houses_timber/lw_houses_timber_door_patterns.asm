@@ -14,15 +14,15 @@ LwHouseArt_Passage_S:
 LwHouseArt_Passage_W:
   dw $4851, $488C, $488D, $C895
   dw $484B, $C88E, $888F, $8896
-  dw $C891, $0897, $0872, $0874
-  dw $4894, $08AB, $0872, $8874
+  dw $C891, $0897, $FFFF, $FFFF
+  dw $4894, $08AB, $FFFF, $FFFF
   dw $C84B, $488E, $088F, $0896
   dw $C851, $C88C, $C88D, $4895
 LwHouseArt_Passage_E:
   dw $8895, $088D, $088C, $0851
   dw $C896, $C88F, $888E, $084B
-  dw $4874, $0872, $4897, $8891
-  dw $C874, $0872, $48AB, $0894
+  dw $FFFF, $FFFF, $4897, $8891
+  dw $FFFF, $FFFF, $48AB, $0894
   dw $4896, $488F, $088E, $884B
   dw $0895, $888D, $888C, $8851
 LwHouseArt_Key_N:

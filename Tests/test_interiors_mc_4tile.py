@@ -154,13 +154,17 @@ class InteriorsMc4TileTests(unittest.TestCase):
     def test_house_openings_keep_the_timber_threshold(self) -> None:
         path = ROOT / "Dungeons/Data/mc_kits/lw_houses_timber/lw_houses_timber_door_frames.json"
         stamps = json.loads(path.read_text())["stamps"]
-        for face, row, col, sill in (("N", 2, 2, 0x073), ("S", 0, 2, 0x073),
-                                    ("W", 2, 2, 0x074), ("E", 2, 0, 0x074)):
+        for face, row, col, sill in (("N", 2, 2, 0x073), ("S", 0, 2, 0x073)):
             with self.subTest(face=face):
                 stamp = stamps[f"LwHouseArt_Passage_{face}"]
                 chars = [int(word[1:], 16) & 0x3FF for line in stamp[row:row + 2]
                          for word in line[col:col + 2]]
                 self.assertCountEqual(chars, [0x072, 0x072, sill, sill])
+        # W/E side doorways stay fully open ($FFFF): a sill slab plugs the passage.
+        for face, col in (("W", 2), ("E", 0)):
+            with self.subTest(face=face):
+                stamp = stamps[f"LwHouseArt_Passage_{face}"]
+                self.assertEqual([w for line in stamp[2:4] for w in line[col:col + 2]], ["$FFFF"] * 4)
 
     def test_door_patterns_wired_disjoint_and_selector_abyss_guard(self) -> None:
         edf = (ROOT / "Dungeons/estate_door_frames.asm").read_text(encoding="utf-8")
