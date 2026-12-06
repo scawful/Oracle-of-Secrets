@@ -276,7 +276,10 @@ GarrisonBell_InitRoomLocal:
   JSR GarrisonBell_PersistFlagLocal
   LDA.b #(!GBellState_Init|!GBellState_BellLatched|!GBellState_GateOpen)
   STA.w !GBellW_State
-  STZ.w $0468 : STZ.w $068E : STZ.w $0690
+  LDA.w $0468 : ORA.w $068E : ORA.w $0690 : BEQ .shutters_already_open
+    STZ.w $0468 : STZ.w $068E : STZ.w $0690
+    LDA.b #$05 : STA.b $11 ; reopen trap shutters cleanly on re-entry
+.shutters_already_open
   LDA.b #$01 : STA.w $0466
 
 .check_place
@@ -460,13 +463,9 @@ GarrisonBell_OnTransitionWait:
 .in_garrison
   LDA.b $11 : BEQ .done
   CMP.b #$05 : BEQ .done ; shutter-open animation triggered by bell latch
-  ; Pit/fall respawn ($06-$08) or room-reset ($0F): restore both actors cleanly
-  ; onto accessible ground while preserving any latched bell room flag.
-  CMP.b #$06 : BEQ .reset_ground
-  CMP.b #$07 : BEQ .reset_ground
-  CMP.b #$08 : BEQ .reset_ground
-  CMP.b #$0F : BNE .clear_transient
-.reset_ground
+  ; Module07_14_RecoverFromFall ONLY: restore both actors onto accessible ground
+  ; without ever touching Link's coords during doorway wipes ($0F) or stairs ($06/$08).
+  CMP.b #$14 : BNE .clear_transient
     JSL GarrisonBell_ResetToAccessibleGround
     BRA .done
 .clear_transient
