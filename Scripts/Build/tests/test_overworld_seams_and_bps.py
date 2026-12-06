@@ -612,6 +612,30 @@ class TestPackageBetaBps(unittest.TestCase):
             self.assertIn("Slot 3 (`ABYSS`)", draft)
             self.assertIn(manifest["round_trip_sha256"], draft)
 
+    def test_default_beta_enable_flags_are_accepted_by_set_feature_flags(self) -> None:
+        script = ROOT / "Scripts" / "Build" / "set_feature_flags.py"
+        cmd = [
+            sys.executable,
+            str(script),
+            "--macros",
+            str(ROOT / "Util" / "macros.asm"),
+            "--dry-run",
+        ]
+        if pbps.DEFAULT_BETA_ENABLE_FLAGS:
+            cmd.extend(["--enable", pbps.DEFAULT_BETA_ENABLE_FLAGS])
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("d3_prison_sequence", pbps.DEFAULT_BETA_ENABLE_FLAGS)
+        # Verify exact parity with default-on (= 1) flags in Config/feature_flags.asm
+        cfg_text = (ROOT / "Config" / "feature_flags.asm").read_text(encoding="utf-8")
+        expected_on = sorted(
+            line.split("=")[0].strip().removeprefix("!ENABLE_").lower()
+            for line in cfg_text.splitlines()
+            if line.strip().startswith("!ENABLE_") and line.split("=")[1].strip() == "1"
+        )
+        actual_on = sorted(f.strip() for f in pbps.DEFAULT_BETA_ENABLE_FLAGS.split(",") if f.strip())
+        self.assertEqual(actual_on, expected_on)
+
     def test_beta_patch_sh_help_compat(self) -> None:
         script = ROOT / "Scripts" / "Build" / "beta_patch.sh"
         proc = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True)

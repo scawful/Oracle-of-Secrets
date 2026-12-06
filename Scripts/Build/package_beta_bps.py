@@ -51,16 +51,20 @@ DEFAULT_FLIPS_CANDIDATES = (
     Path("/opt/homebrew/bin/flips"),
 )
 
-# Active beta feature flags (matching live rev5 beta build + 6-stop Special Overworld Soaring)
+# Active beta feature flags (matching v0.9.0-b77 + crash_handler; exact 12 = 1 flags in Config/feature_flags.asm)
 DEFAULT_BETA_ENABLE_FLAGS = (
-    "d3_prison_sequence,"
+    "act1_redrock_gate,"
+    "beta1_temp_unlocks,"
+    "crash_handler,"
     "d8_farore_graphics,"
+    "horse_form,"
+    "horse_park_anywhere,"
     "lyra_talkers,"
-    "minecart_cart_shutters,"
-    "ocarina_song_tint,"
     "ow_aux_extension,"
+    "sky_overlay_source_profile,"
     "sky_overworld_graphics,"
-    "sky_overworld_route"
+    "sky_overworld_route,"
+    "sky_room_sky"
 )
 
 
