@@ -173,6 +173,49 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
         self.assertEqual(cpu.get16(0x0696), 0x0000) # No house door tile stamp
         self.assertEqual(cpu.get16(0x0698), 0x0000)
 
+    def test_05_room_0126_skips_pushable_block_graveyard(self):
+        cpu = self._cpu()
+        self._put16(cpu, 0x00A0, 0x0126)
+        self._put16(cpu, 0x00BA, 0x0000)
+        self._put16(cpu, 0x042C, 0x0000)
+        # Seed 62 ZScream graveyard entries pointing to room $0126 in $7EF940
+        for i in range(62):
+            self._put16(cpu, 0x7EF940 + i * 4, 0x0126)
+            self._put16(cpu, 0x7EF942 + i * 4, 0x0932)
+        # Seed SW quadrant camera clamps $0600..$060E
+        clamps = (0x2500, 0x2400, 0x2500, 0x2500, 0x0C00, 0x0C00, 0x0C00, 0x0D00)
+        for idx, val in enumerate(clamps):
+            self._put16(cpu, 0x0600 + idx * 2, val)
+
+        stop = cpu.run_until(0x018879, {0x018881, 0x01889A}, db=0x01, m8=False, x8=False)
+        self.assertEqual(stop, 0x01889A)
+        self.assertEqual(cpu.get16(0x042C), 0x0000)
+        for idx, val in enumerate(clamps):
+            self.assertEqual(cpu.get16(0x0600 + idx * 2), val)
+
+    def test_06_pushable_block_cap_stops_overflow_and_keeps_normal_rooms(self):
+        # 1. Normal room $0042 with $042C == $0020 (16-slot capacity) exits cleanly to $01:889A
+        cpu = self._cpu()
+        self._put16(cpu, 0x00A0, 0x0042)
+        self._put16(cpu, 0x00BA, 0x0004)
+        self._put16(cpu, 0x042C, 0x0020)
+        self._put16(cpu, 0x7EF944, 0x0042)
+        self._put16(cpu, 0x0600, 0x2500)
+        stop = cpu.run_until(0x018879, {0x018881, 0x01889A}, db=0x01, m8=False, x8=False)
+        self.assertEqual(stop, 0x01889A)
+        self.assertEqual(cpu.get16(0x0600), 0x2500)
+
+        # 2. Normal room $0042 with $042C < $0020 and matching entry reaches $01:8881 with Z=1, X=$BA
+        cpu2 = self._cpu()
+        self._put16(cpu2, 0x00A0, 0x0042)
+        self._put16(cpu2, 0x00BA, 0x0008)
+        self._put16(cpu2, 0x042C, 0x0004)
+        self._put16(cpu2, 0x7EF948, 0x0042)
+        stop2 = cpu2.run_until(0x018879, {0x018881, 0x01889A}, db=0x01, m8=False, x8=False)
+        self.assertEqual(stop2, 0x018881)
+        self.assertEqual(cpu2.cpu.x, 0x0008)
+        self.assertTrue(cpu2.cpu.z)
+
 
 if __name__ == "__main__":
     unittest.main()

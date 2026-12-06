@@ -145,6 +145,24 @@ ExpandedObjPlacement_StampCollision:
   RTL
 }
 
+; Hook at $01:8879 (Underworld_LoadRoom pushable-block scan loop, M=16, X=16).
+; 1. Room $0126 (Lyra Ship Captain's Cabin) is ZScream's pushable-block graveyard
+;    (62 unused entries in $7EF940). Skip the entire scan so none spawn or overflow.
+; 2. Cap $042C < #$0020 (16 slots max = $05C0..$05DF) so NO room can ever overflow
+;    $05C0,X into camera clamps $0600..$061A (matches Dungeons/Objects/loose_rubble.asm:6).
+; Preserves caller DBR and M=16/X=16; JML preserves Z flag from CMP.b $A0 for $01:8881.
+RoomLoad_CheckPushableBlock:
+{
+  LDA.b $A0 : CMP.w #$0126 : BEQ .skip_all
+  LDA.l $7E042C : CMP.w #$0020 : BCS .skip_all
+  LDX.b $BA
+  LDA.l $7EF940, X
+  CMP.b $A0
+  JML $018881
+.skip_all
+  JML $01889A
+}
+
 pushpc
 ; JSL-able bridge to RoomDraw_DrawAllObjects in dead vanilla bytes UNREACHABLE_01B1E1.
 assert read4($01B1E1) == $0007A9AA, "UNREACHABLE_01B1E1 preimage changed"
@@ -160,4 +178,11 @@ org $018874 ; @hook module=Dungeons name=ExpandedObjPlacement_DrawThirdList kind
   JSL ExpandedObjPlacement_DrawThirdList
   NOP
 assert pc() == $018879
+
+; Underworld_LoadRoom pushable-block scan: LDX.b $BA : LDA.l $7EF940,X : CMP.b $A0.
+assert read2($018879) == $BAA6 && read4($01887B) == $7EF940BF && read2($01887F) == $A0C5, "LoadRoom pushable-block scan moved"
+org $018879 ; @hook module=Dungeons name=RoomLoad_CheckPushableBlock kind=jml target=RoomLoad_CheckPushableBlock expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=8
+  JML RoomLoad_CheckPushableBlock
+  NOP #4
+assert pc() == $018881
 pullpc
