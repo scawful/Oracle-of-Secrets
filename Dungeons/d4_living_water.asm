@@ -343,6 +343,13 @@ D4Rotunda_Tick:
   ; cols 27-28 / 35-36): y=$78 keeps the feet on rows 16-17. The chute window
   ; is y $78..$AF, so a kept y could land Link on a statue.
   LDA.b $20 : AND.w #$FE00 : ORA.w #$0078 : STA.b $20
+  ; Camera Y inside $012B's north quadrant (scroll $x00..$x10). Module 07.15
+  ; keeps $012A's camera ($x1F..$x21), past that bound; the scroll clamp then
+  ; never engages, the camera follows Link, and the mid-room shutter scroll
+  ; wraps his y. Scroll thresholds $0618/$061A track camera low byte + $77/$79.
+  LDA.b $E8 : AND.w #$FE00 : ORA.w #$0010 : STA.b $E8 : STA.b $E6
+  LDA.w #$0087 : STA.w $0618
+  LDA.w #$0089 : STA.w $061A
   LDA.w #$012A : STA.b $A2
   LDA.w #$012B : STA.b $A0
   SEP #$20
