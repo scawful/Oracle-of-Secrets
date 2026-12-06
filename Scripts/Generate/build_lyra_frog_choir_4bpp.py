@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
-"""Generate 1,024-byte Slot-1 linear 4BPP art for the Lyra Sea $AA 5-Color Frog Choir.
+"""Generate 2,048-byte Slot-1 linear 4BPP art for the Lyra Sea $AA 5-Color Frog Choir.
+
+Sourced 1:1 from scawful's set-aside Majora's Mask Frog Choir sprites in:
+  - `Sprites/Project Files/majoras_mask_npcs.xcf` (Layer 4 `Pasted Layer`)
+  - `/Users/scawful/Documents/Zelda/Graphics/MM.png` (identical pixel-for-pixel)
 
 Output:
-  - `Data/graphics/npcs/lyra_frog_choir.4bpp` (1,024 B = 128x16 linear 4BPP strip,
-    streamed across 4 x 256 B VBlank stages into OBJ Page 1 Slot 1 $5400..$55FF,
-    CHR $40..$5F).
+  - `Data/graphics/npcs/lyra_frog_choir.4bpp` (2,048 B = 128x32 linear 4BPP sheet,
+    streamed across 8 x 256 B VBlank stages into OBJ Page 1 Slot 1 $5400..$57FF,
+    CHR $40..$7F).
 
-Palette Architecture (ZERO CGRAM writes — 100% LW+DW+UW invariant global OAM palettes):
-  - Primary Ramp (`$40/$42/$44`, indices 9/10/11/12/13):
-      * SP-4 ($39): Emerald Green Frog (Conductor) — #98d070 / #489030 + red mouth
-      * SP-2 ($35): Sky-Blue Frog (Soprano)        — #90a8e8 / #5068a8 + pink mouth
-      * SP-1 ($33): Coral-Red Frog (Alto)          — #e07070 / #b02828 + rust mouth
-  - Alt Ramp (`$46/$48/$4A`, indices 9/10/14/15/13 — exact remap 12->14, 11->15):
-      * SP-4 ($39): Golden Yellow Frog (Tenor)     — #f8d038 / #b88820 + red mouth
-      * SP-1 ($33): Pearl-White/Silver Frog (Bass) — #b8b8c8 / #787888 + white belly
-  - 8x8 Accent Tiles (`$4C/$4D/$5C/$5D`, SP-4 $39):
-      * $4C: Single eighth note (♪) in bright gold + dark outline
-      * $4D: Beamed double eighth note (♫) in bright gold + dark outline
-      * $5C: Oval ground shadow (index 13) for mid-hop depth
-      * $5D: Tiny 3-point golden conductor crown (14/15/9/13)
+Sheet Layout (128x32 = 16 x 16x16 blocks; Row 0 = Sit, Row 1 = Croak/Sing +$20):
+  - Col 0 ($40 / $60, SP-6 $3D): Grey/White Frog     (100% exact MM.png BGR555)
+  - Col 1 ($42 / $62, SP-6 $3D): Yellow/Gold Frog    (exact MM.png BGR555)
+  - Col 2 ($44 / $64, SP-1 $33): Red Frog            (invariant Global LW SP-1)
+  - Col 3 ($46 / $66, SP-6 $3D): Teal/Cyan-Green Frog(100% exact MM.png BGR555)
+  - Col 4 ($48 / $68, SP-6 $3D): Purple/Magenta Frog (100% exact MM.png BGR555)
+  - Col 5 ($4A..$5B,  SP-6 $3D): 8x8 Accent Tiles:
+      * $4A: Single eighth note (♪) in MM gold + #282828 outline
+      * $4B: Beamed double eighth note (♫) in MM gold + #282828 outline
+      * $5A: Compact oval hop ground shadow (C1 #282828)
+      * $5B: Spare sparkle accent
+  - Cols 6..7 ($4C/$4E/$6C/$6E): Spare artist blocks.
+
+Palette Architecture:
+  - Dedicated 15-color Day/Night-synced SP-6 (`PALB_SPR6A+2` / `PAL_SPR6A+2`,
+    OAM attr `$3D`) loaded via `LoadDayNightPaletteEffect` on `$AA` (zero CGRAM
+    conflict: `$AA` only places Raven $00, Crab $58, and Docked KoRL $C6, none
+    of which use SP-6).
+  - Red Frog uses invariant Global LW `SP-1` (OAM attr `$33`), giving all 5
+    canonical MM Frog Choir hues simultaneously with 100% silhouette fidelity.
 
 Usage:
   python3 Scripts/Generate/build_lyra_frog_choir_4bpp.py
@@ -33,377 +44,271 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_PATH = ROOT / "Data/graphics/npcs/lyra_frog_choir.4bpp"
+SHEET_W = 128
+SHEET_H = 32
+EXPECTED_BYTES = 2048
 
-# Symbol legend for 16x16 frog poses:
-#   '.' = 0 (transparent)
-#   'D' = 13 (charcoal outline & eye pupils, #282828)
-#   'W' = 9 (white sclera, belly highlight, vocal sac, #f8f8f8)
-#   'M' = 10 (open singing mouth interior)
-#   'L' = 12 (primary body highlight -> remapped to 14 for Gold/Silver alt ramp)
-#   'S' = 11 (primary body shade     -> remapped to 15 for Gold/Silver alt ramp)
+# Exact 15-color BGR555 SP-6 palette (C1..C15) sourced from MM.png Frog Choir union.
+# Must match `FrogChoir_PaletteTable` in `Overworld/lyra_sea_quests.asm` word-for-word.
+SP6_PALETTE_WORDS: tuple[int, ...] = (
+    0x0000,  # C0 : transparent
+    0x14A5,  # C1 : #282828 MM outline / eye pupils / hop shadow
+    0x7FFF,  # C2 : #F8F8F8 MM square white eyes / note glint
+    0x42DB,  # C3 : #D8B080 MM tan throat / chin
+    0x150E,  # C4 : #704028 MM brown belly (+ Gold dark #784828 within 1 LSB)
+    0x29A5,  # C5 : #286850 MM Teal dark
+    0x4ACA,  # C6 : #50B090 MM Teal mid
+    0x67B4,  # C7 : #A0E8C8 MM Teal light
+    0x40B0,  # C8 : #802880 MM Purple/Magenta dark
+    0x6CBB,  # C9 : #D828D8 MM Purple/Magenta mid
+    0x7D7F,  # C10: #F858F8 MM Purple/Magenta light
+    0x254B,  # C11: #585048 MM Grey/White dark
+    0x35CF,  # C12: #787068 MM Grey/White mid
+    0x4E95,  # C13: #A8A098 MM Grey/White light
+    0x1639,  # C14: #C88828 MM Yellow/Gold mid (+ note shade)
+    0x171E,  # C15: #F0C028 MM Yellow/Gold light (+ note highlight)
+)
 
-FROG_SIT: list[str] = [
+# Preview RGB reference for invariant Global LW SP-1 ($1BD218 row 0) used by Red Frog.
+SP1_PREVIEW_RGB: dict[int, tuple[int, int, int]] = {
+    1:  (0xF8, 0xF8, 0xF8),  # white eyes
+    2:  (0xC8, 0x30, 0x10),  # rich red mid
+    5:  (0x28, 0x28, 0x28),  # charcoal outline & pupils
+    7:  (0xF8, 0x70, 0x30),  # vermilion-red highlight
+    10: (0xC8, 0x58, 0x30),  # warm brown-rust belly
+    11: (0xB0, 0x28, 0x28),  # crimson dark
+    12: (0xE0, 0x70, 0x70),  # warm coral-tan throat
+}
+
+# Literal 1:1 14x12 Majora's Mask Frog Choir pixel matrix (identical across all 5 frogs
+# in `Sprites/Project Files/majoras_mask_npcs.xcf` Layer 4 and `MM.png`), bottom-aligned
+# and horizontally centered in a 16x16 OAM block (x=1..14, y=4..15).
+# Roles: '.'=trans, 'K'=outline, 'W'=eye white, 'T'=tan throat, 'B'=brown belly,
+#        '1'=skin dark, '2'=skin mid, '3'=skin light.
+MM_FROG_SIT: tuple[str, ...] = (
     "................",
     "................",
-    "...DDD....DDD...",
-    "..DLLLD..DLLLD..",
-    "..DLWWD..DWWD...",
-    "..DLWDDLLDDWD...",
-    ".DDLLLLLLLLLLDD.",
-    ".DLLLLLLLLLLLLD.",
-    "DSLLLLWWWWLLLLSD",
-    "DSLLLWWWWWWLLLSD",
-    "DSSLLWWWWWWLLSSD",
-    "DSSSSLWWWWLSSSSD",
-    ".DSSSLSSSSLLSSD.",
-    ".DDSLDSDDDSLDSD.",
-    "..DDD.DDDD.DDD..",
-    "................",
-]
-
-FROG_CROAK: list[str] = [
-    "................",
-    "...DDD....DDD...",
-    "..DLLLD..DLLLD..",
-    "..DLWWD..DWWD...",
-    "..DLWDDLLDDWD...",
-    ".DDLLLLLLLLLLDD.",
-    ".DLLLLLLLLLLLLD.",
-    "DSLLLDWWWWLLLSD.",
-    "DSLLWWWWWWWWLLSD",
-    "DSLLWWWWWWWWLLSD",
-    "DSSLLWWWWWWLLSSD",
-    "DSSSLLWWWWLLSSSD",
-    ".DSSSSLLLLSSSSD.",
-    ".DDSLDSDDDSLDSD.",
-    "..DDD.DDDD.DDD..",
-    "................",
-]
-
-FROG_HOP_SING: list[str] = [
-    "...DDD....DDD...",
-    "..DLLLD..DLLLD..",
-    "..DLWWD..DWWD...",
-    "..DLWDDLLDDWD...",
-    ".DDLLLLLLLLLLDD.",
-    ".DLLLLDDDDLLLLD.",
-    "DSLLLDDMMMDDLLSD",
-    "DSLLLDMMMMMDLLSD",
-    "DLSLLLDMMMDDLLSD",
-    ".DDSSLLDDDLLSDD.",
-    "..DSSLLWWLLSSD..",
-    "..DSDSLLLLSDSD..",
-    ".DDSD.DSSSD.DSDD",
-    ".DDD..DDDDD..DDD",
     "................",
     "................",
-]
+    "....111..111....",
+    "...1WWW11WWW1...",
+    "...1WKW11WKW1...",
+    "...1WWW22WWW1...",
+    "...K12333321K...",
+    "...K23322332K...",
+    "..12K111111K21..",
+    "..111KTTTTK111..",
+    "..K1K1KBBK1K1K..",
+    "..KKK2KBBK2KKK..",
+    ".K11K22KK22K11K.",
+    "..KK.KK..KK.KK..",
+)
 
-# 8x8 Accent Tiles (SP-4 $39: G=14 gold, B=15 deep gold, W=9 white, D=13 outline)
-TILE_NOTE_SINGLE: list[str] = [
-    "...DDDD.",
-    "...DGGD.",
-    "...DGWGD",
-    "...DGDD.",
-    ".DDDGD..",
-    "DGWGGD..",
-    "DGGGBD..",
-    ".DDDD...",
-]
+# Faithful MM.png croak/sing micro-frame: exact MM.png head/eyes/arms/feet, lifting the
+# head 1px while opening a crisp dark singing mouth above the puffed tan vocal sac.
+MM_FROG_CROAK: tuple[str, ...] = (
+    "................",
+    "................",
+    "................",
+    "....111..111....",
+    "...1WWW11WWW1...",
+    "...1WKW11WKW1...",
+    "...1WWW22WWW1...",
+    "...K12333321K...",
+    "...K23322332K...",
+    "..12K1KKKK1K21..",
+    "..111KTTTTK111..",
+    "..11KTTTTTTK11..",
+    "..K1K1KBBK1K1K..",
+    "..KKK2KBBK2KKK..",
+    ".K11K22KK22K11K.",
+    "..KK.KK..KK.KK..",
+)
 
-TILE_NOTE_DOUBLE: list[str] = [
-    "..DDDDDD",
-    ".DGGGGGD",
-    ".DGDDGGD",
-    ".DGDDGGD",
-    "DDGDDGGD",
-    "DWGDWGGD",
-    "DGGDGGGD",
-    ".DD..DD.",
-]
+# Role -> 4BPP palette index mapping for each of the 5 canonical MM.png frogs.
+FROG_ROLE_MAPS: tuple[tuple[str, str, dict[str, int]], ...] = (
+    # Col 0 ($40 / $60): Grey/White (SP-6)
+    ("Grey/White", "SP-6", {".": 0, "K": 1, "W": 2, "T": 3, "B": 4, "1": 11, "2": 12, "3": 13}),
+    # Col 1 ($42 / $62): Yellow/Gold (SP-6)
+    ("Yellow/Gold", "SP-6", {".": 0, "K": 1, "W": 2, "T": 3, "B": 4, "1": 4, "2": 14, "3": 15}),
+    # Col 2 ($44 / $64): Red (invariant Global LW SP-1)
+    ("Red", "SP-1", {".": 0, "K": 5, "W": 1, "T": 12, "B": 10, "1": 11, "2": 2, "3": 7}),
+    # Col 3 ($46 / $66): Teal/Cyan-Green (SP-6)
+    ("Teal/Cyan", "SP-6", {".": 0, "K": 1, "W": 2, "T": 3, "B": 4, "1": 5, "2": 6, "3": 7}),
+    # Col 4 ($48 / $68): Purple/Magenta (SP-6)
+    ("Purple/Mag", "SP-6", {".": 0, "K": 1, "W": 2, "T": 3, "B": 4, "1": 8, "2": 9, "3": 10}),
+)
 
-TILE_SHADOW: list[str] = [
+# 8x8 Accent Tiles (SP-6 $3D: K=1 outline, W=2 white glint, G=15 bright gold, B=14 deep gold)
+ACCENT_MAP: dict[str, int] = {".": 0, "K": 1, "W": 2, "G": 15, "B": 14}
+
+TILE_NOTE_SINGLE: tuple[str, ...] = (
+    "...KKKK.",
+    "...KGGK.",
+    "...KGWKK",
+    "...KGKK.",
+    ".KKKGK..",
+    "KGWGGK..",
+    "KGGGBK..",
+    ".KKKK...",
+)
+
+TILE_NOTE_DOUBLE: tuple[str, ...] = (
+    "..KKKKKK",
+    ".KGGGGGK",
+    ".KGKKGGK",
+    ".KGKKGGK",
+    "KKGKKGGK",
+    "KWGKWGGK",
+    "KGGKGGBK",
+    ".KK..KK.",
+)
+
+TILE_SHADOW: tuple[str, ...] = (
     "........",
     "........",
-    "..DDDD..",
-    ".DDDDDD.",
-    ".DDDDDD.",
-    "..DDDD..",
+    "..KKKK..",
+    ".KKKKKK.",
+    "KKKKKKKK",
+    ".KKKKKK.",
+    "..KKKK..",
     "........",
+)
+
+TILE_SPARKLE: tuple[str, ...] = (
+    "...KW...",
+    "...WW...",
+    "..KGGK..",
+    "KWGWWGWK",
+    "..KGGK..",
+    "...WW...",
+    "...WK...",
     "........",
-]
-
-TILE_CROWN: list[str] = [
-    "........",
-    "D..DD..D",
-    "DG.DG.GD",
-    "DGGWGGGD",
-    "DGGBBGGD",
-    "DBBBBBBD",
-    ".DDDDDD.",
-    "........",
-]
-
-PRIMARY_MAP = {".": 0, "D": 13, "W": 9, "M": 10, "L": 12, "S": 11}
-ALT_MAP = {".": 0, "D": 13, "W": 9, "M": 10, "L": 14, "S": 15}
-ACCENT_MAP = {".": 0, "D": 13, "W": 9, "G": 14, "B": 15}
+)
 
 
-def _normalize_row(row: str, width: int) -> str:
-    assert len(row) == width, f"Expected width {width}, got {len(row)}: {row!r}"
-    return row
+def bgr555_to_rgb(w: int) -> tuple[int, int, int]:
+    return (((w) & 0x1F) << 3, ((w >> 5) & 0x1F) << 3, ((w >> 10) & 0x1F) << 3)
 
 
-def _fix_grids() -> tuple[list[str], list[str], list[str]]:
-    """Ensure every frog pose is crisp, 100% left-right symmetrical, and 16x16."""
-    sit = [
-        "................",
-        "................",
-        "...DDD....DDD...",
-        "..DLLLD..DLLLD..",
-        "..DLWWD..DWWLD..",
-        "..DLWDDLLDDWLD..",
-        ".DDLLLLLLLLLLDD.",
-        ".DLLLLDDDDLLLLD.",
-        "DSLLLLWWWWLLLLSD",
-        "DSLLLWWWWWWLLLSD",
-        "DSSLLWWWWWWLLSSD",
-        "DSSSSLWWWWLSSSSD",
-        ".DSSSLSSSSLLSSD.",
-        ".DDSLDSDDDSLDSD.",
-        "..DDD.DDDD.DDD..",
-        "................",
-    ]
-    croak = [
-        "................",
-        "...DDD....DDD...",
-        "..DLLLD..DLLLD..",
-        "..DLWWD..DWWLD..",
-        "..DLWDDLLDDWLD..",
-        ".DDLLLLLLLLLLDD.",
-        ".DLLLLLLLLLLLLD.",
-        "DSLLLWWWWWWLLLSD",
-        "DSLLWWWWWWWWLLSD",
-        "DSLLWWWWWWWWLLSD",
-        "DSSLLWWWWWWLLSSD",
-        "DSSSLLWWWWLLSSSD",
-        ".DSSSSLLLLSSSSD.",
-        ".DDSLDSDDDSLDSD.",
-        "..DDD.DDDD.DDD..",
-        "................",
-    ]
-    hop_sing = [
-        "...DDD....DDD...",
-        "..DLLLD..DLLLD..",
-        "..DLWWD..DWWLD..",
-        "..DLWDDLLDDWLD..",
-        ".DDLLLLLLLLLLDD.",
-        ".DLLLLDDDDLLLLD.",
-        "DSLLLDMMMMDLLLSD",
-        "DSLLLDMMMMDLLLSD",
-        "DLSLLDMMMMDLLSLD",
-        ".DDSSLLDDLLSSDD.",
-        "..DSSLLWWLLSSD..",
-        "..DSDSLLLLSDSD..",
-        ".DDSD.DSSD.DSDD.",
-        "..DDD.DDDD.DDD..",
-        "................",
-        "................",
-    ]
-    for grid in (sit, croak, hop_sing):
-        assert len(grid) == 16
-        for r in grid:
-            _normalize_row(r, 16)
-    return sit, croak, hop_sing
+def map_grid(rows: tuple[str, ...], cmap: dict[str, int], w: int, h: int) -> list[list[int]]:
+    if len(rows) != h:
+        raise ValueError(f"Expected {h} rows, got {len(rows)}")
+    out: list[list[int]] = []
+    for y, line in enumerate(rows):
+        if len(line) != w:
+            raise ValueError(f"Row {y}: expected {w} cols, got {len(line)}")
+        out.append([cmap[ch] for ch in line])
+    return out
 
 
-def encode_4bpp_tile(grid_8x8: list[list[int]]) -> bytes:
-    assert len(grid_8x8) == 8 and all(len(r) == 8 for r in grid_8x8)
-    out = bytearray(32)
-    for y in range(8):
-        p0 = p1 = p2 = p3 = 0
-        for x in range(8):
-            v = grid_8x8[y][x] & 0x0F
-            bit = 0x80 >> x
-            if v & 1:
-                p0 |= bit
-            if v & 2:
-                p1 |= bit
-            if v & 4:
-                p2 |= bit
-            if v & 8:
-                p3 |= bit
-        out[y * 2] = p0
-        out[y * 2 + 1] = p1
-        out[16 + y * 2] = p2
-        out[16 + y * 2 + 1] = p3
+def encode_tile_4bpp(grid: list[list[int]], ox: int, oy: int) -> bytes:
+    """Encode one 8x8 tile at (ox, oy) to 32-byte SNES 4BPP planar format."""
+    buf = bytearray(32)
+    for r in range(8):
+        b0 = b1 = b2 = b3 = 0
+        row = grid[oy + r]
+        for c in range(8):
+            px = row[ox + c] & 0x0F
+            bit = 7 - c
+            if px & 1:
+                b0 |= 1 << bit
+            if px & 2:
+                b1 |= 1 << bit
+            if px & 4:
+                b2 |= 1 << bit
+            if px & 8:
+                b3 |= 1 << bit
+        buf[r * 2] = b0
+        buf[r * 2 + 1] = b1
+        buf[16 + r * 2] = b2
+        buf[16 + r * 2 + 1] = b3
+    return bytes(buf)
+
+
+def build_sheet_grid() -> list[list[int]]:
+    canvas = [[0] * SHEET_W for _ in range(SHEET_H)]
+
+    def blit(src: list[list[int]], dx: int, dy: int) -> None:
+        for y, row in enumerate(src):
+            for x, val in enumerate(row):
+                canvas[dy + y][dx + x] = val
+
+    for idx, (_name, _pal, rmap) in enumerate(FROG_ROLE_MAPS):
+        blit(map_grid(MM_FROG_SIT, rmap, 16, 16), idx * 16, 0)
+        blit(map_grid(MM_FROG_CROAK, rmap, 16, 16), idx * 16, 16)
+
+    # Col 5 (x=80..95, y=0..15): 8x8 accents ($4A, $4B, $5A, $5B)
+    blit(map_grid(TILE_NOTE_SINGLE, ACCENT_MAP, 8, 8), 80, 0)
+    blit(map_grid(TILE_NOTE_DOUBLE, ACCENT_MAP, 8, 8), 88, 0)
+    blit(map_grid(TILE_SHADOW, ACCENT_MAP, 8, 8), 80, 8)
+    blit(map_grid(TILE_SPARKLE, ACCENT_MAP, 8, 8), 88, 8)
+    return canvas
+
+
+def build_sheet_bytes() -> bytes:
+    grid = build_sheet_grid()
+    out = bytearray()
+    for ty in range(SHEET_H // 8):
+        for tx in range(SHEET_W // 8):
+            out.extend(encode_tile_4bpp(grid, tx * 8, ty * 8))
+    if len(out) != EXPECTED_BYTES:
+        raise RuntimeError(f"Expected {EXPECTED_BYTES} bytes, got {len(out)}")
     return bytes(out)
 
 
-def build_sheet() -> bytes:
-    """Pack 128x16 linear 4BPP sheet (32 tiles = 1,024 bytes, VRAM $5400..$55FF).
-
-    Row 0 (CHR $40..$4F, bytes $000..$1FF):
-      $40/$41 = Sit Primary Top,    $42/$43 = Croak Primary Top,    $44/$45 = Hop/Sing Primary Top
-      $46/$47 = Sit Alt Top,        $48/$49 = Croak Alt Top,        $4A/$4B = Hop/Sing Alt Top
-      $4C     = Note Single (♪),    $4D     = Note Double (♫),      $4E/$4F = blank
-    Row 1 (CHR $50..$5F, bytes $200..$3FF):
-      $50/$51 = Sit Primary Bot,    $52/$53 = Croak Primary Bot,    $54/$55 = Hop/Sing Primary Bot
-      $56/$57 = Sit Alt Bot,        $58/$59 = Croak Alt Bot,        $5A/$5B = Hop/Sing Alt Bot
-      $5C     = Ground Shadow,      $5D     = Conductor Crown,      $5E/$5F = blank
-    """
-    sit, croak, hop = _fix_grids()
-    blank = [[0] * 8 for _ in range(8)]
-    row0: list[list[list[int]]] = [blank] * 16
-    row1: list[list[list[int]]] = [blank] * 16
-
-    def place_16x16(col: int, lines: list[str], cmap: dict[str, int]) -> None:
-        g = [[cmap[ch] for ch in r] for r in lines]
-        row0[col] = [r[:8] for r in g[:8]]
-        row0[col + 1] = [r[8:] for r in g[:8]]
-        row1[col] = [r[:8] for r in g[8:]]
-        row1[col + 1] = [r[8:] for r in g[8:]]
-
-    place_16x16(0, sit, PRIMARY_MAP)
-    place_16x16(2, croak, PRIMARY_MAP)
-    place_16x16(4, hop, PRIMARY_MAP)
-    place_16x16(6, sit, ALT_MAP)
-    place_16x16(8, croak, ALT_MAP)
-    place_16x16(10, hop, ALT_MAP)
-
-    row0[12] = [[ACCENT_MAP[ch] for ch in _normalize_row(r, 8)] for r in TILE_NOTE_SINGLE]
-    row0[13] = [[ACCENT_MAP[ch] for ch in _normalize_row(r, 8)] for r in TILE_NOTE_DOUBLE]
-    row1[12] = [[ACCENT_MAP[ch] for ch in _normalize_row(r, 8)] for r in TILE_SHADOW]
-    row1[13] = [[ACCENT_MAP[ch] for ch in _normalize_row(r, 8)] for r in TILE_CROWN]
-
-    blob = b"".join(encode_4bpp_tile(t) for t in (row0 + row1))
-    assert len(blob) == 1024
-    return blob
-
-
-def render_preview(blob: bytes, out_png: Path, map_aa_png: Path | None = None) -> None:
+def render_preview(out_png: Path, scale: int = 6) -> None:
     from PIL import Image
 
-    def dec4(b: bytes) -> list[list[int]]:
-        return [
-            [
-                ((b[y * 2] >> (7 - x)) & 1)
-                | (((b[y * 2 + 1] >> (7 - x)) & 1) << 1)
-                | (((b[16 + y * 2] >> (7 - x)) & 1) << 2)
-                | (((b[16 + y * 2 + 1] >> (7 - x)) & 1) << 3)
-                for x in range(8)
-            ]
-            for y in range(8)
-        ]
+    grid = build_sheet_grid()
+    sp6_rgb = {i: bgr555_to_rgb(w) for i, w in enumerate(SP6_PALETTE_WORDS)}
 
-    tiles = [dec4(blob[i * 32 : (i + 1) * 32]) for i in range(32)]
-
-    def get_16(col: int) -> list[list[int]]:
-        tl, tr = tiles[col], tiles[col + 1]
-        bl, br = tiles[16 + col], tiles[16 + col + 1]
-        return [tl[y] + tr[y] for y in range(8)] + [bl[y] + br[y] for y in range(8)]
-
-    # Exact GlobalSprPal_LW ($1BD218) CGRAM colors for SP-1, SP-2, SP-4
-    SP1 = {
-        9: (0xF8, 0xF8, 0xF8), 10: (0xC8, 0x58, 0x30), 11: (0xB0, 0x28, 0x28),
-        12: (0xE0, 0x70, 0x70), 13: (0x28, 0x28, 0x28), 14: (0xB8, 0xB8, 0xC8), 15: (0x78, 0x78, 0x88),
-    }
-    SP2 = {
-        9: (0xF8, 0xF8, 0xF8), 10: (0xF8, 0x80, 0xB0), 11: (0x50, 0x68, 0xA8),
-        12: (0x90, 0xA8, 0xE8), 13: (0x28, 0x28, 0x28), 14: (0xF8, 0xB0, 0x50), 15: (0xB8, 0x60, 0x28),
-    }
-    SP4 = {
-        9: (0xF8, 0xF8, 0xF8), 10: (0xC8, 0x30, 0x18), 11: (0x48, 0x90, 0x30),
-        12: (0x98, 0xD0, 0x70), 13: (0x28, 0x28, 0x28), 14: (0xF8, 0xD0, 0x38), 15: (0xB8, 0x88, 0x20),
-    }
-
-    # 5 Choir Frogs x 3 Poses + Accent row (all on grass/sand/water split bg)
-    frogs = [
-        ("Green", SP4, 0),
-        ("Blue", SP2, 0),
-        ("Red", SP1, 0),
-        ("Gold", SP4, 6),
-        ("Silver", SP1, 6),
-    ]
-    w, h = 5 * 24 + 8, 4 * 24 + 8
-    img = Image.new("RGB", (w, h), (58, 122, 62))
-    # Sand strip across bottom half
-    for y in range(h // 2, h):
+    # Draw 6 columns (5 frogs + accents) x 2 rows (Sit + Croak/Sing) on grassy $AA-like backdrop
+    w = 96
+    h = 32
+    img = Image.new("RGBA", (w, h), (72, 136, 72, 255))
+    px = img.load()
+    for y in range(h):
         for x in range(w):
-            img.putpixel((x, y), (168, 144, 96) if y < h - 24 else (64, 96, 136))
-
-    def blit(dst: Image.Image, g: list[list[int]], ox: int, oy: int, pal: dict[int, tuple[int, int, int]]) -> None:
-        for y, row in enumerate(g):
-            for x, v in enumerate(row):
-                if v and v in pal:
-                    px, py = ox + x, oy + y
-                    if 0 <= px < dst.width and 0 <= py < dst.height:
-                        dst.putpixel((px, py), pal[v])
-
-    for fi, (_, pal, base_col) in enumerate(frogs):
-        for pi, off in enumerate((0, 2, 4)):
-            ox = 8 + fi * 24
-            oy = 6 + pi * 24
-            if pi == 2:
-                blit(img, tiles[16 + 12], ox + 4, oy + 11, SP4)  # shadow under hop!
-            blit(img, get_16(base_col + off), ox, oy - (2 if pi == 2 else 0), pal)
-            if fi == 0 and pi == 2:
-                blit(img, tiles[16 + 13], ox + 4, oy - 8, SP4)  # crown on conductor!
-    # Row 3: 8x8 accents (note1, note2, shadow, crown)
-    for ai, t in enumerate((tiles[12], tiles[13], tiles[16 + 12], tiles[16 + 13])):
-        blit(img, t, 12 + ai * 24, 6 + 3 * 24 + 4, SP4)
+            v = grid[y][x]
+            if v == 0:
+                continue
+            col = x // 16
+            if col == 2:
+                r, g, b = SP1_PREVIEW_RGB[v]
+            else:
+                r, g, b = sp6_rgb[v]
+            px[x, y] = (r, g, b, 255)
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    img.resize((w * 4, h * 4), Image.NEAREST).save(out_png)
-
-    # Optional in-scene $AA composite
-    if map_aa_png and map_aa_png.is_file():
-        scene = Image.open(map_aa_png).convert("RGB")
-        # Composite 5 frogs at their exact planned $AA tile coordinates!
-        placements = [
-            # (local_px_x, local_px_y, pal, base_col, pose_off, crown, note)
-            (12 * 16 - 2, 12 * 16 + 0, SP2, 0, 4, False, True),   # Blue Soprano SW of Basin (clears mushroom!)
-            (13 * 16 + 8, 10 * 16 - 2, SP1, 0, 2, False, False),  # Red Alto N center of Basin
-            (15 * 16 + 2, 12 * 16 + 0, SP4, 6, 4, False, True),   # Gold Tenor SE of Basin (clears flower!)
-            (26 * 16 + 4, 16 * 16 + 0, SP4, 0, 4, True, True),    # Emerald Conductor E Perch sand (clears Link+Mask+conch!)
-            (27 * 16 + 4, 16 * 16 + 14, SP1, 6, 2, False, False), # Pearl-White Bass E Perch E sand
-        ]
-        for px, py, pal, base_col, pose_off, has_crown, has_note in placements:
-            if pose_off == 4:
-                blit(scene, tiles[16 + 12], px + 4, py + 11, SP4)
-            blit(scene, get_16(base_col + pose_off), px, py - (3 if pose_off == 4 else 0), pal)
-            if has_crown:
-                blit(scene, tiles[16 + 13], px + 4, py - 8, SP4)
-            if has_note:
-                blit(scene, tiles[12], px + 11, py - 10, SP4)
-        # Crop central+eastern island (144..464, 128..352) -> 320x224 @ 2x = 640x448!
-        crop = scene.crop((144, 128, 464, 352))
-        crop.resize((crop.width * 2, crop.height * 2), Image.NEAREST).save(
-            out_png.with_name(out_png.stem + "_in_scene.png")
-        )
+    img.resize((w * scale, h * scale), Image.NEAREST).save(out_png)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/npcs/lyra_frog_choir.4bpp is up to date")
-    ap.add_argument("--preview", type=Path, default=None, help="Write 4x art proof PNG (and _in_scene.png if map_aa exists)")
-    ap.add_argument("--map-aa", type=Path, default=None, help="Optional $AA render PNG for in-scene composite")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true", help="Verify committed 4BPP matches generator")
+    ap.add_argument("--preview", type=Path, help="Render Nx preview PNG of all 5 MM frogs + accents")
+    ap.add_argument("--scale", type=int, default=6, help="Preview upscale factor (default 6)")
     args = ap.parse_args()
 
-    blob = build_sheet()
+    data = build_sheet_bytes()
+    if args.preview:
+        render_preview(args.preview, scale=args.scale)
+        print(f"PREVIEW {args.preview}")
     if args.check:
-        if not OUT_PATH.is_file() or OUT_PATH.read_bytes() != blob:
-            print(f"ERROR: {OUT_PATH} out of date; run Scripts/Generate/build_lyra_frog_choir_4bpp.py", file=sys.stderr)
+        if not OUT_PATH.exists():
+            print(f"MISSING: {OUT_PATH}", file=sys.stderr)
             return 1
-        print(f"Frog Choir 4BPP check OK ({len(blob)} B).")
+        cur = OUT_PATH.read_bytes()
+        if cur != data:
+            print(f"DRIFT: {OUT_PATH} ({len(cur)} B) != generated ({len(data)} B)", file=sys.stderr)
+            return 1
+        print(f"OK: {OUT_PATH} ({len(data)} B) matches 1:1 MM.png Frog Choir generator")
         return 0
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_bytes(blob)
-    print(f"Wrote {OUT_PATH} ({len(blob)} bytes).")
-    if args.preview:
-        render_preview(blob, args.preview, args.map_aa)
-        print(f"Wrote preview {args.preview}.")
+    OUT_PATH.write_bytes(data)
+    print(f"WROTE {OUT_PATH} ({len(data)} bytes)")
     return 0
 
 

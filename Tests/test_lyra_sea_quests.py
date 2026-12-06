@@ -75,8 +75,13 @@ WRAM_REG_GATE = 0x7ED243
 WRAM_REG_TIMER = 0x7ED244
 WRAM_REG_CHOICE = 0x7ED246
 WRAM_COOLDOWN = 0x7ED247
+WRAM_FROG_PAL_SYNCED = 0x7ED248
+WRAM_FROG_PAL_HOUR = 0x7ED249
 WRAM_FROG_VRAM = 0x7F5ADE
 WRAM_FROG_AREA = 0x7F5ADF
+WRAM_PALB_SPR6A = 0x7EC4C0
+WRAM_PAL_SPR6A = 0x7EC6C0
+WRAM_TIME_HOURS = 0x7EE000
 
 # Mocked KORL WRAM block (matches Masks/korl_mount.asm)
 KORL_MOUNTED = 0x7ECF80
@@ -311,6 +316,17 @@ KORL_AnchorX = $7ECF8A
 KORL_AnchorY = $7ECF8C
 KORL_DockAtShore = ${ADDR_KORL_DOCK:06X}
 Overworld_DrawMap16_Persist = ${ADDR_DRAW_MAP16_PERSIST:06X}
+PALB_SPR6A = $7EC4C0
+PAL_SPR6A = $7EC6C0
+
+struct TimeState $7EE000
+  .Hours: skip 1
+endstruct
+
+org $348660
+LoadDayNightPaletteEffect:
+  STA.l $7EC300, X
+  RTL
 
 org ${ADDR_SHOW_MSG_UNCOND:06X}
   RTL
@@ -840,32 +856,35 @@ incsrc "{QUESTS_ASM}"
             h.call_jsl("LyraQuests_FrameEndOam")
             self.assertEqual(h.get(0x09EC + 1), 0xF0)
 
-            # $AA 5-Color Frog Choir: silent while VRAM streaming ($80), active once resident ($01)!
+            # $AA 5-Color MM.png Frog Choir: silent while VRAM streaming ($80) or SP-6 unsynced, active once both live!
             h.reset()
             h.put(0x10, 0x09); h.put(0x8A, 0xAA); h.put16(0xE2, 0x0500); h.put16(0xE8, 0x0A90)
             h.put(SRAM_FLAGS1, 0x20)
-            h.put(WRAM_FROG_VRAM, 0x80)  # still streaming -> ZERO OAM flash!
+            h.put(WRAM_FROG_VRAM, 0x80); h.put(WRAM_FROG_PAL_SYNCED, 0xAA)  # VRAM streaming -> 0 OAM flash!
+            h.call_jsl("LyraQuests_FrameEndOam")
+            self.assertEqual(h.get(0x09EC + 1), 0xF0)
+            h.put(WRAM_FROG_VRAM, 0x01); h.put(WRAM_FROG_PAL_SYNCED, 0x00)  # SP-6 unsynced -> 0 OAM flash!
             h.call_jsl("LyraQuests_FrameEndOam")
             self.assertEqual(h.get(0x09EC + 1), 0xF0)
 
-            h.put(WRAM_FROG_VRAM, 0x01)  # resident -> Conductor (Green SP-4 $39) + Bass (White SP-1 $33) emit!
-            h.put(0x1A, 0x04)  # Conductor (phase 0) hopping at t=4!
+            h.put(WRAM_FROG_PAL_SYNCED, 0xAA)  # VRAM + SP-6 live -> Teal ($46/$66) + Grey ($40/$60) emit!
+            h.put(0x1A, 0x04)  # Frog 0 Teal (phase 0) hopping at t=4; Frog 1 Grey (phase 12) croaking at t=16!
             h.call_jsl("LyraQuests_FrameEndOam")
             emitted = []
             for slot in range(123, 63, -1):
                 base = 0x0800 + slot * 4
                 if h.get(base + 1) != 0xF0:
                     emitted.append((h.get(base + 2), h.get(base + 3), h.get(0x0A20 + slot)))
-            # Expect shadow ($5C,8x8), Green hopping frog ($44,$39,16x16), crown ($5D,8x8), note ($4C,8x8), + Bass frog ($48,$33,16x16)
+            # Expect shadow ($5A,8x8), Teal hopping/singing ($66,$3D,16x16), note ♪ ($4A,8x8), + Grey croaking ($60,$3D,16x16)
             chrs = [e[0] for e in emitted]
-            self.assertIn(0x44, chrs)  # Emerald Conductor hopping/singing
-            self.assertIn(0x5C, chrs)  # Ground shadow behind hop
-            self.assertIn(0x5D, chrs)  # Conductor golden crown
-            self.assertIn(0x4C, chrs)  # Floating eighth note ♪
-            self.assertIn(0x48, chrs)  # Pearl-White Bass croaking at t=(4+12)=16!
+            self.assertIn(0x66, chrs)  # Teal MM.png Frog hopping/singing
+            self.assertIn(0x5A, chrs)  # Ground shadow behind hop
+            self.assertIn(0x4A, chrs)  # Floating eighth note ♪
+            self.assertIn(0x60, chrs)  # Grey/White MM.png Frog croaking at t=(4+12)=16!
+            self.assertEqual(len(emitted), 4, f"Expected exact 4 OAMs (no extra crown), got {emitted}")
             # Shadow MUST occupy higher OAM slot index (emitted BEFORE frog body) so it draws behind frog!
-            self.assertLess(chrs.index(0x5C), chrs.index(0x44))
-            self.assertLess(chrs.index(0x44), chrs.index(0x5D))
+            self.assertLess(chrs.index(0x5A), chrs.index(0x66))
+            self.assertLess(chrs.index(0x66), chrs.index(0x4A))
 
             # Q4 Regatta Horizontal buoys on Gate 0 ($A3, X +/-48 -> 96 px apart)
             h.reset()
@@ -947,6 +966,7 @@ incsrc "{QUESTS_ASM}"
 
     def test_q2_frog_choir_nmi_stream_choreography_and_sp4_receipt(self) -> None:
         import json
+        import struct
 
         # 1. Verify Frog Mask ($54) extended receipt uses invariant SP-4 green (prop=4) and 0 ice-blue pixels
         reg = json.loads((ROOT / "Data/items/extended_receipts.json").read_text(encoding="utf-8"))
@@ -964,23 +984,46 @@ incsrc "{QUESTS_ASM}"
                     used.add(((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1) | (((p2 >> bit) & 1) << 2) | (((p3 >> bit) & 1) << 3))
         self.assertEqual(used, {0, 9, 11, 12, 13}, "Frog Mask 4BPP must use SP-4 emerald/lime/white/outline indices only")
 
-        # 2. Verify Frog Choir 4-stage NMI VRAM stream writes exact 1,024 B asset to $5400..$55FF
+        # 2. Verify 1:1 MM.png Frog Choir 8-stage NMI VRAM stream writes exact 2,048 B -> $5400..$57FF
+        #    AND syncs all 15 exact MM.png BGR555 colors into BOTH PALB_SPR6A+2 and PAL_SPR6A+2!
         expected_gfx = (ROOT / "Data/graphics/npcs/lyra_frog_choir.4bpp").read_bytes()
-        self.assertEqual(len(expected_gfx), 1024)
+        self.assertEqual(len(expected_gfx), 2048)
+        expected_sp6 = (
+            0x14A5, 0x7FFF, 0x42DB, 0x150E,
+            0x29A5, 0x4ACA, 0x67B4,
+            0x40B0, 0x6CBB, 0x7D7F,
+            0x254B, 0x35CF, 0x4E95,
+            0x1639, 0x171E,
+        )
         h = self._new_ow(0xAA, x=0x04E0, y=0x0AD0, cam_x=0x0460, cam_y=0x0A50)
         try:
+            h.put(WRAM_TIME_HOURS, 0x0C)
+            h.put(0x15, 0x00)
             h.put16(0x0ADC, 0x3456)  # animated BG DMA restore sentinel
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get(WRAM_FROG_VRAM), 0x80)
             self.assertEqual(h.get(WRAM_FROG_AREA), 0xAA)
+            self.assertEqual(h.get(WRAM_FROG_PAL_SYNCED), 0xAA)
+            self.assertEqual(h.get(WRAM_FROG_PAL_HOUR), 0x0C)
+            self.assertEqual(h.get(0x15), 0x01, "SP-6 sync must request CGRAM DMA via INC $15")
+            for idx, exp_w in enumerate(expected_sp6):
+                off = (idx + 1) * 2
+                got_b = h.get(WRAM_PALB_SPR6A + off) | (h.get(WRAM_PALB_SPR6A + off + 1) << 8)
+                got_m = h.get(WRAM_PAL_SPR6A + off) | (h.get(WRAM_PAL_SPR6A + off + 1) << 8)
+                self.assertEqual(got_b, exp_w, f"PALB_SPR6A C{idx+1} mismatch")
+                self.assertEqual(got_m, exp_w, f"PAL_SPR6A C{idx+1} mismatch")
 
-            # Stream 4 x 256 B stages via FrogChoir_NmiUpload (M=8, X=16, DBR=$00)
-            for stage, exp_vword, exp_next in (
-                (0, 0x5400, 0x81),
-                (1, 0x5480, 0x82),
-                (2, 0x5500, 0x83),
-                (3, 0x5580, 0x01),
-            ):
+            # Hour-change triggers clean SP-6 re-sync
+            h.put(0x15, 0x00)
+            h.put(WRAM_TIME_HOURS, 0x13)
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(WRAM_FROG_PAL_HOUR), 0x13)
+            self.assertEqual(h.get(0x15), 0x01, "Hour change must re-sync SP-6")
+
+            # Stream 8 x 256 B stages via FrogChoir_NmiUpload (M=8, X=16, DBR=$00)
+            for stage in range(8):
+                exp_vword = 0x5400 + stage * 0x80
+                exp_next = 0x81 + stage if stage < 7 else 0x01
                 _, ran = h.call_jsl("FrogChoir_NmiUpload", db=0x00, mf=True, xf=False, check_regs=False)
                 self.assertTrue(ran, f"Stage {stage} must execute DMA")
                 self.assertEqual(h.get(WRAM_FROG_VRAM), exp_next)
@@ -988,10 +1031,10 @@ incsrc "{QUESTS_ASM}"
                 self.assertEqual(h.dma_log[-1][2], 256)
                 self.assertEqual(h.io.get(0x4304), 0x7E)
                 self.assertEqual((h.io.get(0x4303, 0) << 8) | h.io.get(0x4302, 0), 0x3456)
-            self.assertEqual(bytes(h.vram[0xA800:0xAC00]), expected_gfx)
+            self.assertEqual(bytes(h.vram[0xA800:0xB000]), expected_gfx)
             self.assertEqual(h.bad_writes, [])
 
-            # 3. Pre-Storms ($7EF487=0) Basin camera: 3 Basin frogs visible (Blue $35, Red $33, Gold $39), ZERO shadows/notes!
+            # 3. Pre-Storms ($7EF487=0) Basin camera: 3 MM.png Basin frogs (Purple $48/$3D, Red $44/$33, Gold $42/$3D), 0 shadows/notes!
             h.put(SRAM_FLAGS1, 0x00)
             h.put(0x1A, 0x00)
             h.call_jsl("LyraQuests_FrameEndOam")
@@ -1001,30 +1044,46 @@ incsrc "{QUESTS_ASM}"
                 if h.get(0x0800 + s * 4 + 1) != 0xF0
             ]
             self.assertEqual(len(slots), 3, f"Expected 3 Basin frogs pre-Storms, got {slots}")
-            self.assertEqual(sorted(a for _, a, _ in slots), [0x33, 0x35, 0x39])
+            self.assertEqual(sorted((ch, attr) for ch, attr, _ in slots), [(0x44, 0x33), (0x48, 0x3D), (0x62, 0x3D)])
             self.assertTrue(all(sz == 0x02 for _, _, sz in slots))
-            self.assertTrue(all(ch not in (0x4C, 0x4D, 0x5C, 0x5D) for ch, _, _ in slots))
+            self.assertTrue(all(ch not in (0x4A, 0x4B, 0x5A) for ch, _, _ in slots))
 
-            # 4. Post-Healing ($7EF487=$60) Basin camera at $1A=40: Blue (phase 24 -> t=0) hops & sings with shadow + note!
+            # 4. Post-Healing ($7EF487=$60) Basin camera at $1A=40: Purple (phase 24 -> t=0) & Red (phase 36 -> t=12) hop & sing!
             for s in range(64, 124):
                 h.put(0x0800 + s * 4 + 1, 0xF0)
             h.put(SRAM_FLAGS1, 0x60)
-            h.put(0x1A, 40)  # Blue t=(40+24)&63=0 (hop!), Red t=12 (hop!), Gold t=24 (croak!)
+            h.put(0x1A, 40)  # Purple t=0 (hop!), Red t=12 (hop!), Gold t=24 (croak!)
             h.call_jsl("LyraQuests_FrameEndOam")
             chrs = [
                 h.get(0x0800 + s * 4 + 2)
                 for s in range(123, 63, -1)
                 if h.get(0x0800 + s * 4 + 1) != 0xF0
             ]
-            self.assertIn(0x44, chrs)  # Blue/Red hopping open-mouth frog
-            self.assertIn(0x48, chrs)  # Gold croaking alt-ramp frog
-            self.assertIn(0x5C, chrs)  # Hop ground shadow
-            self.assertIn(0x4C, chrs)  # Single note ♪ (Frog 2 even)
-            self.assertIn(0x4D, chrs)  # Double note ♫ (Frog 3 odd)
+            self.assertIn(0x68, chrs)  # Purple MM.png croak/hop (+$20)
+            self.assertIn(0x64, chrs)  # Red MM.png croak/hop (+$20)
+            self.assertIn(0x62, chrs)  # Gold MM.png croak (+$20)
+            self.assertIn(0x5A, chrs)  # Hop ground shadow
+            self.assertIn(0x4A, chrs)  # Single note ♪ (Frog 2 even)
+            self.assertIn(0x4B, chrs)  # Double note ♫ (Frog 3 odd)
 
-            # 5. Leaving $AA mid-stream aborts cleanly (0 DMA, VramState cleared to 0)
+            # 5. E Perch camera shows Teal ($46/$3D) and Grey/White ($40/$3D) with 0 invented crown!
+            for s in range(64, 124):
+                h.put(0x0800 + s * 4 + 1, 0xF0)
+            h.put16(0xE2, 0x0500); h.put16(0xE8, 0x0A80)
+            h.put(0x1A, 40)  # Frog 0 Teal t=40 (Sit $46), Frog 1 Grey t=52 (Sit $40)
+            h.call_jsl("LyraQuests_FrameEndOam")
+            e_slots = [
+                (h.get(0x0800 + s * 4 + 2), h.get(0x0800 + s * 4 + 3))
+                for s in range(123, 63, -1)
+                if h.get(0x0800 + s * 4 + 1) != 0xF0
+            ]
+            self.assertEqual(sorted(e_slots), [(0x40, 0x3D), (0x46, 0x3D)])
+
+            # 6. Leaving $AA clears SP-6 PalSynced cache AND aborts mid-stream NMI DMA cleanly
             h.put(WRAM_FROG_VRAM, 0x81)
             h.put(0x8A, 0xAB)
+            h.call_jsl("LyraQuests_FrameTick")
+            self.assertEqual(h.get(WRAM_FROG_PAL_SYNCED), 0x00, "Leaving $AA must clear FrogChoir_PalSynced")
             dma_before = len(h.dma_log)
             _, ran = h.call_jsl("FrogChoir_NmiUpload", db=0x00, mf=True, xf=False, check_regs=False)
             self.assertFalse(ran)
