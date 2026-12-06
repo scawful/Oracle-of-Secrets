@@ -5536,7 +5536,7 @@
       "condition": {
         "DISABLE_DUNGEON": 0
       },
-      "lifetime": "Bounded read-only 65816 Bank $6A tail slice ($6AF800..$6AFFFF, 2 KiB, strictly after AbyssTile16 OOST_CODE_LIMIT $6AF800 and before $6B0000). Owns Module10_00_OpenIris OW $A4 gate and 4-stage Link sky-drop, approaching KoRL hull, and solo Farore descent choreography.",
+      "lifetime": "Bounded read-only 65816 Bank $6A tail slice ($6AF800..$6AFFFF, 2 KiB, strictly after AbyssTile16 OOST_CODE_LIMIT $6AF800 and before $6B0000). Owns Module10_00_OpenIris OW $A4 gate and 4-stage Link sky-drop, approaching KoRL hull, and solo Farore descent choreography. Also holds the D7 Farore crystal rescue text (FaroreCrystalRescue_138, 197 B vanilla $0138 override, Act II story batch v2).",
       "reset": "Immutable ROM; bounded by assert pc() <= $6B0000.",
       "save": "No new SRAM fields; KORL unlock persists in KORL_Unlocked ($7EF439).",
       "provenance": [

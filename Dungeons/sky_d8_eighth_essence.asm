@@ -1631,6 +1631,9 @@ SkyD8_LoadFaroreSheet55_Long:
   RTL
 }
 
+; D7 Farore crystal rescue text (vanilla $0138 override, Act II story batch v2).
+incsrc "Core/farore_crystal_rescue_138.asm"
+
 SkyD8_LyraArriveEnd:
 print "Bank6A SkyD8 Lyra Arrive End:    ", pc, " (used ", dec(SkyD8_LyraArriveEnd-SkyD8_LyraArriveStart), " B / 2048 B)"
 assert pc() <= $6B0000, "Bank $6A SkyD8 Lyra Arrive exceeded $6AF800-$6AFFFF"
