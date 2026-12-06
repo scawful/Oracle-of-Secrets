@@ -51,8 +51,34 @@ def resident_metadata(source_root):
         parent = area['parent_map']
         if type(parent) is not int or not 128 <= parent < 192 or parent in result:
             raise ValueError(f'Invalid resident metadata parent {parent}')
+        anim_chars = {}
+        animation = data.get('animation')
+        if isinstance(animation, dict):
+            slots = animation.get('slots', [])
+            payloads = animation.get('frame_payloads', [])
+            if slots and payloads:
+                if (not isinstance(slots, list) or not isinstance(payloads, list)
+                        or len(set(slots)) != len(slots)
+                        or any(type(s) is not int or not 448 <= s < 480 for s in slots)):
+                    raise ValueError(f'Invalid resident animation slots {path}')
+                frame_bytes = [bytes.fromhex(p['payload_hex'] if isinstance(p, dict) else p) for p in payloads]
+                expected_len = len(slots) * 32
+                if any(len(raw) != expected_len for raw in frame_bytes):
+                    raise ValueError(f'Invalid resident animation payload size {path}')
+                for idx, slot in enumerate(slots):
+                    frames = []
+                    off = idx * 32
+                    for raw in frame_bytes:
+                        pixels = bytearray()
+                        for y in range(8):
+                            planes = [raw[off + 16 * (i // 2) + 2 * y + i % 2] for i in range(4)]
+                            for x in range(7, -1, -1):
+                                pixels.append(sum((value >> x & 1) << i for i, value in enumerate(planes)))
+                        frames.append(bytes(pixels))
+                    anim_chars[slot] = tuple(frames)
         result[parent] = dict(palette_overrides={i:palette[i] for i in indices},
-                              display_words={int(k):tuple(v) for k,v in words.items()})
+                              display_words={int(k):tuple(v) for k,v in words.items()},
+                              animation_chars=anim_chars)
     return result
 
 

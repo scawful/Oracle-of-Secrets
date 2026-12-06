@@ -308,6 +308,7 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
     demands, references, claims = {}, [], {}
     overrides = (region_metadata or {}).get('palette_overrides', {})
     display_words = (region_metadata or {}).get('display_words', {})
+    animation_chars = (region_metadata or {}).get('animation_chars', {})
     base_palette = assets[area['parent_map_id'], 0]['palette']['words'][:128]
     for index, value in overrides.items():
         base_palette[index] = value
@@ -353,6 +354,14 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                         colors = tuple(tuple(None if value == 0 else palette[bank * 16 + value]
                                              for value in frame) for frame in indices)
                         demands[key] = dict(animated=False, colors=colors,
+                            indices=indices if own_palette else None,
+                            color_set=frozenset(value for frame in colors for value in frame if value is not None))
+                        continue
+                    if animation_chars and (overlay is None or overlay == RED_ROCK_SKY) and char in animation_chars:
+                        indices = animation_chars[char]
+                        colors = tuple(tuple(None if value == 0 else palette[bank * 16 + value]
+                                             for value in frame) for frame in indices)
+                        demands[key] = dict(animated=len(set(colors)) > 1, colors=colors,
                             indices=indices if own_palette else None,
                             color_set=frozenset(value for frame in colors for value in frame if value is not None))
                         continue
@@ -948,7 +957,8 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
-                          display_tiles=(fish_house if area['parent_map_id'] == 0xA0 else
+                          display_tiles=(None if area['parent_map_id'] in metadata else
+                                         fish_house if area['parent_map_id'] == 0xA0 else
                                          silver_arch if area['parent_map_id'] == 0x90 else None),
                           region_chars=transfers.get(area['parent_map_id']),
                           region_metadata=metadata.get(area['parent_map_id']))
