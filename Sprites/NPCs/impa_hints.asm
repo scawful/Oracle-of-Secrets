@@ -80,7 +80,12 @@ ImpaHint_Check:
 {
   PHB : PHK : PLB
   SEP #$30
-  LDA.l $7EF3CC : CMP.b #!ImpaFollowerId : BEQ +
+  LDA.l $7EF3CC : CMP.b #!ImpaFollowerId : BNE .early_exit
+  if defined("MakuTree_ZeldaRevealed")
+    ; Suppress Act I follower hints once Zelda is revealed or in Peacetime
+    LDA.l MakuTreeQuest : AND.b #(!MakuTree_ZeldaRevealed|!MakuTree_GameCleared) : BNE .early_exit
+  endif
+  BRA +
   .early_exit
     PLB
     RTS

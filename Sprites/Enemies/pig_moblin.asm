@@ -144,6 +144,12 @@ Sprite_PigMoblin_Long:
 
 Sprite_PigMoblin_Main:
 {
+  if defined("MakuTree_GameCleared")
+    JSL PigMoblin_SiegePeacetimeDespawn
+    BCC .stay_alive
+      RTS
+  .stay_alive
+  endif
   JSR PigMoblin_EnsureVram
   INC.w SprMiscC, X
 
@@ -1020,3 +1026,166 @@ assert (PigMoblin_GfxStart>>16) == ((PigMoblin_GfxEnd-1)>>16), "PigMoblin DMA so
 
 PigMoblin_CodeEnd:
 print "Pig Moblin bytes: ", dec(PigMoblin_CodeEnd-PigMoblin_CodeStart)
+
+if defined("MakuTree_SiegeActive")
+; ==============================================================================
+; Flag-Driven Kalyxo/Wayward Moblin Siege Spawner (Bank $6A slice $6A93D0..$6A94FF)
+; ==============================================================================
+; Code-only wave spawner gated on MakuTreeQuest bit 3 (!MakuTree_SiegeActive)
+; and suppressed once !MakuTree_GameCleared is set (Peacetime). Leaves held OW
+; map data untouched.
+; Hook: Follower_Main.execute ($099FC4, vanilla `LDA.l $7EF3CC`, 4 bytes).
+; ==============================================================================
+!SiegeArea_Castle  = $0B ; Kalyxo Castle courtyard (parent area)
+!SiegeArea_Wayward = $23 ; Wayward Village (parent area)
+!SiegeCap_Castle   = $03 ; 2 Green Guards + 1 Blue Elite Captain
+!SiegeCap_Wayward  = $02 ; 1 Green Guard  + 1 Blue Elite Captain
+
+pushpc
+assert read4($099FC4) == $7EF3CCAF || read1($099FC4) == $22, "Follower_Main.execute LDA $7EF3CC moved"
+org $099FC4 ; Follower_Main.execute ; @hook module=Sprites name=PigMoblin_SiegeTick kind=jsl target=PigMoblin_SiegeTick expected_m=8 expected_x=8 protected_size=4
+  JSL PigMoblin_SiegeTick
+assert pc() == $099FC8
+
+org $6A93D0 ; @manifest-org-bank=$6A
+
+; Called every Overworld/Underworld frame from Follower_Main.execute ($099FC4).
+; Entry/Exit: M=8, X=8, DBR preserved; returns A = FollowerId ($7EF3CC) with N/Z set.
+PigMoblin_SiegeTick:
+{
+  LDA.l MakuTreeQuest : AND.b #!MakuTree_SiegeActive : BEQ .exit
+  LDA.b $1A : AND.b #$1F : BNE .exit
+    PHP : PHB : PHX : PHY
+    JSL PigMoblin_SiegeCheckAndSpawn
+    PLY : PLX : PLB : PLP
+.exit
+  LDA.l $7EF3CC
+  RTL
+}
+
+; Peacetime despawn guard called from Sprite_PigMoblin_Main.
+; If !MakuTree_GameCleared is set on Light World OW siege maps ($0B/$23),
+; cleanly clears SprState,X and returns C=1. Dungeon/Fortress/Abyss Moblins untouched.
+; Entry/Exit: M=8, X=8, X preserved, DBR preserved; C=1 if despawned.
+PigMoblin_SiegePeacetimeDespawn:
+{
+  LDA.l MakuTreeQuest : AND.b #!MakuTree_GameCleared : BEQ .keep
+  LDA.b $1B : BNE .keep
+  LDA.l SavedWorld : BNE .keep
+  LDA.b $8A
+  CMP.b #!SiegeArea_Castle : BEQ .despawn
+  CMP.b #!SiegeArea_Wayward : BNE .keep
+.despawn
+  PHB
+  LDA.b #$7E : PHA : PLB
+  STZ.w SprState, X
+  PLB
+  SEC
+  RTL
+.keep
+  CLC
+  RTL
+}
+
+; Check whether the Moblin Siege is active in the current map context.
+; Entry: M=8, X=8. Exit: C=1 active (A = $8A), C=0 inactive/suppressed; X/Y/DBR preserved.
+PigMoblin_SiegeIsActive:
+{
+  LDA.l MakuTreeQuest
+  BIT.b #!MakuTree_GameCleared : BNE .inactive
+  BIT.b #!MakuTree_SiegeActive : BEQ .inactive
+  LDA.l SavedWorld : BNE .inactive      ; Light World only
+  LDA.b $1B : BNE .inactive             ; Outdoors only
+  LDA.b $10 : CMP.b #$09 : BNE .inactive
+  LDA.b $11 : BNE .inactive
+  LDA.b $8A
+  CMP.b #!SiegeArea_Castle : BEQ .active
+  CMP.b #!SiegeArea_Wayward : BEQ .active
+.inactive
+  CLC
+  RTL
+.active
+  SEC
+  RTL
+}
+
+; Spawn the next missing siege Moblin ($9C) for the current Light World siege area.
+; Entry: M=8, X=8. Exit: C=1 and Y = spawned slot on spawn; C=0 if inactive/full/no slot.
+; Preserves X and DBR.
+PigMoblin_SiegeCheckAndSpawn:
+{
+  PHB
+  LDA.b #$7E : PHA : PLB                ; DB=$7E so Spr* (.w) hit WRAM, ROM tables use .l
+  JSL PigMoblin_SiegeIsActive : BCS +
+    JMP .no_spawn
+  +
+
+  ; Determine wave cap and table base offset for $0B vs $23
+  CMP.b #!SiegeArea_Castle : BNE .wayward_cfg
+    LDA.b #!SiegeCap_Castle : STA.b $0A
+    LDA.b #$00 : STA.b $0B              ; Castle table starts at byte offset 0
+    BRA .count_live
+.wayward_cfg
+  LDA.b #!SiegeCap_Wayward : STA.b $0A
+  LDA.b #(!SiegeCap_Castle*5) : STA.b $0B ; Wayward table follows Castle entries
+
+.count_live
+  STZ.b $09                             ; live Pig Moblin count
+  LDY.b #$0F
+.cnt_loop
+  LDA.w SprState, Y : BEQ .cnt_next
+  LDA.w SprType, Y : CMP.b #Sprite_PigMoblin : BNE .cnt_next
+    INC.b $09
+.cnt_next
+  DEY : BPL .cnt_loop
+
+  LDA.b $09 : CMP.b $0A : BCS .no_spawn ; wave already at cap
+
+  ; Compute 5-byte table index = $0B + live_count * 5 -> save in $09 (safe across SpawnDynamically)
+  ASL A : ASL A : CLC : ADC.b $09 : ADC.b $0B : STA.b $09
+
+  LDA.b #Sprite_PigMoblin
+  JSL Sprite_SpawnDynamically : BMI .no_spawn
+
+  ; Configure spawned Moblin from PigMoblin_SiegeWaveTable (db x_lo, x_hi, y_lo, y_hi, subtype)
+  PHX
+  LDX.b $09
+  LDA.l PigMoblin_SiegeWaveTable+0, X : STA.w SprX, Y
+  LDA.l PigMoblin_SiegeWaveTable+1, X : STA.w SprXH, Y
+  LDA.l PigMoblin_SiegeWaveTable+2, X : STA.w SprY, Y
+  LDA.l PigMoblin_SiegeWaveTable+3, X : STA.w SprYH, Y
+  LDA.l PigMoblin_SiegeWaveTable+4, X
+  STA.w SprSubtype, Y
+  STA.w SprMiscD, Y
+  BEQ .green_stats
+    LDA.b #$14 : STA.w SprHealth, Y
+    LDA.b #$08 : STA.w SprBump, Y
+.green_stats
+  LDA.b $EE : STA.w SprFloor, Y
+  LDA.b #$80 : STA.l PigMoblin_VramState
+  LDA.b $8A : STA.l PigMoblin_LastArea
+  LDA.b #$00 : STA.l PigMoblin_LastInd
+  PLX
+  PLB
+  SEC
+  RTL
+
+.no_spawn
+  PLB
+  CLC
+  RTL
+}
+
+; 5 bytes per wave member: db x_lo, x_hi, y_lo, y_hi, subtype (0=Green, 1=Blue Elite)
+PigMoblin_SiegeWaveTable:
+  ; Kalyxo Castle ($0B) courtyard siege wave (3 entries)
+  db $F0, $06, $A0, $04, $00            ; Green Fortress Guard (west flank)
+  db $60, $07, $A0, $04, $00            ; Green Fortress Guard (east flank)
+  db $28, $07, $40, $04, $01            ; Blue Elite Captain (center terrace approach)
+  ; Wayward Village ($23) siege wave (2 entries)
+  db $40, $07, $60, $0A, $00            ; Green Fortress Guard (west plaza)
+  db $B0, $07, $A0, $0A, $01            ; Blue Elite Captain (east plaza)
+
+assert pc() <= $6A9540, "PigMoblin Siege spawner exceeded Bank $6A slice ($6A93D0..$6A953F)"
+pullpc
+endif
