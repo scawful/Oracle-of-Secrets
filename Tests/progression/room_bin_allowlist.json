@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "comment": "In-play room object stream records that the saved Yaze room does not contain ('bin-only geometry'), allowed by Tests/test_room_bin_vs_saved_room.py. Rows are [layer, object id, x, y, size]. A group with needs_ruling=false carries its ruling text (who, when, what); the six water-state groups were classified 'intended water-state delta' by coord8 on 2026-12-06 under scawful's standing permission as relayed by coord8 (recorded as coord8's classification, not a direct scawful ruling; scawful can overrule by flipping a group back to needs_ruling=true or removing it). The $26 High stray stair and the C9 under it at (40,41) were pulled from play by 9fa2c2ccf (scawful 2026-12-06, 'Pull it now', then 'keep as is'), so they are not allowlisted. The five D4 room $26 rim walls (061 (48,37) s2, 001 (44,41) s2, 061 (48,40) s1, 104 (48,41), 106 (40,41)) are deliberately NOT listed: they were the bug this test exists to catch.",
+  "groups": [
+    {
+      "id": "d4_26_high_water_d9",
+      "room": "0x26",
+      "state": "High",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "High-water stream (Data/Rooms/d4_water/26-high.bin) draws layer-1 object 0x0D9 (water fill) at these positions; the saved Yaze room $26 is the Low-water layout and has none of them, so Yaze does not show the High-water fill. It is the D4 water-level swap itself.",
+      "objects": [
+        [1, "0x0D9", 34, 14, 10],
+        [1, "0x0D9", 38, 12, 6],
+        [1, "0x0D9", 11, 12, 14],
+        [1, "0x0D9", 11, 43, 14],
+        [1, "0x0D9", 11, 23, 7],
+        [1, "0x0D9", 11, 27, 7],
+        [1, "0x0D9", 13, 23, 7],
+        [1, "0x0D9", 13, 30, 7],
+        [1, "0x0D9", 21, 44, 14],
+        [1, "0x0D9", 22, 12, 14],
+        [1, "0x0D9", 21, 14, 14],
+        [1, "0x0D9", 31, 39, 11],
+        [1, "0x0D9", 27, 51, 13],
+        [1, "0x0D9", 43, 51, 13],
+        [1, "0x0D9", 47, 47, 10],
+        [1, "0x0D9", 40, 48, 9]
+      ]
+    },
+    {
+      "id": "d4_26_high_water_c9",
+      "room": "0x26",
+      "state": "High",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "High-water stream (Data/Rooms/d4_water/26-high.bin) draws layer-1 object 0x0C9 (water fill) at these positions; the saved Yaze room $26 has none of them. It is the D4 water-level swap itself.",
+      "objects": [
+        [1, "0x0C9", 12, 13, 7],
+        [1, "0x0C9", 12, 28, 7],
+        [1, "0x0C9", 18, 47, 5],
+        [1, "0x0C9", 18, 18, 4],
+        [1, "0x0C9", 22, 13, 14],
+        [1, "0x0C9", 18, 13, 6],
+        [1, "0x0C9", 12, 47, 5],
+        [1, "0x0C9", 22, 45, 13],
+        [1, "0x0C9", 18, 45, 5],
+        [1, "0x0C9", 21, 47, 13],
+        [1, "0x0C9", 29, 13, 14],
+        [1, "0x0C9", 12, 39, 7],
+        [1, "0x0C9", 32, 40, 7],
+        [1, "0x0C9", 34, 50, 13],
+        [1, "0x0C9", 28, 50, 5],
+        [1, "0x0C9", 50, 50, 5],
+        [1, "0x0C9", 50, 48, 5],
+        [1, "0x0C9", 40, 48, 9]
+      ]
+    },
+    {
+      "id": "d4_37_closed_inlet",
+      "room": "0x37",
+      "state": "Closed",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "The Closed stream (inlet closed) differs from the saved Yaze room $37, which holds the inlet-open layout; these three records exist only in the closed stream (it lacks the saved layer-1 0x0C9 at (55,51)). It is the D4 inlet state swap itself.",
+      "objects": [
+        [0, "0x034", 11, 32, 2],
+        [2, "0x05D", 22, 32, 6],
+        [2, "0x05D", 34, 32, 6]
+      ]
+    },
+    {
+      "id": "d4_25_high_water_stairs",
+      "room": "0x25",
+      "state": "High",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "Room $25 High stream is build-generated (Dungeons/generated/d4_water/25-high.bin); the rows come from the tracked Data/Rooms/d4_water/25-high.bin diff against the saved canonical Low room and were not re-checked against a fresh build. Layer-0 water stairs 0x133 and 0x135 that the saved Yaze room lacks. Only evaluated when the generated stream exists. It is the D4 water-level swap itself.",
+      "objects": [
+        [0, "0x133", 30, 25, 0],
+        [0, "0x133", 12, 39, 0],
+        [0, "0x135", 42, 25, 0],
+        [0, "0x135", 51, 39, 0]
+      ]
+    },
+    {
+      "id": "d4_25_high_water_d9",
+      "room": "0x25",
+      "state": "High",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "Room $25 High stream (build-generated; provenance as d4_25_high_water_stairs) draws layer-1 0x0D9 water fill that the saved Yaze room lacks. It is the D4 water-level swap itself.",
+      "objects": [
+        [1, "0x0D9", 22, 26, 14],
+        [1, "0x0D9", 38, 26, 10],
+        [1, "0x0D9", 22, 36, 12],
+        [1, "0x0D9", 38, 36, 8],
+        [1, "0x0D9", 6, 40, 15],
+        [1, "0x0D9", 22, 40, 15],
+        [1, "0x0D9", 38, 40, 15],
+        [1, "0x0D9", 54, 40, 3],
+        [1, "0x0D9", 6, 54, 12],
+        [1, "0x0D9", 22, 54, 12],
+        [1, "0x0D9", 38, 54, 12],
+        [1, "0x0D9", 54, 54, 0]
+      ]
+    },
+    {
+      "id": "d4_25_high_water_c9",
+      "room": "0x25",
+      "state": "High",
+      "needs_ruling": false,
+      "ruling": "intended water-state delta (coord8 2026-12-06)",
+      "reason": "Room $25 High stream (build-generated; provenance as d4_25_high_water_stairs) draws layer-1 0x0C9 water fill that the saved Yaze room lacks. It is the D4 water-level swap itself.",
+      "objects": [
+        [1, "0x0C9", 22, 26, 14],
+        [1, "0x0C9", 38, 26, 10],
+        [1, "0x0C9", 22, 36, 12],
+        [1, "0x0C9", 38, 36, 8],
+        [1, "0x0C9", 6, 40, 15],
+        [1, "0x0C9", 22, 40, 15],
+        [1, "0x0C9", 38, 40, 15],
+        [1, "0x0C9", 54, 40, 3],
+        [1, "0x0C9", 6, 54, 12],
+        [1, "0x0C9", 22, 54, 12],
+        [1, "0x0C9", 38, 54, 12],
+        [1, "0x0C9", 54, 54, 0]
+      ]
+    }
+  ]
+}
