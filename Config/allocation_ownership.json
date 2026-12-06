@@ -347,6 +347,10 @@
       "source_set": "shared",
       "path": "Overworld/special_overworld_semantic.asm"
     },
+    "shared:Overworld/tile_type_fast.asm": {
+      "source_set": "shared",
+      "path": "Overworld/tile_type_fast.asm"
+    },
     "shared:Sprites/NPCs/farore_d8_graphics.asm": {
       "source_set": "shared",
       "path": "Sprites/NPCs/farore_d8_graphics.asm"
@@ -6545,6 +6549,27 @@
         "symbol": "BossFx_TblA",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "lyra_word_memo_7f8040",
+      "owner": "Lyra special overworld semantic/terrain word memo ($7F8040-$7F80B3)",
+      "space": "wram",
+      "base": 8355904,
+      "size": 116,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile cache inside vanilla UNUSED_7F74D8, below the attract storybook buffer at $7F8100: area stamp + 8 direct-mapped Lyra_SemanticCollisionWord entries ($7F8040-$7F8081) and area stamp + 8 Lyra_TerrainWordMemo entries ($7F8082-$7F80B3). Only read outdoors on Lyra maps $80-$BF.",
+      "reset": "Each memo clears itself when its stamp ($A500|$8A / $A600|$8A) differs from the live area; stale data from other users only costs a miss after an area change.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Overworld/tile_type_fast.asm",
+        "shared:Overworld/special_overworld_semantic.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "!LyraWordMemo_Area = $7F8040",
+        "!LyraTerrainMemo_Area = $7F8082"
+      ]
     },
     {
       "id": "sky_d8_gate_bank70",
