@@ -232,7 +232,7 @@ GarrisonBell_IsSpriteOnTreadle:
 ; -----------------------------------------------------------------------------
 ; GarrisonBell_OnSwapBackLatch / GarrisonBell_OnSwapBackRelease
 ; Called by D8Farore_CheckPlateAutoLatch when swapping from Farore back to Link.
-; No-op outside !GarrisonBell_Room. Preserves A, X, Y, DBR, P.
+; No-op outside !GarrisonBell_Room. Preserves X, Y, DBR, P (clobbers A).
 ; -----------------------------------------------------------------------------
 GarrisonBell_OnSwapBackLatch:
 {
@@ -280,6 +280,11 @@ GarrisonBell_InitRoomLocal:
   LDA.b #$01 : STA.w $0466
 
 .check_place
+  ; If re-entering while still swapped into Farore, reset both actors cleanly.
+  LDA.l !GBell_SwapActive : BEQ .check_unplaced
+    JSL GarrisonBell_ResetToAccessibleGround
+    RTS
+.check_unplaced
   CPX.b #$10 : BCS .done
   LDA.w SprState,X : BEQ .done
   LDA.w SprMiscB,X : BNE .done
@@ -455,6 +460,16 @@ GarrisonBell_OnTransitionWait:
 .in_garrison
   LDA.b $11 : BEQ .done
   CMP.b #$05 : BEQ .done ; shutter-open animation triggered by bell latch
+  ; Pit/fall respawn ($06-$08) or room-reset ($0F): restore both actors cleanly
+  ; onto accessible ground while preserving any latched bell room flag.
+  CMP.b #$06 : BEQ .reset_ground
+  CMP.b #$07 : BEQ .reset_ground
+  CMP.b #$08 : BEQ .reset_ground
+  CMP.b #$0F : BNE .clear_transient
+.reset_ground
+    JSL GarrisonBell_ResetToAccessibleGround
+    BRA .done
+.clear_transient
     LDA.w !GBellW_State
     AND.b #(!GBellState_BellLatched|!GBellState_GateOpen)
     STA.w !GBellW_State

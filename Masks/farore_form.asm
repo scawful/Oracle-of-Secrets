@@ -182,6 +182,9 @@ FaroreSwap_IsSceneEligible:
   LDA.l Crystals : AND.b #$80 : BNE .no  ; D8 Sky crystal already cleared -> solo
   BRA .yes
 .check_partner
+if !ENABLE_D8_FARORE_GRAPHICS == 1 && defined("GARRISON_WIND_BELL_DEFINED")
+  JSL D8Farore_IsPartnerAllowlisted : BCS .yes
+endif
   JSR FaroreSwap_FindPartnerSlot : BCS .yes
   BRA .no
 
@@ -372,8 +375,11 @@ endif
     DEC : STA.l FaroreSwap_Cooldown
 
 .check_d8_latch
-  ; Never allow FaroreSwap_PartnerReady ($7F5F70) to outlive D8 across exits/warps.
+  ; Never allow FaroreSwap_PartnerReady ($7F5F70) to outlive partner scenes across exits/warps.
   JSL LinkGraphics_IsD8 : BCS .check_scene
+if !ENABLE_D8_FARORE_GRAPHICS == 1 && defined("GARRISON_WIND_BELL_DEFINED")
+  JSL D8Farore_IsPartnerAllowlisted : BCS .check_scene
+endif
     LDA.b #$00 : STA.l FaroreSwap_PartnerReady
 
 .check_scene

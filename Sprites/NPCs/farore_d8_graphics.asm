@@ -40,6 +40,9 @@ D8Farore_GraphicsStart:
 D8Farore_IsMember:
 {
   PHP : REP #$20 : PHA
+if defined("GARRISON_WIND_BELL_DEFINED")
+  JSL GarrisonBell_IsRoom : BCS .yes
+endif
   SEP #$20
   LDA.l $7E001B : BEQ .no
   LDA.l $7E040C : CMP.b #$04 : BNE .no

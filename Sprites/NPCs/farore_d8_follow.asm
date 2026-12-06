@@ -798,6 +798,13 @@ D8Farore_JoinBehind:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
+  ; In Garrison Wind-Bell gallery, stage Farore on accessible East gallery
+  ; ground across the wooden louvers instead of behind Link.
+  JSL GarrisonBell_IsRoom : BCC .d8_join
+    JSL GarrisonBell_Tick
+    JSR D8Farore_SyncRenderStateLocal
+    PLB : PLP : RTL
+.d8_join
   LDY.b #$00
 .try
   PHY
@@ -1244,6 +1251,7 @@ pullpc
 
 ; Royal Garrison Wind-Bell Gate (Bank $2A tail $2AFB00-$2AFFFF, 1,280 B;
 ; strictly >= $2AFB00 so it never collides with Fortress D9 $2AF820-$2AFAFF).
+!GARRISON_WIND_BELL_DEFINED = 1
 pushpc
 org $2AFB00 ; @manifest-org-bank=$2A
 incsrc "Dungeons/garrison_wind_bell.asm"
