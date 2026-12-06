@@ -662,6 +662,14 @@
     "shared:Dungeons/gbc_dungeon_mechanics.asm": {
       "source_set": "shared",
       "path": "Dungeons/gbc_dungeon_mechanics.asm"
+    },
+    "shared:Dungeons/Data/abyss_gbc_sprites/abyss_gbc_sprites_data.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Data/abyss_gbc_sprites/abyss_gbc_sprites_data.asm"
+    },
+    "shared:Scripts/Generate/gen_abyss_gbc_sprites.py": {
+      "source_set": "shared",
+      "path": "Scripts/Generate/gen_abyss_gbc_sprites.py"
     }
   },
   "claims": [
@@ -5292,14 +5300,14 @@
     },
     {
       "id": "mermaid_form_rom_bank71",
-      "owner": "Mermaid Link Form sparse 4BPP burst art & runtime (Bank $71:$E000..$71:$FFFF)",
+      "owner": "Mermaid Link form sparse 4BPP burst art ($71E000-$71EBFF) and runtime code ($71EC00-$71EFFF)",
       "space": "snes_rom",
       "base": 7462912,
-      "size": 8192,
+      "size": 4096,
       "status": "shared",
       "condition": {},
       "lifetime": "8 KiB Bank $71 tail slice strictly after Abyss GBC minibosses ($718000..$7194B6). Holds 3,072 B Mermaid_GfxData ($71E000..$71EBFF) plus Mermaid_IsUnderwaterArea / Mermaid_Maintain / Mermaid_LinkDmaPrefix ($71EC00..$71FFFF).",
-      "reset": "Immutable ROM.",
+      "reset": "Bounded by assert pc() == $71EC00 (data) and assert pc() <= $71F000 (code).",
       "save": "Not persisted.",
       "provenance": [
         "shared:Core/Generated/mermaid_link_data.asm",
@@ -6897,6 +6905,33 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "GbcMech_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_gbc_sprites_bank71",
+      "owner": "Eon Abyss indoor GBC sprite sheet overflow ($9C Wizzrobe, $C5/$C6 CrystalSwitch & SpikeBlock) in Bank $71 ($71F000-$71FFFF)",
+      "space": "snes_rom",
+      "base": 7467008,
+      "size": 4096,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable 3bpp LC-LZ2 indoor Eon Abyss GBC sprite sheets ($9C, $C5, $C6) emitted by Scripts/Generate/gen_abyss_gbc_sprites.py strictly in $71F000-$71FFFF (above Masks/mermaid_form.asm bounded at $71F000), keeping Bank $69 primary sheets strictly below sheet_overrides.asm at $69B000.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $720000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Dungeons/Data/abyss_gbc_sprites/abyss_gbc_sprites_data.asm",
+        "shared:Scripts/Generate/gen_abyss_gbc_sprites.py"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $71F000 ; @manifest-org-bank=$71",
+        "AbyssGbcSpr_Bank71Start:",
+        "AbyssGbcSpr_Bank71End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/Data/abyss_gbc_sprites/abyss_gbc_sprites_data.asm",
+        "symbol": "AbyssGbcSpr_Bank71Start",
         "bank00_mirror": false
       }
     }

@@ -139,6 +139,11 @@ def render_asm() -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--donor", type=Path, default=DONOR_PNG, help="OOA spr_link.png path")
+    ap.add_argument(
+        "--from-donor",
+        action="store_true",
+        help="Re-extract flat 2bpp frames from OOA spr_link.png instead of the committed editable PNG",
+    )
     ap.add_argument("--from-png", type=Path, nargs="?", const=OUT_PNG, default=None, help="Pack from Yaze editable PNG")
     ap.add_argument("--check", action="store_true", help="Verify generated outputs match source")
     args = ap.parse_args(argv)
@@ -147,8 +152,12 @@ def main(argv: list[str] | None = None) -> int:
     pal_bytes = kit.encode_bgr555_pal(pal_words)
     pal_rgb = kit.make_unique_strip_palette(pal_words, preferred_indices=(5, 8, 9))
 
-    if args.from_png is not None:
+    if args.from_donor:
+        frames = extract_donor_frames(args.donor)
+    elif args.from_png is not None:
         frames = frames_from_editable_png(args.from_png, pal_rgb)
+    elif OUT_PNG.is_file():
+        frames = frames_from_editable_png(OUT_PNG, pal_rgb)
     else:
         frames = extract_donor_frames(args.donor)
 
