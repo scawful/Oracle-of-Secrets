@@ -1876,6 +1876,13 @@ NATIVE_AUTHORING_METADATA_END_PC = 0x26F000
 # table start. Each entry: (source, physical address) -> (maximum end, required
 # assert lines). Anything else in the bank keeps the ordinary refusal.
 BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA = {
+    ("Overworld/special_overworld_resident.asm", 0x4DC100): (
+        0x4DC200,
+        (
+            r"assert\s+!LYRA_STRIPE_STASH_CODE_END\s*==\s*\$4DC200\b",
+            r"assert\s+pc\(\)\s*<=\s*!LYRA_STRIPE_STASH_CODE_END\b",
+        ),
+    ),
     ("Overworld/special_overworld_resident.asm", 0x4DC200): (
         0x4DC800,
         (

@@ -61,12 +61,22 @@ if !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY != 0
 endif
 endif
 
+; Stripe stash (claim lyra_stripe_stash_7f80b4 / lyra_stripe_stash_code_4dc100).
+!LyraStripe_Key  = $7F80B4 ; native X (Tile16*8) of the stashed tile
+!LyraStripe_W    = $7F80B6 ; 4 words, quadrant 0/1/2/3, ends $7F80BE
+!LyraStripe_Req  = $7F80BE ; 1 = quadrant-0 read in flight, 2 = row stashed, 0 = idle
+!LYRA_STRIPE_STASH_CODE     = $4DC100
+!LYRA_STRIPE_STASH_CODE_END = $4DC200
+assert !LYRA_STRIPE_STASH_CODE_END == $4DC200
+assert (!LYRA_CURRENT_RESIDENT_CODE_BASE&$7FFFFF) >= !LYRA_STRIPE_STASH_CODE_END, "Resident code overlaps the stripe stash slice"
+assert (!LYRA_CURRENT_RESIDENT_CODE_BASE&$7F0000) == (!LYRA_STRIPE_STASH_CODE&$7F0000), "Stripe stash helpers must share the resident code bank (JSR)"
+
 ; Every hook enters M16/X16. Preserve X/Y/DBR/D and all caller flags except
 ; loaded-word N/Z. Capture the native word before classification, so every
 ; refused lookup retains its original operand. Use DP0 and binary arithmetic
 ; internally; restore caller D and decimal state before returning.
 ; Full hooks also replace the following four-byte native long store.
-macro LyraResidentWord(name, old, quadrant, source, full, destination)
+macro LyraResidentWord(name, old, quadrant, source, full, destination, stash)
 <name>:
     ; Fast native bypass for LW/DW (< $80): preserves C/V/D/I, sets N/Z from A.
     LDA.l $7E008A : AND.w #$0080 : BNE ?special
@@ -118,6 +128,21 @@ if <full> == 1
     STA.l <destination>, X
     RTL
 else
+if <stash> == 1
+  if <quadrant> == $0000
+    ; Quadrant 0 opens a stripe tile: ask the lookup to stash all four words.
+    LDA.w #$0001 : STA.l !LyraStripe_Req
+  else
+    ; Quadrants 1-3 of the tile quadrant 0 just resolved (same X, same $02).
+    PHP
+    TXA : CMP.l !LyraStripe_Key : BNE ?slow
+    LDA.l !LyraStripe_W+<quadrant>
+    PLP : PHA : PLA
+    RTL
+?slow:
+    PLP
+  endif
+endif
     PHP : PHD
     LDA.l <old>, X : PHA
     LDA.w #<quadrant>
@@ -147,25 +172,28 @@ Lyra_ResidentStripeFinish:
     BCC Lyra_ResidentStripeRestore
     STA $07,S
 Lyra_ResidentStripeRestore:
+    LDA.l !LyraStripe_Req : BEQ .no_stash
+    JSR Lyra_StripeStashCommit
+.no_stash:
     PLA : PLY : PLX : PLA : PLD : PLP
     PHA : PLA
     RTL
-%LyraResidentWord(Lyra_ResidentFull0, $8000, $0000, Lyra_ResidentFullWord, 1, $7F2000)
-%LyraResidentWord(Lyra_ResidentFull1, $8002, $0002, Lyra_ResidentFullWord, 1, $7F2000)
-%LyraResidentWord(Lyra_ResidentFull2, $8004, $0004, Lyra_ResidentFullWord, 1, $7F2040)
-%LyraResidentWord(Lyra_ResidentFull3, $8006, $0006, Lyra_ResidentFullWord, 1, $7F2040)
-%LyraResidentWord(Lyra_ResidentHorizontal0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentHorizontalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentHorizontal1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentHorizontalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentHorizontal2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentHorizontalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentHorizontal3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentHorizontalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentVertical0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentVerticalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentVertical1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentVerticalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentVertical2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentVerticalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentVertical3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentVerticalWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentMutable0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentMutableWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentMutable1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentMutableWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentMutable2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentMutableWord, 0, $000000)
-%LyraResidentWord(Lyra_ResidentMutable3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentMutableWord, 0, $000000)
+%LyraResidentWord(Lyra_ResidentFull0, $8000, $0000, Lyra_ResidentFullWord, 1, $7F2000, 0)
+%LyraResidentWord(Lyra_ResidentFull1, $8002, $0002, Lyra_ResidentFullWord, 1, $7F2000, 0)
+%LyraResidentWord(Lyra_ResidentFull2, $8004, $0004, Lyra_ResidentFullWord, 1, $7F2040, 0)
+%LyraResidentWord(Lyra_ResidentFull3, $8006, $0006, Lyra_ResidentFullWord, 1, $7F2040, 0)
+%LyraResidentWord(Lyra_ResidentHorizontal0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentHorizontalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentHorizontal1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentHorizontalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentHorizontal2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentHorizontalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentHorizontal3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentHorizontalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentVertical0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentVerticalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentVertical1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentVerticalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentVertical2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentVerticalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentVertical3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentVerticalWord, 0, $000000, 1)
+%LyraResidentWord(Lyra_ResidentMutable0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentMutableWord, 0, $000000, 0)
+%LyraResidentWord(Lyra_ResidentMutable1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentMutableWord, 0, $000000, 0)
+%LyraResidentWord(Lyra_ResidentMutable2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentMutableWord, 0, $000000, 0)
+%LyraResidentWord(Lyra_ResidentMutable3, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0006, $0006, Lyra_ResidentMutableWord, 0, $000000, 0)
 
 ; Internal M16/X16 helpers return C set only for a qualified remap word.
 ; At entry:3,S=quadrant,5,S=native Y,7,S=native X,9,S=native word.
@@ -404,6 +432,9 @@ Lyra_ResidentPageLookup:
     TYA : AND.w #$0006 : ORA.b $00 : TAY ; row_id * 8 + quad * 2
     LDA.l !_RES_DIR+3, X : STA.b $00
     LDA.l !_RES_DIR+5, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
+    LDA.l !LyraStripe_Req : BEQ .read
+    JSR Lyra_StripeStashFill
+.read:
     LDA.b [$00], Y : TAX
     PLA : STA.b $02 : PLA : STA.b $00
     TXA : SEC : RTS
@@ -430,6 +461,60 @@ Lyra_ResidentIndexToRow:
     PLY
     CLC : RTS
 Lyra_ResidentLookup_End:
+
+
+Lyra_ResidentQuadrantMasks:
+    dw $0000, $0009, $0001, $0008 ; small, large, wide, tall
+Lyra_ResidentHorizontalOffsets:
+    dw $03D0, $0410
+Lyra_ResidentVerticalOffsets:
+    dw $0410, $F410
+Lyra_ResidentAtlasCodeEnd:
+assert pc() <= !LYRA_CURRENT_RESIDENT_CODE_END, "Resident atlas code exceeds explicit origin"
+assert Lyra_ResidentAtlasCodeEnd-Lyra_ResidentAtlasCodeStart <= $0600
+pullpc
+
+; Stripe stash helpers and the item query adapter, in the free slice just
+; below the resident word code (same bank: plain JSR in both directions).
+pushpc
+org !LYRA_STRIPE_STASH_CODE
+Lyra_StripeStashCodeStart:
+; Camera stripes read the four quadrant words of one Tile16 back to back
+; (BufferAndBuildMap16Stripes_Horizontal/Vertical). Quadrant 0 resolves the
+; resident row once; these helpers keep all four words so quadrants 1-3 skip
+; the buffer-delta, physical-page and two-level index work (same words,
+; same refusals: every refusal reason is quadrant-independent).
+;
+; From Lyra_ResidentPageLookup when a quadrant-0 stripe read is in flight.
+; M16/X16, D=0, [$00]=row word table, Y=row*8+quadrant*2. Keeps A/X/Y.
+Lyra_StripeStashFill:
+    PHA : PHY
+    TYA : AND.w #$FFF8 : TAY
+    LDA.b [$00], Y : STA.l !LyraStripe_W+0 : INY : INY
+    LDA.b [$00], Y : STA.l !LyraStripe_W+2 : INY : INY
+    LDA.b [$00], Y : STA.l !LyraStripe_W+4 : INY : INY
+    LDA.b [$00], Y : STA.l !LyraStripe_W+6
+    LDA.w #$0002 : STA.l !LyraStripe_Req
+    PLY : PLA
+    RTS
+Lyra_StripeStashFill_End:
+
+; From Lyra_ResidentStripeRestore with A=!LyraStripe_Req (nonzero).
+; 3,S=quadrant, 5,S=native Y, 7,S=native X (Tile16*8), 9,S=result word.
+; Req=2: resident row stashed. Req=1: refused/miss, so every quadrant is
+; the native fallback word. X is restored by the caller.
+Lyra_StripeStashCommit:
+    CMP.w #$0002 : BEQ .commit
+    LDA $07,S : TAX
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+0, X : STA.l !LyraStripe_W+0
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+2, X : STA.l !LyraStripe_W+2
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+4, X : STA.l !LyraStripe_W+4
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+6, X : STA.l !LyraStripe_W+6
+.commit:
+    LDA $07,S : STA.l !LyraStripe_Key
+    LDA.w #$0000 : STA.l !LyraStripe_Req
+    RTS
+Lyra_StripeStashCommit_End:
 
 ; Item query adapter. M16/X16; X=validated even terrain byte offset (<$2000),
 ; Y=validated Tile16*8+quarter*2 (<$8000). A returns the same word
@@ -470,16 +555,8 @@ endif
     PLX : PLA : PLD : PLP
     CLC : RTL
 Lyra_ResidentReadTerrainWord_End:
-
-Lyra_ResidentQuadrantMasks:
-    dw $0000, $0009, $0001, $0008 ; small, large, wide, tall
-Lyra_ResidentHorizontalOffsets:
-    dw $03D0, $0410
-Lyra_ResidentVerticalOffsets:
-    dw $0410, $F410
-Lyra_ResidentAtlasCodeEnd:
-assert pc() <= !LYRA_CURRENT_RESIDENT_CODE_END, "Resident atlas code exceeds explicit origin"
-assert Lyra_ResidentAtlasCodeEnd-Lyra_ResidentAtlasCodeStart <= $0600
+Lyra_StripeStashCodeEnd:
+assert pc() <= !LYRA_STRIPE_STASH_CODE_END, "Stripe stash code exceeds its slice"
 pullpc
 
 ; Full: a three-byte LDA.w plus four-byte STA.l. Each stripe replaces
