@@ -213,7 +213,7 @@ class FortressD9SourceContractTests(unittest.TestCase):
         dungeons = DUNGEONS_ASM.read_text(encoding="utf-8")
         self.assertIn("org $2AF820 ; @manifest-org-bank=$2A", dungeons)
         self.assertIn('incsrc "Dungeons/fortress_d9_mechanics.asm"', dungeons)
-        self.assertIn("assert pc() <= $2B0000", dungeons)
+        self.assertIn("assert pc() <= $2AFB00", dungeons)
 
         mech = MECHANICS_ASM.read_text(encoding="utf-8")
         self.assertIn("D9ColorFloor_RoomLo   = $7ECFF8", mech)
@@ -256,7 +256,7 @@ class FortressD9Compiled65816Tests(unittest.TestCase):
         start = self.labels["Oracle_FortressD9_MechanicsStart"]
         end = self.labels["Oracle_FortressD9_MechanicsEnd"]
         self.assertGreaterEqual(start, 0x2AF820)
-        self.assertLessEqual(end, 0x2B0000)
+        self.assertLessEqual(end, 0x2AFB00)
 
     def test_room_membership_guards_exclude_04c_and_all_light_world_dungeons(self) -> None:
         h = self._new(db=0x2C)
@@ -364,6 +364,8 @@ class FortressD9Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0011), 0x05, "Shutter animation submodule $05 must be queued")
             self.assertEqual(h.get(0x7E0466), 0x01, "Puzzle chest/switch trigger flag must be set")
             self.assertEqual(h.get(0x7E012F), 0x1B, "Puzzle-solved chime $1B must play")
+            self.assertTrue(h.get(0x7E0403) & 0x20, "Live room-solved flag $0403 bit 5 must be set")
+            self.assertTrue(h.get(0x7EF001 + (0x1C * 2)) & 0x02, "SRAM room flag must persist")
 
             # Step 6: Once solved, stepping back onto Tile A keeps it locked Red
             h.set_link_cell(4, 4)
@@ -371,9 +373,45 @@ class FortressD9Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get16(0x7E2000 + off_a), TILE_RED)
             self.assertEqual(h.get(D9CF_TOGGLE_CT), 3)
 
+            # Step 6b (P1-4): Re-enter solved room $001C after visiting a non-Tag-$39 room
+            # (simulating room load resetting $0468/$068E/$0690 closed and clearing $0403/$0466,
+            # leaving D9CF_ROOM_LO == $1C and SRAM flag set) -> shutters reopen immediately!
+            h.put(0x7E0468, 0x01)
+            h.put(0x7E068E, 0x01)
+            h.put(0x7E0690, 0x01)
+            h.put(0x7E0466, 0x00)
+            h.put(0x7E0403, 0x00)
+            h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
+            self.assertEqual((h.get(0x7E0468), h.get(0x7E068E), h.get(0x7E0690)), (0, 0, 0))
+            self.assertEqual(h.get(0x7E0466), 0x01)
+            self.assertTrue(h.get(0x7E0403) & 0x20)
+
+            # Step 6c (P1-4): Stale transient State=1 on an UNSOLVED room (no $0403/SRAM flag)
+            # resets cleanly instead of softlocking! Also verifies Frost Wing room $008C (>= $80).
+            h.ram[0x2000:0x4000] = b"\x00" * 0x2000
+            h.put16(0x7E00A0, 0x008C)
+            h.put(D9CF_ROOM_LO, 0x8C)
+            h.put(D9CF_STATE, 0x01)
+            h.put(0x7E0403, 0x00)
+            h.put(0x7EF001 + (0x8C * 2), 0x00)
+            off_frost = h.set_bg1_tile16(3, 3, TILE_BLUE)
+            h.set_link_cell(3, 3)
+            h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
+            self.assertEqual(h.get16(0x7E2000 + off_frost), TILE_YELLOW, "Stale solved bit must reset on unsolved room")
+            self.assertEqual(h.get(D9CF_STATE), 0x00)
+            # Finish toggling $008C to Red -> persists at $7EF119 ($7EF001 + $8C*2) bit $02!
+            h.set_link_cell(6, 4)
+            h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
+            h.set_link_cell(3, 3)
+            h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
+            self.assertEqual(h.get(D9CF_STATE), 0x01)
+            self.assertTrue(h.get(0x7EF001 + (0x8C * 2)) & 0x02, "High-bit room $008C SRAM offset must not wrap")
+
             # Step 7: Clean room-entry reset on entering a different D9 room ($005D, 0 puzzle tiles)
             h.ram[0x2000:0x4000] = b"\x00" * 0x2000
             h.put16(0x7E00A0, 0x005D)
+            h.put(0x7E0403, 0x00)
+            h.put(0x7EF001 + (0x5D * 2), 0x00)
             h.put(0x7E0466, 0x00)
             h.set_link_cell(4, 4)
             h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)

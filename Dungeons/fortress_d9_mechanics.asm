@@ -129,14 +129,55 @@ FortressD9_ColorFloor_Reset:
 ; Entry: M=8, X=8, D=0, WRAM-mirrored DBR. Preserves P, DBR, X, Y, and DP $0E.
 ; Clobbers A and DP $00-$0B.
 ; -----------------------------------------------------------------------------
+; Vanilla room-flag persistence for solved Color Floor rooms (0 new SRAM bytes):
+;   live $0403 bit 5 ($20, SetRoomFlag) <-> SRAM $7EF001 + (room*2) bit 1 ($02).
+FortressD9_ColorFloor_IsRoomFlagSet:
+{
+  LDA.w $0403 : BIT.b #$20 : BNE .set
+  REP #$30
+  LDA.b $A0 : AND.w #$00FF : ASL A : TAX
+  SEP #$20
+  LDA.l $7EF001, X : BIT.b #$02
+  SEP #$10
+  BNE .set
+  CLC : RTS
+.set
+  SEC : RTS
+}
+
+FortressD9_ColorFloor_SetRoomFlag:
+{
+  LDA.w $0403 : ORA.b #$20 : STA.w $0403
+  REP #$30
+  LDA.b $A0 : AND.w #$00FF : ASL A : TAX
+  SEP #$20
+  LDA.l $7EF001, X : ORA.b #$02 : STA.l $7EF001, X
+  SEP #$10
+  RTS
+}
+
 FortressD9_ColorFloor_Main:
 {
   PHB : PHK : PLB
   PHP : PHX : PHY
 
-  ; Clean room-entry reset whenever $A0 changes since the previous tick.
-  LDA.b $A0 : CMP.l D9ColorFloor_RoomLo : BEQ .same_room
-    JSL FortressD9_ColorFloor_Reset
+  ; 1. Persistent solved check: if this D9 room was solved on an earlier visit,
+  ;    re-open shutters immediately on re-entry (zero softlock) and skip toggles.
+  JSR FortressD9_ColorFloor_IsRoomFlagSet : BCC .not_persisted
+    JSR FortressD9_ColorFloor_SetRoomFlag
+    LDA.b $A0 : STA.l D9ColorFloor_RoomLo
+    LDA.l D9ColorFloor_State : ORA.b #$01 : STA.l D9ColorFloor_State
+    STZ.w $0468 : STZ.w $068E : STZ.w $0690
+    LDA.b #$01 : STA.w $0466
+    BRL .exit
+  .not_persisted
+
+  ; 2. Unsolved room: reset transient WRAM whenever $A0 changed OR a stale
+  ;    transient solved bit ($01) survived exiting to a non-Tag-$39 room.
+  LDA.b $A0 : CMP.l D9ColorFloor_RoomLo : BNE .do_reset
+  LDA.l D9ColorFloor_State : BIT.b #$01 : BEQ .same_room
+  .do_reset
+    LDA.b $A0 : JSL FortressD9_ColorFloor_Reset
   .same_room
 
   ; Already solved on this visit -> no further tile toggles.
@@ -263,6 +304,7 @@ FortressD9_ColorFloor_CheckSolved:
 
   SEP #$30
   LDA.l D9ColorFloor_State : ORA.b #$01 : STA.l D9ColorFloor_State
+  JSR FortressD9_ColorFloor_SetRoomFlag
   ; Trigger standard ALTTP shutter/chest puzzle-solve completion!
   STZ.w $0468
   STZ.w $068E

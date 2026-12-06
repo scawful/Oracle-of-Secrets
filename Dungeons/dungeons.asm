@@ -44,7 +44,7 @@ pushpc
 org $2AF820 ; @manifest-org-bank=$2A
 incsrc "Dungeons/fortress_d9_mechanics.asm"
 print "End of Fortress D9 Mechanics ($2A) ", pc
-assert pc() <= $2B0000, "Dungeons/fortress_d9_mechanics.asm exceeded Bank $2A tail ($2AF820-$2AFFFF)"
+assert pc() <= $2AFB00, "Dungeons/fortress_d9_mechanics.asm exceeded Bank $2A slice ($2AF820-$2AFAFF)"
 pullpc
 
 ; Tag: Holes8

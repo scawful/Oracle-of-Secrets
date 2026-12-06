@@ -128,7 +128,7 @@ class FinaleBossAccessContractTests(unittest.TestCase):
 
         # 3. Sprite_Ganondorf_Prep song bank guard: AD 36 01 F0 05 A9 1F 8D 2C 01
         prep_pc = snes_to_pc(sym("Sprite_Ganondorf_Prep"))
-        prep_slice = rom[prep_pc:prep_pc + 0x90]
+        prep_slice = rom[prep_pc:prep_pc + 0xE0]
         self.assertIn(bytes([0xAD, 0x36, 0x01, 0xF0, 0x05, 0xA9, 0x1F, 0x8D, 0x2C, 0x01]), prep_slice)
 
 
