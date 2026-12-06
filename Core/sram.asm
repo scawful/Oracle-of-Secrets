@@ -280,9 +280,12 @@ StoryProgress2          = $7EF3C6
 ;   bit 0: Has met Link (0=no, 1=yes)
 ;   bit 1: Has the Maku Seed (granted once at 8 essences; opens the
 ;          Fortress of Secrets, see Overworld/overlays.asm)
+;   bit 2: Game cleared / post-game peacetime unlocked (set by credits save
+;          at $0EBCD9; drives File Select clear badge and LW peacetime reopen)
 MakuTreeQuest           = $7EF3D4
 !MakuTree_Met           = $01
 !MakuTree_HasSeed       = $02
+!MakuTree_GameCleared   = $04
 
 ; Reserved for future story flags
 ReservedStory           = $7EF3D5

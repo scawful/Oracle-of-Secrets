@@ -41,6 +41,11 @@ org $0CCE1B ; FileSelect_UploadLinoleum ; @hook module=Core
 org $0CCDE6 ; FileSelect_InitializeGFX, JSL LoadFileSelectGraphics ; @hook module=Core
   JSL OracleFS_LoadGfx
 
+assert read4($0CCEC0) == $0CCEDC22 || read1($0CCEC0) == $22, "FileSelect_Main HandleInput JSL moved"
+org $0CCEC0 ; FileSelect_Main, JSL FileSelect_HandleInput ; @hook module=Core name=OracleFS_HandleInputWithBadges kind=jsl target=OracleFS_HandleInputWithBadges expected_m=8 expected_x=8 protected_size=4
+  JSL OracleFS_HandleInputWithBadges
+assert pc() == $0CCEC4
+
 ; FancyBackgroundTileMap words (vanilla value in the comment).
 org $0CE200 : dw $35AF                ; header row 3 fill ($347F)
 org $0CE216 : dw $3587                ; header row 4 fill ($347F)
@@ -144,6 +149,9 @@ OracleFS_LoadGfx:
   LDA.l OracleFS_TextPal+0 : STA.l $7EC332 : STA.l $7EC532
   LDA.l OracleFS_TextPal+2 : STA.l $7EC334 : STA.l $7EC534
 
+  ; Upload Golden Triforce clear-file badge tiles ($EC/$ED/$FC/$FD) & OBJ pal 6 colors 12-15.
+  JSL OracleFS_LoadBadgeGfx
+
   SEP #$20
   INC.b $15                           ; upload palettes this NMI
   PLB : PLP
@@ -151,4 +159,102 @@ OracleFS_LoadGfx:
 }
 
 assert pc() <= $59AB00, "File Select overlaps the Syrup room pages"
+
+; =========================================================
+; File Select Clear-File Badge (Bank $6A slice $6A9300..$6A97FF,
+; strictly after Credits save/exit $6A9160..$6A92FF and before @act3-routes $6A9800).
+; Draws an 8x8 Golden Triforce Crest in OAM slots 25-27 ($0864/$0868/$086C)
+; at X=$E0, Y=$48/$68/$88 (exact 8px column between 10th heart $DF and gold frame $E8)
+; for every valid save slot with !MakuTree_GameCleared set.
+; =========================================================
+org $6A9300 ; @manifest-org-bank=$6A
+
+!OracleFS_BadgeX     = $E0
+!OracleFS_BadgeChar  = $EC            ; 8x8 OBJ sprite using char $EC (VRAM $4EC0)
+!OracleFS_BadgeProps = $3C            ; priority 3, OBJ palette 6, name table 0
+
+; Called from OracleFS_LoadGfx while force blank ($2100=$80) and VMAIN=$80 are active.
+; Entry/Exit: M=16, X=8, DB=$00.
+OracleFS_LoadBadgeGfx:
+{
+  ; Char $EC -> VRAM word $4EC0 (32 bytes, 1 4BPP tile)
+  LDA.w #$4EC0 : STA.w $2116
+  LDA.w #OracleFS_BadgeTiles&$FFFF : STA.w $4302
+  LDA.w #$0020 : STA.w $4305
+  LDA.w #$1801 : STA.w $4300
+  SEP #$20
+  LDA.b #OracleFS_BadgeTiles>>16 : STA.w $4304
+  LDA.b #$01 : STA.w $420B
+
+  ; Gold ramp in OBJ palette 6 colors 1-4 ($7EC4C2/$7EC6C2, strictly untouched by
+  ; Palettes_LoadForFileSelect which only writes Pal 0-5 plus Pal 6/7 colors 8-14).
+  REP #$20
+  LDX.b #$06
+  .pal
+    LDA.l OracleFS_BadgePal, X
+    STA.l $7EC4C2, X
+    STA.l $7EC6C2, X
+    DEX : DEX : BPL .pal
+  RTL
+}
+
+; Replaces `JSL FileSelect_HandleInput` at $0CCEC0 (M=8, X=8, DB=$0C).
+; Runs vanilla input/drawing first, then overlays Golden Triforce clear badges
+; on OAM slots 25-27 for any valid save slot with !MakuTree_GameCleared set.
+OracleFS_HandleInputWithBadges:
+{
+  JSL $0CCEDC                         ; FileSelect_HandleInput (exits M=8, X=8, DB=$0C)
+  LDA.b $10 : CMP.b #$01 : BNE .done  ; stay idle if player just left FileSelect
+
+  ; Check all 3 save slots (Y = 0, 1, 2 -> SRAM offsets $0000, $0500, $0A00).
+  LDY.b #$00
+  .slot_loop
+    PHY
+    TYA : ASL A : TAX
+    REP #$30
+    LDA.l OracleFS_SlotOffsets, X : TAX
+    LDA.l $7003E5, X : CMP.w #$55AA : BNE .skip_slot
+    SEP #$20
+    LDA.l $7003D4, X : AND.b #!MakuTree_GameCleared : BEQ .skip_slot8
+      SEP #$10
+      PLY : PHY
+      TYA : TAX
+      LDA.l OracleFS_BadgeY, X : STA.b $00
+      TYA : ASL A : ASL A : TAX       ; OAM low byte offset from $0864 (0, 4, 8)
+      LDA.b #!OracleFS_BadgeX : STA.w $0864, X
+      LDA.b $00 : STA.w $0865, X
+      LDA.b #!OracleFS_BadgeChar : STA.w $0866, X
+      LDA.b #!OracleFS_BadgeProps : STA.w $0867, X
+      LDA.b #$00 : STA.w $0A39, Y     ; 8x8 sprite (OAM slots 25..27)
+      BRA .next_slot
+    .skip_slot
+    SEP #$20
+    .skip_slot8
+    SEP #$10
+    .next_slot
+    PLY
+    INY
+    CPY.b #$03 : BNE .slot_loop
+  .done
+  RTL
+}
+
+OracleFS_SlotOffsets:
+  dw $0000, $0500, $0A00
+
+OracleFS_BadgeY:
+  db $48, $68, $88
+
+; OBJ Palette 6 colors 1-4 (BGR555): bronze outline, deep gold, Triforce gold, highlight.
+OracleFS_BadgePal:
+  dw $08A7, $0DD2, $173E, $4BFF
+
+; 8x8 Golden Triforce Crest (4BPP, 1 tile = 32 bytes: char $EC, palette indices 1-4).
+OracleFS_BadgeTiles:
+  db $08, $08, $14, $18, $24, $38, $1C, $20
+  db $22, $22, $55, $66, $99, $EE, $77, $88
+  db $10, $00, $20, $00, $00, $00, $00, $00
+  db $44, $00, $88, $00, $00, $00, $00, $00
+
+assert pc() <= $6A9800, "File Select clear badge exceeded Bank $6A slice ($6A9300..$6A97FF)"
 pullpc
