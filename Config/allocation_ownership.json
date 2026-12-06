@@ -650,6 +650,50 @@
     "shared:Sprites/Enemies/giant_helmet_chuchu.asm": {
       "source_set": "shared",
       "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
+    },
+    "shared:Sprites/Bosses/ganondorf.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/ganondorf.asm"
+    },
+    "shared:Sprites/Bosses/finale_boss_checkpoint.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/finale_boss_checkpoint.asm"
+    },
+    "shared:Sprites/NPCs/dream_wisdom.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/dream_wisdom.asm"
+    },
+    "shared:Sprites/NPCs/dream_rooms.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/dream_rooms.asm"
+    },
+    "shared:Sprites/NPCs/maku_tree.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/maku_tree.asm"
+    },
+    "shared:Sprites/NPCs/impa.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/impa.asm"
+    },
+    "shared:Sprites/Enemies/pig_moblin.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/pig_moblin.asm"
+    },
+    "shared:Dungeons/fortress_d9_mechanics.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/fortress_d9_mechanics.asm"
+    },
+    "shared:Dungeons/garrison_wind_bell.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/garrison_wind_bell.asm"
+    },
+    "shared:Core/title/file_select.asm": {
+      "source_set": "shared",
+      "path": "Core/title/file_select.asm"
+    },
+    "shared:Core/minish_tutorials.asm": {
+      "source_set": "shared",
+      "path": "Core/minish_tutorials.asm"
     }
   },
   "claims": [
@@ -6773,6 +6817,289 @@
         "Act1FarTail_End:"
       ],
       "aliases": []
+    },
+    {
+      "id": "ganondorf_boss_bank2a",
+      "owner": "Ganondorf & Beast finale bosses and Kalyxo Keep split arena ($2A8000-$2AEFFF)",
+      "space": "snes_rom",
+      "base": 2785280,
+      "size": 28672,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Compiled Bank $2A boss code/tables ($2A8000-$2AEFFF, strictly below DreamMemory_ZeldaGfx at $2AF000).",
+      "reset": "ROM-only code; bounded by assert pc() <= $2AF000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/ganondorf.asm"
+      ],
+      "anchors": [
+        "org $2A8000"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "dream_memory_zelda_gfx_bank2a",
+      "owner": "Dream 0 and Impa=Zelda shared 4BPP sheet and palette ($2AF000-$2AF81F)",
+      "space": "snes_rom",
+      "base": 2813952,
+      "size": 2080,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $2A 4BPP sprite sheet ($2AF000, 2048 B) and BGR555 palette ($2AF800, 32 B) shared by Dream 0 and Impa=Zelda reveal.",
+      "reset": "ROM-only graphics data; strictly below Fortress D9 mechanics at $2AF820.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/NPCs/dream_wisdom.asm",
+        "shared:Sprites/NPCs/impa.asm"
+      ],
+      "anchors": [
+        "org $2AF000 ; @manifest-org-bank=$2A"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "fortress_d9_mechanics_bank2a",
+      "owner": "Fortress D9 Color Floor RoomTag $39 and GBC Minecart decoupling ($2AF820-$2AFAFF)",
+      "space": "snes_rom",
+      "base": 2816032,
+      "size": 736,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $2A Fortress D9 mechanics slice ($2AF820-$2AFAFF, strictly below Garrison Wind-Bell Gate at $2AFB00).",
+      "reset": "ROM-only code; bounded below $2AFB00.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Dungeons/dungeons.asm",
+        "shared:Dungeons/fortress_d9_mechanics.asm"
+      ],
+      "anchors": [
+        "org $2AF820 ; @manifest-org-bank=$2A"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "garrison_wind_bell_bank2a",
+      "owner": "Playable-Farore Royal Garrison Wind-Bell Gate state machine ($2AFB00-$2AFFFF)",
+      "space": "snes_rom",
+      "base": 2816768,
+      "size": 1280,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $2A Garrison Wind-Bell Gate slice ($2AFB00-$2AFFFF, bounded by assert pc() <= $2B0000).",
+      "reset": "ROM-only code; bounded by assert pc() <= $2B0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/NPCs/farore_d8_follow.asm",
+        "shared:Dungeons/garrison_wind_bell.asm"
+      ],
+      "anchors": [
+        "org $2AFB00 ; @manifest-org-bank=$2A"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "act3_siege_credits_reopen_bank6a",
+      "owner": "Act III Credits clear save, File Select Triforce badge, Moblin Siege spawner, Old/Reborn Maku states, and Impa=Zelda 4BPP reveal ($6A9160-$6A97FF)",
+      "space": "snes_rom",
+      "base": 6984032,
+      "size": 1696,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $6A slice ($6A9160-$6A97FF, strictly between EonOwl_Garrison $6A9100-$6A915F and Minish tutorials $6A9800-$6A9FFF).",
+      "reset": "ROM-only code/tile/palette data; bounded by assert pc() <= $6A9800.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Overworld/credits_scenes.asm",
+        "shared:Core/title/file_select.asm",
+        "shared:Sprites/Enemies/pig_moblin.asm",
+        "shared:Sprites/NPCs/maku_tree.asm",
+        "shared:Sprites/NPCs/impa.asm"
+      ],
+      "anchors": [
+        "org $6A9160 ; @manifest-org-bank=$6A",
+        "org $6A9300 ; @manifest-org-bank=$6A",
+        "org $6A9600 ; @manifest-org-bank=$6A"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "act3_dialogue_dream3_bank6a",
+      "owner": "Minish tutorials + approved $006F Master Sword override ($6A9800-$6A9EFF) and Dream 3 Courage stage controller ($6A9F00-$6A9FFF)",
+      "space": "snes_rom",
+      "base": 6985728,
+      "size": 2048,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $6A slice ($6A9800-$6A9FFF, strictly below ocarina_songs_engine at $6AA000).",
+      "reset": "ROM-only code/dialogue blobs; bounded by assert pc() <= $6A9F00 and assert pc() <= $6AA000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/minish_tutorials.asm",
+        "shared:Sprites/NPCs/dream_rooms.asm"
+      ],
+      "anchors": [
+        "org $6A9800 ; @manifest-org-bank=$6A",
+        "org $6A9F00 ; @manifest-org-bank=$6A"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "MakuTreeQuest",
+      "owner": "Maku Tree quest and Act III endgame progression flags ($7EF3D4: bits $04 GameCleared, $08 SiegeActive, $10 OldMakuDead, $20 ZeldaRevealed)",
+      "space": "save_buffer",
+      "base": 8319956,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file bitfield in vanilla five-page save buffer ($7EF3D4).",
+      "reset": "Vanilla new-file clear zeros $7EF3D4.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm"
+      ],
+      "anchors": [
+        "MakuTreeQuest           = $7EF3D4"
+      ],
+      "aliases": [],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "MakuTreeQuest",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "TingleMaps",
+      "owner": "Tingle map purchase bitfield ($7EF396: LW maps $01-$40 plus bit $80 Fortress of Secrets GBC Tingle map)",
+      "space": "save_buffer",
+      "base": 8319894,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file bitfield of purchased Tingle maps in vanilla five-page save buffer ($7EF396).",
+      "reset": "Vanilla new-file clear zeros $7EF396.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Sprites/NPCs/tingle.asm"
+      ],
+      "anchors": [
+        "TingleMaps              = $7EF396"
+      ],
+      "aliases": [],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "TingleMaps",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "FinaleContinueCheckpoint",
+      "owner": "Finale boss continue checkpoint latch ($7EC139 = $A5 after Kydreeok rest beat)",
+      "space": "wram",
+      "base": 8307001,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte WRAM latch routing GameOver Continue to Entrance $7B ($0002); cleared on credits save and Save & Quit.",
+      "reset": "Cleared on credits save (OracleCredits_SaveGameCleared) and FixSaveAndQuit.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Sprites/Bosses/finale_boss_checkpoint.asm"
+      ],
+      "anchors": [
+        "FinaleContinueCheckpoint = $7EC139"
+      ],
+      "aliases": [],
+      "binding": {
+        "source": "shared:Sprites/Bosses/finale_boss_checkpoint.asm",
+        "symbol": "FinaleContinueCheckpoint",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "OracleCredits_ExitDelay",
+      "owner": "Credits The End settle frame counter ($7ECFF7)",
+      "space": "wram",
+      "base": 8310775,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte WRAM counter immediately after Weather_OverlaySubState ($7ECFF6), gating Start/A exit to File Select on The End.",
+      "reset": "Zeroed in OracleCredits_SaveGameCleared and on File Select return.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Overworld/credits_scenes.asm"
+      ],
+      "anchors": [
+        "OracleCredits_ExitDelay = $7ECFF7"
+      ],
+      "aliases": [],
+      "binding": {
+        "source": "shared:Overworld/credits_scenes.asm",
+        "symbol": "OracleCredits_ExitDelay",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "D9ColorFloor_Wram",
+      "owner": "Fortress D9 Color Floor RoomTag $39 state ($7ECFF8-$7ECFFB)",
+      "space": "wram",
+      "base": 8310776,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte WRAM block: D9ColorFloor_RoomLo ($7ECFF8), D9ColorFloor_LastCell ($7ECFF9), D9ColorFloor_State ($7ECFFA), D9ColorFloor_ToggleCt ($7ECFFB).",
+      "reset": "Auto-resets on D9 room change via FortressD9_ColorFloor_Reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Dungeons/fortress_d9_mechanics.asm"
+      ],
+      "anchors": [
+        "D9ColorFloor_RoomLo   = $7ECFF8",
+        "D9ColorFloor_ToggleCt = $7ECFFB"
+      ],
+      "aliases": [
+        "D9ColorFloor_RoomLo   = $7ECFF8",
+        "D9ColorFloor_LastCell = $7ECFF9",
+        "D9ColorFloor_State    = $7ECFFA",
+        "D9ColorFloor_ToggleCt = $7ECFFB"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/fortress_d9_mechanics.asm",
+        "symbol": "D9ColorFloor_RoomLo",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "GarrisonBell_Wram",
+      "owner": "Royal Garrison Wind-Bell Gate volatile state ($7ECFFC-$7ECFFF)",
+      "space": "wram",
+      "base": 8310780,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte WRAM block: GarrisonBell_State ($7ECFFC), GarrisonBell_RoomLo ($7ECFFD), GarrisonBell_AnimTimer ($7ECFFE), GarrisonBell_Flags ($7ECFFF).",
+      "reset": "Resets on room change; latched bell bit persists via vanilla room flags ($7EF001+(!GarrisonBell_Room*2)).",
+      "save": "Volatile WRAM; latched bell persisted in vanilla room flags.",
+      "provenance": [
+        "shared:Dungeons/garrison_wind_bell.asm"
+      ],
+      "anchors": [
+        "GarrisonBell_State          = $7ECFFC"
+      ],
+      "aliases": [
+        "GarrisonBell_State          = $7ECFFC",
+        "GarrisonBell_RoomLo         = $7ECFFD",
+        "GarrisonBell_AnimTimer      = $7ECFFE",
+        "GarrisonBell_Flags          = $7ECFFF"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/garrison_wind_bell.asm",
+        "symbol": "GarrisonBell_State",
+        "bank00_mirror": false
+      }
     }
   ],
   "lifetime_aliases": [],
