@@ -31,12 +31,14 @@ def _make_clean_island_grid(
 ) -> list[str]:
     """Build a valid 32x32 or 64x64 nested deep->shallow->sand->grass island."""
     g = [["~"] * width for _ in range(height)]
-    # Shallow ring: x=3..28, y=3..28 (scaled if 64x64)
+    # Shallow ring: x=3..28, y=3..28 (beveled outer corners for smooth fang-free ALTTP water curves)
     sx0, sx1 = 3, width - 4
     sy0, sy1 = 3, height - 4
     for y in range(sy0, sy1 + 1):
         for x in range(sx0, sx1 + 1):
             g[y][x] = "."
+    for cx, cy in ((sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)):
+        g[cy][cx] = "~"
     # Sand ring: x=6..25, y=6..25
     bx0, bx1 = 6, width - 7
     by0, by1 = 6, height - 7
@@ -102,6 +104,19 @@ class LyraBiomeCatalogTests(unittest.TestCase):
         h64 = [k for k, v in self.catalog["tile_metadata"].items() if v.get("hazard_64")]
         self.assertEqual(h64, [])
 
+    def test_lyra_jng_f68_pal2_display_word_overrides_and_edge_table(self) -> None:
+        overrides = self.catalog["biomes"]["lyra_jng"]["display_word_overrides"]
+        self.assertEqual(overrides["0xF68"], ["0x8870", "0x494C", "0x495B", "0x495C"])
+        self.assertEqual(overrides["0xF69"], ["0x494B", "0xC870", "0x495B", "0x495C"])
+        self.assertEqual(overrides["0xF6A"], ["0x494B", "0x494C", "0x0870", "0x495C"])
+        self.assertEqual(overrides["0xF6B"], ["0x494B", "0x494C", "0x495B", "0x4870"])
+        # Verify grass_sand_edges covers 0x034, 0xC82, and all 12 0xF60..0xF6B edge tiles.
+        gs = self.catalog["grass_sand_edges"]
+        self.assertIn("0x034", gs)
+        self.assertIn("0xC82", gs)
+        for tid in range(0xF60, 0xF6C):
+            self.assertIn(f"0x{tid:03X}", gs)
+
 
 class OwSculptAutotileTests(unittest.TestCase):
     @classmethod
@@ -116,15 +131,16 @@ class OwSculptAutotileTests(unittest.TestCase):
 
         # Deep water outside island
         self.assertEqual(tiles[0][0], 0x2C3)
-        # Shallow outer corners & straight edges
-        self.assertEqual(tiles[3][3], 0x2DB)   # NW steep into W coast
+        # Shallow outer corners (beveled fang-free NW/NE/SW/SE) & straight edges
+        self.assertEqual(tiles[4][3], 0x2DB)   # NW steep into W coast (below-left of 2D9)
+        self.assertEqual(tiles[3][4], 0x2D9)   # N left bevel
         self.assertEqual(tiles[3][10], 0x2D9)  # N straight
-        self.assertEqual(tiles[3][28], 0x2DC)  # NE steep into E coast
+        self.assertEqual(tiles[4][28], 0x2DC)  # NE steep into E coast (below-right of 2D9)
         self.assertEqual(tiles[10][3], 0x2F5)  # W straight
         self.assertEqual(tiles[10][28], 0x2DD) # E straight
-        self.assertEqual(tiles[28][3], 0x2DA)  # SW outer
+        self.assertEqual(tiles[27][3], 0x2DA)  # SW outer (above-left of 2F6)
         self.assertEqual(tiles[28][10], 0x2F6) # S straight
-        self.assertEqual(tiles[28][28], 0xB04) # SE outer
+        self.assertEqual(tiles[27][28], 0xB04) # SE outer (above-right of 2F6)
         self.assertEqual(tiles[4][4], 0x2BC)   # Shallow fill
 
         # Sand outer corners & edges + south concave cove
@@ -281,6 +297,81 @@ class OwSculptAutotileTests(unittest.TestCase):
         bad_pinch[10] = "~" * 10 + "......" + "~" * 16
         with self.assertRaises(ows.MorphologyError):
             ows.solve_terrain(bad_pinch, self.std)
+
+    def test_rejects_1tile_grass_finger_thin_sand_buffer_and_1tile_cove_notch(self) -> None:
+        # 1. 1-tile-thin grass finger sticking east into sand ($A5 (15..16,12) regression)
+        base = [list(r) for r in _make_clean_island_grid()]
+        base[14][23] = "g"
+        with self.assertRaises(ows.MorphologyError) as ctx_spike:
+            ows.solve_terrain(["".join(r) for r in base], self.std)
+        self.assertIn("grass", str(ctx_spike.exception))
+
+        # 2. Grass touching shoreline sand with zero full 0xC82 sand buffer (V F60/B10, V C90/F62 regression)
+        thin_sand = [list(r) for r in _make_clean_island_grid()]
+        # Push grass north to y=7 (sand N edge is y=6 -> shoreline C90 directly touches grass F62!)
+        for x in range(10, 20):
+            thin_sand[7][x] = "g"
+            thin_sand[8][x] = "g"
+        with self.assertRaises(ows.MorphologyError) as ctx_buf:
+            ows.solve_terrain(["".join(r) for r in thin_sand], self.std)
+        self.assertIn("0xC82", str(ctx_buf.exception))
+
+        # 3. 1-tile-wide south cove notch in sand (would emit broken H 542|B10|B07 instead of B02/B0A)
+        notch = [list(r) for r in _make_clean_island_grid()]
+        notch[25][15] = "."
+        with self.assertRaises(ows.MorphologyError) as ctx_notch:
+            ows.solve_terrain(["".join(r) for r in notch], self.std)
+        self.assertIn("0xB02/0xB0A", str(ctx_notch.exception))
+
+    def test_auto_smooth_repairs_rough_island_to_zero_audit_findings(self) -> None:
+        # Deliberately rough sketch violating ALL 4 rules:
+        # - no shallow collar around sand, thin 1-tile sand around grass,
+        # - 1-tile grass spike sticking east, and 1-tile south sand cove notch.
+        g = [list("~" * 32) for _ in range(32)]
+        for y in range(8, 23):
+            for x in range(8, 24):
+                g[y][x] = "s"
+        for y in range(9, 21):
+            for x in range(9, 22):
+                g[y][x] = "g"
+        g[14][22] = "g"  # 1-tile grass spike
+        g[22][15] = "."  # 1-tile south cove notch
+        rough = ["".join(r) for r in g]
+
+        with self.assertRaises(ows.MorphologyError):
+            ows.solve_terrain(rough, self.std)
+
+        bp = {
+            "name": "auto_smooth_recovery",
+            "map": "0xBD",
+            "biome": "lyra_std",
+            "auto_smooth": True,
+            "terrain": rough,
+            "stamps": [{"stamp": "oak_tree_4x4", "x": 13, "y": 13}],
+        }
+        plan = ows.sculpt_blueprint(bp, self.catalog, only_changed=False)
+        resolved = plan["_resolved_grid"]
+        self.assertEqual(ows.audit_tile_grid(resolved, self.catalog, map_label="0xBD"), [])
+
+    def test_audit_tile_grid_catches_all_six_phase4_bug_classes(self) -> None:
+        # Clean sculpted grid produces 0 audit findings.
+        grid = _make_clean_island_grid(with_cove=True, with_cliff=True, with_stairs=True)
+        clean_tiles, _ = ows.solve_terrain(grid, self.std)
+        self.assertEqual(ows.audit_tile_grid(clean_tiles, self.catalog, map_label="0xBD"), [])
+
+        # Inject all 6 Phase 4 defect classes into separate copies and verify exact detection.
+        def mutated(edits: list[tuple[int, int, int]]) -> set[str]:
+            t = [list(r) for r in clean_tiles]
+            for x, y, val in edits:
+                t[y][x] = val
+            return {f["code"] for f in ows.audit_tile_grid(t, self.catalog, map_label="0xTEST")}
+
+        self.assertIn("SAND-TOUCHES-DEEP", mutated([(5, 6, 0x2C3)]))
+        self.assertIn("S-COVE-MISSING-B02-B0A", mutated([(14, 23, 0xB10)]))
+        self.assertIn("GRASS-SHORE-NO-SAND-BUFFER", mutated([(15, 22, 0xB10)]))
+        self.assertIn("GRASS-EDGE-SEAM-MISMATCH", mutated([(7, 12, 0xF6A)]))
+        self.assertIn("SHALLOW-SEAM-MISMATCH", mutated([(3, 12, 0x2BC)]))
+        self.assertIn("CLIFF-DEAD-END", mutated([(11, 13, 0x034)]))
 
     def test_overlap_rejection_between_stamps_and_reserved_zones(self) -> None:
         grid = _make_clean_island_grid()
