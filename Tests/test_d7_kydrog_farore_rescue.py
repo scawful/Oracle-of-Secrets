@@ -757,6 +757,46 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def test_kydrog_sp4_shadow_color_is_dark_not_red(self):
+        # Link/enemy shadows draw on SP4 using exclusively index C13 ($0D).
+        # Kydrog's SP4 palette must keep near-black ($0C42) in C13 and deep crimson ($1073) in C10.
+        pal = (ROOT / "Data/graphics/bosses/kydrog.pal").read_bytes()
+        self.assertEqual(len(pal), 32)
+        c10 = int.from_bytes(pal[20:22], "little")
+        c13 = int.from_bytes(pal[26:28], "little")
+        self.assertEqual(c13, 0x0C42, "SP4 C13 must be near-black for Link/enemy shadows")
+        self.assertEqual(c10, 0x1073, "SP4 C10 must hold Kydrog's deep crimson")
+
+    def test_lyra_ship_ad_central_stair_top_is_walkable_without_affecting_other_maps(self):
+        cpu = self._cpu()
+        try:
+            fast = self._sym("Overworld_GetTileTypeAtLocation_Fast")
+
+            def probe(area: int, tile16: int, quad_y: int = 0) -> int:
+                cpu.clear_ram()
+                cpu.put(0x001B, 0x00)
+                cpu.put(0x008A, area)
+                cpu.word(0x040A, area)
+                # Map16 index = 0 -> $7E2000 holds tile16
+                cpu.word(0x0708, 0x0000)
+                cpu.word(0x070A, 0x0000)
+                cpu.word(0x070C, 0x0000)
+                cpu.word(0x070E, 0x0000)
+                cpu.word(0x7E2000, tile16)
+                cpu.word(0x0000, quad_y)  # Y px (0 -> top half, 8 -> bottom half)
+                cpu.word(0x0002, 0x0000)  # X tile8 (0 -> left half)
+                cpu.call(fast, db=0x00)
+                return cpu.cpu.a & 0xFF
+
+            # On $AD: central stair top 0x0E92 TL ($FB:10, ch=$0D0) -> walkable ($00);
+            # port barrel 0x0E8F TL (ch=$0C8) stays solid ($02).
+            self.assertEqual(probe(0xAD, 0x0E92, 0), 0x00, "$AD central stair top 0x0E92 ($0D0) must be walkable")
+            self.assertEqual(probe(0xAD, 0x0E8F, 0), 0x02, "$AD port barrels 0x0E8F ($0C8) must stay solid")
+            # On another special map ($A4): same ch=$0D0 stays vanilla solid ($02) — zero blast radius!
+            self.assertEqual(probe(0xA4, 0x0E92, 0), 0x02, "Non-$AD maps must keep ch=$0D0 solid ($02)")
+        finally:
+            cpu.close()
+
     def test_ship_text_window_pos_forces_bottom_only_during_ship_scene(self):
         cpu = self._cpu()
         try:

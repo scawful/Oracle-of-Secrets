@@ -55,6 +55,15 @@ Overworld_GetTileTypeAtLocation_Fast:
       LDA.l $8E9459, X
     endif
   endif
+  ; Lyra Ship ($AD): central cabin stair top ($FB:10, ch=$0D0 in 0x0E92) is walkable ($00).
+  ; Port barrels ($0C8/$0C9) stay solid as drawn; zero blast radius on all other maps.
+  CPX.w #$00D0 : BNE .not_ship_stair_sp
+  PHA
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$00AD : BNE .keep_ship_tt_sp
+    PLA : LDA.w #$0000 : BRA .not_ship_stair_sp
+  .keep_ship_tt_sp
+  PLA
+  .not_ship_stair_sp
   BRA .have_tt
 .world0_upper
   LDA.l !OOST_WORLD0_MAP16_FAST, X
@@ -178,6 +187,15 @@ Overworld_LyraWordMemo:
   else
     LDA.l $8E9459, X
   endif
+  ; Lyra Ship ($AD): central cabin stair top ($FB:10, ch=$0D0 in 0x0E92) is walkable ($00).
+  ; Cached into !LyraWordMemo_TT so subsequent hits pay 0 extra cycles.
+  CPX.w #$00D0 : BNE .not_ship_stair_m
+  PHA
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$00AD : BNE .keep_ship_tt_m
+    PLA : LDA.w #$0000 : BRA .not_ship_stair_m
+  .keep_ship_tt_m
+  PLA
+  .not_ship_stair_m
   PLX
   STA.l !LyraWordMemo_TT, X
   .out
