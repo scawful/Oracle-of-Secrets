@@ -454,13 +454,20 @@ Liftables_Pairs_LW_GraveStone:
 ; =============================================================================
 
 ; Entry: M=16, X=16, A = original Tile16, X = map16 offset.
-; Exit:  Y = $0172 on DW area $63 (Sheet $F8), else $0DC7. Preserves A and X.
+; Exit:  Y = $0172 on DW area $63 (Sheet $F8), $0034 on Special OW $90-$BF
+;        (where Record 413 remaps $0DC7 to rough water / sea current),
+;        else $0DC7. Preserves A and X.
 Liftables_SelectBushReveal:
 {
   PHA
   LDA.l $7E008A : AND.w #$00FF
-  CMP.w #$0063 : BNE .normal
+  CMP.w #$0063 : BNE .not_dw63
     LDY.w #$0172
+    PLA : RTL
+  .not_dw63
+  CMP.w #$0090 : BCC .normal
+  CMP.w #$00C0 : BCS .normal
+    LDY.w #$0034
     PLA : RTL
   .normal
   LDY.w #$0DC7
