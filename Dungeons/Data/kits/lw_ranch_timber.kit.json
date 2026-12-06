@@ -20,7 +20,7 @@
    "copy_of": "0x23",
    "stream_bank": "0xFE",
    "source": "lw_ranch_timber.slot5.txt",
-   "decoded_sha256": "60f9ce7576136480d11a1c4c0d08751407446093cc6b361d0eccd0c84476f4f3"
+   "decoded_sha256": "79ebef91a23ea39277030745b77b5f5aa2fb68f755c765bc7cfd91cf03602321"
   }
  ],
  "char_map": {},
@@ -308,13 +308,13 @@
    {
     "first": 83,
     "words": [
-     "$0843",
-     "$1085",
-     "$14A6",
-     "$1928",
-     "$1928",
-     "$0C43",
-     "$14A7"
+     "$0C63",
+     "$14A5",
+     "$18C6",
+     "$198D",
+     "$198D",
+     "$4ED9",
+     "$635C"
     ]
    }
   ]

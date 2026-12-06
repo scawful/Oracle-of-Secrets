@@ -1153,8 +1153,8 @@ WallSel_ExpandedPal_lw_ranch_timber:
   dw read2($1BDEB4), read2($1BDEB6), read2($1BDEB8), read2($1BDEBA), read2($1BDEBC), read2($1BDEBE)
   dw read2($1BDEC0), read2($1BDEC2), read2($1BDEC4), read2($1BDEC6), read2($1BDEC8), read2($1BDECA)
   dw read2($1BDECC), read2($1BDECE), read2($1BDED0), read2($1BDED2), read2($1BDED4), read2($1BDED6)
-  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), $0843
-  dw $1085, $14A6, $1928, $1928, $0C43, $14A7
+  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), $0C63
+  dw $14A5, $18C6, $198D, $198D, $4ED9, $635C
 assert read2($1BEC5D) == $0654, "kit s1_shrine_wisdom expanded palette source $12 offset moved"
 WallSel_ExpandedPal_s1_shrine_wisdom:
   dw $0842, $1085, $1D09, $296D, $35F1, $4275
