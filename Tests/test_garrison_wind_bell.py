@@ -476,7 +476,18 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertTrue(f.get(WRAM_STATE) & STATE_GATE_OPEN)
             self.assertTrue(f.get(0x0403) & 0x20)
             self.assertEqual((f.get(0x0468), f.get(0x068E), f.get(0x0690), f.get(0x0466)), (0, 0, 0, 1))
+            self.assertEqual(f.get(0x11), 0x05, "Closed trap shutters must fire $11=$05 on persisted re-entry")
             self.assertEqual(_pos(f, 6), (BASE_X + 0xD0, BASE_Y + 0xB8))
+
+            # If shutters are already open (0,0,0), persisted re-entry must NOT re-trigger $11=$05
+            _setup_garrison_room(f)
+            f.put(0x0468, 0x00)
+            f.put(0x068E, 0x00)
+            f.put(0x0690, 0x00)
+            f.put(GARRISON_SRAM_HI, 0x02)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=0, y=0, placed=0)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(f.get(0x11), 0x00, "Already-open shutters must not re-fire $11=$05")
 
             # 3. Accessible-ground reset while swapped into Playable Farore (unlatched case)
             _setup_garrison_room(f)
@@ -734,8 +745,22 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertTrue(f.get(0x0403) & 0x20)
             self.assertTrue(f.get(GARRISON_SRAM_HI) & 0x02)
 
-            # 9. Real ROM caller for GarrisonBell_ResetToAccessibleGround via D8Farore_OnTransitionWait ($11=$06)
-            f.put(0x11, 0x06)
+            # 9. Doorway wipes ($0F) & stairs ($06/$08) must NEVER teleport Link ($20/$22)
+            for non_reset_submod in (0x0F, 0x06, 0x07, 0x08):
+                f.put(0x11, non_reset_submod)
+                f.word(0x22, BASE_X + 0x44)
+                f.word(0x20, BASE_Y + 0xCC)
+                f.put(WRAM_FLAGS, 0x00)
+                f.call("D8Farore_OnTransitionWait", x=slot, long_return=True)
+                self.assertEqual(
+                    (f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
+                    (BASE_X + 0x44, BASE_Y + 0xCC),
+                    f"Submodule ${non_reset_submod:02X} must NOT overwrite Link's coords",
+                )
+                self.assertEqual(f.get(WRAM_FLAGS) & FLAG_RESET_DONE, 0)
+
+            # 10. Real ROM caller for GarrisonBell_ResetToAccessibleGround via Module07_14 ($11=$14)
+            f.put(0x11, 0x14)
             f.word(0x22, BASE_X + 0xF0)
             f.word(0x20, BASE_Y + 0x40)
             f.call("D8Farore_OnTransitionWait", x=slot, long_return=True)
