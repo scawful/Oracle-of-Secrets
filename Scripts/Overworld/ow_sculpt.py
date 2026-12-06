@@ -84,9 +84,9 @@ VALID_GRID_DIMS: frozenset[tuple[int, int]] = frozenset({
 })
 
 PROTECTED_ROM_FRAGMENTS: tuple[str, ...] = (
-    "Oracle-of-Secrets.yazeproj",
-    "/Zelda/DevBuilds/",
-    "/oracle-of-secrets/Roms/",
+    "oracle-of-secrets.yazeproj",
+    "/zelda/devbuilds/",
+    "/oracle-of-secrets/roms/",
 )
 
 
@@ -139,19 +139,28 @@ def resolve_z3ed_bin(explicit: Path | None = None) -> Path:
 
 
 def assert_scratch_rom_path(rom_path: Path) -> None:
-    """Unconditionally refuse writes to live project ROMs, Roms/, or DevBuilds/."""
-    resolved = str(rom_path.expanduser().resolve())
-    for frag in PROTECTED_ROM_FRAGMENTS:
-        if frag in resolved:
-            raise ProtectedRomError(
-                f"Refusing write to protected ROM path '{resolved}' (matched '{frag}'). "
-                "Copy the ROM to an isolated scratch path first."
-            )
-    # Also refuse any path directly inside the shared oracle-of-secrets checkout's Roms/
-    parent_names = {p.name for p in rom_path.expanduser().resolve().parents}
-    if "Roms" in parent_names and "oracle-of-secrets-scratch" not in resolved and "/tmp/" not in resolved and "/var/folders/" not in resolved:
+    """Unconditionally refuse writes to live project ROMs, Roms/, or DevBuilds/ (case-insensitive for APFS)."""
+    expanded = rom_path.expanduser()
+    resolved_path = expanded.resolve()
+    candidates = {expanded.as_posix().lower(), resolved_path.as_posix().lower()}
+    for norm in candidates:
+        for frag in PROTECTED_ROM_FRAGMENTS:
+            if frag in norm:
+                raise ProtectedRomError(
+                    f"Refusing write to protected ROM path '{resolved_path}' (matched '{frag}'). "
+                    "Copy the ROM to an isolated scratch path first."
+                )
+    # Also refuse any path directly inside a Roms/ directory outside scratch/temp roots.
+    parent_names = {p.name.lower() for p in (*expanded.parents, *resolved_path.parents)}
+    resolved_lower = resolved_path.as_posix().lower()
+    if (
+        "roms" in parent_names
+        and "oracle-of-secrets-scratch" not in resolved_lower
+        and "/tmp/" not in resolved_lower
+        and "/var/folders/" not in resolved_lower
+    ):
         raise ProtectedRomError(
-            f"Refusing write inside a Roms/ directory: '{resolved}'. Use an explicit scratch ROM copy."
+            f"Refusing write inside a Roms/ directory: '{resolved_path}'. Use an explicit scratch ROM copy."
         )
 
 

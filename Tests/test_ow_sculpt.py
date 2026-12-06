@@ -459,10 +459,14 @@ class OwSculptAutotileTests(unittest.TestCase):
     def test_protected_rom_guard_refuses_live_paths(self) -> None:
         for bad in (
             Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"),
+            Path("/Users/scawful/zelda/projects/oracle-of-secrets/oracle-of-secrets.yazeproj/rom"),
             Path("/Users/scawful/Zelda/DevBuilds/Latest/Oracle - Latest.sfc"),
+            Path("/Users/scawful/zelda/devbuilds/latest/oracle - latest.sfc"),
             Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc"),
+            Path("/Users/scawful/src/hobby/oracle-of-secrets/roms/oos168.sfc"),
+            Path("/Users/scawful/src/hobby/other/ROMS/custom.sfc"),
         ):
-            with self.assertRaises(ows.ProtectedRomError):
+            with self.assertRaises(ows.ProtectedRomError, msg=f"Should refuse {bad}"):
                 ows.assert_scratch_rom_path(bad)
         # Scratch path passes cleanly
         ows.assert_scratch_rom_path(Path("/tmp/ow_sculpt_scratch_test.sfc"))
