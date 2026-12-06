@@ -191,11 +191,13 @@ org $6B9000 ; @manifest-org-bank=$6B
 !GaroProp_Base            = $21 ; prio=2 ($20) | OBJ page 1 ($01); pal ORed in
 !GaroPal_Sp4              = $08 ; LW Global SP-4 (pal 4 << 1)
 
-; Configurable message IDs — currently bound to safe placeholder $0165 until
-; scawful approves the [PROVISIONAL DRAFT] Garo dialogue lines in AFS handoff.
-!GaroMsg_Challenge        = $0165
+; Message IDs. Challenge, Defeated and ScoutAmbush carry the Act II story batch
+; v2 text (scawful 2026-12-06, decisions.org). NeedDuel and Healed stay on the
+; safe placeholder $0165 (no approved text yet).
+!GaroMsg_ScoutAmbush      = $0277 ; GARO1: first scout to show itself this visit
+!GaroMsg_Challenge        = $0278 ; GARO2: Watchman appears
 !GaroMsg_NeedDuel         = $0165
-!GaroMsg_Defeated         = $0165
+!GaroMsg_Defeated         = $0279 ; GARO3: Watchman beaten
 !GaroMsg_Healed           = $0165
 
 ; ------------------------------------------------------------------------------
@@ -866,6 +868,7 @@ endif
   LDA.b #$10 : STA.w SprMiscD, X         ; materialize before moving
   LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
   JSR GaroDuel_SpawnPoof
+  JSR GaroScout_AmbushLine
 .rts
   RTS
 
@@ -893,6 +896,30 @@ endif
   ORA.l RedRockQuestFlags : STA.l RedRockQuestFlags
   LDA.b #$21 : STA.w $012E               ; flame-vanish
   STZ.w SprState, X
+  RTS
+}
+
+; GARO1 ambush line: only the first scout to show itself on a visit speaks
+; (none down yet, and no other live scout already active). M=8, X=8,
+; DBR=$00, X = slot; preserves X. Uses $00.
+GaroScout_AmbushLine:
+{
+  LDA.l RedRockQuestFlags : AND.b #(!RedRock_ScoutA|!RedRock_ScoutB) : BNE .rts
+  STX.b $00
+  LDY.b #$0F
+.scan
+  CPY.b $00 : BEQ .next
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #$57 : BNE .next
+  LDA.w SprSubtype, Y : BEQ .next
+  LDA.w SprMiscG, Y : BNE .rts           ; the other scout already spoke
+.next
+  DEY : BPL .scan
+  PHX
+  LDA.b #!GaroMsg_ScoutAmbush&$FF : LDY.b #!GaroMsg_ScoutAmbush>>8
+  JSL $05E219                            ; Sprite_ShowMessageUnconditional
+  PLX
+.rts
   RTS
 }
 

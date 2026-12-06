@@ -1104,25 +1104,15 @@ Hey [L], did you come from
 [V]Dragon Ship, off the coast of
 [V]Kalyxo where Kydrog is hiding[...]
 
-** 138 - Farore Kydrog Ship
-[S:02][P:01][W:02]I appreciate your coming so far
-[2]to rescue me.  As I thought,
-[3]you are the legendary Hero.[K]
-[V]I have felt this from the first
-[V]time we met.
-[V][...]  [...]  [...][K]
-[V]However, Kydrog's undead form
-[V]allows him to cheat death.
-[V]Surely now his spirit has fled[K]
-[V]to the Eon Abyss with
-[V]knowledge of the resting place
-[V]of the legendary Triforce[...][K]
-[V]To defeat Kydrog, once and for
-[V]all, you must obtain the Master
-[V]Sword from the Eon Abyss and[K]
-[V]then you will find him in the
-[V]Fortress of Secrets[...]
-[V][...]  [...]  [...][SFX:2D]
+** 138 - Farore Kydrog Ship (crystal rescue; source-built in Core/farore_crystal_rescue_138.asm)
+[S:02][P:01][W:02]You heard me through the
+[2]blade. I could not stay hidden
+[3]while you fought.[K]
+[V]Kydrog's spirit fled into the
+[V]Abyss. Without me, he cannot
+[V]break the seal.[K]
+[V]This ship is no place to talk.
+[V]Hold on!
 
 ** 139 - Maiden Common
 [S:02][P:01][W:02]Go forth and don't forget to
@@ -2045,3 +2035,79 @@ Five Rock Sirloins! Now THAT
 [V]Prepare yourself, hero.
 [V]The Fortress of Secrets holds
 [V]its final challenge.
+
+** 272 - Biggoron (no Goron Mask)
+[S:02]The mountain rumbles. A voice
+[2]is too deep to make out.
+
+** 273 - Biggoron (Goron Mask, no blade)
+[S:02]Little brother! You climbed all
+[2]this way? Few Gorons visit an
+[3]old giant now.[K]
+[V]If you ever need my help,
+[V]just ask.
+
+** 274 - Biggoron (shown Broken Greatblade, gives ore)
+[S:02]That blade[...] A Goron forged it,
+[2]long ago. Steel like that wants
+[3]summit ore.[K]
+[V]Take this from my hoard. Any
+[V]good smith will know what
+[V]to do.
+
+** 275 - Biggoron (ore already given)
+[S:02]Has the blade sung again? I'd
+[2]like to hear it, even from up
+[3]here.
+
+** 276 - Smiths (Greatblade without ore)
+[S:02]This blade needs better steel
+[2]than ours.[K]
+[V]They say the giant atop Red
+[V]Rock hoards ore that never
+[V]rusts.
+
+** 277 - Garo Scout (ambush)
+[S:02]Kydrog's contract still binds
+[2]us. Turn back, stranger.
+
+** 278 - Garo Watchman (appears)
+[S:02]You fight like one of us.
+[2]Then face the last watchman.
+
+** 279 - Garo Watchman (beaten)
+[S:02]The oath held me past death.
+[2]Play the Song of Healing, and
+[3]let a soldier rest.
+
+** 27A - Garrison Contract Plaque
+[S:02]By order of the Garrison, guard
+[2]the Goron quarry and the
+[3]Shrine of Power.[K]
+[V]Report to Captain Kydrog.
+
+** 27B - Farore ($B7 cove arrival)
+[S:02]We are safe, [L]. This is
+[2]the Lyra Sea.
+
+** 27C - Farore (Lyra Ship deck)
+[S:02]We are safe here. The sea will
+[2]hide us a while.
+
+** 27D - Farore (pointing to Courage)
+[S:02]The Pendant of Courage lies on
+[2]the island to the east. See
+[3]where the canopy splits?
+
+** 27E - Farore (at the rail)
+[S:02]Come, King of Red Lions!
+
+** 27F - Farore (after the King arrives)
+[S:02]He will carry you through the
+[2]current. I will meet you on
+[3]the shore.
+
+** 280 - Farore (the King line)
+[S:02]He has carried heroes before
+[2]you. That current turns
+[3]swimmers back. Not him.

@@ -16,7 +16,10 @@
 ;   wades into the starboard notch she calls, the King of Red Lions sails in
 ;   from the open sea and moors beside Link (first meeting: KORL_Unlocked and
 ;   D7Cove_MetKoRL). Board with A/R as at any dock.
-; No text: Farore's lines wait for scawful (story gate).
+; Text (Act II story batch v2, scawful 2026-12-06, decisions.org): cove FCOVE
+;   before she rises; ship FSH1, FSH2, then FSH3 with the call chime; after the
+;   boat moors FSH4 and FSH4B. The scene waits while each box is open
+;   (KORL_FrameTick runs only in Module $09).
 ;
 ; Runtime state reuses the Sky D8 arrival block (SkyD8_ArriveStage = 2 while
 ; a D7 scene runs, SkyD8_ArriveArea = its area), so KORL_FrameTick drives the
@@ -43,6 +46,14 @@
 !D7Ship_BoatStopX    = $0028      ; +40 px: moors beside Link (hull clear of him), facing the ship (west)
 !D7Ship_CallFrames   = 48
 !D7Ship_HoldFrames   = 40
+
+; Farore's lines (Act II story batch v2)
+!D7Msg_Cove          = $027B     ; FCOVE $B7 cove arrival
+!D7Msg_ShipDeck      = $027C     ; FSH1 Lyra Ship deck
+!D7Msg_ShipCourage   = $027D     ; FSH2 pointing to Courage
+!D7Msg_ShipCall      = $027E     ; FSH3 at the rail (King of Red Lions call)
+!D7Msg_ShipAfter     = $027F     ; FSH4 after the King arrives
+!D7Msg_ShipKing      = $0280     ; FSH4B the King line
 
 ; D7Cove_Phase values
 !D7P_Wake    = $00
@@ -114,6 +125,11 @@ D7Cove_Tick:
   LDA.b #$0F : STA.b $13
   LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
   CMP.b #!D7Cove_HoldFrames : BCC .cmd0
+  BNE .lift
+    LDA.b #!D7Msg_Cove&$FF : LDY.b #!D7Msg_Cove>>8
+    JSR D7Cove_Say                      ; FCOVE, then she lifts off
+    BRA .cmd0
+  .lift
     LDA.b #$2B : STA.w $012F            ; chime as Farore lifts off
     JSR .next_phase
     BRA .cmd0
@@ -132,6 +148,20 @@ D7Cove_Tick:
   ; --- Ship ($AD/$B5) ---------------------------------------
   .call
   LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+  CMP.b #$01 : BNE +
+    LDA.b #!D7Msg_ShipDeck&$FF : LDY.b #!D7Msg_ShipDeck>>8
+    JSR D7Cove_Say                      ; FSH1
+    BRA .cmd0
+  + CMP.b #$02 : BNE +
+    LDA.b #!D7Msg_ShipCourage&$FF : LDY.b #!D7Msg_ShipCourage>>8
+    JSR D7Cove_Say                      ; FSH2
+    BRA .cmd0
+  + CMP.b #$03 : BNE +
+    LDA.b #$2B : STA.w $012F            ; Farore's call
+    LDA.b #!D7Msg_ShipCall&$FF : LDY.b #!D7Msg_ShipCall>>8
+    JSR D7Cove_Say                      ; FSH3
+    BRA .cmd0
+  +
   CMP.b #!D7Ship_CallFrames : BCC .cmd0
     REP #$20
     LDA.w #!D7Ship_BoatStartX : STA.l SkyD8_BoatOffX
@@ -166,6 +196,15 @@ D7Cove_Tick:
   .moored
   LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
   CMP.b #!D7Ship_HoldFrames : BCC .ship_cmd0
+  BNE +
+    LDA.b #!D7Msg_ShipAfter&$FF : LDY.b #!D7Msg_ShipAfter>>8
+    JSR D7Cove_Say                      ; FSH4
+    BRA .ship_cmd0
+  + CMP.b #!D7Ship_HoldFrames+1 : BNE +
+    LDA.b #!D7Msg_ShipKing&$FF : LDY.b #!D7Msg_ShipKing>>8
+    JSR D7Cove_Say                      ; FSH4B
+    BRA .ship_cmd0
+  +
     JSR .next_phase
   .ship_cmd0
   LDA.b #$00 : RTL
@@ -186,6 +225,17 @@ D7Cove_Tick:
   .next_phase
   LDA.l D7Cove_Phase : INC : STA.l D7Cove_Phase
   LDA.b #$00 : STA.l SkyD8_ArriveTmr
+  RTS
+}
+
+; Show one of Farore's lines. A = message low, Y = high. M=8, X=8, DBR=$00.
+; The box opens next frame (Module $0E); D7Cove_Tick resumes after it closes.
+D7Cove_Say:
+{
+  PHX
+  JSL Sprite_ShowMessageUnconditional
+  SEP #$30
+  PLX
   RTS
 }
 
@@ -289,8 +339,7 @@ D7Ship_Update:
   LDA.w $0412 : CMP.b #$10 : BCS +
     LDA.b #$10 : STA.w $0412            ; hull pre-arm waits for $0412 >= $10
   +
-  LDA.b #$2B : STA.w $012F              ; Farore's call
-  LDA.b #$02 : STA.l SkyD8_ArriveStage
+  LDA.b #$02 : STA.l SkyD8_ArriveStage  ; .call shows FSH1-FSH3 (chime with FSH3)
   RTS
   .out16
   SEP #$20
