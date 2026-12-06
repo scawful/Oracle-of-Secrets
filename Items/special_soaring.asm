@@ -616,11 +616,11 @@ GbcTravelBirdGfx:
 assert (GbcTravelBirdGfx>>16) == ((pc()-1)>>16), "GbcTravelBirdGfx must stay within Bank $5F"
 
 SpecialSoaring_CodeEnd:
-; FeatherFlip (Items/jump_feather.asm) owns $5FE800-$5FFFFF and assembles later,
-; so an overrun here would be silently overwritten. asar defined() only sees !defines.
+; SeaZoraRegion_DoorCell (Overworld/sea_zora_region_doors.asm) owns $5FE600-$5FE7FF
+; and FeatherFlip (Items/jump_feather.asm) owns $5FE800-$5FFFFF. asar defined() only sees !defines.
 !SPECIAL_SOARING_END_DEFINED = 1
-print "Bank5F Soaring Code End:          ", pc, " (", dec($5FE800-pc()), " B free before FeatherFlip $5FE800)"
-assert pc() <= $5FE800, "Special Overworld soaring code overlaps FeatherFlip Bank $5F slot ($5FE800)"
+print "Bank5F Soaring Code End:          ", pc, " (", dec($5FE600-pc()), " B free before SeaZoraDoors $5FE600)"
+assert pc() <= $5FE600, "Special Overworld soaring code overlaps SeaZoraRegion_DoorCell Bank $5F slot ($5FE600)"
 
 assert read3($08DF7F) == $DDE4B9 && read3($08DF82) == $0AF48D, "Ancilla27_Duck set_vram_offset ABI moved"
 org $08DF7F ; @hook module=Items name=AbyssBird_SetPose kind=jsl target=AbyssBird_SetPose expected_m=8 expected_x=8

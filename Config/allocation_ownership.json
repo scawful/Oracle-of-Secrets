@@ -487,6 +487,14 @@
       "source_set": "shared",
       "path": "Overworld/special_overworld_transitions.asm"
     },
+    "shared:Overworld/special_overworld_quality.asm": {
+      "source_set": "shared",
+      "path": "Overworld/special_overworld_quality.asm"
+    },
+    "shared:Overworld/sea_zora_region_doors.asm": {
+      "source_set": "shared",
+      "path": "Overworld/sea_zora_region_doors.asm"
+    },
     "shared:Items/gust_jar.asm": {
       "source_set": "shared",
       "path": "Items/gust_jar.asm"
@@ -4116,6 +4124,30 @@
         "SpecialOverworld_MosaicFBlankHook",
         "SpecialOverworld_ReadByScreen",
         "SpecialOverworld_ShouldMosaic"
+      ]
+    },
+    {
+      "id": "sea_zora_region_doors_bank5f",
+      "owner": "Sea Zora / Lyra Sea region door cells ($90 temple gate, $91 shrine treads, $A0 village huts, $AD wide 32px ship cabin doorway) ($5FE600-$5FE7FF)",
+      "space": "snes_rom",
+      "base": 6284800,
+      "size": 512,
+      "status": "shared",
+      "condition": {
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "Compiled ROM code ($5FE600-$5FE7FF, 512 B) between SpecialSoaring ($5FDC00..<=5FE600) and FeatherFlip ($5FE800..$5FFFFF); guarded by SpecialSoaring_CodeEnd <= $5FE600 and SeaZoraRegion_DoorCell_End <= $5FE800.",
+      "reset": "ROM-only code; no WRAM state.",
+      "save": "No SRAM format change.",
+      "provenance": [
+        "shared:Overworld/sea_zora_region_doors.asm",
+        "shared:Overworld/special_overworld_quality.asm"
+      ],
+      "anchors": [
+        "org $5FE600"
+      ],
+      "aliases": [
+        "SeaZoraRegion_DoorCell"
       ]
     },
     {
