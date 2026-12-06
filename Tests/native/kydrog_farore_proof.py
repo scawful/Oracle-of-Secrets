@@ -36,6 +36,7 @@ SPR = dict(Y=0x0D00, X=0x0D10, YH=0x0D20, XH=0x0D30, YSPD=0x0D40, XSPD=0x0D50, A
            SUBTYPE=0x0E30, NBROAM=0x0E40, HP=0x0E50, TIMERD=0x0EE0, HEIGHT=0x0F70, ZSPD=0x0F80)
 
 ROOM_A4_X, ROOM_A4_Y = 0x0800, 0x1400  # room $A4: column 4, row 10
+ROOM_B4_X, ROOM_B4_Y = 0x0800, 0x1600  # room $B4: column 4, row 11 (north door -> $A4)
 
 
 def require(ok: bool, msg: str) -> None:
@@ -128,47 +129,37 @@ class Proof(sr.MesenRuntime):
         self.w8(0x7EF356, 1)  # Flippers (owned before D7; the cove-to-ship route swims)
 
     def drop_into_boss_room(self) -> None:
-        """Falling transition into $0A4, Link 3 tiles inside the south door."""
+        """Enter $0A4 naturally via $0B4's north door (Module07_15 warp to $B4, then hold Up).
+
+        Avoids the old SUB=7 falling-transition poke that left $0600-$060E un-clamped
+        and $AA=1, causing 1:1 camera drift across adjacent quadrants.
+        """
         self._pause()
-        self.w16(M["PREV_ROOM"], 0x00B4)
-        self.w16(M["ROOM"], 0x00A4)
+        self.w16(M["PREV_ROOM"], 0x00D6)
+        self.w16(M["ROOM"], 0x00B4)
         self.w8(M["SUBSUB"], 0)
-        cam_x, cam_y = ROOM_A4_X, ROOM_A4_Y + 0x110
-        for a in (0x7E00E0, 0x7E00E2, 0x7E011E, 0x7E0120):
-            self.w16(a, cam_x)
-        for a in (0x7E00E6, 0x7E00E8, 0x7E0122, 0x7E0124):
-            self.w16(a, cam_y)
-        self.w8(0x7E00A9, 0)
-        self.w8(0x7E00AA, 1)
-        self.w16(0x7E0618, 0x0187); self.w16(0x7E061A, 0x0189)
-        self.w16(0x7E061C, 0x007F); self.w16(0x7E061E, 0x0081)
-        self.w16(M["LINK_X"], ROOM_A4_X + 0x80)
-        self.w16(M["LINK_Y"], ROOM_A4_Y + 0x1A0)
-        self.w8(M["SUB"], 7)
+        self.w8(M["SUB"], 0x15)  # Module07_15_WarpPad initializes $0600..$060E cleanly
         for _ in range(240):
-            if self.u8(M["MODULE"]) == 0x07 and self.u8(M["SUB"]) == 0 and self.u16(M["ROOM"]) == 0xA4 \
-                    and self.u8(M["BRIGHT"]) == 0x0F:
+            if (self.u8(M["MODULE"]) == 0x07 and self.u8(M["SUB"]) == 0
+                    and self.u16(M["ROOM"]) == 0x00B4 and self.u8(M["BRIGHT"]) == 0x0F):
                 break
             self.step(4)
-        require(self.u16(M["ROOM"]) == 0xA4, f"not in $A4: room={self.u16(M['ROOM']):04X}")
-        # The fall can leave Link on the north edge; stand him 2 tiles inside
-        # the south door (door at room px 112..144, y 472) and let the camera follow.
+        require(self.u16(M["ROOM"]) == 0x00B4, f"did not reach $B4: room={self.u16(M['ROOM']):04X}")
+        # Position Link directly south of $B4's north boss door (local 120, 72) and walk UP into $A4.
         self._pause()
-        self.w16(M["LINK_X"], ROOM_A4_X + 0x78)
-        self.w16(M["LINK_Y"], ROOM_A4_Y + 0x1B8)
-        self.w8(M["DIR"], 0)  # face up
-        # The fall leaves the sprite camera on the page above the room
-        # ($E8 = $1311). BG and Link wrap and look right, but 16-bit sprite
-        # draws (Kydrog) are culled. Put every camera copy on the room's
-        # lower half, the page a walk through the south door would give.
-        for a in (0x7E00E6, 0x7E00E8, 0x7E0122, 0x7E0124):
-            v = self.u16(a)
-            while v + 0x100 <= ROOM_A4_Y + 0x110:
-                v += 0x200
-            self.w16(a, v)
-        self.w8(0x7E00AA, 2)
-        self.step(60)
-        require(self.u16(M["ROOM"]) == 0xA4, f"left $A4 after placement: {self.u16(M['ROOM']):04X}")
+        self.w16(M["LINK_X"], ROOM_B4_X + 120)
+        self.w16(M["LINK_Y"], ROOM_B4_Y + 72)
+        self.w8(M["DIR"], 0)
+        self.step(8)
+        for _ in range(180):
+            if (self.u8(M["MODULE"]) == 0x07 and self.u8(M["SUB"]) == 0
+                    and self.u16(M["ROOM"]) == 0x00A4 and self.u8(M["BRIGHT"]) == 0x0F):
+                break
+            self.step(4, "Up")
+        require(self.u16(M["ROOM"]) == 0x00A4, f"did not enter $A4 via $B4 north door: room={self.u16(M['ROOM']):04X}")
+        # Let door-entry settling finish cleanly; camera $0600..$060E/$E2/$E8/$AA=2 are now 100% live-native.
+        self.step(30)
+        require(self.u16(M["ROOM"]) == 0x00A4, f"left $A4 after entry settle: {self.u16(M['ROOM']):04X}")
 
     def kydrog_slot(self) -> int | None:
         for s in range(16):
@@ -274,12 +265,14 @@ ROUTE = [
     ("bar4", 0x0C11, 0x0CAA, "walk"),
     ("pier", 0x0B81, 0x0CAA, "walk"),
     ("gap", 0x0B71, 0x0C58, "swim2"),
-    ("notch", 0x0B6D, 0x0C0E, "wade"),
+    ("notch", 0x0B64, 0x0C04, "wade"),
+    ("deck", 0x0B34, 0x0C04, "board_deck"),
 ]
 SHOTS = {"bay": ("15_swim1", "Swim 1: $B7 bay toward the $B6 tip"),
          "tip": ("16_b6_tip", "Ashore on the $B6 sandbar tip"),
          "pier": ("17_pier_farore_waits", "Pier end: Farore waits on the Lyra Ship deck"),
-         "gap": ("18_swim2", "Swim 2: pier to the starboard shallows")}
+         "gap": ("18_swim2", "Swim 2: pier to the starboard shallows"),
+         "notch": ("18b_notch_no_trigger", "In starboard shallow water: cutscene must NOT fire yet")}
 
 
 def snap_line(rt: "Proof", seen: dict) -> None:
@@ -338,6 +331,8 @@ def ship_route(rt: "Proof") -> dict:
         rt.step(4)
     res["ship"] = seen
     if "released" in seen:
+        # Walk back to the starboard rail gap edge ($0B48, $0C04) within +/-28 px of moored KoRL ($0B60, $0C04)
+        rt.drive_to(0x0B48, 0x0C04, max_frames=240, tol=6)
         rt.step(10, "R")
         rt.step(60)
         rt.snap("23_board_korl", "R: Link boards the King of Red Lions", {"korl_mounted": rt.u8(0x7FF3D4)})
