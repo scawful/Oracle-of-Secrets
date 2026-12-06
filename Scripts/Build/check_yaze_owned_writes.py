@@ -141,6 +141,29 @@ UNDERWORLD_EXIT_DATA_ALLOWLIST: tuple[AllowlistSpan, ...] = (
     AllowlistSpan(0x016287, 0x016289, "Overworld/ranch_exit_2e_landing.asm", "exit $2E camera_trigger_x"),
 )
 
+# Conditional-init expanded entrance $8A (Lyra Ship $AD cabin -> room $0126);
+# yields automatically once Yaze saves Ent $8A into the base ROM.
+EXPANDED_ENTRANCES_ALLOWLIST: tuple[AllowlistSpan, ...] = (
+    AllowlistSpan(0x078114, 0x078116, "Overworld/entrances.asm", "Ent $8A room ($0126)"),
+    AllowlistSpan(0x078650, 0x078658, "Overworld/entrances.asm", "Ent $8A scroll edges"),
+    AllowlistSpan(0x078B14, 0x078B16, "Overworld/entrances.asm", "Ent $8A x_scroll ($0C00)"),
+    AllowlistSpan(0x078D14, 0x078D16, "Overworld/entrances.asm", "Ent $8A y_scroll ($2510)"),
+    AllowlistSpan(0x078F14, 0x078F16, "Overworld/entrances.asm", "Ent $8A y_pos ($25D8)"),
+    AllowlistSpan(0x079114, 0x079116, "Overworld/entrances.asm", "Ent $8A x_pos ($0C78)"),
+    AllowlistSpan(0x079314, 0x079316, "Overworld/entrances.asm", "Ent $8A cam_y ($0187)"),
+    AllowlistSpan(0x079514, 0x079516, "Overworld/entrances.asm", "Ent $8A cam_x ($007F)"),
+    AllowlistSpan(0x07968A, 0x07968B, "Overworld/entrances.asm", "Ent $8A blockset ($03)"),
+    AllowlistSpan(0x07978A, 0x07978B, "Overworld/entrances.asm", "Ent $8A floor ($00)"),
+    AllowlistSpan(0x07988A, 0x07988B, "Overworld/entrances.asm", "Ent $8A dungeon ($FF)"),
+    AllowlistSpan(0x07998A, 0x07998B, "Overworld/entrances.asm", "Ent $8A door ($01)"),
+    AllowlistSpan(0x079A8A, 0x079A8B, "Overworld/entrances.asm", "Ent $8A ladder_bg ($00)"),
+    AllowlistSpan(0x079B8A, 0x079B8B, "Overworld/entrances.asm", "Ent $8A scrolling ($00)"),
+    AllowlistSpan(0x079C8A, 0x079C8B, "Overworld/entrances.asm", "Ent $8A scroll_quad ($02)"),
+    AllowlistSpan(0x079E14, 0x079E16, "Overworld/entrances.asm", "Ent $8A exit ($0000)"),
+    AllowlistSpan(0x079F8A, 0x079F8B, "Overworld/entrances.asm", "Ent $8A music ($12)"),
+    AllowlistSpan(0x07A08A, 0x07A08B, "Overworld/entrances.asm", "Ent $8A extra ($00)"),
+)
+
 
 def _version_stamp_span(base_rom: bytes) -> tuple[AllowlistSpan, ...]:
     """Dynamically locate message $C7 line 2 ([2]..[3]) in base_rom."""
@@ -178,7 +201,11 @@ def build_audited_tables(
     """Assemble the complete list of yaze-owned tables and their allowlists."""
     rom_len = len(base_rom)
     tables: list[AuditedTable] = [
-        AuditedTable("expanded_entrances", 0x078000, 0x07A100, note="$0F:8000-$0F:A0FF"),
+        AuditedTable(
+            "expanded_entrances", 0x078000, 0x07A100,
+            allowlist=EXPANDED_ENTRANCES_ALLOWLIST,
+            note="$0F:8000-$0F:A0FF",
+        ),
         AuditedTable("zsco_pool_tables", 0x140000, 0x141951, note="$28:8000-$28:9950"),
         AuditedTable("ow_area_gfx_pal", 0x007C9C, 0x007D9C, note="$00:FC9C-$00:FD9B"),
         AuditedTable("ow_area_size", 0x01788D, 0x01792D, note="$02:F88D-$02:F92C"),
