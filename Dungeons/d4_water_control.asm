@@ -253,7 +253,20 @@ D4Water_ApplyCollision:
 D4Water26LowCollision: incbin "Data/Rooms/d4_water/26-low-collision.bin"
 D4Water25LowCollision:  incbin "Dungeons/generated/d4_water/25-low-collision.bin"
 D4Water25HighCollision: incbin "Dungeons/generated/d4_water/25-high-collision.bin"
-D4Water37ClosedCollision: incbin "Data/Rooms/d4_water/37-closed-collision.bin"
+D4Water37ClosedCollision:
+  ; Generated inlet runs (8 entries), without their $FFFF terminator.
+  assert filesize("Data/Rooms/d4_water/37-closed-collision.bin") == $22
+  incbin "Data/Rooms/d4_water/37-closed-collision.bin":0..$20
+  ; $038 W2 -> $037 landing (DECIDED delegated, 2026-12-05): a swimming Link
+  ; arrives at (456,400) under the east door, above the pool's COLMAPB rim.
+  ; Open the rim corner to deep water so he can swim into the pool lane and
+  ; climb the x48-49 steps. Same cells as the ROM's open-state C9 (55,51) L1;
+  ; the closed state loads 37-closed.bin, which has no native editor yet.
+  dw $1CF7 : db $04, $08 ; COLMAPB row 51, x55-58
+  dw $1D3A : db $01, $08 ; (58,52)
+  dw $1D7A : db $01, $08 ; (58,53)
+  dw $1DBA : db $01, $08 ; (58,54)
+  dw $FFFF
 
 D4Water26Low:  incbin "Data/Rooms/d4_water/26-low.bin"
 D4Water26High: incbin "Data/Rooms/d4_water/26-high.bin"
