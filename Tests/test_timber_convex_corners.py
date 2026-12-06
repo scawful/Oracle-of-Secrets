@@ -63,11 +63,19 @@ class TimberConvexCornerTests(unittest.TestCase):
             self.assertEqual(cl["106"], _mirror_4x4(c104, fh=True, fv=False), f"{name}: 106 != H-flip(104)")
             self.assertEqual(cl["107"], _mirror_4x4(c104, fh=True, fv=True), f"{name}: 107 != HV-flip(104)")
 
-            # Verify BG2 convex corners 10C..10F match 104..107 without 10D/10E swap
-            self.assertEqual(cl["10C"], cl["104"], f"{name}: 10C != 104")
-            self.assertEqual(cl["10D"], cl["105"], f"{name}: 10D != 105")
-            self.assertEqual(cl["10E"], cl["106"], f"{name}: 10E != 106")
-            self.assertEqual(cl["10F"], cl["107"], f"{name}: 10F != 107")
+            # Verify BG2 convex corners 10C..10F match 104..107 chars & flips using darker Pal 4 ($10xx)
+            def _to_pal4(words: list[str]) -> list[str]:
+                out = []
+                for ws in words:
+                    w = int(ws.lstrip("$"), 16)
+                    if (w & 0x1C00) == 0x0800:
+                        w = (w & ~0x1C00) | 0x1000
+                    out.append(f"${w:04X}")
+                return out
+            self.assertEqual(cl["10C"], _to_pal4(cl["104"]), f"{name}: 10C != Pal4(104)")
+            self.assertEqual(cl["10D"], _to_pal4(cl["105"]), f"{name}: 10D != Pal4(105)")
+            self.assertEqual(cl["10E"], _to_pal4(cl["106"]), f"{name}: 10E != Pal4(106)")
+            self.assertEqual(cl["10F"], _to_pal4(cl["107"]), f"{name}: 10F != Pal4(107)")
 
             # No bright ceiling-rim chars on any convex corner class
             for cls_id in ("104", "105", "106", "107", "10C", "10D", "10E", "10F"):

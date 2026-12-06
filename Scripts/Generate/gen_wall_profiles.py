@@ -173,6 +173,8 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # Bank $44 tail after the WallSel selector code (wall_profile_selector.asm asserts <= $44F700).
     # Room-only sheets name it per entry (room_sheets[].stream_bank), e.g. the D4 $0037 carpet.
     0x44: ((0x44F700, 0x450000),),
+    # Bank $FE tail after D8 boss_bank_tails (asserts <= $FEF600): Wing 3 Ranch Slot 5 furniture/hay/pantry.
+    0xFE: ((0xFEF600, 0xFF0000),),
 }
 SYNC_ONLY_STREAM_BANKS = frozenset({0x64})
 VERDICTS = ("routed", "partial", "words_only", "in_base")
@@ -1119,23 +1121,66 @@ def render() -> str:
     data: list[int] = []
     src: list[int] = []
     ln: list[int] = []
-    seen_spans: dict[tuple[int, ...], tuple[int, int]] = {}
+    # Deduplicate + pack unique spans with contiguous sub-span & suffix/prefix overlap reuse
+    # (deterministic; every slot still points to its exact contiguous word slice in WallSel_Data).
+    unique_spans: list[tuple[int, ...]] = []
+    seen_keys: set[tuple[int, ...]] = set()
     for _p, _doc, cls, _k in words_by_profile:
         for o in CLASSES:
             if o in cls:
                 key = tuple(cls[o])
-                hit = seen_spans.get(key)
-                if hit is not None:
-                    src.append(hit[0])
-                    ln.append(hit[1])
-                else:
-                    start = len(data) * 2
-                    data += cls[o]
-                    span_src = start + 2 * (len(cls[o]) - 1)
-                    span_len = 2 * (len(cls[o]) - 1)
-                    seen_spans[key] = (span_src, span_len)
-                    src.append(span_src)
-                    ln.append(span_len)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    unique_spans.append(key)
+    # 1) Remove any span that is already a contiguous sub-span of a longer span.
+    ordered = sorted(unique_spans, key=len, reverse=True)
+    kept: list[tuple[int, ...]] = []
+    sub_of: dict[tuple[int, ...], tuple[tuple[int, ...], int]] = {}
+    for sp in ordered:
+        n = len(sp)
+        found = None
+        for parent in kept:
+            if len(parent) >= n:
+                for i in range(len(parent) - n + 1):
+                    if parent[i] == sp[0] and parent[i:i + n] == sp:
+                        found = (parent, i)
+                        break
+                if found is not None:
+                    break
+        if found is not None:
+            sub_of[sp] = found
+        else:
+            kept.append(sp)
+    # 2) Greedily append remaining spans choosing maximum suffix-prefix overlap with tail of `data`.
+    span_start_word: dict[tuple[int, ...], int] = {}
+    remaining = list(kept)
+    while remaining:
+        if not data:
+            sp = remaining.pop(0)
+            span_start_word[sp] = 0
+            data.extend(sp)
+            continue
+        best_idx, best_ov = 0, 0
+        for idx, sp in enumerate(remaining):
+            max_ov = min(len(sp) - 1, len(data))
+            for ov in range(max_ov, best_ov, -1):
+                if data[-ov:] == list(sp[:ov]):
+                    best_idx, best_ov = idx, ov
+                    break
+        sp = remaining.pop(best_idx)
+        span_start_word[sp] = len(data) - best_ov
+        data.extend(sp[best_ov:])
+    for sp, (parent, off) in sub_of.items():
+        span_start_word[sp] = span_start_word[parent] + off
+    for _p, _doc, cls, _k in words_by_profile:
+        for o in CLASSES:
+            if o in cls:
+                key = tuple(cls[o])
+                start = span_start_word[key] * 2
+                span_src = start + 2 * (len(key) - 1)
+                span_len = 2 * (len(key) - 1)
+                src.append(span_src)
+                ln.append(span_len)
             else:
                 src.append(0xFFFF)
                 ln.append(0xFFFF)

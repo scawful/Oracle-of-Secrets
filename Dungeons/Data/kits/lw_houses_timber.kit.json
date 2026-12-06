@@ -263,13 +263,13 @@
    {
     "first": 38,
     "words": [
-     "$0843",
-     "$14A6",
-     "$210A",
-     "$2D6E",
-     "$3612",
-     "$4296",
-     "$5F3A"
+     "$0421",
+     "$0C64",
+     "$14A7",
+     "$1D2B",
+     "$298F",
+     "$3A14",
+     "$4AB9"
     ]
    }
   ]
@@ -281,5 +281,15 @@
   "stair_down_n": "Oracle_LwHouseArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/lw_houses_timber/lw_houses_timber_door_frames.json"
  },
- "note": "Wing 3 Light World Houses & Link's House ($A0, 18 rooms incl. 11F/128/14F + shared Kalyxo/Abyss 102/107, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO."
+ "note": "Wing 3 Light World Houses & Link's House ($A0, 18 rooms incl. 11F/128/14F + shared Kalyxo/Abyss 102/107, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.",
+ "sync_streams": [
+  {
+   "remap_from": "0x23",
+   "symbol": "WallSel_KitRemap_dragon_ship_timber_slot5"
+  },
+  {
+   "remap_from": "0x1C",
+   "symbol": "WallSel_KitRemap_dragon_ship_timber_slot6"
+  }
+ ]
 }

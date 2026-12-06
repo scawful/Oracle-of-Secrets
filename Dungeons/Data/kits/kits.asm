@@ -47,7 +47,7 @@
 ; lw_fortune_smith_timber (W3_0xA2) [routed]: Wing 3 Fortune & Smithy Interiors ($A2, rooms 111/121): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + tamed mahogany/forge palette.
 ; lw_fortune_teller_timber (W3_0xA8) [routed]: Wing 3 Fortune Teller ($A8, shared Kalyxo/Abyss room 122): lw_fortune_smith_timber sheets/words/doors; expanded palette splices only row 2 hi (the timber wall colours) so the crystal ball, cobble floor and stair blocks keep palette $1E.
 ; lw_houses_timber (W3_0xA0) [routed]: Wing 3 Light World Houses & Link's House ($A0, 18 rooms incl. 11F/128/14F + shared Kalyxo/Abyss 102/107, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.
-; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + golden barn palette.
+; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): shares LW Houses Slots 1/2 & D7 Slot 6 + Ranch Slot 5 (Bank $FE: MC windows, MC barrels/crates, milk-jug pantry) + warm barn floor/void & darker BG2 walls.
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
 ; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MinishCave2 Volcanic Boulders, Rounded Cavern Doors & Molten $5D Lava
@@ -477,6 +477,11 @@ endif
 assert read1($00E08C) == $01, "kit lw_houses_timber slot 1 source is not sheet $01"
 assert read1($00E08D) == $13, "kit lw_houses_timber slot 2 source is not sheet $13"
 
+; ---- kit lw_ranch_timber -> profile 38 lw_ranch_timber ----
+assert read1(($220000|read2($228000+$202))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$202))+1)*4)) == $14, "room $101 header no longer matches kit lw_ranch_timber"
+assert read1(($220000|read2($228000+$210))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$210))+1)*4)) == $14, "room $108 header no longer matches kit lw_ranch_timber"
+assert read1($00DDA5) == $23, "kit lw_ranch_timber slot 5 source is not sheet $23"
+
 ; ---- kit s1_shrine_wisdom -> profile 31 s1_shrine_wisdom ----
 assert read1(($220000|read2($228000+$0F4))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$0F4))+1)*4)) == $12, "room $07A header no longer matches kit s1_shrine_wisdom"
 assert read1(($220000|read2($228000+$114))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$114))+1)*4)) == $12, "room $08A header no longer matches kit s1_shrine_wisdom"
@@ -570,7 +575,7 @@ org $62DF80
 !WallSel_RowRemapTableBytes = 75
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 144
-!WallSel_SyncStreamTableBytes = 750
+!WallSel_SyncStreamTableBytes = 780
 !WallSel_DoorFrameStyleTableBytes = 533
 !WallSel_RoomSheetTableBytes = 12
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
@@ -1107,8 +1112,8 @@ WallSel_ExpandedPal_lw_fortune_smith_timber:
   dw read2($1BE1E4), read2($1BE1E6), read2($1BE1E8), read2($1BE1EA), read2($1BE1EC), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D
   dw $1084, $24EA, $252F, $39D3, $4E57, $5EDE
-  dw $739E, read2($1BE20A), $0C43, $18A7, $252B, $31AF
-  dw $3E33, $4EB7, $677C, read2($1BE21A), read2($1BE21C), read2($1BE21E)
+  dw $739E, read2($1BE20A), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BE21A), read2($1BE21C), read2($1BE21E)
   dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), $0C43
   dw $18A6, $252A, $35CE, $4673, $5B18, $739E
   dw read2($1BE238), read2($1BE23A), read2($1BE23C), read2($1BE23E), read2($1BE240), read2($1BE242)
@@ -1124,8 +1129,8 @@ WallSel_ExpandedPal_lw_houses_timber:
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D
   dw $14A7, $214F, $21B3, $3258, $46BC, $5B5E
-  dw $73FF, read2($1BD8E6), $0843, $14A6, $210A, $2D6E
-  dw $3612, $4296, $5F3A, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
+  dw $73FF, read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), read2($1BD906)
   dw read2($1BD908), read2($1BD90A), read2($1BD90C), read2($1BD90E), read2($1BD910), read2($1BD912)
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
@@ -1141,15 +1146,15 @@ WallSel_ExpandedPal_lw_ranch_timber:
   dw read2($1BDE60), read2($1BDE62), read2($1BDE64), read2($1BDE66), read2($1BDE68), $0C43
   dw $18A6, $252B, $35B0, $4654, $56F9, $6F9E
   dw $0C43, $14A7, $1D2B, $29B0, $3A54, $4AD8
-  dw $635B, read2($1BDE86), read2($1BDE88), read2($1BDE8A), read2($1BDE8C), read2($1BDE8E)
-  dw read2($1BDE90), read2($1BDE92), read2($1BDE94), read2($1BDE96), read2($1BDE98), read2($1BDE9A)
-  dw read2($1BDE9C), read2($1BDE9E), read2($1BDEA0), read2($1BDEA2), read2($1BDEA4), read2($1BDEA6)
-  dw read2($1BDEA8), read2($1BDEAA), read2($1BDEAC), read2($1BDEAE), read2($1BDEB0), read2($1BDEB2)
+  dw $635B, read2($1BDE86), $0821, $0C64, $14A7, $1D2C
+  dw $2990, $3A34, $4ED9, $14A7, $2D8F, $25B4
+  dw $3638, $739C, $5294, $56B5, read2($1BDEA4), $1084
+  dw $256F, $31D2, $4256, $3634, $571A, $6FBF
   dw read2($1BDEB4), read2($1BDEB6), read2($1BDEB8), read2($1BDEBA), read2($1BDEBC), read2($1BDEBE)
   dw read2($1BDEC0), read2($1BDEC2), read2($1BDEC4), read2($1BDEC6), read2($1BDEC8), read2($1BDECA)
   dw read2($1BDECC), read2($1BDECE), read2($1BDED0), read2($1BDED2), read2($1BDED4), read2($1BDED6)
-  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), read2($1BDEE2)
-  dw read2($1BDEE4), read2($1BDEE6), read2($1BDEE8), read2($1BDEEA), read2($1BDEEC), read2($1BDEEE)
+  dw read2($1BDED8), read2($1BDEDA), read2($1BDEDC), read2($1BDEDE), read2($1BDEE0), $0C63
+  dw $14A5, $18C6, $198D, $198D, $4ED9, $635C
 assert read2($1BEC5D) == $0654, "kit s1_shrine_wisdom expanded palette source $12 offset moved"
 WallSel_ExpandedPal_s1_shrine_wisdom:
   dw $0842, $1085, $1D09, $296D, $35F1, $4275
@@ -1386,6 +1391,7 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $A0, $01 : dl WallSel_KitRemap_lw_houses_timber_slot1
   db $A0, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
+  db $A1, $23 : dl WallSel_KitRemap_lw_ranch_timber_slot5
   db $9A, $0A : dl WallSel_KitRemap_s1_shrine_wisdom_slot0
   db $9A, $01 : dl WallSel_KitRemap_s1_shrine_wisdom_slot1
   db $9A, $62 : dl WallSel_KitRemap_s1_shrine_wisdom_slot3
@@ -1468,6 +1474,8 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $87, $0A : dl WallSel_KitRemap_hos_timber_a_slot0
   db $87, $10 : dl WallSel_KitRemap_hos_timber_a_slot2
   db $87, $15 : dl WallSel_KitRemap_hos_timber_a_slot2
+  db $87, $23 : dl WallSel_KitRemap_dragon_ship_timber_slot5
+  db $87, $1C : dl WallSel_KitRemap_dragon_ship_timber_slot6
   db $9D, $02 : dl WallSel_KitRemap_kalyxo_regional_caves_slot0
   db $9D, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
   db $9D, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
@@ -1494,8 +1502,11 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $A2, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
   db $A8, $01 : dl WallSel_KitRemap_lw_houses_timber_slot1
   db $A8, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
+  db $A0, $23 : dl WallSel_KitRemap_dragon_ship_timber_slot5
+  db $A0, $1C : dl WallSel_KitRemap_dragon_ship_timber_slot6
   db $A1, $01 : dl WallSel_KitRemap_lw_houses_timber_slot1
   db $A1, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
+  db $A1, $1C : dl WallSel_KitRemap_dragon_ship_timber_slot6
   db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
 WallSel_RoomSheetTable:  ; (dw room, remap_from, dl stream), 6 B/entry
   dw $005B : db $24 : dl WallSel_RoomSheet_d1_giant_arena_05B_24
@@ -1684,8 +1695,8 @@ WallSel_ExpandedPal_lw_fortune_teller_timber:
   dw read2($1BE1E4), read2($1BE1E6), read2($1BE1E8), read2($1BE1EA), read2($1BE1EC), read2($1BE1EE)
   dw read2($1BE1F0), read2($1BE1F2), read2($1BE1F4), read2($1BE1F6), read2($1BE1F8), read2($1BE1FA)
   dw read2($1BE1FC), read2($1BE1FE), read2($1BE200), read2($1BE202), read2($1BE204), read2($1BE206)
-  dw read2($1BE208), read2($1BE20A), read2($1BE20C), read2($1BE20E), read2($1BE210), read2($1BE212)
-  dw read2($1BE214), read2($1BE216), read2($1BE218), read2($1BE21A), read2($1BE21C), read2($1BE21E)
+  dw read2($1BE208), read2($1BE20A), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BE21A), read2($1BE21C), read2($1BE21E)
   dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), read2($1BE22A)
   dw read2($1BE22C), read2($1BE22E), read2($1BE230), read2($1BE232), read2($1BE234), read2($1BE236)
   dw read2($1BE238), read2($1BE23A), read2($1BE23C), read2($1BE23E), read2($1BE240), read2($1BE242)
@@ -1796,6 +1807,10 @@ WallSel_KitRemap_d1_grotto_v6_slot3:  ; d1_grotto_v6 slot 3
 WallSel_RoomSheet_d1_giant_arena_05B_24:  ; d1_giant_arena room $05B slot 5
   incbin "Dungeons/Data/kits/d1_giant_arena.room05B.slot5.lz2"
 assert pc() <= $74F800, "bank $74 kit streams exceeded $74DD00-$74F7FF"
+org $FEF600
+WallSel_KitRemap_lw_ranch_timber_slot5:  ; lw_ranch_timber slot 5
+  incbin "Dungeons/Data/kits/lw_ranch_timber.slot5.lz2"
+assert pc() <= $FF0000, "bank $FE kit streams exceeded $FEF600-$FEFFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16
