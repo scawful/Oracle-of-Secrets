@@ -162,12 +162,16 @@ FortressD9_ColorFloor_Main:
   PHP : PHX : PHY
 
   ; 1. Persistent solved check: if this D9 room was solved on an earlier visit,
-  ;    re-open shutters immediately on re-entry (zero softlock) and skip toggles.
+  ;    re-open any closed trap shutters immediately on re-entry (zero softlock)
+  ;    and skip tile toggles.
   JSR FortressD9_ColorFloor_IsRoomFlagSet : BCC .not_persisted
     JSR FortressD9_ColorFloor_SetRoomFlag
     LDA.b $A0 : STA.l D9ColorFloor_RoomLo
     LDA.l D9ColorFloor_State : ORA.b #$01 : STA.l D9ColorFloor_State
-    STZ.w $0468 : STZ.w $068E : STZ.w $0690
+    LDA.w $0468 : ORA.w $068E : ORA.w $0690 : BEQ .persisted_open
+      STZ.w $0468 : STZ.w $068E : STZ.w $0690
+      LDA.b #$05 : STA.b $11 ; visibly open trap shutters on re-entry
+  .persisted_open
     LDA.b #$01 : STA.w $0466
     BRL .exit
   .not_persisted
