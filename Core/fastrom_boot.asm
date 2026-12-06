@@ -19,5 +19,8 @@ FastRom_BootInit:
   LDA.b #$81 : STA.l $004200
   RTL
 }
+FastRom_BootInit_End:
+; $688820-$6888FF: Overworld_LyraWordMemo (Overworld/tile_type_fast.asm).
+assert pc() <= $688820, "FastRom_BootInit exceeded $688800..$68881F"
 assert pc() <= $688900, "FastRom_BootInit exceeded $688800..$6888FF"
 pullpc
