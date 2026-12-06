@@ -7394,6 +7394,31 @@
       }
     },
     {
+      "id": "lyra_frog_choir_gfx_bank6c",
+      "owner": "Lyra Sea $AA 1:1 MM.png 5-Color Frog Choir 2,048 B 4BPP sheet in Bank $6C ($6CF800-$6CFFFF)",
+      "space": "snes_rom",
+      "base": 7141376,
+      "size": 2048,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $6C 2,048 B 4BPP sheet strictly after Masks/extra_masks.asm ($6CD000-$6CF405) at the Bank $6C tail ($6CF800-$6CFFFF).",
+      "reset": "Immutable ROM; bounded by assert pc() == $6D0000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Overworld/lyra_sea_quests.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6CF800 ; @manifest-org-bank=$6C",
+        "FrogChoir_GfxStart:"
+      ],
+      "binding": {
+        "source": "shared:Overworld/lyra_sea_quests.asm",
+        "symbol": "FrogChoir_GfxStart",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "lyra_sea_quests_sram_7ef48d",
       "owner": "Lyra Sea Four-Isle Quests persistent flags ($7EF48D-$7EF48E)",
       "space": "save_buffer",
@@ -7423,13 +7448,13 @@
     },
     {
       "id": "lyra_sea_quests_wram_7ed240",
-      "owner": "Lyra Sea Four-Isle Quests transient WRAM ($7ED240-$7ED247)",
+      "owner": "Lyra Sea Four-Isle Quests & Frog Choir palette transient WRAM ($7ED240-$7ED249)",
       "space": "wram",
       "base": 8311360,
-      "size": 8,
+      "size": 10,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile 8-byte WRAM block inside $7ED240-$7ED2FF strictly after MinishReturn_WramEnd ($7ED23F) and below MirrorLight_HdmaTable ($7ED300); guarded by $514C cold-init sentinel.",
+      "lifetime": "Volatile 10-byte WRAM block inside $7ED240-$7ED2FF strictly after MinishReturn_WramEnd ($7ED23F) and below MirrorLight_HdmaTable ($7ED300); guarded by $514C cold-init sentinel.",
       "reset": "Cold-initialized via $514C sentinel at $7ED240 on first tick.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -7442,11 +7467,13 @@
         "LyraQuest_RegattaTimerLo = $7ED244",
         "LyraQuest_RegattaTimerHi = $7ED245",
         "LyraQuest_RegattaChoice  = $7ED246",
-        "LyraQuest_Cooldown       = $7ED247"
+        "LyraQuest_Cooldown       = $7ED247",
+        "FrogChoir_PalSynced      = $7ED248",
+        "FrogChoir_PalHour        = $7ED249"
       ],
       "anchors": [
         "LyraQuest_WramStart      = $7ED240",
-        "LyraQuest_WramEnd        = $7ED248"
+        "LyraQuest_WramEnd        = $7ED24A"
       ],
       "binding": {
         "source": "shared:Overworld/lyra_sea_quests.asm",

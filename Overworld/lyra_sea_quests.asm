@@ -1682,15 +1682,15 @@ print "FrogChoir Bank $6B end PC:        ", pc, " (", dec(FrogChoir_Bank6BEnd-Fr
 assert pc() <= $6BC000, "FrogChoir exceeded Bank $6B slice ($6BB880..$6BBFFF)"
 
 ; =============================================================================
-; BANK $6A GFX SLICE ($6A:9800..$6A:9FFF, exact 2,048 B) — 1:1 MM.png Frog Choir
-; Cleanly after EonOwl Garrison ($6A:9100..$6A:9141) and strictly before
-; Ocarina Songs Engine ($6A:A000). Page-aligned for 8 x 256 B Slot-1 DMA.
+; BANK $6C GFX SLICE ($6C:F800..$6C:FFFF, exact 2,048 B) — 1:1 MM.png Frog Choir
+; Cleanly after ExtraMasks ($6C:D000..$6C:F405, >1 KB headroom) at the tail of
+; Bank $6C. Page-aligned for 8 x 256 B Slot-1 DMA.
 ; =============================================================================
-org $6A9800 ; @manifest-org-bank=$6A
+org $6CF800 ; @manifest-org-bank=$6C
 FrogChoir_GfxStart:
   incbin "../Data/graphics/npcs/lyra_frog_choir.4bpp"
 FrogChoir_GfxEnd:
 assert FrogChoir_GfxEnd-FrogChoir_GfxStart == $0800, "FrogChoir 4BPP sheet must be 2048 bytes"
 assert (FrogChoir_GfxStart>>16) == ((FrogChoir_GfxEnd-1)>>16), "FrogChoir DMA source crossed bank"
-assert pc() == $6AA000, "FrogChoir GFX slice drifted from $6A9800..$6A9FFF"
+assert pc() == $6D0000, "FrogChoir GFX slice drifted from $6CF800..$6CFFFF"
 pullpc
