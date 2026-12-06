@@ -25,7 +25,8 @@ A group may opt in to two more passes (scawful's style-audit flags, 2026-12-06):
           upper walls' and corners' tiles ($001/$002/$061/$062, $100-$107). A cell
           whose tile type differs (the jump-down ledge $28/$2A row) gets its own
           char with the upper art and the lower cell's type. "lower_pal" (0-7)
-          draws them on another palette row (unset: the upper walls' row).
+          draws them on another palette row (unset: the upper walls' row); give
+          that row the upper ramp darkened, same hue (scawful 2026-12-06).
 
   apply [--check] [--group G]   write kit sheet text, the corner (and lower wall)
                     words of every member profile, tile types and the Yaze editable
@@ -71,6 +72,9 @@ GROUPS = {
         },
         "convex": True,
         "lower": True,
+        # Pal 4 high: the pit floor's row, its ramp the upper pink darkened (kit splice 38).
+        # scawful 2026-12-06: "usually the BG2 is a darker variant of the BG1 walls".
+        "lower_pal": 4,
     },
     "zora_dark_v10": {
         "members": ("zora_dark_v10",),
