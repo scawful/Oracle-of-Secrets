@@ -17,7 +17,7 @@
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
 ; d8_aether_sandstone (D8SP) [routed]: Wind Tribe Temple ($00F7 only) 44-class sandstone + OOSG $EC + Bank $70 Slot 0/2 un-clipped DFR1.
 ; d8_spire_marble (D8SM) [routed]: D8 Aether Spire (dsr=0, 44-class walls preserving OOSG $EF/$F0/$F1/$E9, Bank $70 Slot 0/2 un-clipped DFR1 doors).
-; dragon_ship_timber (D7) [routed]: D7 Dread Galleon main hull (18 rooms, bs=$03, pal=$04, Bank $71 slice 1).
+; dragon_ship_timber (D7) [routed]: D7 Dread Galleon main hull (18 rooms, bs=$03, pal=$04, Bank $71 slice 1). Slots 5/6: ship-only copies of $23/$1C carrying MC furniture (Bank $71 slice 2, $71F700).
 ; dragon_ship_timber_0c0 (D7_0C0) [routed]: D7 Dread Galleon abyss captain cabin (room 0C0, bs=$09, pal=$1E, shares Bank $71 slice 1).
 ; dragon_ship_timber_bs09 (D7_BS09) [routed]: D7 Dread Galleon hold wing (3 rooms 0B7/0C6/0C7, bs=$09, pal=$04, shares Bank $71 slice 1).
 ; frostpeak_caves (KRC_0x9E) [routed]: Frostpeak Ice Caves ($9E, bs=$14 rooms 0D3/0D4/0E4/0E5): shares $8C Slots 0/1/3 + Cave DFR1.
@@ -287,6 +287,8 @@ assert read1($00E08B) == $61, "kit dragon_ship_timber slot 0 source is not sheet
 assert read1($00E08C) == $01, "kit dragon_ship_timber slot 1 source is not sheet $01"
 assert read1($00E08D) == $13, "kit dragon_ship_timber slot 2 source is not sheet $13"
 assert read1($00DDA3) == $07, "kit dragon_ship_timber slot 3 source is not sheet $07"
+assert read1($00DDA5) == $23, "kit dragon_ship_timber slot 5 source is not sheet $23"
+assert read1($00DDA6) == $1C, "kit dragon_ship_timber slot 6 source is not sheet $1C"
 
 ; ---- kit glacia_cave_art17 -> profile 3 glacia_cave_art17 ----
 assert read1(($220000|read2($228000+$15C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15C))+1)*4)) == $08, "room $0AE header no longer matches kit glacia_cave_art17"
@@ -568,7 +570,7 @@ org $62DF80
 !WallSel_RowRemapTableBytes = 75
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 144
-!WallSel_SyncStreamTableBytes = 740
+!WallSel_SyncStreamTableBytes = 750
 !WallSel_DoorFrameStyleTableBytes = 533
 !WallSel_RoomSheetTableBytes = 12
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
@@ -680,8 +682,8 @@ WallSel_ExpandedPal_d3_kalyxo_castle:
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
-  dw read2($1BD77C), read2($1BD77E), $1064, $18C7, $252B, $318E
-  dw $3DF2, $4E75, $5AF8, read2($1BD78E), read2($1BD790), read2($1BD792)
+  dw read2($1BD77C), read2($1BD77E), $1063, $18A6, $24E9, $2D2C
+  dw $398F, $45D1, $4E33, read2($1BD78E), read2($1BD790), read2($1BD792)
   dw read2($1BD794), read2($1BD796), read2($1BD798), read2($1BD79A), read2($1BD79C), $1464
   dw $20C8, $2D2C, $3D90, $4E14, $5E97, $6B1B
   dw read2($1BD7AC), read2($1BD7AE), read2($1BD7B0), read2($1BD7B2), read2($1BD7B4), read2($1BD7B6)
@@ -697,8 +699,8 @@ WallSel_ExpandedPal_d3_kalyxo_main:
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
-  dw read2($1BD77C), read2($1BD77E), $1064, $18C7, $252B, $318E
-  dw $3DF2, $4E75, $5AF8, read2($1BD78E), read2($1BD790), read2($1BD792)
+  dw read2($1BD77C), read2($1BD77E), $1063, $18A6, $24E9, $2D2C
+  dw $398F, $45D1, $4E33, read2($1BD78E), read2($1BD790), read2($1BD792)
   dw read2($1BD794), read2($1BD796), read2($1BD798), read2($1BD79A), read2($1BD79C), $1464
   dw $20C8, $2D2C, $3D90, $4E14, $5E97, $6B1B
   dw read2($1BD7AC), read2($1BD7AE), read2($1BD7B0), read2($1BD7B2), read2($1BD7B4), read2($1BD7B6)
@@ -1372,6 +1374,8 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $97, $01 : dl WallSel_KitRemap_dragon_ship_timber_slot1
   db $97, $13 : dl WallSel_KitRemap_dragon_ship_timber_slot2
   db $97, $07 : dl WallSel_KitRemap_dragon_ship_timber_slot3
+  db $97, $23 : dl WallSel_KitRemap_dragon_ship_timber_slot5
+  db $97, $1C : dl WallSel_KitRemap_dragon_ship_timber_slot6
   db $A6, $01 : dl WallSel_KitRemap_graveyard_cavern_slot1
   db $A6, $07 : dl WallSel_KitRemap_graveyard_cavern_slot3
   db $87, $61 : dl WallSel_KitRemap_hos_timber_a_slot0
@@ -1750,6 +1754,12 @@ WallSel_KitRemap_dragon_ship_timber_slot2:  ; dragon_ship_timber slot 2
 WallSel_KitRemap_dragon_ship_timber_slot3:  ; dragon_ship_timber slot 3
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot3.lz2"
 assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"
+org $71F700
+WallSel_KitRemap_dragon_ship_timber_slot5:  ; dragon_ship_timber slot 5
+  incbin "Dungeons/Data/kits/dragon_ship_timber.slot5.lz2"
+WallSel_KitRemap_dragon_ship_timber_slot6:  ; dragon_ship_timber slot 6
+  incbin "Dungeons/Data/kits/dragon_ship_timber.slot6.lz2"
+assert pc() <= $720000, "bank $71 slice 2 kit streams exceeded $71F700-$71FFFF"
 org $72C000
 WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"

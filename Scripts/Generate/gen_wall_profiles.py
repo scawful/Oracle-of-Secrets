@@ -161,7 +161,9 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # after the DW map + DMAOwMap code (Overworld/world_map.asm asserts <= $41D800).
     0x70: ((0x41D800, 0x420000),),
     # $719800..$71B2B2 = Kydrog 4BPP, so slice 0 (D3, pinned) streams from the Bank $60 gap.
-    0x71: ((0x60C400, 0x60E100), (0x71C000, 0x71D600)),
+    # Slice 2 = D7 ship furniture copies of $23/$1C (pinned), after Mermaid form code
+    # (Masks/mermaid_form.asm asserts <= $71F700).
+    0x71: ((0x60C400, 0x60E100), (0x71C000, 0x71D600), (0x71F700, 0x720000)),
     # $72C800..$72CC41 = abyss_gbc.asm; $72E600.. = S1/S2/D3-throne DFR1 tables;
     # overflow continues in the Bank $64 gap after the D2 overflow slice.
     0x72: ((0x72C000, 0x72C800), (0x72CC80, 0x72E600), (0x649900, 0x64A000)),
