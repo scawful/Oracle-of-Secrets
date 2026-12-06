@@ -823,6 +823,38 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
+    def test_rotunda_chute_lands_clear_of_valve_statues(self) -> None:
+        # $012A chute -> $012B: land on the clear band (y=$78) north of the
+        # statues at tile8 rows 19..24; x keeps clear of the feed conduit.
+        cases = [
+            (0x00E4, 0x00A8, 0x00E4),  # west edge, deep in the window
+            (0x00F0, 0x0090, 0x00E2),  # conduit column -> x=$E2
+            (0x0118, 0x00AF, 0x0118),  # east edge, bottom row
+        ]
+        for x, y, want_x in cases:
+            f = self._fresh()
+            try:
+                if f.get(0x228000 + 0x012B * 2 + 1) < 0x80:
+                    self.skipTest("$012B not staged in Bank $22 on this build")
+                f.put(0x1B, 1)
+                f.put(0x10, 7)
+                f.put(0x11, 0)
+                f.word(0x02E4, 0)
+                f.word(0x0FFC, 0)
+                f.word(0xA0, 0x012A)
+                f.put(0x0AAB, 1)
+                f.word(0x22, 0x1400 | x)
+                f.word(0x20, 0x0400 | y)
+                f.call("D4Rotunda_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(0xA0) | (f.get(0xA1) << 8), 0x012B)
+                self.assertEqual(f.get(0x11), 0x15)
+                lx = f.get(0x22) | (f.get(0x23) << 8)
+                ly = f.get(0x20) | (f.get(0x21) << 8)
+                self.assertEqual(lx, 0x1400 | want_x, (hex(x), hex(y)))
+                self.assertEqual(ly, 0x0400 | 0x0078, (hex(x), hex(y)))
+            finally:
+                f.close()
+
     def test_zora_dive_preserves_room12b_shutter_doorway(self) -> None:
         f = self._fresh()
         try:
