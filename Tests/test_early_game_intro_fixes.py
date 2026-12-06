@@ -270,6 +270,7 @@ org $02C05E
             (0x82, 0x30, 0x08, 0x00),
             (0x08, 0x30, 0x08, 0x00),
             (0x82, 0x4D, 0x7B, 0x40),
+            (0x43, 0x4D, 0x43, 0x00),
             (0x82, 0x0F, 0x82, 0x00),
         ):
             def stub_get_pit(f: TraceFixture, eid=returned_eid) -> None:
@@ -285,8 +286,8 @@ org $02C05E
             fx.call_jsl(self._labels["Overworld_ResolvePitDestination"], m16=False, x16=False)
             self.assertEqual(fx.read(0x010E), exp_eid)
             self.assertEqual(fx.read(0x7EF3CA), exp_world)
-            if area == 0x23 and returned_eid == 0x82:
-                self.assertEqual(fx.read(0x010F), 0x00)
+            clears_high_byte = area in (0x23, 0x30) and returned_eid == 0x82
+            self.assertEqual(fx.read(0x010F), 0x00 if clears_high_byte else 0xAA)
 
     def test_compact_pit_fall_hook_ow30_h1b_and_guards(self) -> None:
         cases = (
@@ -358,6 +359,8 @@ class Part00IntroCompiledTests(unittest.TestCase):
         put_bytes(0x05C25F, bytes.fromhex("225EEB062221F106"))
         put_bytes(0x05C520, bytes.fromhex("B966C52212EA06"))
         put_bytes(0x05C683, bytes.fromhex("208CC6" * 3))
+        put_bytes(0x1BC954, bytes.fromhex("A9A40D"))
+        put_bytes(0x1BC95B, bytes.fromhex("A9A60D"))
         for i in range(129):
             put_u16(0x1BB96F + i * 2, 0xFFFF)
             put_u16(0x1BBA71 + i * 2, 0xFFFF)
@@ -387,6 +390,7 @@ class Part00IntroCompiledTests(unittest.TestCase):
 
 incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
+!ENABLE_HORSE_FORM = 0
 incsrc "Core/ram.asm"
 namespace Oracle
 {{
@@ -414,9 +418,17 @@ HylianGuard_TryDraw = $30FE00
 Guard_CheckDamageToLink_CaptureWrapper = $30FE00
 LoadDayNightPaletteEffect = $30FE00
 HorseForm_SilentDismount = $30FE00
+SeaZoraRegion_DoorCell = $30FE00
+BossFx_RoomLoaded = $30FE00
+D3Prison_BladeStage = $30FE00
+D3Prison_ThiefStage = $30FE00
+D3Prison_WingEntranceAllowed = $30FE04
 
 org $30FE00
   CLC
+  RTL
+org $30FE04
+  SEC
   RTL
 
 org $05E219 : RTL

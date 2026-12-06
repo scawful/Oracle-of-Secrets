@@ -193,6 +193,9 @@ endif
   JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
 if !DISABLE_MASKS == 0
   LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE +
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+    JSL FortressD9_IsRoom : BCS +
+endif
     JSL Goron_DrawOreWagon
   +
 endif
@@ -226,6 +229,14 @@ Sprite_Minecart_Prep:
         BRA .killMinecart
     .notInCart
   .notSameTrack
+
+  ; Fortress D9 GBC Minecart rooms ($00C-$06D excl. $04C, $08B-$09D in Abyss):
+  ; decouple from D6 track tables, D6CartCircuit_PrepRoomCompare, and
+  ; D6Yard_RestoreParkedCart so Fortress carts spawn cleanly at placed coords
+  ; without reading or mutating D6 !MinecartTrackRoom/X/Y.
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+  JSL FortressD9_IsLoadedRoom : BCS .active1
+endif
 
   REP #$20
   ; Check if the track has already been initialized. If not we need to
@@ -758,6 +769,11 @@ StopCart:
   LDA.w SprX, X : AND.b #$F8 : STA.b $02
   JSR RoundCoords
 
+  ; Fortress D9 GBC Minecart rooms never overwrite D6 Goron circuit track tables.
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+  JSL FortressD9_IsRoom : BCS .fortress_release_done
+endif
+
   LDA.w SprSubtype, X : ASL : TAY
 
   REP #$20
@@ -770,6 +786,7 @@ StopCart:
   PHX : TYX : LDA.w #$0000 : STA.l Minecart_RubbleParking,X : PLX
   SEP #$20
 
+  .fortress_release_done
   RTS
 }
 
@@ -1880,7 +1897,11 @@ Sprite_Minecart_DrawTop:
     INY
     LDA .chr, X : STA ($90), Y
     INY
-    LDA .properties, X : STA ($90), Y
+    LDA .properties, X
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+    JSL FortressD9_MinecartOamProps
+endif
+    STA ($90), Y
 
     PHY
     TYA : LSR #2 : TAY
@@ -1965,7 +1986,11 @@ Sprite_Minecart_DrawBottom:
     INY
     LDA .chr, X : STA ($90), Y
     INY
-    LDA .properties, X : STA ($90), Y
+    LDA .properties, X
+if defined("FORTRESS_D9_MECHANICS_DEFINED")
+    JSL FortressD9_MinecartOamProps
+endif
+    STA ($90), Y
 
     PHY
     TYA : LSR #2 : TAY

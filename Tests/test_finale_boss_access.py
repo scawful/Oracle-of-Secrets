@@ -16,6 +16,7 @@ Verifies:
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 import unittest
@@ -24,8 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GANONDORF_ASM = ROOT / "Sprites" / "Bosses" / "ganondorf.asm"
 KYDREEOK_ASM = ROOT / "Sprites" / "Bosses" / "kydreeok.asm"
 OVERWORLD_ASM = ROOT / "Overworld" / "overworld.asm"
-ROM_PATH = ROOT / "Roms" / "oos168x.sfc"
-SYM_PATH = ROOT / "Roms" / "oos168x.sym"
+ROM_PATH = Path(os.environ.get("OOS_TEST_ROM") or ROOT / "Roms" / "oos168x.sfc")
+SYM_PATH = Path(os.environ.get("OOS_TEST_SYM") or ROOT / "Roms" / "oos168x.sym")
 
 
 def snes_to_pc(address: int) -> int:
@@ -79,12 +80,11 @@ class FinaleBossAccessContractTests(unittest.TestCase):
 
     def test_overworld_pit_resolution_guards_sanctum_hole_7b(self) -> None:
         text = OVERWORLD_ASM.read_text(encoding="utf-8")
-        self.assertIn("Overworld_ResolvePitDestination:", text)
-        self.assertIn("JSL Overworld_GetPitDestination", text)
-        self.assertIn("LDA.b $8A : CMP.b #$4D : BNE .done", text)
-        self.assertIn("LDA.w $010E : CMP.b #$82 : BNE .done", text)
-        self.assertIn("LDA.b #$7B : STA.w $010E", text)
-        self.assertIn("LDA.b #$40 : STA.l $7EF3CA", text)
+        resolver = text.split("Overworld_ResolvePitDestination:", 1)[1].split("}", 1)[0]
+        self.assertIn("JSL Overworld_GetPitDestination", resolver)
+        self.assertRegex(resolver, r"CMP\.b #\$4D : BNE \.done\s+LDA\.b #\$7B : STA\.w \$010E")
+        self.assertIn("LDA.w $010E : CMP.b #$82 : BNE .done", resolver)
+        self.assertIn("LDA.b #$40 : STA.l $7EF3CA", resolver)
         self.assertIn("JSL Overworld_ResolvePitDestination", text)
         self.assertIn("assert pc() == $0794E8", text)
 
@@ -120,17 +120,11 @@ class FinaleBossAccessContractTests(unittest.TestCase):
         ])
         self.assertEqual(rom[hook_pc:hook_pc + len(expected_hook)], expected_hook)
 
-        # 2. Overworld_ResolvePitDestination body
+        # The expanded resolver serves several areas. Its behavior for each area
+        # is exercised by test_early_game_intro_fixes on the compiled ROM.
         resolve_pc = snes_to_pc(resolve_pit)
-        expected_resolve = bytes([
-            0x22, 0x60, 0xB8, 0x1B,             # JSL $1BB860
-            0xA5, 0x8A, 0xC9, 0x4D, 0xD0, 0x12, # LDA $8A : CMP #$4D : BNE .done
-            0xAD, 0x0E, 0x01, 0xC9, 0x82, 0xD0, 0x0B, # LDA $010E : CMP #$82 : BNE .done
-            0xA9, 0x7B, 0x8D, 0x0E, 0x01,       # LDA #$7B : STA $010E
-            0xA9, 0x40, 0x8F, 0xCA, 0xF3, 0x7E, # LDA #$40 : STA.l $7EF3CA
-            0x6B,                               # RTL
-        ])
-        self.assertEqual(rom[resolve_pc:resolve_pc + len(expected_resolve)], expected_resolve)
+        vanilla_lookup = sym("Overworld_GetPitDestination")
+        self.assertEqual(rom[resolve_pc:resolve_pc + 4], b"\x22" + vanilla_lookup.to_bytes(3, "little"))
 
         # 3. Sprite_Ganondorf_Prep song bank guard: AD 36 01 F0 05 A9 1F 8D 2C 01
         prep_pc = snes_to_pc(sym("Sprite_Ganondorf_Prep"))

@@ -38,6 +38,15 @@ incsrc "Dungeons/house_walls.asm"
 incsrc "Dungeons/Objects/object_handler.asm"
 print  "End of object_handler.asm         ", pc
 
+; Fortress of Secrets (D9) Color Floor & GBC Minecart mechanics (Bank $2A tail, 0 B in Bank $2C)
+!FORTRESS_D9_MECHANICS_DEFINED = 1
+pushpc
+org $2AF820 ; @manifest-org-bank=$2A
+incsrc "Dungeons/fortress_d9_mechanics.asm"
+print "End of Fortress D9 Mechanics ($2A) ", pc
+assert pc() <= $2B0000, "Dungeons/fortress_d9_mechanics.asm exceeded Bank $2A tail ($2AF820-$2AFFFF)"
+pullpc
+
 ; Tag: Holes8
 incsrc "Dungeons/together_warp_tag.asm"
 
@@ -109,6 +118,7 @@ CheckForTingleMaps:
                 CMP.b #$12 : BEQ .check_glacia
                 CMP.b #$0E : BEQ .check_goron
                 CMP.b #$18 : BEQ .check_ship
+                CMP.b #$1A : BEQ .check_fortress
                 JMP +
   .check_mush
     LDA.l TingleMaps : AND.b #$01 : BEQ +
@@ -130,6 +140,11 @@ CheckForTingleMaps:
       JMP ++
   .check_ship
     LDA.l TingleMaps : AND.b #$40 : BEQ +
+      JMP ++
+  .check_fortress
+    ; Fortress of Secrets ($040C == $1A) map is sold by GBC Tingle in Eon Abyss
+    ; and gated strictly on TingleMaps ($7EF396) bit $80 (Z=1 blocks map).
+    LDA.l TingleMaps : AND.b #$80 : BEQ .no_map
   ++
   LDA.b #$01 : RTL
   +
