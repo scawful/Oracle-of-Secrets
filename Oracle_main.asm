@@ -254,4 +254,5 @@ endif
 
 if !DISABLE_OVERWORLD == 0
   incsrc "Overworld/tile_type_fast.asm"
+  incsrc "Overworld/sprite_proximity_fast.asm"
 endif

@@ -347,6 +347,14 @@
       "source_set": "shared",
       "path": "Overworld/tile_type_fast.asm"
     },
+    "shared:Overworld/sprite_proximity_fast.asm": {
+      "source_set": "shared",
+      "path": "Overworld/sprite_proximity_fast.asm"
+    },
+    "shared:Menu/hud_form_icons.asm": {
+      "source_set": "shared",
+      "path": "Menu/hud_form_icons.asm"
+    },
     "shared:Sprites/NPCs/farore_d8_graphics.asm": {
       "source_set": "shared",
       "path": "Sprites/NPCs/farore_d8_graphics.asm"
@@ -6641,6 +6649,30 @@
       "anchors": [
         "Lyra_StripeStashCodeStart:",
         "Lyra_StripeStashCodeEnd:"
+      ]
+    },
+    {
+      "id": "ow_proximity_scan_code_669a00",
+      "owner": "Overworld sprite proximity scan: FastROM replacement for the 22-cell loops of Sprite_ActivateWhenProximal_Horizontal/_Vertical ($669A00-$669BFF)",
+      "space": "snes_rom",
+      "base": 6724096,
+      "size": 512,
+      "status": "shared",
+      "condition": {
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "Unused gap between FormHud_Bank66End (Menu/hud_form_icons.asm, asserts <= $669A00) and the bank $66 kit streams at $669C00. Reached by JML from $09C5E1/$09C620; returns through the vanilla RTS at $09C5F5.",
+      "reset": "Code only; bounded by assert pc() <= $669C00.",
+      "save": "Source-built code; normal Save writes no bytes here.",
+      "provenance": [
+        "shared:Overworld/sprite_proximity_fast.asm",
+        "shared:Menu/hud_form_icons.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $669A00",
+        "Overworld_ProximityScan_CodeStart:",
+        "Overworld_ProximityScan_CodeEnd:"
       ]
     },
     {

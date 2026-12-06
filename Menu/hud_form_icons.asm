@@ -577,4 +577,5 @@ assert pc()-FormHud_HeaderXYChr == 928, "hud_form_icons.2bpp size mismatch"
 
 FormHud_Bank66End:
 assert pc() <= $66C000, "Menu/hud_form_icons.asm exceeded Bank $66 slice before $66C000"
+assert pc() <= $669A00, "Menu/hud_form_icons.asm reached Overworld_ProximityScan ($669A00, Overworld/sprite_proximity_fast.asm)"
 pullpc
