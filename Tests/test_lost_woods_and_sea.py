@@ -5,9 +5,10 @@ Covers:
   - Lost Woods (LW $29): free East ($2A) exit, N->W->S->W completion + chime,
     combo3 reset on wrong move, corrupt combo counter hardening, and exact
     Small-to-Small $84 tilemap clamps across all neighbor sizes/quadrants.
-  - Lost Sea (SW $A5): free West ($A4) exit, unconditional North ($9D) self-loop
-    safety across every combo state (never enters overlay $9D), N->E->S->E
-    completion into Shrine of Courage ($A6) with chime, and 4-way shifts + $84.
+  - Glacier Mist / Lost Sea (SW $BD): unconditional free North ($B5) exit across
+    every combo state, free West ($BC) exit at Combo==0, E->W->W->E completion
+    into Frost Glacier ($BE) with chime, repeated East reset (blocks KoRL
+    brute-force), and open-water E<->W shifts + exact $84 clamps.
   - LostWoods_RecalculateScroll: 16-bit BG1/BG2 H/V scroll clamp & ABI.
 """
 from __future__ import annotations
@@ -34,8 +35,8 @@ LAKESNES_DIR = _cache_find_lakesnes(root=ROOT)
 LW_AREA = 0x29
 LW_N, LW_W, LW_S, LW_E = 0x21, 0x28, 0x31, 0x2A
 
-LS_AREA = 0xA5
-LS_N, LS_W, LS_S, LS_E = 0x9D, 0xA4, 0xAD, 0xA6
+LS_AREA = 0xBD
+LS_N, LS_W, LS_E = 0xB5, 0xBC, 0xBE
 
 COMBO_CTR = 0x1CF7
 
@@ -284,85 +285,77 @@ class LostWoodsAndSeaCompiledTests(unittest.TestCase):
         finally:
             f.close()
 
-    def test_lost_sea_a5_north_safety_and_full_combo(self) -> None:
+    def test_glacier_mist_bd_free_exits_and_full_combo(self) -> None:
         f, labels = self._fresh()
         try:
-            # 1. Free West ($A4) exit always returns $A4 and clears combo
-            for c in (0, 1, 2, 3):
-                self._seed_state(f, area=LS_AREA, dir_bit=0x02, m84=0x0640, combo=c, cell2=0x004A)
-                _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_W)
-                self.assertEqual(f.cpu.a & 0xFF, LS_W)
+            # 1. North ($B5) ALWAYS exits freely across every combo state (zero trap!)
+            for c in (0, 1, 2, 3, 4, 0xFF):
+                self._seed_state(f, area=LS_AREA, dir_bit=0x08, m84=0x1018, combo=c, cell2=0x007A)
+                _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_N)
+                self.assertEqual(f.cpu.a & 0xFF, LS_N, f"$BD N failed free exit at combo={c}")
                 self.assertEqual(f.get(COMBO_CTR), 0)
                 self.assertEqual(f.get(0x012F), 0x00)
 
-            # 2. North ($9D fog overlay) MUST ALWAYS loop back to $A5 for EVERY combo state!
-            for c in (0, 1, 2, 3, 4, 0xFF):
-                self._seed_state(f, area=LS_AREA, dir_bit=0x08, m84=0x2058, combo=c,
-                                 link_y=0x0800, bg_y=0x0800, cell2=0x004A)
-                _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_N)
-                self.assertEqual(f.cpu.a & 0xFF, LS_AREA, f"$A5 N leaked to ${f.cpu.a & 0xFF:02X} at combo={c}")
-                self.assertEqual(f.get(COMBO_CTR), 1 if c == 0 else 0)
-                self.assertEqual(self._rd16(f, 0x84), 0x1018)
-                self.assertEqual(self._rd16(f, 0x20), 0x0A00)
-                self.assertEqual(self._rd16(f, 0xE6), 0x0A00)
-                self.assertEqual(self._rd16(f, 0xE8), 0x0A00)
-                self.assertEqual(f.get(0x0700), 0x5A)
-                self.assertEqual(f.get(0x00), 0x08)
+            # 2. West ($BC) exits freely at Combo==0 (casual Stele visits unaffected)
+            self._seed_state(f, area=LS_AREA, dir_bit=0x02, m84=0x0640, combo=0, cell2=0x007A)
+            _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_W)
+            self.assertEqual(f.cpu.a & 0xFF, LS_W)
+            self.assertEqual(f.get(COMBO_CTR), 0)
+            self.assertEqual(f.get(0x012F), 0x00)
 
-            # 3. Full valid combo: N($9D) -> E($A6) -> S($AD) -> E($A6)
-            # Step 0: N ($9D)
-            self._seed_state(f, area=LS_AREA, dir_bit=0x08, m84=0x1016, combo=0,
-                             link_y=0x0800, bg_y=0x0800, cell2=0x004A)
-            _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_N)
-            self.assertEqual(f.cpu.a & 0xFF, LS_AREA)
-            self.assertEqual(f.get(COMBO_CTR), 1)
-            self.assertEqual(self._rd16(f, 0x84), 0x1016)
-
-            # Step 1: E ($A6) -> loops with CASE_RIGHT (shifts X -$0200, $0700 -= 2, clamps $84)
-            self._seed_state(f, area=LS_AREA, dir_bit=0x01, m84=0x1660, combo=1,
-                             link_x=0x0BF0, bg_x=0x0B00, cell2=0x004A)
+            # 3. Full valid combo: E($BE) -> W($BC) -> W($BC) -> E($BE)
+            # Step 0: E ($BE) -> mist-loops via CASE_RIGHT (X -= $0200, $0700 -= 2, clamps $84)
+            self._seed_state(f, area=LS_AREA, dir_bit=0x01, m84=0x1660, combo=0,
+                             link_x=0x0BF0, bg_x=0x0B00, cell2=0x007A)
             _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_E)
             self.assertEqual(f.cpu.a & 0xFF, LS_AREA)
-            self.assertEqual(f.get(COMBO_CTR), 2)
+            self.assertEqual(f.get(COMBO_CTR), 1)
             self.assertEqual(self._rd16(f, 0x84), 0x0660)
             self.assertEqual(self._rd16(f, 0x22), 0x09F0)
             self.assertEqual(self._rd16(f, 0xE0), 0x0900)
             self.assertEqual(self._rd16(f, 0xE2), 0x0900)
             self.assertEqual(self._rd16(f, 0x0614), 0x0900)
             self.assertEqual(self._rd16(f, 0x0616), 0x0A00)
-            self.assertEqual(f.get(0x0700), 0x48)
+            self.assertEqual(f.get(0x0700), 0x78)
             self.assertEqual(f.get(0x00), 0x01)
 
-            # Step 2: S ($AD) -> loops with CASE_DOWN
-            self._seed_state(f, area=LS_AREA, dir_bit=0x04, m84=0x1852, combo=2,
-                             link_y=0x09F0, bg_y=0x0900, cell2=0x004A)
-            _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_S)
+            # Step 1: W ($BC) -> mist-loops via CASE_LEFT (X += $0200, $0700 += 2, clamps $84)
+            self._seed_state(f, area=LS_AREA, dir_bit=0x02, m84=0x05C0, combo=1,
+                             link_x=0x0A00, bg_x=0x0A00, cell2=0x007A)
+            _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_W)
+            self.assertEqual(f.cpu.a & 0xFF, LS_AREA)
+            self.assertEqual(f.get(COMBO_CTR), 2)
+            self.assertEqual(self._rd16(f, 0x84), 0x05C0)
+            self.assertEqual(self._rd16(f, 0x22), 0x0C00)
+            self.assertEqual(f.get(0x0700), 0x7C)
+            self.assertEqual(f.get(0x00), 0x02)
+
+            # Step 2: W ($BC) -> mist-loops via CASE_LEFT to Combo=3
+            self._seed_state(f, area=LS_AREA, dir_bit=0x02, m84=0x06C0, combo=2,
+                             link_x=0x0A00, bg_x=0x0A00, cell2=0x007A)
+            _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_W)
             self.assertEqual(f.cpu.a & 0xFF, LS_AREA)
             self.assertEqual(f.get(COMBO_CTR), 3)
-            self.assertEqual(self._rd16(f, 0x84), 0x1812)
-            self.assertEqual(self._rd16(f, 0x20), 0x07F0)
-            self.assertEqual(f.get(0x0700), 0x3A)
+            self.assertEqual(self._rd16(f, 0x84), 0x06C0)
 
-            # Step 3: E ($A6 Shrine of Courage) -> exits with fanfare $1B, preserves $84
-            self._seed_state(f, area=LS_AREA, dir_bit=0x01, m84=0x0460, combo=3, cell2=0x004A)
+            # Step 3: E ($BE Frost Glacier W) -> exits with fanfare $1B, preserves $84
+            self._seed_state(f, area=LS_AREA, dir_bit=0x01, m84=0x0460, combo=3, cell2=0x007A)
             _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=LS_E)
             self.assertEqual(f.cpu.a & 0xFF, LS_E)
             self.assertEqual(f.get(COMBO_CTR), 0)
             self.assertEqual(f.get(0x012F), 0x1B)
             self.assertEqual(self._rd16(f, 0x84), 0x0460)
 
-            # 4. Wrong moves at every step reset combo cleanly
+            # 4. Wrong moves (including repeated East brute-force & corrupt counters) reset combo to 0
             for step, wrong_x, dir_bit in (
-                (0, LS_E, 0x01),
-                (0, LS_S, 0x04),
-                (1, LS_N, 0x08),
-                (1, LS_S, 0x04),
-                (2, LS_N, 0x08),
+                (1, LS_E, 0x01),
                 (2, LS_E, 0x01),
-                (3, LS_N, 0x08),
-                (3, LS_S, 0x04),
+                (3, LS_W, 0x02),
+                (4, LS_E, 0x01),
+                (0xFF, LS_E, 0x01),
+                (0xFF, LS_W, 0x02),
             ):
-                self._seed_state(f, area=LS_AREA, dir_bit=dir_bit, m84=0x1040, combo=step, cell2=0x004A)
+                self._seed_state(f, area=LS_AREA, dir_bit=dir_bit, m84=0x1040, combo=step, cell2=0x007A)
                 _run_jsl(f, labels["LostWoods"], a=LS_AREA, x=wrong_x)
                 self.assertEqual(f.cpu.a & 0xFF, LS_AREA)
                 self.assertEqual(f.get(COMBO_CTR), 0)

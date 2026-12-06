@@ -138,23 +138,22 @@ DEFAULT_LYRA_EDGE_PERMS: tuple[int, ...] = (
     EG_ALL, EG_ALL, EG_L | EG_D, 0x00, 0x00, 0x00, 0x00, 0x00,
     # Row 4 ($A0-$A7)
     EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_ALL, EG_R | EG_L | EG_D,
-    EG_R | EG_L | EG_D, EG_ALL, EG_R | EG_L | EG_D, EG_L | EG_D,
+    EG_R | EG_L | EG_D, EG_R | EG_L | EG_D, EG_R | EG_L | EG_D, EG_L | EG_D,
     # Row 5 ($A8-$AF)
     EG_R | EG_L | EG_D, EG_L | EG_D, EG_R | EG_D | EG_U, EG_ALL,
     EG_ALL, EG_ALL, EG_ALL, EG_L | EG_D | EG_U,
     # Row 6 ($B0-$B7)
-    EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_L | EG_D | EG_U,
+    EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_ALL, EG_R | EG_L | EG_U, EG_L | EG_U,
     # Row 7 ($B8-$BF)
     EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U,
-    EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_L | EG_U,
+    EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L, EG_L,
 )
 
 
 # Seams where one side is open in edge_guard.asm ONLY for an Oracle_LostWoods
-# self-loop (never loads the neighboring overlay map).
-SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset({
-    (0x9D, 0xA5, "V"),  # SW $A5 (Lost Sea) North loops back to $A5; overlay $9D is never entered
-})
+# self-loop (never loads the neighboring overlay map). Empty since Lost Sea
+# relocated from $A5 to $BD (E->W->W->E uses only live sea cells $BC/$BE).
+SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset()
 
 
 _WAYWARD_TILE_TYPES_CACHE: list[int] | None = None

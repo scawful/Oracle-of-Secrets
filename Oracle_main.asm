@@ -67,6 +67,9 @@ namespace Oracle
     !FORM_HUD_ICONS_DEFINED = 1
   endif
   !PART00_POLISH_DEFINED = 1
+  if !DISABLE_OVERWORLD == 0 && !DISABLE_SPRITES == 0 && !DISABLE_MASKS == 0 && !DISABLE_ITEMS == 0
+    !LYRA_SEA_QUESTS_DEFINED = 1
+  endif
   if !DISABLE_ITEMS == 0
     !COL21_ITEMS_DEFINED = 1
     !OOSI_EXTENDED_RECEIPTS = 1
@@ -123,6 +126,9 @@ namespace Oracle
     endif
     incsrc "Items/col21_items.asm"
     incsrc "Core/Generated/extended_receipts.asm"
+    if defined("LYRA_SEA_QUESTS_DEFINED")
+      incsrc "Overworld/lyra_sea_quests.asm"
+    endif
     if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")
       assert SpecialSoaring_CodeEnd <= FeatherFlip_Bank5FStart, "SpecialSoaring_CodeEnd overruns FeatherFlip_Bank5FStart ($5FE800)"
     endif

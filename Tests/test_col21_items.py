@@ -804,18 +804,25 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx_api.get(0x7ECF35), 0x3C)
         self.assertEqual(fx_api.get(0x7ECF36), 0)
 
-        # 3. Lost Sea ($A5) directional wisp (East at $1CF7=1) while Lost Woods ($29) emits NO wisp, & Dungeon Chest X-Ray
+        # 3. Glacier Mist / Lost Sea ($BD) directional wisp (E->W->W->E) while $A5/$29 emit NO wisp, & Dungeon Chest X-Ray
         fx_wisp = self.make_fx()
-        fx_wisp.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x00A5, mp=0x20)
-        fx_wisp.put(0x7EF45C, 1); fx_wisp.put(0x8A, 0xA5); fx_wisp.put(0x1CF7, 1)  # Step 1 = East (+24, 0)
+        fx_wisp.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x00BD, mp=0x20)
+        fx_wisp.put(0x7EF45C, 1); fx_wisp.put(0x8A, 0xBD); fx_wisp.put(0x1CF7, 0)  # Step 0 = East (+24, 0)
         fx_wisp.put(0xF4, 0x40)
         fx_wisp.run_jsl("Col21Items_Dispatch", a=0x21)
         fx_wisp.reset_oam()
         fx_wisp.run_jsl("Col21Items_RenderOam", db=0x0D)
         oam_w = fx_wisp.read_oam()
         self.assertEqual(len(oam_w), 6)
-        self.assertEqual(oam_w[1][2], 0xB7, "Lost Sea Combo 1 draws star wisp in slot 1")
-        self.assertGreater(oam_w[1][0], 0x68, "Lost Sea Combo 1 wisp sits East of Link SX (0x68)")
+        self.assertEqual(oam_w[1][2], 0xB7, "Glacier Mist ($BD) Combo 0 draws star wisp in slot 1")
+        self.assertGreater(oam_w[1][0], 0x68, "Glacier Mist ($BD) Combo 0 wisp sits East of Link SX (0x68)")
+
+        fx_wisp.put(0x1CF7, 1)  # Step 1 = West (-24, 0)
+        fx_wisp.reset_oam()
+        fx_wisp.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_w1 = fx_wisp.read_oam()
+        self.assertEqual(oam_w1[1][2], 0xB7, "Glacier Mist ($BD) Combo 1 draws star wisp in slot 1")
+        self.assertLess(oam_w1[1][0], 0x68, "Glacier Mist ($BD) Combo 1 wisp sits West of Link SX (0x68)")
 
         fx_lw = self.make_fx()
         fx_lw.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x0029, mp=0x20)
