@@ -120,6 +120,17 @@ org $02ACDA ; @hook module=Overworld name=Liftables_SanctuaryOpenDoors kind=patc
   dw $0350, $0351, $0752, $0754 ; sanc doors fully open
 assert pc() == $02ACF2
 
+; 3b. Map32UpdateTiles Kalyxo Castle big-door animation ($02ACF2-$02AD01):
+;     Base ROM Tile16s $0DB6-$0DBD were repurposed to Slot-0 Palette-6 tiles,
+;     scrambling the OW $0B Castle Gate doors on exit ($02:9A76 -> $02:AD98).
+;     Patch both 2/3-open and fully-open rows to the intact Kalyxo Castle gate
+;     Tile16s ($045E, $045F, $0467, $0468, pinned in Data/tile16_pins.json).
+assert read4($02ACF2) == $0DB70DB6 && read4($02ACFA) == $0DBB0DBA, "Map32UpdateTiles castle doors moved"
+org $02ACF2 ; @hook module=Overworld name=Liftables_CastleOpenDoors kind=patch expected_m=16 expected_x=16 protected_size=16
+  dw $045E, $045F, $0467, $0468 ; castle doors 2/3 open (intact Kalyxo Castle gate)
+  dw $045E, $045F, $0467, $0468 ; castle doors fully open (intact Kalyxo Castle gate)
+assert pc() == $02AD02
+
 ; 4. Map32UpdateTiles Graveyard push reveals ($02AD0A-$02AD41, Q326 Option A):
 ;    Base ROM Tile16s $0DD3-$0DDE were overwritten by water/cliffs placed 140x on
 ;    SW $87/$B5/$BD. Q326 put the 12 vanilla grave reveals in $0EB1-$0EB8 and
