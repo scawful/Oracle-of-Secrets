@@ -29,6 +29,6 @@ org $7AF060 ; @manifest-org-bank=$7A
 org $FEF060 ; @manifest-org-bank=$FE
   ; Twin Cloud Mantas FastROM Bank $FE tail (Wardrobe Slot 07 Tetra): Sky Beam HDMA builder, cold init & heart spawn.
   incsrc "d8_boss_bankfe.asm"
-  print "BankFE D8 bankfe End:            ", hex(pc()), " (", dec($FF0000-pc()), " B free in Bank $FE tail)"
-  assert pc() <= $FF0000, "D8 bankfe exceeded the Bank $FE tail ($FEF060..$FEFFFF)"
+  print "BankFE D8 bankfe End:            ", hex(pc()), " (", dec($FEF600-pc()), " B free before $FEF600 kit streams)"
+  assert pc() <= $FEF600, "D8 bankfe exceeded $FEF060..$FEF5FF ($FEF600.. = kit streams, gen_wall_profiles.py)"
 pullpc

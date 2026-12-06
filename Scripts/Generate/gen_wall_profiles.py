@@ -173,6 +173,8 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # Bank $44 tail after the WallSel selector code (wall_profile_selector.asm asserts <= $44F700).
     # Room-only sheets name it per entry (room_sheets[].stream_bank), e.g. the D4 $0037 carpet.
     0x44: ((0x44F700, 0x450000),),
+    # Bank $FE tail after D8 boss_bank_tails (asserts <= $FEF600): Wing 3 Ranch Slot 5 furniture/hay/pantry.
+    0xFE: ((0xFEF600, 0xFF0000),),
 }
 SYNC_ONLY_STREAM_BANKS = frozenset({0x64})
 VERDICTS = ("routed", "partial", "words_only", "in_base")

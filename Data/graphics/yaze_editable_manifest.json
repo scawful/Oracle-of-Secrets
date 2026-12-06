@@ -14208,7 +14208,9 @@
             "label": "Slot 5 ($23) \u2014 D7 Ship Furniture (barrel, crate, bookcase, bar, bowl, range base)",
             "kit_sheet": "dragon_ship_timber.slot5.txt",
             "kit_users": [
-              "dragon_ship_timber"
+              "dragon_ship_timber",
+              "hos_timber_a",
+              "lw_houses_timber"
             ]
           },
           {
@@ -14218,7 +14220,10 @@
             "label": "Slot 6 ($1C) \u2014 D7 Ship Furniture (range, bottles, bar edge, bookcase base)",
             "kit_sheet": "dragon_ship_timber.slot6.txt",
             "kit_users": [
-              "dragon_ship_timber"
+              "dragon_ship_timber",
+              "hos_timber_a",
+              "lw_houses_timber",
+              "lw_ranch_timber"
             ]
           }
         ]
@@ -16252,6 +16257,76 @@
             8
           ]
         }
+      }
+    },
+    {
+      "id": "lw_ranch_timber",
+      "category": "dungeon_kits",
+      "label": "Wing 3 Ranch Interiors ($101/$108) \u2014 MC Windows, Hooped Barrels, Golden Hay Troughs & Milk-Jug Pantry (1p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/lw_ranch_timber/lw_ranch_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/lw_ranch_timber/lw_ranch_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/lw_ranch_timber/lw_ranch_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/lw_ranch_timber/ranch_barn_row4hi.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/gen_wall_profiles.py",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync lw_ranch_timber",
+      "palette_spec": {
+        "primary": "lw_ranch_timber_row4hi",
+        "bgr555_words": [
+          0,
+          3139,
+          5287,
+          7468,
+          9648,
+          5754,
+          10046,
+          25535,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {},
+        "label": "Ranch Interiors Row 4 HI Golden Barn Oak, Sunlit Hay & Milk Ceramic (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 5 ($23) \u2014 Ranch MC Windows, Hooped Barrels, Hay Troughs ($FDE) & Milk-Jug Pantry ($FDC)",
+            "kit_sheet": "lw_ranch_timber.slot5.txt",
+            "kit_users": [
+              "lw_ranch_timber"
+            ]
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "1x 3BPP Bank-$FE ($FEF600..$FEFFFF) WallSel_SyncStreamTable sheet",
+        "strict_gutters": true
       }
     }
   ]

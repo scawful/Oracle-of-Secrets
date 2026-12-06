@@ -65,6 +65,14 @@
   {
    "remap_from": "0x15",
    "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x23",
+   "symbol": "WallSel_KitRemap_dragon_ship_timber_slot5"
+  },
+  {
+   "remap_from": "0x1C",
+   "symbol": "WallSel_KitRemap_dragon_ship_timber_slot6"
   }
  ],
  "char_map": {},
