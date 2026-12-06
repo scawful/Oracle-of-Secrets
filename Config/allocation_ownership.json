@@ -6919,8 +6919,10 @@
       ],
       "anchors": [
         "org $6A9160 ; @manifest-org-bank=$6A",
-        "org $6A9300 ; @manifest-org-bank=$6A",
-        "org $6A9600 ; @manifest-org-bank=$6A"
+        "org $6A9240 ; @manifest-org-bank=$6A",
+        "org $6A9320 ; @manifest-org-bank=$6A",
+        "org $6A9500 ; @manifest-org-bank=$6A",
+        "org $6A95E0 ; @manifest-org-bank=$6A"
       ],
       "aliases": []
     },
@@ -7098,6 +7100,34 @@
       "binding": {
         "source": "shared:Dungeons/garrison_wind_bell.asm",
         "symbol": "GarrisonBell_State",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "PigMoblin_SiegeWram",
+      "owner": "Pig Moblin siege per-visit wave latch ($7F5AFE-$7F5AFF: PigMoblin_SiegeArea, PigMoblin_SiegeMask)",
+      "space": "wram",
+      "base": 8346366,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte WRAM latch in bank $7F immediately before TEXTDECOMP ($7F5B00): PigMoblin_SiegeArea ($7F5AFE) tracks last active siege area ($FF=outside), PigMoblin_SiegeMask ($7F5AFF) tracks per-visit spawned wave bitmask.",
+      "reset": "Reset to ($FF, $00) on leaving siege area or entering peacetime.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Sprites/Enemies/pig_moblin.asm"
+      ],
+      "anchors": [
+        "PigMoblin_SiegeArea = $7F5AFE",
+        "PigMoblin_SiegeMask = $7F5AFF"
+      ],
+      "aliases": [
+        "PigMoblin_SiegeArea = $7F5AFE",
+        "PigMoblin_SiegeMask = $7F5AFF"
+      ],
+      "binding": {
+        "source": "shared:Sprites/Enemies/pig_moblin.asm",
+        "symbol": "PigMoblin_SiegeArea",
         "bank00_mirror": false
       }
     }
