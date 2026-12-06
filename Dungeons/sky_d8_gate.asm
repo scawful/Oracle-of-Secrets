@@ -86,12 +86,13 @@ endif
 !SkySfx_ItemFanfare   = $0F     ; SFX3.0F -> $012F item fanfare
 !SkySfx_SolvedChime   = $1B     ; SFX3.1B -> $012F puzzle/rescue solved chime
 
-; Harmless placeholder message constants (existing valid message index $013B;
-; swap to scawful-approved Sky arc message IDs once canon script is finalized).
+; Approved Sky 3b core slots ($0281-$0285, decisions.org 2026-12-01).
+; Optional unapproved hub/reaction slots keep harmless placeholder $013B.
 !SkyMsg_Placeholder       = $013B
-!SkyMsg_Rescue4F          = !SkyMsg_Placeholder
+!SkyMsg_Rescue4F          = $0281
 !SkyMsg_ElderBeforeRescue = !SkyMsg_Placeholder
-!SkyMsg_HarpCeremony      = !SkyMsg_Placeholder
+!SkyMsg_HarpCeremony      = $0282
+!SkyMsg_HarpItemGet       = $0283
 !SkyMsg_ElderPostHarp     = !SkyMsg_Placeholder
 !SkyMsg_ElderGateOpen     = !SkyMsg_Placeholder
 !SkyMsg_ElderPostD8       = !SkyMsg_Placeholder
@@ -114,9 +115,9 @@ endif
 !SkyMsg_WindTribeSanct2  = !SkyMsg_Placeholder
 !SkyMsg_WindTribeSanct3  = !SkyMsg_Placeholder
 !SkyMsg_WindTribeSanct4  = !SkyMsg_Placeholder
-!SkyMsg_FaroreSealed      = !SkyMsg_Placeholder
-!SkyMsg_FaroreUnsealBeat  = !SkyMsg_Placeholder
-!SkyMsg_FaroreOpen        = !SkyMsg_Placeholder
+!SkyMsg_FaroreSealed      = $0284
+!SkyMsg_FaroreUnsealBeat  = $0285
+!SkyMsg_FaroreOpen        = $0285
 
 pushpc
 org $78F060 ; @manifest-org-bank=$78

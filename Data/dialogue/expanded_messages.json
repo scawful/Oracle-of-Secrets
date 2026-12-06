@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 244,
+    "expanded": 252,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1224,6 +1224,46 @@
       "bank": "expanded",
       "id": 243,
       "text": "[S:02]He has carried heroes before[2]you. That current turns[3]swimmers back. Not him."
+    },
+    {
+      "bank": "expanded",
+      "id": 244,
+      "text": "[W:02]Whew! That updraft tossed me[2]right onto the highest spire![3]Thank you for climbing up.[K][V]Follow me back to the Loomi[V]Temple on the west isle.[V]Elder Gentari awaits you!"
+    },
+    {
+      "bank": "expanded",
+      "id": 245,
+      "text": "[W:02]The Wind Tribe told us how[2]bravely you soared to the[3]spire's crest, [L].[K][V]Take our ancient Tempest Harp.[V]Play its gale song before the[V]Tower of the Triforce!"
+    },
+    {
+      "bank": "expanded",
+      "id": 246,
+      "text": "[W:02]You got the Tempest Harp![2]Play its gale song to wake[3]ancient wind seals."
+    },
+    {
+      "bank": "expanded",
+      "id": 247,
+      "text": "[S:02]This is the Tower of the[2]Triforce, where the eighth[3]Essence sleeps.[K][V]A fierce gale seal bars the[V]arch. Only a song older than[V]these isles could wake it."
+    },
+    {
+      "bank": "expanded",
+      "id": 248,
+      "text": "[S:02]The wind seal is broken![2]Descend with care, [L]. I'll[3]meet you within the depths."
+    },
+    {
+      "bank": "expanded",
+      "id": 249,
+      "text": "[S:02]The eighth Essence is yours![2]All eight Essences now shine[3]in harmony once more.[K][V]Return to the Maku Tree for[V]the Maku Seed... Wait! The[V]cloud floor is giving way!"
+    },
+    {
+      "bank": "expanded",
+      "id": 250,
+      "text": "[S:02]Hoo hoot! Look who made it[2]to the old garrison![3]Your Song of Soaring can[K][V]carry you higher now.[V]Play it, and choose the SKY.[V]Hoo hoot!"
+    },
+    {
+      "bank": "expanded",
+      "id": 251,
+      "text": "[S:02]Hoo hoo! Your Soaring song[2]had no wind to ride here.[3]Now it does, [L].[K][V]Play it to fly to any place[V]in the Abyss you have been.[V]Hoo hoo!"
     }
   ],
   "version": 1

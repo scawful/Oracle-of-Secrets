@@ -927,7 +927,7 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
                 cpu.call(main, x=3, db=0x7E, long_call=True)
                 self.assertEqual(cpu.get(SRAM_SKY_SOAR), 0xA5,
                                  f"Expected SkySoaringLearned=$A5 at SwordLv={sword_lv}")
-                self.assertEqual(cpu.get16(MSG_ID_LO), 0x0146)
+                self.assertEqual(cpu.get16(MSG_ID_LO), 0x0287)
         finally:
             cpu.close()
 
