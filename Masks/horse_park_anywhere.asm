@@ -238,6 +238,9 @@ if defined("MAGIC_BEAN_OAM_HOOKS")
     JSL MagicBean_FrameEndScan_Long
   endif
 endif
+if defined("D4_ROOM37_SPIKES_OAM")
+  JSL D4Room37_SpikeFrameEnd
+endif
   REP #$30 : PLY : PLX : PLA
   PLB : PLP
   RTL

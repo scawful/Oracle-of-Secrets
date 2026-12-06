@@ -1,4 +1,4 @@
-if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD")
+if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD") || defined("D4_ROOM37_SPIKES_NMI")
   pushpc
   org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
     assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -79,10 +79,7 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
       LDA.l Blade_Pending : BNE .check_module
     endif
   .vanilla_continue
-    LDA.w $0AF4 : BNE .bird
-      JML $008B50
-    .bird
-      JML $008B2A
+    BRL .vanilla_tail
 
   .check_module
     LDA.b $10
@@ -233,7 +230,21 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
           BRL .done_custom_dma
       +
     endif
-    BRL .vanilla_continue
+  .vanilla_tail
+    if defined("D4_ROOM37_SPIKES_NMI")
+      LDA.b $1B : BEQ +
+      LDA.b $A1 : BNE +
+      LDA.b $A0 : CMP.b #$37 : BNE +
+      if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+        LDA.l Nmi_CustomDmaUsed : BNE +
+      endif
+        JSL D4Room37_SpikeNmiUpload|$800000
+      +
+    endif
+    LDA.w $0AF4 : BNE .bird
+      JML $008B50
+    .bird
+      JML $008B2A
   }
 
   if defined("GOLDSTAR_NMI_UPLOAD")

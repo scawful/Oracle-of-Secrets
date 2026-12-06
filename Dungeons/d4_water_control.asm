@@ -1229,6 +1229,192 @@ D4Water_WarpFadeIn:
   JML $029700
 }
 
+; ============================================================================
+; Room $37 (D4 Spillway) above-water dive-under spike caps (OAM + 4bpp VRAM)
+;
+; Renders all 9 Room $37 water spikes (object $00DE on Layer 1) as 100% opaque
+; 16x16 above-water OAM caps using OBJ palette 1 (SP1, attr $33: prio 3, pal 1,
+; Page 1, tile $E8). OBJ palettes 0..3 are exempt from S-PPU2 CGADSUB color
+; math, so they stay opaque above both translucent BG2 water ($9A=$62) and
+; 50%-blended diving Zora Link ($9A=$72, OAM slot $0190/$00E0). Scanning OAM
+; slots upward from $0000 gives the spikes lower OAM indices than Link so they
+; draw in front of diving Link on SNES hardware.
+;
+; VRAM: 128 B 4bpp (vanilla 0x8A SpikeBlock from sheet 0xC6 remapped to SP1
+; metallic steel ramp: 0->0, 1->8, 2->15, 6->1, 7->14) uploaded to the unused
+; blank tiles $E8/$E9 ($5E80, 64 B) and $F8/$F9 ($5F80, 64 B) of sheet 0xC6.
+; Uses 0 WRAM bytes; fast-exits outside Room $37.
+; ============================================================================
+!D4_ROOM37_SPIKES_NMI = 1
+!D4_ROOM37_SPIKES_OAM = 1
+
+; NMI VRAM uploader for Room $37 spike caps ($5E80 + $5F80, 128 B total).
+; Entry from Core/nmi_uploads.asm MidframeGuards_NmiDispatch:
+;   M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801, X=$0040.
+; Exit:
+;   M=8, X=16, DBR=$00, $4304=$7E, X=$0040 restored.
+;   C=1 if DMA ran, C=0 if fast-exited or yielded by NmiArbiter.
+; Note: Bank $50 does NOT mirror LowRAM/IO; keep DBR=$00 throughout.
+D4Room37_SpikeNmiUpload:
+{
+  LDA.b $1B : BEQ .skip
+  LDA.b $A1 : BNE .skip
+  LDA.b $A0 : CMP.b #$37 : BNE .skip
+  LDA.b $10 : CMP.b #$07 : BNE .skip
+  LDA.b $11 : BNE .skip
+
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #128
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .skip
+endif
+
+  LDA.b #$80 : STA.w $2115
+  LDA.b #D4Room37_SpikeGfx>>16 : STA.w $4304
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.w #$5E80 : STA.w $2116
+  LDA.w #D4Room37_SpikeGfx : STA.w $4302
+  LDA.w #$0040 : STA.w $4305
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  REP #$20
+  LDA.w #$5F80 : STA.w $2116
+  LDA.w #D4Room37_SpikeGfx+$0040 : STA.w $4302
+  LDA.w #$0040 : STA.w $4305
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  LDA.b #$7E : STA.w $4304
+  LDX.w #$0040
+  SEC
+  RTL
+
+  .skip
+  CLC
+  RTL
+}
+
+; Frame-end OAM emitter for Room $37 above-water spike caps.
+; Called via JSL from Masks/horse_park_anywhere.asm Horse_FrameEndScan.
+; Preserves all registers (A, X, Y, P, DBR) and DP $00-$07.
+; Uses $011E/$0122 (shaken BG2HOFS/BG2VOFS) for exact BG2 tile alignment,
+; matching Underworld_DrawSinglePushBlock ($07:F0F7: OAM_Y = world_y - VOFS - 1).
+D4Room37_SpikeFrameEnd:
+{
+  PHP : SEP #$20 : PHA
+  LDA.b $1B : BEQ .quick_out
+  LDA.b $A1 : BNE .quick_out
+  LDA.b $A0 : CMP.b #$37 : BNE .quick_out
+  LDA.b $10 : CMP.b #$0E : BNE .check_dungeon
+    LDA.b $11 : CMP.b #$02 : BEQ .draw
+    BRA .quick_out
+  .check_dungeon
+  CMP.b #$07 : BNE .quick_out
+  LDA.b $11 : BEQ .draw
+  .quick_out
+  PLA : PLP
+  RTL
+
+  .draw
+  PLA : PLP
+  PHP : PHB
+  REP #$30 : PHA : PHX : PHY
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  SEP #$20
+  LDA.b #$00 : PHA : PLB              ; DBR = $00 for LowRAM $011E/$0122/$0800/$0A20
+
+  REP #$20
+  LDX.w #$0000                        ; byte index into D4Room37_SpikeCoords
+  LDY.w #$0000                        ; upward OAM scan ($0000..$01FC, front of Link)
+  .loop
+    ; Screen Y = world_y - $0122 - 1; visible iff -15 <= sy <= 223 ($FFF1..$00DF)
+    LDA.l D4Room37_SpikeCoords+2, X
+    SEC : SBC.w $0122
+    DEC A
+    STA.b $02                         ; $02 = sy (16-bit signed)
+    CLC : ADC.w #$000F
+    CMP.w #$00EF : BCS .next          ; cull sy < -15 or sy > 223 (never emits Y=$F0)
+
+    ; Screen X = world_x - $011E; visible iff -15 <= sx <= 255 ($FFF1..$00FF)
+    LDA.l D4Room37_SpikeCoords, X
+    SEC : SBC.w $011E
+    STA.b $00                         ; $00 = sx (16-bit signed)
+    CMP.w #$0100 : BCC .x_pos
+    CMP.w #$FFF1 : BCC .next          ; cull sx < -15 or sx >= 256
+      LDA.w #$0003 : BRA .find_slot   ; 16x16 ($02) + X-high-bit ($01)
+    .x_pos
+      LDA.w #$0002                    ; 16x16 ($02), X >= 0
+    .find_slot
+    STA.b $04                         ; $04 = hi-OAM byte ($02 or $03)
+    SEP #$20
+    .scan
+      CPY.w #$0200 : BCS .done_m8     ; OAM table full
+      LDA.w $0801, Y : CMP.b #$F0 : BEQ .emit
+      INY #4
+      BRA .scan
+    .emit
+    LDA.b $00 : STA.w $0800, Y        ; OAM X
+    LDA.b $02 : STA.w $0801, Y        ; OAM Y
+    LDA.b #$E8 : STA.w $0802, Y       ; Tile $E8 (4bpp steel spike cap)
+    LDA.b #$33 : STA.w $0803, Y       ; Prio 3 ($30), SP1 ($02), Page 1 ($01)
+    STX.b $06                         ; preserve 16-bit coord index X
+    REP #$20
+    TYA : LSR #2 : TAX                ; X = OAM slot index (0..127)
+    SEP #$20
+    LDA.b $04 : STA.w $0A20, X        ; hi-OAM ($02 = 16x16, $03 = 16x16 + X<0)
+    LDX.b $06                         ; restore coord index X
+    INY #4
+    REP #$20
+  .next
+    INX #4
+    CPX.w #D4Room37_SpikeCoords_End-D4Room37_SpikeCoords
+    BCC .loop
+  BRA .done
+
+  .done_m8
+  REP #$20
+  .done
+  REP #$30
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLY : PLX : PLA
+  PLB : PLP
+  RTL
+}
+
+; 9 Room $37 Layer-1 spike ($00DE) world coordinates:
+; Room $37 origin ($062C=$0E00, $062E=$0600) + (tile_x*8, tile_y*8).
+D4Room37_SpikeCoords:
+  dw $0EE0, $06F0                     ; (28, 30)
+  dw $0F28, $0690                     ; (37, 18)
+  dw $0F38, $06C0                     ; (39, 24)
+  dw $0F10, $06D8                     ; (34, 27)
+  dw $0F38, $0730                     ; (39, 38)
+  dw $0F40, $0710                     ; (40, 34)
+  dw $0F20, $0710                     ; (36, 34)
+  dw $0F18, $06B0                     ; (35, 22)
+  dw $0F00, $0720                     ; (32, 36)
+D4Room37_SpikeCoords_End:
+
+; 128 B SNES 4bpp spike-cap art (vanilla 0x8A SpikeBlock remapped to SP1 steel):
+;   TL ($E8 -> $5E80), TR ($E9 -> $5E90), BL ($F8 -> $5F80), BR ($F9 -> $5F90).
+D4Room37_SpikeGfx:
+  ; TL ($E8 -> $5E80)
+  db $00,$82,$42,$00,$3F,$1D,$3F,$2D,$3F,$3F,$7F,$88,$1C,$1B,$3C,$3B
+  db $82,$C7,$00,$BD,$1D,$5D,$2D,$6D,$3F,$FF,$88,$88,$1B,$FB,$3B,$FB
+  ; TR ($E9 -> $5E90)
+  db $00,$41,$42,$00,$FC,$B8,$FC,$B4,$FC,$FC,$FE,$11,$38,$D8,$3C,$DC
+  db $41,$E3,$00,$BD,$B8,$BA,$B4,$B6,$FC,$FF,$11,$11,$D8,$DF,$DC,$DF
+  ; BL ($F8 -> $5F80)
+  db $7C,$8B,$1F,$18,$3F,$3F,$3F,$2F,$3F,$1D,$5F,$1D,$02,$80,$00,$02
+  db $8B,$8B,$18,$F8,$3F,$7F,$2F,$6F,$1D,$5D,$1D,$BD,$80,$FD,$02,$87
+  ; BR ($F9 -> $5F90)
+  db $3E,$D1,$F8,$18,$FC,$FC,$FC,$F4,$FC,$B8,$FA,$B8,$40,$01,$00,$40
+  db $D1,$D1,$18,$1F,$FC,$FE,$F4,$F6,$B8,$BA,$B8,$BD,$01,$BF,$40,$E1
+
 D4Water_End:
 assert D4Water_End <= $50A000, "D4 paired water controller exceeds its slot"
 pullpc
