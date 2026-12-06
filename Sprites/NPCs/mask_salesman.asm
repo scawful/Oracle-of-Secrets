@@ -773,6 +773,6 @@ MmHms_PaletteEnd:
 assert MmHms_PaletteEnd-MmHms_PaletteStart == $001E, "mm_hms_palette.bin must be 30 bytes (C1..C15)"
 
 MmHms_Bank66End:
-print "Bank66 MmHms End: ", pc, " (", dec($670000-pc()), " bytes free)"
-assert pc() <= $670000, "Sprites/NPCs/mask_salesman.asm Bank $66 slice exceeded Bank $66"
+print "Bank66 MmHms End: ", pc, " (", dec($66CB80-pc()), " bytes free before $66CB80)"
+assert pc() <= $66CB80, "Sprites/NPCs/mask_salesman.asm Bank $66 slice exceeded $66C000-$66CB7F"
 pullpc

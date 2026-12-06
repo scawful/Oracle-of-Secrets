@@ -511,10 +511,10 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertTrue(0x6AE000 <= addr < 0x6AF000, f"{name} at ${addr:06X}")
         addr = self._sym("SkyD8_LoadFaroreSheet55_Long")
         self.assertTrue(0x6AF800 <= addr < 0x6B0000, f"sheet loader at ${addr:06X}")
-        # Bank $6A has no room: the cove/ship scene and Farore's driver live in $66CC00-$66CFFF.
+        # Bank $6A has no room: the cove/ship scene and Farore's driver live in $66CB80-$66CFFF.
         for name in ("D7Cove_ArriveInit", "D7Cove_Tick", "D7Farore_FrameEnd", "D7CoveShip_End"):
             addr = self._sym(name)
-            self.assertTrue(0x66CC00 <= addr <= 0x66D000, f"{name} at ${addr:06X}")
+            self.assertTrue(0x66CB80 <= addr <= 0x66D000, f"{name} at ${addr:06X}")
         self.assertEqual(self._sym("D7Cove_Flags"), COVE_FLAGS_ADDR)
 
     def test_d7_room_a4_exit_seeds_b7_cove_cache(self):

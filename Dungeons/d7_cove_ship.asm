@@ -25,7 +25,7 @@
 ; a D7 scene runs, SkyD8_ArriveArea = its area), so KORL_FrameTick drives the
 ; scene and moves the approaching hull exactly as in the D8 ending.
 ;
-; Bank $66 slice $66CC00-$66CFFF (Config/allocation_ownership.json
+; Bank $66 slice $66CB80-$66CFFF (Config/allocation_ownership.json
 ; "d7_cove_ship_bank66"). Every routine runs with DBR=$00, so .w addresses
 ; reach low WRAM.
 ; =========================================================
@@ -68,7 +68,7 @@
 D7Cove_Phase = SkyD8_LinkDropY    ; unused outside D8 stage 1
 
 pushpc
-org $66CC00 ; @manifest-org-bank=$66
+org $66CB80 ; @manifest-org-bank=$66
 D7CoveShip_Start:
 
 ; ---------------------------------------------------------
@@ -409,6 +409,6 @@ D7Farore_EmitOam:
 }
 
 D7CoveShip_End:
-print "Bank66 D7 cove/ship End:         ", pc, " (used ", dec(D7CoveShip_End-D7CoveShip_Start), " B / 1024 B)"
-assert pc() <= $66D000, "Bank $66 D7 cove/ship exceeded $66CC00-$66CFFF"
+print "Bank66 D7 cove/ship End:         ", pc, " (used ", dec(D7CoveShip_End-D7CoveShip_Start), " B / 1152 B)"
+assert pc() <= $66D000, "Bank $66 D7 cove/ship exceeded $66CB80-$66CFFF"
 pullpc
