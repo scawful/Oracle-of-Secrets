@@ -665,6 +665,9 @@ CheckIfNight:
     ; the night list has neither, so at night Link auto-walked into the Maku
     ; Tree's $20 with InCutScene still 1 (input locked): softlock.
     LDA.l KydrogFaroreRemoved : BEQ .day_time
+    ; Post-game peacetime (!MakuTree_GameCleared): stay in peaceful daytime phase
+    ; rather than switching to the hostile nighttime monster list (phase 3).
+    LDA.l MakuTreeQuest : AND.b #!MakuTree_GameCleared : BNE .day_time
     LDA TimeState.Hours : CMP.b #$12 : BCS .night_time
       LDA TimeState.Hours : CMP.b #$06 : BCC .night_time
       .day_time
@@ -1204,32 +1207,33 @@ ColorBgFix:
 }
 
 ; Contract: Does NOT modify P explicitly. Return P = entry P. Stack: no push/pull; JSR-safe.
-; Return: C set = use peacetime sprites; C clear = use normal phase. A clobbered.
+; Return: C clear = use peacetime sprites (A=$01); C set = use normal phase. A clobbered.
 LoadPeacetimeSprites:
 {
-  ; Map 2E, 2F if Crystals && 0x10 == 0
+  ; Map 2E, 2F (Tail Palace) and 1E (Zora Sanctuary): peacetime once their
+  ; dungeon essence is earned OR after game completion (!MakuTree_GameCleared).
   LDA $8A : CMP.b #$2E : BEQ .tail_palace
             CMP.b #$2F : BEQ .tail_palace
             CMP.b #$1E : BEQ .zora_sanctuary
-    JMP +
+    SEC : RTS
   .tail_palace
   LDA.l Crystals : AND #$10 : BNE .load_peacetime
-  JMP +
+  BRA .check_cleared
   .zora_sanctuary
   LDA.l Crystals : AND #$20 : BNE .load_peacetime
-  JMP +
+  .check_cleared
+  LDA.l MakuTreeQuest : AND.b #!MakuTree_GameCleared : BNE .load_peacetime
+  SEC : RTS
   .load_peacetime
   LDA.b #$01
   CLC
-  RTS
-  +
-  SEC
   RTS
 }
 
 FixSaveAndQuit:
 {
   LDA.b #$00 : STA.l SpecialOverworld_VortexWorld
+               STA.l FinaleContinueCheckpoint
   LDA.b #$08 : STA.l TimeState.Hours
   LDA.b #$01 : STA.l TimeState.GfxDirty
   ; Clear Dark World GBC / mask form across both Pause and Game Over Save & Quit.

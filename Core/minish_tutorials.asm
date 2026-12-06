@@ -12,6 +12,12 @@ org $0ED447 ; @hook module=Core name=MinishTutorialPointers kind=jml target=Mini
 assert pc() == $0ED44B, "Minish tutorial hook exceeded vanilla epilogue"
 pullpc
 
+; Relocated from tight Bank $2F tail into Wave 1 Bank $6A slice ($6A9800-$6A9FFF)
+; so expanded messages ($0281-$0288+) stay cleanly below $2FFE00.
+; RenderText_ParseMessage reads 24-bit pointers via LDA [$04],Y from any bank.
+pushpc
+org $6A9800 ; @manifest-org-bank=$6A
+
 MinishTutorialPointers:
 {
   ; Preserve the accumulator; X/Y and the direct-page scratch stay untouched.
@@ -25,6 +31,7 @@ MinishTutorialPointers:
   LDA.w #MinishTutorial_15B : STA.l $7F71C0+($15B*3)
   LDA.w #MinishTutorial_15C : STA.l $7F71C0+($15C*3)
   LDA.w #Kaepora_146 : STA.l $7F71C0+($146*3)
+  LDA.w #MasterSword_06F : STA.l $7F71C0+($06F*3)
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   LDA.w #FaroreMeadowBlade_070 : STA.l $7F71C0+($070*3) ; Core/farore_meadow_blade_070.asm
   LDA.w #FaroreCrystalRescue_138 : STA.l $7F71C0+($138*3) ; Core/farore_crystal_rescue_138.asm (bank $6A)
@@ -35,6 +42,7 @@ MinishTutorialPointers:
   LDA.b #MinishTutorial_15B>>16 : STA.l $7F71C2+($15B*3)
   LDA.b #MinishTutorial_15C>>16 : STA.l $7F71C2+($15C*3)
   LDA.b #Kaepora_146>>16 : STA.l $7F71C2+($146*3)
+  LDA.b #MasterSword_06F>>16 : STA.l $7F71C2+($06F*3)
   LDA.b #FinaleTriforceSpeech_173>>16 : STA.l $7F71C2+($173*3)
   LDA.b #FaroreMeadowBlade_070>>16 : STA.l $7F71C2+($070*3)
   LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
@@ -145,5 +153,18 @@ Kaepora_146:
   db $59, $59, $59, $59, $59, $59, $59, $18, $1E, $2C, $42, $59, $2D, $28, $2D, $1A
   db $25, $25, $32, $3E, $68, $7F
 
-; Share the existing dialogue allocation; progression owns $2FFE00 onward.
-assert pc() <= $2FFE00, "Minish tutorials crossed dialogue allocation"
+MasterSword_06F:
+; Approved Q6 Opt A Master Sword receipt (scawful 2026-12-06; mirrors Core/messages.org ** 6F).
+; [W:02][S:03]You've obtained the legendary[2]Master Sword! With it, you can[3]shatter the veil of the[K][V]Eon Abyss!
+; Verified VWF widths: 162 / 161 / 124 / 56 px (all <= 168 px).
+  db $6B, $02, $7A, $03, $18, $28, $2E, $51, $2F, $1E, $59, $28, $1B, $2D, $1A, $22
+  db $27, $1E, $1D, $59, $2D, $21, $1E, $59, $25, $1E, $20, $1E, $27, $1D, $1A, $2B
+  db $32, $75, $0C, $1A, $2C, $2D, $1E, $2B, $59, $12, $30, $28, $2B, $1D, $3E, $59
+  db $16, $22, $2D, $21, $59, $22, $2D, $42, $59, $32, $28, $2E, $59, $1C, $1A, $27
+  db $76, $2C, $21, $1A, $2D, $2D, $1E, $2B, $59, $2D, $21, $1E, $59, $2F, $1E, $22
+  db $25, $59, $28, $1F, $59, $2D, $21, $1E, $7E, $73, $04, $28, $27, $59, $00, $1B
+  db $32, $2C, $2C, $3E, $7F
+
+; Keep inside $6A9800-$6A9EFF ($6A9F00-$6A9FFF reserved for DreamRoom_CourageStage).
+assert pc() <= $6A9F00, "Minish tutorials crossed Bank $6A slice ($6A9800-$6A9EFF)"
+pullpc

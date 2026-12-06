@@ -46,7 +46,7 @@ import stage_abyss_indoor_enemies_20261122 as stager  # noqa: E402
 from test_abyss_gbc_interiors import _build_cpu_lib  # noqa: E402
 
 ABYSS_SPR_DATA = ROOT / "Dungeons" / "Data" / "abyss_gbc_sprites"
-TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9F)
+TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9C, 0x9F, 0xC5, 0xC6)
 SPR_OFFSET = 0x73
 
 
@@ -239,7 +239,7 @@ class AbyssIndoorEnemiesGeneratorTests(unittest.TestCase):
     def test_asm_strict_bank_boundaries_declared(self) -> None:
         asm = (ROOT / "Dungeons" / "abyss_gbc_sprites.asm").read_text(encoding="utf-8")
         self.assertIn("org $6BF000", asm)
-        self.assertIn("assert pc() <= $6C0000", asm)
+        self.assertIn("assert pc() <= $6BF200", asm)
         self.assertIn("LDA.l $7E001B : BEQ", asm)
         self.assertIn("LDA.l $7EF3CA : CMP.b #$40 : BNE", asm)
 
@@ -337,7 +337,11 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertGreaterEqual(self._labels["Oracle_AbyssGbcSpr_Bank6BStart"], 0x6BF000)
         self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank6BEnd"], 0x6C0000)
         self.assertEqual(self._labels["Oracle_AbyssGbcSpr_DataStart"], 0x699000)
-        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_DataEnd"], 0x69C000)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_DataEnd"], 0x69B000)
+        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank72Start"], 0x72F700)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank72End"], 0x730000)
+        self.assertEqual(self._labels["Oracle_AbyssGbcSpr_Bank6AStart"], 0x6A8800)
+        self.assertLessEqual(self._labels["Oracle_AbyssGbcSpr_Bank6AEnd"], 0x6A9000)
         for name, addr in self._labels.items():
             if "AbyssGbc" in name and (addr >> 16) == 0x6B:
                 self.assertGreaterEqual(addr, 0x6BF000, f"{name} encroached below $6BF000: ${addr:06X}")
@@ -401,7 +405,7 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
                 # Active ONLY when $1B != 0 && $7EF3CA == $40
                 a_bank, ptr, y_out = self._call_get_ptr(f, func, rel, indoors=1, world=0x40)
                 self.assertEqual(ptr, expected_snes, f"{func} sid=0x{sid:02X}")
-                self.assertEqual(a_bank, 0x69)
+                self.assertEqual(a_bank, (expected_snes >> 16) & 0xFF)
                 self.assertEqual(y_out, rel)
 
                 # Untouched in LW indoors, SW indoors, Abyss outdoors, LW outdoors
@@ -413,7 +417,7 @@ class AbyssIndoorEnemiesCompiled65816Tests(unittest.TestCase):
                     self.assertEqual(y_pass, rel)
 
             # Non-remapped sprite sheets stay untouched even in Abyss indoors
-            for non_target in (0x73, 0x82, 0xB0, 0xC5):
+            for non_target in (0x73, 0x82, 0xB0, 0xC7):
                 rel = non_target - SPR_OFFSET
                 base_ptr = self._baseline_ptr(non_target)
                 a_b, p_out, y_pass = self._call_get_ptr(f, "GfxSheet_GetPtr_SprCA", rel, indoors=1, world=0x40)

@@ -46,7 +46,9 @@
 ;
 ; TODO:
 ;   - Add post-rescue states (8+) for Hall of Secrets NPC ($B6 = 3)
-;   - Master Sword pedestal transfer scene (beat 25)
+;   - Beat 25 Master Sword pedestal handoff controller implemented below
+;     (Farore_Beat25Pedestal_Prep_Long / Farore_Beat25Pedestal_Main_Long;
+;      uses safe existing placeholder !FaroreMsg_Beat25Handoff until prose approved)
 ;   - IDEA: Branching dialogue if Link possesses the "Oracle Secrets" item.
 ; =========================================================
 ; Farore
@@ -78,6 +80,15 @@
 !ImperviousArrow    = 00  ; 01 = Impervious to arrows
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
+
+; Beat 25 Master Sword Pedestal handoff (post-D7 + 3 Pendants, OW $40 pedestal).
+; Safe existing placeholder message until scawful approves exact Beat 25 prose.
+!FarorePedestal_Area        = $40
+!FaroreMsg_Beat25Handoff    = $0138
+!FaroreMsg_Beat25Post       = $0138
+!FaroreAction_PedestalWait  = $09
+!FaroreAction_PedestalChan  = $0A
+!FaroreAction_PedestalDone  = $0B
 
 %Set_Sprite_Properties(Sprite_Farore_Prep, Sprite_Farore_Long)
 
@@ -123,6 +134,10 @@ if defined("SKY_D8_GATE_DEFINED")
       BRA .SpriteIsNotActive
   .normal_outdoor
 endif
+    LDA.b OWSCR : CMP.b #!FarorePedestal_Area : BNE .normal_farore
+      JSL Farore_Beat25Pedestal_Main_Long
+      BRA .SpriteIsNotActive
+  .normal_farore
     JSR Sprite_Farore_Main
   .SpriteIsNotActive
   PLB
@@ -161,6 +176,10 @@ endif
     JMP .PlayIntro
   .outdoors
   LDA.b OWSCR : CMP.b #$87 : BEQ .PlayIntro ; D8 Wind-Bell seal: Farore stays (sky arc)
+  CMP.b #!FarorePedestal_Area : BNE .not_pedestal_prep
+    JSL Farore_Beat25Pedestal_Prep_Long
+    BRA .PlayIntro
+  .not_pedestal_prep
   LDA.l $7EF300 : BEQ .alive
     STZ.w SprState, X ; Kill the sprite
     BRA .PlayIntro
@@ -617,7 +636,80 @@ GladeAmbush_TickCameraPan_Long:
   RTL
 }
 
-assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
+; =========================================================
+; Beat 25 Master Sword Pedestal Handoff Controller (Bank $6D)
+; Post-D7 (GameState >= !GameState_FaroreRescued) + all 3 Pendants ($7EF374 & $07 == $07).
+; Farore reclaims her power from the Meadow Blade; Link pulls the Master Sword
+; (SwordStoryBlade = 4 once Sword >= 4, preserving SwordSlotFlags heavy sword).
+; Safe placeholder message constants (!FaroreMsg_Beat25Handoff / Post) until
+; scawful signs off exact Beat 25 prose.
+; Entry/Exit: M = 8, X = 8, DBR preserved ($30 from Sprite_Farore_*).
+; =========================================================
+Farore_Beat25Pedestal_Prep_Long:
+{
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .despawn
+  LDA.l Pendants : AND.b #$07 : CMP.b #$07 : BNE .despawn
+    LDA.l StoryProgress : AND.b #!Story_MasterSword : BNE .already_done
+      LDA.b #!FaroreAction_PedestalWait : STA.w SprAction, X
+      STZ.w SprFrame, X
+      STZ.w SprTimerA, X
+      RTL
+  .already_done
+    LDA.b #!FaroreAction_PedestalDone : STA.w SprAction, X
+    STZ.w SprFrame, X
+    RTL
+  .despawn
+  STZ.w SprState, X
+  RTL
+}
+
+Farore_Beat25Pedestal_Main_Long:
+{
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .despawn
+  LDA.l Pendants : AND.b #$07 : CMP.b #$07 : BEQ .gated_ok
+.despawn
+  STZ.w SprState, X
+  RTL
+
+.gated_ok
+  LDA.w SprAction, X
+  CMP.b #!FaroreAction_PedestalChan : BEQ .channel
+  CMP.b #!FaroreAction_PedestalDone : BEQ .done_state
+
+  ; Wait state ($09): stand by pedestal, greet Link on talk
+  %PlayAnimation(0, 0, 8)
+  LDA.l StoryProgress : AND.b #!Story_MasterSword : BNE .to_done
+  LDY.b #(!FaroreMsg_Beat25Handoff>>8)
+  LDA.b #(!FaroreMsg_Beat25Handoff&$FF)
+  JSL Sprite_ShowSolicitedMessage : BCC .exit
+    LDA.b #$28 : STA.w SprTimerA, X
+    LDA.b #!FaroreAction_PedestalChan : STA.w SprAction, X
+    RTL
+
+.channel
+  %PlayAnimation(1, 2, 8)
+  LDA.w SprTimerA, X : BNE .exit
+    LDA.b #$27 : STA.l $7E012F              ; centered chime SFX3.$27
+    LDA.l StoryProgress : ORA.b #!Story_MasterSword : STA.l StoryProgress
+    ; Canon Beat 25: if Link already holds Master Sword (Lv4), align story-blade
+    ; slot to 4 while leaving SwordSlotFlags ($7EF3BD) heavy-sword bits untouched.
+    LDA.l Sword : CMP.b #$04 : BCC .to_done
+      LDA.b #$04 : STA.l SwordStoryBlade
+  .to_done
+  LDA.b #!FaroreAction_PedestalDone : STA.w SprAction, X
+  STZ.w SprFrame, X
+  RTL
+
+.done_state
+  %PlayAnimation(0, 0, 8)
+  LDY.b #(!FaroreMsg_Beat25Post>>8)
+  LDA.b #(!FaroreMsg_Beat25Post&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  .exit
+  RTL
+}
+
+assert pc() <= $6DDF00, "Farore Bank $6D helpers crossed Weather_ResolveEffective_Bank6D ($6DDF00)"
 pullpc
 
 Sprite_Farore_Draw:

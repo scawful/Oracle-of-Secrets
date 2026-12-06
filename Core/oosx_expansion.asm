@@ -30,9 +30,12 @@
 
 !OOSX_VANILLA_EXITS  = 79
 ; Appended exit rows (matched by room id in OOSX_CheckExpandedExit).
-; Row 79: Sea Zora hall room $0145 -> OW $90 gate (Ent $88, tile16 (15,6)).
+; Row 79 ($4F): Sea Zora hall room $0145 -> OW $90 gate (Ent $88, tile16 (15,6)).
 ; Not $0140: rooms $0140..$0144 are Jabu-Jabu B1 (JabuWater_IsJabuRoom).
-!OOSX_SEA_ZORA_HALL_EXIT = 79
+!OOSX_SEA_ZORA_HALL_EXIT   = 79
+; Row 80 ($50): Lyra Ship Captain's Cabin room $0126 -> OW $AD upper cabin dais
+; (Ent $8A, tile16 (15..16,21) cells $0A9E/$0AA0; lands at $0AF8, $0B5C facing south).
+!OOSX_LYRA_SHIP_CABIN_EXIT = 80
 !OOSX_VANILLA_HOLES  = 19
 
 ; Stage A Overworld Exit SOA tables ($68:A040..$68:B73F = 5,888 B)
@@ -107,6 +110,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $0145
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0126
       else
         dw $FFFF
       endif
@@ -123,6 +128,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         db $90
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        db $AD
       else
         db $00
       endif
@@ -143,6 +150,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $000E
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0810
       else
         dw $0000
       endif
@@ -163,6 +172,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $0408
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0B0C
       else
         dw $0000
       endif
@@ -183,6 +194,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $0078
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0A80
       else
         dw $0000
       endif
@@ -203,6 +216,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $0458
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0B5C
       else
         dw $FFFF
       endif
@@ -223,6 +238,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $00F0
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0AF8
       else
         dw $FFFF
       endif
@@ -243,6 +260,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $0477
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0B7B
       else
         dw $0000
       endif
@@ -263,6 +282,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
         dw $00F7
+      elseif !oosx_i == !OOSX_LYRA_SHIP_CABIN_EXIT
+        dw $0AFF
       else
         dw $0000
       endif

@@ -43,9 +43,8 @@
 !EonOwl_SpotB_X = $02D0 ; pixel 720
 !EonOwl_SpotB_Y = $0226 ; pixel 550
 
-; Windmill Owl ($63) message. PLACEHOLDER: $0146 is Kaepora's Soaring text;
-; scawful writes and approves the windmill Owl's own text.
-!EonOwl_Windmill_AbyssMsg = $0146
+; Windmill Owl ($63) approved Text C (scawful 2026-11-29, decisions.org).
+!EonOwl_Windmill_AbyssMsg = $0288
 
 Sprite_EonOwl_Long:
 {
@@ -201,8 +200,7 @@ Sprite_EonOwl_Main:
     ; Windmill appearance ($63): unlock Abyss Soaring (no song grant).
     LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill_owl
       LDA.l EonOwlFlags : ORA.b #!EonOwl_AbyssSoaringTaught : STA.l EonOwlFlags
-      ; PLACEHOLDER: Kaepora's $0146 until scawful writes and approves the
-      ; windmill Owl's own text. Its yes/no answer is ignored here.
+      ; Windmill Eon Owl approved Text C ($0288, decisions.org 2026-11-29).
       %ShowUnconditionalMessage(!EonOwl_Windmill_AbyssMsg)
       LDA.b #$3E : STA.w $012E ; Centered Song of Soaring sound
       BRA .message_shown
@@ -585,7 +583,7 @@ EonOwl_DistToPlayer:
 ; =========================================================
 ; Garrison Owl ($8B) Bank $6A Helpers (decisions.org:280-302)
 ; =========================================================
-!EonOwl_Garrison_SoaringMsg     = $0146 ; placeholder until Owl Text A is bound in messages.org
+!EonOwl_Garrison_SoaringMsg     = $0287 ; Approved Garrison Owl Text A (scawful 2026-11-15, decisions.org)
 !EonOwl_Garrison_NeedSoaringMsg = $00E6 ; placeholder until Garrison pre-Soaring hint is bound
 
 pushpc

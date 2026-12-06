@@ -83,9 +83,12 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-; Maku Seed receipt (see MESSAGES above).
-!MakuSeed_Message   = $01BC
-!GirlMakuCount      = 27 ; pieces per pose in Data/girl_maku/poses.asm
+; Maku Seed receipt (see MESSAGES above) + Wave 2 Old/Reborn Maku placeholders.
+; Named placeholder constants default to existing safe IDs (zero unapproved prose).
+!MakuSeed_Message         = $01BC
+!OldMaku_MsgFallenDormant = $01CA ; placeholder until scawful approves fallen-dormant prose
+!OldMaku_MsgRebornPeace   = $0022 ; placeholder until scawful approves Reborn Maku peacetime prose
+!GirlMakuCount            = 27 ; pieces per pose in Data/girl_maku/poses.asm
 ; The body is BG tiles on $5A (sheet $F3); the sprite draws only the face.
 !GirlMakuFaceCount  = 12
 
@@ -137,10 +140,9 @@ Sprite_MakuTree_Prep:
   STZ.w SprMiscB, X
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
-  ; Play the Maku Song
-  LDA.l OOSPROG2 : AND.b #$04 : BEQ +
-    LDA.b #$03 : STA.w $012C
-  +
+  STZ.w SprMiscE, X
+  ; SW $80 Old/Reborn Maku state & music selection (Bank $6A; keeps $5A Girl Maku untouched)
+  JSL MakuTree_PrepSw80State
   ; Seal mouth doorway on SW $80 until first briefing $20 opens it
   LDA.b $1B : BNE .done
   LDA.b $8A : CMP.b #$80 : BNE .done
@@ -480,7 +482,10 @@ Sprite_MakuTree_Main:
     LDA.b $2F : BNE .sw80_no_talk ; Link must face north toward Maku Tree
     JSR MakuTree_DistToPlayer : CMP.b #$34 : BCS .sw80_no_talk
 
-    ; Select message (Maku Seed at 8 essences once, else crystal reaction table)
+    ; Select message: Peacetime Reborn / Fallen Dying-Breath Seed (Q5 Opt A) / normal
+    JSL MakuTree_SelectSw80StateMessage
+    BCS .sw80_commit
+    ; Normal alive path: Maku Seed at 8 essences once, else crystal reaction table
     LDA.l Crystals : CMP.b #$FF : BNE .sw80_reaction
       LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .sw80_reaction
         LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
@@ -723,3 +728,119 @@ MakuTree_DistToPlayer:
   SEP #$20
   RTS
 }
+
+; =========================================================
+; Old Maku Death / Dying-Breath Seed (Q5 Opt A) & Reborn Maku Peacetime
+; Hosted in Bank $6A ($6A9500..$6A95DF) to preserve Bank $30 headroom.
+; Invariant: OW $5A Girl Maku dispatches BEFORE Old Maku and NEVER calls these.
+; =========================================================
+pushpc
+org $6A9500 ; @manifest-org-bank=$6A
+
+; Query Old Maku's current lifecycle state on SW $80 (never applies to $5A Girl Maku).
+; Exit: A = 0 (Alive/normal), 1 (Fallen/dormant-Seed, Crystals < $FF),
+;           2 (Reborn Maku peacetime, !MakuTree_GameCleared set),
+;           3 (Dying-breath spirit awakening, !MakuTree_OldMakuDead & Crystals == $FF).
+; Preserves X, Y, DBR.
+MakuTree_GetOldMakuState:
+{
+  LDA.l MakuTreeQuest
+  BIT.b #!MakuTree_GameCleared : BNE .reborn
+  BIT.b #!MakuTree_OldMakuDead : BEQ .alive
+    LDA.l Crystals : CMP.b #$FF : BEQ .dying_seed
+      LDA.b #$01                        ; Fallen / dormant-Seed state
+      RTL
+  .dying_seed
+    LDA.b #$03                          ; Dying-breath 8-Essence Seed awakening
+    RTL
+  .reborn
+  LDA.b #$02                            ; Reborn Maku peacetime state
+  RTL
+  .alive
+  LDA.b #$00                            ; Normal alive Old Maku
+  RTL
+}
+
+; Prep SW $80 Old/Reborn Maku music & SprMiscE state tag (0=alive, 1=fallen, 2=reborn, 3=dying-seed).
+; Also auto-arms !MakuTree_OldMakuDead on post-D7 (GameState >= 3) entry when Siege is active,
+; Master Sword is held, LW Keep ($0020) Ganondorf is defeated ($7EF041 bit 3), or 8 Essences held.
+; Entry/Exit: M=8, X=8, X preserved, DBR preserved.
+MakuTree_PrepSw80State:
+{
+  PHB
+  LDA.b #$7E : PHA : PLB
+  LDA.l MakuTreeQuest
+  BIT.b #(!MakuTree_GameCleared|!MakuTree_OldMakuDead) : BNE .state_ready
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .state_ready
+    LDA.l MakuTreeQuest : BIT.b #!MakuTree_SiegeActive : BNE .arm_fallen
+    LDA.l Sword : CMP.b #$02 : BCS .arm_fallen
+    LDA.l Crystals : CMP.b #$FF : BEQ .arm_fallen
+    LDA.l $7EF041 : BIT.b #$08 : BEQ .state_ready
+  .arm_fallen
+    LDA.l MakuTreeQuest : ORA.b #!MakuTree_OldMakuDead : STA.l MakuTreeQuest
+  .state_ready
+  JSL MakuTree_GetOldMakuState
+  STA.w SprMiscE, X
+  CMP.b #$02 : BEQ .play_maku_song      ; Reborn Maku peacetime: peaceful Maku Song
+  CMP.b #$03 : BEQ .play_maku_song      ; Dying-breath awakening: Maku Song
+  CMP.b #$01 : BEQ .somber_silence      ; Fallen/dormant (< 8 Essences): silence cheerful theme
+    ; Normal alive state: preserve legacy OOSPROG2 bit 2 music gate
+    LDA.l OOSPROG2 : AND.b #$04 : BEQ .done
+  .play_maku_song
+    LDA.b #$03 : STA.w $012C
+    BRA .done
+  .somber_silence
+    LDA.b #$F1 : STA.w $012C            ; fade out music for fallen Old Maku
+  .done
+  PLB
+  RTL
+}
+
+; Select SW $80 dialogue for Reborn Peacetime or Old Maku Fallen/Dying-Breath states.
+; Entry: M=8, X=8, X = sprite slot.
+; Exit:  C=1 -> handled (A = msg_lo, Y = msg_hi); C=0 -> fall through to normal MakuTreeReactionTable.
+; Preserves X and DBR.
+MakuTree_SelectSw80StateMessage:
+{
+  PHB
+  LDA.b #$7E : PHA : PLB
+  JSL MakuTree_GetOldMakuState
+  STA.w SprMiscE, X
+  BEQ .fallthrough                      ; 0 = Alive -> normal reaction / Seed flow
+  CMP.b #$02 : BEQ .reborn_peace
+  CMP.b #$03 : BEQ .dying_breath_seed
+
+  ; State 1: Fallen / dormant-Seed (Crystals < $FF)
+  .fallen_dormant
+  LDA.b #(!OldMaku_MsgFallenDormant&$FF)
+  LDY.b #(!OldMaku_MsgFallenDormant>>8)
+  PLB
+  SEC
+  RTL
+
+  ; State 3: Q5 Opt A Dying-Breath Spirit awakens at 8 Essences ($FF) to grant Maku Seed once!
+  .dying_breath_seed
+  LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .fallen_dormant
+    LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
+    LDA.b #(!MakuSeed_Message&$FF)
+    LDY.b #(!MakuSeed_Message>>8)
+    PLB
+    SEC
+    RTL
+
+  ; State 2: Peacetime Reborn Maku (!MakuTree_GameCleared set)
+  .reborn_peace
+  LDA.b #(!OldMaku_MsgRebornPeace&$FF)
+  LDY.b #(!OldMaku_MsgRebornPeace>>8)
+  PLB
+  SEC
+  RTL
+
+  .fallthrough
+  PLB
+  CLC
+  RTL
+}
+
+assert pc() <= $6A95E0, "MakuTree Old/Reborn state logic exceeded Bank $6A slice ($6A9500..$6A95DF)"
+pullpc

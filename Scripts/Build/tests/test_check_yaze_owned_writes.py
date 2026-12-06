@@ -89,6 +89,21 @@ class CheckYazeOwnedWritesTest(unittest.TestCase):
         self.assertEqual(report["violations"][0]["table"], "expanded_entrances")
         self.assertEqual(report["violations"][0]["start_snes"], "$0F85B8")
 
+    def test_entrance_8a_allowlisted_but_neighbor_89_fails(self) -> None:
+        built = bytearray(self.base_bytes)
+        built[0x078114:0x078116] = b"\x26\x01"
+        built[0x079F8A] = 0x12
+        report = self._audit(built)
+        self.assertEqual(report["violation_count"], 0)
+        self.assertEqual(report["allowlisted_diff_bytes"], 3)
+
+        # Touching reserved Act III neighbor Ent $89 ($0F:8112) must fail loudly.
+        built[0x078112:0x078114] = b"\x29\x01"
+        report2 = self._audit(built)
+        self.assertEqual(report2["violation_count"], 1)
+        self.assertEqual(report2["violations"][0]["table"], "expanded_entrances")
+        self.assertEqual(report2["violations"][0]["start_snes"], "$0F8112")
+
     def test_zsco_rain_flag_write_fails(self) -> None:
         built = bytearray(self.base_bytes)
         built[0x140146] = 0xFF

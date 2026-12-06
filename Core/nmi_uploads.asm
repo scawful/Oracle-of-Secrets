@@ -1,4 +1,4 @@
-if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD") || defined("D4_ROOM37_SPIKES_NMI")
+if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD") || defined("D4_ROOM37_SPIKES_NMI") || defined("GANONDORF_NMI_UPLOAD")
   pushpc
   org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
     assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -80,6 +80,9 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     endif
     if defined("GBC_DUNGEON_MECH_NMI_UPLOAD")
       LDA.l GbcMech_NmiPending : BMI .check_module
+    endif
+    if defined("GANONDORF_NMI_UPLOAD")
+      LDA.l BossReinject : BMI .check_module
     endif
   .vanilla_continue
     BRL .vanilla_tail
@@ -237,6 +240,14 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("GBC_DUNGEON_MECH_NMI_UPLOAD")
       LDA.l GbcMech_NmiPending : BPL +
         JSL GbcMech_BridgeNmiUpload|$800000
+        BCC +
+          BRL .done_custom_dma
+      +
+    endif
+  .try_ganondorf
+    if defined("GANONDORF_NMI_UPLOAD")
+      LDA.l BossReinject : BPL +
+        JSL Ganondorf_NmiUpload|$800000
         BCC +
           BRL .done_custom_dma
       +

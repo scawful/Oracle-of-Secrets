@@ -894,4 +894,114 @@ org $0E99A5 ; @hook module=Overworld kind=data name=OracleCreditsSpriteDraw
 org $0E9A0A ; @hook module=Overworld kind=data name=OracleCreditsTimer
   dw $06C0, $0814, $0700, $06CC, $04FC, $0488, $0368, $06C8
 
+; Credits_InitializeTheActualCredits ($0EBCD9): replace `JSL SaveGameFile`
+; with OracleCredits_SaveGameCleared so the cleared file marks !MakuTree_GameCleared,
+; forces Light World reopen (SavedWorld=$00), and clears FinaleContinueCheckpoint.
+assert read4($0EBCD9) == $00894A22 || read1($0EBCD9) == $22, "Credits SaveGameFile JSL moved"
+org $0EBCD9 ; @hook module=Overworld name=OracleCredits_SaveGameCleared kind=jsl target=OracleCredits_SaveGameCleared expected_m=8 expected_x=8 protected_size=4
+  JSL OracleCredits_SaveGameCleared
+  assert pc() == $0EBCDD
+
+; Credits_HangForever ($0EC41A..$0EC421, uses 6 B of NULL_0EC41C..$0EC43F):
+; Keep drawing "THE END" every frame, and allow Start or A once settled to
+; cleanly tear down credits state and return to Module01_FileSelect.
+assert read2($0EC41A) == $DE80 || read1($0EC41A) == $20, "Credits_HangForever moved"
+assert read4($0EC41C) == $FFFFFFFF || read1($0EC41A) == $20, "Credits_HangForever free tail moved"
+org $0EC41A ; @hook module=Overworld name=OracleCredits_WaitExit kind=jsl target=OracleCredits_WaitExit expected_m=8 expected_x=8 protected_size=8
+  JSR $C3FA ; Credits_DrawTheEnd
+  JSL OracleCredits_WaitExit
+  RTS
+  assert pc() == $0EC422
+
+; Bank $6A exclusive Lane B spill slice ($6A9160..$6A923F; File Select badge uses $6A9240..$6A931F,
+; Siege/Maku/Impa use $6A9320..$6A97FF, strictly before @act3-routes at $6A9800). Zero Bank $34 footprint.
+org $6A9160 ; @manifest-org-bank=$6A
+
+; 1B WRAM settle counter allocated to Lane B (strictly after Weather_WramEnd $7ECFF7, < $7ED000).
+OracleCredits_ExitDelay = $7ECFF7
+!OracleCredits_SettleFrames = $10
+
+; Replaces `JSL SaveGameFile` at $0EBCD9 (M=8, X=8, DBR=$0E).
+; Marks !MakuTree_GameCleared ($7EF3D4 bit 2), forces Light World reopen
+; (SavedWorld=$00, guarding against Old Man DW-forcing SpawnPoint=$05), clears
+; FinaleContinueCheckpoint ($7EC139) and transient Abyss/GBC form state,
+; sets peacetime morning (08:00), and tail-calls SaveGameFile ($00894A).
+OracleCredits_SaveGameCleared:
+{
+  LDA.l MakuTreeQuest
+  AND.b #(~!MakuTree_SiegeActive)
+  ORA.b #!MakuTree_GameCleared
+  STA.l MakuTreeQuest
+
+  ; Override vanilla $0EBCD3 SavedWorld=$40 -> Light World ($00) for peacetime reopen.
+  LDA.b #$00
+  STA.l SavedWorld
+  STA.l FinaleContinueCheckpoint        ; clear $7EC139 boss continue checkpoint
+  STA.l SpecialOverworld_VortexWorld    ; clear stale Abyss vortex state
+  STA.l $7E02B2                         ; clear GBC / mask form
+  STA.l OracleCredits_ExitDelay         ; arm fresh settle counter for sub $26
+
+  ; SpawnPoint == $05 (Old Man) forces Dark World in LoadDarkWorldIntro; reset to Link's House.
+  LDA.l SpawnPoint
+  CMP.b #$05 : BNE .spawn_ok
+    LDA.b #$00 : STA.l SpawnPoint
+  .spawn_ok
+
+  ; Clean peacetime morning & 16-bit human Link graphics on reopen.
+  LDA.b #$08 : STA.l TimeState.Hours
+  LDA.b #$01 : STA.l TimeState.GfxDirty
+  LDA.b #$10 : STA.l $7E00BC
+
+  JML $00894A                           ; SaveGameFile (writes SRAM + checksum, RTL to $0EBCDD)
+}
+
+; Called every frame from Credits_HangForever ($0EC41A) after Credits_DrawTheEnd.
+; Entry/Exit: M=8, X=8, DBR=$0E.
+; After settling 16 frames in sub $26, pressing Start ($F4 bit 4) or A ($F6 bit 7)
+; restores PPU/IRQ/SPC Overworld song bank (Song $0B) and transitions to Module01_FileSelect.
+OracleCredits_WaitExit:
+{
+  LDA.l OracleCredits_ExitDelay
+  CMP.b #!OracleCredits_SettleFrames : BCS .settled
+    INC A
+    STA.l OracleCredits_ExitDelay
+    RTL
+
+  .settled
+  LDA.b $F4 : AND.b #$10 : BNE .exit_to_file_select
+  LDA.b $F6 : AND.b #$80 : BNE .exit_to_file_select
+    RTL
+
+  .exit_to_file_select
+  JSL $00893D                           ; EnableForceBlank (INIDISP=$80, $13=$80, HDMAEN=0)
+  STZ.w $012A                           ; IRQTHREAD = 0 (stop polyhedral/credits IRQ thread)
+  STZ.b $9B                             ; HDMAEN mirror = 0
+  LDA.b #$00
+  STA.l FinaleContinueCheckpoint        ; ensure $7EC139 stays clear
+  STA.l OracleCredits_ExitDelay
+
+  PHB
+  LDA.b #$00 : PHA : PLB                ; DB=$00 for PPU/APU registers & LoadSongBank
+  ; Restore BG1SC/BG2SC altered by Credits_InitializeTheActualCredits ($0EBD21).
+  LDA.b #$10 : STA.w $2107              ; BG1SC = $10
+  STZ.w $2108                           ; BG2SC = $00
+
+  ; Reload Overworld/FileSelect SPC song bank (Credits bank has Song $0B = $0000).
+  STZ.w $4200                           ; NMITIMEN = 0 during APU transfer
+  LDA.b #$FF : STA.w $2140              ; APUIO0 = $FF (return SPC to IPL)
+  JSL $008913                           ; LoadOverworldSongs (restores Song $0B)
+  LDA.b #$81 : STA.w $4200              ; NMITIMEN = NMI + auto joypad
+
+  ; Vanilla Title->FileSelect reset: FixedColorBlack, zero DP $20-$8F & $7EF000-$7EF4FF,
+  ; set $10=$01 (Module01_FileSelect), $11=$00, $04AA=$01, $0128=$FF (IRQ disabled).
+  JSL $0CC2F0                           ; FadeMusicAndResetSRAMMirror (exits M=8, X=8)
+  STZ.b $B0
+  STZ.b $C8                             ; cursor on File 1
+  STZ.b $C9
+  PLB
+  RTL
+}
+
+assert pc() <= $6A9240, "Credits save/exit code exceeded Bank $6A slice ($6A9160..$6A923F)"
+
 pullpc

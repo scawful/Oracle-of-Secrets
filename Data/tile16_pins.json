@@ -2,10 +2,10 @@
  "schema_version": 2,
  "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16/table/doorway callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles reveals, and custom reveal overrides). Protected build input; rebase only after an approved ASM/pin re-home.",
  "category_counts": {
-  "asm_draw_persist": 163,
+  "asm_draw_persist": 158,
   "bank1b_interactive": 55,
   "overlay_stream": 244,
-  "bank02_map32_update": 65,
+  "bank02_map32_update": 69,
   "custom_reveal_override": 2
  },
  "tile16": {
@@ -1131,6 +1131,46 @@
     "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
    ]
   },
+  "45E": {
+   "def": "2e3d1f3d481d491d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACF2"
+   ]
+  },
+  "45F": {
+   "def": "1f7d2e7d495d485d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACF2"
+   ]
+  },
+  "467": {
+   "def": "681d691d581d591d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACF2"
+   ]
+  },
+  "468": {
+   "def": "695d685d595d585d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACF2"
+   ]
+  },
   "476": {
    "def": "ef09e848ef09f808",
    "categories": [
@@ -1431,12 +1471,10 @@
   "66C": {
    "def": "381dee1d2e1d2f1d",
    "categories": [
-    "asm_draw_persist",
     "bank02_map32_update"
    ],
    "policy": "block",
    "users": [
-    "Overworld/entrances.asm:.cottage",
     "liftables_palette_fix.asm:$02AD32"
    ]
   },
@@ -1739,7 +1777,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/garo_valley_gate.asm:GaroValleyGate_FrameTick"
+    "Overworld/garo_valley_gate.asm:.inspect"
    ]
   },
   "87B": {
@@ -3174,26 +3212,6 @@
     "Overworld/overlays.asm:MakuMouth_Frame2"
    ]
   },
-  "D87": {
-   "def": "4358425853785278",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:.sky84_left_pair"
-   ]
-  },
-  "D88": {
-   "def": "4158401851785078",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:.not_sky87_gate"
-   ]
-  },
   "DA8": {
    "def": "1018005811180258",
    "categories": [
@@ -3360,8 +3378,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3372,8 +3389,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3384,8 +3400,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3396,8 +3411,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3408,8 +3422,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3420,8 +3433,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3432,8 +3444,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -3444,8 +3455,7 @@
    ],
    "policy": "warn",
    "users": [
-    "bank02:Map32UpdateTiles",
-    "bank02:Map32UpdateTiles_castle_door"
+    "bank02:Map32UpdateTiles_base_legacy"
    ],
    "pending_live_restore": true
   },
@@ -4086,7 +4096,7 @@
    "categories": [
     "overlay_stream"
    ],
-   "policy": "warn",
+   "policy": "block",
    "users": [
     "ov3B",
     "ov7B"
@@ -5176,26 +5186,6 @@
    "policy": "block",
    "users": [
     "Masks/horse_ground_clearance.asm:HorseLongGapTile16s"
-   ]
-  },
-  "F98": {
-   "def": "fd4cc94ce74cca4c",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:.hall_left"
-   ]
-  },
-  "F99": {
-   "def": "cd0cce0cd20cd30c",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:Wayward_CheckR7Doors_Long"
    ]
   },
   "FAE": {

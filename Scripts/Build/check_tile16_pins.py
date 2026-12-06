@@ -165,7 +165,7 @@ PENDING_LIVE_RESTORE_PINS: dict[int, str] = {
 # Map32UpdateTiles tables patched by Overworld/liftables_palette_fix.asm (Q325 church
 # doors at $02ACDA, big-rock imprint at $02AD02, Q326 grave reveals at $02AD0A/$02AD32).
 LIFTABLES_FIX_ASM = Path("Overworld") / "liftables_palette_fix.asm"
-MAP32_PATCH_ORGS = ("02ACDA", "02AD02", "02AD0A", "02AD32")
+MAP32_PATCH_ORGS = ("02ACDA", "02ACF2", "02AD02", "02AD0A", "02AD32")
 # Bank $1B / $0E reveal immediates patched by the same file (2026-12-01 re-home):
 # peg $1BBDE4, dig $1BBE59 (+ memorize skip $0EDD46), secret hole $1BC89C.
 BANK1B_PATCH_ORGS = ("1BBDE4", "1BBE59", "0EDD46", "1BC89C")
@@ -173,17 +173,16 @@ BANK1B_PATCH_ORGS = ("1BBDE4", "1BBE59", "0EDD46", "1BC89C")
 # Base-ROM Map32UpdateTiles IDs replaced at patch time by liftables_palette_fix.asm.
 MAP32_BASE_LEGACY_IDS = frozenset({
     *range(0x0DA8, 0x0DB4),
+    *range(0x0DB6, 0x0DBE),
     *range(0x0DCD, 0x0DD0),
     *range(0x0DD3, 0x0DDF),
 })
 
 # Untouched vanilla Map32UpdateTiles IDs still active at runtime:
-# castle big open doors ($0DB6-$0DBD), big-rock BR ($0DD0), grave top edges ($0DD1/$0DD2),
+# big-rock BR ($0DD0), grave top edges ($0DD1/$0DD2),
 # cave stairs ($0918-$091B), and broken weather vane ($0E21-$0E24).
 Q326_FIXED_REVEALS = (0x0DD1, 0x0DD2, 0x0918, 0x0919, 0x091A, 0x091B)
 BANK02_FIXED_REVEALS = (
-    0x0DB6, 0x0DB7, 0x0DB8, 0x0DB9,
-    0x0DBA, 0x0DBB, 0x0DBC, 0x0DBD,
     0x0DD0,
     *Q326_FIXED_REVEALS,
     0x0E21, 0x0E22, 0x0E23, 0x0E24,
@@ -694,9 +693,7 @@ def extract_bank02_map32_update_refs(rom: bytes, root: Path = ROOT) -> dict[int,
                 )
                 refs.setdefault(tid, set()).add(tag)
     for tid in BANK02_FIXED_REVEALS:
-        if 0x0DB6 <= tid <= 0x0DBD:
-            tag = "bank02:Map32UpdateTiles_castle_door"
-        elif 0x0E21 <= tid <= 0x0E24:
+        if 0x0E21 <= tid <= 0x0E24:
             tag = "bank02:Map32UpdateTiles_weathervane"
         else:
             tag = "bank02:Map32UpdateTiles_q326"

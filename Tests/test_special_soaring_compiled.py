@@ -992,6 +992,108 @@ def main():
         f.close()
         cases.append("moosh-relocation-isocarina-yhover-rdismiss")
 
+        # ------------------------------------------------------------------
+        # 11. Lyra_FullHigh / Lyra_FullLow + Overworld_DecompressAndDrawAllQuadrants
+        #     Boundary maps $97..$9F (esp. Pin 3 Zora Quay $99) request quadrants
+        #     $A0..$A8; must resolve from the 192-row relocated Map32 tables and
+        #     never overrun $7F4400..$7F44FF into $7F71C0 (MessagePointers).
+        # ------------------------------------------------------------------
+        full_hi = sym_addr("Lyra_FullHigh")
+        full_lo = sym_addr("Lyra_FullLow")
+        assert full_hi is not None and full_lo is not None, "Lyra_FullHigh/Low symbols missing"
+        # Read relocated 192-row Map32 pointer tables (ID20=$469E00, ID21=$46A040) from ROM
+        # via the OOSOW192 directory ($28F000) if present.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/Build"))
+        import lyra_native_loaders as _lnl
+        _cap, _bank, _entries = _lnl.read_native_directory(rom, experimental_page_tile16=True)
+        assert _cap == 192
+        map32_hi_snes = _entries[20][0]
+        map32_lo_snes = _entries[21][0]
+        map32_hi_pc = _lnl.pc(map32_hi_snes)
+        map32_lo_pc = _lnl.pc(map32_lo_snes)
+
+        # (a) Direct 65816 ABI + pointer verification for all boundary areas $97..$9F (Q0..Q3)
+        #     plus legacy ($00, $30, $81, $83, $8C) and tail ($A0, $A6, $B0, $B3, $BE, $BF).
+        for area in (0x00, 0x30, 0x81, 0x83, 0x8C, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F):
+            for delta in (0, 1, 8, 9):
+                quad = area + delta
+                q_x = quad * 3
+                exp_hi = int.from_bytes(rom[map32_hi_pc + q_x : map32_hi_pc + q_x + 3], "little")
+                exp_lo = int.from_bytes(rom[map32_lo_pc + q_x : map32_lo_pc + q_x + 3], "little")
+                for fn_addr, exp_ptr, label in (
+                    (full_hi, exp_hi, "FullHigh"),
+                    (full_lo, exp_lo, "FullLow"),
+                ):
+                    f = fresh(area=area, module=0x08, sub=0x02)
+                    f.cpu.mf = False
+                    f.cpu.xf = False
+                    f.cpu.x = q_x
+                    f.cpu.y = 0x1234
+                    f.cpu.db = 0x02
+                    f.cpu.c = True
+                    f.cpu.v = True
+                    sp0 = f.cpu.sp
+                    sentinel = (fn_addr & 0xFF0000) | 0x7000
+                    for v in (fn_addr >> 16, 0x6F, 0xFF):
+                        f.put(f.cpu.sp, v)
+                        f.cpu.sp -= 1
+                    f.cpu.k = fn_addr >> 16
+                    f.cpu.pc = fn_addr & 0xFFFF
+                    for _ in range(200):
+                        if ((f.cpu.k << 16) | f.cpu.pc) == sentinel:
+                            break
+                        f.lib.cpu_runOpcode(f.p)
+                    assert ((f.cpu.k << 16) | f.cpu.pc) == sentinel, (label, hex(area), hex(quad))
+                    got_ptr = f.get(0xC8) | (f.get(0xC9) << 8) | (f.get(0xCA) << 16)
+                    assert got_ptr == exp_ptr, (
+                        f"{label} area=${area:02X} quad=${quad:02X}: got ${got_ptr:06X}, want ${exp_ptr:06X}"
+                    )
+                    assert f.cpu.sp == sp0 and not f.cpu.mf and not f.cpu.xf
+                    assert f.cpu.x == q_x and f.cpu.y == 0x1234 and f.cpu.db == 0x02
+                    assert f.cpu.c is True and f.cpu.v is True
+                    assert f.cpu.a == ((exp_ptr >> 8) & 0xFFFF)
+                    assert not f.bad_writes
+                    f.close()
+
+        # (b) Execute real Overworld_DecompressAndDrawAllQuadrants ($02F54A) on the 65816 CPU
+        #     for all 8 Special Soaring areas + all boundary areas $97..$9F with non-$FF poison
+        #     at WRAM $7E1000..$7E10FF (the exact $85:1000 LoROM mirror read by broken $99+9=$A2)
+        #     and verify $7F4500..$7F7FFF (incl. $7F7000 IRISBUFFER and $7F71C0 MessagePointers)
+        #     has ZERO clobbered bytes!
+        all_quad_areas = sorted({s[2] for s in STOPS} | set(range(0x97, 0xA0)))
+        canary_slice = bytes((i * 37 + 0x5A) & 0xFF for i in range(0x7FFF - 0x4500 + 1))
+        for area in all_quad_areas:
+            f = fresh(area=area, module=0x08, sub=0x02)
+            # Seed non-$FF repeating bytes in $7E1000..$7E10FF (mirrors live NMI stripe buffer)
+            for off in range(0x100):
+                f.ram[0x1000 + off] = 0x15 if (off & 1) == 0 else 0x3C
+            # Seed canaries across $7F4500..$7F7FFF (ram offset $14500..$17FFF)
+            f.ram[0x14500:0x18000] = canary_slice
+            f.cpu.mf = False
+            f.cpu.xf = False
+            f.cpu.db = 0x02
+            f.cpu.dp = 0
+            f.cpu.k = 0x02
+            f.cpu.pc = 0xF54A  # Overworld_DecompressAndDrawAllQuadrants (RTS)
+            sp0 = f.cpu.sp
+            f.put(f.cpu.sp, 0x6F); f.cpu.sp -= 1
+            f.put(f.cpu.sp, 0xFF); f.cpu.sp -= 1
+            for _ in range(300000):
+                if ((f.cpu.k << 16) | f.cpu.pc) == 0x027000:
+                    break
+                f.lib.cpu_runOpcode(f.p)
+            assert ((f.cpu.k << 16) | f.cpu.pc) == 0x027000, f"$02F54A did not return for area=${area:02X}"
+            assert f.cpu.sp == sp0, f"stack imbalance for area=${area:02X}"
+            after_slice = bytes(f.ram[0x14500:0x18000])
+            if after_slice != canary_slice:
+                bad_idxs = [i for i in range(len(canary_slice)) if after_slice[i] != canary_slice[i]]
+                raise AssertionError(
+                    f"area=${area:02X} clobbered {len(bad_idxs)} bytes in $7F4500..$7F7FFF "
+                    f"(first=$7F{0x4500 + bad_idxs[0]:04X}, last=$7F{0x4500 + bad_idxs[-1]:04X})"
+                )
+            f.close()
+        cases.append("boundary-map32-full-pointer-and-decompress-safety")
+
     result = {
         "passed": True,
         "case_count": len(cases),

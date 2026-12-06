@@ -191,11 +191,17 @@ endmacro
 %LyraCurrentPointer(Lyra_SubHigh, $02F94D, !LYRA_CURRENT_TABLE_map32_high)
 %LyraCurrentPointer(Lyra_SubLow, $02FB2D, !LYRA_CURRENT_TABLE_map32_low)
 
-; The native full loader ALWAYS requests8A+[0,1,8,9], even for small/wide/
-; tall maps and atBF. Classify its BASE8A, then map the requested quadrant
-; through the saved parent/size. Native00..9F loads retain their original
-; operands even when an unused quadrant's request happens to reachA0+.
-; Entry M16/X16; preserve X/Y/DBR/D/C/V, write onlyC8..CA, return pointer
+; The native full loader ALWAYS requests 8A+[0,1,8,9], even for small/wide/
+; tall maps and at BF. Classify its BASE 8A, then map the requested quadrant
+; through the saved parent/size. For base 00..9F, read the complete 192-row
+; relocated Map32 table (<selected>) instead of the 160-row legacy $02F94D/
+; $02FB2D tables (whose $00..$9F prefix is enforced identical by the build
+; verifier): boundary areas $97..$9F request +8/+9 quadrants $A0..$A8, which
+; would otherwise read past $02FD0C into LoadSubscreenOverlay code ($02FD0D+,
+; e.g. $99+9=$A2 -> $85:1000 WRAM) and corrupt $7F4400..$7F7FBF including
+; MessagePointers ($7F71C0). Same-extent ID300 replacement; keeps all ID301
+; call targets and code extents unchanged.
+; Entry M16/X16; preserve X/Y/DBR/D/C/V, write only C8..CA, return pointer
 ; mid/bank in A and its N/Z exactly as the replaced second LDA.
 macro LyraCurrentFullPointer(name, old, selected)
 <name>:
@@ -240,8 +246,8 @@ macro LyraCurrentFullPointer(name, old, selected)
     PLY : PLX : PLP : PHA : PLA : RTL
 ?legacy:
     PLY : PLX : PLP
-    LDA.l <old>, X : STA.b $C8
-    LDA.l <old>+1, X : STA.b $C9
+    LDA.l <selected>, X : STA.b $C8
+    LDA.l <selected>+1, X : STA.b $C9
     RTL
 ?quadMasks:
     dw $0000, $0009, $0001, $0008 ; small, large, wide, tall

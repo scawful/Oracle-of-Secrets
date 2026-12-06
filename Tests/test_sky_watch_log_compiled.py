@@ -63,13 +63,15 @@ def assemble(directory, base, source, enabled=True, binding=TARGET):
     image = directory / 'synthetic.sfc'
     image.write_bytes(base)
     asm = directory / 'synthetic.asm'
+    binding_line = ('' if binding is None
+                    else '!SKY_SOARING_WATCH_LOG_MESSAGE = $%04X\n' % binding)
     asm.write_text('lorom\n!ENABLE_SPECIAL_OVERWORLD_SOARING = %d\n'
-                   '!SKY_SOARING_WATCH_LOG_MESSAGE = $%04X\n'
+                   '%s'
                    'SkySoaringLearned = $7EF3B2\n!SKY_SOARING_LEARNED = $A5\n'
                    'Sword = $7EF359\n'
                    'org $2B9000\nif !ENABLE_SPECIAL_OVERWORLD_SOARING == 1\n'
                    'incsrc "%s"\nendif\n' %
-                   (enabled, binding, source.as_posix()))
+                   (enabled, binding_line, source.as_posix()))
     result = subprocess.run(['asar', '--no-title-check', '--fix-checksum=off',
                              '--symbols=wla', str(asm), str(image)],
                             capture_output=True, text=True)
@@ -255,6 +257,23 @@ def main():
         acknowledge(f); finalize(f)
         assert f.get(LEARNED) == 0
         cases.append('interrupted-then-unrelated-conversation'); f.close()
+
+        # Default binding (no !SKY_SOARING_WATCH_LOG_MESSAGE override) binds $0287
+        res_def, img_def = assemble(temp/'default-0287', synthetic, source, True, None)
+        assert res_def.returncode == 0, res_def.stdout + res_def.stderr
+        comp_def = img_def.read_bytes()
+        sym_def = img_def.with_suffix('.sym').read_text()
+        lab_def = {m[3]: int(m[1]+m[2], 16) for m in
+                   re.finditer(r'(?m)^([\dA-Fa-f]{2}):([\dA-Fa-f]{4}) (\S+)$', sym_def)}
+        f = TextFixture(lib, comp_def, lab_def)
+        f.cpu.db = 0x0E
+        for address, value in ((0x10, 0x0E), (0x11, 2), (0x010C, 0x0B),
+                               (0x1B, 0), (LEARNED, 0), (STATE, 0xFF), (SWORD, 1)):
+            f.put(address, value)
+        f.word(0x1CF0, 0x0287)
+        initialize(f); acknowledge(f); finalize(f)
+        assert f.get(LEARNED) == 0xA5
+        cases.append('default-bound-0287'); f.close()
 
     result = {'passed': True, 'case_count': len(cases), 'cases': cases,
               'reference_rom_sha256': hashlib.sha256(reference).hexdigest(),

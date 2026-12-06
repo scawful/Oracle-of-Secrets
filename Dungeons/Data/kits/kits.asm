@@ -437,7 +437,6 @@ assert read1(($220000|read2($228000+$1FE))+2) == $06 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$214))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$214))+1)*4)) == $18, "room $10A header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$218))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$218))+1)*4)) == $18, "room $10C header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$248))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$248))+1)*4)) == $18, "room $124 header no longer matches kit kalyxo_regional_caves"
-assert read1(($220000|read2($228000+$24C))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$24C))+1)*4)) == $18, "room $126 header no longer matches kit kalyxo_regional_caves"
 if read2($228000+$278) >= $8000
   assert read1(($220000|read2($228000+$278))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$278))+1)*4)) == $18, "room $13C header no longer matches kit kalyxo_regional_caves"
 endif
@@ -468,6 +467,7 @@ assert read1(($220000|read2($228000+$232))+2) == $03 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$234))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$234))+1)*4)) == $04, "room $11A header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$23A))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$23A))+1)*4)) == $04, "room $11D header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$23E))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$23E))+1)*4)) == $04, "room $11F header no longer matches kit lw_houses_timber"
+assert read1(($220000|read2($228000+$24C))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$24C))+1)*4)) == $04, "room $126 header no longer matches kit lw_houses_timber"
 if read2($228000+$250) >= $8000
   assert read1(($220000|read2($228000+$250))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$250))+1)*4)) == $04, "room $128 header no longer matches kit lw_houses_timber"
 endif
@@ -1123,8 +1123,8 @@ WallSel_ExpandedPal_lw_fortune_smith_timber:
   dw read2($1BE268), read2($1BE26A), read2($1BE26C), read2($1BE26E), read2($1BE270), read2($1BE272)
 assert read2($1BEC4F) == $0168, "kit lw_houses_timber expanded palette source $04 offset moved"
 WallSel_ExpandedPal_lw_houses_timber:
-  dw $0843, $1087, $190B, $256F, $3614, $4ED9
-  dw $6FBE, read2($1BD8AA), $0843, $1087, $190B, $256F
+  dw $0843, $14A7, $190B, $256F, $3614, $4ED9
+  dw $6FBE, read2($1BD8AA), $0843, $14A7, $190B, $256F
   dw $3614, $4ED9, $6FBE, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $0843
   dw $1486, $1D0A, $298E, $3A33, $4ED8, $677D

@@ -1,9 +1,9 @@
 ; =========================================================
 ; Eon Abyss Indoor GBC Sprite-Sheet Remapper
 ;
-; Remaps selected global sprite sheets ($8F, $91, $92, $93, $98, $9A, $9F)
-; to authentic Oracle GBC-styled 3bpp LC-LZ2 overlays strictly when indoors
-; in the Eon Abyss ($7E001B != 0 && $7EF3CA == $40).
+; Remaps selected global sprite sheets ($8F, $91, $92, $93, $98, $9A, $9C, $9F,
+; $AC, $AD, $C5, $C6) to authentic Oracle GBC-styled 3bpp LC-LZ2 overlays
+; strictly when indoors in the Eon Abyss ($7E001B != 0 && $7EF3CA == $40).
 ;
 ; Light World ($00), Special Overworld ($80), and all Overworld areas
 ; ($1B == 0) remain 100% untouched.
@@ -115,16 +115,20 @@ AbyssGbc_OffscreenGuard:
   JML $09F203
 }
 
-; 128-byte lookup for global sprite sheets $80..$FF (0 = passthrough, 1..9 = ptr index)
+; 128-byte lookup for global sprite sheets $80..$FF (0 = passthrough, 1..12 = ptr index)
 AbyssGbcSpr_SheetMap:
   ; $80-$8F (idx 1 @ $8F)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-  ; $90-$9F (idx 2 @ $91, 3 @ $92, 4 @ $93, 5 @ $98, 6 @ $9A, 7 @ $9F)
-  db $00, $02, $03, $04, $00, $00, $00, $00, $05, $00, $06, $00, $00, $00, $00, $07
+  ; $90-$9F (idx 2 @ $91, 3 @ $92, 4 @ $93, 5 @ $98, 6 @ $9A, 10 @ $9C, 7 @ $9F)
+  db $00, $02, $03, $04, $00, $00, $00, $00, $05, $00, $06, $00, $0A, $00, $00, $07
   ; $A0-$AF (idx 8 @ $AC Arrghus, idx 9 @ $AD KingDodongo)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $08, $09, $00, $00
-  ; $B0-$FF passthrough
-  fillbyte $00 : fill $50
+  ; $B0-$BF passthrough
+  fillbyte $00 : fill $10
+  ; $C0-$CF (idx 11 @ $C5, 12 @ $C6: GBC CrystalSwitch $1E + SpikeBlock $8A)
+  db $00, $00, $00, $00, $00, $0B, $0C, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; $D0-$FF passthrough
+  fillbyte $00 : fill $30
 
 AbyssGbcSpr_Ptrs:
   dl AbyssGbcSpr_Sheet_8F
@@ -136,6 +140,9 @@ AbyssGbcSpr_Ptrs:
   dl AbyssGbcSpr_Sheet_9F
   dl AbyssGbcSpr_Sheet_AC
   dl AbyssGbcSpr_Sheet_AD
+  dl AbyssGbcSpr_Sheet_9C
+  dl AbyssGbcSpr_Sheet_C5
+  dl AbyssGbcSpr_Sheet_C6
 
 AbyssGbcSpr_Bank6BEnd:
 assert pc() <= $6BF200, "AbyssGbcSpr overlapped Waveblade art"
@@ -148,7 +155,7 @@ AbyssGbcSpr_Sheet_AC:
   incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AC.lz2"
 AbyssGbcSpr_Sheet_AD:
   incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AD.lz2"
-assert pc() <= $730000, "AbyssGbcSpr Bank $72 boss sheets overflowed"
+assert pc() <= $72F700, "AbyssGbcSpr Bank $72 boss sheets overflowed into $72F700 GBC sprite overflow"
 pullpc
 
 assert pc() == !_AbyssGbcSpr_EntryPC, "AbyssGbcSpr leaked Bank $2C cursor bytes"
