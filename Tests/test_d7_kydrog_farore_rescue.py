@@ -255,6 +255,39 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def test_kydrog_death_rise_stops_below_hud(self):
+        """The rise keeps the head top (frame 0, y -23) at screen y >= 40, under the HUD."""
+        cpu = self._cpu()
+        try:
+            slot = 1
+            cpu.put(SPR_STATE + slot, 0x09)
+            cpu.put(SPR_ACTION + slot, 0x09)
+            cpu.put(SPR_TIMERA + slot, 0x40)  # rising window, even timer -> climb tick
+            # Camera $E8 = $1510, shadow at world y $1560 -> screen y 80.
+            cpu.put(0x00E8, 0x10)
+            cpu.put(0x00E9, 0x15)
+            cpu.put(SPR_Y + slot, 0x60)
+            cpu.put(SPR_YH + slot, 0x15)
+            cpu.put(SPR_X + slot, 0x78)
+            cpu.put(SPR_XH + slot, 0x08)
+            # 80 - 16 - 23 = 41 -> may climb to 16
+            cpu.put(SPR_HEIGHT + slot, 0x0E)
+            cpu.call("KydrogBoss_DeathSpiritLong", x=slot)
+            self.assertEqual(cpu.get(SPR_HEIGHT + slot), 0x10)
+            # 80 - 18 - 23 = 39 -> would cross y 40: holds at 16
+            cpu.put(SPR_TIMERA + slot, 0x3E)
+            cpu.call("KydrogBoss_DeathSpiritLong", x=slot)
+            self.assertEqual(cpu.get(SPR_HEIGHT + slot), 0x10)
+            self.assertEqual(cpu.get(SPR_STATE + slot), 0x09)
+            # Shadow above the camera (screen y < 0) never climbs (signed check)
+            cpu.put(SPR_Y + slot, 0x00)
+            cpu.put(SPR_HEIGHT + slot, 0x00)
+            cpu.put(SPR_TIMERA + slot, 0x3C)
+            cpu.call("KydrogBoss_DeathSpiritLong", x=slot)
+            self.assertEqual(cpu.get(SPR_HEIGHT + slot), 0x00)
+        finally:
+            cpu.close()
+
     def test_farore_rescue_draw_speech_and_stage7_departure(self):
         cpu = self._cpu()
         try:
