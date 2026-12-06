@@ -560,11 +560,11 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self._gate(cpu, 0xB7, 0xB7)
             cpu.put(0x0412, 0x10)  # upload finished
             cmds, farore, said = [], [], []
+            self._record_lines(cpu, said)
             for _ in range(400):
                 cpu.call(self._sym("SkyD8_LyraArriveTick"), db=0x00)  # KORL_FrameTick runs it with DBR=$00
                 cmds.append(cpu.cpu.a & 0xFF)
                 farore.append(cpu.get(self.FARORE_OFFY))
-                self._close_textbox(cpu, said)
                 if cpu.get(self.ARRIVE_STAGE) == 0:
                     break
             self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0, "scene must release")
@@ -611,13 +611,11 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         for i in range(128):
             cpu.put(0x0801 + 4 * i, 0xF0)
 
-    def _close_textbox(self, cpu, said: list[int]) -> None:
-        # Sprite_ShowMessageUnconditional enters Module $0E; the game runs no
-        # Link frame hook (KORL_FrameTick) until the box closes back to $09.
-        if cpu.get(0x0010) == 0x0E:
-            said.append(cpu.get16(0x1CF0))
-            cpu.put(0x0010, 0x09)
-            cpu.put(0x0011, 0x00)
+    def _record_lines(self, cpu, said: list[int]) -> None:
+        # The harness stubs Sprite_ShowMessageUnconditional ($05E219); record
+        # the message each call shows (A = low, Y = high).
+        cpu.add_rtl_stub(0x05E219, "Sprite_ShowMessageUnconditional",
+                         lambda f: said.append(((f.cpu.y & 0xFF) << 8) | (f.cpu.a & 0xFF)))
 
     def _farore_oam(self, cpu) -> list[int]:
         return [cpu.get(0x0802 + 4 * i) for i in range(128)
@@ -667,9 +665,9 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             self.assertEqual(cpu.get(self.COVE_PHASE), 0x04)
             self.assertEqual((cpu.get(0x02E4), cpu.get(self.IN_CUTSCENE)), (1, 1))
             offx, dirs, said = [], set(), []
+            self._record_lines(cpu, said)
             for _ in range(400):
                 cpu.call(self._sym("KORL_FrameTick"), limit=500_000)
-                self._close_textbox(cpu, said)
                 offx.append(cpu.get16(self.BOAT_OFFX))
                 if cpu.get(self.KORL_HAS_ANCHOR):
                     dirs.add(cpu.get(self.KORL_ANCHOR_DIR))
