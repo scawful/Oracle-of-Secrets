@@ -634,12 +634,27 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0D80 + 1), 0x08)
             self.assertEqual(h.get(0x7E0DF0 + 1), 0x05)
 
-            # Stream all 6 Beast stages via Ganondorf_NmiUpload (M=8, X=16, DBR=$00)
+            # Stream all 6 Beast stages via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
+            # ApplyBeastPalette sets $15 = 1 (512 B CGRAM DMA), so the first NMI must defer
+            # Ganondorf_NmiUpload (C=0, 0 DMAs, BossReinject preserved at $C0) to stay within
+            # the VBlank budget, then stream all 6 stages once $14 == $15 == 0.
             if arbiter_active and frame_spent and budget_rem:
                 h.put(arbiter_active, 1)
                 h.put16(frame_spent, 0)
                 h.put16(budget_rem, 8192)
             h.clear_hw_log()
+            self.assertEqual(h.get(0x7E0015), 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when CGRAM $15 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0015, 0x00)
+            h.put(0x7E0014, 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when stripes $14 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0014, 0x00)
             for stage in range(6):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Beast VBlank stage {stage} must return C=1")
@@ -671,6 +686,13 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
             self.assertEqual(h.dmas, [])
 
+            # Human Ganondorf Prep also sets $15 = 1 (CGRAM palette update); first NMI defers cleanly.
+            self.assertEqual(h.get(0x7E0015), 0x01)
+            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when Human Prep CGRAM $15 != 0")
+            self.assertEqual(h.get(BOSS_REINJECT), 0x80)
+            self.assertEqual(h.dmas, [])
+            h.put(0x7E0015, 0x00)
             for stage in range(8):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Ganondorf VBlank stage {stage} must return C=1")
