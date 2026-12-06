@@ -1,0 +1,6211 @@
+{
+  "schema": "oos_overworld_biome_catalog_v1",
+  "schema_version": 1,
+  "border_crumb_tiles": [
+    "0xC80",
+    "0xC7C",
+    "0x387"
+  ],
+  "biomes": {
+    "lyra_std": {
+      "id": "lyra_std",
+      "name": "Lyra Sea Standard",
+      "area_set": "sw-lyra-sea",
+      "sheets": [
+        "0x3A",
+        "0x3B",
+        "0x3C",
+        "0x3D",
+        "0x47",
+        "0x48",
+        "0x3E",
+        "0x5B"
+      ],
+      "anim_sheet": "0x5B",
+      "main_palette": "0x00",
+      "palette_set": "0x01",
+      "maps": [
+        "0x9A",
+        "0xA2",
+        "0xA4",
+        "0xA5",
+        "0xAA",
+        "0xAB",
+        "0xB3",
+        "0xB4",
+        "0xB6",
+        "0xB7",
+        "0xBB",
+        "0xBC",
+        "0xBD"
+      ],
+      "reference_maps": [
+        "0x32",
+        "0x33",
+        "0xBD"
+      ],
+      "terrain": {
+        "deep_water": {
+          "fill": "0x2C3",
+          "rough_water": "0x81A",
+          "strong_current_w": "0x7F4",
+          "strong_current_e": "0x7F6",
+          "reef_pillar": "0x2F9",
+          "closed_wall": "0xC80"
+        },
+        "shallow_water": {
+          "fill": "0x2BC",
+          "edges_to_deep": {
+            "N": "0x2D9",
+            "S": "0x2F6",
+            "W": "0x2F5",
+            "E": "0x2DD",
+            "outer_NW": "0x2D8",
+            "outer_NW_steep": "0x2DB",
+            "outer_NE": "0x2D7",
+            "outer_NE_steep": "0x2DC",
+            "outer_SW": "0x2DA",
+            "outer_SW_diag": "0xB13",
+            "outer_SE": "0xB04",
+            "outer_SE_diag": "0xB12",
+            "inner_NW": "0x2BC",
+            "inner_NE": "0x2BC",
+            "inner_SW": "0x2BC",
+            "inner_SE": "0x2BC"
+          }
+        },
+        "sand": {
+          "fill": "0xC82",
+          "alt_flat": "0xAFD",
+          "edges_to_shallow": {
+            "N": "0xC90",
+            "S": "0xB10",
+            "W": "0xB14",
+            "E": "0xAFF",
+            "outer_NW": "0xB09",
+            "outer_NE": "0xC91",
+            "outer_SW": "0xB11",
+            "outer_SW_cap": "0xB0E",
+            "outer_SE": "0xB0F",
+            "outer_SE_cap": "0xB08",
+            "inner_NW": "0xC88",
+            "inner_NE": "0xC92",
+            "inner_SW": "0xB07",
+            "inner_SE": "0x542",
+            "cove_S_left": "0xB02",
+            "cove_S_right": "0xB0A"
+          }
+        },
+        "grass": {
+          "fill": "0x034",
+          "edges_to_sand": {
+            "N": "0xF62",
+            "S": "0xF60",
+            "W": "0xF61",
+            "E": "0xF63",
+            "outer_NW": "0xF6B",
+            "outer_NE": "0xF6A",
+            "outer_SW": "0xF69",
+            "outer_SE": "0xF68",
+            "inner_NW": "0xF67",
+            "inner_NE": "0xF66",
+            "inner_SW": "0xF65",
+            "inner_SE": "0xF64"
+          }
+        },
+        "cliff_plateau": {
+          "style": "raised_grass_cliff",
+          "min_width": 5,
+          "min_height": 6,
+          "top_nw": "0x1C1",
+          "top_n": "0x1C2",
+          "top_ne": "0x218",
+          "lip_nw_outer": "0x234",
+          "lip_nw_inner": "0x231",
+          "lip_n": "0x225",
+          "lip_ne_inner": "0x273",
+          "lip_ne_outer": "0x0D7",
+          "side_w_outer": "0x0CE",
+          "side_w_lip": "0x124",
+          "interior": "0x034",
+          "side_e_lip": "0x15B",
+          "side_e_outer": "0x0D5",
+          "south_rim_sw_outer": "0x965",
+          "south_rim_sw_inner": "0x155",
+          "south_rim": "0x274",
+          "south_rim_se_inner": "0x154",
+          "south_rim_se_outer": "0x183",
+          "south_wall_sw": "0x0C7",
+          "south_wall": "0x0C9",
+          "south_wall_alt": "0x0CB",
+          "south_wall_se": "0x0C8",
+          "south_foot_sw": "0x0DB",
+          "south_foot": "0x156",
+          "south_foot_shadow": "0x0E3",
+          "south_foot_se": "0x0CA",
+          "stairs": {
+            "post_l": "0x333",
+            "post_r": "0x335",
+            "rim_l": "0x277",
+            "top_l": "0x46D",
+            "top_r": "0x434",
+            "rim_r": "0x276",
+            "step_l": "0x184",
+            "step_r": "0x185"
+          }
+        },
+        "paths": {
+          "dirt_path": {
+            "style": "autotile_8",
+            "allowed_ground": [
+              "grass",
+              "cliff_top"
+            ],
+            "fill": "0x0C6",
+            "edges": {
+              "N": "0x09F",
+              "S": "0x0A5",
+              "W": "0x0A9",
+              "E": "0x179",
+              "outer_NW": "0x09E",
+              "outer_NE": "0x0A0",
+              "outer_SW": "0x0AD",
+              "outer_SE": "0x0A6",
+              "inner_NW": "0x0A3",
+              "inner_NE": "0x1FF",
+              "inner_SW": "0x0A4",
+              "inner_SE": "0x0A1"
+            }
+          },
+          "meadow_path": {
+            "style": "autotile_8",
+            "allowed_ground": [
+              "grass",
+              "cliff_top"
+            ],
+            "fill": "0x0C6",
+            "edges": {
+              "N": "0x09F",
+              "S": "0x0A5",
+              "W": "0x0A9",
+              "E": "0x179",
+              "outer_NW": "0x09E",
+              "outer_NE": "0x0A0",
+              "outer_SW": "0x0AD",
+              "outer_SE": "0x0A6",
+              "inner_NW": "0x0A3",
+              "inner_NE": "0x1FF",
+              "inner_SW": "0x0A4",
+              "inner_SE": "0x0A1"
+            }
+          },
+          "stone_plaza": {
+            "style": "single_tile",
+            "allowed_ground": [
+              "grass",
+              "sand",
+              "cliff_top"
+            ],
+            "fill": "0xAFD"
+          },
+          "stepping_stones": {
+            "style": "single_tile",
+            "allowed_ground": [
+              "grass",
+              "cliff_top"
+            ],
+            "fill": "0xC77"
+          }
+        }
+      }
+    },
+    "lyra_jng": {
+      "id": "lyra_jng",
+      "name": "Lyra Sea Jungle",
+      "area_set": "sw-courage-jungle",
+      "sheets": [
+        "0x69",
+        "0x3B",
+        "0x3C",
+        "0x6C",
+        "0x6D",
+        "0x6E",
+        "0x96",
+        "0x5B"
+      ],
+      "anim_sheet": "0x5B",
+      "main_palette": "0x00",
+      "palette_set": "0x01",
+      "maps": [
+        "0xA3",
+        "0xA6",
+        "0xA7",
+        "0xAC",
+        "0xAE",
+        "0xAF"
+      ],
+      "reference_maps": [
+        "0xA3",
+        "0xAC",
+        "0xA6"
+      ],
+      "terrain": {
+        "deep_water": {
+          "fill": "0x2C3",
+          "rough_water": "0x81A",
+          "strong_current_w": "0x7F4",
+          "strong_current_e": "0x7F6",
+          "reef_pillar": "0x2F9",
+          "closed_wall": "0xC80"
+        },
+        "shallow_water": {
+          "fill": "0x2BC",
+          "edges_to_deep": {
+            "N": "0x2D9",
+            "S": "0x2F6",
+            "W": "0x2F5",
+            "E": "0x2DD",
+            "outer_NW": "0x2D8",
+            "outer_NW_steep": "0x2DB",
+            "outer_NE": "0x2D7",
+            "outer_NE_steep": "0x2DC",
+            "outer_SW": "0x2DA",
+            "outer_SW_diag": "0xB13",
+            "outer_SE": "0xB04",
+            "outer_SE_diag": "0xB12",
+            "inner_NW": "0x2BC",
+            "inner_NE": "0x2BC",
+            "inner_SW": "0x2BC",
+            "inner_SE": "0x2BC"
+          }
+        },
+        "sand": {
+          "fill": "0xC82",
+          "alt_flat": "0xAFD",
+          "edges_to_shallow": {
+            "N": "0xC90",
+            "S": "0xB10",
+            "W": "0xB14",
+            "E": "0xAFF",
+            "outer_NW": "0xB09",
+            "outer_NE": "0xC91",
+            "outer_SW": "0xB11",
+            "outer_SW_cap": "0xB0E",
+            "outer_SE": "0xB0F",
+            "outer_SE_cap": "0xB08",
+            "inner_NW": "0xC88",
+            "inner_NE": "0xC92",
+            "inner_SW": "0xB07",
+            "inner_SE": "0x542",
+            "cove_S_left": "0xB02",
+            "cove_S_right": "0xB0A"
+          }
+        },
+        "grass": {
+          "fill": "0x034",
+          "edges_to_sand": {
+            "N": "0xF62",
+            "S": "0xF60",
+            "W": "0xF61",
+            "E": "0xF63",
+            "outer_NW": "0xF6B",
+            "outer_NE": "0xF6A",
+            "outer_SW": "0xF69",
+            "outer_SE": "0xF68",
+            "inner_NW": "0xF67",
+            "inner_NE": "0xF66",
+            "inner_SW": "0xF65",
+            "inner_SE": "0xF64"
+          }
+        },
+        "cliff_plateau": {
+          "style": "jungle_terrace",
+          "min_width": 3,
+          "min_height": 3,
+          "fill": "0xF2C",
+          "edges": {
+            "N": "0xF40",
+            "S": "0xF39",
+            "W": "0xF4C",
+            "E": "0xF3B",
+            "outer_NW": "0xF3F",
+            "outer_NE": "0xF41",
+            "outer_SW": "0xF4E",
+            "outer_SE": "0xF4F",
+            "inner_NW": "0xF45",
+            "inner_NE": "0xF44",
+            "inner_SW": "0xF4B",
+            "inner_SE": "0xF38"
+          }
+        },
+        "paths": {
+          "jungle_boardwalk": {
+            "style": "boardwalk_2row",
+            "allowed_ground": [
+              "grass",
+              "sand",
+              "shallow",
+              "deep",
+              "cliff_top"
+            ],
+            "top_l": "0xF51",
+            "top_r": "0xF5B",
+            "bot_l": "0xF50",
+            "bot_r": "0xF57",
+            "vert_l": "0xF58",
+            "vert_r": "0xF5A"
+          }
+        }
+      }
+    }
+  },
+  "stamps": {
+    "oak_tree_4x4": {
+      "id": "oak_tree_4x4",
+      "name": "Standard Oak Tree (4x4 on grass)",
+      "category": "tree",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0xBD",
+      "width": 4,
+      "height": 4,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x0B0",
+          "0x014",
+          "0x015",
+          "0x0A8"
+        ],
+        [
+          "0x089",
+          "0x01C",
+          "0x01D",
+          "0x076"
+        ],
+        [
+          "0x0F1",
+          "0x04E",
+          "0x04F",
+          "0x0D9"
+        ],
+        [
+          "0x09A",
+          "0x09B",
+          "0x09C",
+          "0x095"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Classic ALTTP 4x4 oak canopy; solid trunk/core, walkable grass skirt on outer corners.",
+      "collision_footprint": [
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ]
+      ],
+      "slots_used": [
+        0,
+        2
+      ]
+    },
+    "beach_palm_4x5": {
+      "id": "beach_palm_4x5",
+      "name": "Giant Beach Palm (4x5 on sand)",
+      "category": "tree",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 4,
+      "height": 5,
+      "allowed_ground": [
+        "sand"
+      ],
+      "tiles": [
+        [
+          "0xCDB",
+          "0xC9B",
+          "0xCDE",
+          "0xCDF"
+        ],
+        [
+          "0xCA2",
+          "0xCAB",
+          "0xCAE",
+          "0xCD2"
+        ],
+        [
+          "0xCA3",
+          "0xCAC",
+          "0xCAD",
+          "0xCD9"
+        ],
+        [
+          "0xCFF",
+          "0xCA5",
+          "0xCFB",
+          "0xD0E"
+        ],
+        [
+          "0xCE4",
+          "0xCE5",
+          "0xD26",
+          "0xD16"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Iconic 4x5 coastal palm verified on Maku Beach ($32, identical Std sheets + palette).",
+      "collision_footprint": [
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ]
+      ],
+      "slots_used": [
+        5
+      ]
+    },
+    "small_beach_palm_2x2": {
+      "id": "small_beach_palm_2x2",
+      "name": "Small Beach Palm (2x2 on sand)",
+      "category": "tree",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 2,
+      "height": 2,
+      "allowed_ground": [
+        "sand"
+      ],
+      "tiles": [
+        [
+          "0xC74",
+          "0xC75"
+        ],
+        [
+          "0xC7E",
+          "0xC7F"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Compact 2x2 solid palm on sand (verified on $32/$B6/$A5).",
+      "collision_footprint": [
+        [
+          "solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        5
+      ]
+    },
+    "jungle_palm_4x5": {
+      "id": "jungle_palm_4x5",
+      "name": "Jungle Palm Tree (4x5 on grass/terrace)",
+      "category": "tree",
+      "biomes": [
+        "lyra_jng"
+      ],
+      "source_map": "0xA3",
+      "width": 4,
+      "height": 5,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xF34",
+          "0xF35",
+          "0xF42",
+          "0xF43"
+        ],
+        [
+          "0xF36",
+          "0xF2F",
+          "0xF30",
+          "0xF48"
+        ],
+        [
+          "0xF37",
+          "0xF31",
+          "0xF32",
+          "0xF33"
+        ],
+        [
+          "0xF2D",
+          "0xF46",
+          "0xF47",
+          "0xF3A"
+        ],
+        [
+          "0xF2E",
+          "0xF49",
+          "0xF4A",
+          "0xF3D"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "4x5 Courage/Lyra Jungle palm verified on $A3 and $AC (uses Jng slots 0 and 3).",
+      "collision_footprint": [
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "solid",
+          "solid",
+          "mixed_solid"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        0,
+        3
+      ]
+    },
+    "jungle_mini_palm_2x2": {
+      "id": "jungle_mini_palm_2x2",
+      "name": "Jungle Mini-Palm Sapling (2x2)",
+      "category": "tree",
+      "biomes": [
+        "lyra_jng"
+      ],
+      "source_map": "0xAC",
+      "width": 2,
+      "height": 2,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xF53",
+          "0xF54"
+        ],
+        [
+          "0xF55",
+          "0xF56"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "2x2 Courage/Lyra Jungle sapling verified on $AC and $A7.",
+      "collision_footprint": [
+        [
+          "solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        0,
+        3
+      ]
+    },
+    "round_bush_2x2": {
+      "id": "round_bush_2x2",
+      "name": "Round Hedge Bush (2x2 on grass)",
+      "category": "foliage",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0xAB",
+      "width": 2,
+      "height": 2,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x000",
+          "0x001"
+        ],
+        [
+          "0x002",
+          "0x007"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Zero-hazard 2x2 decorative hedge bush (verified on $AB). Prefer over 0xC86/0xC87 which carry 0x65 TileType.",
+      "collision_footprint": [
+        [
+          "mixed_solid",
+          "mixed_solid"
+        ],
+        [
+          "mixed_solid",
+          "mixed_solid"
+        ]
+      ],
+      "slots_used": [
+        0
+      ]
+    },
+    "cuttable_bush_1x1": {
+      "id": "cuttable_bush_1x1",
+      "name": "Cuttable Bush (1x1)",
+      "category": "foliage",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x036"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Interactive cuttable bush (TileType 0x50, Slot 6 sheet 0x3E).",
+      "collision_footprint": [
+        [
+          "interactive"
+        ]
+      ],
+      "slots_used": [
+        6
+      ]
+    },
+    "wildflowers_1x1": {
+      "id": "wildflowers_1x1",
+      "name": "White Wildflowers (1x1 walkable)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std",
+        "lyra_jng"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x0E2"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": false
+      },
+      "notes": "Crisp white wildflowers on grass (walkable 0x48; slots 2 & 7 shared across Std & Jng).",
+      "collision_footprint": [
+        [
+          "walkable"
+        ]
+      ],
+      "slots_used": [
+        2,
+        7
+      ]
+    },
+    "flagstones_1x1": {
+      "id": "flagstones_1x1",
+      "name": "Mini Flagstones (1x1 walkable)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xC77"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": false
+      },
+      "notes": "Walkable stepping-stone cluster on grass (TileType 0x00, Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "walkable"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "pebble_tuft_1x1": {
+      "id": "pebble_tuft_1x1",
+      "name": "Coastal Pebble Tuft (1x1 solid)",
+      "category": "rock",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xC79"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Solid coastal pebble/stone tuft on grass (Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "double_pebble_1x1": {
+      "id": "double_pebble_1x1",
+      "name": "Double Pebble Accent (1x1)",
+      "category": "rock",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xC8B"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Small coastal pebble cluster on grass (mixed solid/walkable, slots 2 & 4).",
+      "collision_footprint": [
+        [
+          "mixed_solid"
+        ]
+      ],
+      "slots_used": [
+        2,
+        4
+      ]
+    },
+    "liftable_rock_1x1": {
+      "id": "liftable_rock_1x1",
+      "name": "Small Liftable Rock (1x1)",
+      "category": "rock",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x33",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x101"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Interactive liftable boulder (TileType 0x54, Slot 6 sheet 0x3E).",
+      "collision_footprint": [
+        [
+          "interactive"
+        ]
+      ],
+      "slots_used": [
+        6
+      ]
+    },
+    "driftwood_a_1x1": {
+      "id": "driftwood_a_1x1",
+      "name": "Driftwood Twigs A (1x1 solid)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xC73"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Fallen driftwood accent on coastal grass (Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "driftwood_b_1x1": {
+      "id": "driftwood_b_1x1",
+      "name": "Driftwood Twigs B (1x1 solid)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xC71"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Alternate fallen driftwood twigs on coastal grass (Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "coconut_1x1": {
+      "id": "coconut_1x1",
+      "name": "Beach Coconut (1x1 on sand)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "sand"
+      ],
+      "tiles": [
+        [
+          "0xC6A"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Solid beach coconut prop on sand (Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "conch_1x1": {
+      "id": "conch_1x1",
+      "name": "Conch Shell (1x1 on sand)",
+      "category": "decor",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "sand"
+      ],
+      "tiles": [
+        [
+          "0xC76"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Solid conch shell prop on sand (Slot 4 sheet 0x47).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        4
+      ]
+    },
+    "sea_rock_1x1": {
+      "id": "sea_rock_1x1",
+      "name": "Sea Rock Pillar (1x1 in deep water)",
+      "category": "rock",
+      "biomes": [
+        "lyra_std",
+        "lyra_jng"
+      ],
+      "source_map": "0x32",
+      "width": 1,
+      "height": 1,
+      "allowed_ground": [
+        "deep"
+      ],
+      "tiles": [
+        [
+          "0x2F9"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": true
+      },
+      "notes": "Solid sea rock / shoal marker in deep water (Slot 7 sheet 0x5B).",
+      "collision_footprint": [
+        [
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        7
+      ]
+    },
+    "stone_pier_4x4": {
+      "id": "stone_pier_4x4",
+      "name": "Inlaid Stone Sanctuary Pad (4x4 walkable)",
+      "category": "pier",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0xBD",
+      "width": 4,
+      "height": 4,
+      "allowed_ground": [
+        "grass",
+        "sand",
+        "shallow",
+        "deep",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": false
+      },
+      "notes": "Walkable diamond-inlaid stone plaza/quay (0xAFD, Slot 5 sheet 0x48; visually verified in Lyra Std $BD via Dev z3ed).",
+      "collision_footprint": [
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ]
+      ],
+      "slots_used": [
+        5
+      ]
+    },
+    "wood_pier_h_3x3": {
+      "id": "wood_pier_h_3x3",
+      "name": "Wooden Bridge / Pier Segment (3x3 horizontal)",
+      "category": "pier",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x33",
+      "width": 3,
+      "height": 3,
+      "allowed_ground": [
+        "grass",
+        "sand",
+        "shallow",
+        "deep"
+      ],
+      "tiles": [
+        [
+          "0xA4B",
+          "0xA4B",
+          "0xA4B"
+        ],
+        [
+          "0xA4A",
+          "0xA4A",
+          "0xA4A"
+        ],
+        [
+          "0xA43",
+          "0xA43",
+          "0xA43"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": false
+      },
+      "notes": "Horizontal wooden plank bridge/pier (Slot 3 sheet 0x3D): rail N (0xA4B), walkable deck (0xA4A), rail S (0xA43).",
+      "collision_footprint": [
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        3
+      ]
+    },
+    "jungle_boardwalk_2x2": {
+      "id": "jungle_boardwalk_2x2",
+      "name": "Jungle Boardwalk Segment (2x2 walkable)",
+      "category": "pier",
+      "biomes": [
+        "lyra_jng"
+      ],
+      "source_map": "0xA6",
+      "width": 2,
+      "height": 2,
+      "allowed_ground": [
+        "grass",
+        "sand",
+        "shallow",
+        "deep",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0xF51",
+          "0xF5B"
+        ],
+        [
+          "0xF50",
+          "0xF57"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": null,
+        "blocks_walk": false
+      },
+      "notes": "Courage Jungle walkable wooden boardwalk segment (Slot 0 sheet 0x69).",
+      "collision_footprint": [
+        [
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable"
+        ]
+      ],
+      "slots_used": [
+        0
+      ]
+    },
+    "chest_hut_5x5": {
+      "id": "chest_hut_5x5",
+      "name": "Lyra Island Chest Hut (5x5 on grass)",
+      "category": "landmark",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0xAB",
+      "width": 5,
+      "height": 5,
+      "allowed_ground": [
+        "grass",
+        "cliff_top"
+      ],
+      "tiles": [
+        [
+          "0x0EA",
+          "0x0EA",
+          "0x0EA",
+          "0x0E9",
+          "0x0EC"
+        ],
+        [
+          "0x0ED",
+          "0x0EE",
+          "0x0EF",
+          "0x0EE",
+          "0x0F0"
+        ],
+        [
+          "0x0F3",
+          "0x0F5",
+          "0x0F6",
+          "0x0F4",
+          "0x0F0"
+        ],
+        [
+          "0x0F9",
+          "0x0FB",
+          "0x0FC",
+          "0x0FE",
+          "0x0FF"
+        ],
+        [
+          null,
+          "0x102",
+          "0x103",
+          null,
+          null
+        ]
+      ],
+      "clearance": {
+        "padding": 1,
+        "front_walkable_rect": [
+          1,
+          4,
+          2,
+          2
+        ],
+        "blocks_walk": true
+      },
+      "notes": "5x5 Lyra Chest Hut verified on $AB (Slot 3 sheet 0x3D + Slot 2 grass shadow). Preserves 2x2 walkable doorstep.",
+      "collision_footprint": [
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid",
+          "walkable"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid",
+          "walkable"
+        ],
+        [
+          "solid",
+          "solid",
+          "solid",
+          "solid",
+          "walkable"
+        ],
+        [
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "mixed_solid",
+          "walkable"
+        ],
+        [
+          "transparent",
+          "mixed_solid",
+          "mixed_solid",
+          "transparent",
+          "transparent"
+        ]
+      ],
+      "slots_used": [
+        2,
+        3
+      ]
+    },
+    "cliff_stairs_4x4": {
+      "id": "cliff_stairs_4x4",
+      "name": "Wooden Cliff Stairs + Flanking Posts (4x4)",
+      "category": "stairs",
+      "biomes": [
+        "lyra_std"
+      ],
+      "source_map": "0x32",
+      "width": 4,
+      "height": 4,
+      "allowed_ground": [
+        "grass",
+        "cliff_top",
+        "cliff_wall"
+      ],
+      "tiles": [
+        [
+          null,
+          "0x333",
+          "0x335",
+          null
+        ],
+        [
+          "0x277",
+          "0x46D",
+          "0x434",
+          "0x276"
+        ],
+        [
+          "0x0C9",
+          "0x184",
+          "0x185",
+          "0x0C9"
+        ],
+        [
+          "0x156",
+          "0x184",
+          "0x185",
+          "0x156"
+        ]
+      ],
+      "clearance": {
+        "padding": 0,
+        "front_walkable_rect": [
+          1,
+          4,
+          2,
+          2
+        ],
+        "blocks_walk": false
+      },
+      "notes": "2-wide walkable wooden stairs (TileType 0x22) cutting cleanly through a 3-row south cliff face (verified on $32).",
+      "collision_footprint": [
+        [
+          "transparent",
+          "walkable",
+          "walkable",
+          "transparent"
+        ],
+        [
+          "solid",
+          "mixed_solid",
+          "mixed_solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "mixed_solid",
+          "mixed_solid",
+          "solid"
+        ],
+        [
+          "solid",
+          "mixed_solid",
+          "mixed_solid",
+          "solid"
+        ]
+      ],
+      "slots_used": [
+        1,
+        2,
+        6
+      ]
+    },
+    "stele_4x4": {
+      "id": "stele_4x4",
+      "name": "Pearl-Slate Inscription Stele Slot (4x4 monument)",
+      "category": "landmark",
+      "biomes": [
+        "lyra_std",
+        "lyra_jng"
+      ],
+      "source_map": "allocated",
+      "parameterized": true,
+      "width": 4,
+      "height": 4,
+      "allowed_ground": [
+        "grass",
+        "cliff_top",
+        "path"
+      ],
+      "tiles": [
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ],
+        [
+          "0xAFD",
+          "0xAFD",
+          "0xAFD",
+          "0xAFD"
+        ]
+      ],
+      "clearance": {
+        "padding": 1,
+        "front_walkable_rect": [
+          0,
+          4,
+          4,
+          3
+        ],
+        "blocks_walk": true
+      },
+      "notes": "4x4 monument footprint with mandatory 4x3 walkable reading plaza in front and 1-tile tree/prop breathing room. Supply explicit 4x4 'tiles' or 'base_tile16' in the blueprint for ROM-allocated Pearl-Slate Tile16 IDs (e.g. from z3ed overworld-tile16-define); defaults to a clean 4x4 diamond-inlaid stone plinth pad (0xAFD) for layout studies.",
+      "collision_footprint": [
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ],
+        [
+          "walkable",
+          "walkable",
+          "walkable",
+          "walkable"
+        ]
+      ],
+      "slots_used": [
+        5
+      ]
+    }
+  },
+  "verified_against_rom_sha256": "f88ae62c1c8255c4ff2e02276e65a99980743ab016ecad4c7928d16d4f7c554f",
+  "tile_metadata": {
+    "0x000": {
+      "tile16": "0x000",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x001": {
+      "tile16": "0x001",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x002": {
+      "tile16": "0x002",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x00",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x007": {
+      "tile16": "0x007",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x02",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x014": {
+      "tile16": "0x014",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x015": {
+      "tile16": "0x015",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x01C": {
+      "tile16": "0x01C",
+      "quadrant_types": [
+        "0x20",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x01D": {
+      "tile16": "0x01D",
+      "quadrant_types": [
+        "0x01",
+        "0x20",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x034": {
+      "tile16": "0x034",
+      "quadrant_types": [
+        "0x48",
+        "0x48",
+        "0x48",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x036": {
+      "tile16": "0x036",
+      "quadrant_types": [
+        "0x50",
+        "0x50",
+        "0x50",
+        "0x50"
+      ],
+      "quadrant_categories": [
+        "interactive",
+        "interactive",
+        "interactive",
+        "interactive"
+      ],
+      "collision": "interactive",
+      "slots": [
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x04E": {
+      "tile16": "0x04E",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x04F": {
+      "tile16": "0x04F",
+      "quadrant_types": [
+        "0x27",
+        "0x27",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x076": {
+      "tile16": "0x076",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x089": {
+      "tile16": "0x089",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x095": {
+      "tile16": "0x095",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x00",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x09A": {
+      "tile16": "0x09A",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x48",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x09B": {
+      "tile16": "0x09B",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x09C": {
+      "tile16": "0x09C",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x09E": {
+      "tile16": "0x09E",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x09F": {
+      "tile16": "0x09F",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A0": {
+      "tile16": "0x0A0",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A1": {
+      "tile16": "0x0A1",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A3": {
+      "tile16": "0x0A3",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A4": {
+      "tile16": "0x0A4",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A5": {
+      "tile16": "0x0A5",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A6": {
+      "tile16": "0x0A6",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A8": {
+      "tile16": "0x0A8",
+      "quadrant_types": [
+        "0x27",
+        "0x48",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0A9": {
+      "tile16": "0x0A9",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0AD": {
+      "tile16": "0x0AD",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0B0": {
+      "tile16": "0x0B0",
+      "quadrant_types": [
+        "0x48",
+        "0x27",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0C6": {
+      "tile16": "0x0C6",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0C7": {
+      "tile16": "0x0C7",
+      "quadrant_types": [
+        "0x01",
+        "0x1A",
+        "0x01",
+        "0x1A"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0C8": {
+      "tile16": "0x0C8",
+      "quadrant_types": [
+        "0x18",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0C9": {
+      "tile16": "0x0C9",
+      "quadrant_types": [
+        "0x01",
+        "0x1A",
+        "0x18",
+        "0x1A"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0CA": {
+      "tile16": "0x0CA",
+      "quadrant_types": [
+        "0x1A",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0CB": {
+      "tile16": "0x0CB",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0CE": {
+      "tile16": "0x0CE",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0D5": {
+      "tile16": "0x0D5",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0D7": {
+      "tile16": "0x0D7",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0D9": {
+      "tile16": "0x0D9",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0DB": {
+      "tile16": "0x0DB",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0E2": {
+      "tile16": "0x0E2",
+      "quadrant_types": [
+        "0x48",
+        "0x48",
+        "0x48",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0E3": {
+      "tile16": "0x0E3",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0E9": {
+      "tile16": "0x0E9",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0EA": {
+      "tile16": "0x0EA",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0EC": {
+      "tile16": "0x0EC",
+      "quadrant_types": [
+        "0x48",
+        "0x48",
+        "0x00",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0ED": {
+      "tile16": "0x0ED",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0EE": {
+      "tile16": "0x0EE",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0EF": {
+      "tile16": "0x0EF",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F0": {
+      "tile16": "0x0F0",
+      "quadrant_types": [
+        "0x00",
+        "0x48",
+        "0x00",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F1": {
+      "tile16": "0x0F1",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F3": {
+      "tile16": "0x0F3",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F4": {
+      "tile16": "0x0F4",
+      "quadrant_types": [
+        "0x02",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F5": {
+      "tile16": "0x0F5",
+      "quadrant_types": [
+        "0x01",
+        "0x02",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F6": {
+      "tile16": "0x0F6",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0F9": {
+      "tile16": "0x0F9",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x00",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0FB": {
+      "tile16": "0x0FB",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0FC": {
+      "tile16": "0x0FC",
+      "quadrant_types": [
+        "0x02",
+        "0x00",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0FE": {
+      "tile16": "0x0FE",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x0FF": {
+      "tile16": "0x0FF",
+      "quadrant_types": [
+        "0x00",
+        "0x48",
+        "0x00",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x101": {
+      "tile16": "0x101",
+      "quadrant_types": [
+        "0x54",
+        "0x54",
+        "0x54",
+        "0x54"
+      ],
+      "quadrant_categories": [
+        "interactive",
+        "interactive",
+        "interactive",
+        "interactive"
+      ],
+      "collision": "interactive",
+      "slots": [
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x102": {
+      "tile16": "0x102",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x48",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x103": {
+      "tile16": "0x103",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x48",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x124": {
+      "tile16": "0x124",
+      "quadrant_types": [
+        "0x65",
+        "0x48",
+        "0x65",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": true
+    },
+    "0x154": {
+      "tile16": "0x154",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x155": {
+      "tile16": "0x155",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x156": {
+      "tile16": "0x156",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x15B": {
+      "tile16": "0x15B",
+      "quadrant_types": [
+        "0x48",
+        "0x65",
+        "0x48",
+        "0x65"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": true
+    },
+    "0x179": {
+      "tile16": "0x179",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x183": {
+      "tile16": "0x183",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x184": {
+      "tile16": "0x184",
+      "quadrant_types": [
+        "0x01",
+        "0x22",
+        "0x01",
+        "0x22"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x185": {
+      "tile16": "0x185",
+      "quadrant_types": [
+        "0x22",
+        "0x01",
+        "0x22",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x1C1": {
+      "tile16": "0x1C1",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x1C2": {
+      "tile16": "0x1C2",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x1FF": {
+      "tile16": "0x1FF",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x218": {
+      "tile16": "0x218",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x225": {
+      "tile16": "0x225",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x231": {
+      "tile16": "0x231",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x65",
+        "0x65"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": true
+    },
+    "0x234": {
+      "tile16": "0x234",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x273": {
+      "tile16": "0x273",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x65",
+        "0x65"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": true
+    },
+    "0x274": {
+      "tile16": "0x274",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x276": {
+      "tile16": "0x276",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x277": {
+      "tile16": "0x277",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2BC": {
+      "tile16": "0x2BC",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "shallow_water",
+      "slots": [
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2C3": {
+      "tile16": "0x2C3",
+      "quadrant_types": [
+        "0x08",
+        "0x08",
+        "0x08",
+        "0x08"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "deep_water",
+        "deep_water",
+        "deep_water"
+      ],
+      "collision": "deep_water",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2D7": {
+      "tile16": "0x2D7",
+      "quadrant_types": [
+        "0x09",
+        "0x08",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "deep_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2D8": {
+      "tile16": "0x2D8",
+      "quadrant_types": [
+        "0x08",
+        "0x09",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "shallow_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2D9": {
+      "tile16": "0x2D9",
+      "quadrant_types": [
+        "0x08",
+        "0x08",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "deep_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2DA": {
+      "tile16": "0x2DA",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x08",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "deep_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2DB": {
+      "tile16": "0x2DB",
+      "quadrant_types": [
+        "0x08",
+        "0x09",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "shallow_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2DC": {
+      "tile16": "0x2DC",
+      "quadrant_types": [
+        "0x09",
+        "0x08",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "deep_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2DD": {
+      "tile16": "0x2DD",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "shallow_water",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2F5": {
+      "tile16": "0x2F5",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "shallow_water",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2F6": {
+      "tile16": "0x2F6",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x08",
+        "0x08"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "deep_water",
+        "deep_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x2F9": {
+      "tile16": "0x2F9",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x333": {
+      "tile16": "0x333",
+      "quadrant_types": [
+        "0x48",
+        "0x48",
+        "0x00",
+        "0x48"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x335": {
+      "tile16": "0x335",
+      "quadrant_types": [
+        "0x48",
+        "0x48",
+        "0x48",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        2,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x387": {
+      "tile16": "0x387",
+      "quadrant_types": [
+        "0x08",
+        "0x02",
+        "0x08",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "solid",
+        "deep_water",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x434": {
+      "tile16": "0x434",
+      "quadrant_types": [
+        "0x48",
+        "0x02",
+        "0x22",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x46D": {
+      "tile16": "0x46D",
+      "quadrant_types": [
+        "0x02",
+        "0x48",
+        "0x01",
+        "0x22"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x542": {
+      "tile16": "0x542",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x7F4": {
+      "tile16": "0x7F4",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x7F6": {
+      "tile16": "0x7F6",
+      "quadrant_types": [
+        "0x6A",
+        "0x6A",
+        "0x6A",
+        "0x6A"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "deep_water",
+        "deep_water",
+        "deep_water"
+      ],
+      "collision": "deep_water",
+      "slots": [
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x81A": {
+      "tile16": "0x81A",
+      "quadrant_types": [
+        "0x6E",
+        "0x6E",
+        "0x6E",
+        "0x6E"
+      ],
+      "quadrant_categories": [
+        "deep_water",
+        "deep_water",
+        "deep_water",
+        "deep_water"
+      ],
+      "collision": "deep_water",
+      "slots": [
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0x965": {
+      "tile16": "0x965",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        1,
+        2
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xA43": {
+      "tile16": "0xA43",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xA4A": {
+      "tile16": "0xA4A",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xA4B": {
+      "tile16": "0xA4B",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xAFD": {
+      "tile16": "0xAFD",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xAFF": {
+      "tile16": "0xAFF",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB02": {
+      "tile16": "0xB02",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "shallow_water"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB04": {
+      "tile16": "0xB04",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x09",
+        "0x08"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "shallow_water",
+        "deep_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB07": {
+      "tile16": "0xB07",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB08": {
+      "tile16": "0xB08",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB09": {
+      "tile16": "0xB09",
+      "quadrant_types": [
+        "0x09",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB0A": {
+      "tile16": "0xB0A",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x09",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "shallow_water",
+        "walkable"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB0E": {
+      "tile16": "0xB0E",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB0F": {
+      "tile16": "0xB0F",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "shallow_water"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB10": {
+      "tile16": "0xB10",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x09",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "shallow_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB11": {
+      "tile16": "0xB11",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x09",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "shallow_water",
+        "walkable"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB12": {
+      "tile16": "0xB12",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x09",
+        "0x08"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "shallow_water",
+        "deep_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB13": {
+      "tile16": "0xB13",
+      "quadrant_types": [
+        "0x09",
+        "0x09",
+        "0x08",
+        "0x09"
+      ],
+      "quadrant_categories": [
+        "shallow_water",
+        "shallow_water",
+        "deep_water",
+        "shallow_water"
+      ],
+      "collision": "mixed_deep",
+      "slots": [
+        6,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xB14": {
+      "tile16": "0xB14",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC6A": {
+      "tile16": "0xC6A",
+      "quadrant_types": [
+        "0x02",
+        "0x01",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC71": {
+      "tile16": "0xC71",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC73": {
+      "tile16": "0xC73",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC74": {
+      "tile16": "0xC74",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC75": {
+      "tile16": "0xC75",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC76": {
+      "tile16": "0xC76",
+      "quadrant_types": [
+        "0x01",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC77": {
+      "tile16": "0xC77",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC79": {
+      "tile16": "0xC79",
+      "quadrant_types": [
+        "0x01",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC7C": {
+      "tile16": "0xC7C",
+      "quadrant_types": [
+        "0x00",
+        "0x08",
+        "0x02",
+        "0x08"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "deep_water",
+        "solid",
+        "deep_water"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC7E": {
+      "tile16": "0xC7E",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC7F": {
+      "tile16": "0xC7F",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC80": {
+      "tile16": "0xC80",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC82": {
+      "tile16": "0xC82",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC88": {
+      "tile16": "0xC88",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC8B": {
+      "tile16": "0xC8B",
+      "quadrant_types": [
+        "0x48",
+        "0x02",
+        "0x48",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        2,
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC90": {
+      "tile16": "0xC90",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC91": {
+      "tile16": "0xC91",
+      "quadrant_types": [
+        "0x00",
+        "0x09",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "shallow_water",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_shallow",
+      "slots": [
+        4,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC92": {
+      "tile16": "0xC92",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        4,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xC9B": {
+      "tile16": "0xC9B",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCA2": {
+      "tile16": "0xCA2",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCA3": {
+      "tile16": "0xCA3",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCA5": {
+      "tile16": "0xCA5",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCAB": {
+      "tile16": "0xCAB",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCAC": {
+      "tile16": "0xCAC",
+      "quadrant_types": [
+        "0x02",
+        "0x43",
+        "0x02",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCAD": {
+      "tile16": "0xCAD",
+      "quadrant_types": [
+        "0x43",
+        "0x02",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCAE": {
+      "tile16": "0xCAE",
+      "quadrant_types": [
+        "0x00",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCD2": {
+      "tile16": "0xCD2",
+      "quadrant_types": [
+        "0x02",
+        "0x00",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCD9": {
+      "tile16": "0xCD9",
+      "quadrant_types": [
+        "0x01",
+        "0x00",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCDB": {
+      "tile16": "0xCDB",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCDE": {
+      "tile16": "0xCDE",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCDF": {
+      "tile16": "0xCDF",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x01",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCE4": {
+      "tile16": "0xCE4",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCE5": {
+      "tile16": "0xCE5",
+      "quadrant_types": [
+        "0x02",
+        "0x22",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCFB": {
+      "tile16": "0xCFB",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xCFF": {
+      "tile16": "0xCFF",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xD0E": {
+      "tile16": "0xD0E",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x02",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xD16": {
+      "tile16": "0xD16",
+      "quadrant_types": [
+        "0x02",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xD26": {
+      "tile16": "0xD26",
+      "quadrant_types": [
+        "0x22",
+        "0x02",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF2C": {
+      "tile16": "0xF2C",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF2D": {
+      "tile16": "0xF2D",
+      "quadrant_types": [
+        "0x02",
+        "0x01",
+        "0x02",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF2E": {
+      "tile16": "0xF2E",
+      "quadrant_types": [
+        "0x02",
+        "0x01",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF2F": {
+      "tile16": "0xF2F",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF30": {
+      "tile16": "0xF30",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF31": {
+      "tile16": "0xF31",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF32": {
+      "tile16": "0xF32",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF33": {
+      "tile16": "0xF33",
+      "quadrant_types": [
+        "0x27",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF34": {
+      "tile16": "0xF34",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF35": {
+      "tile16": "0xF35",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF36": {
+      "tile16": "0xF36",
+      "quadrant_types": [
+        "0x00",
+        "0x27",
+        "0x00",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF37": {
+      "tile16": "0xF37",
+      "quadrant_types": [
+        "0x02",
+        "0x27",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF38": {
+      "tile16": "0xF38",
+      "quadrant_types": [
+        "0x02",
+        "0x42",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3,
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF39": {
+      "tile16": "0xF39",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF3A": {
+      "tile16": "0xF3A",
+      "quadrant_types": [
+        "0x01",
+        "0x02",
+        "0x27",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF3B": {
+      "tile16": "0xF3B",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF3D": {
+      "tile16": "0xF3D",
+      "quadrant_types": [
+        "0x01",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF3F": {
+      "tile16": "0xF3F",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF40": {
+      "tile16": "0xF40",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF41": {
+      "tile16": "0xF41",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x02",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF42": {
+      "tile16": "0xF42",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF43": {
+      "tile16": "0xF43",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x00",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "walkable",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF44": {
+      "tile16": "0xF44",
+      "quadrant_types": [
+        "0x02",
+        "0x00",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF45": {
+      "tile16": "0xF45",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF46": {
+      "tile16": "0xF46",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF47": {
+      "tile16": "0xF47",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x27",
+        "0x27"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF48": {
+      "tile16": "0xF48",
+      "quadrant_types": [
+        "0x27",
+        "0x00",
+        "0x27",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "solid",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF49": {
+      "tile16": "0xF49",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF4A": {
+      "tile16": "0xF4A",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF4B": {
+      "tile16": "0xF4B",
+      "quadrant_types": [
+        "0x42",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3,
+        4
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF4C": {
+      "tile16": "0xF4C",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF4E": {
+      "tile16": "0xF4E",
+      "quadrant_types": [
+        "0x00",
+        "0x02",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "solid",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF4F": {
+      "tile16": "0xF4F",
+      "quadrant_types": [
+        "0x02",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "mixed_solid",
+      "slots": [
+        0,
+        3,
+        6
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF50": {
+      "tile16": "0xF50",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF51": {
+      "tile16": "0xF51",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF53": {
+      "tile16": "0xF53",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF54": {
+      "tile16": "0xF54",
+      "quadrant_types": [
+        "0x01",
+        "0x01",
+        "0x01",
+        "0x01"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF55": {
+      "tile16": "0xF55",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF56": {
+      "tile16": "0xF56",
+      "quadrant_types": [
+        "0x02",
+        "0x02",
+        "0x02",
+        "0x02"
+      ],
+      "quadrant_categories": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "collision": "solid",
+      "slots": [
+        0,
+        3
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF57": {
+      "tile16": "0xF57",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF58": {
+      "tile16": "0xF58",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF5A": {
+      "tile16": "0xF5A",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF5B": {
+      "tile16": "0xF5B",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        0
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF60": {
+      "tile16": "0xF60",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF61": {
+      "tile16": "0xF61",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF62": {
+      "tile16": "0xF62",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF63": {
+      "tile16": "0xF63",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF64": {
+      "tile16": "0xF64",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF65": {
+      "tile16": "0xF65",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF66": {
+      "tile16": "0xF66",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF67": {
+      "tile16": "0xF67",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5,
+        7
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF68": {
+      "tile16": "0xF68",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF69": {
+      "tile16": "0xF69",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF6A": {
+      "tile16": "0xF6A",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    },
+    "0xF6B": {
+      "tile16": "0xF6B",
+      "quadrant_types": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "quadrant_categories": [
+        "walkable",
+        "walkable",
+        "walkable",
+        "walkable"
+      ],
+      "collision": "walkable",
+      "slots": [
+        1,
+        5
+      ],
+      "hazard_64": false,
+      "hazard_65": false
+    }
+  }
+}
