@@ -105,28 +105,43 @@ DiveGate_ApplyRoomCollision:
 
 ; Zora resurface guard, JSL from Masks/zora_mask.asm .dungeon_resurface.
 ; Carry set: Y may surface here.
-; Room 0x37 (when ENABLE_D4_LIVING_WATER_ROOMS): blocked under DiveGate barrier (Map B == $02).
+; Room 0x37: allowed only when Map B center cell under Link is deep water ($08)
+;            AND none of Link's 4 feet-box corners overlap a $44 water spike.
 ; Room 0x44: allowed only when Map B cell under Link is deep water ($08).
 ; Elsewhere: allowed when not under a root curtain.
 ; Preserves X, Y, DBR; A is clobbered.
 DiveGate_CanSurface:
 {
   PHB : PHX : PHY : PHP
+  SEP #$20
+  LDA.b $1B : BEQ .not_room37
+  LDA.b $A1 : BNE .not_room37
+  LDA.b $A0 : CMP.b #$37 : BEQ .room37
+  .not_room37
   JSL DiveGate_IsRoom : BCS .gate_room
     LDA.l !RootCurtainOverhead : BEQ .allow
     LDA.b #$00 : STA.l !RootCurtainOverhead
     PLP : CLC
     BRA .exit
+  .room37
+  REP #$10
+  PEA.w $7F7F : PLB : PLB
+  JSR DiveGate_ProbeIndex
+  LDA.w $3000,Y : CMP.b #$08 : BNE .deny
+  ; Prevent resurfacing while partially overlapping any $44 water spike.
+  LDA.b #$03 : LDX.w #$0008 : JSR DiveGate_ProbeOffset
+  LDA.w $3000,Y : CMP.b #$44 : BEQ .deny
+  LDA.b #$0C : LDX.w #$0008 : JSR DiveGate_ProbeOffset
+  LDA.w $3000,Y : CMP.b #$44 : BEQ .deny
+  LDA.b #$03 : LDX.w #$000F : JSR DiveGate_ProbeOffset
+  LDA.w $3000,Y : CMP.b #$44 : BEQ .deny
+  LDA.b #$0C : LDX.w #$000F : JSR DiveGate_ProbeOffset
+  LDA.w $3000,Y : CMP.b #$44 : BEQ .deny
+  BRA .allow
   .gate_room
   SEP #$20 : REP #$10
   PEA.w $7F7F : PLB : PLB
   JSR DiveGate_ProbeIndex
-if !ENABLE_D4_LIVING_WATER_ROOMS == 1
-  LDA.l $7E00A0 : CMP.b #$37 : BNE .check44
-    LDA.w $3000,Y : CMP.b #$02 : BNE .allow
-    BRA .deny
-  .check44
-endif
   LDA.w $3000,Y : CMP.b #$08 : BEQ .allow
   .deny
     PLP : CLC
@@ -152,6 +167,22 @@ DiveGate_ProbeIndex:
   CLC : ADC.b $01,S : TAY
   PLA
   PLP
+  RTS
+}
+
+; In:  M=8, X=16; A = dx (0..31), X = dy (0..31).
+; Out: Y = collision cell index (0-$0FFF) for (($22 + dx) & $1FF, ($20 + dy) & $1FF).
+; Preserves P (M=8, X=16), DBR; clobbers A.
+DiveGate_ProbeOffset:
+{
+  REP #$20
+  AND.w #$00FF
+  CLC : ADC.b $22 : AND.w #$01FF : LSR #3 : PHA
+  TXA
+  CLC : ADC.b $20 : AND.w #$01F8 : ASL #3
+  CLC : ADC.b $01,S : TAY
+  PLA
+  SEP #$20
   RTS
 }
 
