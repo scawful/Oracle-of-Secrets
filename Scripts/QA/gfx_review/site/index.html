@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dungeon graphics review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working inspection bench; terse labels, the art is the content.
+   IDEA: a tile editor's light table: every object pulled out of its room and pinned up for a verdict.
+   PICTURE: the object cards themselves, crisp pixel crops on dark wells, magenta where shapes are vanilla ALTTP.
+   COLOUR and TYPE: mossy dungeon slate ground, teal for OK, coral for wrong, magenta reserved for vanilla; Pixelify Sans titles, Inter text.
+   LAYOUT: set rail on the left (top on phones), set header, tabs, card grid; inspector opens as a sheet over the grid. */
+:root{color-scheme:light dark;--bg:light-dark(#eef0ec,#151a18);--panel:light-dark(#ffffff,#1d2421);--ink:light-dark(#18201d,#e6ece8);--mute:light-dark(#5b6762,#93a39b);--line:light-dark(#d5dbd6,#2c3631);--well:#0c0f0e;--ok:#2fa58a;--bad:#ef5a48;--van:#ff3fbf;--acc:light-dark(#1f7a66,#5cc9ac)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Pixelify Sans',Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:30px}h2{font-size:26px;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;min-height:40px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;padding:18px max(3vw,14px) 14px;border-bottom:1px solid var(--line)}
+.top p{margin:0;color:var(--mute);max-width:70ch}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:80vh}
+nav{border-right:1px solid var(--line);padding:10px 8px;overflow:auto;max-height:calc(100vh - 0px);position:sticky;top:0}
+nav h3{font-size:14px;color:var(--mute);margin:14px 8px 4px;font-family:Inter;font-weight:600}
+.si{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:44px}
+.si[aria-current=true]{background:var(--panel);box-shadow:inset 3px 0 0 var(--acc)}
+.si b{display:block;font-weight:600;font-size:14px}.si small{color:var(--mute);font-size:12px}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--van)}
+.pill{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--line);margin-left:4px;white-space:nowrap}
+.pill.v{background:var(--van);color:#fff}.pill.m{background:#a64a8c;color:#fff}.pill.bad{background:var(--bad);color:#fff}.pill.ok{background:var(--ok);color:#fff}
+main{padding:16px max(2.5vw,12px) 60px}
+.sh{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;margin-bottom:6px}
+.stats{color:var(--mute);font-size:14px}
+.tabs,.filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button[aria-selected=true],.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.card.wrong{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}.card.okd{border-color:var(--ok)}
+.well{background:var(--well);border-radius:6px;display:flex;align-items:center;justify-content:center;height:170px;overflow:hidden;cursor:zoom-in;border:0;padding:0;width:100%}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+.cap{font-size:13px;line-height:1.35}.cap b{font-weight:600}.cap .mute{color:var(--mute)}
+.vb{display:flex;gap:6px}.vb button{flex:1;padding:6px;min-height:40px;font-size:14px}
+.vb button[aria-pressed=true].w{background:var(--bad);color:#fff;border-color:var(--bad)}
+.vb button[aria-pressed=true].o{background:var(--ok);color:#fff;border-color:var(--ok)}
+textarea{width:100%;min-height:54px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px;font-size:16px}
+.donors{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px}
+.donors figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;flex:none}
+.donors figcaption{font-size:12px;color:var(--mute);max-width:260px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
+dialog{width:min(1280px,96vw);max-height:94vh;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0}
+dialog::backdrop{background:#000a}
+.dh{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.db{padding:12px 14px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.pane{overflow:auto;background:var(--well);border-radius:8px;padding:8px;max-height:62vh}
+.pane h3{color:#cfe;font-size:14px;font-family:Inter;margin:2px 0 6px}
+.rr{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.rr figure{margin:0}.rr figcaption{color:#9ab;font-size:12px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px}
+.room canvas{width:100%;height:auto;display:block;border-radius:6px;background:var(--well);cursor:crosshair}
+#rv canvas{cursor:crosshair}
+.fb li{margin:4px 0}.empty{color:var(--mute);padding:30px 0}
+.banner{background:#a64a8c;color:#fff;padding:8px 14px;font-size:14px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:260px;border-right:0;border-bottom:1px solid var(--line)}.db{grid-template-columns:1fr}}
+@media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.well{height:130px}h1{font-size:24px}}
+</style></head><body>
+<div id="banner" class="banner" hidden></div>
+<header class="top"><div><h1>Dungeon graphics review</h1><p>Every graphics set in <span id="srcLabel">this build</span>, every object and door cut from its real room render. Magenta marks 8×8 cells whose shape matches vanilla ALTTP art, recolors included. Mark what looks wrong; your verdicts save as you go and agents read them. <span id="saveTo" class="stats"></span></p></div>
+<div class="ctl"><button id="showFb">Your flags <span id="fbn" class="pill bad">0</span></button><button id="copyAll">Copy all flags</button><button id="exportFlags">Export</button><button id="importFlags">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></header>
+<div class="wrap"><nav id="nav" aria-label="Graphics sets"></nav><main id="main"><p class="empty">Loading renders…</p></main></div>
+<dialog id="dlg"></dialog>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,DON={kits:{}},cur=null,tab='objects',filt='all',showV=false;
+const flags=new Map();let db=null,col=null;
+// Storage backend, picked at load: 'claude' (window.claude db), 'server' (local /api/flags -> flags.json), else 'local' (this browser only).
+let backend='local';
+const SAVE_TO={claude:'Saving to the Claude artifact db.',server:'Saving to flags.json on the local review server.',local:'Saving in this browser only; use Export to keep them.'};
+const API='api/flags';
+async function apiPut(f){const r=await fetch(API+'/'+encodeURIComponent(f.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)});if(!r.ok)throw new Error('HTTP '+r.status)}
+async function apiDel(id){const r=await fetch(API+'/'+encodeURIComponent(id),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('HTTP '+r.status)}
+async function apiList(){const r=await fetch(API,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const v=await r.json();if(!Array.isArray(v))throw new Error('not a flag list');return v}
+async function putRemote(f){if(backend==='claude'&&col)await col.doc(f.id).set(f);else if(backend==='server')await apiPut(f)}
+async function delRemote(id){if(backend==='claude'&&col)await col.doc(id).delete();else if(backend==='server')await apiDel(id)}
+function setBackend(b){backend=b;$('#saveTo').textContent=SAVE_TO[b]}
+const imgs={};
+function img(src){if(!imgs[src]){const i=new Image();imgs[src]=new Promise(r=>{i.onload=()=>r(i);i.onerror=()=>r(null)});i.src=src}return imgs[src]}
+const masks={};
+function mask(room){if(masks[room.id])return masks[room.id];const b=atob(room.v),s=new Set();for(let i=0;i<4096;i++)if(b.charCodeAt(i>>3)&(1<<(i&7)))s.add(i);return masks[room.id]=s}
+const fid=(kit,kind,key)=>`${kit}:${kind}:${key}`.replace(/[^A-Za-z0-9_\-.~:@+]/g,'-');
+function pct(x){return x==null?'–':Math.round(x*100)+'%'}
+
+async function drawCrop(cv,set,ins,opt){
+  const room=set.rooms.find(r=>r.id===ins.room);const at=await img(set.atlas);if(!at||!room)return;
+  const [x0,y0,x1,y1]=ins.bb;const pad=opt.pad;
+  let wx=Math.max(0,x0-pad),wy=Math.max(0,y0-pad);let ww=Math.min(64-wx,x1-x0+1+pad*2,opt.maxw),wh=Math.min(64-wy,y1-y0+1+pad*2,opt.maxh);
+  const sc=opt.scale||Math.max(1,Math.min(4,Math.floor(Math.min(opt.fitw/(ww*8),opt.fith/(wh*8)))));
+  cv.width=ww*8*sc;cv.height=wh*8*sc;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;
+  g.drawImage(at,room.ax+wx*8,room.ay+wy*8,ww*8,wh*8,0,0,ww*8*sc,wh*8*sc);
+  g.fillStyle='rgba(0,0,0,.55)';const bx=(x0-wx)*8*sc,by=(y0-wy)*8*sc,bw=(x1-x0+1)*8*sc,bh=(y1-y0+1)*8*sc;
+  g.fillRect(0,0,cv.width,by);g.fillRect(0,by+bh,cv.width,cv.height);g.fillRect(0,by,bx,bh);g.fillRect(bx+bw,by,cv.width,bh);
+  if(showV){const m=mask(room);g.strokeStyle='#ff3fbf';g.lineWidth=Math.max(1,sc/2);
+    for(let y=wy;y<wy+wh;y++)for(let x=wx;x<wx+ww;x++)if(m.has(y*64+x))g.strokeRect((x-wx)*8*sc+.5,(y-wy)*8*sc+.5,8*sc-1,8*sc-1)}
+  return sc;
+}
+function chip(e){return e.auto==='vanilla'?`<span class="pill v">vanilla ${pct(e.vshare)}</span>`:e.auto==='mixed'?`<span class="pill m">mixed ${pct(e.vshare)}</span>`:(e.vshare==null?'':`<span class="pill">${pct(e.vshare)} vanilla</span>`)}
+function verdictUI(id){const f=flags.get(id);return `<div class="vb"><button class="w" data-v="wrong" data-id="${esc(id)}" aria-pressed="${f?.verdict==='wrong'}">Wrong</button><button class="o" data-v="ok" data-id="${esc(id)}" aria-pressed="${f?.verdict==='ok'}">OK</button></div>${f?.verdict==='wrong'?`<textarea data-note="${esc(id)}" placeholder="What looks wrong?">${esc(f.note||'')}</textarea>`:''}`}
+
+function nav(){
+  const groups={};for(const s of D.sets)(groups[s.group]=groups[s.group]||[]).push(s);
+  $('#nav').innerHTML=Object.entries(groups).map(([g,ss])=>`<h3>${esc(g)}</h3>`+ss.map(s=>{const mine=[...flags.values()].filter(f=>f.kit===s.kit&&f.verdict==='wrong').length;const auto=s.objects.filter(e=>e.auto).length+s.doors.filter(e=>e.auto).length;
+    return `<button class="si" data-kit="${esc(s.kit)}" aria-current="${cur&&cur.kit===s.kit}"><b>${esc(s.label)}</b><small>${esc(s.kit)} · ${s.rooms.length} rooms${auto?` <span class="pill v">${auto}</span>`:''}${mine?` <span class="pill bad">${mine}</span>`:''}</small><div class="bar" title="vanilla share ${pct(s.vshare)}"><i style="width:${Math.round(s.vshare*100)}%"></i></div></button>`}).join('')).join('');
+  $('#fbn').textContent=[...flags.values()].filter(f=>f.verdict==='wrong').length;
+}
+function donorStrip(s){
+  const k=DON.kits[s.kit];if(!k||!k.donors||!k.donors.length)return `<div class="note">No traced Minish Cap donor for this set${k&&k.notes?': '+esc(k.notes):'.'}</div>`;
+  return `<div class="donors">`+k.donors.map((d,i)=>`<figure><canvas data-donor="${i}"></canvas><figcaption>${esc(d.label||d.path.split('/').pop())}${d.regions?.length?` · ${d.regions.length} regions`:''}</figcaption></figure>`).join('')+`</div>`;
+}
+async function paintDonors(s,root,scale){
+  const k=DON.kits[s.kit];if(!k)return;
+  for(const cv of root.querySelectorAll('canvas[data-donor]')){const d=k.donors[+cv.dataset.donor];const im=await img(d.file);if(!im)continue;
+    const sc=scale||Math.min(1,260/im.width);cv.width=im.width*sc;cv.height=im.height*sc;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(im,0,0,cv.width,cv.height);
+    g.strokeStyle='#ffd24a';g.lineWidth=1;for(const r of d.regions||[])g.strokeRect(r.x*sc+.5,r.y*sc+.5,r.w*sc-1,r.h*sc-1)}
+}
+function list(s){
+  const items=tab==='objects'?s.objects.map(e=>({e,id:fid(s.kit,'obj',e.id+'-L'+e.layer),title:`${e.id} ${e.name||''}`,sub:`layer ${e.layer} · ${e.n}× in ${e.rooms.length} room${e.rooms.length>1?'s':''}`})):
+    s.doors.map(e=>({e,id:fid(s.kit,'door',e.type_id+'-'+e.dir),title:`${e.type||'Door'} (${e.dir})`,sub:`${e.type_id} · ${e.n}× in ${e.rooms.length} room${e.rooms.length>1?'s':''}`}));
+  return items.filter(it=>filt==='all'||(filt==='auto'&&it.e.auto)||(filt==='mine'&&flags.get(it.id)?.verdict==='wrong'));
+}
+function render(){
+  const s=cur;if(!s)return;nav();
+  const ao=s.objects.filter(e=>e.auto).length,ad=s.doors.filter(e=>e.auto).length;
+  let h=`<div class="sh"><h2>${esc(s.label)}</h2><span class="stats">${esc(s.kit)} · ${s.rooms.length} rooms · ${s.objects.length} objects · ${s.doors.length} door kinds · object art ${pct(s.vshare)} vanilla shapes · floor ${pct(s.floor_vshare)}</span></div>`;
+  h+=`<div class="note">${s.vshare>=.45?`<b>This set is about ${pct(s.vshare)} vanilla ALTTP art by object cells.</b> `:''}${ao+ad?`<b>${s.objects.filter(e=>e.auto==='vanilla').length} objects and ${ad} doors</b> draw mostly vanilla ALTTP shapes (recolors count). They sort first below, then partly-vanilla ones.`:'No object here is drawn mostly from vanilla shapes.'} Click any picture to compare it with the Minish Cap source at the same zoom.</div>`;
+  h+=donorStrip(s);
+  h+=`<div class="tabs" role="tablist">${['objects','doors','rooms'].map(t=>`<button role="tab" data-tab="${t}" aria-selected="${tab===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`;
+  if(tab!=='rooms')h+=`<div class="filters">${[['all','All'],['auto','Auto-flagged'],['mine','Marked wrong']].map(([k,l])=>`<button data-filt="${k}" aria-pressed="${filt===k}">${l}</button>`).join('')}<button data-sv aria-pressed="${showV}">Magenta overlay</button></div>`;
+  if(tab==='rooms'){h+=`<p class="stats">Click a room to open it large. Click on it there to pin a note at that spot.</p><div class="rooms">${s.rooms.map((r,i)=>{const pins=[...flags.values()].filter(f=>f.kind==='pin'&&f.room===r.id).length;return `<div class="room"><canvas data-room="${i}" width="512" height="512"></canvas><div class="cap"><b>$${esc(r.id)}</b> ${esc(r.name)} <span class="pill">${pct(r.vshare)} vanilla</span>${pins?` <span class="pill bad">${pins} pins</span>`:''}</div></div>`}).join('')}</div>`}
+  else{const L=list(s);h+=L.length?`<div class="grid">${L.map((it,i)=>{const f=flags.get(it.id);return `<div class="card ${f?.verdict==='wrong'?'wrong':f?.verdict==='ok'?'okd':''}"><button class="well" data-insp="${i}" aria-label="Inspect ${esc(it.title)}"><canvas data-crop="${i}"></canvas></button><div class="cap"><b>${esc(it.title)}</b> ${chip(it.e)}<br><span class="mute">${esc(it.sub)}</span></div>${verdictUI(it.id)}</div>`}).join('')}</div>`:`<p class="empty">Nothing in this filter.</p>`}
+  $('#main').innerHTML=h;
+  paintDonors(s,$('#main'));
+  if(tab==='rooms'){s.rooms.forEach(async(r,i)=>{const cv=$(`canvas[data-room="${i}"]`);const at=await img(s.atlas);if(!at||!cv)return;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(at,r.ax,r.ay,512,512,0,0,512,512);drawPins(g,s,r,1)})}
+  else{const L=list(s);document.querySelectorAll('canvas[data-crop]').forEach(cv=>{const it=L[+cv.dataset.crop];drawCrop(cv,s,it.e.rep[0],{pad:2,maxw:22,maxh:16,fitw:236,fith:166})})}
+}
+function drawPins(g,s,r,sc){for(const f of flags.values())if(f.kind==='pin'&&f.room===r.id&&f.kit===s.kit){g.fillStyle='#ef5a48';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(f.x*sc,f.y*sc,7,0,7);g.fill();g.stroke()}}
+
+async function inspect(it){
+  const s=cur,dlg=$('#dlg');let k=0,sc=4;const don=DON.kits[s.kit];
+  const draw=async()=>{
+    const ins=it.e.rep[k];
+    dlg.innerHTML=`<div class="dh"><div><b>${esc(it.title)}</b> ${chip(it.e)}<div class="stats">${esc(it.sub)} · showing $${esc(ins.room)} at tile ${ins.bb[0]},${ins.bb[1]}</div></div><div class="ctl">${it.e.rep.length>1?it.e.rep.map((r,i)=>`<button data-k="${i}" aria-pressed="${i===k}">$${esc(r.room)} @${r.bb[0]},${r.bb[1]}</button>`).join(''):''}<button data-sv2 aria-pressed="${showV}">Magenta</button><button data-z="-1">−</button><span>${sc}×</span><button data-z="1">+</button><button data-x>Close</button></div></div>
+    <div class="db"><div><div class="pane"><h3>In game (${esc(srcShort())} render, dimmed outside the object)</h3><canvas id="ic"></canvas></div><div style="margin-top:8px">${verdictUI(it.id)}</div></div>
+    <div class="pane"><h3>Minish Cap source at the same zoom</h3>${don&&don.donors&&don.donors.some(d=>d.regions&&d.regions.length)?don.donors.map((d,di)=>d.regions&&d.regions.length?`<p style="color:#cfe;margin:10px 0 4px;font-size:13px">${esc(d.label||d.path.split('/').pop())}</p><div class="rr">${d.regions.map((r,ri)=>`<figure><canvas data-dr="${di}:${ri}"></canvas><figcaption>${esc(r.role)}${r.note?' · '+esc(r.note):''}</figcaption></figure>`).join('')}</div>`:'').join('')+(don.donors.some(d=>!(d.regions&&d.regions.length))?`<p style="color:#9ab;font-size:12px">Also loaded by the builder without a fixed crop: ${don.donors.filter(d=>!(d.regions&&d.regions.length)).map(d=>esc(d.label)).join(', ')}</p>`:''):`<p style="color:#9ab">No traced donor crops for ${esc(s.kit)}${don&&don.notes?': '+esc(don.notes):'.'}</p>`}</div></div>`;
+    await drawCrop($('#ic'),s,ins,{pad:4,maxw:40,maxh:28,scale:sc});
+    if(don)for(const cv of dlg.querySelectorAll('canvas[data-dr]')){const [di,ri]=cv.dataset.dr.split(':').map(Number);const d=don.donors[di];const im=await img(d.file);if(!im)continue;const r=d.regions[ri];const z=r.w*sc>1600?Math.max(1,Math.floor(1600/r.w)):sc;cv.width=r.w*z;cv.height=r.h*z;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(im,r.x,r.y,r.w,r.h,0,0,r.w*z,r.h*z)}
+  };
+  dlg.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x!==undefined){dlg.close();render();return}if(b.dataset.k){k=+b.dataset.k;draw()}if(b.dataset.sv2!==undefined){showV=!showV;draw()}if(b.dataset.z){sc=Math.max(1,Math.min(8,sc+ +b.dataset.z));draw()}if(b.dataset.v){await setVerdict(b.dataset.id,b.dataset.v,{kind:tab==='objects'?'obj':'door',label:it.title});await draw();const ta=dlg.querySelector('textarea');ta&&ta.focus()}};
+  dlg.oninput=noteInput;
+  await draw();if(!dlg.open)dlg.showModal();
+}
+async function roomView(r){
+  const s=cur,dlg=$('#dlg');let sc=2;
+  const draw=async()=>{dlg.innerHTML=`<div class="dh"><div><b>$${esc(r.id)} ${esc(r.name)}</b><div class="stats">Click the room to pin a note there. Pin notes are listed under the room.</div></div><div class="ctl"><button data-z="-1">−</button><span>${sc}×</span><button data-z="1">+</button><button data-x>Close</button></div></div><div style="padding:12px 14px" id="rv"><div class="pane" style="max-height:70vh"><canvas width="${512*sc}" height="${512*sc}"></canvas></div><div id="pins"></div></div>`;
+    const cv=dlg.querySelector('canvas'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;const at=await img(s.atlas);g.drawImage(at,r.ax,r.ay,512,512,0,0,512*sc,512*sc);
+    if(showV){const m=mask(r);g.strokeStyle='rgba(255,63,191,.8)';for(const i of m)g.strokeRect((i%64)*8*sc+.5,Math.floor(i/64)*8*sc+.5,8*sc-1,8*sc-1)}
+    drawPins(g,s,r,sc);
+    const pins=[...flags.values()].filter(f=>f.kind==='pin'&&f.room===r.id&&f.kit===s.kit);
+    $('#pins').innerHTML=pins.map(f=>`<div class="note"><b>Pin at ${f.x},${f.y}</b><textarea data-note="${esc(f.id)}" placeholder="What looks wrong here?">${esc(f.note||'')}</textarea><button data-del="${esc(f.id)}">Remove pin</button></div>`).join('');
+    cv.onclick=async ev=>{const b=cv.getBoundingClientRect();const x=Math.round((ev.clientX-b.left)*cv.width/b.width/sc),y=Math.round((ev.clientY-b.top)*cv.height/b.height/sc);const id=fid(s.kit,'pin',r.id+'-'+x+'-'+y);await save({id,kit:s.kit,kind:'pin',room:r.id,x,y,verdict:'wrong',note:'',label:`$${r.id} pin ${x},${y}`});await draw();const t=dlg.querySelector(`textarea[data-note="${CSS.escape(id)}"]`);t&&t.focus()};
+  };
+  dlg.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x!==undefined){dlg.close();render();return}if(b.dataset.z){sc=Math.max(1,Math.min(4,sc+ +b.dataset.z));draw()}if(b.dataset.del){await remove(b.dataset.del);draw()}};
+  dlg.oninput=noteInput;await draw();if(!dlg.open)dlg.showModal();
+}
+const timers={};
+function noteInput(ev){const t=ev.target;if(!t.dataset.note)return;const id=t.dataset.note;const f=flags.get(id);if(!f)return;f.note=t.value;clearTimeout(timers[id]);timers[id]=setTimeout(()=>save({...f}),700)}
+async function setVerdict(id,v,meta){const f=flags.get(id);if(f&&f.verdict===v){await remove(id);return}await save({id,kit:cur.kit,set:cur.label,verdict:v,note:f?.note||'',...meta})}
+// Writes the remote store refused; re-sent when the review server answers again.
+const pending=new Set(),pendingDel=new Set();
+async function save(f){f.ts=new Date().toISOString();flags.set(f.id,f);persistLocal();pendingDel.delete(f.id);try{await putRemote(f);pending.delete(f.id)}catch(e){pending.add(f.id);warn('Could not save ('+(e.code||e.message||e)+'). Flags stay in this browser; use Export.')}}
+async function remove(id){flags.delete(id);persistLocal();pending.delete(id);try{await delRemote(id);pendingDel.delete(id)}catch(e){pendingDel.add(id)}}
+function exportFlags(){const all=[...flags.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);const blob=new Blob([JSON.stringify(all,null,1)+'\n'],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`gfx-review-flags-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function importDocs(v){if(v&&!Array.isArray(v))v=Array.isArray(v.flags)?v.flags:Array.isArray(v.docs)?v.docs.map(d=>d&&d.data?d.data:d):null;if(!Array.isArray(v))throw new Error('expected a JSON array of flags');return v.filter(d=>d&&typeof d.id==='string'&&d.id)}
+async function importFlags(file){let docs;try{docs=importDocs(JSON.parse(await file.text()))}catch(e){warn('Import failed: '+e.message);return}
+  let added=0,updated=0,kept=0;for(const d of docs){const old=flags.get(d.id);if(old&&String(old.ts||'')>=String(d.ts||'')){kept++;continue}old?updated++:added++;flags.set(d.id,d);try{await putRemote(d)}catch(e){pending.add(d.id);warn('Could not save imported flag '+d.id+' ('+(e.message||e)+')')}}
+  persistLocal();render();warn(`Imported ${added} new and ${updated} newer flags; kept ${kept} existing.`)}
+function persistLocal(){try{localStorage.setItem('oosgfx-flags',JSON.stringify([...flags.values()]))}catch(e){}}
+function warn(t){const b=$('#banner');b.textContent=t;b.hidden=false}
+function textAll(){const by={};for(const f of flags.values())if(f.verdict==='wrong')(by[f.kit]=by[f.kit]||[]).push(f);return Object.entries(by).map(([k,fs])=>`## ${k}\n`+fs.map(f=>`- ${f.label||f.id}${f.note?': '+f.note:''}`).join('\n')).join('\n\n')||'No flags yet.'}
+
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('button,canvas[data-room]');if(!b||b.closest('dialog'))return;
+  if(b.dataset.kit){cur=D.sets.find(s=>s.kit===b.dataset.kit);location.hash=cur.kit;tab='objects';filt='all';render();$('#main').scrollIntoView({block:'start'});return}
+  if(b.dataset.tab){tab=b.dataset.tab;render();return}
+  if(b.dataset.filt){filt=b.dataset.filt;render();return}
+  if(b.dataset.sv!==undefined){showV=!showV;render();return}
+  if(b.dataset.insp!==undefined){inspect(list(cur)[+b.dataset.insp]);return}
+  if(b.dataset.room!==undefined){roomView(cur.rooms[+b.dataset.room]);return}
+  if(b.dataset.v){const L=list(cur);const it=L.find(x=>x.id===b.dataset.id);await setVerdict(b.dataset.id,b.dataset.v,{kind:tab==='objects'?'obj':'door',label:it?it.title:b.dataset.id});render();const ta=document.querySelector(`#main textarea[data-note="${CSS.escape(b.dataset.id)}"]`);ta&&ta.focus({preventScroll:true});return}
+  if(b.id==='exportFlags'){exportFlags();return}
+  if(b.id==='importFlags'){$('#importFile').click();return}
+  if(b.id==='copyAll'){try{await navigator.clipboard.writeText(textAll());b.textContent='Copied'}catch(e){warn('Clipboard refused; open Your flags and select the text.')}return}
+  if(b.id==='showFb'||b.closest('#showFb')){const dlg=$('#dlg');dlg.innerHTML=`<div class="dh"><b>Your flags</b><button data-x>Close</button></div><pre style="padding:14px;white-space:pre-wrap">${esc(textAll())}</pre>`;dlg.onclick=e=>{if(e.target.closest('[data-x]'))dlg.close()};dlg.showModal()}
+});
+document.addEventListener('input',ev=>{if(!ev.target.closest('dialog'))noteInput(ev)});
+window.addEventListener('hashchange',()=>{const s=D&&D.sets.find(x=>x.kit===location.hash.slice(1));if(s&&s!==cur){cur=s;render()}});
+
+$('#importFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(f)await importFlags(f)});
+function srcShort(){return (D&&D.source&&D.source.label)||'this build'}
+function showSource(){const s=(D&&D.source)||{},l=srcShort(),h=(s.rom_sha256||'').slice(0,8);$('#srcLabel').textContent=l+(h&&!l.includes(h)?` (ROM ${h})`:'')}
+async function connectClaude(){
+  const cl=window.claude;if(!cl||!cl.use)return false;
+  try{db=await cl.use('db')}catch(e){db=null}
+  if(!db)return false;
+  col=db.collection('flags');setBackend('claude');let got=false;const t=setTimeout(()=>{if(!got)warn('Saved flags have not loaded yet.')},10000);
+  col.onSnapshot(snap=>{got=true;clearTimeout(t);$('#banner').hidden=true;const local=new Map(flags);flags.clear();for(const d of snap.docs){const v=d.data();if(v&&v.id)flags.set(v.id,v)}
+    if(!snap.metadata.fromCache){for(const [id,f] of local)if(!flags.has(id)){flags.set(id,f);col.doc(id).set(f).catch(()=>{})}}
+    persistLocal();if(!$('#dlg').open)render();else nav()},e=>{clearTimeout(t);warn('Saved flags unavailable ('+e.code+'). Use Export.')});
+  return true;
+}
+// Local review server: flags.json is the truth (agents may edit it; the page re-reads it when the tab
+// becomes visible). On first load, flags only this browser has are pushed up; later, only writes the
+// server refused (pending) are re-sent.
+function syncFromServer(docs,first){const local=new Map(flags);flags.clear();for(const v of docs)if(v&&v.id)flags.set(v.id,v);
+  for(const [id,f] of local)if((first&&!flags.has(id))||pending.has(id)){flags.set(id,f);apiPut(f).then(()=>pending.delete(id),()=>{})}
+  for(const id of pendingDel){flags.delete(id);apiDel(id).then(()=>pendingDel.delete(id),()=>{})}
+  persistLocal();if(!$('#dlg').open)render();else nav()}
+async function connectServer(){
+  let docs;try{docs=await apiList()}catch(e){return false}
+  setBackend('server');syncFromServer(docs,true);
+  document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible')return;
+    try{const d=await apiList();$('#banner').hidden=true;syncFromServer(d,false)}catch(e){warn('Review server unreachable; new flags stay in this browser until it is back.')}});
+  return true;
+}
+
+(async()=>{
+  try{for(const f of JSON.parse(localStorage.getItem('oosgfx-flags')||'[]'))flags.set(f.id,f)}catch(e){}
+  const r=await fetch('data.json');D=await r.json();
+  try{DON=await (await fetch('donors.json')).json()}catch(e){}
+  showSource();setBackend('local');
+  cur=D.sets.find(s=>s.kit===location.hash.slice(1))||D.sets[0];render();
+  if(await connectClaude())return;
+  if(await connectServer())return;
+  warn('No shared store in this view (no Claude db, no local review server): flags stay in this browser. Use Export.');
+})();
+}
+</script></body></html>
