@@ -321,5 +321,52 @@ class SegmentTests(unittest.TestCase):
         self.assertEqual(rg.combine_segments(route, segs[1:])["status"], "lag_regression")
 
 
+class FormatV2Tests(unittest.TestCase):
+    def write(self, routes):
+        path = Path(tempfile.mkdtemp()) / "routes.json"
+        path.write_text(json.dumps({"schema": rg.REGISTRY_SCHEMA, "routes": routes}))
+        return path
+
+    def v2(self, **overrides):
+        doc = route_doc(id="fixture_v2", format="v2",
+                        tape={"path": "${AFS}/fixture/tape.v2.json", "rows": 100, "tolerance_px": 6,
+                              "rng_anchor": False})
+        doc.update(overrides)
+        return doc
+
+    def test_v2_route_uses_rows_as_frames(self):
+        _, (v1, v2) = rg.load_registry(self.write([route_doc(), self.v2()]))
+        self.assertEqual((v1.format, v2.format), ("v1", "v2"))
+        self.assertEqual((v2.frames, v2.tape_key, v2.tolerance_px, v2.rng_anchor), (100, "steps", 6, False))
+        self.assertEqual(v2.checkpoints[1].frame, 90)
+        self.assertTrue(v1.rng_anchor)
+
+    def test_v2_route_rejects_bad_fields(self):
+        cases = [self.v2(tape={"path": "x"}),                       # no rows
+                 self.v2(format="v3"),
+                 self.v2(resume_points=[{"name": "r", "frame": 5, "sram": {"path": "x"}}]),
+                 self.v2(tape={"path": "x", "rows": 50})]           # checkpoint row 90 > 50 rows
+        for doc in cases:
+            with self.assertRaises(rg.RegistryError):
+                rg.load_registry(self.write([doc]))
+
+    def test_checked_in_v2_routes_point_at_their_tapes(self):
+        _, routes = rg.load_registry(REGISTRY)
+        for route in routes:
+            if route.format == "v2":
+                self.assertTrue(route.tape_sha256, route.id)
+                self.assertTrue(route.earned_rom_sha256, route.id)
+                self.assertEqual(route.resume_points, [])
+
+    def test_evaluate_without_lag_record(self):
+        route = rg.load_registry(self.write([self.v2()]))[1][0]
+        raw = dict(rom_sha256="ab", wall_seconds=1.0, checkpoints=[dict(name="enter", status="pass", frame=40,
+                                                                        matched_frame=41, delta=1)],
+                   events=[], sram_sha256="cd", sram_hash_match=True, end_state={}, final=dict(status="pass",
+                   mismatch={}), v2=dict(status="complete", first_divergence=None))
+        res = rg.evaluate(route, raw, None, pct=0.25, abs_frames=2, update=False, baseline_dir=Path("."))
+        self.assertEqual((res["status"], res["mode"], res["lag"]), ("pass", "v2", None))
+
+
 if __name__ == "__main__":
     unittest.main()

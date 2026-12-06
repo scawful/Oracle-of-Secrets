@@ -544,6 +544,149 @@
     }
    ],
    "resume_points": []
+  },
+  {
+   "id": "d6_clear_v2",
+   "format": "v2",
+   "title": "D6 Goron Mines clear (King Dodongo) + reward Save and Quit, File 1 (tape v2, RNG-pinned)",
+   "evidence": "${AFS}/route_gate_v2_2026-12-05/d6_full/",
+   "expected_runtime_s": 75,
+   "earned_rom": {
+    "path": "${AFS}/route_gate_v2_2026-12-05/earned_pin1.sfc",
+    "sha256": "96a6c2a825a145def44ceba072345989a3e06238d6f29185a0b8a8abe154df7f",
+    "guard_env": {
+     "OOS_GAMEPLAY_SELECTION": "/private/tmp/claude-501/s/077848368359/scratchpad/qa/rngpin/selection.json",
+     "OOS_GAMEPLAY_LANE": "rngpin-earned-1"
+    }
+   },
+   "tape": {
+    "path": "${REPO}/Tests/baselines/route_gate/d6_clear.v2.json",
+    "rows": 15360,
+    "tolerance_px": 4,
+    "rng_anchor": true,
+    "sha256": "f6d3c09dbe50b7120b36d6994695d170e9ccc61bcf2af95456243634f1d09c1f"
+   },
+   "seed_sram": {
+    "path": "${AFS}/beta2_rc2_verify_2026-12-03/d6/c169fb5e/upper-finish/big-key.srm",
+    "sha256": "a9d9e4299ce5f42b50c699f8e7551fd919b3544ad4202c572d662d5ba79909f0"
+   },
+   "slot": 1,
+   "checkpoints": [
+    {
+     "name": "cold_house",
+     "frame": 1,
+     "expect": {
+      "indoors": "0x1",
+      "room": "0x104"
+     }
+    },
+    {
+     "name": "mines_entry",
+     "frame": 2682,
+     "expect": {
+      "bigkey": "0x580",
+      "hammer": "0x1",
+      "bombchu": "0xA",
+      "indoors": "0x1",
+      "room": "0x98"
+     }
+    },
+    {
+     "name": "lower_mine_two_keys",
+     "frame": 4598,
+     "expect": {
+      "keys": "0x2",
+      "indoors": "0x1",
+      "room": "0xA9"
+     }
+    },
+    {
+     "name": "stair_landing_DA",
+     "frame": 6179,
+     "expect": {
+      "indoors": "0x1",
+      "room": "0xDA"
+     }
+    },
+    {
+     "name": "track13_D7",
+     "frame": 9152,
+     "expect": {
+      "indoors": "0x1",
+      "room": "0xD7"
+     }
+    },
+    {
+     "name": "bombchu_switch_set",
+     "frame": 10058,
+     "expect": {
+      "goron_switch": {
+       "mask": "0x1000"
+      },
+      "bombchu": "0x9",
+      "indoors": "0x1",
+      "room": "0xD8"
+     }
+    },
+    {
+     "name": "king_arena",
+     "frame": 10362,
+     "expect": {
+      "bigkey": "0x580",
+      "indoors": "0x1",
+      "room": "0xC8"
+     }
+    },
+    {
+     "name": "crystal_and_heart",
+     "frame": 13620,
+     "expect": {
+      "essences": "0x53",
+      "max_hp": "0x38"
+     }
+    },
+    {
+     "name": "red_rock_exit",
+     "frame": 15253,
+     "expect": {
+      "essences": "0x53",
+      "max_hp": "0x38",
+      "indoors": "0x0",
+      "area": "0x36"
+     }
+    },
+    {
+     "name": "save_and_quit_title",
+     "frame": 15360,
+     "expect": {
+      "module": "0x0"
+     },
+     "tolerance": 0
+    }
+   ],
+   "final": {
+    "slot": 1,
+    "sram_sha256": "63ddc4d75bfeda959c9dd3611d000dffe62f56446c2177899ea1f1c770a03a34",
+    "sram_expect": {
+     "essences": "0x53",
+     "max_hp": 56,
+     "hammer": 1,
+     "bombchu": 9,
+     "goron_switch": {
+      "mask": "0x1000"
+     },
+     "bigkey": "0x0580"
+    }
+   },
+   "reopen": {
+    "slot": 1,
+    "expect": {
+     "room": "0x104",
+     "essences": "0x53",
+     "max_hp": 56
+    }
+   },
+   "resume_points": []
   }
  ]
 }

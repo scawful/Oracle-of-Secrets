@@ -4082,7 +4082,7 @@
    ]
   },
   "DFC": {
-   "def": "53285428c578c478",
+   "def": "43284428c578c478",
    "categories": [
     "overlay_stream"
    ],
@@ -4090,8 +4090,7 @@
    "users": [
     "ov3B",
     "ov7B"
-   ],
-   "pending_live_restore": true
+   ]
   },
   "DFD": {
    "def": "ef08ef48ff08ff48",
