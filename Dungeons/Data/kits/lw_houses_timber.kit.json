@@ -35,7 +35,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "lw_houses_timber.slot1.txt",
-   "decoded_sha256": "1e7b6e5023c04817c385d36c87d5bd1bb497c4e5dd8021d9e54f2efca2e02b77"
+   "decoded_sha256": "63ce750b9f5b126bb45d24288e6c0e50436cf4a4d13a70bf2998019d35d25400"
   },
   {
    "slot": 2,
@@ -216,7 +216,7 @@
     "first": 0,
     "words": [
      "$0843",
-     "$1087",
+     "$14A7",
      "$190B",
      "$256F",
      "$3614",
@@ -228,7 +228,7 @@
     "first": 8,
     "words": [
      "$0843",
-     "$1087",
+     "$14A7",
      "$190B",
      "$256F",
      "$3614",
