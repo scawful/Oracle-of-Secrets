@@ -159,7 +159,6 @@ PENDING_LIVE_RESTORE_PINS: dict[int, str] = {
     0x0DBB: "567d567dfe5c4a5d",
     0x0DBC: "5a1dfe1c6a1dff1c",
     0x0DBD: "fe5c5a5dff5c6a5d",
-    0x0DFC: "53285428c578c478",
     0x0E24: "3e1d3e1d3e1d3e1d",
 }
 
