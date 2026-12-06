@@ -36,7 +36,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "zora_dark_v10.slot0.txt",
-   "decoded_sha256": "f2615f1c56d71673b3989f20d5e340d69465b8357162f76d24714ad539910a92"
+   "decoded_sha256": "55ea02411d4cfdbb1f3ebbafaf7548a797810ec1aa84f6207d64b05772b798de"
   },
   {
    "slot": 1,
@@ -44,7 +44,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "zora_dark_v10.slot1.txt",
-   "decoded_sha256": "45b54835312dc567b611d6a7060bdf291e5685a1b63f291e84c86d715d704532"
+   "decoded_sha256": "735fd80b66b01c3b65de15f9bb491869edbbe4ff9f4dfd1227c207a58b6eda13"
   },
   {
    "slot": 2,
@@ -52,7 +52,7 @@
    "remap_from": "0x15",
    "copy_of": "0x15",
    "source": "zora_dark_v10.slot2.txt",
-   "decoded_sha256": "d36b194b25fb6cff97380e2c0b62ca36c940609e374cf5da7e07d0489a609d3f"
+   "decoded_sha256": "d4d9f9ebfdc4cda4a8a46c306c7c98218f813f269934b4703f33443e2e093864"
   },
   {
    "slot": 3,
@@ -60,7 +60,7 @@
    "remap_from": "0x08",
    "copy_of": "0x08",
    "source": "zora_dark_v10.slot3.txt",
-   "decoded_sha256": "cff6a996a5aaea18b05b4c9c11624537179a37a973e66c60e06a7b90d412cf6e"
+   "decoded_sha256": "311eac586bcb33fdb5b7a79fd63a1c65f8938dbf860e01a836e21ffb255eb205"
   },
   {
    "slot": 5,
@@ -69,6 +69,40 @@
    "copy_of": "0x22",
    "source": "zora_dark_v10.slot5.txt",
    "decoded_sha256": "3541686d1dedd0e21b007c3df13fa9c71f375407e86df8b02735a6a5df2102f9"
+  }
+ ],
+ "sync_streams": [
+  {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot0"
+  },
+  {
+   "remap_from": "0x02",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot0"
+  },
+  {
+   "remap_from": "0x10",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot2"
+  },
+  {
+   "remap_from": "0x11",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot2"
+  },
+  {
+   "remap_from": "0x12",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot2"
+  },
+  {
+   "remap_from": "0x13",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "WallSel_KitRemap_zora_dark_v10_slot2"
   }
  ],
  "room_sheets": [

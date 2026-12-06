@@ -20,7 +20,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "triforce_sanctuary.slot2.txt",
-   "decoded_sha256": "6020b1ed24e2722f63f9c32e7d343d8011d65337bab93821930f4ce503d636a0"
+   "decoded_sha256": "e3538d90b1ac908d56b074abf3d7fc795ddeea1483b6ce13c1a1346fae66092c"
   }
  ],
  "char_map": {},
@@ -162,6 +162,13 @@
      "$39CE",
      "$4632",
      "$5295"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$0C43",
+     "$0C43"
     ]
    }
   ]

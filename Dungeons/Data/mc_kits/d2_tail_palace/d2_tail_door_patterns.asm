@@ -82,8 +82,8 @@ D2TailArt_Shutter_W:
 D2TailArt_Shutter_E:
   dw $480F, $480E, $480C, $FFFF
   dw $4813, $4812, $4811, $6810
-  dw $0823, $0824, $4816, $6814
-  dw $8823, $8824, $C816, $6817
+  dw $4824, $4823, $4816, $6814
+  dw $C824, $C823, $C816, $6817
   dw $C813, $C812, $C811, $E810
   dw $C80F, $C80E, $C80C, $FFFF
 D2TailArt_Steelshutter_N:
@@ -106,8 +106,8 @@ D2TailArt_Steelshutter_W:
 D2TailArt_Steelshutter_E:
   dw $480F, $480E, $480C, $FFFF
   dw $4813, $4812, $4811, $6810
-  dw $0823, $0824, $4816, $6814
-  dw $8823, $8824, $C816, $6817
+  dw $4824, $4823, $4816, $6814
+  dw $C824, $C823, $C816, $6817
   dw $C813, $C812, $C811, $E810
   dw $C80F, $C80E, $C80C, $FFFF
 D2TailArt_StairUp_N:
@@ -191,9 +191,11 @@ D2TailDoor_PatternLookup:
   dw $3002, D2TailArt_Passage_E
   dw $2E82, D2TailArt_Passage_E
   dw $275E, D2TailArt_Shutter_N
+  dw $2836, D2TailArt_Shutter_N
   dw $284E, D2TailArt_Shutter_N
   dw $3082, D2TailArt_Shutter_N
   dw $2A38, D2TailArt_Shutter_S
+  dw $2AF8, D2TailArt_Shutter_S
   dw $2B10, D2TailArt_Shutter_S
   dw $30E2, D2TailArt_Shutter_S
   dw $2CB2, D2TailArt_Shutter_W

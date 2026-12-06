@@ -18,6 +18,14 @@
    "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
   },
   {
+   "remap_from": "0x02",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
    "remap_from": "0x61",
    "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
   },
@@ -30,7 +38,19 @@
    "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
   },
   {
+   "remap_from": "0x11",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
    "remap_from": "0x13",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x15",
    "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
   }
  ],
@@ -102,18 +122,6 @@
   "copy_of": "0x16",
   "copy_offset": "0x07BC",
   "splices": [
-   {
-    "first": 0,
-    "words": [
-     "$1043",
-     "$1468",
-     "$1CCB",
-     "$212E",
-     "$2592",
-     "$2DF6",
-     "$3A9A"
-    ]
-   },
    {
     "first": 8,
     "words": [
@@ -194,8 +202,8 @@
      "$1D88",
      "$2A0C",
      "$3A91",
-     "$4F16",
-     "$677B"
+     "$1043",
+     "$1043"
     ]
    }
   ]

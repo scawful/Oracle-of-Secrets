@@ -1729,14 +1729,17 @@ Horse_AnimBgShouldSkip:
   LDA.b $17 : ORA.b $15 : ORA.b $14 : ORA.l Nmi_CustomDmaUsed
   BEQ .not_crowded
     LDA.b $11 : BEQ .skip
-      LDA.b #$00 : STA.l Horse_AnimCacheValid
+      LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ .skip
+        LDA.b #$00 : STA.l Horse_AnimCacheValid
   .skip
     SEC
     RTL
 
   .not_crowded
   LDA.b $11 : BEQ .steady
-    LDA.b #$00 : STA.l Horse_AnimCacheValid
+    LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ .tr_go
+      LDA.b #$00 : STA.l Horse_AnimCacheValid
+  .tr_go
     CLC
     RTL
 

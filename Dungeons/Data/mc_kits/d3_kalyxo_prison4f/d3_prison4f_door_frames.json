@@ -69,6 +69,9 @@
   "2716": "D3Prison4FArt_Passage_N",
   "28F6": "D3Prison4FArt_Passage_N",
   "272E": "D3Prison4FArt_Passage_N",
+  "29F0": "D3Prison4FArt_Passage_S",
+  "2BB8": "D3Prison4FArt_Passage_S",
+  "2A08": "D3Prison4FArt_Passage_S",
   "2C6A": "D3Prison4FArt_Passage_W",
   "2E02": "D3Prison4FArt_Passage_W",
   "2C82": "D3Prison4FArt_Passage_W",
@@ -105,6 +108,36 @@
     "FFFF",
     "482A",
     "4834"
+   ]
+  },
+  "D3Prison4FArt_Passage_S": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "8834",
+    "882A",
+    "FFFF",
+    "FFFF",
+    "C82A",
+    "C834",
+    "880E",
+    "881E",
+    "0827",
+    "0827",
+    "C81E",
+    "C80E",
+    "880B",
+    "883A",
+    "8829",
+    "C829",
+    "C83A",
+    "C80B",
+    "FFFE",
+    "A80C",
+    "A81C",
+    "A81B",
+    "E80C",
+    "FFFE"
    ]
   },
   "D3Prison4FArt_Passage_W": {

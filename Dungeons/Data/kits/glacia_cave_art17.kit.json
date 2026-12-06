@@ -348,14 +348,46 @@
  "sync_style": "0x81",
  "sync_streams": [
   {
+   "remap_from": "0x00",
+   "symbol": "Oracle_GlaciaCave_Slot0_61"
+  },
+  {
+   "remap_from": "0x02",
+   "symbol": "Oracle_GlaciaCave_Slot0_61"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "Oracle_GlaciaCave_Slot0_61"
+  },
+  {
    "remap_from": "0x61",
    "symbol": "Oracle_GlaciaCave_Slot0_61",
    "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot0.lz2"
   },
   {
+   "remap_from": "0x10",
+   "symbol": "Oracle_GlaciaCave_Slot2_14"
+  },
+  {
+   "remap_from": "0x11",
+   "symbol": "Oracle_GlaciaCave_Slot2_14"
+  },
+  {
+   "remap_from": "0x12",
+   "symbol": "Oracle_GlaciaCave_Slot2_14"
+  },
+  {
+   "remap_from": "0x13",
+   "symbol": "Oracle_GlaciaCave_Slot2_14"
+  },
+  {
    "remap_from": "0x14",
    "symbol": "Oracle_GlaciaCave_Slot2_14",
    "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
+  },
+  {
+   "remap_from": "0x15",
+   "symbol": "Oracle_GlaciaCave_Slot2_14"
   },
   {
    "remap_from": "0x27",

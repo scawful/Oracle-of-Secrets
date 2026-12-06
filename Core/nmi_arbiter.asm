@@ -779,9 +779,7 @@ Horse_AnimBgEmitStaged_Long:
     LDX.w $0134 : STX.w $2116
     LDX.w #$0200 : STX.w $4305
     LDA.b #1 : STA.w $420B
-    LDA.b $11 : BNE .done
     LDA.b #$5B : STA.l Horse_AnimCacheValid
-  .done
     RTL
   .anim_half1
     REP #$20
@@ -791,7 +789,13 @@ Horse_AnimBgEmitStaged_Long:
     LDX.w #$0200 : STX.w $4305
     LDA.b #1 : STA.w $420B
     LDX.w $0ADC : STX.w $4302
-    LDA.b #$5A : STA.l Horse_AnimCacheValid
+    LDA.b $11 : BNE .tr_reset
+      LDA.b #$5A
+      BRA .store_valid
+  .tr_reset
+    LDA.b #$00
+  .store_valid
+    STA.l Horse_AnimCacheValid
     RTL
 }
 

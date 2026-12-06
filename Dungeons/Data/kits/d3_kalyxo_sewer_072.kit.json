@@ -18,6 +18,22 @@
  "sheets": [],
  "sync_streams": [
   {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x02",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
    "remap_from": "0x01",
    "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot1"
   },
@@ -84,12 +100,25 @@
   "0C7",
   "0C8",
   "0C9",
+  "0CC",
+  "0CD",
+  "0CE",
+  "0CF",
   "0D0",
   "0D1",
   "0D2",
   "0D3",
+  "0D4",
+  "0D5",
+  "0D6",
+  "0D7",
   "0D8",
   "0D9",
+  "0DC",
+  "0DD",
+  "0DE",
+  "0DF",
+  "0E0",
   "0E4",
   "0E5",
   "0E6",
@@ -106,12 +135,12 @@
   "0FF"
  ],
  "tile_types": {
-  "0C0": "0x01",
+  "0C0": "0x00",
   "0C1": "0x00",
   "0C2": "0x00",
-  "0C3": "0x01",
+  "0C3": "0x00",
   "0C4": "0x01",
-  "0C5": "0x01",
+  "0C5": "0x00",
   "0C7": "0x00",
   "0C8": "0x01",
   "0C9": "0x00",

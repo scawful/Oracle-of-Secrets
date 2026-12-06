@@ -74,11 +74,11 @@ def _synthesize_inner_nw(n_2x4: list[list[list[list[int]]]], w_4x2: list[list[li
         for c in range(4):
             if r == c:
                 nt, wt = n_2x4[r][c % 2], w_4x2[r % 2][c]
-                grid[r][c] = [[nt[y][x] if x >= y else wt[y][x] for x in range(8)] for y in range(8)]
+                grid[r][c] = [[wt[y][x] if x >= y else nt[y][x] for x in range(8)] for y in range(8)]
             elif r < c:
-                grid[r][c] = [list(row) for row in n_2x4[r][c % 2]]
-            else:
                 grid[r][c] = [list(row) for row in w_4x2[r % 2][c]]
+            else:
+                grid[r][c] = [list(row) for row in n_2x4[r][c % 2]]
     return grid
 
 
@@ -183,7 +183,8 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image) -> tuple[d
         "Blasted_W": w_pass_w,
         "Blasted_E": w_pass_e,
     }
-    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, wall_classes["001"])
+    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, None)
+    stair_dn[2][2] = stair_dn[2][3] = void_w
     grand_s = imc.make_grandexit_s_from_passage_s(w_pass_s)
     door_frames = imc.write_door_frames_bundle(
         "zora_jabu_chambers",
@@ -376,7 +377,8 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
         "Shutter_W": w_pass_w,
         "Shutter_E": w_pass_e,
     }
-    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, wall_classes["001"])
+    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, None)
+    stair_dn[2][2] = stair_dn[2][3] = void_w
     door_frames = imc.write_door_frames_bundle(
         "triforce_sanctuary",
         "Triforce",
@@ -420,9 +422,10 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
             "copy_of": "0x20",
             "copy_offset": "0x0B40",
             "splices": imc.make_expanded_palette_splices({
-                2: (None, TRI_ROW2),
+                2: (TRI_ROW2, TRI_ROW2),
                 3: (None, TRI_ROW3_HI),
-            }),
+                4: (None, [0x0822, 0x10A5, 0x1CE7, 0x294B, 0x39CE, 0x4632, 0x5295]),
+            }) + [{"first": 88, "words": ["$0C43", "$0C43"]}],
         },
         "door_frames": door_frames,
         "note": "Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit.",

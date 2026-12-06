@@ -24,7 +24,7 @@
       "sheet": null,
       "copy_of": "0x0B",
       "source": "glacia_estate_first_floor.slot3.txt",
-      "decoded_sha256": "3136aaa2e420359971824a20140136baf475a6d1599e68a3bab1633110c8eb4a",
+      "decoded_sha256": "01738437fed8456badde55541c2ac2744ed5f34e00e668512bd2db8768c73337",
       "remap_from": "0x0B",
       "stream_bank": "0x6F"
     },
@@ -400,9 +400,41 @@
   "sync_style": "0xA9",
   "sync_streams": [
     {
+      "remap_from": "0x00",
+      "symbol": "WallSel_KitRemap_glacia_estate_first_floor_slot0"
+    },
+    {
+      "remap_from": "0x02",
+      "symbol": "WallSel_KitRemap_glacia_estate_first_floor_slot0"
+    },
+    {
+      "remap_from": "0x0A",
+      "symbol": "WallSel_KitRemap_glacia_estate_first_floor_slot0"
+    },
+    {
+      "remap_from": "0x10",
+      "symbol": "Oracle_GlaciaEstate_Slot2_14"
+    },
+    {
+      "remap_from": "0x11",
+      "symbol": "Oracle_GlaciaEstate_Slot2_14"
+    },
+    {
+      "remap_from": "0x12",
+      "symbol": "Oracle_GlaciaEstate_Slot2_14"
+    },
+    {
+      "remap_from": "0x13",
+      "symbol": "Oracle_GlaciaEstate_Slot2_14"
+    },
+    {
       "remap_from": "0x14",
       "symbol": "Oracle_GlaciaEstate_Slot2_14",
       "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
+    },
+    {
+      "remap_from": "0x15",
+      "symbol": "Oracle_GlaciaEstate_Slot2_14"
     },
     {
       "remap_from": "0x27",

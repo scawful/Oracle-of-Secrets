@@ -29,11 +29,11 @@ HOS_ROW2_WORDS = [(b << 10) | (g << 5) | r for r, g, b in _BARK_RGB5]
 HOS_OLD_TIMBER_WORDS = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x577F]
 HOS_ROW3_LO_METALLIC = [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1AD5, 0x29F5]
 HOS_ROW3_HI = [0x0C43, 0x1486, 0x1928, 0x21E9, 0x2E6C, 0x3F11, 0x5777]
-HOS_ROW4_WORDS = [0x0843, 0x10A6, 0x1509, 0x196C, 0x2610, 0x32B5, 0x4F39]
-# Keep Row 2 LO untouched for 0x012 teal runner; put warm oak timber in Row 5 LO/HI for Wing 1 Slot-0 doors & Slot-2 windows.
-HOS_ROW5_LO = list(HOS_OLD_TIMBER_WORDS)
-HOS_ROW5_HI = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x475E]
-HOS_ROW7_HI = [0x0C42, 0x1505, 0x1D88, 0x2A0C, 0x3A91, 0x4F16, 0x677B]
+HOS_ROW4_WORDS = [0x0C22, 0x0C45, 0x1487, 0x14CA, 0x190C, 0x1D4F, 0x29D2]
+# Keep Row 2 LO matching walls (mahogany bark); put warm gilded oak in Row 5 LO/HI for Wing 1 Slot-0 doors & Slot-2 windows.
+HOS_ROW5_LO = [0x0843, 0x0C66, 0x10A9, 0x190D, 0x2192, 0x2E37, 0x3EDD]
+HOS_ROW5_HI = [0x0843, 0x0C66, 0x10A9, 0x190D, 0x2192, 0x2E37, 0x3EDD]
+HOS_ROW7_HI = [0x0C42, 0x1505, 0x1D88, 0x2A0C, 0x3A91, 0x1043, 0x1043]
 
 
 # Diagonal floor-side fill: old-timber plank (pal 5, the $022 floor) behind the 2px cast shadow,
@@ -125,9 +125,18 @@ def _bark_walls() -> dict[str, list[list[list[list[int]]]]]:
     S = vflip(N), E = hflip(W); corners are mitred from the same N/W pixels.
     """
     p = Image.open(BARK_DONOR).convert("RGB").load()
-    # textured cap: dark outline, then upper lobe-body bark one step darker
-    # (the flat dark band read as a brown block, scawful 2026-11-29)
-    roof = [[1] * 16] + [[max(1, _bark_index(p[BARK_LOBE_X0 + a, BARK_CAP_Y0 + d]) - 1) for a in range(16)] for d in range(7)]
+    # Smooth organic bark cap: outer dark outline (y=0), soft shadowed rim (y=1..2), then rounded darkened lobe bark
+    # without harsh idx-1 black pits or idx-6 spikes right against the dark ceiling.
+    roof = [[1] * 16]
+    for d in range(7):
+        raw_row = [max(2, _bark_index(p[BARK_LOBE_X0 + a, BARK_CAP_Y0 + d]) - 1) for a in range(16)]
+        if d == 0:
+            raw_row = [min(3, v) for v in raw_row]
+        elif d == 1:
+            raw_row = [min(4, max(3, v)) for v in raw_row]
+        else:
+            raw_row = [min(5, v) for v in raw_row]
+        roof.append(raw_row)
     lobe = [[_bark_index(p[BARK_LOBE_X0 + a, BARK_LOBE_Y0 + d]) for a in range(16)] for d in range(24)]
     for d in range(20, 24):
         lobe[d] = [(1 if d == 23 else 2) if v >= 6 else v for v in lobe[d]]
@@ -325,7 +334,12 @@ def build_wing1() -> dict[str, object]:
         "Blasted_W": w_pass_w,
         "Blasted_E": w_pass_e,
     }
-    stair_up_n, stair_down_n = imc.make_stair_door_grids(w_pass_n, wall_classes["001"])
+    stair_up_n, stair_down_n = imc.make_stair_door_grids(w_pass_n, None)
+    # Match warm gilded oak MC log frame (Pal 5) and replace olive $09EF with dark hollow-tree throat ($140C).
+    stair_up_n[2][2], stair_up_n[2][3] = "$142E", "$142F"
+    stair_up_n[3][2], stair_up_n[3][3] = "$143E", "$143F"
+    stair_down_n[2][2], stair_down_n[2][3] = w_pass_n[2][2], w_pass_n[2][3]
+    stair_down_n[3][2], stair_down_n[3][3] = "$1419", "$141A"
     grand_exit_s = imc.make_grandexit_s_from_passage_s(w_pass_s)
     door_frames = imc.write_door_frames_bundle(
         "hos_timber_a",
