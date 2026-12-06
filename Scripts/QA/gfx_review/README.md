@@ -77,6 +77,21 @@ default room state without runtime hooks. Trace tile ids ignore wall-kit `class_
 only trace positions are used. Floors and shared props often match vanilla by design: an auto
 flag is a pointer, not a verdict.
 
+**A card can differ from the game.** The 2026-12-06 triage found z3ed cards that the game never
+draws: the Glacia estate palette, Glacia cave sheet overrides, Zora diagonals, Tail Palace doors
+and D1 0xFF4 (AFS `handoffs/dungeon_gfx_style_audit_2026-12-06/flag_triage/TRIAGE.md`). A card can
+also show an instance hidden under another layer, or a neighbour. Before fixing art for a flag,
+capture the room in the game and compare:
+
+```sh
+python3 Scripts/QA/gfx_review/native_frame.py --rom <compiled.sfc> --room 0x09E --quadrant 0 0 \
+  --out /tmp/n_09E.png --site <out>/site --kit glacia_cave_b2_red
+```
+
+It boots the compiled ROM in headless LakeSnes (read only), warps into the room quadrant, hides
+the HUD and writes the frame plus `<out>-pair.png` (page quadrant | game frame). Run
+`python3 Scripts/Agents/rom_guard.py check --rom <compiled.sfc>` first, as for any agent run.
+
 ## Tests
 
 ```sh
