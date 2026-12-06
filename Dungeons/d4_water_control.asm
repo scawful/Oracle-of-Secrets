@@ -268,8 +268,25 @@ D4Water37ClosedCollision:
   dw $1DBA : db $01, $08 ; (58,54)
   dw $FFFF
 
-D4Water26Low:  incbin "Data/Rooms/d4_water/26-low.bin"
-D4Water26High: incbin "Data/Rooms/d4_water/26-high.bin"
+; Room $26 d4-polish (#9): resize Ceiling 0xC0 (24,29) s13->s14 ($75->$76)
+; and Floor 3 0xC5 (24,49) s12->s13 ($C4->$C5) in both water-state streams
+; (matches editable $26; 26-{low,high}.bin have no native z3ed editor yet).
+D4Water26Low:
+  assert filesize("Data/Rooms/d4_water/26-low.bin") == $1B5
+  incbin "Data/Rooms/d4_water/26-low.bin":$0..$3
+  db $76 ; off $003: 0xC0 (24,29) s13 ($75) -> s14 ($76)
+  incbin "Data/Rooms/d4_water/26-low.bin":$4..$6C
+  db $C5 ; off $06C: 0xC5 (24,49) s12 ($C4) -> s13 ($C5)
+  incbin "Data/Rooms/d4_water/26-low.bin":$6D..$1B5
+assert pc() == D4Water26Low+$1B5
+D4Water26High:
+  assert filesize("Data/Rooms/d4_water/26-high.bin") == $1BB
+  incbin "Data/Rooms/d4_water/26-high.bin":$0..$3
+  db $76 ; off $003: 0xC0 (24,29) s13 ($75) -> s14 ($76)
+  incbin "Data/Rooms/d4_water/26-high.bin":$4..$6C
+  db $C5 ; off $06C: 0xC5 (24,49) s12 ($C4) -> s13 ($C5)
+  incbin "Data/Rooms/d4_water/26-high.bin":$6D..$1BB
+assert pc() == D4Water26High+$1BB
 D4Water25Low:  incbin "Dungeons/generated/d4_water/25-low.bin"
 D4Water25High: incbin "Dungeons/generated/d4_water/25-high.bin"
 D4Water37Closed: incbin "Data/Rooms/d4_water/37-closed.bin"
