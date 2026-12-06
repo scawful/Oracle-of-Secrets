@@ -295,6 +295,12 @@ D4Water26Low:
   incbin "Data/Rooms/d4_water/26-low.bin":$6D..$128
   incbin "Data/Rooms/d4_water/26-low.bin":$137..$1B5
 assert pc() == D4Water26Low+$1B5-$F
+; $26 HIGH stray water stair (scawful 2026-12-06, "Pull it now"): with the
+; rim walls gone, the HIGH-only C9 water tile and 0x133 water stair at (40,41)
+; sit on open floor. The HIGH stream also skips bin offsets $1A5..$1A7 (last
+; L1 record, C9) and $1B0..$1B2 (L2 record, 0x133). 26-low.bin has neither.
+assert readfile3("Data/Rooms/d4_water/26-high.bin", $1A5) == $C9A4A0, "26 high stray C9 (40,41) moved"
+assert readfile3("Data/Rooms/d4_water/26-high.bin", $1B0) == $738AFE, "26 high stray 0x133 (40,41) moved"
 D4Water26High:
   assert filesize("Data/Rooms/d4_water/26-high.bin") == $1BB
   incbin "Data/Rooms/d4_water/26-high.bin":$0..$3
@@ -302,8 +308,10 @@ D4Water26High:
   incbin "Data/Rooms/d4_water/26-high.bin":$4..$6C
   db $C5 ; off $06C: 0xC5 (24,49) s12 ($C4) -> s13 ($C5)
   incbin "Data/Rooms/d4_water/26-high.bin":$6D..$128
-  incbin "Data/Rooms/d4_water/26-high.bin":$137..$1BB
-assert pc() == D4Water26High+$1BB-$F
+  incbin "Data/Rooms/d4_water/26-high.bin":$137..$1A5 ; skip $1A5..$1A7: stray C9 (40,41) L1
+  incbin "Data/Rooms/d4_water/26-high.bin":$1A8..$1B0 ; skip $1B0..$1B2: stray 0x133 water stair (40,41) L2
+  incbin "Data/Rooms/d4_water/26-high.bin":$1B3..$1BB
+assert pc() == D4Water26High+$1BB-$F-6
 D4Water25Low:  incbin "Dungeons/generated/d4_water/25-low.bin"
 D4Water25High: incbin "Dungeons/generated/d4_water/25-high.bin"
 D4Water37Closed: incbin "Data/Rooms/d4_water/37-closed.bin"
