@@ -22,12 +22,35 @@ ENGINE = ROOT / "Masks/minish_portal_engine.asm"
 LIVE_PROJECT = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/project.yaze"
 
 
-def table_areas() -> set[int]:
-    text = TABLE.read_text().split("MinishStumpAreas:", 1)[1]
-    values = [int(v, 16) for row in re.findall(r"^\s*db ([^;]+)", text, re.M)
-              for v in re.findall(r"\$([0-9A-Fa-f]{2})", row)]
+def table_bytes() -> list[str]:
+    text = TABLE.read_text().split("MinishStumpAreas:", 1)[1].split("MinishStumpCells:", 1)[0]
+    values = [tok.strip() for row in re.findall(r"^\s*db ([^;\n]+)", text, re.M)
+              for tok in row.split(",") if tok.strip()]
     assert len(values) == 256, len(values)
-    return {area for area, flag in enumerate(values) if flag}
+    return values
+
+
+def table_areas() -> set[int]:
+    return {area for area, tok in enumerate(table_bytes()) if tok != "$00"}
+
+
+def table_cells() -> dict[int, set[tuple[int, int]]]:
+    """Area -> stump cells (global Tile16 x, y) of the list its byte points at."""
+    text = TABLE.read_text().split("MinishStumpCells:", 1)[1]
+    lists = {}
+    for name, row in re.findall(r"^\.a([0-9A-F]{2}):\s*db ([^;\n]+)", text, re.M):
+        vals = [int(v.strip().lstrip("$"), 16) if v.strip().startswith("$") else int(v)
+                for v in row.split(",") if v.strip()]
+        assert vals[-1] == 0xFF, name
+        cells = vals[:-1]
+        lists[name] = {(cells[i], cells[i + 1]) for i in range(0, len(cells), 2)}
+    out = {}
+    for area, tok in enumerate(table_bytes()):
+        if tok != "$00":
+            m = re.fullmatch(r"!s([0-9A-F]{2})", tok)
+            assert m and m[1] in lists, tok
+            out[area] = lists[m[1]]
+    return out
 
 
 def find_z3ed() -> Path | None:
@@ -77,13 +100,28 @@ class MinishStumpAreaTableTest(unittest.TestCase):
         tiles = [t["tile16"] for t in stats["tiles"] if t.get("hazard_portal_64")]
         self.assertTrue(tiles, "z3ed found no $64 stump Tile16s; the query is broken")
         maps: dict[int, str] = {}
+        cells = table_cells()
+        unlisted = []
         for tile in tiles:
             found = z3ed_json(z3ed, rom, "overworld-find-tile", f"--tile={tile}", "--format=json")
             for m in found["Overworld Tile Search"]["matches"]:
                 for key in ("map_id", "parent_area"):
                     maps.setdefault(int(m[key], 16), tile)
+                parent, cell = int(m["parent_area"], 16), (m["global_x"], m["global_y"])
+                self.assertNotEqual(cell[0], 0xFF, "column 255 is the MinishStumpCells end marker")
+                if parent == 0xAD:
+                    continue  # the probe skips $AD (Kydrog ship) before the table
+                # The reach gate must see every stump under its map and parent byte.
+                for key in ("map_id", "parent_area"):
+                    if cell not in cells.get(int(m[key], 16), set()):
+                        unlisted.append((m[key], tile, cell))
         missing = {f"${a:02X}": t for a, t in maps.items() if a not in table_areas()}
         self.assertEqual(missing, {}, "Add these stump maps to Masks/minish_stump_areas.asm")
+        self.assertEqual(unlisted, [], "Add these stump cells to MinishStumpCells")
+
+    def test_probe_is_gated_by_reach(self):
+        src = ENGINE.read_text()
+        self.assertIn("JSR MinishHop_StumpInReach : BCC .exit_fast", src)
 
 
 if __name__ == "__main__":
