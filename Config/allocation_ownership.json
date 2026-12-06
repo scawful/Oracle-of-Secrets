@@ -6834,14 +6834,14 @@
       }
     },
     {
-      "id": "gbc_dungeon_mechanics_wram_7ecff7",
-      "owner": "GBC Dungeon Mechanics transient WRAM ($7ECFF7-$7ECFFE)",
+      "id": "gbc_dungeon_mechanics_wram_7edd80",
+      "owner": "GBC Dungeon Mechanics transient WRAM ($7EDD80-$7EDD87)",
       "space": "wram",
-      "base": 8310775,
+      "base": 8314240,
       "size": 8,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile 8-byte WRAM block strictly between Weather_WramEnd ($7ECFF7) and Lens_HdmaTable ($7ED000): LastRoomLo/Hi, PrevCrystal, NmiPending ($80 sentinel), NmiBridgeIdx, FlashTimer, PrevShutter, CurrentRipple.",
+      "lifetime": "Volatile 8-byte WRAM block inside the free gap ($7EDD80-$7EDDFF) strictly after Minecart_RubbleParking ($7EDD40-$7EDD7F) and below KingDodongo ($7EDE00), leaving $7ECFF7-$7ECFFF free for Act III.",
       "reset": "Initialized on every room load in GbcMech_OnRoomLoad and room-change edge in GbcMech_Tick; NMI upload requires exact $80 sentinel.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -6849,18 +6849,18 @@
         "shared:Dungeons/gbc_dungeon_mechanics.asm"
       ],
       "aliases": [
-        "GbcMech_LastRoomLo          = $7ECFF7",
-        "GbcMech_LastRoomHi          = $7ECFF8",
-        "GbcMech_PrevCrystal         = $7ECFF9",
-        "GbcMech_NmiPending          = $7ECFFA",
-        "GbcMech_NmiBridgeIdx        = $7ECFFB",
-        "GbcMech_FlashTimer          = $7ECFFC",
-        "GbcMech_PrevShutter         = $7ECFFD",
-        "GbcMech_CurrentRipple       = $7ECFFE"
+        "GbcMech_LastRoomLo          = $7EDD80",
+        "GbcMech_LastRoomHi          = $7EDD81",
+        "GbcMech_PrevCrystal         = $7EDD82",
+        "GbcMech_NmiPending          = $7EDD83",
+        "GbcMech_NmiBridgeIdx        = $7EDD84",
+        "GbcMech_FlashTimer          = $7EDD85",
+        "GbcMech_PrevShutter         = $7EDD86",
+        "GbcMech_CurrentRipple       = $7EDD87"
       ],
       "anchors": [
-        "GbcMech_WramStart           = $7ECFF7",
-        "GbcMech_WramEnd             = $7ECFFF"
+        "GbcMech_WramStart           = $7EDD80",
+        "GbcMech_WramEnd             = $7EDD88"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",

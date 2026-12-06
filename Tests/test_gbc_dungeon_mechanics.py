@@ -45,14 +45,14 @@ import test_expanded_rooms_and_entrances as er_test  # noqa: E402
 GBC_BRIDGE_SRAM = 0x7EF487
 GBC_SOLVED_SRAM = 0x7EF488
 
-GBC_LAST_ROOM_LO = 0x7ECFF7
-GBC_LAST_ROOM_HI = 0x7ECFF8
-GBC_PREV_CRYSTAL = 0x7ECFF9
-GBC_NMI_PENDING = 0x7ECFFA
-GBC_NMI_BRIDGE_IDX = 0x7ECFFB
-GBC_FLASH_TIMER = 0x7ECFFC
-GBC_PREV_SHUTTER = 0x7ECFFD
-GBC_CURRENT_RIPPLE = 0x7ECFFE
+GBC_LAST_ROOM_LO = 0x7EDD80
+GBC_LAST_ROOM_HI = 0x7EDD81
+GBC_PREV_CRYSTAL = 0x7EDD82
+GBC_NMI_PENDING = 0x7EDD83
+GBC_NMI_BRIDGE_IDX = 0x7EDD84
+GBC_FLASH_TIMER = 0x7EDD85
+GBC_PREV_SHUTTER = 0x7EDD86
+GBC_CURRENT_RIPPLE = 0x7EDD87
 
 PEG_COLOR = 0x7EC172
 SEA_CURRENT_DIR = 0x7E0AB9
@@ -211,7 +211,7 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
         for cid, space, base, size in (
             ("gbc_dungeon_mechanics_bank62", "snes_rom", 0x629800, 0x1000),
             ("gbc_dungeon_mechanics_sram_7ef487", "save_buffer", 0x7EF487, 6),
-            ("gbc_dungeon_mechanics_wram_7ecff7", "wram", 0x7ECFF7, 8),
+            ("gbc_dungeon_mechanics_wram_7edd80", "wram", 0x7EDD80, 8),
         ):
             self.assertIn(cid, by_id, f"Missing allocation claim {cid}")
             c = by_id[cid]

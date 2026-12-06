@@ -39,16 +39,16 @@ endif
 
 if not(defined("GBC_DUNGEON_MECH_WRAM_DEFINED"))
   !GBC_DUNGEON_MECH_WRAM_DEFINED = 1
-  GbcMech_WramStart     = $7ECFF7
-  GbcMech_LastRoomLo    = $7ECFF7
-  GbcMech_LastRoomHi    = $7ECFF8
-  GbcMech_PrevCrystal   = $7ECFF9
-  GbcMech_NmiPending    = $7ECFFA
-  GbcMech_NmiBridgeIdx  = $7ECFFB
-  GbcMech_FlashTimer    = $7ECFFC
-  GbcMech_PrevShutter   = $7ECFFD
-  GbcMech_CurrentRipple = $7ECFFE
-  GbcMech_WramEnd       = $7ECFFF
+  GbcMech_WramStart     = $7EDD80
+  GbcMech_LastRoomLo    = $7EDD80
+  GbcMech_LastRoomHi    = $7EDD81
+  GbcMech_PrevCrystal   = $7EDD82
+  GbcMech_NmiPending    = $7EDD83
+  GbcMech_NmiBridgeIdx  = $7EDD84
+  GbcMech_FlashTimer    = $7EDD85
+  GbcMech_PrevShutter   = $7EDD86
+  GbcMech_CurrentRipple = $7EDD87
+  GbcMech_WramEnd       = $7EDD88
 endif
 
 !GbcMech_DirNorth     = $81

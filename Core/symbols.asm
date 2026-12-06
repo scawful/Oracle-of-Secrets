@@ -568,21 +568,6 @@ Weather_OverlaySubState     = $7ECFF6 ; 1B: sync tag (Source<<4 | Current) from 
 Weather_WramEnd             = $7ECFF7
 assert Weather_Current == $7ECFF1 && Weather_WramEnd <= $7ED000
 
-; GBC Dungeon Mechanics transient WRAM ($7ECFF7..$7ECFFE, 8 bytes),
-; strictly between Weather_WramEnd ($7ECFF7) and Lens_HdmaTable ($7ED000).
-!GBC_DUNGEON_MECH_WRAM_DEFINED = 1
-GbcMech_WramStart           = $7ECFF7
-GbcMech_LastRoomLo          = $7ECFF7 ; 1B: cached $A0 low byte for room-entry edge detection
-GbcMech_LastRoomHi          = $7ECFF8 ; 1B: cached $A1 high byte
-GbcMech_PrevCrystal         = $7ECFF9 ; 1B: cached ($7EC172 & 1) crystal switch state in current room
-GbcMech_NmiPending          = $7ECFFA ; 1B: $00=idle, $80=pending NMI bridge BG1 VRAM DMA
-GbcMech_NmiBridgeIdx        = $7ECFFB ; 1B: byte offset into GbcMech_BridgeTable
-GbcMech_FlashTimer          = $7ECFFC ; 1B: bridge materialization shimmer countdown
-GbcMech_PrevShutter         = $7ECFFD ; 1B: cached $0468 shutter state for room-clear persistence
-GbcMech_CurrentRipple       = $7ECFFE ; 1B: active water-current zone latch/cadence
-GbcMech_WramEnd             = $7ECFFF
-assert GbcMech_WramStart == Weather_WramEnd && GbcMech_WramEnd <= $7ED000, "GbcMech WRAM overlapped Weather or Lens_HdmaTable"
-
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1
@@ -637,6 +622,23 @@ LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 1
 Minecart_RubbleParking = LooseRubble_RoomAttrs+$40
 assert Minecart_RubbleParking+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
+
+; GBC Dungeon Mechanics transient WRAM ($7EDD80..$7EDD87, 8 bytes),
+; strictly inside the free gap ($7EDD80..$7EDDFF) after Minecart_RubbleParking
+; ($7EDD40..$7EDD7F) and below KingDodongo ($7EDE00), leaving $7ECFF7..$7ECFFF
+; free for Act III (OracleCredits_ExitDelay / D9ColorFloor / GarrisonBell).
+!GBC_DUNGEON_MECH_WRAM_DEFINED = 1
+GbcMech_WramStart           = $7EDD80
+GbcMech_LastRoomLo          = $7EDD80 ; 1B: cached $A0 low byte for room-entry edge detection
+GbcMech_LastRoomHi          = $7EDD81 ; 1B: cached $A1 high byte
+GbcMech_PrevCrystal         = $7EDD82 ; 1B: cached ($7EC172 & 1) crystal switch state in current room
+GbcMech_NmiPending          = $7EDD83 ; 1B: $00=idle, $80=pending NMI bridge BG1 VRAM DMA
+GbcMech_NmiBridgeIdx        = $7EDD84 ; 1B: byte offset into GbcMech_BridgeTable
+GbcMech_FlashTimer          = $7EDD85 ; 1B: bridge materialization shimmer countdown
+GbcMech_PrevShutter         = $7EDD86 ; 1B: cached $0468 shutter state for room-clear persistence
+GbcMech_CurrentRipple       = $7EDD87 ; 1B: active water-current zone latch/cadence
+GbcMech_WramEnd             = $7EDD88
+assert GbcMech_WramStart == Minecart_RubbleParking+$40 && GbcMech_WramEnd <= $7EDE00, "GbcMech WRAM overlapped Minecart_RubbleParking or $7EDE00"
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
