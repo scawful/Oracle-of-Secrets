@@ -335,9 +335,9 @@ def run_isolated_rev5_build(
 
     # z3ed can repack the Bank 09 sprite lists while saving an unrelated map.
     # Generate the known night-roster patch against this copy's actual pointers.
-    night_asm = src_dir / "Data/overworld/sprite_sets_night_p2_vram.asm"
+    night_asm = src_dir.resolve() / "Data/overworld/sprite_sets_night_p2_vram.asm"
     if night_asm.exists():
-        if night_asm.resolve() != night_asm.absolute() or night_asm.stat().st_nlink != 1:
+        if night_asm.resolve() != night_asm or night_asm.is_symlink() or night_asm.stat().st_nlink != 1:
             raise ValueError("Night roster output must be private to the isolated compiler")
         bind = subprocess.run([sys.executable, str(src_dir / "Scripts/Generate/sync_sprite_sets_night_p2_vram.py"),
                                "--bind-project-rosters", str(sandbox_rom), "--output", str(night_asm)])
@@ -500,7 +500,7 @@ def package_beta_release(
     discord_out = out_dir / f"{stem}-discord.md"
 
     with tempfile.TemporaryDirectory(prefix="oos_beta_pkg_") as sandbox_tmp:
-        sandbox_dir = Path(sandbox_tmp)
+        sandbox_dir = Path(sandbox_tmp).resolve()
         built_in_sandbox = rom_path is None
         if rom_path is not None:
             target_rom = rom_path.expanduser().resolve(strict=True)
