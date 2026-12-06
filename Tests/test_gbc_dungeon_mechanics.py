@@ -45,14 +45,14 @@ import test_expanded_rooms_and_entrances as er_test  # noqa: E402
 GBC_BRIDGE_SRAM = 0x7EF487
 GBC_SOLVED_SRAM = 0x7EF488
 
-GBC_LAST_ROOM_LO = 0x7ECFF7
-GBC_LAST_ROOM_HI = 0x7ECFF8
-GBC_PREV_CRYSTAL = 0x7ECFF9
-GBC_NMI_PENDING = 0x7ECFFA
-GBC_NMI_BRIDGE_IDX = 0x7ECFFB
-GBC_FLASH_TIMER = 0x7ECFFC
-GBC_PREV_SHUTTER = 0x7ECFFD
-GBC_CURRENT_RIPPLE = 0x7ECFFE
+GBC_LAST_ROOM_LO = 0x7EDD80
+GBC_LAST_ROOM_HI = 0x7EDD81
+GBC_PREV_CRYSTAL = 0x7EDD82
+GBC_NMI_PENDING = 0x7EDD83
+GBC_NMI_BRIDGE_IDX = 0x7EDD84
+GBC_FLASH_TIMER = 0x7EDD85
+GBC_PREV_SHUTTER = 0x7EDD86
+GBC_CURRENT_RIPPLE = 0x7EDD87
 
 PEG_COLOR = 0x7EC172
 SEA_CURRENT_DIR = 0x7E0AB9
@@ -211,7 +211,7 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
         for cid, space, base, size in (
             ("gbc_dungeon_mechanics_bank62", "snes_rom", 0x629800, 0x1000),
             ("gbc_dungeon_mechanics_sram_7ef487", "save_buffer", 0x7EF487, 6),
-            ("gbc_dungeon_mechanics_wram_7ecff7", "wram", 0x7ECFF7, 8),
+            ("gbc_dungeon_mechanics_wram_7edd80", "wram", 0x7EDD80, 8),
         ):
             self.assertIn(cid, by_id, f"Missing allocation claim {cid}")
             c = by_id[cid]
@@ -611,6 +611,117 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
                 c.wb(0x7F2000 + _col_off(40, 32), 0x08)
                 c.jsl(fn_jabu_sync, m8=True, x8=True, db=0x07)
                 self.assertEqual(c.rb(0x7F2000 + _col_off(40, 32)), 0x08)
+        finally:
+            c.close()
+
+    def test_06_current_streaks_dive_bubbles_oam_and_1f_dive_guard(self) -> None:
+        if not (self.asm_rom and self.asm_labels and self.harness_bin):
+            self.skipTest("LakeSNES harness unavailable")
+        lbl = self.asm_labels
+        fn_oam = lbl["GbcMech_RenderCurrentAndDiveOam"]
+        fn_latch = lbl["ZoraSwim_LatchSeaCurrent"]
+        fn_dive = lbl["JabuWater_CheckDungeonDive"]
+        bubble_tmr = lbl["Mermaid_BubbleTimer"]
+        c = er_test.HarnessClient(self.harness_bin, self.asm_rom)
+        try:
+            def clear_oam() -> None:
+                for slot in range(128):
+                    c.wb(0x7E0801 + slot * 4, 0xF0)
+                    c.wb(0x7E0A20 + slot, 0x02)  # preset to 16x16 so we prove emitter forces 8x8 ($00)
+
+            def collect_oam() -> list[tuple[int, int, int, int, int, int]]:
+                out = []
+                for slot in range(128):
+                    y = c.rb(0x7E0801 + slot * 4)
+                    if y != 0xF0:
+                        x = c.rb(0x7E0800 + slot * 4)
+                        tile = c.rb(0x7E0802 + slot * 4)
+                        attr = c.rb(0x7E0803 + slot * 4)
+                        hi = c.rb(0x7E0A20 + slot)
+                        out.append((slot, x, y, tile, attr, hi))
+                return out
+
+            # 1. Indoor ZoraSwim_LatchSeaCurrent must strip bit 7 WITHOUT spawning Ancilla #$15 splash!
+            c.reset_all()
+            c.wb(0x7E001B, 0x01)
+            c.wb(0x7E005D, 0x04)
+            c.wb(SEA_CURRENT_DIR, 0x83)
+            c.jsl(fn_latch, m8=True, x8=True, db=0x07)
+            self.assertEqual(c.rb(SEA_CURRENT_DIR), 0x03)
+            self.assertEqual([c.rb(0x7E0C4A + i) for i in range(10)], [0] * 10)
+
+            # 2. Directional 8x8 current streaks for all 4 directions (N/S/W/E)
+            for cur_dir, exp_tiles, exp_lead_attr in (
+                (0x81, [0xD3, 0xCF, 0xDF], 0x24),  # NORTH
+                (0x82, [0xD3, 0xCF, 0xDF], 0xA4),  # SOUTH (V-flipped $D3)
+                (0x83, [0xC2, 0xCF, 0xDF], 0x24),  # WEST
+                (0x84, [0xC2, 0xCF, 0xDF], 0x64),  # EAST (H-flipped $C2)
+            ):
+                c.reset_all()
+                clear_oam()
+                c.wb(0x7E0010, 0x07)
+                c.wb(0x7E001B, 0x01)
+                c.wb(0x7E005D, 0x04)
+                c.wb(SEA_CURRENT_DIR, cur_dir)
+                c.ww(0x7E0022, 0x0180)
+                c.ww(0x7E00E2, 0x0100)  # sx = $80, cx = $84
+                c.ww(0x7E0020, 0x0170)
+                c.ww(0x7E00E8, 0x0100)  # sy = $70, cy = $76
+                c.wb(0x7E001A, 0x08)
+                c.jsl(fn_oam, m8=True, x8=True, db=0x7E)
+
+                sprites = collect_oam()
+                self.assertEqual(len(sprites), 3, f"dir=${cur_dir:02X} expected 3 8x8 streak sprites")
+                # Slots strictly <= 123 (never touches KORL_DockOam slots 124..127)
+                for slot, sx, sy, _t, _a, hi in sprites:
+                    self.assertLessEqual(slot, 123)
+                    self.assertEqual(hi, 0x00, "Must force 8x8 OAM size ($0A20=0)")
+                # Ordered descending from slot 123 -> 122 -> 121
+                by_emit = sorted(sprites, key=lambda r: -r[0])
+                self.assertEqual([r[3] for r in by_emit], exp_tiles)
+                self.assertEqual(by_emit[0][4], exp_lead_attr)
+
+            # 3. Rising dive bubbles (2 8x8 sprites: $D7 + $CF/$DF) when diving or BubbleTimer > 0
+            for diving, tmr in ((1, 0), (0, 8)):
+                c.reset_all()
+                clear_oam()
+                c.wb(0x7E0010, 0x07)
+                c.wb(0x7E001B, 0x01)
+                c.wb(ZORA_DIVING, diving)
+                c.wb(bubble_tmr, tmr)
+                c.ww(0x7E0022, 0x0180)
+                c.ww(0x7E00E2, 0x0100)
+                c.ww(0x7E0020, 0x0170)
+                c.ww(0x7E00E8, 0x0100)
+                c.wb(0x7E001A, 0x04)
+                c.jsl(fn_oam, m8=True, x8=True, db=0x7E)
+                sprites = collect_oam()
+                self.assertEqual(len(sprites), 2)
+                by_emit = sorted(sprites, key=lambda r: -r[0])
+                self.assertEqual(by_emit[0][3], 0xD7)
+                self.assertIn(by_emit[1][3], (0xCF, 0xDF))
+                self.assertTrue(all(r[5] == 0x00 for r in by_emit))
+
+            # 4. Idle dry frame emits 0 OAM sprites
+            c.reset_all()
+            clear_oam()
+            c.wb(0x7E0010, 0x07)
+            c.wb(0x7E001B, 0x01)
+            c.wb(0x7E005D, 0x00)
+            c.jsl(fn_oam, m8=True, x8=True, db=0x7E)
+            self.assertEqual(collect_oam(), [])
+
+            # 5. Jabu 1F dive guard on 1F-only build ($22:FE00 < $8000): A press returns C=0 (no 1-frame bounce)
+            raw = self.asm_rom.read_bytes()
+            b1_140_hdr = int.from_bytes(raw[0x117E00:0x117E02], "little")
+            if b1_140_hdr < 0x8000:
+                c.reset_all()
+                c.wb(0x7E001B, 0x01)
+                c.ww(0x7E00A0, 0x0131)
+                c.wb(0x7E00F6, 0x80)
+                self.assertEqual(c.jsl(fn_dive, m8=True, x8=True, db=0x07)["C"], 0)
+                c.ww(0x7E00A0, 0x0140)
+                self.assertEqual(c.jsl(fn_dive, m8=True, x8=True, db=0x07)["C"], 1)
         finally:
             c.close()
 

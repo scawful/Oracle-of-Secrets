@@ -130,6 +130,16 @@ JabuWater_CheckDungeonDive:
 {
   JSL JabuWater_IsJabuRoom : BCC .vanilla_y
     JSR JabuWater_TrySurfaceSwitchHook_Near : BCS .no
+    ; On 1F-only builds ($22:FE00 < $8000), 1F Jabu ($0130..$013F) has static
+    ; 0x0C9 water with no B1 dive basin — keep A as a clean swim stroke instead
+    ; of a 1-frame dive + immediate eject bounce.
+    LDA.b $A0 : CMP.b #$40 : BCS .allow_jabu_dive
+    REP #$20
+    LDA.l ExpandedRooms_ExtHeaderPtrs
+    CMP.w #$8000
+    SEP #$20
+    BCC .no
+  .allow_jabu_dive
     LDA.b $F6 : BMI .yes        ; A button new press ($80) dives in Jabu
     BIT.b $3A : BVS .no
     LDA.b $46 : BNE .no

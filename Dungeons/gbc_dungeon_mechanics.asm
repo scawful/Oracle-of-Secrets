@@ -39,16 +39,16 @@ endif
 
 if not(defined("GBC_DUNGEON_MECH_WRAM_DEFINED"))
   !GBC_DUNGEON_MECH_WRAM_DEFINED = 1
-  GbcMech_WramStart     = $7ECFF7
-  GbcMech_LastRoomLo    = $7ECFF7
-  GbcMech_LastRoomHi    = $7ECFF8
-  GbcMech_PrevCrystal   = $7ECFF9
-  GbcMech_NmiPending    = $7ECFFA
-  GbcMech_NmiBridgeIdx  = $7ECFFB
-  GbcMech_FlashTimer    = $7ECFFC
-  GbcMech_PrevShutter   = $7ECFFD
-  GbcMech_CurrentRipple = $7ECFFE
-  GbcMech_WramEnd       = $7ECFFF
+  GbcMech_WramStart     = $7EDD80
+  GbcMech_LastRoomLo    = $7EDD80
+  GbcMech_LastRoomHi    = $7EDD81
+  GbcMech_PrevCrystal   = $7EDD82
+  GbcMech_NmiPending    = $7EDD83
+  GbcMech_NmiBridgeIdx  = $7EDD84
+  GbcMech_FlashTimer    = $7EDD85
+  GbcMech_PrevShutter   = $7EDD86
+  GbcMech_CurrentRipple = $7EDD87
+  GbcMech_WramEnd       = $7EDD88
 endif
 
 !GbcMech_DirNorth     = $81
@@ -601,10 +601,15 @@ GbcMech_Tick:
   SEP #$20
 .after_room_edge
 
-  ; Decrement optional shimmer timer
+  ; Decrement optional shimmer & dive-bubble timers
   LDA.l GbcMech_FlashTimer : BEQ +
     DEC A : STA.l GbcMech_FlashTimer
   +
+if defined("MERMAID_FORM_WRAM_DEFINED")
+  LDA.l Mermaid_BubbleTimer : BEQ +
+    DEC A : STA.l Mermaid_BubbleTimer
+  +
+endif
 
   ; --- 2. Mechanic 2: Crystal / Floor Switch-Bridge Materialization ---
   ; Compute crystal_toggled ($00 low byte = 1 iff ($7EC172 & 1) != GbcMech_PrevCrystal)
@@ -801,6 +806,249 @@ endif
 
 .exit
   REP #$30
+  PLD : PLB : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; =============================================================================
+; Post-Ancilla 8x8 OAM FX: Directional Current Streaks & Rising Dive Bubbles
+; =============================================================================
+; Called every frame from Items/gust_jar.asm post-Ancilla OAM chain (0 B DMA).
+; Draws crisp, subtle 8x8 SP2 sprites strictly outside Link's body silhouette:
+;   - Current streaks (indoors $1B!=0, $5D==$04, $0AAB==0, $0AB9&$7F in 1..4):
+;       3 staggered 8x8 tiles ($C2/$D3 + $CF + $DF) streaming downstream along
+;       Link's flanks (flank = -11/+11/-9 px; never covers Mermaid Link!).
+;   - Rising dive bubbles ($0AAB != 0 or Mermaid_BubbleTimer > 0):
+;       2 tiny 8x8 rising bubbles ($D7, $CF->$DF) drifting softly upward.
+; Preserves full P, A, X, Y, DBR, D, and DP $00..$0D.
+; =============================================================================
+GbcMech_StreamPos:
+  db $F3, $F7, $FB, $FF, $03, $07, $0B, $0E ; -13,-9,-5,-1,+3,+7,+11,+14 (S / E)
+GbcMech_StreamNeg:
+  db $0D, $09, $05, $01, $FD, $F9, $F5, $F2 ; +13,+9,+5,+1,-3,-7,-11,-14 (N / W)
+GbcMech_StreamPhaseOff:
+  db 0, 3, 5
+GbcMech_StreamFlank:
+  db $F5, $0B, $F7                          ; -11, +11, -9 px flanks (clear of body)
+GbcMech_StreamTilesH:
+  db $C2, $CF, $DF                          ; horizontal streak, shimmer, foam dots
+GbcMech_StreamTilesV:
+  db $D3, $CF, $DF                          ; vertical streak, shimmer, foam dots
+GbcMech_BubbleRiseY:
+  db $FC, $FA, $F8, $F6, $F4, $F2, $F0, $EE ; -4..-18 px rising upward
+GbcMech_BubbleSwayX:
+  db $FE, $FF, $00, $01, $02, $01, $00, $FF ; gentle +-2 px sway
+
+; Local helper (M=8, X=16, D=$0000, DBR=$00).
+; Inputs: $04 (16-bit X), $06 (16-bit Y), $08 (tile), $09 (attr), $0A (OAM scan cursor).
+; Allocates next free OAM slot ($7E0801,X == $F0) from $01EC down to $0100 (below KORL_DockOam).
+GbcMech_EmitOam8x8_Near:
+{
+  PHX : PHY
+  REP #$20
+  LDA.b $04 : CMP.w #$0004 : BCC .done_m16
+              CMP.w #$00F5 : BCS .done_m16
+  LDA.b $06 : CMP.w #$0008 : BCC .done_m16
+              CMP.w #$00DD : BCS .done_m16
+  LDX.b $0A
+  SEP #$20
+.scan
+  CPX.w #$0100 : BCC .done
+  LDA.w $0801,X : CMP.b #$F0 : BEQ .write
+  DEX #4
+  BRA .scan
+.write
+  LDA.b $04 : STA.w $0800,X
+  LDA.b $06 : STA.w $0801,X
+  LDA.b $08 : STA.w $0802,X
+  LDA.b $09 : STA.w $0803,X
+  REP #$20
+  TXA : LSR #2 : TAY
+  TXA : SEC : SBC.w #$0004 : STA.b $0A
+  SEP #$20
+  LDA.b #$00 : STA.w $0A20,Y            ; 8x8 size, X-high=0
+  BRA .done
+.done_m16
+  SEP #$20
+.done
+  PLY : PLX
+  RTS
+}
+
+; Local helper (M=16, X=16): returns Y + sign_extend_8(A) in A.
+GbcMech_AddSigned8ToY_Near:
+{
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ +
+    ORA.w #$FF00
+  +
+  STY.b $0C
+  CLC : ADC.b $0C
+  RTS
+}
+
+GbcMech_RenderCurrentAndDiveOam:
+{
+  PHP
+  SEP #$20
+  ; Fast exit unless active underworld ($07) or overworld ($09) gameplay
+  LDA.l $7E0010
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BNE .fast_exit
+.mod_ok
+  ; Active if: (indoors & swimming & !diving & current 1..4) OR diving OR BubbleTimer > 0
+  LDA.l $7E0AAB : BNE .do_render
+if defined("MERMAID_FORM_WRAM_DEFINED")
+  LDA.l Mermaid_BubbleTimer : BNE .do_render
+endif
+  LDA.l $7E001B : BEQ .fast_exit
+  LDA.l $7E005D : CMP.b #$04 : BNE .fast_exit
+  LDA.l $7E0AB9 : AND.b #$7F : BEQ .fast_exit
+  CMP.b #$05 : BCC .do_render
+.fast_exit
+  PLP
+  RTL
+
+.do_render
+  REP #$30
+  PHA : PHX : PHY : PHB : PHD
+  LDA.w #$0000 : TCD
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA
+  SEP #$20
+  LDA.b #$00 : PHA : PLB                ; DBR = $00 for LowRAM/OAM ($0800/$0A20)
+
+  ; Compute Link 8x8-centered screen coords: cx = ($22-$E2)+4, cy = ($20-$E8)+6
+  REP #$30
+  LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
+  CMP.w #$0108 : BCS .pop_done_near
+  LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
+  CMP.w #$00F0 : BCC .coords_ok
+.pop_done_near
+  JMP .pop_done
+
+.coords_ok
+  ; Start scanning free OAM slots below KORL_DockOam ($01F0)
+  LDA.w #$01EC : STA.b $0A
+
+  ; --- Pass A: Crisp 8x8 Directional Water Current Streaks (3 sprites) ---
+  SEP #$20
+  LDA.b $1B : BEQ .pass_bubbles_jmp
+  LDA.w $0AAB : BNE .pass_bubbles_jmp
+  LDA.b $5D : CMP.b #$04 : BNE .pass_bubbles_jmp
+  LDA.w $0AB9 : AND.b #$7F : BEQ .pass_bubbles_jmp
+  CMP.b #$05 : BCC .draw_currents
+.pass_bubbles_jmp
+  JMP .pass_bubbles
+
+.draw_currents
+  PHA                                   ; 1,S = dir (1=N, 2=S, 3=W, 4=E)
+  LDX.w #$0000                          ; X = particle index 0..2
+.cur_p_loop
+  ; Compute staggered phase index Y = ((($1A >> 2) + StreamPhaseOff[X]) & 7)
+  LDA.b $1A : LSR #2
+  CLC : ADC.l GbcMech_StreamPhaseOff,X
+  AND.b #$07
+  REP #$20 : AND.w #$00FF : TAY : SEP #$20
+
+  ; Select stream offset along flow axis -> push on stack
+  LDA 1,S                               ; dir (1=N, 2=S, 3=W, 4=E)
+  CMP.b #$02 : BEQ .use_pos
+  CMP.b #$04 : BEQ .use_pos
+    ; Negative flow (North -Y or West -X)
+    PHX : TYX : LDA.l GbcMech_StreamNeg,X : PLX
+    BRA .got_stream
+.use_pos
+    PHX : TYX : LDA.l GbcMech_StreamPos,X : PLX
+.got_stream
+  PHA                                   ; 1,S = stream_off (8-bit signed), 2,S = dir
+
+  ; Determine vertical (1,2) vs horizontal (3,4)
+  LDA 2,S
+  CMP.b #$03 : BCS .horiz_cur
+
+  ; Vertical current (N/S): dx = flank[X], dy = stream_off, tile = StreamTilesV[X]
+  LDA.l GbcMech_StreamTilesV,X : STA.b $08
+  LDA.b #$24 : STA.b $09                ; SP2, prio 2
+  CPX.w #$0000 : BNE .v_attr_ok
+  LDA 2,S : CMP.b #$02 : BNE .v_attr_ok
+    LDA.b #$A4 : STA.b $09              ; V-flip $D3 for Southward flow
+.v_attr_ok
+  REP #$20
+  LDA.l GbcMech_StreamFlank,X
+  LDY.b $00 : JSR GbcMech_AddSigned8ToY_Near : STA.b $04
+  SEP #$20 : PLA : REP #$20             ; pop stream_off -> A
+  LDY.b $02 : JSR GbcMech_AddSigned8ToY_Near : STA.b $06
+  SEP #$20
+  JSR GbcMech_EmitOam8x8_Near
+  BRA .cur_p_next
+
+.horiz_cur
+  ; Horizontal current (W/E): dx = stream_off, dy = flank[X], tile = StreamTilesH[X]
+  LDA.l GbcMech_StreamTilesH,X : STA.b $08
+  LDA.b #$24 : STA.b $09                ; SP2, prio 2 (Westward)
+  CPX.w #$0000 : BNE .h_attr_ok
+  LDA 2,S : CMP.b #$04 : BNE .h_attr_ok
+    LDA.b #$64 : STA.b $09              ; H-flip $C2 for Eastward flow
+.h_attr_ok
+  SEP #$20 : PLA : REP #$20             ; pop stream_off -> A
+  LDY.b $00 : JSR GbcMech_AddSigned8ToY_Near : STA.b $04
+  LDA.l GbcMech_StreamFlank,X
+  LDY.b $02 : JSR GbcMech_AddSigned8ToY_Near : STA.b $06
+  SEP #$20
+  JSR GbcMech_EmitOam8x8_Near
+
+.cur_p_next
+  INX
+  CPX.w #$0003 : BCS .cur_p_done
+    BRL .cur_p_loop
+.cur_p_done
+  PLA                                   ; pop dir
+
+  ; --- Pass B: Crisp 8x8 Rising Dive / Transition Bubbles (2 sprites) ---
+.pass_bubbles
+  SEP #$20
+  LDA.w $0AAB : BNE .draw_bubbles
+if defined("MERMAID_FORM_WRAM_DEFINED")
+  LDA.l Mermaid_BubbleTimer : BNE .draw_bubbles
+endif
+  BRA .pop_done
+
+.draw_bubbles
+  ; Bubble 0 (right flank, $D7 crisp single bubble)
+  LDA.b $1A : LSR #2 : AND.b #$07
+  REP #$20 : AND.w #$00FF : TAX
+  LDA.l GbcMech_BubbleSwayX,X : CLC : ADC.w #$0006
+  LDY.b $00 : JSR GbcMech_AddSigned8ToY_Near : STA.b $04
+  LDA.l GbcMech_BubbleRiseY,X
+  LDY.b $02 : JSR GbcMech_AddSigned8ToY_Near : STA.b $06
+  SEP #$20
+  LDA.b #$D7 : STA.b $08
+  LDA.b #$24 : STA.b $09
+  JSR GbcMech_EmitOam8x8_Near
+
+  ; Bubble 1 (left flank, staggered +4 phase: $CF lower -> $DF upper fade)
+  LDA.b $1A : LSR #2 : CLC : ADC.b #$04 : AND.b #$07
+  PHA
+  REP #$20 : AND.w #$00FF : TAX
+  LDA.l GbcMech_BubbleSwayX,X : EOR.w #$00FF : INC A : SEC : SBC.w #$0006
+  LDY.b $00 : JSR GbcMech_AddSigned8ToY_Near : STA.b $04
+  LDA.l GbcMech_BubbleRiseY,X
+  LDY.b $02 : JSR GbcMech_AddSigned8ToY_Near : STA.b $06
+  SEP #$20
+  PLA : CMP.b #$04 : BCS .b1_fade
+    LDA.b #$CF : BRA .b1_tile
+.b1_fade
+    LDA.b #$DF
+.b1_tile
+  STA.b $08
+  LDA.b #$24 : STA.b $09
+  JSR GbcMech_EmitOam8x8_Near
+
+.pop_done
+  REP #$30
+  PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
   PLD : PLB : PLY : PLX : PLA : PLP
   RTL
 }
