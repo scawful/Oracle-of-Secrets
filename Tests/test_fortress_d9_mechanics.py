@@ -373,18 +373,24 @@ class FortressD9Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get16(0x7E2000 + off_a), TILE_RED)
             self.assertEqual(h.get(D9CF_TOGGLE_CT), 3)
 
-            # Step 6b (P1-4): Re-enter solved room $001C after visiting a non-Tag-$39 room
-            # (simulating room load resetting $0468/$068E/$0690 closed and clearing $0403/$0466,
-            # leaving D9CF_ROOM_LO == $1C and SRAM flag set) -> shutters reopen immediately!
+            # Step 6b (P1-4 + P2): Re-enter solved room $001C after visiting a non-Tag-$39 room
+            # (simulating room load resetting $0468/$068E/$0690 closed and clearing $0403/$0466/$11,
+            # leaving D9CF_ROOM_LO == $1C and SRAM flag set) -> shutters reopen via $11=$05!
             h.put(0x7E0468, 0x01)
             h.put(0x7E068E, 0x01)
             h.put(0x7E0690, 0x01)
             h.put(0x7E0466, 0x00)
             h.put(0x7E0403, 0x00)
+            h.put(0x7E0011, 0x00)
             h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
             self.assertEqual((h.get(0x7E0468), h.get(0x7E068E), h.get(0x7E0690)), (0, 0, 0))
+            self.assertEqual(h.get(0x7E0011), 0x05, "Closed trap shutters must fire $11=$05 on re-entry")
             self.assertEqual(h.get(0x7E0466), 0x01)
             self.assertTrue(h.get(0x7E0403) & 0x20)
+            # Subsequent tick once shutters are open must NOT re-fire $11=$05
+            h.put(0x7E0011, 0x00)
+            h.call("FortressD9_ColorFloor_Main", db=0x01, long_call=True)
+            self.assertEqual(h.get(0x7E0011), 0x00)
 
             # Step 6c (P1-4): Stale transient State=1 on an UNSOLVED room (no $0403/SRAM flag)
             # resets cleanly instead of softlocking! Also verifies Frost Wing room $008C (>= $80).
