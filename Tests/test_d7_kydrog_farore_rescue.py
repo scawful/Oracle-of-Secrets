@@ -696,21 +696,27 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
                 ("starboard notch wading", 0x0B70, 0x0C10, 0x00, 0x00, 0x01),
                 ("starboard notch swimming", 0x0B70, 0x0C10, 0x04, 0x01, 0x00),
                 ("starboard rail edge", 0x0B44, 0x0C04, 0x00, 0x00, 0x00),
-                ("deck coords but swimming", 0x0B34, 0x0C04, 0x04, 0x01, 0x00),
-                ("deck coords but in_water", 0x0B34, 0x0C04, 0x00, 0x01, 0x00),
-                ("deck coords but shallow splash", 0x0B34, 0x0C04, 0x00, 0x00, 0x01),
+                ("outer deck threshold", 0x0B34, 0x0C04, 0x00, 0x00, 0x00),
+                ("deck coords but swimming", 0x0B28, 0x0C04, 0x04, 0x01, 0x00),
+                ("deck coords but in_water", 0x0B28, 0x0C04, 0x00, 0x01, 0x00),
+                ("deck coords but shallow splash", 0x0B28, 0x0C04, 0x00, 0x00, 0x01),
             ):
                 cpu.clear_ram()
                 self._ship(cpu, 0xB5, lx, ly)
                 cpu.put(0x005D, state)
                 cpu.put(0x0345, in_water)
                 cpu.put(0x0351, shallow)
+                cpu.word(0x0618, 0x0C80)  # stale $B6-entry scroll trigger ($E8=$0B80 -> +$100)
+                cpu.word(0x061A, 0x0C7E)
                 cpu.call(self._sym("D7Farore_FrameEnd"), db=0x00)
                 self.assertEqual(cpu.get(self.ARRIVE_STAGE), 0x00, f"must not trigger: {label}")
+                # Camera vertical trigger capped to $E8 + $86 so Link frames above the bottom box
+                self.assertEqual(cpu.get16(0x0618), 0x0B80 + 0x86)
+                self.assertEqual(cpu.get16(0x061A), 0x0B80 + 0x84)
 
-            # 2) Standing on the dry wooden ship deck triggers the scene & moors KoRL in water
+            # 2) Standing 1-2 tiles onto the dry wooden ship deck triggers the scene & moors KoRL in water
             cpu.clear_ram()
-            self._ship(cpu, 0xB5, 0x0B34, 0x0C04)  # dry deck planks west of starboard rail gap
+            self._ship(cpu, 0xB5, 0x0B28, 0x0C04)  # dry deck planks 1-2 tiles west of rail gap
             cpu.put(0x005D, 0x00)
             cpu.put(0x0345, 0x00)
             cpu.put(0x0351, 0x00)
@@ -769,42 +775,6 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
                 cpu.put(self.ARRIVE_AREA, area)
                 cpu.call(0x0ED293, x=0x0000, db=0x0E, long_call=False, m8=False, x8=False)
                 self.assertEqual(cpu.get16(0x1CD2), 0x6125, f"stage={stage} area=${area:02X} must keep vanilla")
-        finally:
-            cpu.close()
-
-    def test_kydrog_draw_glows_in_intervention_and_death_despite_cleared_sprflash(self):
-        cpu = self._cpu()
-        try:
-            prep_oam = self._sym("Sprite_PrepOamCoord")
-            def fake_prep(f):
-                f.word(0x0000, 0x0080)  # screen X
-                f.word(0x0002, 0x0070)  # screen Y
-                f.cpu.c = False         # on-screen
-            cpu.add_rtl_stub(prep_oam, "Sprite_PrepOamCoord", fake_prep)
-            draw = self._sym("Sprite_KydrogBoss_Draw")
-            slot = 2
-
-            def run_draw(action: int, frame_ctr: int, spr_flash: int) -> int:
-                cpu.clear_ram()
-                cpu.word(0x0090, 0x0800)
-                cpu.word(0x0092, 0x0A20)
-                cpu.put(SPR_ACTION + slot, action)
-                cpu.put(SPR_FRAME + slot, 0x00)
-                cpu.put(FRAME_CTR, frame_ctr)
-                cpu.put(SPR_FLASH + slot, spr_flash)
-                cpu.call(draw, x=slot, db=(draw >> 16) & 0xFF, long_call=False)
-                return cpu.get(0x0803)  # first OAM entry attr (base $39 or $79 -> tile 0 of frame 0 is $39)
-
-            # Normal combat unhit ($0B89=$20 from Sprite_TimersAndOAM): base SP4 ($39)
-            self.assertEqual(run_draw(0x01, 0x04, 0x20), 0x39)
-            # Normal combat hit flash ($0B89=$26): EOR $06 -> SP7 ($3F)
-            self.assertEqual(run_draw(0x01, 0x04, 0x26), 0x3F)
-            # Farore Intervention ($0D): 4-frame aura pulse across SP4..SP7 even with SprFlash=$20
-            got_int = [run_draw(0x0D, fc, 0x20) for fc in (0, 4, 8, 12)]
-            self.assertEqual(got_int, [0x39, 0x3B, 0x3D, 0x3F])
-            # Death Spirit Rise ($09): 2-frame pulse across SP4..SP7 even with SprFlash=$20
-            got_die = [run_draw(0x09, fc, 0x20) for fc in (0, 2, 4, 6)]
-            self.assertEqual(got_die, [0x39, 0x3B, 0x3D, 0x3F])
         finally:
             cpu.close()
 

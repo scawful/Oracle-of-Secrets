@@ -272,7 +272,7 @@ ROUTE = [
     ("pier", 0x0B81, 0x0CAA, "walk"),
     ("gap", 0x0B71, 0x0C58, "swim2"),
     ("notch", 0x0B64, 0x0C04, "wade"),
-    ("deck", 0x0B34, 0x0C04, "board_deck"),
+    ("deck", 0x0B28, 0x0C04, "board_deck"),
 ]
 SHOTS = {"bay": ("15_swim1", "Swim 1: $B7 bay toward the $B6 tip"),
          "tip": ("16_b6_tip", "Ashore on the $B6 sandbar tip"),

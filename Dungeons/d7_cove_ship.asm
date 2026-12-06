@@ -38,15 +38,16 @@
 !D7Ship_Lower        = $B5
 
 ; Farore on deck, on the wooden planks NW of the starboard rail gap.
-; Positioned clear of the boarding threshold ($0B40) and high enough that
-; she + Link stay cleanly above the forced-bottom text box (screen Y 144..208).
-!D7Ship_FaroreX      = $0B20      ; world X of her 16 px body
+; Positioned clear of the boarding threshold ($0B40) so Link walks 1-2 tiles
+; onto the deck before triggering, with Farore, Link, and KoRL all framed
+; cleanly above the forced-bottom text box (screen Y 143..208).
+!D7Ship_FaroreX      = $0B14      ; world X of her 16 px body
 !D7Ship_FaroreY      = $0BE0      ; world Y of her lower half (upper half 12 px above)
-; Dry wooden deck trigger bounds (excludes the rail edge $0B40+ and water $0B50+).
+; Dry wooden deck trigger bounds (1-2 tiles inside the starboard rail gap $0B40).
 !D7Ship_DeckX0       = $0AC0
-!D7Ship_DeckX1       = $0B3B
+!D7Ship_DeckX1       = $0B2E
 !D7Ship_DeckY0       = $0BC0
-!D7Ship_DeckY1       = $0C40
+!D7Ship_DeckY1       = $0C20
 ; Fixed mooring spot in pure deep water ($02C3, $09) just north of the
 ; starboard shallow-water notch (y=28 $0BC0..$0BCF, x=23..24 $0B70..$0B8F).
 ; Keeps KoRL in deep water so A/R re-board stays mounted ($5D=$04, no shallow
@@ -318,10 +319,21 @@ D7Ship_Update:
 
   JSR D7Ship_DrawFarore
 
-  ; On-deck trigger: wait until Link has climbed out of the water onto the
-  ; dry wooden Lyra Ship deck before Farore speaks and calls the King of Red Lions.
+  ; On-deck trigger: wait until Link has climbed out of the water and walked
+  ; 1-2 tiles onto the dry wooden Lyra Ship deck before Farore speaks.
   LDA.l D7Cove_Flags : AND.b #!D7Cove_MetKoRL : BNE .done
   LDA.l SkyD8_ArriveStage : BNE .done
+  ; Crossing west from $B6 (1x1) at $0CAA leaves $0618 ~$9C below $E8, which
+  ; pins Link at screen Y ~144 (behind the bottom text box border). Cap $0618
+  ; to $E8+$86 while approaching the ship so vanilla Overworld_Camera frames
+  ; Link (~114..132), Farore (~74..102), and KoRL (~46..70) above y=143.
+  REP #$20
+  LDA.b $E8 : CLC : ADC.w #$0086
+  CMP.w $0618 : BCS .cam_ok
+    STA.w $0618
+    DEC #2 : STA.w $061A
+  .cam_ok
+  SEP #$20
   ; Never trigger while swimming ($5D=$04), in water ($0345!=0), or wading ($0351!=0).
   LDA.b $5D : ORA.w $0345 : ORA.w $0351 : BNE .done
   REP #$20
