@@ -155,7 +155,7 @@ AbyssGbcSpr_Sheet_AC:
   incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AC.lz2"
 AbyssGbcSpr_Sheet_AD:
   incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AD.lz2"
-assert pc() <= $730000, "AbyssGbcSpr Bank $72 boss sheets overflowed"
+assert pc() <= $72F700, "AbyssGbcSpr Bank $72 boss sheets overflowed into $72F700 GBC sprite overflow"
 pullpc
 
 assert pc() == !_AbyssGbcSpr_EntryPC, "AbyssGbcSpr leaked Bank $2C cursor bytes"
