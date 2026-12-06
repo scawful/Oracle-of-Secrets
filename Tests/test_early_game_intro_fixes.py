@@ -501,6 +501,9 @@ org $0EDD40 : RTL
 org $2FFE00
 SelectReactionMessage:
   RTL
+SkyElev_CheckOw84Door:
+  CLC
+  RTL
 
 org $358000
 incsrc "Overworld/entrances.asm"
