@@ -143,6 +143,11 @@ else
 endif
 
     .styled
+if defined("PART00_POLISH_DEFINED")
+    JSL Part00_CheckIntroClosedDoor : BCC +
+      RTL
+    +
+endif
     PHY
     JSL Overworld_DrawMap16_Persist
 

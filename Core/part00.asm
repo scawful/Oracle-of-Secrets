@@ -481,6 +481,31 @@ Part00_CheckIntroLockedEntrance:
   RTL
 }
 
+; Gate closed OverworldDoorStyles doors on Wayward Village ($23) from visually
+; swinging open while GameState < 2 (matching Part00_CheckIntroLockedEntrance).
+; Plays debounced SFX2.$3C ($012E, gated by $04B8) when forbidden.
+; In: M = 16, X = 16.
+; Out: C clear -> allow (A, X, Y, M = 16, X = 16 preserved);
+;      C set   -> forbid (M = 8, X = 8, debounced SFX2.$3C played; caller RTLs).
+Part00_CheckIntroClosedDoor:
+{
+  PHA
+  LDA.l $7E040A : CMP.w #$0023 : BNE .allow
+  LDA.l GameState : AND.w #$00FF : CMP.w #$0002 : BCS .allow
+  PLA
+  SEP #$30
+  LDA.l $7E04B8 : BNE .forbid_done
+    LDA.b #$01 : STA.l $7E04B8
+    LDA.b #$3C : STA.l $7E012E ; SFX2.$3C locked/error buzz (no follower message)
+  .forbid_done
+  SEC
+  RTL
+  .allow
+  PLA
+  CLC
+  RTL
+}
+
 ; Gate the $00FD -> $00ED north spiral staircase closed during Part 0 (GameState < 2)
 ; so Link cannot reach Mt. Crenel ($36) via $00ED before finishing the intro hole route.
 ; In: M = 8, X = 8, Y = $30..$33 stair attribute, DB = $01.
