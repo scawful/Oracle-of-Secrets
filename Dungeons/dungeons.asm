@@ -38,6 +38,15 @@ incsrc "Dungeons/house_walls.asm"
 incsrc "Dungeons/Objects/object_handler.asm"
 print  "End of object_handler.asm         ", pc
 
+; Fortress of Secrets (D9) Color Floor & GBC Minecart mechanics (Bank $2A tail, 0 B in Bank $2C)
+!FORTRESS_D9_MECHANICS_DEFINED = 1
+pushpc
+org $2AF820 ; @manifest-org-bank=$2A
+incsrc "Dungeons/fortress_d9_mechanics.asm"
+print "End of Fortress D9 Mechanics ($2A) ", pc
+assert pc() <= $2B0000, "Dungeons/fortress_d9_mechanics.asm exceeded Bank $2A tail ($2AF820-$2AFFFF)"
+pullpc
+
 ; Tag: Holes8
 incsrc "Dungeons/together_warp_tag.asm"
 
