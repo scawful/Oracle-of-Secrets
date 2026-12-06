@@ -64,6 +64,9 @@ endif
 !GbcMech_ExpBase      = $0128
 !GbcMech_ExpEnd       = $0150
 
+; Vanilla Bank $07 Link_ResetSwimmingState ($07:983A: PHB : PHK : PLB : STZ $02CB ...)
+!GbcMech_ResetSwim    = $07983A
+
 pushpc
 org $629800 ; @manifest-org-bank=$62
 GbcMech_Bank62Start:
@@ -699,12 +702,48 @@ GbcMech_Tick:
   LDA.w $0468 : STA.l GbcMech_PrevShutter
 .after_shutter_persist
 
-  ; --- 4. Mechanic 1: GBC Water Currents (GbcMech_CurrentTable) ---
+  ; --- 4. Mechanic 1: GBC Water Currents & Jabu Dry/Shallow Swim Exit ---
   ; Compute Link's body-center Tile8: tx -> $00, ty -> $02, col_off -> $04
   REP #$30
   LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : LSR #3 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$000C : AND.w #$01FF : LSR #3 : STA.b $02
   ASL #6 : ORA.b $00 : STA.b $04
+
+  ; 4a. Jabu dry/shallow swim exit ($0130..$0134 / $0140..$0144):
+  ; Vanilla ALTTP LinkState_Swimming indoors only exits $5D=$04 on water-stairs
+  ; ($30..$37), leaving Link stuck land-swimming in Mermaid ($0E) after crossing
+  ; from 0x0C9 ($08) onto 0x0C8 shallow ($09), 0x0C7/0x0C5 dry floor ($00), or
+  ; 0xFD0 floor switch ($24). Cleanly exit swimming & restore GBC ($06) here.
+  LDA.b $A0
+  CMP.w #$0130 : BCC .after_swim_exit
+  CMP.w #$0135 : BCC .chk_jabu_swim_exit
+  CMP.w #$0140 : BCC .after_swim_exit
+  CMP.w #$0145 : BCS .after_swim_exit
+.chk_jabu_swim_exit
+  SEP #$20
+  LDA.b $5D : CMP.b #$04 : BNE .after_swim_exit_m16
+  LDA.w $0AAB : ORA.b $4D : BNE .after_swim_exit_m16
+  LDX.b $04
+  LDA.l $7F2000,X
+  BEQ .do_swim_exit                     ; $00 dry floor / dais / materialized bridge
+  CMP.b #$09 : BEQ .do_swim_exit        ; $09 shallow wading water (0x0C8)
+  CMP.b #$24 : BNE .after_swim_exit_m16 ; $24 floor switch (0xFD0)
+.do_swim_exit
+  STZ.b $5D
+  STZ.w $0345
+  STZ.w $0351
+  STZ.b $5E
+  LDA.b #$00 : STA.l GbcMech_CurrentRipple
+  LDA.w $0AB9 : BPL +
+    STZ.w $0AB9
+  +
+  JSL !GbcMech_ResetSwim                ; Link_ResetSwimmingState (clears $02CB/$034F/$032A + accel)
+if !DISABLE_MASKS == 0
+  JSL Mermaid_Maintain|$800000          ; immediately restore GBC ($06) on same frame
+endif
+.after_swim_exit_m16
+  REP #$20
+.after_swim_exit
 
   STZ.b $06                             ; $06 low = room_has_zones flag
   LDX.w #$0000

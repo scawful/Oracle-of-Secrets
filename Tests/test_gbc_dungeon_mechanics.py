@@ -295,6 +295,35 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
             c.jsl(fn_maint, m8=True, x8=True, db=0x07)
             self.assertEqual(c.rb(0x7E02B2), 0x00)
             self.assertEqual(c.rb(0x7E00BC), 0x10)
+
+            # 3. Jabu dry/shallow swim exit in GbcMech_Tick: swimming out of $08 onto
+            #    $09 (shallow 0x0C8), $00 (dry floor/bridge), or $24 (floor switch)
+            #    clears $5D/$0345/$0351/$033C/$0AB9 and immediately restores GBC ($06)!
+            fn_tick = lbl["GbcMech_Tick"]
+            for exit_col in (0x09, 0x00, 0x24):
+                c.reset_all()
+                c.wb(0x7E001B, 0x01)
+                c.wb(0x7E0010, 0x07)
+                c.wb(0x7E0011, 0x00)
+                c.ww(0x7E00A0, 0x0130)
+                c.ww(0x7E048E, 0x0130)
+                c.wb(0x7EF3CA, 0x40)  # Eon Abyss
+                c.wb(0x7E02B2, 0x0E)  # Mermaid form
+                c.wb(0x7E00BC, 0x3B)
+                c.wb(0x7E005D, 0x04)  # swimming
+                c.wb(0x7E0345, 0x01)
+                c.wb(0x7E0351, 0x01)
+                c.ww(0x7E033C, 0x0010)
+                c.wb(SEA_CURRENT_DIR, 0x83)
+                c.ww(0x7E0022, 24 * 8 - 8)
+                c.ww(0x7E0020, 16 * 8 - 12)
+                c.wb(0x7F2000 + _col_off(24, 16), exit_col)
+                c.jsl(fn_tick, m8=True, x8=True, db=0x07)
+                self.assertEqual(c.rb(0x7E005D), 0x00, f"col=${exit_col:02X} stuck in $5D=4")
+                self.assertEqual(c.rb(0x7E0345), 0x00, f"col=${exit_col:02X} stuck in $0345=1")
+                self.assertEqual(c.rw(0x7E033C), 0x0000, f"col=${exit_col:02X} stale swim accel")
+                self.assertEqual(c.rb(SEA_CURRENT_DIR), 0x00, f"col=${exit_col:02X} stale current")
+                self.assertEqual(c.rb(0x7E02B2), 0x06, f"col=${exit_col:02X} did not restore GBC $06")
         finally:
             c.close()
 
