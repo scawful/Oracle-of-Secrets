@@ -562,6 +562,8 @@ MinishHop_ProbePreCollision:
     CMP.b #$AD : BEQ .exit_fast
     ; Only areas with a stump (Masks/minish_stump_areas.asm). X/Y are 8-bit.
     TAX : LDA.l MinishStumpAreas|$800000, X : BEQ .exit_fast
+    ; Only while a listed stump cell is within reach of the probes below.
+    JSR MinishHop_StumpInReach : BCC .exit_fast
 
     REP #$30
     LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
@@ -585,6 +587,40 @@ MinishHop_ProbePreCollision:
   SEP #$30
   PLY : PLX : PLB : PLP
   RTL
+}
+
+; Carry set when a stump cell of this area (Masks/minish_stump_areas.asm)
+; overlaps the box MinishHop_ProbeOW can read: X-17..X+32 by Y-9..Y+40, so a
+; cell origin within X-32..X+32 and Y-24..Y+40. Checked with margin as
+; X-40..X+40 and Y-32..Y+48, modulo the area's map16 wrap ($070A/$070E) like
+; the tile lookup. Carry clear means every probe read would miss $64.
+; Entry: X = area ($8A, table byte nonzero), M=8, X=8, DBR=$00, DP=$0000.
+; Exit: M=8, X=8. Clobbers A/X/Y; keeps $00-$0F.
+MinishHop_StumpInReach:
+{
+  REP #$30
+  LDA.w $070E : ASL #3 : ORA.w #$000F : PHA                 ; X wrap mask (px)
+  LDA.w $070A : ORA.w #$000F : PHA                          ; Y wrap mask (px)
+  LDA.l MinishStumpAreas|$800000, X : AND.w #$00FF : DEC A : TAX
+  .next
+    LDA.l MinishStumpCells|$800000, X : AND.w #$00FF
+    CMP.w #$00FF : BEQ .none
+    ASL #4 : SEC : SBC.b $22 : CLC : ADC.w #$0028
+    AND 3, S : CMP.w #$0051 : BCS .skip                     ; |dx| <= 40
+    LDA.l MinishStumpCells+1|$800000, X : AND.w #$00FF
+    ASL #4 : SEC : SBC.b $20 : CLC : ADC.w #$0020
+    AND 1, S : CMP.w #$0051 : BCC .found                    ; dy -32..+48
+  .skip
+    INX #2
+    BRA .next
+  .none
+  PLA : PLA
+  SEP #$30
+  CLC : RTS
+  .found
+  PLA : PLA
+  SEP #$30
+  SEC : RTS
 }
 
 ; Direct OW $64 collision entry from MinishPortal_Tick ($07DAF2 outside $90/$AD).
