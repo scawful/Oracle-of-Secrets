@@ -69,64 +69,43 @@ CheckForBook:
 
 PedestalPlaque:
 {
-  LDA.b AreaIndex : CMP.b #$1E : BEQ .zora_temple
-                    CMP.b #$36 : BEQ .goron_desert
-                    CMP.b #$4B : BEQ .fortress_secrets
-                    CMP.b #$1B : BEQ .castle_moat
-  LDX.b #(.shrine_areas_end-.shrine_areas)-1
-.find_shrine
-  CMP.l .shrine_areas, X : BEQ .shrine_matched
-  DEX : BPL .find_shrine
-  JMP .check_unread_only
+  LDA.b AreaIndex
+  LDX.b #(PedestalPlaque_Areas_End-PedestalPlaque_Areas)-1
+.find_area
+  CMP.l PedestalPlaque_Areas, X : BEQ .matched
+  DEX : BPL .find_area
+  BRA .check_unread_only
 
-.zora_temple
-  LDA.l $7EF29E : AND.b #$20 : BNE .zora_plaque
-    LDA.b SongFlag : CMP.b #$03 : BNE .zora_plaque
-      LDA.b #$01 : STA.w $04C6
-      STZ.b SongFlag
-      JMP .return
-.zora_plaque
+.matched
+  ; Area-specific plaque triggers (Zora Temple song gate, Castle Moat drawbridge).
+  CMP.b #$1E : BNE .check_castle_moat
+    LDA.l $7EF29E : AND.b #$20 : BNE .plaque_read
+      LDA.b SongFlag : CMP.b #$03 : BNE .plaque_read
+        LDA.b #$01 : STA.w $04C6
+        STZ.b SongFlag
+        BRA .return
+
+.check_castle_moat
+  CMP.b #$1B : BNE .plaque_read
+    LDA.b #$01 : STA.w $02ED
+    CPY.b #$01 : BNE .check_unread_only
+    LDA.w $04C6 : BNE .lookup_msg
+    LDA.l $7EF280+$1B : AND.b #$20 : BNE .lookup_msg
+      LDA.b #$02 : STA.w $04C6
+      STZ.b $B0 : STZ.b $C8
+      REP #$20
+      LDA.w $0618 : STA.w CameraCache
+      SEP #$20
+      BRA .lookup_msg
+
+.plaque_read
   LDA.b #$01 : STA.w $02ED
   CPY.b #$01 : BNE .check_unread_only
-  LDA.b #!PedestalMsg_ZoraTemple&$FF
-  LDY.b #!PedestalMsg_ZoraTemple>>8
-  JMP .show_msg
 
-.castle_moat
-  LDA.b #$01 : STA.w $02ED
-  CPY.b #$01 : BNE .check_unread_only
-  LDA.w $04C6 : BNE .castle_msg
-  LDA.l $7EF280+$1B : AND.b #$20 : BNE .castle_msg
-    LDA.b #$02 : STA.w $04C6
-    STZ.b $B0 : STZ.b $C8
-    REP #$20
-    LDA.w $0618 : STA.w CameraCache
-    SEP #$20
-.castle_msg
-  LDA.b #!PedestalMsg_CastleMoat&$FF
-  LDY.b #!PedestalMsg_CastleMoat>>8
-  BRA .show_msg
-
-.goron_desert
-  LDA.b #$01 : STA.w $02ED
-  CPY.b #$01 : BNE .check_unread_only
-  LDA.b #!PedestalMsg_GoronDesert&$FF
-  LDY.b #!PedestalMsg_GoronDesert>>8
-  BRA .show_msg
-
-.fortress_secrets
-  LDA.b #$01 : STA.w $02ED
-  CPY.b #$01 : BNE .check_unread_only
-  LDA.b #!PedestalMsg_Fortress&$FF
-  LDY.b #!PedestalMsg_Fortress>>8
-  BRA .show_msg
-
-.shrine_matched
-  LDA.b #$01 : STA.w $02ED
-  CPY.b #$01 : BNE .check_unread_only
+.lookup_msg
   TXA : ASL A : TAX
-  LDA.l .shrine_messages+1, X : TAY
-  LDA.l .shrine_messages, X
+  LDA.l PedestalPlaque_Messages+1, X : TAY
+  LDA.l PedestalPlaque_Messages, X
   BRA .show_msg
 
 .check_unread_only
@@ -140,13 +119,19 @@ PedestalPlaque:
 
 .return
   RTS
-
-.shrine_areas
-  db $91, $B0, $A6
-.shrine_areas_end
-.shrine_messages
-  dw !PedestalMsg_ShrineWisdom
-  dw !PedestalMsg_ShrinePower
-  dw !PedestalMsg_ShrineCourage
 }
+
+; Indexed plaque area -> message table (indices 0..6; unread fallback uses !PedestalMsg_Hylian).
+PedestalPlaque_Areas:
+  db $1B, $36, $4B, $91, $B0, $A6, $1E
+PedestalPlaque_Areas_End:
+
+PedestalPlaque_Messages:
+  dw !PedestalMsg_CastleMoat     ; 0: Kalyxo Castle Moat ($1B)
+  dw !PedestalMsg_GoronDesert    ; 1: Goron Desert ($36)
+  dw !PedestalMsg_Fortress       ; 2: Fortress of Secrets ($4B)
+  dw !PedestalMsg_ShrineWisdom   ; 3: Shrine of Wisdom ($91)
+  dw !PedestalMsg_ShrinePower    ; 4: Shrine of Power ($B0)
+  dw !PedestalMsg_ShrineCourage  ; 5: Shrine of Courage ($A6)
+  dw !PedestalMsg_ZoraTemple     ; 6: Zora Temple ($1E)
 

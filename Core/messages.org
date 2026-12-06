@@ -356,10 +356,11 @@ You found the Mirror of Time!
 [V]the abyss[...]
 
 ** 6F - Master Sword
+(Source-owned: Core/minish_tutorials.asm.)
 [W:02][S:03]You've obtained the legendary
 [2]Master Sword! With it, you can
-[3]vanquish the darkness of the[K]
-[V]Eon Abyss and save Farore!
+[3]shatter the veil of the[K]
+[V]Eon Abyss!
 
 ** 70 - Meadow Blade Kalyxo Castle Telepathy
 (Source-owned: Core/farore_meadow_blade_070.asm.)
