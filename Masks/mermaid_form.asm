@@ -205,5 +205,5 @@ endif
 }
 
 Mermaid_Bank71End:
-assert pc() <= $720000
+assert pc() <= $71F700, "Mermaid form code overflowed into the D7 ship kit slice ($71F700, gen_wall_profiles.py)"
 pullpc
