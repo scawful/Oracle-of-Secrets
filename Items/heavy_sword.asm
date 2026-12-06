@@ -607,8 +607,14 @@ RedRock_ContractPlaqueTalk:
   STZ.w SprFrame, X
   STZ.w SprMiscC, X
 
+  ; The plaque's base row is solid, so Link stops 16 px below the read point
+  ; and the sprite's own box ($02, ends at +20) never meets his (+8..+16).
+  ; Read with vanilla box $0A (x -8 w 32, y -8 h 40) for this check only.
+  LDA.w SprHitbox, X : PHA
+  AND.b #$E0 : ORA.b #$0A : STA.w SprHitbox, X
   LDY.b #(!REDROCK_CONTRACT_MSG>>8) : LDA.b #(!REDROCK_CONTRACT_MSG&$FF)
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+  PLA : STA.w SprHitbox, X ; PLA/STA leave C (message shown) alone
   BCC .exit
   LDA.l RedRockQuestFlags : ORA.b #!RedRock_ContractRead : STA.l RedRockQuestFlags
 .exit
