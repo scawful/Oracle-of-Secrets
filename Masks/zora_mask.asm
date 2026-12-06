@@ -231,11 +231,13 @@ ZoraSwim_LatchSeaCurrent:
   LDA.l !KORL_Mounted : BNE .clear
 
   LDA.b $1B : BEQ .overworld
-    ; Dungeon: a Root Nexus sap emitter (Sprites/Objects/root_nexus_devices.asm)
-    ; writes dir | $80 on each frame Link is in its lane. Sprites run after Link,
-    ; so bit 7 here means "still in a lane last frame"; no bit 7 clears.
+    ; Dungeon: a Root Nexus sap emitter or Jabu/D4 current writes dir | $80 on
+    ; each frame Link is in its lane. Skip oversized Ancilla #$15 splash blobs
+    ; indoors — crisp 8x8 directional current streaks render in
+    ; GbcMech_RenderCurrentAndDiveOam instead.
     LDA.w !SeaCurrentDir : BPL .clear
-    AND.b #$7F : BRA .store
+    AND.b #$7F : STA.w !SeaCurrentDir
+    RTL
   .overworld
   LDA.w $03F1 : AND.b #$0F : BEQ +
     LDA.b #$01 : BRA .store
@@ -572,9 +574,11 @@ else
 endif
 
           .dive_dungeon
-          ; Splash effect
-          LDA.b #$15 : LDY.b #$00
-          JSL   AddTransitionSplash
+          ; Subtle water plunge SFX + crisp 8x8 bubble burst (no oversized Ancilla #$15 blob)
+          LDA.b #$24 : STA.w $012E
+if defined("MERMAID_FORM_WRAM_DEFINED")
+          LDA.b #$10 : STA.l Mermaid_BubbleTimer
+endif
 
           STZ $5D ; reset player to ground state
           STZ $EE ; move link to lower level
@@ -641,8 +645,11 @@ else
   LDA $3A : AND.b #$BF : STA $3A
 endif
   {
-    ; Restore Swimming Effects
-    LDA.b #$15 : LDY.b #$00 : JSL AddTransitionSplash
+    ; Restore Swimming Effects (subtle SFX + crisp 8x8 bubble burst, no oversized blob)
+    LDA.b #$24 : STA.w $012E
+if defined("MERMAID_FORM_WRAM_DEFINED")
+    LDA.b #$10 : STA.l Mermaid_BubbleTimer
+endif
     .remove_dive
     LDA #$04 : STA $5D ; Set Link to Swimming State
 
