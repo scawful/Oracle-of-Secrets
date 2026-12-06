@@ -149,13 +149,16 @@ assert pc() == $05ECA2
 endif
 
 ; =========================================================
-; Impa = Zelda Reveal & 4BPP Swap (Q4 Opt A, Bank $6A $6A9600..$6A97FF)
+; Impa = Zelda Reveal & 4BPP Swap (Q4 Opt A, Bank $6A $6A95E0..$6A97FF)
 ; Reuses existing DreamMemory_ZeldaGfx ($2AF000) & DreamMemory_ZeldaPal ($2AF800)
 ; from Sprites/NPCs/dream_wisdom.asm without duplicating art bytes.
 ; =========================================================
-org $6A9600 ; @manifest-org-bank=$6A
+org $6A95E0 ; @manifest-org-bank=$6A
 
 ; Check whether current map is Hall of Secrets (Indoors $0012) or Wayward Village (OW $23).
+; On OW $23 outdoors, yield VRAM $5C60-$5FC0 + PAL_SPR4A to PigMoblin while Moblin Siege
+; is active (pre-peacetime) so Revealed Zelda and Siege Moblins never collide.
+; Indoors in Hall of Secrets ($0012) PigMoblin never spawns, so reveal always works there.
 ; Entry/Exit: M=8, X=8, X/Y/DBR preserved; C=1 if at reveal site, C=0 otherwise.
 ImpaZelda_IsRevealSite:
 {
@@ -167,6 +170,10 @@ ImpaZelda_IsRevealSite:
   .outdoors
   LDA.l SavedWorld : BNE .no
   LDA.b $8A : CMP.b #$23 : BNE .no
+  LDA.l MakuTreeQuest
+  BIT.b #!MakuTree_GameCleared : BNE .allow_ow23
+  BIT.b #!MakuTree_SiegeActive : BNE .no
+  .allow_ow23
   SEC
   RTS
   .no
@@ -202,6 +209,10 @@ Impa_SelectSanctuaryMessage_Long:
 
   .peacetime
   ORA.b #!MakuTree_ZeldaRevealed : STA.l MakuTreeQuest
+  PHB
+  LDA.b #$7E : PHA : PLB
+  STZ.w SprMiscD, X
+  PLB
   LDA.b #(!ImpaZelda_MsgPeacetime&$FF)
   LDY.b #(!ImpaZelda_MsgPeacetime>>8)
   RTL
@@ -217,9 +228,10 @@ Impa_SelectSanctuaryMessage_Long:
 
 if defined("DW_Room")
 ; Hook replacing `JSL SpriteDraw_Maiden` ($05EC9E).
-; Pre-reveal or outside HoS/Wayward: tail-calls vanilla SpriteDraw_Maiden ($0DCE5F).
-; Post-reveal in HoS ($0012) or Wayward ($23): streams Revealed Zelda 4BPP poses from
-; DreamMemory_ZeldaGfx + DreamMemory_ZeldaPal and renders 2x 16x16 OAM metatiles.
+; Pre-reveal or outside HoS/Wayward (or OW $23 during active Siege): tail-calls vanilla
+; SpriteDraw_Maiden ($0DCE5F). Post-reveal in HoS ($0012) or peacetime Wayward ($23):
+; streams Revealed Zelda 4BPP Head+Body poses from DreamMemory_ZeldaGfx + DreamMemory_ZeldaPal
+; via the shared $7E1000 NMI stripe queue and renders 2x 16x16 OAM metatiles.
 ; Entry/Exit: M=8, X=8, DBR=$05, X = sprite slot preserved.
 Impa_DrawOrRevealedZelda:
 {
@@ -235,8 +247,9 @@ Impa_DrawOrRevealedZelda:
   JML $0DCE5F                           ; SpriteDraw_Maiden (vanilla Impa)
 }
 
-; Stream Revealed Zelda palette (OBJ Pal 4) and 3 directional 16x16 poses (Down/Up/Side,
-; 128 B/frame over 3 frames via $7E1002 VRAM stripe + !DW_SprBufSlot3 sync) with 0 new WRAM.
+; Stream Revealed Zelda palette (OBJ Pal 4) and all 6 16x16 metatiles (Down/Up/Side
+; Head + Body, 128 B data + 8 B headers = $88 B/frame over 6 frames) by properly
+; appending to the shared $7E1000/$7E1002 NMI stripe queue (+ !DW_SprBufSlot3 sync).
 ; Entry/Exit: M=8, X=8, DB=$7E, X (sprite slot) preserved.
 ImpaZelda_EnsureGfxAndPal:
 {
@@ -258,22 +271,39 @@ ImpaZelda_EnsureGfxAndPal:
 
   .check_gfx
   PLX
-  ; 2. Upload 1 directional 16x16 pose (128 B) per frame while $14 == 0 and SprMiscD,X < 3.
-  LDA.b $14 : BNE .done
-  LDA.w SprMiscD, X : CMP.b #$03 : BCS .done
+  ; 2. Append 1 metatile ($88 stripe bytes) per frame while $14 <= 1 and SprMiscD,X < 6.
+  ;    Skip without advancing SprMiscD if $14 >= 2 (ROM preset) or $1000 >= $0074 (full).
+  LDA.b $14 : CMP.b #$02 : BCC +
+    RTS
+  +
+  LDA.w SprMiscD, X : CMP.b #$06 : BCC +
+    RTS
+  +
     PHX
+    REP #$20
+    LDA.w $1000 : CMP.w #$0074 : BCC +                ; need $88 + 1 <= $FE bytes in $1002..$10FF
+      SEP #$20 : PLX : RTS
+    +
+    STA.b $02                                         ; $02-$03 = existing $1000 cursor
+    SEP #$20
+
+    LDA.w SprMiscD, X
     ASL A : STA.b $00 : ASL A : CLC : ADC.b $00 : TAX ; stage * 6
     REP #$20
-    LDA.l ImpaZelda_UploadTable+0, X : STA.b $00      ; src offset (top) in DreamMemory_ZeldaGfx
-    LDA.l ImpaZelda_UploadTable+2, X : STA.l $7E1002  ; VRAM big-endian top
-    LDA.w #$3F00 : STA.l $7E1004                      ; 64 bytes
-    LDA.l ImpaZelda_UploadTable+4, X : STA.l $7E1046  ; VRAM big-endian bot
-    LDA.w #$3F00 : STA.l $7E1048                      ; 64 bytes
+    LDA.l ImpaZelda_UploadTable+0, X : STA.b $00      ; src offset (top row) in DreamMemory_ZeldaGfx
+    LDA.l ImpaZelda_UploadTable+2, X : STA.b $04      ; VRAM big-endian top
+    LDA.l ImpaZelda_UploadTable+4, X : STA.b $06      ; VRAM big-endian bot
 
-    ; Copy 64 B top half + 64 B bottom half (+$0200) to stripe buffer AND !DW_SprBufSlot3.
     REP #$10
+    LDY.b $02                                         ; Y = $1000 cursor
+    LDA.b $04 : STA.w $1002, Y                        ; top row VRAM address (BE)
+    LDA.w #$3F00 : STA.w $1004, Y                     ; 64 bytes horizontal
+    LDA.b $06 : STA.w $1046, Y                        ; bot row VRAM address (BE)
+    LDA.w #$3F00 : STA.w $1048, Y                     ; 64 bytes horizontal
+
+    ; Copy 64 B top half + 64 B bottom half (+$0200) to stripe queue AND !DW_SprBufSlot3.
+    TYA : CLC : ADC.w #$0040 : STA.b $08              ; Y end = cursor + $40
     LDX.b $00
-    LDY.w #$0000
     .copy_loop
       LDA.l DreamMemory_ZeldaGfx, X
       STA.w $1006, Y
@@ -283,14 +313,17 @@ ImpaZelda_EnsureGfxAndPal:
       STA.l !DW_SprBufSlot3+$0200, X
       INX : INX
       INY : INY
-      CPY.w #$0040 : BNE .copy_loop
-    SEP #$30
-    LDA.b #$FF : STA.l $7E108A                        ; stripe terminator
-    INC.b $14                                         ; trigger NMI VRAM DMA
+      CPY.b $08 : BNE .copy_loop
+
+    ; Advance $1000 cursor by $88 bytes and write $FF terminator at $1002 + new_cursor.
+    LDA.b $02 : CLC : ADC.w #$0088 : STA.w $1000 : TAY
+    SEP #$20
+    LDA.b #$FF : STA.w $1002, Y
+    LDA.b #$01 : STA.b $14                            ; arm NMI $7E1002 stripe drain (keep 1 if set)
+    SEP #$10
     PLX
     INC.w SprMiscD, X
-  .done
-  RTS
+    RTS
 }
 
 ; Render 2x 16x16 OAM metatiles for Revealed Princess Zelda (head at Y-12, body at Y-4;
@@ -338,11 +371,14 @@ ImpaZelda_DrawOam:
   RTS
 }
 
-; 6 bytes per upload stage: dw src_offset_top, vram_be_top, vram_be_bot
+; 6 bytes per upload stage (all 6 Head + Body metatiles): dw src_offset_top, vram_be_top, vram_be_bot
 ImpaZelda_UploadTable:
-  dw $00C0, $605C, $605D ; Stage 0: Col 3 Down ($C6/$E6) -> VRAM $5C60/$5D60
-  dw $0140, $A05C, $A05D ; Stage 1: Col 5 Up   ($CA/$EA) -> VRAM $5CA0/$5DA0
-  dw $0180, $C05C, $C05D ; Stage 2: Col 6 Side ($CC/$EC) -> VRAM $5CC0/$5DC0
+  dw $00C0, $605C, $605D ; Stage 0: Head Down ($C6/$D6) -> VRAM $5C60/$5D60
+  dw $04C0, $605E, $605F ; Stage 1: Body Down ($E6/$F6) -> VRAM $5E60/$5F60
+  dw $0140, $A05C, $A05D ; Stage 2: Head Up   ($CA/$DA) -> VRAM $5CA0/$5DA0
+  dw $0540, $A05E, $A05F ; Stage 3: Body Up   ($EA/$FA) -> VRAM $5EA0/$5FA0
+  dw $0180, $C05C, $C05D ; Stage 4: Head Side ($CC/$DC) -> VRAM $5CC0/$5DC0
+  dw $0580, $C05E, $C05F ; Stage 5: Body Side ($EC/$FC) -> VRAM $5EC0/$5FC0
 
 ; Facing tables indexed by (SprMiscE & 3): 0=Up, 1=Down, 2=Left, 3=Right
 ImpaZelda_HeadChr:
@@ -353,7 +389,7 @@ ImpaZelda_Props:
   db $39, $39, $39, $79  ; OBJ Pal 4, prio 3, NT1 ($79 = H-flip Right)
 endif
 
-assert pc() <= $6A9800, "Impa=Zelda reveal/draw exceeded Bank $6A slice ($6A9600..$6A97FF)"
+assert pc() <= $6A9800, "Impa=Zelda reveal/draw exceeded Bank $6A slice ($6A95E0..$6A97FF)"
 
 pullpc
 

@@ -1029,17 +1029,25 @@ print "Pig Moblin bytes: ", dec(PigMoblin_CodeEnd-PigMoblin_CodeStart)
 
 if defined("MakuTree_SiegeActive")
 ; ==============================================================================
-; Flag-Driven Kalyxo/Wayward Moblin Siege Spawner (Bank $6A slice $6A93D0..$6A94FF)
+; Flag-Driven Kalyxo/Wayward Moblin Siege Spawner (Bank $6A slice $6A9320..$6A94FF)
 ; ==============================================================================
-; Code-only wave spawner gated on MakuTreeQuest bit 3 (!MakuTree_SiegeActive)
-; and suppressed once !MakuTree_GameCleared is set (Peacetime). Leaves held OW
+; Code-only per-visit wave spawner gated on MakuTreeQuest bit 3 (!MakuTree_SiegeActive)
+; and suppressed once !MakuTree_GameCleared is set (Peacetime). Auto-arms
+; !MakuTree_SiegeActive (and !MakuTree_OldMakuDead when post-D7 Master Sword /
+; LW Keep $0020 Ganondorf defeat / 8 Essences) on post-D7 (GameState >= 3) entry
+; to Light World Kalyxo Castle ($0B) or Wayward Village ($23). Leaves held OW
 ; map data untouched.
+; Exclusive WRAM: $7F5AFE (PigMoblin_SiegeArea), $7F5AFF (PigMoblin_SiegeMask),
+; strictly inside UNUSED_7F5A58..$7F5AFF (< $7F5B00).
 ; Hook: Follower_Main.execute ($099FC4, vanilla `LDA.l $7EF3CC`, 4 bytes).
 ; ==============================================================================
 !SiegeArea_Castle  = $0B ; Kalyxo Castle courtyard (parent area)
 !SiegeArea_Wayward = $23 ; Wayward Village (parent area)
 !SiegeCap_Castle   = $03 ; 2 Green Guards + 1 Blue Elite Captain
 !SiegeCap_Wayward  = $02 ; 1 Green Guard  + 1 Blue Elite Captain
+PigMoblin_SiegeArea = $7F5AFE ; 1B: last active siege area ($FF = reset/outside)
+PigMoblin_SiegeMask = $7F5AFF ; 1B: per-visit spawned wave bitmask (bit i = wave[i] spawned)
+assert PigMoblin_SiegeMask+1 <= $7F5B00, "PigMoblin Siege WRAM overlapped TEXTDECOMP ($7F5B00)"
 
 pushpc
 assert read4($099FC4) == $7EF3CCAF || read1($099FC4) == $22, "Follower_Main.execute LDA $7EF3CC moved"
@@ -1047,14 +1055,17 @@ org $099FC4 ; Follower_Main.execute ; @hook module=Sprites name=PigMoblin_SiegeT
   JSL PigMoblin_SiegeTick
 assert pc() == $099FC8
 
-org $6A93D0 ; @manifest-org-bank=$6A
+org $6A9320 ; @manifest-org-bank=$6A
 
 ; Called every Overworld/Underworld frame from Follower_Main.execute ($099FC4).
 ; Entry/Exit: M=8, X=8, DBR preserved; returns A = FollowerId ($7EF3CC) with N/Z set.
 PigMoblin_SiegeTick:
 {
-  LDA.l MakuTreeQuest : AND.b #!MakuTree_SiegeActive : BEQ .exit
   LDA.b $1A : AND.b #$1F : BNE .exit
+  LDA.l MakuTreeQuest : BIT.b #!MakuTree_GameCleared : BNE .exit
+  BIT.b #!MakuTree_SiegeActive : BNE .run
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .exit
+.run
     PHP : PHB : PHX : PHY
     JSL PigMoblin_SiegeCheckAndSpawn
     PLY : PLX : PLB : PLP
@@ -1109,46 +1120,88 @@ PigMoblin_SiegeIsActive:
   RTL
 }
 
-; Spawn the next missing siege Moblin ($9C) for the current Light World siege area.
+; Spawn the next unspawned siege Moblin ($9C) for the current Light World siege area visit.
+; Auto-arms !MakuTree_SiegeActive (and !MakuTree_OldMakuDead when post-D7 Master Sword /
+; Keep $0020 Ganondorf defeat / 8 Essences) on GameState >= 3 entry to LW $0B/$23.
+; Tracks per-visit spawns via PigMoblin_SiegeArea/PigMoblin_SiegeMask so each wave entry
+; spawns strictly once per area visit (no infinite Blue Elite Captain respawn loop).
 ; Entry: M=8, X=8. Exit: C=1 and Y = spawned slot on spawn; C=0 if inactive/full/no slot.
 ; Preserves X and DBR.
 PigMoblin_SiegeCheckAndSpawn:
 {
   PHB
   LDA.b #$7E : PHA : PLB                ; DB=$7E so Spr* (.w) hit WRAM, ROM tables use .l
-  JSL PigMoblin_SiegeIsActive : BCS +
-    JMP .no_spawn
-  +
 
-  ; Determine wave cap and table base offset for $0B vs $23
-  CMP.b #!SiegeArea_Castle : BNE .wayward_cfg
+  ; Auto-arm Act III siege & Old Maku crisis flags on post-D7 Light World $0B/$23 entry.
+  LDA.l MakuTreeQuest : BIT.b #!MakuTree_GameCleared : BNE .reset_far
+  LDA.l SavedWorld : BNE .reset_far
+  LDA.b $1B : BNE .reset_far
+  LDA.b $10 : CMP.b #$09 : BNE .reset_far
+  LDA.b $11 : BNE .reset_far
+  LDA.b $8A
+  CMP.b #!SiegeArea_Castle : BEQ .in_siege_area
+  CMP.b #!SiegeArea_Wayward : BEQ .in_siege_area
+.reset_far
+  BRL .reset_visit
+
+.in_siege_area
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .chk_active
+    LDA.l MakuTreeQuest : ORA.b #!MakuTree_SiegeActive
+    STA.l MakuTreeQuest
+    BIT.b #!MakuTree_OldMakuDead : BNE .chk_active
+    LDA.l Sword : CMP.b #$02 : BCS .arm_maku
+    LDA.l Crystals : CMP.b #$FF : BEQ .arm_maku
+    LDA.l $7EF041 : BIT.b #$08 : BEQ .chk_active
+  .arm_maku
+    LDA.l MakuTreeQuest : ORA.b #!MakuTree_OldMakuDead : STA.l MakuTreeQuest
+
+.chk_active
+  JSL PigMoblin_SiegeIsActive : BCC .reset_far
+
+  ; Reset per-visit wave mask whenever entering a different siege area.
+  CMP.l PigMoblin_SiegeArea : BEQ .same_visit
+    STA.l PigMoblin_SiegeArea
+    LDA.b #$00 : STA.l PigMoblin_SiegeMask
+.same_visit
+
+  ; Determine wave cap ($0A) and table base byte offset ($0B) for $0B vs $23.
+  LDA.b $8A : CMP.b #!SiegeArea_Castle : BNE .wayward_cfg
     LDA.b #!SiegeCap_Castle : STA.b $0A
     LDA.b #$00 : STA.b $0B              ; Castle table starts at byte offset 0
-    BRA .count_live
+    BRA .find_next
 .wayward_cfg
   LDA.b #!SiegeCap_Wayward : STA.b $0A
   LDA.b #(!SiegeCap_Castle*5) : STA.b $0B ; Wayward table follows Castle entries
 
-.count_live
-  STZ.b $09                             ; live Pig Moblin count
-  LDY.b #$0F
-.cnt_loop
-  LDA.w SprState, Y : BEQ .cnt_next
-  LDA.w SprType, Y : CMP.b #Sprite_PigMoblin : BNE .cnt_next
-    INC.b $09
-.cnt_next
-  DEY : BPL .cnt_loop
+.find_next
+  ; Find lowest wave index Y (0..$0A-1) whose bit is not yet set in PigMoblin_SiegeMask.
+  LDA.l PigMoblin_SiegeMask : STA.b $0C
+  LDY.b #$00
+  LDA.b #$01 : STA.b $0D                ; bit mask (1 << Y)
+.scan_wave
+  LDA.b $0C : BIT.b $0D : BEQ .found_idx
+    ASL.b $0D
+    INY
+    CPY.b $0A : BCC .scan_wave
+    BRL .no_spawn                       ; all wave entries already spawned this visit
 
-  LDA.b $09 : CMP.b $0A : BCS .no_spawn ; wave already at cap
-
-  ; Compute 5-byte table index = $0B + live_count * 5 -> save in $09 (safe across SpawnDynamically)
+.found_idx
+  ; Compute 5-byte table index = $0B + Y * 5 -> save in $09 (safe across SpawnDynamically).
+  TYA : STA.b $09
   ASL A : ASL A : CLC : ADC.b $09 : ADC.b $0B : STA.b $09
 
-  LDA.b #Sprite_PigMoblin
-  JSL Sprite_SpawnDynamically : BMI .no_spawn
-
-  ; Configure spawned Moblin from PigMoblin_SiegeWaveTable (db x_lo, x_hi, y_lo, y_hi, subtype)
   PHX
+  LDA.b $0D : PHA                       ; preserve wave bit mask across SpawnDynamically
+  LDX.b #$00                            ; safe parent slot for SpawnDynamically coordinate reads
+  LDA.b #Sprite_PigMoblin
+  JSL Sprite_SpawnDynamically : BPL .spawned
+    PLA : PLX
+    BRA .no_spawn
+.spawned
+  ; Mark this wave entry spawned for the current visit (strictly once per visit).
+  PLA : ORA.l PigMoblin_SiegeMask : STA.l PigMoblin_SiegeMask
+
+  ; Configure spawned Moblin from PigMoblin_SiegeWaveTable (db x_lo, x_hi, y_lo, y_hi, subtype).
   LDX.b $09
   LDA.l PigMoblin_SiegeWaveTable+0, X : STA.w SprX, Y
   LDA.l PigMoblin_SiegeWaveTable+1, X : STA.w SprXH, Y
@@ -1170,6 +1223,9 @@ PigMoblin_SiegeCheckAndSpawn:
   SEC
   RTL
 
+.reset_visit
+  LDA.b #$FF : STA.l PigMoblin_SiegeArea
+  LDA.b #$00 : STA.l PigMoblin_SiegeMask
 .no_spawn
   PLB
   CLC
@@ -1177,15 +1233,17 @@ PigMoblin_SiegeCheckAndSpawn:
 }
 
 ; 5 bytes per wave member: db x_lo, x_hi, y_lo, y_hi, subtype (0=Green, 1=Blue Elite)
+; Coordinates sit inside the visible Castle ($0B) / Wayward ($23) landing courtyards so
+; vanilla overworld offscreen culling never despawns the wave before Link engages.
 PigMoblin_SiegeWaveTable:
-  ; Kalyxo Castle ($0B) courtyard siege wave (3 entries)
-  db $F0, $06, $A0, $04, $00            ; Green Fortress Guard (west flank)
-  db $60, $07, $A0, $04, $00            ; Green Fortress Guard (east flank)
-  db $28, $07, $40, $04, $01            ; Blue Elite Captain (center terrace approach)
-  ; Wayward Village ($23) siege wave (2 entries)
-  db $40, $07, $60, $0A, $00            ; Green Fortress Guard (west plaza)
-  db $B0, $07, $A0, $0A, $01            ; Blue Elite Captain (east plaza)
+  ; Kalyxo Castle ($0B) courtyard siege wave (3 entries; Link landing $07B8,$036F)
+  db $68, $07, $98, $03, $00            ; Green Fortress Guard (west courtyard)
+  db $08, $08, $98, $03, $00            ; Green Fortress Guard (east courtyard)
+  db $B8, $07, $B8, $03, $01            ; Blue Elite Captain (center courtyard approach)
+  ; Wayward Village ($23) siege wave (2 entries; cobblestone road above $0938,$0B0B)
+  db $E8, $08, $C8, $0A, $00            ; Green Fortress Guard (west cobblestone road)
+  db $78, $09, $C8, $0A, $01            ; Blue Elite Captain (east cobblestone road)
 
-assert pc() <= $6A9540, "PigMoblin Siege spawner exceeded Bank $6A slice ($6A93D0..$6A953F)"
+assert pc() <= $6A9500, "PigMoblin Siege spawner exceeded Bank $6A slice ($6A9320..$6A94FF)"
 pullpc
 endif

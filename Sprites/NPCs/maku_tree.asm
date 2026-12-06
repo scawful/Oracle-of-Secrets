@@ -731,11 +731,11 @@ MakuTree_DistToPlayer:
 
 ; =========================================================
 ; Old Maku Death / Dying-Breath Seed (Q5 Opt A) & Reborn Maku Peacetime
-; Hosted in Bank $6A ($6A9540..$6A95FF) to preserve Bank $30 headroom.
+; Hosted in Bank $6A ($6A9500..$6A95DF) to preserve Bank $30 headroom.
 ; Invariant: OW $5A Girl Maku dispatches BEFORE Old Maku and NEVER calls these.
 ; =========================================================
 pushpc
-org $6A9540 ; @manifest-org-bank=$6A
+org $6A9500 ; @manifest-org-bank=$6A
 
 ; Query Old Maku's current lifecycle state on SW $80 (never applies to $5A Girl Maku).
 ; Exit: A = 0 (Alive/normal), 1 (Fallen/dormant-Seed, Crystals < $FF),
@@ -762,11 +762,23 @@ MakuTree_GetOldMakuState:
 }
 
 ; Prep SW $80 Old/Reborn Maku music & SprMiscE state tag (0=alive, 1=fallen, 2=reborn, 3=dying-seed).
+; Also auto-arms !MakuTree_OldMakuDead on post-D7 (GameState >= 3) entry when Siege is active,
+; Master Sword is held, LW Keep ($0020) Ganondorf is defeated ($7EF041 bit 3), or 8 Essences held.
 ; Entry/Exit: M=8, X=8, X preserved, DBR preserved.
 MakuTree_PrepSw80State:
 {
   PHB
   LDA.b #$7E : PHA : PLB
+  LDA.l MakuTreeQuest
+  BIT.b #(!MakuTree_GameCleared|!MakuTree_OldMakuDead) : BNE .state_ready
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .state_ready
+    LDA.l MakuTreeQuest : BIT.b #!MakuTree_SiegeActive : BNE .arm_fallen
+    LDA.l Sword : CMP.b #$02 : BCS .arm_fallen
+    LDA.l Crystals : CMP.b #$FF : BEQ .arm_fallen
+    LDA.l $7EF041 : BIT.b #$08 : BEQ .state_ready
+  .arm_fallen
+    LDA.l MakuTreeQuest : ORA.b #!MakuTree_OldMakuDead : STA.l MakuTreeQuest
+  .state_ready
   JSL MakuTree_GetOldMakuState
   STA.w SprMiscE, X
   CMP.b #$02 : BEQ .play_maku_song      ; Reborn Maku peacetime: peaceful Maku Song
@@ -830,5 +842,5 @@ MakuTree_SelectSw80StateMessage:
   RTL
 }
 
-assert pc() <= $6A9600, "MakuTree Old/Reborn state logic exceeded Bank $6A slice ($6A9500..$6A95FF)"
+assert pc() <= $6A95E0, "MakuTree Old/Reborn state logic exceeded Bank $6A slice ($6A9500..$6A95DF)"
 pullpc
