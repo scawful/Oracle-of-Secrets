@@ -79,10 +79,12 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
         cpu.put(0x002F, facing)
         cpu.put(0x00F0, joy)
         cpu.put(0x010E, 0xFF)
-        self._put16(cpu, 0x7E2000 + 0x0A9E, 0x0E7F)
-        self._put16(cpu, 0x7E2000 + 0x0AA0, 0x0E80)
-        self._put16(cpu, 0x7E2000 + 0x0B1E, 0x0E84)
-        self._put16(cpu, 0x7E2000 + 0x0B20, 0x0E85)
+        self._put16(cpu, 0x7E2000 + 0x0A9C, 0x07DD)
+        self._put16(cpu, 0x7E2000 + 0x0A9E, 0x07DE)
+        self._put16(cpu, 0x7E2000 + 0x0AA0, 0x07E1)
+        self._put16(cpu, 0x7E2000 + 0x0AA2, 0x07E2)
+        self._put16(cpu, 0x7E2000 + 0x0B1E, 0x07E4)
+        self._put16(cpu, 0x7E2000 + 0x0B20, 0x07E8)
 
     def test_01_expanded_entrance_8a_and_slot7_rom_tables(self):
         d = self.rom_bytes
@@ -117,8 +119,13 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
 
     def test_02_walk_up_into_ad_cabin_door_selects_ent_8a(self):
         entry = self._label("Overworld_UseEntranceEntry")
-        # Both left half ($0A9E, X=$0AF8) and right half ($0AA0, X=$0B00) at Y=$0B58 pushing UP
-        for label, x_pos in (("left_half_0A9E", 0x0AF8), ("right_half_0AA0", 0x0B00)):
+        # Full 32px wide opening ($22 in [$0AE8..$0B07], cells $0A9C/$0A9E/$0AA0) at Y=$0B58 pushing UP
+        for label, x_pos in (
+            ("left_edge_0A9C", 0x0AE8),
+            ("left_half_0A9E", 0x0AF8),
+            ("right_half_0AA0", 0x0B00),
+            ("right_edge_0AA0", 0x0B07),
+        ):
             with self.subTest(side=label):
                 cpu = self._cpu()
                 self._setup_ad_overworld(cpu, x=x_pos, y=0x0B58, facing=0x00, joy=0x08)
@@ -135,6 +142,8 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
             ("at_door_standing_still", 0x0AF8, 0x0B58, 0x00, 0x00),
             ("at_door_facing_south", 0x0AF8, 0x0B58, 0x02, 0x04),
             ("at_door_holding_left", 0x0AF8, 0x0B58, 0x00, 0x02),
+            ("outside_left_jamb", 0x0AE7, 0x0B58, 0x00, 0x08),
+            ("outside_right_jamb", 0x0B08, 0x0B58, 0x00, 0x08),
         )
         for name, x_pos, y_pos, facing, joy in cases:
             with self.subTest(case=name):

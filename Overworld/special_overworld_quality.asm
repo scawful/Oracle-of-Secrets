@@ -256,6 +256,8 @@ SpecialOverworld_QualityCodeEnd:
 print "Bank5F Quality Code End:          ", pc, " (", dec($5FFFFF-pc()), " B free)"
 assert pc() <= $5FFFFF, "Special Overworld quality code exceeds bank $5F"
 
+incsrc "sea_zora_region_doors.asm"
+
 ; ---------------------------------------------------------
 ; Fixed Bank $05 / Bank $07 / Bank $0E Hooks
 ; ---------------------------------------------------------
