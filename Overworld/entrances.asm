@@ -757,7 +757,7 @@ endif
 if read2($0F8116) == $0000 && read2($0F9E16) == $FFFF
   pushpc
   org $0F8116 : dw $0147                                 ; Room ($0F:8000 + $8B*2)
-  org $0F8658 : db $29, $28, $29, $29, $0E, $0E, $0E, $0F ; ScrollEdge ($0F:8200 + $8B*8)
+  org $0F8658 : db $28, $28, $28, $29, $0E, $0E, $0E, $0F ; ScrollEdge ($0F:8200 + $8B*8, NW quad [R,R,R,R+1])
   org $0F8B16 : dw $0E00                                 ; XScroll ($0F:8A00 + $8B*2)
   org $0F8D16 : dw $2810                                 ; YScroll ($0F:8C00 + $8B*2)
   org $0F8F16 : dw $28D8                                 ; YPos ($0F:8E00 + $8B*2)

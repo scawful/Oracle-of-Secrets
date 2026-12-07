@@ -934,6 +934,13 @@ class TestGarrisonWindBell(unittest.TestCase):
             dst_s, xh_s, yh_s = _call_cardinal(GARRISON_VAULT_ROOM, 0, 2, 2, 0x10, 0x2A)
             self.assertEqual(dst_s, GARRISON_ROOM, "$0148 S6 must resolve back to $0147 (v2 ExtHeaderPtrs)")
             self.assertEqual((xh_s, yh_s), (0x0E, 0x28), "$0148 S6 -> $0147 camera X/Y shift must be (-2, -2)")
+
+            # Verify Ent $8B NW-quad ScrollEdge ($0F:8658 -> PC $078658) is [R,R,R,R+1] = 28 28 28 29 0E 0E 0E 0F
+            self.assertEqual(
+                self.rom[0x078658:0x078660],
+                bytes([0x28, 0x28, 0x28, 0x29, 0x0E, 0x0E, 0x0E, 0x0F]),
+                "Ent $8B ScrollEdge must be NW-quad ($28,$28,$28,$29,$0E,$0E,$0E,$0F)",
+            )
         finally:
             f.close()
 
