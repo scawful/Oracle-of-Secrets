@@ -225,6 +225,25 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
         self.assertEqual(cpu2.cpu.x, 0x0008)
         self.assertTrue(cpu2.cpu.z)
 
+    def test_07_oosx_exit_bypasses_fixed_row55_for_shared_rm0102(self):
+        # Shared 2-half Room $0102 (SW: Ent $40 Bug Net Kid; SE: Ent $7C Vasu Ring Shop)
+        # must bypass legacy fixed Exit #55 -> OW $23 and jump directly to $02:E4CE
+        # (LoadCachedEntranceProperties) with M=16, X=8, DB=$02 intact.
+        cpu = self._cpu()
+        cpu.put(0x0010, 0x07)  # Underworld module (not credits $1A)
+        stop = cpu.run_until(
+            self._label("OOSX_CheckExpandedExit"),
+            {0x02E4CE, 0x02E58A},
+            a=0x0102,
+            db=0x02,
+            m8=False,
+            x8=True,
+        )
+        self.assertEqual(stop, 0x02E4CE)
+        self.assertFalse(cpu.cpu.mf)
+        self.assertTrue(cpu.cpu.xf)
+        self.assertEqual(cpu.cpu.db, 0x02)
+
 
 if __name__ == "__main__":
     unittest.main()

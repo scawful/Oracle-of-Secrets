@@ -1046,8 +1046,10 @@ def run_wayward_talk_dialogue_nmi(rt: LakeSnesRuntime, out_dir: Path | None, run
 # 11. vasu_ring_shop_rm0102 (#49, #51, #55)
 # ---------------------------------------------------------------------------
 def _inspect_entrance_door_map(rom: bytes, ent_id: int) -> dict[str, Any]:
-    """Read ROM EntranceData.room ($02:C813 -> PC 0x14813) and OW Door Screens ($1B:B96F -> PC 0xDB96F)."""
-    room = rom[0x14813 + ent_id * 2] | (rom[0x14813 + ent_id * 2 + 1] << 8)
+    """Read ROM EntranceData.room ($0F:8000 if expanded else $02:C813) and OW Door Screens ($1B:B96F)."""
+    expanded_rooms = rom[0x01599F:0x0159A6] == b"\x22\x08\xf0\x0f\xbd\x00\x80"
+    room_base = 0x078000 if expanded_rooms else 0x014813
+    room = rom[room_base + ent_id * 2] | (rom[room_base + ent_id * 2 + 1] << 8)
     door_areas: list[str] = []
     for i in range(0x81):
         tile = rom[0xDB96F + 0x81 * 2 + i * 2] | (rom[0xDB96F + 0x81 * 2 + i * 2 + 1] << 8)
@@ -1061,15 +1063,26 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
     ctx = ScenarioCtx("vasu_ring_shop_rm0102", rt, out_dir, run_label)
     rt.boot_to_playable()
 
-    # Part A: Intended Eon Abyss route -> Ent $7C (SavedWorld=$40) -> Rm $0102 (Vasu $C4 + Error $B5)
+    # Room $0102 is a shared two-half interior:
+    #   - SE half (X >= $0500, Ent $7C): Vasu Ring Shop ($D7 sub 0 Vasu + sub 1 Error)
+    #   - SW half (X <  $0500, Ent $40): Sick Boy / Bug Net Kid ($1F -> Pegasus Shoes)
+    # Part A: SE half (Ent $7C) on Eon Abyss + cached OW $63 door return (no Exit #55 hijack to $23)
     rt.apply_writes([
         *DEFAULT_POST_INTRO_KALYXO,
         {"addr": SRAM_SAVED_WORLD, "value": 0x40},
         {"addr": WRAM_WORLDFLAG, "value": 0x01},
     ])
+    # Load OW $63 (Village of Yesterwind) via Windmill exit and step UP back into the doorway
+    # so Overworld_CacheEntrance populates a real native OW $63 return cache ($7EC140-$7EC171).
+    rt.load_overworld(0x00C9, 0x63)
+    rt.step(30, ("UP",))
+    rt._until(lambda: rt.u8(0x7E0010) == 0x07 and rt.u8(0x7E0011) == 0, 300, 2)
+    ow63_cache_area = rt.u16(0x7EC140)
+
     rt.enter_entrance(0x7C, 0x0102)
     ctx.sweep("rm0102_ent7c_settle", "", 20, fail_on_lag=False)
     p = ctx.check_lit_playable("rm0102_ent7c", expected_modules=(0x07,))
+    ent7c_link_x = rt.u16(0x7E0022)
     sprs = rt.list_active_sprites()
     vasu_main = [s for s in sprs if s["type"] == 0xD7 and s["subtype"] == 0]
     error_npc = [s for s in sprs if s["type"] == 0xD7 and s["subtype"] == 1]
@@ -1082,20 +1095,35 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
     sheets = [hex(x) for x in rt.read_wram_block(WRAM_BG_OBJ_SHEETS, 8)]
     ctx.capture("rm0102_vasu_abyss_ent7c", f"ss=0x{p['cur_spr_gfx']:02X} v={len(vasu_main)} e={len(error_npc)}")
 
-    # Part B: Audit stray OW $23 -> Ent $40 cross-world warp leak (#51)
+    # Walk south out of Vasu SE half -> must return to cached OW $63 (not hijacked by Exit #55 to $23!)
+    rt.step(60, ("DOWN",))
+    rt._until(lambda: rt.u8(0x7E0010) == 0x09 and rt.u8(0x7E0011) == 0, 300, 2)
+    rt.step(10)
+    ent7c_exit_area = rt.u8(WRAM_AREA)
+    ent7c_exit_world = rt.u8(WRAM_WORLDFLAG)
+
+    # Part B: SW half (Ent $40, Sick Boy / Bug Net Kid) on Light World + cached OW $23 return
     ent40_info = _inspect_entrance_door_map(rt.rom_bytes, 0x40)
     ent7c_info = _inspect_entrance_door_map(rt.rom_bytes, 0x7C)
-    stray_landed = None
-    if ent40_info["room"] == "0x0102" and "0x23" in ent40_info["door_areas"]:
-        rt.apply_writes(DEFAULT_POST_INTRO_KALYXO)
-        stray_p = rt.enter_entrance(0x40, 0x0102)
-        stray_landed = f"0x{stray_p['room']:04X}"
-        ctx.capture("rm0102_stray_ent40", f"LW Ent40 -> Rm {stray_landed}")
-        ctx.add_finding(
-            "ent40_stray_crossworld_warp_to_rm0102", "error",
-            f"Light-World OW $23 Ent $40 still routes directly to Eon Abyss Vasu Ring Shop Rm $0102 (doors={ent40_info['door_areas']}, Exit #55 -> $5C)",
-            location="entrance:0x40", details={"ent40": ent40_info, "ent7c": ent7c_info},
-        )
+    rt.apply_writes(DEFAULT_POST_INTRO_KALYXO)
+    rt.load_overworld(0x00FE, 0x23)
+    rt.step(30, ("UP",))
+    rt._until(lambda: rt.u8(0x7E0010) == 0x07 and rt.u8(0x7E0011) == 0, 300, 2)
+    ow23_cache_area = rt.u16(0x7EC140)
+
+    rt.enter_entrance(0x40, 0x0102)
+    ctx.sweep("rm0102_ent40_settle", "", 20, fail_on_lag=False)
+    p40 = ctx.check_lit_playable("rm0102_ent40", expected_modules=(0x07,))
+    ent40_link_x = rt.u16(0x7E0022)
+    sprs40 = rt.list_active_sprites()
+    sick_boy = [s for s in sprs40 if s["type"] == 0x1F]
+    ctx.capture("rm0102_sickboy_lw_ent40", f"x=0x{ent40_link_x:04X} sb={len(sick_boy)}")
+
+    rt.step(60, ("DOWN",))
+    rt._until(lambda: rt.u8(0x7E0010) == 0x09 and rt.u8(0x7E0011) == 0, 300, 2)
+    rt.step(10)
+    ent40_exit_area = rt.u8(WRAM_AREA)
+    ent40_exit_world = rt.u8(WRAM_WORLDFLAG)
 
     ctx.metrics.update({
         "room": f"0x{p['room']:04X}",
@@ -1103,6 +1131,7 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
         "sprites": sprs,
         "vasu_main": vasu_main,
         "error_npc": error_npc,
+        "sick_boy": sick_boy,
         "bg_obj_sheets": sheets,
         "vasu_oam": [e.to_dict() for e in vasu_oam],
         "error_oam": [e.to_dict() for e in error_oam],
@@ -1110,8 +1139,27 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
         "error_vram_ok": error_vram_ok,
         "ent7c_rom": ent7c_info,
         "ent40_rom": ent40_info,
-        "stray_ent40_room": stray_landed,
+        "ent7c_link_x": f"0x{ent7c_link_x:04X}",
+        "ent40_link_x": f"0x{ent40_link_x:04X}",
+        "ow63_cache_area": f"0x{ow63_cache_area:04X}",
+        "ent7c_exit_area": f"0x{ent7c_exit_area:02X}",
+        "ent7c_exit_world": ent7c_exit_world,
+        "ow23_cache_area": f"0x{ow23_cache_area:04X}",
+        "ent40_exit_area": f"0x{ent40_exit_area:02X}",
+        "ent40_exit_world": ent40_exit_world,
     })
+    if ent7c_link_x < 0x0500:
+        ctx.add_finding(
+            "ent7c_wrong_half_rm0102", "error",
+            f"Ent $7C (Vasu) landed in SW half (x=0x{ent7c_link_x:04X} < 0x0500) instead of SE half",
+            location="entrance:0x7C",
+        )
+    if ent40_link_x >= 0x0500:
+        ctx.add_finding(
+            "ent40_wrong_half_rm0102", "error",
+            f"Ent $40 (Sick Boy) landed in SE half (x=0x{ent40_link_x:04X} >= 0x0500) instead of SW half",
+            location="entrance:0x40",
+        )
     if not vasu_main or not error_npc:
         ctx.add_finding(
             "vasu_or_error_d7_missing", "error",
@@ -1124,8 +1172,29 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
             f"Vasu/Error OAM VRAM check failed (vasu_ok={vasu_vram_ok}, error_ok={error_vram_ok}, sg=0x{p['cur_spr_gfx']:02X})",
             location="room:0x0102",
         )
+    if not sick_boy:
+        ctx.add_finding(
+            "sick_boy_1f_missing", "error",
+            f"Expected Bug Net Kid ($1F) in Rm $0102 SW half via Ent $40, active={[(hex(s['type']), s['subtype']) for s in sprs40]}",
+            location="room:0x0102",
+        )
+    if ow63_cache_area != 0x0063 or ent7c_exit_area != 0x63 or ent7c_exit_world != 1:
+        ctx.add_finding(
+            "rm0102_ent7c_exit_crossworld_leak", "error",
+            f"Exiting Rm $0102 SE half (Ent $7C) from cached OW 0x{ow63_cache_area:04X} warped to OW 0x{ent7c_exit_area:02X} (world={ent7c_exit_world}) instead of OW $63 (world=1)",
+            location="room:0x0102",
+        )
+    if ow23_cache_area != 0x0023 or ent40_exit_area != 0x23 or ent40_exit_world != 0:
+        ctx.add_finding(
+            "rm0102_ent40_exit_crossworld_leak", "error",
+            f"Exiting Rm $0102 SW half (Ent $40) from cached OW 0x{ow23_cache_area:04X} warped to OW 0x{ent40_exit_area:02X} (world={ent40_exit_world}) instead of OW $23 (world=0)",
+            location="room:0x0102",
+        )
 
-    return ctx.finalize(f"Rm $0102 Ent $7C sg=0x{p['cur_spr_gfx']:02X} Vasu={len(vasu_main)} Error={len(error_npc)} Ent40_leak={ent40_info['room']}")
+    return ctx.finalize(
+        f"Rm $0102 SE(Ent $7C x=0x{ent7c_link_x:04X}->OW 0x{ent7c_exit_area:02X} V={len(vasu_main)} E={len(error_npc)}) "
+        f"SW(Ent $40 x=0x{ent40_link_x:04X}->OW 0x{ent40_exit_area:02X} SB={len(sick_boy)})"
+    )
 
 
 # ---------------------------------------------------------------------------

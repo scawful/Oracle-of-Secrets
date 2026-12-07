@@ -570,6 +570,12 @@ OOSX_CheckExpandedExit:
 
 OOSX_CheckExpandedExit_NotCredits:
 {
+  ; Shared 2-half Room $0102 (SW: Ent $40 Bug Net Kid; SE: Ent $7C Vasu Ring Shop):
+  ; bypass legacy fixed Exit #55 -> OW $23 so both halves return cleanly via the
+  ; cached OW doorway ($7EC140-$7EC171) in whichever world Link entered from.
+  CMP.w #$0102 : BNE .scan_exits
+    JML $02E4CE  ; M=16, X=8, DBR=$02 -> LoadCachedEntranceProperties
+  .scan_exits
   REP #$10     ; M=16, X=16
   LDX.w #$01FE ; row 255 * 2
   .next_exit
