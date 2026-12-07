@@ -66,11 +66,11 @@ SourceGlobalSheet_FB_w0: incbin "sheets/gFB_w0.bin"
 SourceGlobalSheet_F8_w0: incbin "sheets/gF8_w0.bin"
 SourceGlobalSheet_F7_w0: incbin "sheets/gF7_w0.bin"
 assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-org $40FBBC
+org $40FBC9
 SourceGlobalSheet_F3_w0: incbin "sheets/gF3_w0.bin"
-org $40F6EC
+org $40F6F9
 SourceGlobalSheet_F0: incbin "sheets/gF0.bin"
-org $40F1E5
+org $40F1F2
 SourceGlobalSheet_F1: incbin "sheets/gF1.bin"
 assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 org $43A000
@@ -670,35 +670,35 @@ org $5DFC19 ; @hook module=Core kind=data protected_size=1
 org $5DFC99 ; @hook module=Core kind=data protected_size=1
   db $D5
 org $5DFD19 ; @hook module=Core kind=data protected_size=1
-  db $7D
+  db $80
 ; Global $F7 [world 0:LW] (sprite-relative $84): Wayward Village ($23/$24/$2B/$2C) Slot 2 LOW MC red clay/cream stone/timber + bar sign + preserved exterior tiles.
 org $5DFC18 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC98 ; @hook module=Core kind=data protected_size=1
-  db $D9
+  db $DA
 org $5DFD18 ; @hook module=Core kind=data protected_size=1
-  db $FF
+  db $02
 ; Global $F3 [world 0:LW] (sprite-relative $80): Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles.
 org $5DFC14 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC94 ; @hook module=Core kind=data protected_size=1
   db $FB
 org $5DFD14 ; @hook module=Core kind=data protected_size=1
-  db $BC
+  db $C9
 ; Global $F0 [world 0:LW] (sprite-relative $7D): Wayward Village ($23/$24/$2B/$2C) Slot 4 HIGH MC library, unified bar & Mayor purple turret + preserved exterior tiles.
 org $5DFC11 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC91 ; @hook module=Core kind=data protected_size=1
   db $F6
 org $5DFD11 ; @hook module=Core kind=data protected_size=1
-  db $EC
+  db $F9
 ; Global $F1 [world 0:LW] (sprite-relative $7E): Wayward Village ($23/$24/$2B/$2C) Slot 5 HIGH Mayor purple extension + preserved exterior tiles.
 org $5DFC12 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC92 ; @hook module=Core kind=data protected_size=1
   db $F1
 org $5DFD12 ; @hook module=Core kind=data protected_size=1
-  db $E5
+  db $F2
 ; Global $F5 [world 0:LW] (sprite-relative $82): Wayward Village ($23/$24/$2B/$2C) Slot 6 LOW MC red clay/cream stone/timber + reveal safety + preserved exterior tiles.
 org $5DFC16 ; @hook module=Core kind=data protected_size=1
   db $C3
