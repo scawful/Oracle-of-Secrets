@@ -40,6 +40,12 @@ SRAM_CUR_HP = 0x7EF36D
 SPC_HANDSHAKE_START = 0x008891
 SPC_HANDSHAKE_END = 0x008894
 
+# Vanilla ALTTP cold-boot WRAM zero loop ($00:87CB-$00:87E5, FastROM mirror $80:87CB-$80:87E5).
+# Zeroes $0000-$1FFF in 8 x 1 KiB stripes (`STA $0800,X` at $00:87D1 writes $0BFE..$0802),
+# which intentionally sweeps across the OAM buffer boundary during cold boot.
+COLD_BOOT_WRAM_CLEAR_START = 0x0087CB
+COLD_BOOT_WRAM_CLEAR_END = 0x0087E5
+
 # Canonical tripwire names
 TRIPWIRE_MODULE_ZERO = "module_zero"
 TRIPWIRE_PC_OUT_OF_RANGE = "pc_out_of_range"
@@ -86,6 +92,12 @@ def is_spc_handshake_pc(pc24: int) -> bool:
     """Return True if PC is inside the vanilla SPC handshake spin ($00/$80:8891-8894)."""
     masked = pc24 & 0x7FFFFF
     return SPC_HANDSHAKE_START <= masked <= SPC_HANDSHAKE_END
+
+
+def is_cold_boot_wram_clear_pc(pc24: int) -> bool:
+    """Return True if PC is inside vanilla ALTTP's cold-boot WRAM zero loop ($00/$80:87CB-87E5)."""
+    masked = pc24 & 0x7FFFFF
+    return COLD_BOOT_WRAM_CLEAR_START <= masked <= COLD_BOOT_WRAM_CLEAR_END
 
 
 @dataclass
@@ -441,7 +453,13 @@ class TripwireMonitor:
 
         # 4. OAM index write past slot 127
         if hit is None and cfg.enable_oam_overflow:
-            if cur.oam_overflow_pc != 0:
+            cold_boot_clear = (
+                not self._has_left_title
+                and cur.module == 0x00
+                and cur.oam_overflow_pc != 0
+                and is_cold_boot_wram_clear_pc(cur.oam_overflow_pc)
+            )
+            if cur.oam_overflow_pc != 0 and not cold_boot_clear:
                 hit = TripwireHit(
                     name=TRIPWIRE_OAM_OVERFLOW,
                     frame=cur.frame,

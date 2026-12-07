@@ -1441,9 +1441,11 @@ class LakeSnesRuntime:
                 self.step(12)
         self._until(self._is_settled_playable, 600, 8)
         if not self._is_settled_playable():
+            hit = getattr(self.tripwires, "first_hit", None) if self.tripwires is not None else None
+            tw_note = f" (tripwire {hit.name} @frame {hit.frame}: {hit.reason})" if hit is not None else ""
             raise RuntimeError(
                 f"boot_to_playable failed to settle in gameplay: module=0x{self.u8(WRAM_MODULE):02X} "
-                f"sub=0x{self.u8(WRAM_SUB):02X} bright=0x{self.u8(WRAM_BRIGHT):02X}"
+                f"sub=0x{self.u8(WRAM_SUB):02X} bright=0x{self.u8(WRAM_BRIGHT):02X}{tw_note}"
             )
         if use_cache:
             self._boot_state = self.save_state()

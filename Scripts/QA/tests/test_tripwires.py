@@ -170,6 +170,51 @@ class TestTripwireRules(unittest.TestCase):
         self.assertEqual(hit2.name, tw.TRIPWIRE_OAM_OVERFLOW)
         self.assertEqual(hit2.details["oam_overflow_addr"], "$0AA1")
 
+    def test_oam_overflow_ignores_cold_boot_wram_clear_but_catches_real_overflows(self) -> None:
+        # Vanilla cold-boot WRAM zero loop ($00/$80:87CB-$87E5) in module $00 before
+        # leaving title does not false-trip on STA $0800,X ($00:87D1 -> $0BFE/$0A50).
+        mon = tw.TripwireMonitor()
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(frame=110, module=0x00, oam_overflow_pc=0x0087D1, oam_overflow_addr=0x0BFE)
+            )
+        )
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(frame=111, module=0x00, oam_overflow_pc=0x8087D1, oam_overflow_addr=0x0A50)
+            )
+        )
+        self.assertFalse(mon.tripped)
+
+        # Once gameplay starts, real OAM overflows still trip immediately.
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=200, module=0x07, room=0x00DB)))
+        hit_game = mon.check_frame(
+            tw.FrameSnapshot(frame=201, module=0x07, room=0x00DB, oam_overflow_pc=0x1E9120, oam_overflow_addr=0x0AA1)
+        )
+        self.assertIsNotNone(hit_game)
+        assert hit_game is not None
+        self.assertEqual(hit_game.name, tw.TRIPWIRE_OAM_OVERFLOW)
+        self.assertEqual(hit_game.details["oam_overflow_pc"], "$1E9120")
+
+        # Even during module $00 before leaving title, a non-clear PC OAM write still trips.
+        mon_title = tw.TripwireMonitor()
+        hit_title = mon_title.check_frame(
+            tw.FrameSnapshot(frame=150, module=0x00, oam_overflow_pc=0x1E9120, oam_overflow_addr=0x0AA1)
+        )
+        self.assertIsNotNone(hit_title)
+        assert hit_title is not None
+        self.assertEqual(hit_title.name, tw.TRIPWIRE_OAM_OVERFLOW)
+
+        # After leaving title, even $0087D1 in module $00 trips (e.g. if module_zero is disabled).
+        mon_post = tw.TripwireMonitor(tw.TripwireConfig(enable_module_zero=False))
+        self.assertIsNone(mon_post.check_frame(tw.FrameSnapshot(frame=1, module=0x07)))
+        hit_post = mon_post.check_frame(
+            tw.FrameSnapshot(frame=2, module=0x00, oam_overflow_pc=0x0087D1, oam_overflow_addr=0x0BFE)
+        )
+        self.assertIsNotNone(hit_post)
+        assert hit_post is not None
+        self.assertEqual(hit_post.name, tw.TRIPWIRE_OAM_OVERFLOW)
+
     def test_ee_change_requires_stair_or_door_event(self) -> None:
         mon = tw.TripwireMonitor()
         self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07, sub=0, room=0xCE, ee=0)))
