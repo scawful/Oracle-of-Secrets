@@ -6,14 +6,17 @@
 ;   - Uses Universal LW SP4 ($08, attr $29 / $69 H-flip) -> 0 B CGRAM DMA.
 ;   - Streams via NmiArbiter_TrySpend (256 B/f):
 ;       * Village Cuccos ($0B, Data/graphics/npcs/village_cuccos_4bpp.4bpp, 2,048 B):
-;           - OW $00 (Toto Ranch, coexisting w/ RunningMan Slot 3) &
-;             OW $23 (Wayward Village, coexisting w/ OldSnitch/RichardLady $3D Slot 3):
+;           - OW $00 (Toto Ranch, coexisting w/ Epona Slot 0 low & RunningMan Slot 3):
 ;             1,024 B (4x256 B/f, Row 0+1) -> VRAM $5200..$53FF (CHR $20..$3F)
-;           - OW $22, OW $23, Room $0108:
+;           - OW $22, Room $0108:
 ;             2,048 B (8x256 B/f) -> VRAM $5C00..$5FFF (CHR $C0..$FF), or
 ;             1,024 B -> $5C00..$5DFF (CHR $C0..$DF) if co-located w/ Cat $28
 ;           - Room $0119 (Town Hall, coexisting w/ Blind's Hut Guy $29 $CA/$DA):
 ;             1,024 B (4x256 B/f, Row 0+1) -> VRAM $5E00..$5FFF (CHR $E0..$FF)
+;           - OW $23 (Wayward Village, coexisting w/ OldSnitch/RichardLady $3D Slot 3
+;             $C0/$C2/$E0..$E8 & Village Dog $25 Slot 0 $00..$3F):
+;             Mode 4 tile-carved 768 B (256+256+128+128 B/f) -> VRAM $5C40..$5CFF &
+;             $5D40..$5DFF (CHR $C4..$CF / $D4..$DF) — 0 overlap w/ $3D, $25, $28, $EA/$EC!
 ;       * Village Cats ($28 Action 3, Data/graphics/npcs/village_cats_4bpp.4bpp, 8,192 B):
 ;           - Active coat slice (Grey/White/Brown/Orange) streamed WITHOUT Slot 1
 ;             ($5400..$57FF), so HylianGuard / WaywardNpc DMA NEVER overwrites Cats!
@@ -121,9 +124,11 @@ CatCucco_HasLiveCucco:
 
 ; Out: C=1 if current scene supports 4BPP Cuccos ($0B), with A = desired Cucco_LayoutMode:
 ;      0 = Slot 3 full ($5C00..$5FFF, 8 stages)
-;      1 = OW $00 Slot 0 high ($5200..$53FF, 4 stages, disjoint from RunningMan Slot 3)
+;      1 = OW $00 Slot 0 high ($5200..$53FF, 4 stages, disjoint from Epona & RunningMan Slot 3)
 ;      2 = Slot 3 low ($5C00..$5DFF, 4 stages, co-located w/ Cat $28)
 ;      3 = Slot 3 high ($5E00..$5FFF, 4 stages, preserves Slot-3-low NPCs in Room $0119)
+;      4 = OW $23 tile-carved Slot 3 cols 4..15 ($5C40..$5CFF + $5D40..$5DFF, 4 stages = 768 B,
+;          preserves OldSnitch/RichardLady $3D $C0/$C2/$E0..$E8, Dog $25 Slot 0, Cat $28, & $EA/$EC)
 Cucco_IsActiveContext:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
@@ -131,13 +136,20 @@ Cucco_IsActiveContext:
   LDA.l $7E008A
   CMP.b #$00 : BEQ .ow00
   CMP.b #$22 : BEQ .check_cat
-  CMP.b #$23 : BEQ .check_cat ; OW $23 Slot 0 ($5000..$53FF) belongs to Village Dog ($9E); use Slot 3 co-located with Cat $28
+  CMP.b #$23 : BEQ .ow23
 .no
   CLC
   RTS
 
 .ow00
   LDA.b #$01
+  SEC
+  RTS
+
+.ow23
+  ; Wayward Village: Slot 0 belongs to Village Dog ($25, sheet $9E), Slot 3 cols 0..3 & rows 2..3
+  ; belong to OldSnitch/RichardLady ($3D: $C0/$C2/$E0..$E8); carve Slot 3 cols 4..15 ($C4..$CF/$D4..$DF).
+  LDA.b #$04
   SEC
   RTS
 
@@ -253,8 +265,13 @@ Cucco_EnsureVramLoaded:
   PHK : PLB
   SEP #$30
 
+  ; Never arm mid-transition ($11 != 0) or during vanilla incremental sprite GFX upload ($19 != 0)
+  ; so early stages cannot be overwritten by a screen-transition sprite sheet reload.
+  LDA.l $7E0011 : BNE .done
+  LDA.l $7E0019 : BNE .done
+
   JSR Cucco_IsActiveContext : BCC .done
-  TAY ; Y = desired Cucco_LayoutMode (0/1/2)
+  TAY ; Y = desired Cucco_LayoutMode (0..4)
 
   LDA.l Cucco_VramState : BEQ .arm
   TYA : CMP.l Cucco_LayoutMode : BNE .arm
@@ -290,6 +307,14 @@ Cat_EnsureVramLoaded:
   PHA : PHX : PHY : PHB
   PHK : PLB
   SEP #$30
+
+  ; Never arm mid-transition ($11 != 0) or during vanilla incremental sprite GFX upload ($19 != 0).
+  LDA.l $7E0011 : BEQ +
+    BRL .done
+  +
+  LDA.l $7E0019 : BEQ +
+    BRL .done
+  +
 
   JSR Cat_IsActiveContext : BCS +
     BRL .done
@@ -340,34 +365,49 @@ Cat_EnsureVramLoaded:
 
 Cucco_NmiUpload:
 {
-  JSR Cucco_IsActiveContext : BCS +
-    BRL .abort
-  +
-  CMP.l Cucco_LayoutMode : BEQ +
-    BRL .abort
-  +
-  LDA.b $1B : CMP.l Cucco_LastInd : BEQ +
-    BRL .abort
-  +
+  JSR Cucco_IsActiveContext : BCC .abort_near
+  CMP.l Cucco_LayoutMode : BNE .abort_near
+  LDA.b $1B : CMP.l Cucco_LastInd : BNE .abort_near
   LDA.b $1B : BNE .chk_uw
     LDA.b $8A : CMP.l Cucco_LastArea : BEQ .ctx_ok
-      BRL .abort
-.chk_uw
-  LDA.b $A0 : CMP.l Cucco_LastArea : BEQ .ctx_ok
+.abort_near
     BRL .abort
+.chk_uw
+  LDA.b $A0 : CMP.l Cucco_LastArea : BNE .abort_near
 
 .ctx_ok
-  LDA.l Cucco_VramState : BMI +
-    BRL .ret_clc
-  +
+  ; Abort to $00 if vanilla incremental sprite GFX reload ($19) is active so we restart cleanly from stage 0.
+  LDA.b $19 : BNE .abort_near
+  ; Defer during screen transitions/scrolls/submodules ($11 != 0) without clobbering armed state.
+  LDA.b $11 : BNE .ret_near
+  LDA.l Cucco_VramState : BPL .ret_near
 
+  ; Mode 4 (OW $23 tile-carved Slot 3 cols 4..15): 4 stages (256+256+128+128 = 768 B)
+  ; Writes ONLY $5C40..$5CFF and $5D40..$5DFF, preserving OldSnitch ($3D) & vanilla $EA/$EC.
+  LDA.l Cucco_LayoutMode : CMP.b #$04 : BNE .std_upload
+    REP #$20
+    LDA.l Cucco_VramState : AND.w #$0003 : ASL A : TAX
+    LDA.l .mode4_len, X
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCS .ret_near
+    LDA.b #Cuccos_GfxStart>>16 : STA.w $4304
+    REP #$20
+    LDA.l .mode4_src, X : CLC : ADC.w #Cuccos_GfxStart&$FFFF : STA.w $4302
+    LDA.l .mode4_vram, X : STA.w $2116
+    LDA.l .mode4_len, X : STA.w $4305
+    SEP #$20
+    LDA.b #$01 : STA.w $420B
+    BRL .post_dma
+.ret_near
+  BRL .ret_clc
+
+.std_upload
   REP #$20
   LDA.w #$0100
   JSL NmiArbiter_TrySpend|$800000
   SEP #$20
-  BCC +
-    BRL .ret_clc
-  +
+  BCS .ret_near
 
   LDA.b #Cuccos_GfxStart>>16 : STA.w $4304
 
@@ -400,12 +440,13 @@ Cucco_NmiUpload:
   LDX.w #$0100 : STX.w $4305
   LDA.b #$01   : STA.w $420B
 
+.post_dma
   LDA.b #$7E   : STA.w $4304
   REP #$20
   LDA.w #$0ADC : STA.w $4302
   SEP #$20
 
-  ; Mode 0 finishes after stage 7 ($88 -> $01); Modes 1 & 2 finish after stage 3 ($84 -> $01)
+  ; Mode 0 finishes after stage 7 ($88 -> $01); Modes 1..4 finish after stage 3 ($84 -> $01)
   LDA.l Cucco_LayoutMode : BEQ .limit_8
     LDA.l Cucco_VramState : INC A
     CMP.b #$84 : BCC .more
@@ -424,41 +465,41 @@ Cucco_NmiUpload:
 .ret_clc
   CLC
   RTL
+
+  ; Mode 4 (OW $23) tile-carved Slot 3 Row 0+1 cols 4..15 ($C4..$CF / $D4..$DF):
+  ;   Stage 0/1: White Idle/Peck/Flap1/Flap2 (256 B top -> $5C40, 256 B bot -> $5D40)
+  ;   Stage 2/3: Gold Idle/Flap              (128 B top -> $5CC0, 128 B bot -> $5DC0)
+  .mode4_src  : dw $0000, $0200, $0140, $0340
+  .mode4_vram : dw $5C40, $5D40, $5CC0, $5DC0
+  .mode4_len  : dw $0100, $0100, $0080, $0080
 }
 
 Cat_NmiUpload:
 {
-  JSR Cat_IsActiveContext : BCS +
-    BRL .abort
-  +
-  CMP.l Cat_StageMask : BEQ +
-    BRL .abort
-  +
-  LDA.b $1B : CMP.l Cat_LastInd : BEQ +
-    BRL .abort
-  +
+  JSR Cat_IsActiveContext : BCC .abort_near
+  CMP.l Cat_StageMask : BNE .abort_near
+  LDA.b $1B : CMP.l Cat_LastInd : BNE .abort_near
   LDA.b $1B : BNE .chk_uw
     LDA.b $8A : CMP.l Cat_LastArea : BEQ .ctx_ok
-      BRL .abort
+.abort_near
+    BRL .abort
 .chk_uw
-  LDA.b $A0 : CMP.l Cat_LastArea : BEQ +
-    BRL .abort
-  +
-  LDA.b $A1 : CMP.l Cat_LastRoomHi : BEQ .ctx_ok
-    BRL .abort
+  LDA.b $A0 : CMP.l Cat_LastArea : BNE .abort_near
+  LDA.b $A1 : CMP.l Cat_LastRoomHi : BNE .abort_near
 
 .ctx_ok
-  LDA.l Cat_VramState : BMI +
-    BRL .ret_clc
-  +
+  LDA.b $19 : BNE .abort_near
+  LDA.b $11 : BNE .ret_near
+  LDA.l Cat_VramState : BPL .ret_near
 
   REP #$20
   LDA.w #$0100
   JSL NmiArbiter_TrySpend|$800000
   SEP #$20
-  BCC +
-    BRL .ret_clc
-  +
+  BCC .do_dma
+.ret_near
+  BRL .ret_clc
+.do_dma
 
   LDA.b #Cats_GfxStart>>16 : STA.w $4304
 
@@ -536,10 +577,29 @@ Cucco_Draw4BppHook:
     BRL .fallback
   +
   JSL Cucco_EnsureVramLoaded|$800000
-  LDA.l Cucco_VramState : CMP.b #$01 : BEQ +
+  LDA.l Cucco_VramState : CMP.b #$01 : BEQ .draw_4bpp
+    ; Avoid flashing garbled vanilla $EA/$EC tiles if Slot 3 high half was already
+    ; overwritten (OW $00 RunningMan live, Mode 3 >= $81, or Mode 0 >= $85).
+    LDA.l Cucco_LayoutMode
+    CMP.b #$01 : BEQ .chk_ow00_rm
+    CMP.b #$03 : BEQ .chk_m3_partial
+    CMP.b #$00 : BNE .do_fallback ; Modes 2 & 4 never touch vanilla $EA/$EC
+      LDA.l Cucco_VramState : CMP.b #$85 : BCS .hide_partial
+      BRA .do_fallback
+  .chk_m3_partial
+    LDA.l Cucco_VramState : CMP.b #$81 : BCS .hide_partial
+    BRA .do_fallback
+  .chk_ow00_rm
+    if defined("RUNNING_MAN_WRAM_DEFINED")
+      LDA.l RunningMan_VramState : BNE .hide_partial
+    endif
+  .do_fallback
     BRL .fallback
-  +
+  .hide_partial
+    JSL Sprite_PrepOamCoord|$800000
+    BRL .skip_tile
 
+.draw_4bpp
   JSL Sprite_PrepOamCoord|$800000
   BCC +
     BRL .skip_tile
@@ -561,7 +621,8 @@ Cucco_Draw4BppHook:
   TXA : AND.b #$03 : ASL #2 : ORA.b $06
   TAX
   LDA.l Cucco_LayoutMode : BEQ .tbl_full
-    ; Modes 1 ($20), 2 ($C0), & 3 ($E0) carry Row 0+1 only (White 0..2, Gold 3)
+  CMP.b #$04 : BEQ .tbl_mode4
+    ; Modes 1 ($20), 2 ($C0), & 3 ($E0) carry Row 0+1 only (White 0/1/3, Gold 2)
     LDA.l .chr_row0_only, X
     PHA
     LDA.l Cucco_LayoutMode
@@ -572,13 +633,18 @@ Cucco_Draw4BppHook:
     PLA : CLC : ADC.b #$20 : BRA .have_chr
   .base_e0
     PLA : CLC : ADC.b #$E0 : BRA .have_chr
+.tbl_mode4
+  LDA.l .chr_mode4, X
+  BRA .have_chr
 .tbl_full
   LDA.l .chr_full, X
 .have_chr
   STA.b $07
   PLX
 
-  LDA.w SprProps, X : AND.b #$40 : ORA.b #$29 : STA.b $08 ; SP4 ($08), prio 2, page 1
+  ; Preserve vanilla H-flip ($40) from SprProps and layer/swarm priority ($30) from $05
+  LDA.w SprProps, X : AND.b #$40 : STA.b $08
+  LDA.b $05 : AND.b #$30 : ORA.b $08 : ORA.b #$09 : STA.b $08 ; SP4 ($08), page 1
 
   LDY.b #$00
   REP #$20
@@ -612,23 +678,31 @@ Cucco_Draw4BppHook:
   LDA.w $0EB0, X
   RTL
 
-  ; 4 variants x 4 frames (Idle, Peck, Flap1, Flap2):
-  ;   v0: White ($00/$02/$04/$06)
-  ;   v1: Yellow ($20/$22/$24/$26)
-  ;   v2: Gold ($0A/$0A/$0C/$0C)
-  ;   v3: Red/Brown idle ($28/$2A) + Wing flap ($04/$06)
+  ; 4 variants x 4 left-facing frames (Idle, Peck, Flap1, Flap2):
+  ;   v0: White  ($C0/$C2/$C4/$C6)
+  ;   v1: Yellow ($E0/$E2/$E4/$E6)
+  ;   v2: Gold   ($CA/$CA/$CC/$CC)
+  ;   v3: White  ($C0/$C2/$C4/$C6) — avoids backwards right-facing $E8/$EA morphing on hop
   .chr_full
   db $C0, $C2, $C4, $C6
   db $E0, $E2, $E4, $E6
   db $CA, $CA, $CC, $CC
-  db $E8, $EA, $C4, $C6
+  db $C0, $C2, $C4, $C6
 
-  ; Relative tile offsets inside Row 0+1 (added to $20 or $C0)
+  ; Relative tile offsets inside Row 0+1 (added to $20, $C0, or $E0)
   .chr_row0_only
   db $00, $02, $04, $06
   db $00, $02, $04, $06
   db $0A, $0A, $0C, $0C
-  db $00, $08, $04, $06
+  db $00, $02, $04, $06
+
+  ; Mode 4 (OW $23) tile-carved Slot 3 cols 4..15 ($C4..$CF / $D4..$DF):
+  ;   White ($C4/$C6/$C8/$CA), Gold ($CC/$CC/$CE/$CE)
+  .chr_mode4
+  db $C4, $C6, $C8, $CA
+  db $C4, $C6, $C8, $CA
+  db $CC, $CC, $CE, $CE
+  db $C4, $C6, $C8, $CA
 }
 
 ; -----------------------------------------------------------------------------

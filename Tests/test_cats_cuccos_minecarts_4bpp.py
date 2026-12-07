@@ -498,7 +498,7 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual([(vm, sz) for vm, _, sz in h.dmas], [(0x5200 + s * 0x80, 256) for s in range(4)])
         self.assertEqual(b"".join(h.vram_slots[0x5200 + s * 0x80] for s in range(4)), cuccos_raw[:1024])
 
-        # Draw live OW $00 Cuccos: variant 0 (White Idle $20, attr $29), variant 3 (Gold Alert $28, attr $69 when flapping right)
+        # Draw live OW $00 Cuccos: variant 0 (White Idle $20, attr $29), variant 3 peck (White Peck $22, NOT wings-up $28!)
         h.screen = (0x0120, 0x0060)
         h.put(SPR_GFX + 0, 0x00)
         h.put(SPR_PROPS + 0, 0x00)  # unflipped left
@@ -507,13 +507,87 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual((h.get(OAM + 0), h.get(OAM + 1), h.get(OAM + 2), h.get(OAM + 3), h.get(OAM_HI)), (0x20, 0x60, 0x20, 0x29, 0x03))
         self.assertEqual(h.get(SPR_MISCE + 0), h.cpu.a & 0xFF)
         self.assertEqual(len(h.shadow_calls), 1)
+        h.put(SPR_STATE + 3, 0x09)
+        h.put(SPR_TYPE + 3, 0x0B)
+        h.put(SPR_GFX + 3, 0x01)
+        h.put(SPR_PROPS + 3, 0x00)
+        h.call_jsl(cucco_draw, x=3, dbr=0x06)
+        self.assertEqual((h.get(OAM + 2), h.get(OAM + 3)), (0x22, 0x29))  # White Peck, never $28 flap on ground
 
-        # Mode 0: OW $23 (Wayward Village, no Cat) streams full 2,048 B -> $5C00..$5FFF
+        # OW $00 RunningMan active ($7F5ADB != 0): while Cucco streams ($80), skip garbled vanilla $EA/$EC fallback
+        h_rm = self._new()
+        h_rm.put(0x1B, 0x00)
+        h_rm.put(0x8A, 0x00)
+        h_rm.put(0x7F5ADB, 0x01)  # RunningMan_VramState == live in Slot 3
+        h_rm.put(SPR_STATE + 0, 0x09)
+        h_rm.put(SPR_TYPE + 0, 0x0B)
+        h_rm.put(SPR_GFXPROPS + 0, 0x10)
+        h_rm.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual(h_rm.get(CUCCO_VRAM_STATE), 0x80)
+        self.assertEqual(h_rm.single_large_calls, [])  # suppressed garbled Slot-3 fallback!
+        self.assertEqual(len(h_rm.shadow_calls), 1)
+
+        # Mode 4: OW $23 (Wayward Village) streams tile-carved 768 B (256+256+128+128) into
+        # $5C40..$5CFF + $5D40..$5DFF (CHR $C4..$CF / $D4..$DF), preserving OldSnitch ($3D:
+        # $C0..$C3, $D0..$D3, $E0..$E9, $F0..$F9), VillageDog ($25: Slot 0), & vanilla $EA/$EC!
+        h23 = self._new()
+        h23.put(0x1B, 0x00)
+        h23.put(0x8A, 0x23)
+        h23.put(SPR_STATE + 1, 0x09)
+        h23.put(SPR_TYPE + 1, 0x0B)
+        h23.put(SPR_STATE + 2, 0x09)
+        h23.put(SPR_TYPE + 2, 0x0B)
+        h23.put16(0x0ADC, 0x1E00)
+        h23.call_jsl(cucco_draw, x=1, dbr=0x06)
+        self.assertEqual(h23.get(CUCCO_LAYOUT_MODE), 0x04)
+        self.assertEqual(h23.get(CUCCO_VRAM_STATE), 0x80)
+        self.assertEqual(h23.single_large_calls, [1])  # Mode 4 preserves vanilla $EA/$EC during staging
+        for _ in range(4):
+            h23.call_jsl(cucco_nmi, mf=True, xf=False)
+            self.assertTrue(h23.cpu.c)
+        self.assertEqual(h23.get(CUCCO_VRAM_STATE), 0x01)
+        self.assertEqual(h23.tryspend_calls, [256, 256, 128, 128])
+        self.assertEqual(
+            [(vm, sz) for vm, _, sz in h23.dmas],
+            [(0x5C40, 256), (0x5D40, 256), (0x5CC0, 128), (0x5DC0, 128)],
+        )
+        # Bit-exact VRAM payload verification for White ($000/$200) and Gold ($140/$340) slices
+        self.assertEqual(h23.vram_slots[0x5C40], cuccos_raw[0x000:0x100])
+        self.assertEqual(h23.vram_slots[0x5D40], cuccos_raw[0x200:0x300])
+        self.assertEqual(h23.vram_slots[0x5CC0], cuccos_raw[0x140:0x1C0])
+        self.assertEqual(h23.vram_slots[0x5DC0], cuccos_raw[0x340:0x3C0])
+        # Prove zero overlap with OldSnitch ($3D) VRAM words [$5C00..$5C3F, $5D00..$5D3F, $5E00..$5F9F]
+        for vm, _, sz in h23.dmas:
+            words = set(range(vm, vm + sz // 2))
+            self.assertTrue(words.isdisjoint(range(0x5000, 0x5400)))  # VillageDog Slot 0
+            self.assertTrue(words.isdisjoint(range(0x5C00, 0x5C40)))  # OldSnitch $C0/$C2 top
+            self.assertTrue(words.isdisjoint(range(0x5D00, 0x5D40)))  # OldSnitch $C0/$C2 bot
+            self.assertTrue(words.isdisjoint(range(0x5E00, 0x6000)))  # OldSnitch $E0..$E8, Cat, NightPoe, $EA/$EC
+
+        # Mode 4 OAM CHR: slot 1 White Carried Flap ($CA, $69), slot 2 Gold Idle ($CC, $29) & Flap ($CE, $69)
+        h23.screen = (0x0050, 0x0070)
+        h23.put(SPR_GFX + 1, 0x01)
+        h23.put(SPR_PROPS + 1, 0x40)
+        h23.put(SPR_STATE + 1, 0x0A)
+        h23.call_jsl(cucco_draw, x=1, dbr=0x06)
+        self.assertEqual((h23.get(OAM + 2), h23.get(OAM + 3)), (0xCA, 0x69))
+        h23.put(SPR_GFX + 2, 0x00)
+        h23.put(SPR_PROPS + 2, 0x00)
+        h23.call_jsl(cucco_draw, x=2, dbr=0x06)
+        self.assertEqual((h23.get(OAM + 2), h23.get(OAM + 3)), (0xCC, 0x29))
+        h23.put(SPR_HEIGHT + 2, 0x04)
+        h23.put(SPR_PROPS + 2, 0x40)
+        h23.call_jsl(cucco_draw, x=2, dbr=0x06)
+        self.assertEqual((h23.get(OAM + 2), h23.get(OAM + 3)), (0xCE, 0x69))
+
+        # Mode 0: Room $0108 (Chicken House, no Cat) streams full 2,048 B -> $5C00..$5FFF
         h2 = self._new()
-        h2.put(0x1B, 0x00)
-        h2.put(0x8A, 0x23)
+        h2.put(0x1B, 0x01)
+        h2.put16(0xA0, 0x0108)
         h2.put(SPR_STATE + 1, 0x09)
         h2.put(SPR_TYPE + 1, 0x0B)
+        h2.put(SPR_STATE + 3, 0x09)
+        h2.put(SPR_TYPE + 3, 0x0B)
         h2.put16(0x0ADC, 0x1E00)
         h2.call_jsl(cucco_draw, x=1, dbr=0x06)
         self.assertEqual(h2.get(CUCCO_LAYOUT_MODE), 0x00)
@@ -523,13 +597,41 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual(h2.get(CUCCO_VRAM_STATE), 0x01)
         self.assertEqual(b"".join(h2.vram_slots[0x5C00 + s * 0x80] for s in range(8)), cuccos_raw)
 
-        # Yellow Cucco (slot 1, frame 1 -> $E2) & Carried Flap (SprState=$0A -> $E4/$E6)
+        # Yellow Cucco (slot 1, frame 1 -> $E2) & Carried Flap (SprState=$0A -> $E6),
+        # plus slot 3 (v3) stays consistent left-facing White ($C0/$C2/$C4/$C6) instead of backwards $E8/$EA!
         h2.screen = (0x0050, 0x0070)
         h2.put(SPR_GFX + 1, 0x01)
         h2.put(SPR_PROPS + 1, 0x40)  # H-flipped right -> attr $69
         h2.put(SPR_STATE + 1, 0x0A)  # Carried => flaps ($E6)
         h2.call_jsl(cucco_draw, x=1, dbr=0x06)
         self.assertEqual((h2.get(OAM + 2), h2.get(OAM + 3)), (0xE6, 0x69))
+        h2.put(SPR_GFX + 3, 0x00)
+        h2.put(SPR_PROPS + 3, 0x00)
+        h2.call_jsl(cucco_draw, x=3, dbr=0x06)
+        self.assertEqual((h2.get(OAM + 2), h2.get(OAM + 3)), (0xC0, 0x29))
+
+        # Transition deferral ($11 != 0) & vanilla incremental sprite upload ($19 != 0) safety
+        ht = self._new()
+        ht.put(0x1B, 0x00)
+        ht.put(0x8A, 0x23)
+        ht.put(0x11, 0x03)  # OW scroll transition active
+        ht.put(SPR_STATE + 0, 0x09)
+        ht.put(SPR_TYPE + 0, 0x0B)
+        ht.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual(ht.get(CUCCO_VRAM_STATE), 0x00)  # deferred arming during $11 != 0
+        ht.put(0x11, 0x00)
+        ht.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual(ht.get(CUCCO_VRAM_STATE), 0x80)  # arms once $11 == 0
+        ht.put(0x11, 0x06)  # submodule becomes nonzero before NMI
+        ht.call_jsl(cucco_nmi, mf=True, xf=False)
+        self.assertFalse(ht.cpu.c)
+        self.assertEqual(ht.dmas, [])
+        self.assertEqual(ht.get(CUCCO_VRAM_STATE), 0x80)  # preserved while deferred
+        ht.put(0x11, 0x00)
+        ht.put(0x19, 0x01)  # incremental sprite GFX upload active -> abort to $00 for clean restart
+        ht.call_jsl(cucco_nmi, mf=True, xf=False)
+        self.assertFalse(ht.cpu.c)
+        self.assertEqual(ht.get(CUCCO_VRAM_STATE), 0x00)
 
         # Abyss ($7EF3CA == #$40) and non-village map (OW $51) cleanly fall back to SpriteDraw_SingleLarge_long
         for indoors, area, world in ((0x00, 0x00, 0x40), (0x00, 0x51, 0x00), (0x01, 0x73, 0x00)):
@@ -599,7 +701,8 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual((h.get(OAM + 8), h.get(OAM + 10), h.get(OAM + 11)), (0x80, 0xD2, 0x69))  # 0
         self.assertEqual((h.get(OAM + 12), h.get(OAM + 14), h.get(OAM + 15)), (0x78, 0xD3, 0x69))  # -8
 
-        # 2) Co-located Cat ($28) + Cucco ($0B) in OW $23: strictly disjoint VRAM ($5C00..$5DFF vs $5E00..$5FFF)
+        # 2) Co-located Cat ($28) + Cucco ($0B) in OW $23: strictly disjoint VRAM
+        #    Cucco Mode 4 ($5C40..$5CFF/$5D40..$5DFF) vs Cat Mode 1 ($5E00..$5FFF) + preserves OldSnitch ($3D)!
         h2 = self._new()
         h2.put(0x1B, 0x00)
         h2.put(0x8A, 0x23)
@@ -613,7 +716,7 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
 
         h2.call_jsl(h2.addr("Cucco_EnsureVramLoaded"), x=0, dbr=0x06)
         h2.call_jsl(h2.addr("Cat_EnsureVramLoaded"), x=1, dbr=0x06)
-        self.assertEqual(h2.get(CUCCO_LAYOUT_MODE), 0x02)
+        self.assertEqual(h2.get(CUCCO_LAYOUT_MODE), 0x04)
         self.assertEqual(h2.get(CAT_STAGE_MASK), 0x01)
         self.assertEqual(h2.get(CAT_COAT_PAGE), 0x03)
 
@@ -622,7 +725,7 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
             h2.call_jsl(cat_nmi, mf=True, xf=False)
         cucco_vms = {vm for vm, _, _ in h2.dmas if vm < 0x5E00}
         cat_vms = {vm for vm, _, _ in h2.dmas if vm >= 0x5E00}
-        self.assertEqual(cucco_vms, {0x5C00 + s * 0x80 for s in range(4)})
+        self.assertEqual(cucco_vms, {0x5C40, 0x5D40, 0x5CC0, 0x5DC0})
         self.assertEqual(cat_vms, {0x5E00 + s * 0x80 for s in range(4)})
         self.assertTrue(cucco_vms.isdisjoint(cat_vms))
         self.assertEqual(b"".join(h2.vram_slots[0x5E00 + s * 0x80] for s in range(4)), cats_raw[3 * 2048 + 1024 : 4 * 2048])
@@ -657,7 +760,8 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual([(vm, sz) for vm, _, sz in h4.dmas], [(0x5E00 + s * 0x80, 256) for s in range(4)])
 
         # 5) Room $0119 (Town Hall): Cucco ($0B) uses LayoutMode=3 ($5E00..$5FFF, CHR $E0..$EC),
-        # preserving Blind's Hut Guy ($29: $CA/$DA) in $5C00..$5DFF.
+        # preserving Blind's Hut Guy ($29: $CA/$DA) in $5C00..$5DFF, hiding partial fallback >= $81,
+        # and fixing slot 3 peck to $E2 (not wings-up $E8).
         cucco_draw = self._new().addr("Test_CuccoDrawCall")
         cuccos_raw = (ROOT / "Data/graphics/npcs/village_cuccos_4bpp.4bpp").read_bytes()
         h5 = self._new()
@@ -665,10 +769,17 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         h5.put16(0xA0, 0x0119)
         h5.put(SPR_STATE + 0, 0x09)
         h5.put(SPR_TYPE + 0, 0x0B)
+        h5.put(SPR_STATE + 3, 0x09)
+        h5.put(SPR_TYPE + 3, 0x0B)
         h5.put16(0x0ADC, 0x1E00)
         h5.call_jsl(cucco_draw, x=0, dbr=0x06)
         self.assertEqual(h5.get(CUCCO_LAYOUT_MODE), 0x03)
-        for _ in range(4):
+        self.assertEqual(h5.single_large_calls, [0])  # Stage $80 still clean vanilla fallback
+        h5.call_jsl(cucco_nmi, mf=True, xf=False)
+        self.assertEqual(h5.get(CUCCO_VRAM_STATE), 0x81)
+        h5.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual(h5.single_large_calls, [0])  # Stage >= $81 suppresses partial fallback!
+        for _ in range(3):
             h5.call_jsl(cucco_nmi, mf=True, xf=False)
             self.assertTrue(h5.cpu.c)
         self.assertEqual(h5.get(CUCCO_VRAM_STATE), 0x01)
@@ -679,6 +790,28 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         h5.put(SPR_PROPS + 0, 0x00)
         h5.call_jsl(cucco_draw, x=0, dbr=0x06)
         self.assertEqual((h5.get(OAM + 2), h5.get(OAM + 3)), (0xE0, 0x29))
+        h5.put(SPR_GFX + 3, 0x01)
+        h5.put(SPR_PROPS + 3, 0x00)
+        h5.call_jsl(cucco_draw, x=3, dbr=0x06)
+        self.assertEqual((h5.get(OAM + 2), h5.get(OAM + 3)), (0xE2, 0x29))  # fixed White Peck, not $E8 flap
+
+        # 6) Cat transition deferral ($11 != 0) & $19 abort
+        hc = self._new()
+        hc.put(0x1B, 0x01)
+        hc.put16(0xA0, 0x0107)
+        hc.put(0x11, 0x01)
+        hc.put(SPR_STATE + 2, 0x09)
+        hc.put(SPR_TYPE + 2, 0x28)
+        hc.put(SPR_DELAY + 2, 0x03)
+        hc.call_jsl(hc.addr("Cat_EnsureVramLoaded"), x=2, dbr=0x06)
+        self.assertEqual(hc.get(CAT_VRAM_STATE), 0x00)
+        hc.put(0x11, 0x00)
+        hc.call_jsl(hc.addr("Cat_EnsureVramLoaded"), x=2, dbr=0x06)
+        self.assertEqual(hc.get(CAT_VRAM_STATE), 0x80)
+        hc.put(0x19, 0x01)
+        hc.call_jsl(cat_nmi, mf=True, xf=False)
+        self.assertFalse(hc.cpu.c)
+        self.assertEqual(hc.get(CAT_VRAM_STATE), 0x00)
 
 
 if __name__ == "__main__":
