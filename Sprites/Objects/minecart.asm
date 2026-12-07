@@ -183,14 +183,17 @@ assert MenuScrollLevelV >= $7E0000+!MinecartCurrent+$02 || SongTintColor < $7E00
 
 Sprite_Minecart_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
   JSL Goron88_SharedStopOccupancy
   LDA.w SprAction,X : CMP.b #$07 : BEQ .SpriteIsNotActive
 if defined("MINECART_4BPP_NMI_UPLOAD")
   JSL Minecart_EnsureVramLoaded|$800000
 endif
-  JSR Sprite_Minecart_DrawTop    ; Draw behind Link
-  JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
+  JSR Sprite_Minecart_DrawTop : BCS .after_draw ; Draw behind Link (sets $00-$03)
+  JSR Sprite_Minecart_DrawBottom                ; Draw in front of Link (reuses $00-$03)
+.after_draw
 if !DISABLE_MASKS == 0
   LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE +
 if defined("FORTRESS_D9_MECHANICS_DEFINED")
@@ -199,7 +202,7 @@ endif
     JSL Goron_DrawOreWagon
   +
 endif
-  JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+  JSL Sprite_CheckActive|$800000 : BCC .SpriteIsNotActive
     JSR Sprite_Minecart_Main
   .SpriteIsNotActive
   PLB
@@ -1845,14 +1848,27 @@ endif
 
 Minecart_HandleLiftAndToss:
 {
+  ; Parked grounded cart with Link >40px away cannot be lifted/tossed/colliding:
+  ; skip heavy Bank $06 ThrownSprite_TileAndSpriteInteraction_long (~9.8k mc/f).
+  LDA.w SprMiscG, X : ORA.w SprXSpeed, X : ORA.w SprYSpeed, X
+  ORA.w SprHeight, X : ORA.w $0F80, X : BNE .active_toss
+  LDA.w SprCollision, X : AND.b #$0F : BNE .active_toss
+  REP #$20
+  LDA.b $22 : SEC : SBC.w SprCachedX : CLC : ADC.w #$0028 : CMP.w #$0050 : BCS .far_idle
+  LDA.b $20 : SEC : SBC.w SprCachedY : CLC : ADC.w #$0028 : CMP.w #$0050 : BCS .far_idle
+  SEP #$20
+.active_toss
   JSR CheckIfPlayerIsOn : BCC .not_tossing
     LDA.w LinkCarryOrToss : CMP.b #$02 : BNE .not_tossing
       JSR Minecart_HandleToss
   .not_tossing
   JSL Sprite_CheckIfLifted
-  JSL Sprite_Move
+  JSL Sprite_Move|$800000
   JSR Minecart_HandleTossedCart
   JSL ThrownSprite_TileAndSpriteInteraction_long
+  RTS
+.far_idle
+  SEP #$20
   RTS
 }
 
@@ -1861,9 +1877,12 @@ Minecart_HandleLiftAndToss:
 
 Sprite_Minecart_DrawTop:
 {
-    JSL Sprite_PrepOamCoord
+    JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
+      SEC
+      RTS
+  .on_screen
     LDA #$08
-    JSL OAM_AllocateFromRegionB
+    JSL OAM_AllocateFromRegionB|$800000
 
     LDA $0DC0, X : CLC : ADC $0D90, X : TAY ; Animation Frame
     LDA .start_index, Y : STA $06
@@ -1910,7 +1929,7 @@ endif
   PLX : DEX : BPL .nextTile
 
   PLX
-
+  CLC
   RTS
 
   .start_index
@@ -1949,9 +1968,9 @@ endif
 
 Sprite_Minecart_DrawBottom:
 {
-    JSL Sprite_PrepOamCoord
+    ; Reuses $00-$03 already computed by Sprite_Minecart_DrawTop.
     LDA #$08
-    JSL OAM_AllocateFromRegionC
+    JSL OAM_AllocateFromRegionC|$800000
 
     LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
     LDA .start_index, Y : STA $06
@@ -1999,7 +2018,7 @@ endif
   PLX : DEX : BPL .nextTile
 
   PLX
-
+  CLC
   RTS
 
   .start_index

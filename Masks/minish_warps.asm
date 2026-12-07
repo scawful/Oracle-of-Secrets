@@ -78,13 +78,20 @@ MinishWarp_Tick:
 {
   PHP
   SEP #$20
-  JSL MinishTinyRoom_Tick
-  LDA.l $7E0011 : BNE .done
-  LDA.l $7E02E4 : BNE .done
+  JSL MinishTinyRoom_Tick|$800000
+  LDA.l $7E0011 : BNE .done_near
+  LDA.l $7E02E4 : BNE .done_near
   LDA.l $7E005D : BEQ .controlled
-  CMP.b #$17 : BNE .done
+  CMP.b #$17 : BNE .done_near
 .controlled
-  LDA.l $7E0010 : CMP.b #$07 : BEQ .table_chk
+  LDA.l $7E0010 : CMP.b #$07 : BNE .chk_ow
+    LDA.l MinishTinyRoom_Active : BNE .table_chk
+    LDA.l $7E02B2 : CMP.b #$05 : BEQ .table_chk
+    CMP.b #$06 : BEQ .table_chk
+.done_near
+    PLP
+    RTL
+.chk_ow
   CMP.b #$09 : BNE .done
   LDA.l MinishReturn_ExitHold : BEQ .check_small
   LDA.l MinishReturn_PendingFacing : BMI .check_small
@@ -103,7 +110,7 @@ MinishWarp_Tick:
 .table_chk
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .empty_done
-  JSL MinishWarp_CheckAndTrigger
+  JSL MinishWarp_CheckAndTrigger|$800000
 .done
   PLP
   RTL

@@ -45,6 +45,8 @@
 
 Sprite_PolsVoice_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
@@ -52,9 +54,9 @@ Sprite_PolsVoice_Long:
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
   JSR Sprite_PolsVoice_Draw : BCS .dying
-    JSL Sprite_DrawShadow
+    JSL Sprite_DrawShadow|$800000
   .dying
-  JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+  JSL Sprite_CheckActive|$800000 : BCC .SpriteIsNotActive
     JSR Sprite_PolsVoice_Main
   .SpriteIsNotActive
   PLB
@@ -84,9 +86,30 @@ Sprite_PolsVoice_Main:
 {
   JSR PolsVoice_CheckForFluteSong
 
-  JSL Sprite_DamageFlash_Long
-  %DoDamageToPlayerSameLayerOnContact()
+  ; Inline fast-exit for Sprite_DamageFlash_Long.
+  LDA.w SprDeath, X : BNE .do_flash
+    STZ.w SprFlash, X : BRA .after_flash
+  .do_flash
+    JSL Sprite_DamageFlash_Long|$800000
+  .after_flash
 
+  ; Fast-exit pre-guard for Sprite_CheckDamageToPlayerSameLayer (cadence + 32px AABB).
+  LDA.w $037B : ORA.w SprDeath, X : BNE .after_touch
+  LDA.b $EE : CMP.w SprFloor, X : BNE .after_touch
+  TXA : EOR.b $1A : AND.b #$03 : BNE .after_touch
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$20 : CMP.b #$40 : BCS .after_touch
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$20 : CMP.b #$40 : BCS .after_touch
+    %DoDamageToPlayerSameLayerOnContact()
+  .after_touch
+
+  ; Fast-exit pre-guard for Sprite_CheckDamageFromPlayer (P2-safe + $44 + 64px AABB).
+  LDA.w SprDeath, X : BMI .no_hit
+  LDA.b $EE : CMP.w SprFloor, X : BNE .no_hit
+  LDA.l $7FF400 : CMP.b #$7C : BEQ .call_dmg
+  LDA.b $44 : CMP.b #$80 : BEQ .no_hit
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_hit
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_hit
+.call_dmg
   JSL Sprite_CheckDamageFromPlayer : BCC .no_hit
     ; A hit ends the chain and sends the next hop away from Link
     LDA.b #$01 : STA.w SprMiscD, X
@@ -96,10 +119,11 @@ Sprite_PolsVoice_Main:
 
   ; Sprite_CheckIfRecoiling moves the sprite itself during knockback, so the
   ; hop code must not also move it. Gravity still applies if it was hit mid-air.
-  JSL Sprite_CheckIfRecoiling
   LDA.w SprRecoil, X : BEQ .not_recoiling
-    JSR PolsVoice_Fall
-    RTS
+    JSL Sprite_CheckIfRecoiling|$800000
+    LDA.w SprRecoil, X : BEQ .not_recoiling
+      JSR PolsVoice_Fall
+      RTS
   .not_recoiling
 
   %SpriteJumpTable(PolsVoice_MoveAround,
@@ -130,8 +154,8 @@ Sprite_PolsVoice_Main:
   {
     LDA.b #$04 : STA.w SprFrame, X
 
-    JSL Sprite_Move
-    JSL Sprite_BounceFromTileCollision
+    JSL Sprite_Move|$800000
+    JSL Sprite_BounceFromTileCollision|$800000
 
     JSR PolsVoice_Fall : BCC .aloft
       STZ.w SprXSpeed, X
@@ -207,7 +231,7 @@ PolsVoice_Launch:
 ; Apply vertical speed and gravity. Carry set on the frame it touches down.
 PolsVoice_Fall:
 {
-  JSL Sprite_MoveAltitude
+  JSL Sprite_MoveAltitude|$800000
   DEC.w SprTimerF, X : DEC.w SprTimerF, X
   LDA.w SprHeight, X : BMI .landed
     CLC
@@ -265,12 +289,12 @@ PolsVoice_CheckForFluteSong:
 
 Sprite_PolsVoice_Draw:
 {
-  JSL Sprite_PrepOamCoord : BCC .on_screen
+  JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
     SEC
     RTS
   .on_screen
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    JSL Sprite_OAM_AllocateDeferToPlayer
+    JSL Sprite_OAM_AllocateDeferToPlayer|$800000
   .alloc_done
   LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : CMP.b #$05 : BCC .frame_ok
     LDA.b #$00
@@ -283,6 +307,25 @@ Sprite_PolsVoice_Draw:
     LDA.w SprFlash, X
   .apply_flash
   AND.b #$0E : STA $08
+  ; Fast interior 1-tile emit for grounded frames 0..3 (x_off=0, y_off=0, size=$02).
+  LDA .nbr_of_tiles, Y : BNE .slow_oam
+  REP #$20
+  LDA.b $00 : CMP.w #$00F1 : BCS .slow_oam_sep
+  LDA.b $02 : CMP.w #$00E0 : BCS .slow_oam_sep
+  SEP #$20
+  PHX
+  LDX.b $06
+  LDA.b $00 : LDY.b #$00 : STA ($90), Y
+  LDA.b $02 : INY : STA ($90), Y
+  LDA .chr, X : INY : STA ($90), Y
+  LDA .properties, X : EOR $08 : INY : STA ($90), Y
+  LDA.b #$02 : LDY.b #$00 : STA ($92), Y
+  PLX
+  CLC
+  RTS
+.slow_oam_sep
+  SEP #$20
+.slow_oam
   PHX
   LDX .nbr_of_tiles, Y
   LDY.b #$00

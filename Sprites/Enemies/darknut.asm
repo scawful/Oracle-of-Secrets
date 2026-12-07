@@ -34,6 +34,8 @@
 
 Sprite_Darknut_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
@@ -41,9 +43,9 @@ Sprite_Darknut_Long:
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
   JSR Sprite_Darknut_Draw : BCS .dying
-    JSL Sprite_DrawShadow
+    JSL Sprite_DrawShadow|$800000
   .dying
-  JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+  JSL Sprite_CheckActive|$800000 : BCC .SpriteIsNotActive
     JSR Sprite_Darknut_Main
   .SpriteIsNotActive
   PLB
@@ -120,7 +122,12 @@ Sprite_Darknut_Main:
       LDA.b #$90 : STA.w SprTimerD, X
   .no_probe
 
-  JSL Sprite_DamageFlash_Long
+  ; Inline fast-exit for Sprite_DamageFlash_Long on non-flashing frames.
+  LDA.w SprDeath, X : BNE .do_flash
+    STZ.w SprFlash, X : BRA .after_flash
+  .do_flash
+    JSL Sprite_DamageFlash_Long|$800000
+  .after_flash
 
   ; Sword clash: two points on the blade (tip, middle) are checked every frame.
   ; The guard is down during the recover phase after a lunge (SprMiscA = 3).
@@ -143,16 +150,38 @@ endif
     LDA.b #!Darknut_ClinkCooldown : STA.w SprTimerE, X
   .no_clink
 
-  JSL Sprite_CheckIfRecoiling
   LDA.w SprRecoil, X : BEQ .not_recoiling
-    JSR Darknut_CancelAttack
-    RTS
+    JSL Sprite_CheckIfRecoiling|$800000
+    LDA.w SprRecoil, X : BEQ .not_recoiling
+      JSR Darknut_CancelAttack
+      RTS
   .not_recoiling
 
-  JSL Sprite_Move
-  JSL Sprite_CheckTileCollision
+  ; Skip Sprite_Move + heavy Sprite_CheckTileCollision (~6k mc) when stationary,
+  ; and skip Sprite_CheckTileCollision on unobstructed subpixel-only frames where
+  ; (SprX, SprY) did not change (~62.5% of walking frames at WalkSpeed=$06).
+  LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : BEQ .stationary_move
+    LDA.w SprX, X : STA.b $00
+    LDA.w SprY, X : STA.b $01
+    JSL Sprite_Move|$800000
+    LDA.w SprCollision, X : BNE .do_tile_col
+    LDA.w SprX, X : CMP.b $00 : BNE .do_tile_col
+    LDA.w SprY, X : CMP.b $01 : BEQ .after_tile_col
+  .do_tile_col
+    JSL Sprite_CheckTileCollision
+    BRA .after_tile_col
+  .stationary_move
+    STZ.w SprCollision, X
+  .after_tile_col
 
-  ; Taking damage triggers alert
+  ; Taking damage triggers alert (fast-exit on non-attack or >64px frames; P2-safe).
+  LDA.w SprDeath, X : BMI .no_hit
+  LDA.b $EE : CMP.w SprFloor, X : BNE .no_hit
+  LDA.l $7FF400 : CMP.b #$7C : BEQ .call_dmg
+  LDA.b $44 : CMP.b #$80 : BEQ .no_hit
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_hit
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_hit
+.call_dmg
 if !DISABLE_MASKS == 0
   JSL Darknut_CheckDamage : BCC .no_hit ; armored: Garo counter only
 else
@@ -161,7 +190,13 @@ endif
     LDA.b #$FF : STA.w SprTimerD, X
     JSR Darknut_CancelAttack
   .no_hit
-  JSL Sprite_CheckDamageToPlayer
+  ; Fast-exit pre-guard for Sprite_CheckDamageToPlayer (exact cadence + 36px AABB).
+  LDA.w $037B : ORA.w SprDeath, X : BNE .after_touch
+  TXA : EOR.b $1A : AND.b #$03 : BNE .after_touch
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$24 : CMP.b #$48 : BCS .after_touch
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$24 : CMP.b #$48 : BCS .after_touch
+    JSL Sprite_CheckDamageToPlayer
+  .after_touch
 
   ; SprTimerA triggers chase (used by vanilla guard routines)
   LDA.w SprTimerA, X : BEQ .no_hurry
@@ -180,40 +215,13 @@ endif
   .animate
   JSR Darknut_SyncFrame
 
-  LDA.w SprAction, X
-  JSL JumpTableLocal
-
-  dw FaceRight
-  dw FaceLeft
-  dw FaceDown
-  dw FaceUp
-
-  FaceUp:
-  {
-    %PlayAnimation(0,1,10)
-    RTS
-  }
-
-  FaceDown:
-  {
-    %StartOnFrame(2)
-    %PlayAnimation(2,3,10)
-    RTS
-  }
-
-  FaceLeft:
-  {
-    %StartOnFrame(4)
-    %PlayAnimation(4,5,10)
-    RTS
-  }
-
-  FaceRight:
-  {
-    %StartOnFrame(6)
-    %PlayAnimation(6,7,10)
-    RTS
-  }
+  ; Darknut_SyncFrame already clamps SprFrame into the 2-frame pair for SprAction
+  ; (0=R:6-7, 1=L:4-5, 2=D:2-3, 3=U:0-1); toggle LSB every 10 frames directly.
+  LDA.w SprTimerB, X : BNE .anim_done
+    LDA.b #10 : STA.w SprTimerB, X
+    LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
+  .anim_done
+  RTS
 }
 
 ; Clamp SprFrame into the 2-frame pair matching SprAction (0=R:6-7, 1=L:4-5, 2=D:2-3, 3=U:0-1).
@@ -606,12 +614,12 @@ Darknut_Patrol:
 
 Sprite_Darknut_Draw:
 {
-  JSL Sprite_PrepOamCoord : BCC .on_screen
+  JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
     SEC
     RTS
   .on_screen
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    JSL Sprite_OAM_AllocateDeferToPlayer
+    JSL Sprite_OAM_AllocateDeferToPlayer|$800000
   .alloc_done
 
   LDA.w SprGfx, X : CLC : ADC $0D90, X : CMP.b #$08 : BCC .frame_ok

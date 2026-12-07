@@ -39,6 +39,8 @@
 
 Sprite_Goron_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
   LDA.b $1B : BEQ .not_d6_room
     JSL D6ChuActor_IsRoom : BCS .kalyxo
@@ -150,7 +152,16 @@ Goron_SetOamSlots:
 
 Sprite_Goron_Main:
 {
+  ; Proximity fast-reject before Bank $1E barrier check (>32px away -> no contact).
+  REP #$20
+  LDA.b $22 : SEC : SBC.w SprCachedX : CLC : ADC.w #$0020 : CMP.w #$0040 : BCS .skip_barrier
+  LDA.b $20 : SEC : SBC.w SprCachedY : CLC : ADC.w #$0020 : CMP.w #$0040 : BCS .skip_barrier
+  SEP #$20
   JSL Sprite_PlayerCantPassThrough
+  BRA .after_barrier
+.skip_barrier
+  SEP #$20
+.after_barrier
   if defined("GORON_CAST_NMI_UPLOAD")
     JSL D6ChuActor_IsRoom : BCS .d6_crew_action
     JSL GoronCast_IsD6CrewRoom : BCC .ordinary_action
@@ -246,7 +257,36 @@ Sprite_KalyxoGoron_Draw:
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index, Y : STA $06
 
+  ; Fast interior 4-tile emit when strictly on-screen (8<=sx<=232, 8<=sy<=215).
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0008 : CMP.w #$00E1 : BCS .slow_oam_sep
+  LDA.b $02 : SEC : SBC.w #$0008 : CMP.w #$00D0 : BCS .slow_oam_sep
+  SEP #$20
+  PHX
+  LDA.b $06 : CLC : ADC.b #$03 : TAX
+  LDY.b #$00
+  LDA.b #$03 : STA.b $08
+.fast_kalyxo
+  LDA.b $00 : CLC : ADC.w .fast_dx, X : STA ($90), Y : INY
+  LDA.b $02 : CLC : ADC.w .fast_dy, X : STA ($90), Y : INY
+  LDA.w .chr, X : STA ($90), Y : INY
+  LDA.w .properties, X : STA ($90), Y : INY
+  DEX : DEC.b $08 : BPL .fast_kalyxo
+  REP #$20
+  LDA.w #$0202 : LDY.b #$00 : STA ($92), Y : LDY.b #$02 : STA ($92), Y
+  SEP #$20
+  PLX
+  PLA : STA.b $03
+  PLA : STA.b $02
+  CLC
+  RTS
+.fast_dx
+  db -8, -8, 8, 8, -8, -8, 8, 8
+.fast_dy
+  db -8, 8, -8, 8, -8, 8, -8, 8
 
+.slow_oam_sep
+  SEP #$20
   PHX
   LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00

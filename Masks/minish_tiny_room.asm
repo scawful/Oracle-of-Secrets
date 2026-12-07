@@ -32,9 +32,20 @@
 ; -----------------------------------------------------------------------------
 MinishTinyRoom_Tick:
 {
+  ; Exact 0-side-effect fast-exit when not grown by a tiny room and not Minish ($05).
   PHP
+  REP #$20
+  PHA
+  SEP #$20
+  LDA.l MinishTinyRoom_Active : BNE .full
+  LDA.l $7E02B2 : CMP.b #$05 : BEQ .full
+    REP #$20
+    PLA
+    PLP
+    RTL
+.full
   REP #$30
-  PHA : PHX : PHY : PHD
+  PHX : PHY : PHD
   PHB : PEA.w $0000 : PLB : PLB
   LDA.w #$0000 : TCD
   SEP #$30
