@@ -784,6 +784,7 @@ OverworldDoorStyles:
   dw $075D, $075E, $0126, $01A9 ; house door, palette 6 panel ($06, $4B)
   dw $05D8, $05D9, $0126, $01A9 ; house door, palette 7 ($23 entrance $42)
   dw $0B82, $0B83, $01BB, $0476 ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
+  dw $07ED, $07EE, $07EF, $07F3 ; Wayward Village ($23) MC full-frame house door
 OverworldDoorStyles_end:
 
 ; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6
@@ -1026,21 +1027,28 @@ Wayward_CheckR7Doors_Long:
   CPY.w #$1F7E : BCS .miss
   TYX
   LDA.l $7E2080, X
-  CMP.w #$0126 : BNE .right_half
-  TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss ; col 63 has no right neighbor on same row
-    LDA.l $7E2082, X : CMP.w #$01A9 : BNE .miss
-    SEC
-    RTL
-.right_half
+  CMP.w #$07EF : BEQ .chk_7f3
+  CMP.w #$0B06 : BEQ .chk_bd4
+  CMP.w #$0126 : BEQ .chk_1a9
+  CMP.w #$07F3 : BEQ .chk_7ef
+  CMP.w #$0BD4 : BEQ .chk_b06
   CMP.w #$01A9 : BNE .miss
-  TYA : AND.w #$007E : BEQ .miss ; col 0 has no left neighbor on same row
-    LDA.l $7E207E, X : CMP.w #$0126 : BNE .miss
-    DEY : DEY
-    SEC
-    RTL
-.miss
-  CLC
-  RTL
+    LDA.w #$0126 : BRA .check_left
+.chk_7f3: LDA.w #$07F3 : BRA .check_right
+.chk_bd4: LDA.w #$0BD4 : BRA .check_right
+.chk_1a9: LDA.w #$01A9
+.check_right
+  PHA : TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss_pla
+  PLA : CMP.l $7E2082, X : BNE .miss
+  SEC : RTL
+.chk_7ef: LDA.w #$07EF : BRA .check_left
+.chk_b06: LDA.w #$0B06
+.check_left
+  PHA : TYA : AND.w #$007E : BEQ .miss_pla
+  PLA : CMP.l $7E207E, X : BNE .miss
+  DEY : DEY : SEC : RTL
+.miss_pla: PLA
+.miss: CLC : RTL
 }
 assert pc() <= $6DD800, "Wayward_CheckR7Doors_Long exceeded Bank $6D slice ($6DD780-$6DD7FF)"
 pullpc

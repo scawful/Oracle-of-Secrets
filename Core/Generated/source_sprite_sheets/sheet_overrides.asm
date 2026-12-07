@@ -66,11 +66,11 @@ SourceGlobalSheet_FB_w0: incbin "sheets/gFB_w0.bin"
 SourceGlobalSheet_F8_w0: incbin "sheets/gF8_w0.bin"
 SourceGlobalSheet_F7_w0: incbin "sheets/gF7_w0.bin"
 assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-org $40FBD8
+org $40FBC9
 SourceGlobalSheet_F3_w0: incbin "sheets/gF3_w0.bin"
-org $40F708
+org $40F6F9
 SourceGlobalSheet_F0: incbin "sheets/gF0.bin"
-org $40F201
+org $40F1F2
 SourceGlobalSheet_F1: incbin "sheets/gF1.bin"
 assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 org $43A000
@@ -177,12 +177,12 @@ SourceGlobalSheet_E1_sky_overworld_graphics: incbin "sheets/gE1_sky_overworld_gr
   assert pc() <= $69C000, "New global sheets crossed bank $69 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44DE11
+  org $6AB7E6
 SourceGlobalSheet_E2_sky_overworld_graphics: incbin "sheets/gE2_sky_overworld_graphics.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
+  assert pc() <= $6AC000, "New global sheets crossed bank $6A overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $6AB7E6
+  org $6AB981
 SourceGlobalSheet_FD_sky_overworld_graphics: incbin "sheets/gFD_sky_overworld_graphics.bin"
   assert pc() <= $6AC000, "New global sheets crossed bank $6A overflow slot"
 endif
@@ -670,35 +670,35 @@ org $5DFC19 ; @hook module=Core kind=data protected_size=1
 org $5DFC99 ; @hook module=Core kind=data protected_size=1
   db $D5
 org $5DFD19 ; @hook module=Core kind=data protected_size=1
-  db $01
+  db $75
 ; Global $F7 [world 0:LW] (sprite-relative $84): Wayward Village ($23/$24/$2B/$2C) Slot 2 LOW MC red clay/cream stone/timber + bar sign + preserved exterior tiles.
 org $5DFC18 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC98 ; @hook module=Core kind=data protected_size=1
   db $D9
 org $5DFD18 ; @hook module=Core kind=data protected_size=1
-  db $83
+  db $F7
 ; Global $F3 [world 0:LW] (sprite-relative $80): Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles.
 org $5DFC14 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC94 ; @hook module=Core kind=data protected_size=1
   db $FB
 org $5DFD14 ; @hook module=Core kind=data protected_size=1
-  db $D8
+  db $C9
 ; Global $F0 [world 0:LW] (sprite-relative $7D): Wayward Village ($23/$24/$2B/$2C) Slot 4 HIGH MC library, unified bar & Mayor purple turret + preserved exterior tiles.
 org $5DFC11 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC91 ; @hook module=Core kind=data protected_size=1
-  db $F7
+  db $F6
 org $5DFD11 ; @hook module=Core kind=data protected_size=1
-  db $08
+  db $F9
 ; Global $F1 [world 0:LW] (sprite-relative $7E): Wayward Village ($23/$24/$2B/$2C) Slot 5 HIGH Mayor purple extension + preserved exterior tiles.
 org $5DFC12 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $5DFC92 ; @hook module=Core kind=data protected_size=1
-  db $F2
+  db $F1
 org $5DFD12 ; @hook module=Core kind=data protected_size=1
-  db $01
+  db $F2
 ; Global $F5 [world 0:LW] (sprite-relative $82): Wayward Village ($23/$24/$2B/$2C) Slot 6 LOW MC red clay/cream stone/timber + reveal safety + preserved exterior tiles.
 org $5DFC16 ; @hook module=Core kind=data protected_size=1
   db $C3
@@ -880,20 +880,20 @@ endif
 ; Global $E2 [world 2:Special] (sprite-relative $6F): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 7 LOW ($87 Aether Spire): preserves gF1.txt $00..$1F (anim=$59 DMA guard) + $23 void + $27 snow; packs snow-cliff cumulus skirts, bellies, and 4x8 south stairs in $20..$3F.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC43 ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $EA
 org $5DFCC3 ; @hook module=Core kind=data protected_size=1
-  db $DE
+  db $B7
 org $5DFD43 ; @hook module=Core kind=data protected_size=1
-  db $11
+  db $E6
 endif
 ; Global $FD [world 2:Special] (sprite-relative $8A): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($87 Aeranima Tower Bank B): dedicated $87 Aeranima Tower HI chars (walls, balconies, turrets, crown, grand stairs).
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5E ; @hook module=Core kind=data protected_size=1
   db $EA
 org $5DFCDE ; @hook module=Core kind=data protected_size=1
-  db $B7
+  db $B9
 org $5DFD5E ; @hook module=Core kind=data protected_size=1
-  db $E6
+  db $81
 endif
 ; Global $FE [world 2:Special] (sprite-relative $8B): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 5 HIGH ($87 Aeranima Tower Bank C): preserves 7 retained Turtle-Rock gEF.txt locals + remaining Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS

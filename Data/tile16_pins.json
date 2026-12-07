@@ -5268,6 +5268,66 @@
       "users": [
         "Masks/wolf_mask.asm:WolfDig_CheckCustomTile"
       ]
+    },
+    "7ED": {
+      "def": "e808e908f808f908",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "7EE": {
+      "def": "e948e848fa08f848",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "7EF": {
+      "def": "2808fe082908ff08",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "7F3": {
+      "def": "fe082848ff082948",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "B06": {
+      "def": "2a1cfe1c391cff1c",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:Wayward_CheckR7Doors_Long"
+      ]
+    },
+    "BD4": {
+      "def": "fe1c2a5cff1c395c",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:Wayward_CheckR7Doors_Long"
+      ]
     }
   }
 }
