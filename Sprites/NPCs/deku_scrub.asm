@@ -97,7 +97,7 @@ if defined("MM_DEKU_CAST_DEFINED")
   LDA.w SprSubtype, X
   CMP.b #$03 : BCC .mm_native_draw
     PLB
-    JML MMDekuCast_Long
+    JML MMDekuCast_Long|$800000
   .mm_native_draw
 endif
   JSR Sprite_DekuScrub_Draw

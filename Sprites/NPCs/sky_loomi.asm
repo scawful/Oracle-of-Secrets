@@ -224,9 +224,11 @@ Sprite_Loomi_Main:
   .skip_solid
   INC.w SprMiscC, X
 
-  ; Face Link cleanly (Y = 0:Right, 1:Left, 2:Down, 3:Up)
-  JSL Sprite_DirectionToFacePlayer
-  LDA.w .dir_map, Y : STA.w SprAction, X
+  ; Face Link cleanly (staggered every 4 frames across sprite slots; Y = 0:R, 1:L, 2:D, 3:U)
+  TXA : EOR.b $1A : AND.b #$03 : BNE .skip_face
+    JSL Sprite_DirectionToFacePlayer
+    LDA.w .dir_map, Y : STA.w SprAction, X
+  .skip_face
 
   ; Gentle wave/idle cadence (every 32 frames)
   LDA.w SprMiscC, X : LSR #5 : AND.b #$01 : STA.w SprFrame, X

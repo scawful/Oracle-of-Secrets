@@ -79,11 +79,8 @@ Sprite_DekuLeaf_Prep:
 
 Sprite_DekuLeaf_Main:
 {
-  LDA.w SprAction, X
-  JSL JumpTableLocal
-
-  dw WaitForPlayer
-  dw Whirlpool_Main
+  LDA.w SprAction, X : BEQ WaitForPlayer
+    JMP Whirlpool_Main
 
   WaitForPlayer:
   {
@@ -345,8 +342,15 @@ DekuLeaf_ClearBurrowHide:
 
 Sprite_DekuLeaf_Draw:
 {
+  ; Fast-skip JSL DekuLeaf_EnsureVramLoaded when already settled in current OW area.
+  LDA.b $1B : BNE .check_vram_slow
+  LDA.l DekuLeaf_VramState : CMP.b #$01 : BNE .check_vram_slow
+  LDA.b $8A : CMP.l DekuLeaf_LastArea : BNE .check_vram_slow
+  LDA.l DekuLeaf_LastInd : BEQ .vram_ready
+.check_vram_slow
   JSL DekuLeaf_EnsureVramLoaded
-  LDA.l DekuLeaf_VramState : CMP.b #$01 : BEQ + : RTS : +
+  LDA.l DekuLeaf_VramState : CMP.b #$01 : BEQ .vram_ready : RTS
+.vram_ready
 
   ; Compute subtle breathing/bobbing/recoil offset ($08/$09) and frame (0=open pad, 4=coiled bud).
   STZ.b $08 : STZ.b $09
@@ -526,6 +530,42 @@ DekuLeaf_DrawFrame:
   LDA.w .start_index, Y : STA.b $06
 
   PHX
+  ; Fast 16-bit interior path when $00 in [$08..$E7] and $02 in [$08..$D7]:
+  ; every tile has dx/dy in {-8, +8} -> strictly inside [0..239] x [0..223],
+  ; x_msb=0, 16x16 ($02). Writes 4 tiles via DB=$31 (mirrors low WRAM $0800+).
+  LDA.b $01 : ORA.b $03 : BNE .clip_path
+  LDA.b $00 : SEC : SBC.b #$08 : CMP.b #$E0 : BCS .clip_path
+  LDA.b $02 : SEC : SBC.b #$08 : CMP.b #$D0 : BCS .clip_path
+
+  ; Fast interior: 4 tiles in reverse index order (start+3 down to start), exact match to .nextTile.
+  LDA.b $06 : CLC : ADC.b #$03 : STA.b $07 ; current tile index
+  LDX.b #$00                               ; byte offset into OAM (0, 4, 8, 12)
+.fast_tile
+  PHX
+  LDX.b $07
+  LDA.w .chr, X : STA.b $0C
+  LDA.w .properties, X : STA.b $0D
+  TXA : ASL A : TAX
+  LDA.b $00 : CLC : ADC.w .x_offsets, X : STA.b $0A
+  LDA.b $02 : CLC : ADC.w .y_offsets, X : STA.b $0B
+  PLX
+  REP #$30
+  TXA : AND.w #$00FF : CLC : ADC.b $90 : TAY
+  LDA.b $0A : STA.w $0000, Y
+  LDA.b $0C : STA.w $0002, Y
+  SEP #$30
+  DEC.b $07
+  TXA : CLC : ADC.b #$04 : TAX
+  CPX.b #$10 : BCC .fast_tile
+  REP #$30
+  LDY.b $92
+  LDA.w #$0202 : STA.w $0000, Y : STA.w $0002, Y
+  SEP #$30
+  PLX
+  SEC
+  RTS
+
+.clip_path
   LDX.w .nbr_of_tiles, Y ; amount of tiles - 1
   LDY.b #$00
   .nextTile

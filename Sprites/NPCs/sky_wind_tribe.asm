@@ -169,7 +169,7 @@ Sprite_WindTribe_Long:
     PLB : RTL
 
   .allowed
-  JSL WindTribe_EnsureVramLoaded
+  JSL WindTribe_EnsureVramLoaded|$800000
   JSR Sprite_WindTribe_Draw
   BCS .skip_shadow
     JSL Sprite_DrawShadow
@@ -184,8 +184,11 @@ Sprite_WindTribe_Long:
 Sprite_WindTribe_Main:
 {
   JSL Sprite_PlayerCantPassThrough
-  JSL Sprite_DirectionToFacePlayer ; Y = 0:Right, 1:Left, 2:Down, 3:Up
-  LDA.w .dir_map, Y : STA.w SprAction, X
+  ; Stagger 4-way facing updates across sprite slots (every 4 frames = 66 ms max latency).
+  TXA : EOR.b $1A : AND.b #$03 : BNE .skip_face
+    JSL Sprite_DirectionToFacePlayer ; Y = 0:Right, 1:Left, 2:Down, 3:Up
+    LDA.w .dir_map, Y : STA.w SprAction, X
+  .skip_face
 if defined("SKY_D8_GATE_DEFINED")
   JSL SkyWindTribe_Interact|$800000
 endif
@@ -235,6 +238,9 @@ Sprite_WindTribe_Draw:
   PHX
   LDA.w .nbr_of_tiles, Y : TAX
   LDY.b #$00
+  JSL WindTribe_FastDrawLoop|$800000
+  BCC .done
+
   .nextTile
     PHX
     TXA : CLC : ADC.b $06
@@ -242,10 +248,10 @@ Sprite_WindTribe_Draw:
     ASL A : TAX
 
     REP #$20
-    LDA.b $00 : CLC : ADC.w .x_offsets, X : STA.b ($90), Y
+    LDA.b $00 : CLC : ADC.w WindTribe_x_offsets, X : STA.b ($90), Y
     AND.w #$0100 : STA.b $0E
     INY
-    LDA.b $02 : CLC : ADC.w .y_offsets, X : STA.b ($90), Y
+    LDA.b $02 : CLC : ADC.w WindTribe_y_offsets, X : STA.b ($90), Y
     CLC : ADC.w #$0010 : CMP.w #$0100
     SEP #$20
     BCC .on_screen_y
@@ -255,16 +261,17 @@ Sprite_WindTribe_Draw:
 
     PLX
     INY
-    LDA.w .chr, X : STA.b ($90), Y
+    LDA.w WindTribe_chr, X : STA.b ($90), Y
     INY
-    LDA.w .properties, X : STA.b ($90), Y
+    LDA.w WindTribe_properties, X : STA.b ($90), Y
 
     PHY
     TYA : LSR #2 : TAY
-    LDA.w .sizes, X : ORA.b $0F : STA.b ($92), Y
+    LDA.w WindTribe_sizes, X : ORA.b $0F : STA.b ($92), Y
     PLY : INY
 
     PLX : DEX : BPL .nextTile
+  .done
   PLX
   CLC
   RTS
@@ -277,7 +284,7 @@ Sprite_WindTribe_Draw:
   ;  0   1   2   3   4   5   6   7   8   9  10  11
   db 1,  1,  1,  1,  1,  1,  1,  1,  4,  4,  2,  1
 
-  .x_offsets
+WindTribe_x_offsets:
   dw 0, 0              ; 0: Gregal D  (Body $82, Head $80)
   dw 0, 0              ; 1: Gregal U  (Body $8A, Head $88)
   dw 0, 0              ; 2: Gregal R  (Body $86 H, Head $84 H)
@@ -291,7 +298,7 @@ Sprite_WindTribe_Draw:
   dw 0, 4, 0           ; 10: Scholar D (Cloak $8E, Topknot $BF, Head $AC)
   dw 0, 0              ; 11: Scholar U (Cloak $A6, Head $A4)
 
-  .y_offsets
+WindTribe_y_offsets:
   dw 0, -10            ; 0: Gregal D
   dw 0, -11            ; 1: Gregal U
   dw 0, -10            ; 2: Gregal R
@@ -305,7 +312,7 @@ Sprite_WindTribe_Draw:
   dw 0, -13, -7        ; 10: Scholar D
   dw 0, -10            ; 11: Scholar U
 
-  .chr ; Slot 2 ($80-$BF) tile indices from Data/graphics/sprites/gF8_wind_tribe.txt
+WindTribe_chr: ; Slot 2 ($80-$BF) tile indices from Data/graphics/sprites/gF8_wind_tribe.txt
   db $82, $80
   db $8A, $88
   db $86, $84
@@ -319,7 +326,7 @@ Sprite_WindTribe_Draw:
   db $8E, $BF, $AC
   db $A6, $A4
 
-  .properties ; $29 = pri 2, LW SP4 ($08), nametable 1; $69 = H-flipped LW SP4!
+WindTribe_properties: ; $29 = pri 2, LW SP4 ($08), nametable 1; $69 = H-flipped LW SP4!
   db $29, $29
   db $29, $29
   db $69, $69
@@ -333,7 +340,7 @@ Sprite_WindTribe_Draw:
   db $29, $29, $29
   db $29, $29
 
-  .sizes ; $02 = 16x16, $00 = 8x8
+WindTribe_sizes: ; $02 = 16x16, $00 = 8x8
   db $02, $02
   db $02, $02
   db $02, $02
@@ -517,6 +524,44 @@ WindTribe_GfxEnd:
 
 assert WindTribe_GfxEnd-WindTribe_GfxStart == $0800, "WindTribe 4BPP GFX must be 2048 bytes (128x32 linear)"
 assert (WindTribe_GfxStart>>16) == ((WindTribe_GfxEnd-1)>>16), "WindTribe GFX DMA source crossed bank"
+
+; -----------------------------------------------------------------------------
+; WindTribe_FastDrawLoop (FastROM $E7, DB=$32 inherited — NEVER PHK:PLB)
+; Fast interior OAM emitter when $00 in [$08..$DF] and $02 in [$14..$CB].
+; Every WindTribe tile (dx in [-5..+13], dy in [-13..+6]) lies strictly inside
+; [3..236] x [7..209] (x_msb=0, y<$E0) -> skip 16-bit clipping & LSR #2.
+; Entry: M=8, X=8, DB=$32, $06=start_index, X=nbr_of_tiles (0-based), Y=0.
+; Exit : CLC if drawn; SEC if near screen edge (X, Y=0, $06 preserved).
+; -----------------------------------------------------------------------------
+WindTribe_FastDrawLoop:
+{
+  LDA.b $01 : ORA.b $03 : BNE .edge
+  LDA.b $00 : SEC : SBC.b #$08 : CMP.b #$D8 : BCS .edge
+  LDA.b $02 : SEC : SBC.b #$14 : CMP.b #$B8 : BCS .edge
+
+  TXA : CLC : ADC.b $06 : TAX       ; tile index = start + count (matches .nextTile order)
+  STZ.b $07                         ; high-OAM slot counter (0, 1, 2, ...)
+.tile
+  PHX
+  TXA : ASL A : TAX
+  LDA.b $00 : CLC : ADC.w WindTribe_x_offsets, X : STA.b ($90), Y : INY
+  LDA.b $02 : CLC : ADC.w WindTribe_y_offsets, X : STA.b ($90), Y : INY
+  PLX
+  LDA.w WindTribe_chr, X : STA.b ($90), Y : INY
+  LDA.w WindTribe_properties, X : STA.b ($90), Y : INY
+  STY.b $08
+  LDY.b $07
+  LDA.w WindTribe_sizes, X : STA.b ($92), Y
+  INC.b $07
+  LDY.b $08
+  DEX
+  CPX.b $06 : BPL .tile
+  CLC
+  RTL
+.edge
+  SEC
+  RTL
+}
 
 WindTribe_Bank67End:
 print "WindTribe Bank $67 end PC: ", pc, " (", dec(WindTribe_Bank67End-WindTribe_Bank67Start), " bytes)"

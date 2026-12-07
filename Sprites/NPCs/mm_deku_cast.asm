@@ -1085,6 +1085,7 @@ MMDeku_ShowMessageIdx:
 ; ------------------------------------------------------------------------------
 ; 7. OAM Drawing (Bank $65, DBR = $00, gated on MmDeku_VramState == $01)
 ; ------------------------------------------------------------------------------
+; Computes 16-bit screen coords ($00/$01 = SprX - $E2, $02/$03 = SprY - $E8).
 MMDeku_CalcScreenXY:
 {
   LDA.w SprX, X  : STA.b $00
@@ -1095,6 +1096,21 @@ MMDeku_CalcScreenXY:
   LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
   LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
   SEP #$20
+  RTS
+}
+
+; Returns Carry SET if ($00/$01, $02/$03) lies strictly inside [16..220] x [20..200],
+; where all MMDekuCast tiles (dx in [-4..+12], dy in [-16..+10]) are guaranteed on-screen
+; with x_msb = 0 and y < $E0. Strictly uses DP $00..$03 (never touches $10..$13).
+MMDeku_IsInteriorScreen:
+{
+  LDA.b $01 : ORA.b $03 : BNE .no
+  LDA.b $00 : SEC : SBC.b #$10 : CMP.b #$CD : BCS .no
+  LDA.b $02 : SEC : SBC.b #$14 : CMP.b #$B5 : BCS .no
+  SEC
+  RTS
+.no
+  CLC
   RTS
 }
 
@@ -1174,6 +1190,50 @@ MMDeku_DrawKing:
   LDA.b #$6D : STA.b $07
 
 .k_emit
+  JSR MMDeku_IsInteriorScreen : BCS + : BRL .k_emit_clip : +
+    ; Fast 16-bit interior OAM write (DB=$00 mirrors low WRAM, $01=$03=0).
+    LDA.b $07 : BIT.b #$40 : BNE .k_fast_flip
+      LDA.b $00 : SEC : SBC.b #$04 : STA.b $08 : STA.b $0A ; body_x = x - 4
+      LDA.b $00 : CLC : ADC.b #$0C : STA.b $0C             ; staff_x = x + 12
+      BRA .k_fast_go
+.k_fast_flip
+    LDA.b $00 : CLC : ADC.b #$04 : STA.b $08 : STA.b $0A   ; body_x = x + 4
+    LDA.b $00 : SEC : SBC.b #$04 : STA.b $0C               ; staff_x = x - 4
+.k_fast_go
+    LDA.b $02 : STA.b $0B                                  ; Tile 1 Y = y
+    SEC : SBC.b #$10 : STA.b $09 : STA.b $0D               ; Tile 0/2 Y = y - 16
+    LDA.b #$42 : CLC : ADC.b $06 : STA.b $06               ; Tile 2 CHR ($42/$43), $07=PROP
+    LDA.b $07 : XBA : LDA.b $04                            ; A16 = (prop<<8)|body_top_chr
+    PHX
+    REP #$30
+    LDY.b $90
+    STA.w $0002, Y                                         ; Tile 0 CHR+PROP
+    LDA.b $08 : STA.w $0000, Y                             ; Tile 0 X,Y
+    LDA.b $0A : STA.w $0004, Y                             ; Tile 1 X,Y
+    LDA.b $0C : STA.w $0008, Y                             ; Tile 2 X,Y (y-16)
+    CLC : ADC.w #$0800 : STA.w $000C, Y                    ; Tile 3 X,Y (y-8)
+    CLC : ADC.w #$0800 : STA.w $0010, Y                    ; Tile 4 X,Y (y)
+    CLC : ADC.w #$0800 : STA.w $0014, Y                    ; Tile 5 X,Y (y+8)
+    LDA.b $06 : STA.w $000A, Y                             ; Tile 2 CHR+PROP
+    CLC : ADC.w #$0010 : STA.w $000E, Y                    ; Tile 3 CHR+PROP
+    CLC : ADC.w #$0010 : STA.w $0012, Y                    ; Tile 4 CHR+PROP
+    CLC : ADC.w #$0010 : STA.w $0016, Y                    ; Tile 5 CHR+PROP
+    LDA.b $02 : XBA : ORA.b $00 : CLC : ADC.w #$0A00 : STA.w $0018, Y ; Tile 6 Shadow X,Y
+    LDA.w #$286C : STA.w $001A, Y                          ; Tile 6 Shadow CHR+PROP
+    SEP #$20
+    LDA.b $07 : XBA : LDA.b $05                            ; Tile 1 CHR+PROP
+    REP #$20
+    STA.w $0006, Y
+    LDY.b $92
+    LDA.w #$0202 : STA.w $0000, Y
+    LDA.w #$0000 : STA.w $0002, Y : STA.w $0004, Y
+    SEP #$20
+    LDA.b #$02 : STA.w $0006, Y
+    SEP #$10
+    PLX
+    RTS
+
+.k_emit_clip
   LDY.b #$00
 
   ; Tile 0: 16x16 Body Top (body_x, y - 16)
@@ -1284,6 +1344,34 @@ MMDeku_DrawRoyalButler:
   LDA.b #$F5 : STA.b $07   ; -11
 
 .emit
+  JSR MMDeku_IsInteriorScreen : BCS + : BRL .emit_clip : +
+    ; Fast 16-bit interior OAM write (DB=$00 mirrors low WRAM, $01=$03=0).
+    LDA.b $00 : SEC : SBC.b #$04 : STA.b $08 : STA.b $0C ; x - 4
+    LDA.b $00 : CLC : ADC.b #$04 : STA.b $0A : STA.b $0E ; x + 4
+    LDA.b $02 : CLC : ADC.b $07  : STA.b $09 : STA.b $0B ; head_y
+    LDA.b $02 : CLC : ADC.b #$04 : STA.b $0D : STA.b $0F ; body_y
+    LDA.b #$3B : XBA : LDA.b $04                         ; Tile 0 CHR+PROP
+    PHX
+    REP #$30
+    LDY.b $90
+    STA.w $0002, Y
+    LDA.b $08 : STA.w $0000, Y                           ; Tile 0 X,Y
+    LDA.b $0A : STA.w $0004, Y                           ; Tile 1 X,Y
+    LDA.b $05 : STA.w $0006, Y                           ; Tile 1 CHR($05)+PROP($06)
+    LDA.b $0C : STA.w $0008, Y                           ; Tile 2 X,Y
+    LDA.w #$3B24 : STA.w $000A, Y                        ; Tile 2 CHR+PROP
+    LDA.b $0E : STA.w $000C, Y                           ; Tile 3 X,Y
+    LDA.w #$3B25 : STA.w $000E, Y                        ; Tile 3 CHR+PROP
+    LDA.b $02 : XBA : ORA.b $00 : CLC : ADC.w #$0A00 : STA.w $0010, Y ; Shadow X,Y
+    LDA.w #$286C : STA.w $0012, Y                        ; Shadow CHR+PROP
+    LDY.b $92
+    LDA.w #$0202 : STA.w $0000, Y : STA.w $0002, Y
+    SEP #$20 : STA.w $0004, Y
+    SEP #$10
+    PLX
+    RTS
+
+.emit_clip
   ; Tile 0: Head Left 16x16 at (x - 4, y + signext($07)) — strictly inside DP $00..$0F!
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
@@ -1357,6 +1445,34 @@ MMDeku_DrawRoyalPrincess:
   LDA.b #$F5 : STA.b $07   ; -11
 
 .emit
+  JSR MMDeku_IsInteriorScreen : BCS + : BRL .p_emit_clip : +
+    ; Fast 16-bit interior OAM write (DB=$00 mirrors low WRAM, $01=$03=0).
+    LDA.b $00 : SEC : SBC.b #$04 : STA.b $08 : STA.b $0C ; x - 4
+    LDA.b $00 : CLC : ADC.b #$04 : STA.b $0A : STA.b $0E ; x + 4
+    LDA.b $02 : CLC : ADC.b $07  : STA.b $09 : STA.b $0B ; crown_y
+    LDA.b $02 : CLC : ADC.b #$04 : STA.b $0D : STA.b $0F ; dress_y
+    LDA.b #$3B : STA.b $05                               ; $04/$05 = ($3B<<8)|dress_chr
+    PHX
+    REP #$30
+    LDY.b $90
+    LDA.b $08 : STA.w $0000, Y                           ; Tile 0 X,Y
+    LDA.w #$3B07 : STA.w $0002, Y                        ; Tile 0 Crown L
+    LDA.b $0A : STA.w $0004, Y                           ; Tile 1 X,Y
+    LDA.w #$7B07 : STA.w $0006, Y                        ; Tile 1 Crown R
+    LDA.b $0C : STA.w $0008, Y                           ; Tile 2 X,Y
+    LDA.b $04 : STA.w $000A, Y                           ; Tile 2 Dress L ($3B)
+    ORA.w #$4000 : STA.w $000E, Y                        ; Tile 3 Dress R ($7B)
+    LDA.b $0E : STA.w $000C, Y                           ; Tile 3 X,Y
+    LDA.b $02 : XBA : ORA.b $00 : CLC : ADC.w #$0A00 : STA.w $0010, Y ; Shadow X,Y
+    LDA.w #$286C : STA.w $0012, Y                        ; Shadow CHR+PROP
+    LDY.b $92
+    LDA.w #$0202 : STA.w $0000, Y : STA.w $0002, Y
+    SEP #$20 : STA.w $0004, Y
+    SEP #$10
+    PLX
+    RTS
+
+.p_emit_clip
   ; Compute 16-bit crown Y = $02 + signext($07) in DP $05..$06 (strictly inside $00..$0F!)
   REP #$20
   LDA.b $07 : ORA.w #$FF00 : CLC : ADC.b $02 : STA.b $05
@@ -1434,13 +1550,39 @@ MMDeku_DrawVillageScrub:
     LDA.b $07 : ORA.b #$40 : STA.b $07
 .no_flip
 
-  LDA.w SprFrame, X : CMP.b #$06 : BCC .frm_ok
-    LDA.b #$00
-.frm_ok
-  BEQ .stand_pose
+  LDA.w SprFrame, X : BEQ .stand_pose
+  CMP.b #$06 : BCS .stand_pose
     BRL .two_part_pose
 .stand_pose
+  JSR MMDeku_IsInteriorScreen : BCS + : BRL .stand_clip : +
+    ; Fast 16-bit interior OAM write (DB=$00 mirrors low WRAM, $01=$03=0).
+    LDA.b $00 : STA.b $08 : STA.b $0A              ; tile0_x & foot_l_x (norm)
+    CLC : ADC.b #$08 : STA.b $0C                   ; foot_r_x (norm)
+    LDA.b $07 : BIT.b #$40 : BEQ .sf_noflip
+      LDA.b $0C : PHA : LDA.b $0A : STA.b $0C : PLA : STA.b $0A
+.sf_noflip
+    LDA.b $02 : SEC : SBC.b #$08 : STA.b $09       ; top_y = y - 8
+    LDA.b $02 : CLC : ADC.b #$08 : STA.b $0B : STA.b $0D ; foot_y = y + 8
+    LDA.b #$84 : STA.b $06                         ; $06/$07 = ($07<<8)|$84
+    PHX
+    REP #$30
+    LDY.b $90
+    LDA.b $08 : STA.w $0000, Y                     ; Tile 0 X,Y
+    LDA.b $0A : STA.w $0004, Y                     ; Tile 1 Foot L X,Y
+    LDA.b $0C : STA.w $0008, Y                     ; Tile 2 Foot R X,Y
+    LDA.b $06 : STA.w $0002, Y                     ; Tile 0 CHR=$84 + PROP
+    CLC : ADC.w #$0030 : STA.w $0006, Y            ; Tile 1 CHR=$B4 + PROP
+    INC A : STA.w $000A, Y                         ; Tile 2 CHR=$B5 + PROP
+    LDA.b $02 : XBA : ORA.b $00 : CLC : ADC.w #$0A00 : STA.w $000C, Y ; Shadow X,Y
+    LDA.w #$286C : STA.w $000E, Y                  ; Shadow CHR+PROP
+    LDY.b $92
+    LDA.w #$0002 : STA.w $0000, Y                  ; [0]=16x16, [1]=8x8
+    LDA.w #$0200 : STA.w $0002, Y                  ; [2]=8x8, [3]=16x16
+    SEP #$30
+    PLX
+    RTS
 
+.stand_clip
   ; --- Pose 0 (Stand): Top 16x16 ($84) + 2x 8x8 feet ($B4/$B5) + Shadow ($6C) = 4 slots ---
   LDY.b #$00
 
