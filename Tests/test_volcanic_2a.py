@@ -234,14 +234,27 @@ class Volcanic2ACompiledRomTests(unittest.TestCase):
     def test_06_s1_small_key_doors_between_0014_and_0004(self) -> None:
         doors_14 = self._read_room_doors(0x0014)
         doors_04 = self._read_room_doors(0x0004)
-        # ALTTP door pos byte: bits 4..7 = position index (0..11); direction encoded in stream order / bits
-        # $0014 N0 has pos_byte == 0x00 (North pos 0), type == 0x1C (Small Key Door)
-        # $0004 S6 has pos_byte == 0x62 (South pos 6 -> (6<<4)|2), type == 0x1C (Small Key Door)
-        self.assertIn((0x00, 0x1C), doors_14, f"$0014 N0 must be Small Key Door (0x1C), got {doors_14}")
-        self.assertTrue(
-            any(((pos >> 4) == 6 and dtype == 0x1C) for pos, dtype in doors_04),
-            f"$0004 S6 must be Small Key Door (0x1C), got {doors_04}",
+        # Vanilla Underworld_LoadDoors ($01:B0E6..$01:B0EF: CPY #$0008 : BCS $B13E) ONLY gives
+        # lock collision and $068C/$7EF000 door-flag tracking to door list indices 0..3!
+        self.assertEqual(
+            doors_14[0],
+            (0x00, 0x1C),
+            f"$0014 N0 Small Key Door (0x1C) must sit at idx 0 (< 4) for lock tracking, got {doors_14}",
         )
+        s6_indices = [i for i, (pos, dtype) in enumerate(doors_04) if (pos >> 4) == 6 and dtype == 0x1C]
+        self.assertTrue(
+            bool(s6_indices) and s6_indices[0] < 4,
+            f"$0004 S6 Small Key Door (0x1C) must sit at idx < 4, got {doors_04}",
+        )
+        # Guard every interactive/locked/shutter/bombable door (0x18..0x38) across all 6 $2A rooms
+        for rm in (0x0004, 0x0013, 0x0014, 0x0015, 0x0023, 0x0024):
+            for idx, (pos, dtype) in enumerate(self._read_room_doors(rm)):
+                if 0x18 <= dtype <= 0x38:
+                    self.assertLess(
+                        idx,
+                        4,
+                        f"Room 0x{rm:04X} interactive door (pos=0x{pos:02X}, type=0x{dtype:02X}) at idx {idx} >= 4 skips Underworld_LoadDoors tracking",
+                    )
 
     def test_07_oosd_small_key_persistence_for_dungeon_2a(self) -> None:
         c = self.client
