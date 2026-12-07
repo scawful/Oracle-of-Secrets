@@ -5270,7 +5270,7 @@
       ]
     },
     "7ED": {
-      "def": "e808e908f808f908",
+      "def": "19281a28e808e908",
       "categories": [
         "asm_draw_persist"
       ],
@@ -5280,7 +5280,7 @@
       ]
     },
     "7EE": {
-      "def": "e948e848fa08f848",
+      "def": "1a681968e948e848",
       "categories": [
         "asm_draw_persist"
       ],
@@ -5290,7 +5290,7 @@
       ]
     },
     "7EF": {
-      "def": "2808fe082908ff08",
+      "def": "19281a282808fe08",
       "categories": [
         "asm_draw_persist"
       ],
@@ -5300,7 +5300,7 @@
       ]
     },
     "7F3": {
-      "def": "fe082848ff082948",
+      "def": "1a681968fe082848",
       "categories": [
         "asm_draw_persist"
       ],
@@ -5327,6 +5327,66 @@
       "policy": "block",
       "users": [
         "Overworld/entrances.asm:Wayward_CheckR7Doors_Long"
+      ]
+    },
+    "AAE": {
+      "def": "ea281a28e808e908",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "ABA": {
+      "def": "1a68ea68e948e848",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "ACE": {
+      "def": "ea281a282808fe08",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "AD2": {
+      "def": "1a68ea68fe082848",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoorStyles"
+      ]
+    },
+    "BD7": {
+      "def": "2908ff088c0c8d0c",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoor_ExitOpen"
+      ]
+    },
+    "BDA": {
+      "def": "ff0829488d4c8c4c",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/entrances.asm:OverworldDoor_ExitOpen"
       ]
     }
   }

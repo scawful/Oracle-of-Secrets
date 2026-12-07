@@ -80,6 +80,7 @@ endif
 endif
     JMP FindEntrance
   .not_sea_zora_region
+    JSL Wayward_TryOpenShiftedDoor : BCS .styled
 
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticEntranceSite2:
@@ -149,12 +150,12 @@ if defined("PART00_POLISH_DEFINED")
     +
 endif
     PHY
+    PHA
     JSL Overworld_DrawMap16_Persist
-
-    PLA : STA.l $7E2002, X
-
-    LDY.w #$0002
-    JSL Overworld_DrawMap16_Anywhere
+    LDA 3, S : STA.l $7E2002, X
+    LDY.w #$0002 : JSL Overworld_DrawMap16_Anywhere
+    PLA : JSL Wayward_DrawOpenBottomRow
+    PLA
 
     SEP #$30
 
@@ -744,64 +745,8 @@ if read2($0F8114) == $0000 && read2($0F9E14) == $FFFF
   pullpc
 endif
 
-; Open-door art keyed by the closed map16 pair at $7E2000,X / $7E2002,X.
-; Entry (.open_door) and the overworld load after an exit ($0696) share it.
-; In: M=16 X=16, X = map16 index of the left half.
-; Out: carry set with A = open left, Y = open right; carry clear if unknown.
-OverworldDoor_FindOpenStyle:
-{
-  PHX
-  LDA.l $7E2002, X : PHA
-  LDA.l $7E2000, X : PHA
-  LDX.w #OverworldDoorStyles_end-OverworldDoorStyles-8
-  .next
-    LDA.l OverworldDoorStyles+0, X : CMP 1, S : BNE .skip
-    LDA.l OverworldDoorStyles+2, X : CMP 3, S : BEQ .found
-  .skip
-    TXA : SEC : SBC.w #$0008 : TAX
-  BPL .next
-  PLA : PLA : PLX
-  CLC
-  RTL
-
-  .found
-  PLA : PLA
-  LDA.l OverworldDoorStyles+6, X : TAY
-  LDA.l OverworldDoorStyles+4, X
-  PLX
-  SEC
-  RTL
-}
-
-; Each $0696 exit door must name its closed pair here, or the open door is
-; skipped: stale exit/entrance positions would otherwise paste a doorway over
-; unrelated tiles.
-OverworldDoorStyles:
-  ;  closed L, closed R, open L, open R
-  ; Open halves re-homed 2026-12-01: vanilla $0DA4/$0DA6 and $0FFC/$0FFD were
-  ; reused for Toadstool/Deku art. Same defs, pinned in Data/tile16_pins.json.
-  dw $00FB, $00FC, $0126, $01A9 ; house door
-  dw $075D, $075E, $0126, $01A9 ; house door, palette 6 panel ($06, $4B)
-  dw $05D8, $05D9, $0126, $01A9 ; house door, palette 7 ($23 entrance $42)
-  dw $0B82, $0B83, $01BB, $0476 ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
-  dw $07ED, $07EE, $07EF, $07F3 ; Wayward Village ($23) MC full-frame house door
-OverworldDoorStyles_end:
-
-; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6
-; (vanilla); the hook uses OverworldDoorStyles instead.
-; M=16 X=16; X = $0696 (below $8000). The bit-15 $0DB4/$0DB5 path is unchanged.
-OverworldDoor_ExitOpen:
-{
-  JSL OverworldDoor_FindOpenStyle : BCC .skip
-  PHY
-  STA.l $7E2000, X
-  JSL Overworld_MemorizeMap16Change
-  PLA
-  JML $02EF1A ; STA $7E2002,X, memorize, STZ $0696
-
-  .skip
-  JML $02EF26 ; STZ $0696
-}
+; OverworldDoor_FindOpenStyle, OverworldDoorStyles, and OverworldDoor_ExitOpen
+; live in Overworld/village_bar_exit.asm (Bank $2B) to preserve Bank $34 headroom.
 
 pushpc
 assert read4($02EEF7) == $9F0DA4A9 && read3($02EEFB) == $7E2000, "Exit open-door draw $02EEF7 moved"
@@ -1021,34 +966,38 @@ org $6DD780 ; @manifest-org-bank=$6D
 ; Match any Wayward arch cell directly above an opened house door pair
 ; ($0126/$01A9 at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
 ; Output: C=1 if matched; C=0 otherwise (preserves Y).
+Wayward_OpenDoorPairs:
+  dw $07EF, $07F3
+  dw $0ACE, $0AD2
+  dw $0B06, $0BD4
+  dw $0126, $01A9
+Wayward_OpenDoorPairs_end:
+
 Wayward_CheckR7Doors_Long:
 {
   LDA.l $7E040A : CMP.w #$0023 : BNE .miss
   CPY.w #$1F7E : BCS .miss
   TYX
-  LDA.l $7E2080, X
-  CMP.w #$07EF : BEQ .chk_7f3
-  CMP.w #$0B06 : BEQ .chk_bd4
-  CMP.w #$0126 : BEQ .chk_1a9
-  CMP.w #$07F3 : BEQ .chk_7ef
-  CMP.w #$0BD4 : BEQ .chk_b06
-  CMP.w #$01A9 : BNE .miss
-    LDA.w #$0126 : BRA .check_left
-.chk_7f3: LDA.w #$07F3 : BRA .check_right
-.chk_bd4: LDA.w #$0BD4 : BRA .check_right
-.chk_1a9: LDA.w #$01A9
-.check_right
-  PHA : TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss_pla
-  PLA : CMP.l $7E2082, X : BNE .miss
-  SEC : RTL
-.chk_7ef: LDA.w #$07EF : BRA .check_left
-.chk_b06: LDA.w #$0B06
-.check_left
-  PHA : TYA : AND.w #$007E : BEQ .miss_pla
-  PLA : CMP.l $7E207E, X : BNE .miss
-  DEY : DEY : SEC : RTL
-.miss_pla: PLA
-.miss: CLC : RTL
+  LDA.l $7E2080, X : PHA
+  LDX.w #Wayward_OpenDoorPairs_end-Wayward_OpenDoorPairs-4
+.loop
+  LDA 1, S
+  CMP.l Wayward_OpenDoorPairs+0, X : BEQ .chk_r
+  CMP.l Wayward_OpenDoorPairs+2, X : BEQ .chk_l
+.next
+  DEX #4 : BPL .loop
+.miss_pla
+  PLA
+.miss
+  CLC : RTL
+.chk_r
+  TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss_pla
+  LDA.l Wayward_OpenDoorPairs+2, X : PHX : TYX : CMP.l $7E2082, X : PHP : PLX : PLP : BNE .next
+  PLA : SEC : RTL
+.chk_l
+  TYA : AND.w #$007E : BEQ .miss_pla
+  LDA.l Wayward_OpenDoorPairs+0, X : PHX : TYX : CMP.l $7E207E, X : PHP : PLX : PLP : BNE .next
+  PLA : DEY : DEY : SEC : RTL
 }
 assert pc() <= $6DD800, "Wayward_CheckR7Doors_Long exceeded Bank $6D slice ($6DD780-$6DD7FF)"
 pullpc

@@ -670,14 +670,14 @@ org $5DFC19 ; @hook module=Core kind=data protected_size=1
 org $5DFC99 ; @hook module=Core kind=data protected_size=1
   db $D5
 org $5DFD19 ; @hook module=Core kind=data protected_size=1
-  db $75
+  db $79
 ; Global $F7 [world 0:LW] (sprite-relative $84): Wayward Village ($23/$24/$2B/$2C) Slot 2 LOW MC red clay/cream stone/timber + bar sign + preserved exterior tiles.
 org $5DFC18 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC98 ; @hook module=Core kind=data protected_size=1
   db $D9
 org $5DFD18 ; @hook module=Core kind=data protected_size=1
-  db $F7
+  db $FB
 ; Global $F3 [world 0:LW] (sprite-relative $80): Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles.
 org $5DFC14 ; @hook module=Core kind=data protected_size=1
   db $C0
