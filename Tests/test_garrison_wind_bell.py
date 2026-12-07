@@ -520,7 +520,8 @@ class TestGarrisonWindBell(unittest.TestCase):
 
             self.assertEqual(f.get(SWAP_ACTIVE), 0x00, "Reset must restore Link form cleanly")
             self.assertEqual(f.get(CURRENT_MASK), 0x00)
-            self.assertEqual(f.get(LINK_GFX), 0x00)
+            # Real ResetToLinkGraphics restores $BC=$10 (vanilla Link bank); standalone stub leaves saved $00.
+            self.assertIn(f.get(LINK_GFX), (0x00, 0x10))
             self.assertEqual(f.get(0xEE), 0x00)
             self.assertEqual(f.get(0x2F), 0x06)
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
@@ -832,15 +833,74 @@ class TestGarrisonWindBell(unittest.TestCase):
                 self.assertEqual(f.get(WRAM_FLAGS) & FLAG_RESET_DONE, 0)
 
             # 10. Real ROM caller for GarrisonBell_ResetToAccessibleGround via Module07_14 ($11=$14)
+            # Breaker P0-1 regression proof: pit fall while Playable Farore is active MUST restore
+            # Farore SP-6 ($7EC4C2), Link OBJ Page 0, Link SP-7 ($7EC4E2), and arm CGRAM upload ($15!=0)!
             f.put(0x11, 0x14)
+            f.put(SWAP_ACTIVE, 0x01)
+            f.put(0x7F5F76, 0x00)  # SavedMask = Link
+            f.put(0x7F5F77, 0x00)  # SavedGfx = Link
+            f.put(0x15, 0x00)      # CGRAM upload flag clear before reset
+            f.word(0x7EC4C2, 0x55AA)
+            f.word(0x7EC4E2, 0x66BB)
             f.word(0x22, BASE_X + 0xF0)
             f.word(0x20, BASE_Y + 0x40)
             f.call("D8Farore_OnTransitionWait", x=slot, long_return=True)
             self.assertEqual(f.get(WRAM_FLAGS), FLAG_RESET_DONE)
+            self.assertEqual(f.get(SWAP_ACTIVE), 0x00, "Pit fall must clear FaroreSwap_Active")
+            self.assertNotEqual(f.get(0x15), 0x00, "Pit fall as Farore must trigger CGRAM upload ($15!=0)")
+            self.assertNotEqual(
+                f.get(0x7EC4C2) | (f.get(0x7EC4C3) << 8),
+                0x55AA,
+                "Pit fall as Farore must restore Farore SP-6 aux palette",
+            )
+            self.assertNotEqual(
+                f.get(0x7EC4E2) | (f.get(0x7EC4E3) << 8),
+                0x66BB,
+                "Pit fall as Farore must restore Link SP-7 aux palette",
+            )
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
                              (BASE_X + 0x78, BASE_Y + 0x80))
             self.assertEqual(_pos(f, slot), (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED, "Reset must preserve latched bell")
+
+            # 11. Breaker P1-2 regression proof: re-entering SOLVED $0147 clears $0468 & flags $068C
+            # BEFORE Underworld_LoadDoors draws 0x18 shutters -> N0 draws OPEN on scroll, 0 $11=$05 freeze!
+            f.put(0x11, 0x00)
+            f.put(WRAM_STATE, 0x00)
+            f.word(0x0403, 0x0000)
+            f.put(GARRISON_SRAM_HI, 0x02)
+            f.word(0x0468, 0x0001)
+            f.word(0x068E, 0x0000)
+            f.word(0x0690, 0x0000)
+            f.word(0x068C, 0x0000)
+            f.word(0x1980, 0x0018)
+            def _call_m16x16(sym_name: str, x_val: int = 0, y_val: int = 0) -> None:
+                sp = f.cpu.sp
+                f.ram[sp] = 0x00
+                f.ram[sp - 1] = 0xFF
+                f.ram[sp - 2] = 0xEF
+                f.cpu.sp = (sp - 3) & 0xFFFF
+                caddr = self.labels[sym_name]
+                f.cpu.k = caddr >> 16
+                f.cpu.pc = caddr & 0xFFFF
+                f.cpu.x = x_val
+                f.cpu.y = y_val
+                f.cpu.db = 0x00
+                f.cpu.mf = False
+                f.cpu.xf = False
+                _run_with_noop()
+
+            _call_m16x16("RoomState_InitShutters")
+            self.assertEqual(f.get(0x0468) | (f.get(0x0469) << 8), 0x0000,
+                             "Solved $0147 RoomState_InitShutters must clear $0468 before LoadDoors")
+            _call_m16x16("RoomState_FlagSolvedShutter", x_val=0, y_val=0)
+            self.assertNotEqual(f.get(0x068C) | (f.get(0x068D) << 8), 0x0000,
+                                "Solved $0147 RoomState_FlagSolvedShutter must flag N0 0x18 open in $068C")
+            f.cpu.mf = True
+            f.cpu.xf = True
+            f.call("D8Farore_Frame", x=slot, long_return=True)
+            self.assertEqual(f.get(0x11), 0x00,
+                             "Solved $0147 re-entry must NOT trigger $11=$05 shutter-slam freeze")
         finally:
             f.close()
 

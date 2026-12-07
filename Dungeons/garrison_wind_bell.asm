@@ -507,6 +507,13 @@ GarrisonBell_ResetToAccessibleGround:
     LDA.b #$00 : STA.l !GBell_SwapActive
     LDA.l !GBell_SwapSavedMask : STA.w !GBell_CurrentMask
     LDA.l !GBell_SwapSavedGfx : STA.b !GBell_LinkGraphics
+    ; Restore Farore SP-6, Link OBJ Page 0 VRAM, and Link SP-7 (same ABI as FaroreSwap_RestoreLink).
+    ; Preserve X/Y because vanilla ResetToLinkGraphics/Palette_ArmorAndGloves clobber X/Y.
+    PHB : PHX : PHY : PEA $0000 : PLB : PLB
+    JSL FaroreSwap_RestoreFaroreAuxPalette
+    JSL ResetToLinkGraphics
+    JSL Palette_ArmorAndGloves
+    SEP #$30 : PLY : PLX : PLB
 .swap_clean
   LDA.b $22 : STA.l !GBell_SwapAnchorX
   LDA.b $23 : STA.l !GBell_SwapAnchorX+1

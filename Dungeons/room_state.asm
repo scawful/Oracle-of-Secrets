@@ -89,6 +89,12 @@ RoomState_ModeOf:
   LDA.l RoomStateMode,X : AND.w #$00FF
   RTS
   .expanded
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  CMP.w #$0147 : BNE .not_garrison_mode
+    LDA.w #$0002
+    RTS
+  .not_garrison_mode
+endif
 if defined("GBC_DUNGEON_MECH_DEFINED")
   JSL GbcMech_ExpandedModeOf
   RTS
@@ -112,6 +118,12 @@ RoomState_TestRoom:
   PLA : PLA                            ; PLA keeps carry
   RTS
   .expanded
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  CMP.w #$0147 : BNE .not_garrison_test
+    JSL GarrisonBell_IsBellLatched
+    RTS
+  .not_garrison_test
+endif
 if defined("GBC_DUNGEON_MECH_DEFINED")
   JSL GbcMech_TestExpandedRoom
   RTS
@@ -136,6 +148,11 @@ RoomState_SetRoom:
   PLA : PLA
   RTS
   .expanded
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  CMP.w #$0147 : BNE .not_garrison_set
+    RTS
+  .not_garrison_set
+endif
 if defined("GBC_DUNGEON_MECH_DEFINED")
   JSL GbcMech_SetExpandedRoom
 endif

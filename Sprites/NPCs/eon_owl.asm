@@ -88,7 +88,7 @@ Sprite_EonOwl_Long:
 ; Entry: M=8, X=8, Y=sheet, DB=$00, DP destination=$00-$02. Only Y changes.
 EonOwl_ArrivalSheet:
 {
-  TYA : CMP.b #$16 : BNE .original
+  TYA : CMP.b #$16 : BNE .check_garrison
   LDA.w $0AA3 : CMP.b #$18 : BNE .original
   LDA.b $8A : CMP.b #$40 : BNE .original
   LDA.b $00 : BNE .original
@@ -105,8 +105,10 @@ EonOwl_ArrivalSheet:
     LDA.b #$42 : STA.l $7EC2FC
   .original
   RTL
-  ; Keeps later sprite code at its old addresses (the displaced tail was 8 bytes longer).
-  padbyte $EA : fill 8
+  .check_garrison
+  JML EonOwl_GarrisonSheet
+  ; Keeps later sprite code at its exact old address ($37:F283).
+  padbyte $EA : fill 4
 }
 
 ; =========================================================
@@ -626,5 +628,20 @@ endif
 .done
   RTL
 }
-assert pc() <= $6AA000
+
+; OW $83/$8B Garrison Owl sheet override (M=8, X=8, DB=$00, A=Y=sheet):
+; Swaps spriteset $0E Slot 3 sheet $44 -> $42 (Eon Owl) ONLY on OW $83/$8B.
+EonOwl_GarrisonSheet:
+{
+  CMP.b #$44 : BNE .original
+  LDA.w $0AA3 : CMP.b #$0E : BNE .original
+  LDA.b $8A : CMP.b #$83 : BEQ .replace
+  CMP.b #$8B : BNE .original
+.replace
+  LDY.b #$42
+  LDA.b #$42 : STA.l $7EC2FF
+.original
+  RTL
+}
+assert pc() <= $6A9160, "EonOwl Bank $6A slice exceeded $6A9100-$6A915F"
 pullpc

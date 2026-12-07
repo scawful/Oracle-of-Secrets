@@ -551,6 +551,7 @@ def scan_bank_ownership(
     # Known shared banks: yaze writes base data, ASM re-patches parts.
     # These need special handling — yaze can write, but must re-run asar after.
     SHARED_BANKS = {
+        0x22: "Yaze dungeon room headers and OOSR v2 split pointer tables ($22:FE00-$22:FE7F); conditional Deku foyer fallback at $22:FE80-$22:FE9F yields once authored",
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
