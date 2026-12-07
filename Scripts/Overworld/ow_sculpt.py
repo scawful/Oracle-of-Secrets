@@ -633,30 +633,28 @@ def _solve_shallow_tile(grid: list[str], x: int, y: int, sh_def: dict[str, Any])
     n, s, w, ee = out(x, y - 1), out(x, y + 1), out(x - 1, y), out(x + 1, y)
     nw, ne, sw, se = out(x - 1, y - 1), out(x + 1, y - 1), out(x - 1, y + 1), out(x + 1, y + 1)
 
-    if n and w:
-        if ne and not sw:
+    if n:
+        if w and sw:
+            key = "outer_NW_steep"
+        elif ee and se:
+            key = "outer_NE_steep"
+        elif not ne and not ee:
+            key = "outer_NW"
+        elif not nw and not w:
+            key = "outer_NE"
+        else:
             key = "N"
-        else:
-            key = "outer_NW_steep" if sw else "outer_NW"
-    elif n and ee:
-        if nw and not se:
-            key = "N"
-        else:
-            key = "outer_NE_steep" if se else "outer_NE"
-    elif s and w:
-        if se and not nw:
-            key = "S"
-        else:
-            key = "outer_SW" if nw else "outer_SW_diag"
-    elif s and ee:
-        if sw and not ne:
-            key = "S"
-        else:
-            key = "outer_SE" if ne else "outer_SE_diag"
-    elif n:
-        key = "N"
     elif s:
-        key = "S"
+        if w and nw:
+            key = "outer_SW"
+        elif ee and ne:
+            key = "outer_SE"
+        elif not se and not ee:
+            key = "outer_SW_diag"
+        elif not sw and not w:
+            key = "outer_SE_diag"
+        else:
+            key = "S"
     elif w:
         key = "W"
     elif ee:
@@ -1319,7 +1317,7 @@ def sculpt_blueprint(
     }
 
 
-DEEP_WATER_TILES: frozenset[int] = frozenset({0x2C3, 0x81A, 0x7F4, 0x7F6})
+DEEP_WATER_TILES: frozenset[int] = frozenset({0x2C3, 0x2F9, 0x2FA, 0x2FB, 0x81A, 0x7F4, 0x7F6})
 SAND_SHORE_TILES: frozenset[int] = frozenset({
     0xC90, 0xB10, 0xB14, 0xAFF, 0xB09, 0xC88, 0xC91, 0xC92,
     0xB11, 0xB0E, 0xB07, 0xB0A, 0xB0F, 0xB08, 0x542, 0xB02, 0xB0D,
@@ -1418,13 +1416,39 @@ def audit_tile_grid(
                 if t in DEEP_WATER_TILES and down in (0x2DD, 0x2F5, 0x2DA, 0xB04):
                     add("SHALLOW-SEAM-MISMATCH", x, y + 1, f"V 0x{t:03X}/0x{down:03X}: deep water above vertical/south shallow edge")
             if right is not None:
-                if (t, right) in ((0x2DA, 0x2F6), (0x2F6, 0xB04), (0x2DB, 0x2D9), (0x2D9, 0x2DC)):
+                if (t, right) in (
+                    (0x2DA, 0x2F6), (0x2F6, 0xB04), (0x2DB, 0x2D9), (0x2D9, 0x2DC),
+                    (0x2D8, 0x2D9), (0x2D9, 0x2D7), (0xB13, 0x2F6), (0x2F6, 0xB12),
+                ):
                     add(
                         "SHALLOW-SEAM-MISMATCH",
                         x,
                         y,
                         f"H 0x{t:03X}|0x{right:03X}: sharp 90-degree shallow corner fang (bevel shallow corner by 1 tile)",
                     )
+                if (t, right) in (
+                    (0x2DB, 0x2D8), (0x2D7, 0x2DC), (0x2DA, 0xB13), (0xB12, 0xB04),
+                    (0x2D8, 0x2D8), (0x2D7, 0x2D7), (0xB13, 0xB13), (0xB12, 0xB12),
+                    (0x2D7, 0x2D8), (0x2D8, 0x2D7), (0xB12, 0xB13), (0xB13, 0xB12),
+                ):
+                    add(
+                        "SHALLOW-SEAM-MISMATCH",
+                        x,
+                        y,
+                        f"H 0x{t:03X}|0x{right:03X}: invalid adjacent/opposing/shoulder shallow diagonal pair",
+                    )
+                if y > 0:
+                    up_l, up_r = tiles[y - 1][x], tiles[y - 1][x + 1]
+                    if t == 0x2D9 and right == 0x2BC and up_l in DEEP_WATER_TILES and up_r not in DEEP_WATER_TILES:
+                        add("SHALLOW-SEAM-MISMATCH", x, y, "H 0x2D9|0x2BC: missing NW shallow diagonal (use 0x2D8)")
+                    if t == 0x2BC and right == 0x2D9 and up_l not in DEEP_WATER_TILES and up_r in DEEP_WATER_TILES:
+                        add("SHALLOW-SEAM-MISMATCH", x + 1, y, "H 0x2BC|0x2D9: missing NE shallow diagonal (use 0x2D7)")
+                if y + 1 < h:
+                    dn_l, dn_r = tiles[y + 1][x], tiles[y + 1][x + 1]
+                    if t == 0x2F6 and right == 0x2BC and dn_l in DEEP_WATER_TILES and dn_r not in DEEP_WATER_TILES:
+                        add("SHALLOW-SEAM-MISMATCH", x, y, "H 0x2F6|0x2BC: missing SW shallow diagonal (use 0xB13)")
+                    if t == 0x2BC and right == 0x2F6 and dn_l not in DEEP_WATER_TILES and dn_r in DEEP_WATER_TILES:
+                        add("SHALLOW-SEAM-MISMATCH", x + 1, y, "H 0x2BC|0x2F6: missing SE shallow diagonal (use 0xB12)")
             if t in SHALLOW_OUTER_CORNERS:
                 has_deep_nbr = any(
                     0 <= x + dx < w and 0 <= y + dy < h and tiles[y + dy][x + dx] in DEEP_WATER_TILES

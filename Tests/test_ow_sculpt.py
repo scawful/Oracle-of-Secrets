@@ -596,6 +596,32 @@ class OwReviewSheetTests(unittest.TestCase):
         self.assertGreater(board.width, 1024)
         self.assertGreater(board.height, 700)
 
+    def test_audit_tile_grid_catches_invalid_shallow_diagonal_pairs_and_missing_diagonals(self) -> None:
+        import json as _json
+        cat = _json.loads(lbc.DEFAULT_CATALOG_PATH.read_text())
+        for left_t, right_t in (
+            (0x2D7, 0x2DC),
+            (0xB12, 0xB04),
+            (0x2D8, 0x2D8),
+            (0x2D7, 0x2D8),
+        ):
+            grid = [[0x2C3] * 6 for _ in range(6)]
+            grid[2][2] = left_t
+            grid[2][3] = right_t
+            findings = ows.audit_tile_grid(grid, cat)
+            self.assertTrue(
+                any("invalid adjacent/opposing/shoulder shallow diagonal pair" in str(f) for f in findings),
+                f"Expected shallow diagonal pair finding for 0x{left_t:03X}|0x{right_t:03X}, got {findings}",
+            )
+
+        # Missing NW diagonal: 0x2D9|0x2BC below 0x2C3|0x2D9
+        grid = [[0x2C3] * 6 for _ in range(6)]
+        grid[1][3] = 0x2D9
+        grid[2][2] = 0x2D9
+        grid[2][3] = 0x2BC
+        findings = ows.audit_tile_grid(grid, cat)
+        self.assertTrue(any("missing NW shallow diagonal" in str(f) for f in findings), findings)
+
 
 if __name__ == "__main__":
     unittest.main()
