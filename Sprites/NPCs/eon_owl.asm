@@ -149,8 +149,11 @@ Sprite_EonOwl_Prep:
   ; Windmill appearance (Abyss large area $63, Yesterwind): Kaepora gives the
   ; Song of Soaring; this Owl then teaches flying to Eon Abyss spots
   ; (scawful 2026-11-28). Shown once Soaring is learned, once per save
-  ; (EonOwl_AbyssSoaringTaught). Needs an Eon Owl placed on $63/$64 by
-  ; scawful (not placed yet).
+  ; (EonOwl_AbyssSoaringTaught). Eon Owl $0A is placed on large area $63 at
+  ; tile (44,8), phases 1 and 2 (decisions.org 2026-11-28 item 5, master
+  ; 6b337de7c). $8A holds the parent ID of a large area, so this #$63
+  ; compare covers all four quadrants $63/$64/$6B/$6C -- the owl physically
+  ; stands in quadrant $64.
   LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill
     LDA.l EonOwlFlags : AND.b #!EonOwl_AbyssSoaringTaught : BNE .no_windmill_owl
     LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCS .not_windmill

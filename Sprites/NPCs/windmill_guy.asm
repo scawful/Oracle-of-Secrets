@@ -181,7 +181,11 @@ Sprite_WindmillGuy_Main:
 
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   JSL WindmillGuy_QuestStep_Long
-  BEQ .done
+  ; WindmillGuy_QuestStep_Long ends `PLP : RTL`, so the Z flag on return is
+  ; the caller's own stale Z, NOT the outcome code in A. A bare `BEQ .done`
+  ; could fall through on the A=0 grant frame and solicit $1D8 ("you already
+  ; know the Song of Storms") one frame after the song was granted.
+  CMP.b #$00 : BEQ .done
   CMP.b #$01 : BEQ .no_ocarina
   CMP.b #$02 : BEQ .need_healing
   CMP.b #$03 : BEQ .calmed_by_healing

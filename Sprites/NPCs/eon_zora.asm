@@ -121,7 +121,14 @@ EonZora_HandleDialogue:
 
 Sprite_EonZora_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  ; Sprite_PrepOamCoord returns C=1 when the sprite is off screen. Emitting
+  ; OAM anyway burned slots and wrote stale coords for every off-screen Eon
+  ; Zora (zora.asm calls this with no guard of its own). The sibling draws
+  ; Sprite_EonZoraElder_Draw, Sprite_EonOwl_Draw and Sprite_WindmillGuy_Draw
+  ; all branch here; this one did not.
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame, X : TAY ;Animation Frame
