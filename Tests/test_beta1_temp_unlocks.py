@@ -959,7 +959,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                 fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
                 self.assertEqual(fx.get(SRAM_SHIELD), exp_shield)
 
-        # Red Boomerang ($7EF341 = 2) inside all 5 Fairy Fountains when Boomerang == 1
+        # Fairy Fountain rooms must NOT silently upgrade Blue Boomerang ($01) to Red ($02)
         for room in (0x0008, 0x002C, 0x0114, 0x0115, 0x0116):
             with self.subTest(fairy_room=f"${room:04X}"):
                 fx = self.make_fx()
@@ -968,18 +968,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                 fx.word(0xA0, room)
                 fx.put(SRAM_BOOMERANG, 0x01)
                 fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-                self.assertEqual(fx.get(SRAM_BOOMERANG), 0x02)
-
-        fx = self.make_fx()
-        fx.put(0x1B, 0x01)
-        fx.put(0x10, 0x07)
-        fx.word(0xA0, 0x0008)
-        fx.put(SRAM_BOOMERANG, 0x00)
-        fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-        self.assertEqual(fx.get(SRAM_BOOMERANG), 0x00)
-        fx.put(SRAM_BOOMERANG, 0x03)
-        fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-        self.assertEqual(fx.get(SRAM_BOOMERANG), 0x03)
+                self.assertEqual(fx.get(SRAM_BOOMERANG), 0x01)
 
         # Bottles #2..#4 in Rm $0109 and OW $23 when Bottle1 != 0; non-zero slots preserved
         for is_uw, loc in ((True, 0x0109), (False, 0x23)):

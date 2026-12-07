@@ -47,9 +47,7 @@
 ;        Sword >= $03 or Hammer ($7EF34B) != 0 (and not yet reforged).
 ;   7. Mirror Shield ($7EF35A = $03):
 ;      - ONLY outdoors in Eon Abyss ($8A in $40..$7F) when Shield == $02 (Fire Shield).
-;   8. Red Boomerang ($7EF341 = $02):
-;      - ONLY inside Great Fairy Fountains (Rm $0008/$002C/$0114/$0115/$0116) when
-;        Boomerang ($7EF341) == $01 (Blue Boomerang).
+;   8. [Removed] Red Boomerang auto-upgrade on Fairy Fountain rooms (hit DW $40/$4B/$58/$70 entrances).
 ;   9. Bottles #2..#4 ($7EF35D..$7EF35F):
 ;      - ONLY when Bottle1 ($7EF35C) != 0 AND inside Rm $0109 (Potion Shop) or
 ;        outdoors on OW $23, upgrade any $00 empty bottle slot in $7EF35D..$7EF35F
@@ -249,11 +247,6 @@ Beta1_EvalIndoorRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
   CMP.w #$0012 : BEQ .rm_hall_secrets
   CMP.w #$0121 : BEQ .rm_smiths
   CMP.w #$0109 : BEQ .rm_potion_shop
-  CMP.w #$0008 : BEQ .rm_fairy
-  CMP.w #$002C : BEQ .rm_fairy
-  CMP.w #$0114 : BEQ .rm_fairy
-  CMP.w #$0115 : BEQ .rm_fairy
-  CMP.w #$0116 : BEQ .rm_fairy
   SEP #$20
   .done_fast
   RTS
@@ -278,14 +271,6 @@ endif
   .rm_potion_shop
   SEP #$20
   JSR Beta1_FillExtraBottles
-  RTS
-
-  .rm_fairy
-  SEP #$20
-  ; Rule 8: Fairy Fountains + Blue Boomerang ($01) -> Red Boomerang ($02)
-  LDA.l Boomerang : CMP.b #$01 : BNE .fairy_done
-    LDA.b #$02 : STA.l Boomerang
-  .fairy_done
   RTS
 }
 

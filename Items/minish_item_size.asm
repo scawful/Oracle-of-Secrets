@@ -18,7 +18,7 @@ endif
 .invalid
   CLC : RTS
 .carryable
-  db $00,$00,$01,$00,$00,$01,$01 ; none, Bow tier, Boomerang, Hookshot, carried Bomb, Powder, Bottle
+  db $00,$00,$00,$00,$00,$01,$01 ; none, Bow tier, Boomerang, Hookshot, carried Bomb, Powder, Bottle
   db $00,$01,$00,$00,$01,$01     ; Hammer, Lamp, Fire/Ice Rod, Mirror, Bottle
   db $01,$01,$00,$00,$01,$01     ; Ocarina, Book, Somaria, Fishing Rod, Feather, Bottle
   db $00,$00,$00,$00,$00,$01     ; R-bound masks, Bottle

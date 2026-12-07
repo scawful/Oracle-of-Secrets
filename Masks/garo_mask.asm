@@ -970,8 +970,9 @@ org $06ED8E
 assert read3($06ED8E) == $0E60BD, "ApplyCalculatedDamage invulnerable test moved"
 assert read4($06ED91) == $0AD04029, "ApplyCalculatedDamage invulnerable exit moved"
   JSL GaroArmor_BlockedDamage
-  BNE $06ED9F
-  NOP
+  BEQ +
+    RTL
+  +
 assert pc() == $06ED95
 pullpc
 

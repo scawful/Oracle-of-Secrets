@@ -374,15 +374,15 @@ Exp_Poses:
   db 0, 0, $EE, $35, $02
   db 0, -8, $DE, $35, $02
   db 0, 10, $6C, $38, $02               ; common sprite shadow, N=0
-  .zora_right                            ; source side art faces left: flip to right
-  db 3
-  db 0, 0, $EC, $75, $02
-  db 0, -8, $DC, $75, $02
-  db 0, 10, $6C, $38, $02
-  .zora_left
+  .zora_right                            ; source side art faces right: no flip
   db 3
   db 0, 0, $EC, $35, $02
   db 0, -8, $DC, $35, $02
+  db 0, 10, $6C, $38, $02
+  .zora_left                             ; H-flip to face left
+  db 3
+  db 0, 0, $EC, $75, $02
+  db 0, -8, $DC, $75, $02
   db 0, 10, $6C, $38, $02
   .farore_front
   db 3

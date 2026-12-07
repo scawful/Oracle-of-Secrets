@@ -186,7 +186,7 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
         try:
             rule = self._sym("ItemBindings_IsMinishAllowed_Long")
             # Every live cell, including R-only masks and both hook aliases.
-            small = {0x02, 0x05, 0x06, 0x08, 0x0B, 0x0C, 0x0D, 0x0E,
+            small = {0x05, 0x06, 0x08, 0x0B, 0x0C, 0x0D, 0x0E,
                      0x11, 0x12, 0x18, 0x1C, 0x1F, 0x21, 0x22}
             f.put(0x7EF340, 2)
             for item in range(0x24):
