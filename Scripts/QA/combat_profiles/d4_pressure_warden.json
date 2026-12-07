@@ -1,0 +1,28 @@
+{
+  "schema": "oos.combat_profile.v1",
+  "id": "d4_pressure_warden",
+  "title": "Zora Temple Pressure Warden (room $046)",
+  "notes": "Sprites/Bosses/d4_pressure_warden.asm, sprite $11 subtype $03 (!Sub_Keese_D4PressureWarden, Sprites/sprite_registry_ids.asm) in room $0046 (file header line 1). D4Warden_Prep sets health $18 = 24 (line 349). The action table is line 432-433: dormant, approach, charge_brace, charge, slam_windup, slam_hold, slam_strike, slam_stuck, slam_recover, vent. D4Warden_SyncArmorBit keeps the $40 invincible bit for every action below $07 and clears it from $07 up, so the damage window is slam_stuck, slam_recover and vent. 'vent' is a single half-HP assist (health < $0D) that also needs the live $B8 subtype $02 protector (D4Warden_TryValveAssist), so it is not a required phase. Death ORs $08 into $7EF08D, i.e. bit 11 of the word $7EF08C / $0403 bit 7 (line 393). SprPrize is zeroed in Prep, so there is no reward sprite; the room $0046 tag $0A shutters are the reward.",
+  "room": "0x046",
+  "sprite": "0x11",
+  "roles": {"body": [3], "part": [], "projectile": []},
+  "actions": {
+    "0": "dormant", "1": "approach", "2": "charge_brace", "3": "charge",
+    "4": "slam_windup", "5": "slam_hold", "6": "slam_strike",
+    "7": "slam_stuck", "8": "slam_recover", "9": "vent"
+  },
+  "vulnerable": [7, 8, 9],
+  "required_phases": [
+    "approach", "charge_brace", "charge", "slam_windup",
+    "slam_hold", "slam_strike", "slam_stuck", "slam_recover"
+  ],
+  "require_projectiles": false,
+  "hp": {"body": 24, "part": 0},
+  "parts": 0,
+  "win": {"addr": "0x7EF08D", "mask": "0x08"},
+  "entry": {"button": "UP", "max_frames": 600, "settle": 90},
+  "reward_sprites": [],
+  "attack": "B",
+  "seed": null,
+  "seed_provenance": "none"
+}

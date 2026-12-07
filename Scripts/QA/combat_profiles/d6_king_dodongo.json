@@ -1,0 +1,26 @@
+{
+  "schema": "oos.combat_profile.v1",
+  "id": "d6_king_dodongo",
+  "title": "Goron Mines King Dodongo (room $0C8)",
+  "notes": "Sprites/Bosses/king_dodongo.asm (vanilla $92 Helmasaur King override, gated on room $00C8) and Sprites/Bosses/king_dodongo_4bpp.asm. Health $28 = 40 is asserted at king_dodongo.asm:23. The action table is king_dodongo_4bpp.asm:730-741; actions 0-5 are the named !KD_Act_* equates (lines 25-30) and 7-10 are the lava chamber dive set. Action 6 dispatches ActWalk for the death handler and $FF is !BossDefeatedRemnant (Core/sprite_macros.asm:253). KingDodongo_SetVulnerable runs only in action 2 (swallow belly bulge, line 1115) and action 3 (stunned window, line 1155); every other action calls SetArmored. SprSubtype is repurposed as !KD_RingDir (lane 0-3, king_dodongo_4bpp.asm:41), so all four values are the single body. The fireball ($70), hardhat beetles ($26) and the furnace magic drop ($DF) are separate sprite IDs, so they are not tracked as same-sprite projectiles.",
+  "room": "0x0C8",
+  "sprite": "0x92",
+  "roles": {"body": [0, 1, 2, 3], "part": [], "projectile": []},
+  "actions": {
+    "0": "walk", "1": "roar", "2": "swallow", "3": "stunned",
+    "4": "curl_tuck", "5": "roll", "6": "death_walk", "7": "dive",
+    "8": "breach", "9": "dive_tell", "10": "wall_impact",
+    "255": "defeated_remnant"
+  },
+  "vulnerable": [2, 3],
+  "required_phases": ["walk", "roar", "swallow", "stunned", "curl_tuck", "roll"],
+  "require_projectiles": false,
+  "hp": {"body": 40, "part": 0},
+  "parts": 0,
+  "win": {"addr": "0x7EF37A", "mask": "0x01"},
+  "entry": {"button": "UP", "max_frames": 600, "settle": 90},
+  "reward_sprites": ["0xEA"],
+  "attack": "B",
+  "seed": null,
+  "seed_provenance": "none"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "oos.combat_profile.v1",
+  "id": "d5_twinrova",
+  "title": "Glacia Estate Twinrova (room $0AC)",
+  "notes": "Sprites/Bosses/twinrova.asm (sprite $CE, Sprites/sprite_registry_ids.asm:41) in room $00AC (twinrova.asm:1294, :1650). Twinrova_Initialize sets health $5A = 90 (line 114). The action table is twinrova.asm:264-275. Act thresholds are !Twinrova_FusionHP $34 and !Twinrova_EnrageHP $1A (lines 243-244). Sub-sprites share sprite $CE by subtype (line 1793): $01 Mirage (10 HP, line 1880), $02 Fire Prism and $03 Ice Prism (6 HP via Twinrova_InitPrismHealth, twinrova.asm:1891 + twinrova_prism_death.asm:3). Only the two prisms are tracked as parts so hp.part stays exact; the Mirage is a one-off Act 1 helper. Actions $0A (dead) and $0B (fusion cinematic) set the $40 invincible bit (lines 613, 685), and action $00 is Init, so the body is only damageable in actions $01-$09. Entry is UP: the approach is $00BD -> $00AD -> $00AC through the north doorway (line 1747). The prize is the native $CE heart container ($EA, Sprites/Bosses/twinrova_heart_drop.asm).",
+  "room": "0x0AC",
+  "sprite": "0xCE",
+  "roles": {"body": [0], "part": [2, 3], "projectile": []},
+  "actions": {
+    "0": "init", "1": "move_state", "2": "move_forwards", "3": "move_backwards",
+    "4": "prepare_attack", "5": "fire_attack", "6": "ice_attack", "7": "hurt",
+    "8": "koume_mode", "9": "kotake_mode", "10": "dead", "11": "fusion_cinematic"
+  },
+  "vulnerable": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "required_phases": [
+    "move_state", "prepare_attack", "fire_attack", "ice_attack",
+    "fusion_cinematic", "koume_mode", "kotake_mode"
+  ],
+  "require_projectiles": false,
+  "hp": {"body": 90, "part": 6},
+  "parts": 2,
+  "win": {"addr": "0x7EF37A", "mask": "0x04"},
+  "entry": {"button": "UP", "max_frames": 600, "settle": 90},
+  "reward_sprites": ["0xEA"],
+  "attack": "B",
+  "seed": null,
+  "seed_provenance": "none"
+}
