@@ -52,7 +52,11 @@ if !KALYXO_BOAT_ENDPOINTS_BOUND == 1
   assert (read1($00FC9C+$99)|$20) == $2B, "Quay $99 area GFX ($0AA2) changed from $2B in base ROM; update Boat_IslandCache"
   assert read1($05FD28) != $0F, "Expanded Tile16 table ($3D:8000) not active in base ROM"
   assert read2($3D8000+(!Boat_DocksOpenTile*8)) != $0000 || read2($3D8000+(!Boat_DocksOpenTile*8)+2) != $0000, "Boat_DocksOpenTile ($0FC0) is empty in base ROM Tile16 table"
-  assert read2($3D8000+(!Boat_IslandOpenTile*8)) != $0000 || read2($3D8000+(!Boat_IslandOpenTile*8)+2) != $0000, "Boat_IslandOpenTile ($085E) is empty in base ROM Tile16 table"
+  if read4($0FFF10) == $54534F4F && (read2($0FFF16)&$000C) == $000C && !Boat_IslandOpenTile >= $0800
+    assert read2($24C000+((!Boat_IslandOpenTile-$0800)*8)) != $0000 || read2($24C000+((!Boat_IslandOpenTile-$0800)*8)+2) != $0000, "Boat_IslandOpenTile ($085E) is empty in World-2 high Tile16 bank ($24:C000)"
+  else
+    assert read2($3D8000+(!Boat_IslandOpenTile*8)) != $0000 || read2($3D8000+(!Boat_IslandOpenTile*8)+2) != $0000, "Boat_IslandOpenTile ($085E) is empty in base ROM Tile16 table"
+  endif
 endif
 Boat_Caches:
 Boat_DocksCache:
