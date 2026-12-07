@@ -76,6 +76,12 @@ GreatFairy_Long:
     RTL
 
 .vanilla
+  ; Act III Quarter Magic (1/4) Great Fairy Fountain blessing:
+  ; In Fairy Fountain rooms ($0008, $002C, $0115), after the main emerald Great
+  ; Fairy ($0EB0,X == 0) finishes her healing ceremony (SprAction,X == 1 and
+  ; $02E4 == 0), upgrade 1/2 Magic ($7EF37B == 1) -> Quarter Magic ($5B -> 2)
+  ; once Link has reached Eon Abyss / Act III (GameState >= 2).
+  JSR GreatFairy_TryQuarterMagicFountain
   PLB
   JML !GreatFairy_VanillaMain
 }
@@ -144,15 +150,70 @@ GreatFairy_Sub1_Blessing:
   RTS
 }
 
-; Subtype 2: Extensible custom event hook (greets + sets SprMiscB=1 event latch)
+; Subtype 2: Extensible custom event hook (greets + sets SprMiscB=1 event latch,
+; and grants Quarter Magic $5B if Link holds 1/2 Magic in Act III+)
 GreatFairy_Sub2_CustomEvent:
 {
   JSL Sprite_PlayerCantPassThrough
   JSR GreatFairy_ResolveCustomMessage
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
     JSR GreatFairy_GrantFullRestore
+    JSR GreatFairy_TryQuarterMagicGrant
     LDA.b #$01 : STA.w SprMiscB, X ; Event completed latch for custom quest hooks
 .done
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Check if a vanilla Fairy Fountain Great Fairy ($0008, $002C, $0115) has just
+; finished healing Link and should bestow Quarter Magic (OOSI_Receipt_QuarterMagic).
+; Called with M=8, X=8, DBR=Bank $32 (WRAM-mirrored). Preserves X.
+; ------------------------------------------------------------------------------
+GreatFairy_TryQuarterMagicFountain:
+{
+  ; Only run during active indoor gameplay ($10 == $07, $11 == $00)
+  LDA.b $10 : CMP.b #$07 : BNE .skip
+  LDA.b $11 : BNE .skip
+
+  ; Only the main Great Fairy (not the spawned sparkle helper with $0EB0,X != 0)
+  LDA.w $0EB0, X : BNE .skip
+
+  ; Wait until the healing ceremony has started (SprAction == 1) and finished
+  ; releasing Link ($02E4 == 0, not busy)
+  LDA.w SprAction, X : CMP.b #$01 : BNE .skip
+  LDA.w $02E4 : BNE .skip
+  JSL CheckIfLinkIsBusy : BCS .skip
+
+  ; Restrict to the 3 Great Fairy Fountain rooms: $0008, $002C, $0115
+  LDA.b $A1 : BEQ .bank0_room
+  CMP.b #$01 : BNE .skip
+    LDA.b $A0 : CMP.b #$15 : BEQ .room_ok
+    BRA .skip
+.bank0_room
+  LDA.b $A0 : CMP.b #$08 : BEQ .room_ok
+  CMP.b #$2C : BNE .skip
+
+.room_ok
+  JMP GreatFairy_TryQuarterMagicGrant
+
+.skip
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Grant Quarter Magic (OOSI_Receipt_QuarterMagic = $5B -> MagicUsage $7EF37B = 2,
+; msg $029A) if Link already holds 1/2 Magic ($7EF37B == 1) and has reached
+; Eon Abyss / Act III (GameState $7EF3C5 >= !GameState_KydrogComplete).
+; Called with M=8, X=8, DBR=Bank $32 (WRAM-mirrored). Preserves X.
+; ------------------------------------------------------------------------------
+GreatFairy_TryQuarterMagicGrant:
+{
+  LDA.l MagicUsage : CMP.b #$01 : BNE .no_grant
+  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .no_grant
+    STZ.w $02E9
+    LDY.b #OOSI_Receipt_QuarterMagic
+    PHX : JSL Link_ReceiveItem : PLX
+.no_grant
   RTS
 }
 

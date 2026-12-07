@@ -142,9 +142,14 @@ HUD_Update:
 
   ; Magic amount indicator (normal, 1/2, or 1/4)
   LDA $7EF37B : AND.w #$00FF : CMP.w #$0001 : BCC .normal_magic_meter
-    ; draw 1/2 magic meter
+    ; draw 1/2 or 1/4 magic meter
     LDA.w #$2851 : STA !HudHalfMagic
-    LDA.w #$28FA : STA !HudHalfMagic+2
+    LDA $7EF37B : AND.w #$00FF : CMP.w #$0002 : BCC .draw_half_magic
+      LDA.w #$2894 : BRA .write_magic_denom
+    .draw_half_magic
+      LDA.w #$28FA
+    .write_magic_denom
+    STA !HudHalfMagic+2
 
   .normal_magic_meter
 
