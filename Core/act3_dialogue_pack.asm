@@ -50,6 +50,21 @@ Act3Dialogue_InstallMessagePointers:
   RTL
 }
 
+; WaywardQuest_ShowSolicitedIdx wrapper: ONLY override completed-idle / elder
+; indices so Postman ($03), Carpenter ($04), Anju ($06) side quests & rewards
+; and Sweet Granny ($0B) +2 heart heal NEVER lock out during Siege or Peacetime.
+; Entry: M=8, X=8, A = WaywardQuest_MsgTable index, X = sprite slot, DBR = $00.
+; Exit:  C=1 -> override ready (A = msg_lo, Y = msg_hi); C=0 -> normal quest/heal.
+Act3Dialogue_CheckWaywardQuestIdx:
+{
+  CMP.b #9  : BEQ Act3Dialogue_CheckWaywardOverride ; !WMsg_PostDone
+  CMP.b #12 : BEQ Act3Dialogue_CheckWaywardOverride ; !WMsg_CarpDone
+  CMP.b #15 : BEQ Act3Dialogue_CheckWaywardOverride ; !WMsg_AnjuDone
+  CMP.b #17 : BEQ Act3Dialogue_CheckWaywardOverride ; !WMsg_GrannyChat
+  CMP.b #18 : BEQ Act3Dialogue_CheckWaywardOverride ; !WMsg_ElderChat
+  CLC : RTL
+}
+
 ; Wayward Village ($23) Siege / Peacetime dialogue override for Sprite_WaywardVillager.
 ; Entry: M=8, X=8, X = sprite slot, DBR = $00 (mirrors Low WRAM).
 ; Exit:  C=1 -> override ready (A = msg_lo, Y = msg_hi); C=0 -> normal villager chat.
@@ -116,7 +131,9 @@ Act3Dialogue_HylianGuardSkipParry:
 Act3Dialogue_CastleGuardInteract:
 {
   JSL Act3Dialogue_IsCastleGuardAllied : BCC .hostile
-  ; Keep allied courtyard guard calm (do not chase/alert on Link)
+  ; Keep allied courtyard guard calm (do not chase/alert) and impervious to weapons
+  LDA.w SprDefl, X : ORA.b #$06 : STA.w SprDefl, X
+  LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
   LDA.w SprAction, X : CMP.b #$03 : BCC .calm
     LDA.b #$01 : STA.w SprAction, X
 .calm

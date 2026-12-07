@@ -198,6 +198,35 @@ class Act3DialogueCompiledTests(unittest.TestCase):
         self.assertEqual(call_wayward(0x00, 0x03, 0x08)[0], False)
         self.assertEqual(call_wayward(0x23, 0x03, 0x08, indoors=1)[0], False)
 
+        # P1 guard: Act3Dialogue_CheckWaywardQuestIdx preserves active Postman/Carpenter/Anju
+        # quests & rewards and Sweet Granny +2 heart heal during both Siege and Peacetime!
+        qfn = self.labels["Act3Dialogue_CheckWaywardQuestIdx"]
+
+        def call_quest_idx(idx: int, subtype: int, flags: int) -> tuple[bool, int]:
+            c.reset_wram()
+            c.wb(0x7E001B, 0)
+            c.wb(0x7E008A, 0x23)
+            c.wb(0x7EF3CA, 0)
+            c.wb(0x7EF3D4, flags)
+            c.wb(0x7E0E30 + 2, subtype)
+            res = c.jsl(qfn, a=idx, x=2, m8=True, x8=True)
+            msg = (res["A"] & 0xFF) | ((res["Y"] & 0xFF) << 8)
+            return bool(res["C"]), msg
+
+        for active_idx, subtype in ((6, 3), (7, 3), (8, 3), (10, 4), (11, 4), (13, 6), (14, 6), (16, 11)):
+            for fl in (0x08, 0x04, 0x0C):
+                self.assertEqual(
+                    call_quest_idx(active_idx, subtype, fl)[0],
+                    False,
+                    f"Active quest/heal idx {active_idx} must NEVER lock out under flags ${fl:02X}",
+                )
+        # Completed-idle and Elder chat indices DO override cleanly
+        self.assertEqual(call_quest_idx(9, 3, 0x08), (True, 0x02A3))   # PostDone Siege
+        self.assertEqual(call_quest_idx(12, 4, 0x04), (True, 0x02AD))  # CarpDone Peacetime
+        self.assertEqual(call_quest_idx(15, 6, 0x08), (True, 0x02A3))  # AnjuDone Siege
+        self.assertEqual(call_quest_idx(17, 11, 0x0C), (True, 0x02AD)) # GrannyChat Peacetime
+        self.assertEqual(call_quest_idx(18, 0x0F, 0x08), (True, 0x02A4)) # ElderChat Siege
+
     def test_04_castle_guard_allied_gate_on_ow_0b(self) -> None:
         c = self.client
         fn = self.labels["Act3Dialogue_IsCastleGuardAllied"]
@@ -217,6 +246,13 @@ class Act3DialogueCompiledTests(unittest.TestCase):
         self.assertFalse(is_allied(0x1B, 0x08))  # Castle Moat untouched
         self.assertFalse(is_allied(0x0B, 0x08, world=0x40))
         self.assertFalse(is_allied(0x0B, 0x04, indoors=1))
+
+        # Source check: allied CastleGuardInteract marks guard impervious (SprDefl |= $06, SprGfxProps |= $40)
+        asm_src = (ROOT / "Core/act3_dialogue_pack.asm").read_text(encoding="utf-8")
+        self.assertIn("LDA.w SprDefl, X : ORA.b #$06 : STA.w SprDefl, X", asm_src)
+        self.assertIn("LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X", asm_src)
+        menu_src = (ROOT / "Menu/menu.asm").read_text(encoding="utf-8")
+        self.assertIn("assert pc() <= $2E9E00", menu_src)
 
     def test_05_links_house_ow_33_sign_peacetime_override(self) -> None:
         c = self.client

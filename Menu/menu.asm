@@ -1189,6 +1189,7 @@ Menu_Palette:
   dw hexto555($f9f9f9)
   dw hexto555($000000)
 assert pc()-Menu_Palette == 31*2, "Items palette must fit CGRAM colors 1..31"
+; Core/act3_dialogue_pack.asm owns $2E9E00-$2EA7FF (Act III Story & Peacetime Dialogue Pack);
 ; Manhandla/Impa/Business Scrub own $2EA800-$2EAFFF, D7 Farore $2EB000-$2EB3FF,
 ; D8 code $2EB800-$2EBFFF; its stage 2/3 graphics start at $2EC000.
-assert pc() <= $2EA800, "Menu bank $2E reached the far sprite tail ($2EA800)"
+assert pc() <= $2E9E00, "Menu bank $2E reached Act3Dialogue ($2E9E00)"

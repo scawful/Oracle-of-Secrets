@@ -770,6 +770,10 @@
     "shared:Sprites/NPCs/maple_event.asm": {
       "source_set": "shared",
       "path": "Sprites/NPCs/maple_event.asm"
+    },
+    "shared:Core/act3_dialogue_pack.asm": {
+      "source_set": "shared",
+      "path": "Core/act3_dialogue_pack.asm"
     }
   },
   "claims": [
@@ -8485,6 +8489,31 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "SkyD8_ArriveArea",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "act3_dialogue_pack_bank2e",
+      "owner": "Act III Story & Peacetime Dialogue Pack ($029B..$02AE, 20 slots + dispatch helpers) in Bank $2E ($2E9E00-$2EA7FF)",
+      "space": "snes_rom",
+      "base": 3055104,
+      "size": 2560,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $2E 2,560 B slice ($2E9E00-$2EA7FF) strictly after Menu/menu.asm (assert <= $2E9E00) and before Manhandla/Impa ($2EA800); pointers installed into $7F71C0+($029B..$02AE)*3 via MinishTutorialPointers.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $2EA800.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Core/act3_dialogue_pack.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $2E9E00 ; @manifest-org-bank=$2E",
+        "Act3Dialogue_Bank2EStart:"
+      ],
+      "binding": {
+        "source": "shared:Core/act3_dialogue_pack.asm",
+        "symbol": "Act3Dialogue_Bank2EStart",
         "bank00_mirror": false
       }
     }

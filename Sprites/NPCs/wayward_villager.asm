@@ -1918,7 +1918,7 @@ WaywardQuest_ShowSolicitedIdx:
 {
   STA.b $00
 if defined("ACT3_DIALOGUE_PACK_INCLUDED")
-  JSL Act3Dialogue_CheckWaywardOverride : BCC .normal
+  JSL Act3Dialogue_CheckWaywardQuestIdx : BCC .normal
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     CLC
     RTS
