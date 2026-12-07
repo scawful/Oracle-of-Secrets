@@ -611,6 +611,11 @@ incsrc "Sprites/Objects/minecart_4bpp.asm"
 incsrc "Sprites/NPCs/cats_cuccos_4bpp.asm"
 %log_end("cats_cuccos_4bpp", !LOG_SPRITES)
 
+; Crescent Island Thieves ($BB on $B3) Authentic MC 4BPP Cast: Bank $73 ($73D000..$73DFFF); 0 B in Bank $30-$32.
+%log_start("crescent_thieves_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/crescent_thieves_4bpp.asm"
+%log_end("crescent_thieves_4bpp", !LOG_SPRITES)
+
 ; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
 %log_start("glacia_lw_witches", !LOG_SPRITES)
 incsrc "Sprites/NPCs/glacia_lw_witches.asm"

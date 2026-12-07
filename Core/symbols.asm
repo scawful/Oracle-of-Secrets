@@ -1706,8 +1706,9 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MapleEvent    = $07     ; World-aware Overworld Maple Event (MC LW / GBC Abyss)
 !Slot1Owner_AbyssGbcEnm   = $08     ; Lane 7 Eon Abyss GBC Enemy variants ($47/$49/$4D/$B4)
 !Slot1Owner_SkyLoomi      = $09     ; Sky Loomi ($2F) 4BPP NMI sheet -> Slot 1 ($5400..$57FF)
-!Slot1Owner_FrogChoir     = $0A     ; Lyra Sea $AA 5-Color MM.png Frog Choir 4BPP -> Slot 1 ($5400..$57FF)
-!Slot1Owner_Count         = $0B
+!Slot1Owner_FrogChoir       = $0A     ; Lyra Sea $AA 5-Color MM.png Frog Choir 4BPP -> Slot 1 ($5400..$57FF)
+!Slot1Owner_CrescentThieves = $0B     ; Crescent Island $B3 MC Thieves 4BPP -> Slot 1 ($5400..$57FF)
+!Slot1Owner_Count           = $0C
 assert !Slot1Owner_Count <= 12, "Slot1_Lane* arrays hold at most 12 owners (0..11)"
 
 Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..8=registered Slot-1 owner ID
@@ -1733,6 +1734,8 @@ assert SwitchRam_End <= $7E0268, "SwitchRam overlapped switch_hook ($0268)"
 
 Slot1_LaneVramMirror      = $7F5F02 ; 12B ($7F5F02..$7F5F0D): per-owner stage/state mirror
 Slot1_LaneAreaCache       = $7F5F0E ; 12B ($7F5F0E..$7F5F19): per-owner last area/room key
+CrescentThieves_VramState = Slot1_LaneVramMirror+!Slot1Owner_CrescentThieves
+CrescentThieves_LastArea  = Slot1_LaneAreaCache+!Slot1Owner_CrescentThieves
 NmiArbiter_YieldCount     = $7F5F1A ; 2B: cumulative Slot-1 yields (P2 mutex or budget overrun)
 NmiArbiter_Slot1XferCnt   = $7F5F1C ; 2B: cumulative Slot-1 256B stage transfers executed
 NmiArbiter_AnimYieldCnt   = $7F5F1E ; 2B: cumulative AnimBG yields

@@ -87,12 +87,19 @@ ShopBalance_OracleType:
 
 LyraTalker_Main:
 {
-  ; Light World clerk body (Shopkeeper_StandardClerk .light_world): head +
-  ; body 16x16 pair, palette 7. SingleLarge is the Dark World clerk path and
-  ; draws a generic class tile instead.
+  ; Crescent Island Thieves (index 0-3): authentic Minish Cap 4BPP cast in Slot 1
+  ; ($40..$6E, SP7 $0F) streamed via CrescentThieves_EnsureVram.
+  ; Fishing-village talkers (index 4-8) draw from sheet $4B via LyraTalker_DrawVillager.
   LDA.w SprMiscA,X : CMP.b #$04 : BCS .villager
+if defined("CRESCENT_THIEVES_NMI_UPLOAD")
+  if !CRESCENT_THIEVES_NMI_UPLOAD == 1
+    JSL CrescentThieves_EnsureVram|$800000
+    JSR LyraTalker_DrawThief
+    BRA .drawn
+  endif
+endif
   LDA.b #$07 : STA.w $0F50,X
-  JSL $05F91B                              ; SpriteDraw_Shopkeeper
+  JSL $05F91B                              ; SpriteDraw_Shopkeeper fallback
   BRA .drawn
   .villager
   JSR LyraTalker_DrawVillager
@@ -208,6 +215,40 @@ LyraTalker_TickBrawlerDuel:
   .done
   RTL
 }
+
+; Crescent Island Thieves (index 0-3) draw from the 2,048 B authentic Minish Cap
+; 4BPP sheet streamed into Slot 1 ($40..$7F) using live SP7 ($0E | OBJ page 1 = $0F).
+; In: X = slot, SprMiscA = 0..3, $0DC0 = idle frame 0/1.
+LyraTalker_DrawThief:
+{
+  PHB : PHK : PLB
+  LDA.b #$0F : STA.w $0F50,X               ; SP7 ($0E) | OBJ page 1 ($01)
+  LDA.w SprMiscA,X : ASL A : ORA.w $0DC0,X ; thief*2 + frame (0..7)
+  REP #$20
+  AND.w #$00FF : ASL #4                    ; 16 bytes per frame
+  CLC : ADC.w #LyraTalker_ThiefOam : STA.b $08
+  SEP #$20
+  LDA.b #$02 : STA.b $06 : STZ.b $07
+  JSL $05DF75                              ; SpriteDraw_Tabulated_player_deferred
+  JSL $06DC54                              ; SpriteDraw_Shadow_long
+  PLB
+  RTS
+}
+
+; Two 16x16 OAM tiles per frame (TOP at y-8, BOT at y+8) in Slot 1 ($40..$6E).
+LyraTalker_ThiefOam:
+  ; T0 Chief (F0, F1)
+  dw 0, -8 : db $40, $00, $00, $02 : dw 0, 8 : db $42, $00, $00, $02
+  dw 0, -8 : db $44, $00, $00, $02 : dw 0, 8 : db $46, $00, $00, $02
+  ; T1 Trader (F0, F1)
+  dw 0, -8 : db $48, $00, $00, $02 : dw 0, 8 : db $4A, $00, $00, $02
+  dw 0, -8 : db $4C, $00, $00, $02 : dw 0, 8 : db $4E, $00, $00, $02
+  ; T2 Trickster (F0, F1)
+  dw 0, -8 : db $60, $00, $00, $02 : dw 0, 8 : db $62, $00, $00, $02
+  dw 0, -8 : db $64, $00, $00, $02 : dw 0, 8 : db $66, $00, $00, $02
+  ; T3 Brawler (F0, F1)
+  dw 0, -8 : db $68, $00, $00, $02 : dw 0, 8 : db $6A, $00, $00, $02
+  dw 0, -8 : db $6C, $00, $00, $02 : dw 0, 8 : db $6E, $00, $00, $02
 
 ; Fishing-village talkers (index 4-8) each get their own head/body from sprite
 ; sheet $4B (slot 0, already in day set $1B and night set $32) and palette.

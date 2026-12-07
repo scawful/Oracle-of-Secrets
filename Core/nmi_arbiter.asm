@@ -350,10 +350,16 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("CRESCENT_THIEVES_NMI_UPLOAD")
+    assert (CrescentThieves_VramState>>16) == $7F
+    dw CrescentThieves_VramState&$FFFF  ; 11 = CrescentThieves ($7F5F0D)
+  else
+    dw $0000
+  endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -683,7 +689,8 @@ endif
   dw .call_abyss_enm
   dw .call_sky_loomi
   dw .call_frog_choir
-  dw .call_none, .call_none, .call_none, .call_none, .call_none
+  dw .call_crescent_thieves
+  dw .call_none, .call_none, .call_none, .call_none
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -764,6 +771,16 @@ if defined("FROG_CHOIR_NMI_UPLOAD")
     JMP .after_stage
   endif
 endif
+  BRA .call_none
+
+.call_crescent_thieves
+if defined("CRESCENT_THIEVES_NMI_UPLOAD")
+  if !CRESCENT_THIEVES_NMI_UPLOAD == 1
+    JSL CrescentThieves_ArbiterStage|$800000
+    JMP .after_stage
+  endif
+endif
+  BRA .call_none
 
 .call_none
   LDA.b #$00
