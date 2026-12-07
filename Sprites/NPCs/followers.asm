@@ -1619,4 +1619,41 @@ org $028A5B ; @hook module=Sprites name=CheckForFollowerInterroomTransition kind
 org $0289BF ; @hook module=Sprites name=CheckForFollowerIntraroomTransition kind=jsl target=CheckForFollowerIntraroomTransition
   JSL CheckForFollowerIntraroomTransition
 
+; Retired Soldier GBC follower graphics ($04 / $02) -> $7EB940..$7EBD3F (1024 B 4bpp)
+assert read4($00D423) == $A0AB4B8B, "LoadFollowerGraphics prologue moved"
+org $00D423 ; @hook module=Sprites name=LoadFollowerGraphics_GbcRetiredSoldier kind=jml target=LoadFollowerGraphics_GbcRetiredSoldier expected_m=8 expected_x=8
+  JML LoadFollowerGraphics_GbcRetiredSoldier
+  NOP
+assert pc() == $00D428
+
+org $71F000 ; @manifest-org-bank=$71
+LoadFollowerGraphics_GbcRetiredSoldier:
+{
+  LDA.l $7EF3CC
+  CMP.b #$04 : BEQ .retired_soldier
+  CMP.b #$02 : BEQ .retired_soldier
+  ; Vanilla LoadFollowerGraphics prologue ($00D423..$00D427): PHB : PHK : PLB : LDY.b #$64
+  PHB
+  LDA.b #$00 : PHA : PLB
+  LDY.b #$64
+  JML $00D428
+
+.retired_soldier
+  REP #$30
+  LDX.w #$0000
+.copy_loop
+  LDA.l RetiredSoldier_Gbc4bpp, X
+  STA.l $7EB940, X
+  INX : INX
+  CPX.w #$0400
+  BCC .copy_loop
+  SEP #$30
+  RTL
+}
+
+RetiredSoldier_Gbc4bpp:
+  incbin "Data/graphics/npcs/retired_soldier_gbc.4bpp"
+RetiredSoldier_Gbc4bppEnd:
+assert pc() <= $71F700, "RetiredSoldier GBC follower sheet crossed $71F700 (D7 ship kit slice)"
+
 pullpc
