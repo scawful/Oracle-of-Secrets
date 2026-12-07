@@ -173,8 +173,8 @@ def _dirt_path_def() -> dict[str, Any]:
             "outer_SE": fmt_tile(0x0A6),
             "inner_NW": fmt_tile(0x0A3),
             "inner_NE": fmt_tile(0x1FF),
-            "inner_SW": fmt_tile(0x0A4),
-            "inner_SE": fmt_tile(0x0A1),
+            "inner_SW": fmt_tile(0x0A1),
+            "inner_SE": fmt_tile(0x0A4),
         },
     }
 
