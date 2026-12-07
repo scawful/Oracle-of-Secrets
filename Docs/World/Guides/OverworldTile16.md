@@ -6,16 +6,16 @@ A Tile16 definition describes a 16 × 16 pixel square using four existing 8 × 8
 
 | Where the art belongs | Which definition to edit |
 | --- | --- |
-| Light World, physical pages `$00–$3F` | Use a free ID from the Light + Special bank. All ordinary pages in that bank can see the edit. |
-| Eon Abyss, `$40–$7F` | With the OOST split active, select the Abyss map and edit its own bank in the Tile16 Editor. On an unsplit project all three worlds share the original bank. |
-| Special Overworld, `$80–$BF` | Usually use the Light + Special bank. For a meaning confined to one physical page, use that page's Record 413 override in a revision-5 project with page Tile16 support. |
+| Light World, physical pages `$00–$3F` | With OOST World-1 and World-2 splits active, Light World owns `$3D:8000` exclusively. On a W1-only split, Light and Special share `$3D:8000`. |
+| Eon Abyss, `$40–$7F` | With the OOST World-1 split active (`$64:C000/$67:C000`), select the Abyss map and edit its own bank in the Tile16 Editor. On an unsplit project all three worlds share the original bank. |
+| Special Overworld, `$80–$BF` | With the OOST World-2 split active (`$21:C000/$24:C000`), select the Special map and edit its own bank in the Tile16 Editor. For a meaning confined to one physical page, use that page's Record 413 override in a revision-5 project with page Tile16 support. |
 | Dungeon interior | Use the Dungeon Editor. Room objects and their draw patterns select dungeon BG characters from the room's loaded blockset and sheets. Check the room's palette, layers and collision separately. The two overworld banks and Record 413 supply no extra dungeon object IDs, characters or collision slots. |
 
 A physical page holds 32 × 32 placements. A large area joins four pages, a wide or tall area joins two. Every physical page can address `$000–$FFF`. In Wayward, parent `$23` joins `$23/$24/$2B/$2C`. An ID used once across those four pages still consumes just one bank definition.
 
 ## Find a free definition
 
-Run the census on the **saved editable ROM**, with its project and a complete Oracle source checkout. Select `lw` for Light or Special, `dw` for Abyss, or `all` for IDs free across the entire game. The match is by ID, so use the intersection of the two lists if the project's bound checkout differs from the Build compiler. The JSON includes the saved ROM hash and the active storage mode.
+Run the census on the **saved editable ROM**, with its project and a complete Oracle source checkout. Select `lw` for Light World, `dw` for Abyss, `sw` for Special Overworld, or `all` for IDs free across the entire game. The match is by ID, so use the intersection of the two lists if the project's bound checkout differs from the Build compiler. The JSON includes the saved ROM hash and the active storage mode.
 
 ```sh
 python3 Scripts/Overworld/abyss_tile16_manager.py unused \
@@ -26,7 +26,7 @@ python3 Scripts/Overworld/abyss_tile16_manager.py unused \
 
 Set `bundle` to your private project bundle and `compiler` to the corresponding source checkout. Rerun with the second source if needed. Choose from `free_ids`. The census accounts for all 192 page grids, overlays, ASM references, named interactive tiles, pin ledgers, and the compiler and project formation presets. It reserves every formation ID conservatively across both banks. Light + Special also reserves IDs held by page overrides. A tile missing from the current area's palette of used tiles can still have users elsewhere.
 
-The tested private project uses OOST's **copy** layout. To prepare an unsplit editable copy, `migrate-world1 --layout copy` on the same script reports a dry run. Its `--write --out <new-file>` form creates the migrated input. Keep the original and pair the copy with the compiler that preserves the two 16 KiB Abyss tables and routes runtime reads to them. Point the private project at the new input before authoring.
+The tested private project uses OOST's **copy** layout. To prepare an unsplit editable copy, `migrate-world1 --layout copy` (for Eon Abyss `$64:C000/$67:C000`) or `migrate-world2 --layout copy` (for Special Overworld `$21:C000/$24:C000`) on the same script reports a dry run. Its `--write --out <new-file>` form creates the migrated input. Keep the original and pair the copy with the compiler that preserves the 16 KiB half-banks and routes runtime reads to them. Point the private project at the new input before authoring.
 
 ## Paint and check the result in Yaze
 

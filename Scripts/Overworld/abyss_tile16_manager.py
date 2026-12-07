@@ -59,10 +59,13 @@ OOST_VERSION = 1
 OOST_FLAG_WORLD1_ACTIVE = 0x0001
 OOST_FLAG_WORLD2_ACTIVE = 0x0002
 OOST_FLAG_WORLD1_SPLIT = 0x0004
+OOST_FLAG_WORLD2_SPLIT = 0x0008
 OOST_WORLD0_SNES = 0x003D8000
 OOST_WORLD1_LO_SNES = 0x0064C000
 OOST_WORLD1_HI_SNES = 0x0067C000
 OOST_WORLD2_SNES = 0x003D8000
+OOST_WORLD2_LO_SNES = 0x0021C000
+OOST_WORLD2_HI_SNES = 0x0024C000
 
 DEFAULT_CATALOG_PATH = ROOT / "Data" / "overworld" / "abyss_tile16_catalog.json"
 
@@ -120,20 +123,27 @@ def assert_safe_output_path(out_path: Path) -> None:
 
 def read_oost_header(rom: bytes) -> dict[str, Any]:
     if len(rom) < OOST_META_PC + 32 or rom[OOST_META_PC : OOST_META_PC + 4] != OOST_MAGIC:
+        base_pc = ctp.tile16_table_pc(rom)
         return {
             "present": False,
             "world1_active": False,
             "world1_split_16k": False,
-            "world0_pc": ctp.tile16_table_pc(rom),
-            "world1_lo_pc": ctp.tile16_table_pc(rom),
-            "world1_hi_pc": ctp.tile16_table_pc(rom) + 0x4000,
+            "world2_active": False,
+            "world2_split_16k": False,
+            "world0_pc": base_pc,
+            "world1_lo_pc": base_pc,
+            "world1_hi_pc": base_pc + 0x4000,
+            "world2_lo_pc": base_pc,
+            "world2_hi_pc": base_pc + 0x4000,
         }
     hdr = rom[OOST_META_PC : OOST_META_PC + 32]
     version, flags, count = struct.unpack_from("<HHH", hdr, 4)
     world_count, reserved = struct.unpack_from("<BB", hdr, 10)
-    w0, w1_lo, w2, w1_hi, _ = struct.unpack_from("<IIIII", hdr, 12)
+    w0, w1_lo, w2_lo, w1_hi, w2_hi = struct.unpack_from("<IIIII", hdr, 12)
     split = bool(flags & OOST_FLAG_WORLD1_SPLIT)
     active = bool(flags & OOST_FLAG_WORLD1_ACTIVE)
+    w2_split = bool(flags & OOST_FLAG_WORLD2_SPLIT)
+    w2_active = bool(flags & OOST_FLAG_WORLD2_ACTIVE)
     w0_pc = snes_to_pc(w0) if w0 else ctp.tile16_table_pc(rom)
     w1_lo_pc = snes_to_pc(w1_lo) if active and w1_lo else w0_pc
     if active and split and w1_hi:
@@ -142,33 +152,60 @@ def read_oost_header(rom: bytes) -> dict[str, Any]:
         w1_hi_pc = w1_lo_pc + 0x4000
     else:
         w1_hi_pc = w0_pc + 0x4000
+    w2_lo_pc = snes_to_pc(w2_lo) if w2_active and w2_lo else w0_pc
+    if w2_active and w2_split and w2_hi:
+        w2_hi_pc = snes_to_pc(w2_hi)
+    elif w2_active and w2_lo:
+        w2_hi_pc = w2_lo_pc + 0x4000
+    else:
+        w2_hi_pc = w0_pc + 0x4000
     return {
         "present": True,
         "version": version,
         "flags": flags,
         "world1_active": active,
         "world1_split_16k": split,
+        "world2_active": w2_active,
+        "world2_split_16k": w2_split,
         "tile16_count": count,
         "world_count": world_count,
         "reserved": reserved,
         "world0_snes": f"${w0:06X}",
         "world1_lo_snes": f"${w1_lo:06X}",
         "world1_hi_snes": f"${w1_hi:06X}",
-        "world2_snes": f"${w2:06X}",
+        "world2_snes": f"${w2_lo:06X}",
+        "world2_lo_snes": f"${w2_lo:06X}",
+        "world2_hi_snes": f"${w2_hi:06X}",
         "world0_pc": w0_pc,
         "world1_lo_pc": w1_lo_pc,
         "world1_hi_pc": w1_hi_pc,
+        "world2_lo_pc": w2_lo_pc,
+        "world2_hi_pc": w2_hi_pc,
     }
 
 
-def write_oost_header(rom: bytearray, *, active: bool = True, split_16k: bool = True) -> None:
-    flags = (OOST_FLAG_WORLD1_ACTIVE if active else 0) | (OOST_FLAG_WORLD1_SPLIT if split_16k else 0)
+def write_oost_header(
+    rom: bytearray,
+    *,
+    active: bool = True,
+    split_16k: bool = True,
+    world2_active: bool = False,
+    world2_split_16k: bool = False,
+) -> None:
+    flags = (
+        (OOST_FLAG_WORLD1_ACTIVE if active else 0)
+        | (OOST_FLAG_WORLD1_SPLIT if split_16k else 0)
+        | (OOST_FLAG_WORLD2_ACTIVE if world2_active else 0)
+        | (OOST_FLAG_WORLD2_SPLIT if world2_split_16k else 0)
+    )
     w1_lo = OOST_WORLD1_LO_SNES
     w1_hi = OOST_WORLD1_HI_SNES if split_16k else 0
+    w2_lo = OOST_WORLD2_LO_SNES if world2_active else OOST_WORLD2_SNES
+    w2_hi = OOST_WORLD2_HI_SNES if (world2_active and world2_split_16k) else 0
     hdr = struct.pack(
         "<4sHHHBBIIIII",
         OOST_MAGIC, OOST_VERSION, flags, 0x1000, 3, 0,
-        OOST_WORLD0_SNES, w1_lo, OOST_WORLD2_SNES, w1_hi, 0,
+        OOST_WORLD0_SNES, w1_lo, w2_lo, w1_hi, w2_hi,
     )
     rom[OOST_META_PC : OOST_META_PC + 32] = hdr
 
@@ -179,6 +216,10 @@ def tile16_entry_pc(rom: bytes, tid: int, *, world: int = 0, oost: dict[str, Any
         if tid < 0x800:
             return info["world1_lo_pc"] + tid * 8
         return info["world1_hi_pc"] + (tid - 0x800) * 8
+    if world == 2 and info["world2_active"]:
+        if tid < 0x800:
+            return info["world2_lo_pc"] + tid * 8
+        return info["world2_hi_pc"] + (tid - 0x800) * 8
     return info["world0_pc"] + tid * 8
 
 
@@ -944,15 +985,28 @@ def cmd_stats(args: argparse.Namespace) -> int:
 def cmd_unused(args: argparse.Namespace) -> int:
     rom = args.rom.read_bytes()
     oost = read_oost_header(rom)
-    if oost["world1_active"]:
-        # The compiled Oracle readers address these two physical half-banks.
+    if oost["world1_active"] or oost["world2_active"]:
+        # The compiled Oracle readers address these physical half-banks.
         if (oost["version"] != OOST_VERSION or oost["tile16_count"] != 4096 or
-                oost["flags"] != OOST_FLAG_WORLD1_ACTIVE | OOST_FLAG_WORLD1_SPLIT or
-                oost["world_count"] != 3 or oost["world0_pc"] != ctp.tile16_table_pc(rom) or
-                oost["world1_lo_pc"] != snes_to_pc(OOST_WORLD1_LO_SNES) or
-                oost["world1_hi_pc"] != snes_to_pc(OOST_WORLD1_HI_SNES) or
-                oost["world1_hi_pc"] + 0x4000 > len(rom)):
+                oost["world_count"] != 3 or oost["world0_pc"] != ctp.tile16_table_pc(rom)):
             raise ValueError("Unsupported active OOST layout for the Oracle bank readers")
+        expected_flags = 0
+        if oost["world1_active"]:
+            expected_flags |= OOST_FLAG_WORLD1_ACTIVE | OOST_FLAG_WORLD1_SPLIT
+            if (oost["world1_lo_pc"] != snes_to_pc(OOST_WORLD1_LO_SNES) or
+                    oost["world1_hi_pc"] != snes_to_pc(OOST_WORLD1_HI_SNES) or
+                    oost["world1_hi_pc"] + 0x4000 > len(rom)):
+                raise ValueError("Unsupported active OOST World-1 layout for the Oracle bank readers")
+        elif oost["world1_split_16k"]:
+            expected_flags |= OOST_FLAG_WORLD1_SPLIT
+        if oost["world2_active"]:
+            expected_flags |= OOST_FLAG_WORLD2_ACTIVE | OOST_FLAG_WORLD2_SPLIT
+            if (oost["world2_lo_pc"] != snes_to_pc(OOST_WORLD2_LO_SNES) or
+                    oost["world2_hi_pc"] != snes_to_pc(OOST_WORLD2_HI_SNES) or
+                    oost["world2_hi_pc"] + 0x4000 > len(rom)):
+                raise ValueError("Unsupported active OOST World-2 layout for the Oracle bank readers")
+        if oost["flags"] != expected_flags:
+            raise ValueError("Unsupported active OOST flags for the Oracle bank readers")
     capacity, usage = ctp.decode_all_maps_usage(rom)
     # Ask the same scanner used by the editor tooling for ASM constants,
     # overlays and source presets. These can be live without a map placement.
@@ -994,7 +1048,8 @@ def cmd_unused(args: argparse.Namespace) -> int:
             raise ValueError(f"Tile16 catalog is incomplete for {path}")
         protected.update(int(row["tile16"], 16) for row in rows
                          if row["asm_pinned"] or row.get("overlay_users") or row["preset_refs"])
-    if not (oost["world1_active"] and args.world == "dw"):
+    if not ((oost["world1_active"] and args.world == "dw") or
+            (oost["world2_active"] and args.world == "lw")):
         directory = lnl.read_native_directory(rom, experimental_page_tile16=True)
         if directory and 413 in directory[2]:
             address, count = directory[2][413]
@@ -1006,13 +1061,22 @@ def cmd_unused(args: argparse.Namespace) -> int:
     if oost["world1_active"] and args.world == "dw":
         placed = {tid for tid, rec in usage.items() if rec["dw"]}
         mode = "world1_dedicated_bank"
+    elif oost["world2_active"] and args.world == "sw":
+        placed = {tid for tid, rec in usage.items() if rec["sw_base"] or rec["sw_tail"]}
+        mode = "world2_dedicated_bank"
+    elif oost["world1_active"] and oost["world2_active"] and args.world == "lw":
+        placed = {tid for tid, rec in usage.items() if rec["lw"]}
+        mode = "world0_dedicated_bank"
     elif oost["world1_active"] and args.world in ("lw", "sw"):
         placed = {tid for tid, rec in usage.items()
                   if rec["lw"] or rec["sw_base"] or rec["sw_tail"]}
         mode = "shared_light_and_special_worlds"
+    elif oost["world2_active"] and args.world in ("lw", "dw"):
+        placed = {tid for tid, rec in usage.items() if rec["lw"] or rec["dw"]}
+        mode = "shared_light_and_abyss_worlds"
     else:
         placed = set(usage)
-        mode = "shared_3d8000_global_free" if args.world == "dw" else "global_all_192_maps"
+        mode = "shared_3d8000_global_free" if args.world in ("dw", "sw") else "global_all_192_maps"
     occupied = placed | protected
     free_ids = [t for t in range(0x1000) if t not in occupied]
     runs = []
@@ -1031,6 +1095,7 @@ def cmd_unused(args: argparse.Namespace) -> int:
     payload = {
         "mode": mode,
         "oost_world1_active": oost["world1_active"],
+        "oost_world2_active": oost["world2_active"],
         "total_free": len(free_ids),
         "free_ids": [f"0x{tid:03X}" for tid in free_ids],
         "source_rom_sha256": hashlib.sha256(rom).hexdigest(),
@@ -1059,7 +1124,12 @@ def cmd_swap(args: argparse.Namespace) -> int:
     capacity, usage = ctp.decode_all_maps_usage(bytes(rom))
     pins = ctp.collect_all_pins(bytes(rom), ROOT)
     target_maps = parse_scope_maps(args.scope, capacity)
-    world_hint = 1 if (oost["world1_active"] and target_maps.issubset(set(range(0x40, 0x80)))) else 0
+    if oost["world1_active"] and target_maps.issubset(set(range(0x40, 0x80))):
+        world_hint = 1
+    elif oost["world2_active"] and target_maps.issubset(set(range(0x80, capacity))):
+        world_hint = 2
+    else:
+        world_hint = 0
 
     pin_warnings = []
     for tid in (a, b):
@@ -1128,7 +1198,12 @@ def cmd_replace(args: argparse.Namespace) -> int:
 
     capacity, _ = ctp.decode_all_maps_usage(bytes(rom))
     target_maps = parse_scope_maps(args.scope, capacity)
-    world_hint = 1 if (oost["world1_active"] and target_maps.issubset(set(range(0x40, 0x80)))) else 0
+    if oost["world1_active"] and target_maps.issubset(set(range(0x40, 0x80))):
+        world_hint = 1
+    elif oost["world2_active"] and target_maps.issubset(set(range(0x80, capacity))):
+        world_hint = 2
+    else:
+        world_hint = 0
 
     dst_quads = decode_tile16_quads(bytes(rom), dst, world=world_hint, oost=oost)
     dst_tts = [q["tt"] for q in dst_quads]
@@ -1302,6 +1377,98 @@ def cmd_migrate_world1(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_migrate_world2(args: argparse.Namespace) -> int:
+    orig_rom = args.rom.read_bytes()
+    rom = bytearray(orig_rom)
+    base_t16_pc = ctp.tile16_table_pc(orig_rom)
+    lo_pc = snes_to_pc(OOST_WORLD2_LO_SNES)
+    hi_pc = snes_to_pc(OOST_WORLD2_HI_SNES)
+
+    existing_oost = read_oost_header(orig_rom)
+    if existing_oost["world2_active"]:
+        raise SystemExit("World 2 already has its own definitions; migrate an unsplit source")
+    lo_nz = sum(1 for x in orig_rom[lo_pc : lo_pc + 0x4000] if x not in (0x00, 0xFF))
+    hi_nz = sum(1 for x in orig_rom[hi_pc : hi_pc + 0x4000] if x not in (0x00, 0xFF))
+    if lo_nz or hi_nz:
+        raise SystemExit(
+            f"ABORT: World-2 half-banks not empty before migration "
+            f"(lo=0x{lo_pc:06X} nz={lo_nz}, hi=0x{hi_pc:06X} nz={hi_nz})"
+        )
+
+    write_oost_header(
+        rom,
+        active=existing_oost["world1_active"],
+        split_16k=existing_oost["world1_split_16k"] or True,
+        world2_active=True,
+        world2_split_16k=True,
+    )
+    new_oost = read_oost_header(bytes(rom))
+    # Exact 1:1 mirror of $3D:8000 into $21:C000 (0x000..0x7FF) + $24:C000 (0x800..0xFFF)
+    rom[lo_pc : lo_pc + 0x4000] = orig_rom[base_t16_pc : base_t16_pc + 0x4000]
+    rom[hi_pc : hi_pc + 0x4000] = orig_rom[base_t16_pc + 0x4000 : base_t16_pc + 0x8000]
+
+    # Verify 100% Tile8 pixel-definition equivalence across all Special Overworld cells ($80..capacity-1)
+    capacity, _ = ctp.decode_all_maps_usage(orig_rom)
+    map32_old = ctp.decode_map32_table(orig_rom)
+    _, nt_old = ctp._native_table_addresses(orig_rom)
+    migrated = bytes(rom)
+    map32_new = ctp.decode_map32_table(migrated)
+    _, nt_new = ctp._native_table_addresses(migrated)
+    mismatches = 0
+    cells_checked = 0
+    for m in range(0x80, capacity):
+        g_old = ctp.decode_map16_grid(orig_rom, m, map32_old, nt_old)
+        g_new = ctp.decode_map16_grid(migrated, m, map32_new, nt_new)
+        for y in range(32):
+            for x in range(32):
+                cells_checked += 1
+                b_old = read_tile16_bytes(orig_rom, g_old[y][x], world=0)
+                b_new = read_tile16_bytes(migrated, g_new[y][x], world=2, oost=new_oost)
+                if b_old != b_new:
+                    mismatches += 1
+    if mismatches:
+        raise RuntimeError(f"MIGRATION VERIFICATION FAILED: {mismatches} Tile8 mismatches across $80..0x{capacity - 1:02X}!")
+
+    _, new_usage = ctp.decode_all_maps_usage(migrated)
+    pins = ctp.collect_all_pins(migrated, ROOT)
+    w0_occupied = {t for t, r in new_usage.items() if r["lw"] > 0} | set(pins.keys())
+    w2_occupied = {t for t, r in new_usage.items() if r["sw_base"] > 0 or r["sw_tail"] > 0} | set(pins.keys())
+    w0_free_after = 4096 - len(w0_occupied)
+    w2_free_after = 4096 - len(w2_occupied)
+
+    result = {
+        "ok": True,
+        "action": "migrate-world2",
+        "dry_run": not args.write,
+        "layout": args.layout,
+        "oost": new_oost,
+        "world2_populated_entries": 4096,
+        "cells_checked": cells_checked,
+        "tile8_equivalence_mismatches": mismatches,
+        "world0_lw_free_after_reclaim": w0_free_after,
+        "world2_sw_free_after_reclaim": w2_free_after,
+    }
+    if args.write:
+        if not args.out:
+            raise SystemExit("--write requires --out <path>")
+        assert_safe_output_path(args.out)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_bytes(rom)
+        result["output_rom"] = str(args.out)
+        result["output_sha256"] = hashlib.sha256(rom).hexdigest()
+
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        tag = "WRITTEN" if args.write else "DRY-RUN"
+        print(
+            f"[{tag}] migrate-world2 ({args.layout}): OOST flags=0x{new_oost['flags']:04X}, "
+            f"populated=4096 entries ($21:C000/$24:C000), 0/{cells_checked} Tile8 mismatches, "
+            f"LW free={w0_free_after}, SW free={w2_free_after}"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1360,6 +1527,13 @@ def main(argv: list[str] | None = None) -> int:
     p_mig.add_argument("--write", action="store_true")
     p_mig.add_argument("--json", action="store_true")
 
+    p_mig2 = sub.add_parser("migrate-world2", help="Stage OOST v1 World-2 split-16K bank ($21:C000+$24:C000)")
+    p_mig2.add_argument("--rom", required=True, type=Path)
+    p_mig2.add_argument("--layout", default="copy", choices=("copy",))
+    p_mig2.add_argument("--out", type=Path, default=None)
+    p_mig2.add_argument("--write", action="store_true")
+    p_mig2.add_argument("--json", action="store_true")
+
     args = ap.parse_args(argv)
     return {
         "stats": cmd_stats,
@@ -1368,6 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
         "replace": cmd_replace,
         "export-catalog": cmd_export_catalog,
         "migrate-world1": cmd_migrate_world1,
+        "migrate-world2": cmd_migrate_world2,
     }[args.cmd](args)
 
 

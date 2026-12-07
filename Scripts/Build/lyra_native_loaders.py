@@ -632,7 +632,55 @@ def require_native_runtime_resources(image):
 # a JSL to a Bank $6A helper. Each helper ends in a non-Abyss ".world0" path that
 # must keep reading dictionary 400. These decoders find that path and return its
 # operand so verify_dictionary_readers() checks the same binding as before.
-ABYSS_HELPER_SCAN = 64
+ABYSS_HELPER_SCAN = 112
+
+OOST_META_PC = 0x07FF10
+OOST_MAGIC = b'OOST'
+OOST_FLAG_WORLD1_ACTIVE = 0x0001
+OOST_FLAG_WORLD2_ACTIVE = 0x0002
+OOST_FLAG_WORLD1_SPLIT = 0x0004
+OOST_FLAG_WORLD2_SPLIT = 0x0008
+
+
+def read_oost_world2_table(image):
+    """Return the authenticated 32 KiB OOST v1 World-2 Tile16 table if active, else None."""
+    if len(image) < OOST_META_PC + 32 or image[OOST_META_PC:OOST_META_PC + 4] != OOST_MAGIC:
+        return None
+    hdr = image[OOST_META_PC:OOST_META_PC + 32]
+    version, flags, count = struct.unpack_from('<HHH', hdr, 4)
+    world_count = hdr[10]
+    w2_snes, _w1_hi, w2_hi_snes = struct.unpack_from('<III', hdr, 20)
+    if not (flags & OOST_FLAG_WORLD2_ACTIVE):
+        return None
+    require(version == 1 and count == 4096 and world_count == 3,
+            'Unsupported OOST v1 World-2 header metadata')
+    split = bool(flags & OOST_FLAG_WORLD2_SPLIT)
+    lo_pc = pc(w2_snes)
+    if split:
+        require(w2_hi_snes != 0, 'OOST v1 WORLD2_SPLIT_16K requires world2_hi_snes')
+        hi_pc = pc(w2_hi_snes)
+        require(lo_pc + 0x4000 <= len(image) and hi_pc + 0x4000 <= len(image),
+                'OOST v1 World-2 split table exceeds ROM bounds')
+        raw = bytes(image[lo_pc:lo_pc + 0x4000]) + bytes(image[hi_pc:hi_pc + 0x4000])
+        return dict(
+            snes_address=w2_snes,
+            pc_address=lo_pc,
+            split_16k=True,
+            hi_snes_address=w2_hi_snes,
+            hi_pc_address=hi_pc,
+            count=count,
+            stride=8,
+            bytes=raw,
+        )
+    require(lo_pc + count * 8 <= len(image), 'OOST v1 World-2 table exceeds ROM bounds')
+    return dict(
+        snes_address=w2_snes,
+        pc_address=lo_pc,
+        split_16k=False,
+        count=count,
+        stride=8,
+        bytes=bytes(image[lo_pc:lo_pc + count * 8]),
+    )
 
 
 def _jsl_target_pc(image, address):
@@ -645,12 +693,20 @@ def _jsl_target_pc(image, address):
     return target
 
 
+def _abyss_helper_slice(image, target):
+    """Slice one AbyssTile16 helper body, stopping at the next helper prologue if adjacent."""
+    body = image[target:target + ABYSS_HELPER_SCAN]
+    # Every AbyssTile16_ReadN / FullN opens with LDA.l $7E008A (AF 8A 00 7E).
+    nxt = body.find(b'\xAF\x8A\x00\x7E', 4)
+    return body[:nxt] if nxt != -1 else body
+
+
 def _abyss_world0_long_operand(image, address):
     """AbyssTile16_ReadN: last "LDA.l long,X : RTL" (BF lo hi bank 6B)."""
     target = _jsl_target_pc(image, address)
-    body = image[target:target + ABYSS_HELPER_SCAN]
+    body = _abyss_helper_slice(image, target)
     hits = [i for i in range(len(body) - 4) if body[i] == 0xBF and body[i + 4] == 0x6B]
-    require(len(hits) == 3,
+    require(len(hits) in (3, 5),
             f'Abyss Tile16 reader at {address:06X} is not an OOST v1 ReadN helper')
     return int.from_bytes(body[hits[-1] + 1:hits[-1] + 4], 'little')
 
@@ -662,7 +718,7 @@ def _abyss_world0_word_operand(image, address, offset):
     require(image[at + 3:at + 6] == b'\xEA\xEA\xEA',
             f'Native Tile16 word reader disagrees at {address:06X}')
     target = _jsl_target_pc(image, address)
-    body = image[target:target + ABYSS_HELPER_SCAN]
+    body = _abyss_helper_slice(image, target)
     dest = 0x7F2000 if offset in (0, 2) else 0x7F2040
     tail = bytes([0x9F]) + dest.to_bytes(3, 'little') + bytes([0x6B])
     hits = [i for i in range(len(body) - 7) if body[i] == 0xB9 and body[i + 3:i + 8] == tail]

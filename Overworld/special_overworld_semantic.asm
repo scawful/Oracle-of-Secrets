@@ -163,14 +163,22 @@ if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >=
     LDA $01,S : BIT.w #$8001 : BNE .resolve_page ; skip even the call for malformed offsets
     JSR Lyra_SemanticSmallPageMiss : BCC .resolve_page
     PLX : PLP
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JML AbyssTile16_ReadW2X_0|$800000
+else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
     RTL
+endif
 .resolve_page:
 endif
     PLX
     PHD : PHX : PHY
     PEA.w $0000 : PLD
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_ReadW2X_0|$800000 : PHA
+else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X : PHA
+endif
     TXA : TAY
     LDA.b $00 : SEC : SBC.l $7E0708 : AND.l $7E070A
     ASL : ASL : ASL : PHA
@@ -190,7 +198,11 @@ endif
     PLX
 .fast_native:
     PLP
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JML AbyssTile16_Read0|$800000
+else
     BRL .fast_world0
+endif
 Lyra_SemanticCollisionWord_End:
 
 ; Explicit foreground query: A=raw terrain byte offset, X=Tile16*8+quadrant*2.
@@ -214,15 +226,23 @@ if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >=
     LDA $01,S : BIT.w #$8001 : BNE .resolve_page ; skip even the call for malformed offsets
     JSR Lyra_SemanticSmallPageMiss : BCC .resolve_page
     PLX : PLA : PLP
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JML AbyssTile16_ReadW2X_0|$800000
+else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
     RTL
+endif
 .resolve_page:
 endif
     PLX
     PLA
     PHD : PHX : PHY : PHA
     PEA.w $0000 : PLD
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_ReadW2X_0|$800000 : PHA
+else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X : PHA
+endif
     TXA : TAY
     LDA $03,S : CMP.w #$2000 : BCS .restore
     BIT.w #$0001 : BNE .restore

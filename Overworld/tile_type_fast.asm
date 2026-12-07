@@ -35,12 +35,18 @@ Overworld_GetTileTypeAtLocation_Fast:
     if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
       if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
         JMP Overworld_LyraWordMemo
+      elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+        JSL AbyssTile16_ReadW2X_0|$800000
       else
         LDA.l !OOST_WORLD0_MAP16_FAST, X
       endif
+    elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+      JSL AbyssTile16_ReadW2X_0|$800000
     else
       LDA.l !OOST_WORLD0_MAP16_FAST, X
     endif
+  elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_ReadW2X_0|$800000
   else
     LDA.l !OOST_WORLD0_MAP16_FAST, X
   endif
@@ -299,7 +305,11 @@ Overworld_MinishProbeTileType:
   LDA.l $7E2000, X : ASL #2 : STA.b $06
   LDA.b $00 : AND.w #$0008 : LSR #2 : TSB.b $06
   LDA.b $02 : AND.w #$0001 : ORA.b $06 : ASL : TAX : TAY
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+  JSL AbyssTile16_ReadW2X_0|$800000
+else
   LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
+endif
   PLX
   JSL Lyra_SemanticSourceWord|$800000
   JMP Overworld_GetTileTypeAtLocation_special_word

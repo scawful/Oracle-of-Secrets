@@ -2,29 +2,32 @@
 ; Overworld/abyss_tile16_bank.asm — OOST v1 Dedicated World-1 Tile16 Bank
 ; =============================================================================
 ; Purpose:
-;   Gives World 1 (Eon Abyss, overworld areas $40..$7F) its own dedicated
-;   4,096-entry (32 KiB) Tile16 definition table split cleanly across two
-;   100% empty 16 KiB upper half-banks in the 4 MB ROM:
-;     - Low  2,048 entries (0x000..0x7FF, 16 KiB): $64:C000..$64:FFFF (PC 0x324000, FastROM $E4:C000)
-;     - High 2,048 entries (0x800..0xFFF, 16 KiB): $67:C000..$67:FFFF (PC 0x33C000, FastROM $E7:C000)
-;   Decouples Eon Abyss from the shared $3D:8000..$3D:FFFF (PC 0x1E8000) table
-;   used by Kalyxo ($00..$3F) and Special Overworld ($80..$BF), with zero
-;   collision against Banks $5A/$5B (abyss_gbc_interiors) or Bank $55 (Lyra SPILL3).
+;   Gives World 1 (Eon Abyss, overworld areas $40..$7F) and World 2 (Special
+;   Overworld / Lyra, areas $80..$BF) their own dedicated 4,096-entry (32 KiB)
+;   Tile16 definition tables, each split cleanly across two 100% empty 16 KiB
+;   upper half-banks in the 4 MB ROM:
+;     - World 1 Low  (0x000..0x7FF, 16 KiB): $64:C000..$64:FFFF (PC 0x324000, FastROM $E4:C000)
+;     - World 1 High (0x800..0xFFF, 16 KiB): $67:C000..$67:FFFF (PC 0x33C000, FastROM $E7:C000)
+;     - World 2 Low  (0x000..0x7FF, 16 KiB): $21:C000..$21:FFFF (PC 0x10C000, FastROM $A1:C000)
+;     - World 2 High (0x800..0xFFF, 16 KiB): $24:C000..$24:FFFF (PC 0x124000, FastROM $A4:C000)
+;   Decouples Eon Abyss ($40..$7F) and Special Overworld ($80..$BF) from the
+;   Light World ($00..$3F) $3D:8000..$3D:FFFF (PC 0x1E8000) table.
 ;
 ; Binary Contract — OOST v1 Header ($0F:FF10..$0F:FF2F, PC 0x07FF10, 32 bytes):
 ;   +0x00 (4B): $4F, $4F, $53, $54 ("OOST", LE u32 $54534F4F)
 ;   +0x04 (2B): $0001              (version = 1)
 ;   +0x06 (2B): flags              (bit 0 = $0001 WORLD1_ACTIVE;
 ;                                   bit 1 = $0002 WORLD2_ACTIVE;
-;                                   bit 2 = $0004 WORLD1_SPLIT_16K)
+;                                   bit 2 = $0004 WORLD1_SPLIT_16K;
+;                                   bit 3 = $0008 WORLD2_SPLIT_16K)
 ;   +0x08 (2B): $1000              (tile16_count = 4096 entries = 32 KiB)
 ;   +0x0A (1B): $03                (world_count = 3: 0=LW, 1=DW/Abyss, 2=SW)
 ;   +0x0B (1B): $00                (reserved)
 ;   +0x0C (4B): $003D8000          (world0_snes, PC 0x1E8000)
 ;   +0x10 (4B): $0064C000          (world1_snes / lo 0x000..0x7FF, PC 0x324000)
-;   +0x14 (4B): $003D8000          (world2_snes, PC 0x1E8000; 0 aliases W0)
+;   +0x14 (4B): $0021C000          (world2_snes / lo 0x000..0x7FF, PC 0x10C000; $003D8000 when inactive)
 ;   +0x18 (4B): $0067C000          (world1_hi_snes / hi 0x800..0xFFF, PC 0x33C000)
-;   +0x1C (4B): $00000000          (reserved)
+;   +0x1C (4B): $0024C000          (world2_hi_snes / hi 0x800..0xFFF, PC 0x124000; 0 when inactive)
 ;
 ; Safe Fallback Contract (100% parity with Yaze / z3ed):
 ;   - Conditional-init stages OOST with flags = $0004 (WORLD1_SPLIT_16K=1,
@@ -61,6 +64,7 @@
 !OOST_FLAG_WORLD1_ACTIVE  = $0001
 !OOST_FLAG_WORLD2_ACTIVE  = $0002
 !OOST_FLAG_WORLD1_SPLIT   = $0004
+!OOST_FLAG_WORLD2_SPLIT   = $0008
 !OOST_TILE16_COUNT        = $1000
 !OOST_WORLD_COUNT         = $03
 !OOST_WORLD0_MAP16        = $3D8000
@@ -71,6 +75,11 @@
 !OOST_WORLD1_HI_FAST      = $E7C000
 !OOST_WORLD1_HI_BASE_FAST = $E78000   ; $E7:8000 + X ($4000..$7FF8) == $E7:C000..$E7:FFFE
 !OOST_WORLD2_MAP16        = $3D8000
+!OOST_WORLD2_LO_MAP16     = $21C000
+!OOST_WORLD2_LO_FAST      = $A1C000
+!OOST_WORLD2_HI_MAP16     = $24C000
+!OOST_WORLD2_HI_FAST      = $A4C000
+!OOST_WORLD2_HI_BASE_FAST = $A48000   ; $A4:8000 + X ($4000..$7FF8) == $A4:C000..$A4:FFFE
 !OOST_CODE_BASE           = $6AF000
 !OOST_CODE_LIMIT          = $6AF800
 
@@ -113,6 +122,11 @@ else
   assert (read3(!OOST_META_ADDR+$0C)&$7FFFFF) == !OOST_WORLD0_MAP16, "Unexpected OOST world0_snes pointer on base ROM"
   assert (read3(!OOST_META_ADDR+$10)&$7FFFFF) == !OOST_WORLD1_LO_MAP16, "Unexpected OOST world1_lo_snes pointer on base ROM"
   assert (read3(!OOST_META_ADDR+$18)&$7FFFFF) == !OOST_WORLD1_HI_MAP16, "Unexpected OOST world1_hi_snes pointer on base ROM"
+  if (read2(!OOST_META_ADDR+$06)&!OOST_FLAG_WORLD2_ACTIVE) != 0
+    assert (read2(!OOST_META_ADDR+$06)&!OOST_FLAG_WORLD2_SPLIT) == !OOST_FLAG_WORLD2_SPLIT, "Expected OOST WORLD2_SPLIT_16K flag when WORLD2_ACTIVE is set"
+    assert (read3(!OOST_META_ADDR+$14)&$7FFFFF) == !OOST_WORLD2_LO_MAP16, "Unexpected OOST world2_lo_snes pointer on base ROM"
+    assert (read3(!OOST_META_ADDR+$1C)&$7FFFFF) == !OOST_WORLD2_HI_MAP16, "Unexpected OOST world2_hi_snes pointer on base ROM"
+  endif
 endif
 pullpc
 
@@ -121,7 +135,8 @@ pullpc
 ; -----------------------------------------------------------------------------
 macro AbyssTile16_DefineReadX(name, quad_offset)
 <name>:
-  LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0040 : BNE .world0
+  LDA.l $7E008A : AND.w #$00C0 : BEQ .world0
+  EOR.w #$0040 : BNE .maybe_world2
   LDA.l $7E001B : AND.w #$00FF : BNE .world0
   LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
   TXA : BIT.w #$4000 : BNE .w1_hi
@@ -130,6 +145,17 @@ macro AbyssTile16_DefineReadX(name, quad_offset)
 .w1_hi:
   LDA.l !OOST_WORLD1_HI_BASE_FAST+<quad_offset>, X
   RTL
+.maybe_world2:
+  ; ($8A & $C0) == $80 -> EOR #$0040 == $00C0 -> EOR #$00C0 == 0; $C0..$FF -> $0040 != 0.
+  EOR.w #$00C0 : BNE .world0
+  LDA.l $7E001B : AND.w #$00FF : BNE .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD2_ACTIVE : BEQ .world0
+  TXA : BIT.w #$4000 : BNE .w2_hi
+  LDA.l !OOST_WORLD2_LO_FAST+<quad_offset>, X
+  RTL
+.w2_hi:
+  LDA.l !OOST_WORLD2_HI_BASE_FAST+<quad_offset>, X
+  RTL
 .world0:
   LDA.l !OOST_WORLD0_MAP16_FAST+<quad_offset>, X
   RTL
@@ -137,7 +163,8 @@ endmacro
 
 macro AbyssTile16_DefineFull(name, quad_offset, dest)
 <name>:
-  LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0040 : BNE .world0
+  LDA.l $7E008A : AND.w #$00C0 : BEQ .world0
+  EOR.w #$0040 : BNE .maybe_world2
   LDA.l $7E001B : AND.w #$00FF : BNE .world0
   LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
   PHX : TYX
@@ -151,9 +178,58 @@ macro AbyssTile16_DefineFull(name, quad_offset, dest)
   STA.l <dest>, X
   PHA : PLA
   RTL
+.maybe_world2:
+  EOR.w #$00C0 : BNE .world0
+  LDA.l $7E001B : AND.w #$00FF : BNE .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD2_ACTIVE : BEQ .world0
+  PHX : TYX
+  TXA : BIT.w #$4000 : BNE .w2_hi
+  LDA.l !OOST_WORLD2_LO_FAST+<quad_offset>, X
+  BRA .store
+.w2_hi:
+  LDA.l !OOST_WORLD2_HI_BASE_FAST+<quad_offset>, X
+  BRA .store
 .world0:
   LDA.w $8000+<quad_offset>, Y
   STA.l <dest>, X
+  RTL
+endmacro
+
+; Direct World-2-or-World-0 readers for callers that already confirmed $8A is
+; in $80..$BF (special_overworld_resident.asm, special_overworld_semantic.asm,
+; tile_type_fast.asm). Same strict zero-flag-clobber ABI as ReadX / Full.
+macro AbyssTile16_DefineReadW2X(name, quad_offset)
+<name>:
+  LDA.l $7E001B : AND.w #$00FF : BNE .w0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD2_ACTIVE : BEQ .w0
+  TXA : BIT.w #$4000 : BNE .w2_hi
+  LDA.l !OOST_WORLD2_LO_FAST+<quad_offset>, X
+  RTL
+.w2_hi:
+  LDA.l !OOST_WORLD2_HI_BASE_FAST+<quad_offset>, X
+  RTL
+.w0:
+  LDA.l !OOST_WORLD0_MAP16_FAST+<quad_offset>, X
+  RTL
+endmacro
+
+macro AbyssTile16_DefineReadW2Y(name, quad_offset)
+<name>:
+  LDA.l $7E001B : AND.w #$00FF : BNE .w0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD2_ACTIVE : BEQ .w0
+  PHX : TYX
+  TXA : BIT.w #$4000 : BNE .w2_hi
+  LDA.l !OOST_WORLD2_LO_FAST+<quad_offset>, X
+  PLX
+  PHA : PLA
+  RTL
+.w2_hi:
+  LDA.l !OOST_WORLD2_HI_BASE_FAST+<quad_offset>, X
+  PLX
+  PHA : PLA
+  RTL
+.w0:
+  LDA.w $8000+<quad_offset>, Y
   RTL
 endmacro
 
@@ -170,6 +246,16 @@ AbyssTile16_CodeStart:
 %AbyssTile16_DefineFull(AbyssTile16_Full1, $0002, $7F2000)
 %AbyssTile16_DefineFull(AbyssTile16_Full2, $0004, $7F2040)
 %AbyssTile16_DefineFull(AbyssTile16_Full3, $0006, $7F2040)
+
+%AbyssTile16_DefineReadW2X(AbyssTile16_ReadW2X_0, $0000)
+%AbyssTile16_DefineReadW2X(AbyssTile16_ReadW2X_2, $0002)
+%AbyssTile16_DefineReadW2X(AbyssTile16_ReadW2X_4, $0004)
+%AbyssTile16_DefineReadW2X(AbyssTile16_ReadW2X_6, $0006)
+
+%AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_0, $0000)
+%AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_2, $0002)
+%AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_4, $0004)
+%AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_6, $0006)
 
 AbyssTile16_CodeEnd:
 assert pc() <= !OOST_CODE_LIMIT, "AbyssTile16 Bank $6A code exceeded $6A:F000..$6A:F7FF"

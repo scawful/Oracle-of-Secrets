@@ -114,7 +114,20 @@ endif
 ?special:
 if <full> == 1
     PHP : PHD
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+  if <quadrant> == $0000
+    JSL AbyssTile16_ReadW2Y_0|$800000
+  elseif <quadrant> == $0002
+    JSL AbyssTile16_ReadW2Y_2|$800000
+  elseif <quadrant> == $0004
+    JSL AbyssTile16_ReadW2Y_4|$800000
+  else
+    JSL AbyssTile16_ReadW2Y_6|$800000
+  endif
+    PHA
+else
     LDA.w <old>, Y : PHA
+endif
     LDA.w #<quadrant>
   if <destination> == $7F2000
     JML Lyra_ResidentFull2000Tail|$800000
@@ -138,7 +151,20 @@ if <stash> == 1
   endif
 endif
     PHP : PHD
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+  if <quadrant> == $0000
+    JSL AbyssTile16_ReadW2X_0|$800000
+  elseif <quadrant> == $0002
+    JSL AbyssTile16_ReadW2X_2|$800000
+  elseif <quadrant> == $0004
+    JSL AbyssTile16_ReadW2X_4|$800000
+  else
+    JSL AbyssTile16_ReadW2X_6|$800000
+  endif
+    PHA
+else
     LDA.l <old>, X : PHA
+endif
     LDA.w #<quadrant>
     JML <source>Tail|$800000
 endif
@@ -504,10 +530,17 @@ Lyra_StripeStashFill_End:
 Lyra_StripeStashCommit:
     CMP.w #$0002 : BEQ .commit
     LDA $07,S : TAX
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_ReadW2X_0|$800000 : STA.l !LyraStripe_W+0
+    JSL AbyssTile16_ReadW2X_2|$800000 : STA.l !LyraStripe_W+2
+    JSL AbyssTile16_ReadW2X_4|$800000 : STA.l !LyraStripe_W+4
+    JSL AbyssTile16_ReadW2X_6|$800000 : STA.l !LyraStripe_W+6
+else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+0, X : STA.l !LyraStripe_W+0
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+2, X : STA.l !LyraStripe_W+2
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+4, X : STA.l !LyraStripe_W+4
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+6, X : STA.l !LyraStripe_W+6
+endif
 .commit:
     LDA $07,S : STA.l !LyraStripe_Key
     LDA.w #$0000 : STA.l !LyraStripe_Req

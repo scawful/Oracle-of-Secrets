@@ -9,8 +9,8 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
     Underworld music extension, Mirror Shield lighting [0x100900,0x102900), Bunny Hood, overworld music and Lost Woods data
 
 0x108000 - 0x10FFFF: 1 Bank
-    Title screen data
-    Dungeon map data
+    [0x108000,0x10BFFF): Title screen data + Dungeon map data (ends 0x1097F7)
+    [0x10C000,0x10FFFF): World-2 (Special Overworld $80-$BF) Expanded Tile16 table LOW 0x000..0x7FF (OOST v1, Bank $21:C000-$21:FFFF; editor-owned, no ASM allocation)
 
 0x110000 - 0x117FFF: 1 Bank
     Default room header location
@@ -23,7 +23,8 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
     Other graphics use remains constrained by the manifest; no bank 24 grant.
 
 0x120000 - 0x127FFF: 1 Bank
-    Expanded overlay data
+    [0x120000,0x123FFF): Expanded overlay data (ends ~0x122091; capped strictly below 0x124000)
+    [0x124000,0x127FFF): World-2 (Special Overworld $80-$BF) Expanded Tile16 table HIGH 0x800..0xFFF (OOST v1, Bank $24:C000-$24:FFFF; editor-owned, no ASM allocation)
 
 0x128000 - 0x12FFFF: 1 Bank
     Custom collision data, editor-owned with its existing pointer table

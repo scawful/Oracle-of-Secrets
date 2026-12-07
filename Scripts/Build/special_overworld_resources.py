@@ -680,6 +680,25 @@ def _native_source(source, exported, *, experimental_page_tile16=False):
     _require(value.get('tile16_dictionary') == dict(snes_address=address,
         pc_address=native.pc(address), count=count, stride=8, sha256=_sha(definitions)),
         'DEFINITION_HASH_MISMATCH')
+    w2 = native.read_oost_world2_table(source)
+    if w2 is not None:
+        expected_w2 = dict(
+            snes_address=w2['snes_address'],
+            pc_address=w2['pc_address'],
+            split_16k=w2['split_16k'],
+            count=w2['count'],
+            stride=w2['stride'],
+            sha256=_sha(w2['bytes']),
+        )
+        if w2['split_16k']:
+            expected_w2['hi_snes_address'] = w2['hi_snes_address']
+            expected_w2['hi_pc_address'] = w2['hi_pc_address']
+        _require(value.get('world2_tile16_dictionary') == expected_w2,
+                 'WORLD2_DEFINITION_HASH_MISMATCH')
+        definitions = w2['bytes']
+    else:
+        _require('world2_tile16_dictionary' not in value,
+                 'WORLD2_DEFINITION_MISMATCH')
     page_definitions = {}
     if revision == 5:
         _require(value.get('runtime_supported') is False,
