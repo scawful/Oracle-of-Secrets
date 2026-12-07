@@ -932,7 +932,11 @@ DekuBaba_NmiUpload:
   PHP : PHA
   LDA.l DekuBaba_VramState : BPL .fast_exit
 
-  ; Upload only during active gameplay modules ($07 Indoors, $09 OW, $0B Special OW).
+  ; Upload only during steady active gameplay ($11==0, $19==0; $07/$09/$0B).
+  LDA.b $11 : ORA.b $19 : BNE .fast_exit
+  if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+    LDA.l Nmi_CustomDmaUsed : BNE .fast_exit
+  endif
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BEQ .mod_ok
   CMP.b #$0B : BEQ .mod_ok

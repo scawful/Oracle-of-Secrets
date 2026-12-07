@@ -38,10 +38,15 @@ org $00805D ; @hook module=Core name=HudTransfer_FrameReadyHook kind=jml target=
 assert pc() == $008061
 
 ; Hook NMI_DoUpdates header ($0089E0..$0089E6, 7 B: REP #$10 : LDA #$80 : STA $2115).
+; Returns Carry=1 to branch to $0089EC (JMP .skip_sprite_updates) on single-frame
+; heavy non-sprite transfers ($14 Stripes14, $15+$16, unstaged full HUD, heavy $17)
+; without mutating $0710, saving ~24 scanlines of Link+idle-chain VBlank time.
 org $0089E0 ; @hook module=Core name=NmiArbiter_BeginVBlankHook kind=jsl target=NmiArbiter_BeginVBlank expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=16 protected_size=7
   assert read4($0089E0) == $80A910C2 && read3($0089E4) == $21158D, "Vanilla NMI_DoUpdates header moved"
+  assert read3($0089EC) == $8B674C, "Vanilla NMI_DoUpdates skip-sprite jump moved"
   JSL NmiArbiter_BeginVBlank|$800000
-  NOP #3
+  db $B0, $06 ; BCS $0089EC (JMP .skip_sprite_updates)
+  NOP
 assert pc() == $0089E7
 
 ; Hook Module0E_0B_SaveMenu tail ($00:FA06..$00:FA0A, 5 B: STZ $16 : STZ $0710).
@@ -58,10 +63,12 @@ org $688000 ; @manifest-org-bank=$68
 NmiArbiter_CodeStart:
 
 ; ---------------------------------------------------------
-; BeginVBlank: Replay displaced $0089E0 VMAIN setup and compute the frame's
-; remaining VBlank DMA budget under the 3,072 B ceiling.
+; BeginVBlank: Replay displaced $0089E0 VMAIN setup, compute the frame's
+; remaining VBlank DMA budget, and return Carry=1 when a single-frame heavy
+; non-sprite transfer ($14 Stripes14, $15+$16, unstaged full HUD, heavy $17)
+; should skip Link/custom sprite updates for this VBlank without touching $0710.
 ; In:  M=8, X=8, DBR=$00 (from $0089E0).
-; Out: M=8, X=16, DBR=$00, preserves Y.
+; Out: M=8, X=16, DBR=$00, preserves Y; C=1 skip sprites, C=0 normal.
 ; ---------------------------------------------------------
 NmiArbiter_BeginVBlank:
 {
@@ -76,11 +83,81 @@ NmiArbiter_BeginVBlank:
   STZ.w VBlank_LinkAdjusted&$FFFF
   LDA.b #$00 : STA.l Nmi_CustomDmaUsed
 
+  ; Fast path when all six non-sprite NMI queues ($14..$19) are idle.
+  LDA.b $14 : ORA.b $15 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19
+  BEQ + : BRL .crowded_frame : +
+    ; When a Slot-1 4bpp NPC/guard sheet is mid-stream ($80..$87) on a steady
+    ; frame ($0710==0, $11==0, $0AF4==0, $0273==0, $10 in $07/$09/$0B), dispatch
+    ; its single 256 B stage here and skip Link+idle-chain for this frame so
+    ; area-entry streaming finishes at ~vpos 244 instead of 262-263.
+    LDA.l Slot1_Stage : BPL .fast_normal
+    LDA.w $0710 : ORA.b $11 : ORA.w $0AF4 : ORA.w $0273 : BNE .fast_normal
+    LDA.b $10 : CMP.b #$07 : BEQ .fast_s1_mod
+    CMP.b #$09 : BEQ .fast_s1_mod
+    CMP.b #$0B : BNE .fast_normal
+    .fast_s1_mod
+    LDA.l Slot1_ActiveOwner : BEQ .fast_normal
+    CMP.b #!Slot1Owner_Count : BCS .fast_normal
+      REP #$20
+      AND.w #$00FF : ASL : TAX
+      LDA.l Slot1_LegacyWram7FAddr, X : BEQ .fast_s1_go
+        TAX
+        SEP #$20
+        LDA.l $7F0000, X : BPL .fast_normal
+        REP #$20
+      .fast_s1_go
+      LDA.w #544
+      STA.w VBlank_MandatoryBytes&$FFFF
+      STA.w VBlank_FrameSpent&$FFFF
+      LDA.w #(!NMI_VBLANK_BUDGET-544)
+      STA.w VBlank_BudgetRem&$FFFF
+      SEP #$20
+      LDA.b #$80 : STA.w VBlank_LinkAdjusted&$FFFF
+      JSL NmiArbiter_RunSlot1|$800000
+      PLY : PLB
+      SEC : RTL
+
+    .fast_normal
+    REP #$20
+    LDY.w #544                          ; Mandatory OAM DMA ($008BC2)
+    LDA.w $0710 : AND.w #$00FF : BNE .fast_store
+      LDY.w #(544+1280)
+      LDA.w $0AF4 : AND.w #$00FF : BEQ .fast_no_bird
+        TYA : CLC : ADC.w #128 : TAY
+      .fast_no_bird
+      LDA.w $0273 : AND.w #$00FF : BEQ .fast_store
+        TYA : CLC : ADC.w #256 : TAY    ; Gust Jar active Priority-2 DMA
+    .fast_store
+    STY.w VBlank_MandatoryBytes&$FFFF
+    STY.w VBlank_FrameSpent&$FFFF
+    LDA.w #!NMI_VBLANK_BUDGET
+    SEC : SBC.w VBlank_MandatoryBytes&$FFFF
+    BCS + : LDA.w #$0000 : +
+    STA.w VBlank_BudgetRem&$FFFF
+    SEP #$20
+    PLY : PLB
+    CLC : RTL
+
+.crowded_frame
+  ; Decide if this single crowded VBlank should skip Link + idle custom chain
+  ; (records bit 7 in VBlank_LinkAdjusted; never modifies $0710).
+  ; Any non-zero $14 (Stripes14), $16 (HUD staged/unstaged), $17 (OW scroll /
+  ; BG2 / CHR), $18 (Arb DMA), or $19 (Inc VRAM) skips Link+sprite-chain for
+  ; this single frame (~17 scanlines saved), preventing 2-3 black lines on
+  ; dialogue open, menu close HUD bursts, and OW scroll strips.
+  ; Pure $15 CGRAM-only frames (hourly palette rollover) keep Link running and
+  ; fit cleanly <= 261 vpos.
+  LDA.w $0710 : BNE .calc_budget
+  LDA.b $14 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BEQ .calc_budget
+  LDA.b #$80 : STA.w VBlank_LinkAdjusted&$FFFF
+
+.calc_budget
   REP #$20
   LDY.w #544                            ; Mandatory OAM DMA ($008BC2)
 
-  ; Native Link DMA ($008A0C..$008B4D) only runs when $0710 == 0
+  ; Native Link DMA ($008A0C..$008B4D) only runs when $0710 == 0 and not skipped
   LDA.w $0710 : AND.w #$00FF : BNE .after_link
+  LDA.w VBlank_LinkAdjusted&$FFFF : AND.w #$0080 : BNE .after_link
     TYA : CLC : ADC.w #1280 : TAY
     LDA.w $0AF4 : AND.w #$00FF : BEQ .no_bird
       TYA : CLC : ADC.w #128 : TAY
@@ -94,18 +171,15 @@ NmiArbiter_BeginVBlank:
     TYA : CLC : ADC.w #512 : TAY
   .no_cgram
 
-  ; HUD BG3 $16 (330 B in module $0E overlay, 356 B normally)
+  ; HUD BG3 $16: reserve 512 B (leaves < 256 B when Link runs so optional
+  ; 256 B sprite/AnimBG streamers never stack onto HUD frames and blow VBlank).
   LDA.b $16 : AND.w #$00FF : BEQ .no_hud
-    LDA.b $10 : AND.w #$00FF : CMP.w #$000E : BNE .hud_full
-      TYA : CLC : ADC.w #330 : TAY
-      BRA .no_hud
-    .hud_full
-      TYA : CLC : ADC.w #356 : TAY
+    TYA : CLC : ADC.w #512 : TAY
   .no_hud
 
-  ; Stripes $14 (256 B)
+  ; Stripes $14 (512 B)
   LDA.b $14 : AND.w #$00FF : BEQ .no_stripes
-    TYA : CLC : ADC.w #256 : TAY
+    TYA : CLC : ADC.w #512 : TAY
   .no_stripes
 
   ; Arb DMA queue $18 (512 B)
@@ -138,7 +212,9 @@ NmiArbiter_BeginVBlank:
   STA.w VBlank_BudgetRem&$FFFF
 
   SEP #$20
+  LDA.w VBlank_LinkAdjusted&$FFFF
   PLY : PLB
+  ASL A                                 ; Carry = bit 7 (1=skip sprites, 0=normal)
   RTL
 }
 
@@ -150,7 +226,7 @@ NmiArbiter_Mode17Bytes:
   dw 512                                ; $03 NMI_UpdateOWScroll (header/strip + tiles)
   dw 2048                               ; $04 NMI_UpdateSubscreenOverlay
   dw 1024                               ; $05 NMI_UpdateBG1Wall
-  dw 0                                  ; $06 NMI_TilemapNothing
+  dw 2048                               ; $06 ZSCustomOverworld NMI_UpdateChr_Bg2HalfAndAnimated
   dw 2048                               ; $07 NMI_UpdateLoadLightWorldMap
   dw 1024                               ; $08 NMI_UpdateBG2Left
   dw 1024, 1024, 1024, 4096, 4096       ; $09..$0D BGChar / Subscreen halves ($0C/$0D = 4096 B)
@@ -194,15 +270,35 @@ NmiArbiter_TrySpend:
 {
   PHP : REP #$20 : PHA                  ; 1,S = requested byte count
   LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
+  ; Defer optional sprite/BG DMAs during incremental VRAM reload ($19 != 0)
+  ; or active gameplay transitions ($10 in $07/$09/$0B and $11 != 0).
+  SEP #$20
+  LDA.l $7E0019 : BNE .deny_m8
+  LDA.l $7E0011 : BEQ .chk_custom
+    LDA.l $7E0010
+    CMP.b #$07 : BEQ .deny_m8
+    CMP.b #$09 : BEQ .deny_m8
+    CMP.b #$0B : BEQ .deny_m8
+.chk_custom
+  ; Never stack a second >=256 B optional DMA after Nmi_CustomDmaUsed != 0.
+  LDA.l Nmi_CustomDmaUsed : BEQ .chk_budget
+    REP #$20
+    LDA 1, S : CMP.w #256 : BCS .deny
+    BRA .chk_budget_m16
+.chk_budget
+  REP #$20
+.chk_budget_m16
   LDA.l VBlank_BudgetRem
   BMI .deny                             ; already over budget
   SEC : SBC 1, S
-  BMI .deny                             ; would cross 3,072 B ceiling
+  BMI .deny                             ; would cross VBlank ceiling
     STA.l VBlank_BudgetRem
     LDA.l VBlank_FrameSpent : CLC : ADC 1, S : STA.l VBlank_FrameSpent
   .grant
   PLA : PLP
   CLC : RTL
+  .deny_m8
+  REP #$20
   .deny
   PLA : PLP
   SEC : RTL
@@ -235,8 +331,11 @@ NmiArbiter_TrySpendAnimBg:
   PHP : REP #$20 : PHA
   LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
   LDA.l Nmi_CustomDmaUsed : AND.w #$00FF : BNE .yield
-  LDA.w #$0200
+  LDA.w #$0080                          ; 8 x 128 B staged AnimBG (fits cleanly <= 261 vpos)
   JSL NmiArbiter_TrySpend|$800000 : BCS .yield
+  SEP #$20
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  REP #$20
   .grant
   PLA : PLP
   CLC : RTL
@@ -245,6 +344,7 @@ NmiArbiter_TrySpendAnimBg:
   SEP #$20
   LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ +
     LDA.b #$00 : STA.l Horse_AnimCacheValid
+    STA.l Slot1_ArbiterSpare
   +
   LDA.l VBlank_YieldMask : ORA.b #$01 : STA.l VBlank_YieldMask
   REP #$20
@@ -600,14 +700,15 @@ NmiArbiter_RunSlot1:
   STA.l Slot1_LaneVramMirror, X
 
 .have_owner
-  ; Restrict Slot-1 VRAM streaming to active gameplay ($07 UW, $09 OW, $0B Special).
+  ; Restrict Slot-1 VRAM streaming to steady active gameplay ($11==0, $19==0; $07/$09/$0B).
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BEQ .mod_ok
   CMP.b #$0B : BEQ .mod_ok
     BRL .idle_chain_korok
 
 .mod_ok
-  ; Respect Priority-2 mutual exclusion & <= 3,072 B VBlank budget.
+  LDA.b $11 : ORA.b $19 : BNE .yield
+  ; Respect Priority-2 mutual exclusion & VBlank budget.
   LDA.l Nmi_CustomDmaUsed : BNE .yield
   LDA.l Slot1_ActiveOwner : AND.b #$0F
   REP #$20
@@ -628,6 +729,7 @@ NmiArbiter_RunSlot1:
 .after_stage
   ; A = updated legacy VramState ($81..$87 or $01 when complete)
   PHA
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
   LDA.l Slot1_ActiveOwner : AND.b #$0F
   REP #$20 : AND.w #$00FF : TAX
   SEP #$20
@@ -654,7 +756,7 @@ NmiArbiter_RunSlot1:
 .idle_chain_korok
 if defined("KOROK_NMI_DEFINED")
   SEP #$20
-  LDA.l Nmi_CustomDmaUsed : BNE .exit_rtl
+  LDA.l Nmi_CustomDmaUsed : ORA.b $11 : ORA.b $19 : BNE .exit_rtl
   LDA.l Korok_VramState
   BPL .do_chain_korok
   CMP.b #$98 : BCS .do_chain_korok
@@ -808,80 +910,8 @@ SaveMenu_PostRenderText:
   RTL
 }
 
-; Entry: M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC.
-; Emits animated-tile replay ($0ADC->$0134) across two 512 B VBlank stages.
-Horse_AnimBgEmitStaged_Long:
-{
-  LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ .anim_half1
-    LDX.w $0134 : STX.w $2116
-    LDX.w #$0200 : STX.w $4305
-    LDA.b #1 : STA.w $420B
-    LDA.b #$5B : STA.l Horse_AnimCacheValid
-    RTL
-  .anim_half1
-    REP #$20
-    LDA.w $0ADC : CLC : ADC.w #$0200 : STA.w $4302
-    LDA.w $0134 : CLC : ADC.w #$0100 : STA.w $2116
-    SEP #$20
-    LDX.w #$0200 : STX.w $4305
-    LDA.b #1 : STA.w $420B
-    LDX.w $0ADC : STX.w $4302
-    LDA.b $11 : BNE .tr_reset
-      LDA.b #$5A
-      BRA .store_valid
-  .tr_reset
-    LDA.b #$00
-  .store_valid
-    STA.l Horse_AnimCacheValid
-    RTL
-}
-
-if defined("HORSE_NPC_NS_TAILS") && defined("Horse_NpcHeadOffset")
-; Entry: M=8, X=16, DBR=$00. Preserves M=8, X=16, DBR=$00.
-; Uploads parked Ranch NPC cells ($5000..$51FF) across two 512 B VBlank stages.
-Horse_NpcDmaStaged_Long:
-{
-  LDA.l Nmi_CustomDmaUsed : BEQ + : RTL : +
-  REP #$20 : LDA.w #512 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
-  BCC + : RTL : +
-  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
-  LDA.b #HorseGraphics>>16 : STA.w $4304 : STA.w $4314
-  LDA.l Horse_NpcFrame
-  CMP.b #12 : BEQ .npc_north
-  CMP.b #13 : BEQ .npc_south
-    LDX.w #HorseGraphics+!Horse_NpcHeadOffset
-    LDY.w #HorseNpcTail
-    BRA .npc_dma
-  .npc_north
-    LDX.w #HorseGraphics+$0A80
-    LDY.w #HorseNpcNorthTail
-    BRA .npc_dma
-  .npc_south
-    LDX.w #HorseGraphics
-    LDY.w #HorseNpcSouthTail
-  .npc_dma
-  LDA.l Horse_NpcFrame : ORA.b #$80
-  CMP.l Horse_NpcUploadedFrame : BEQ .npc_half1
-    STX.w $4302 : STY.w $4312
-    LDX.w #$0100 : STX.w $4305 : STX.w $4315
-    LDY.w #$5000 : STY.w $2116
-    LDA.b #3 : STA.w $420B
-    LDA.l Horse_NpcFrame : ORA.b #$80 : STA.l Horse_NpcUploadedFrame
-    BRA .npc_done
-  .npc_half1
-    REP #$20
-    TXA : CLC : ADC.w #$0100 : STA.w $4302
-    TYA : CLC : ADC.w #$0100 : STA.w $4312
-    SEP #$20
-    LDX.w #$0100 : STX.w $4305 : STX.w $4315
-    LDY.w #$5100 : STY.w $2116
-    LDA.b #3 : STA.w $420B
-    LDA.l Horse_NpcFrame : STA.l Horse_NpcUploadedFrame
-  .npc_done
-  LDA.b #$7E : STA.w $4314
-  RTL
-}
-endif
+; (Horse_AnimBgEmitStaged_Long & Horse_NpcDmaStaged_Long moved to Bank $6C slice
+; below so Bank $68 retains ample headroom before FastRom_BootInit at $688800.)
 
 ; Pure clock-minute HUD request (called from DrawClockToHud .upload in Bank $34).
 ; Sets $16 = #$02 only when no full HUD ($01) is already pending, keeping Bank $34 +0 B.
@@ -966,9 +996,12 @@ HudTransfer_FrameReady:
   JML $008034
 
 .active
-  ; Immediate native path on forced blank / fade / heavy $17 / skipped sprites / non-gameplay.
+  ; Immediate native path on forced blank / fade / heavy $17 (>=$0C) / skipped sprites / non-gameplay.
   LDA.b $13 : BEQ .immediate : BMI .immediate
   LDA.b $17 : CMP.b #$0C : BCS .immediate
+  ; ZSCustomOverworld transition GFX ($17==$06, up to 4 KB) sets $0710=$06 on visible
+  ; OW scrolls; hold CGRAM ($15) & HUD ($16) off that frame instead of flushing!
+  CMP.b #$06 : BNE + : BRL .defer_m17_06 : +
   LDA.l $7E0710 : BNE .immediate
   LDA.b $10 : CMP.b #$07 : BEQ .gameplay
   CMP.b #$09 : BEQ .gameplay
@@ -996,7 +1029,7 @@ endif
     BRA .ready
 .imm_inval_clock
   LDA.b #$FF : STA.l HudClockLastMinutes
-  BRA .ready
+  BRL .ready
 
 .gameplay
   ; Step A: Keep CGRAM ($15, 512 B) off $17 ($01..$0B) frames in steady play ($11==0).
@@ -1073,6 +1106,20 @@ endif
     BRL .ready
 .arm_stage
   LDA.b #$01 : STA.b $16
+  BRL .ready
+
+.defer_m17_06
+  ; Hold CGRAM ($15) & HUD ($16) for 1 frame off visible $17==$06 (4 KB ZSOW sheet pair).
+  LDA.b $15 : BEQ .m06_chk_hud
+    LDA.b #$01 : STA.l HudTransfer_CgramPending
+    STZ.b $15
+.m06_chk_hud
+  LDA.b $16 : BEQ .m06_done
+    LDA.l HudTransfer_Stage : BNE .m06_clr_hud
+      LDA.b #$10 : STA.l HudTransfer_Stage
+  .m06_clr_hud
+    STZ.b $16
+.m06_done
   BRL .ready
 }
 
@@ -1288,6 +1335,139 @@ endif
   LDA.b #$00 : STA.l HudTransfer_Stage
   LDA.b #$01 : RTL
 }
+
+; ---------------------------------------------------------
+; Horse_AnimBgEmitStaged_Long (Bank $6C, FastROM $EC):
+; Entry: M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC.
+; Emits animated-tile replay ($0ADC->$0134, 1,024 B) across EIGHT 128 B VBlank
+; stages using Slot1_ArbiterSpare ($7E023D) while keeping Horse_AnimCacheValid=#$5B
+; (100% compatible with Horse_AnimBgShouldSkip). Finishes in 8 frames (matching
+; ALTTP's 8-frame tile-animation cadence) and stays <= 261 vpos on Ranch $00.
+; ---------------------------------------------------------
+Horse_AnimBgEmitStaged_Long:
+{
+  LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ .anim_cont
+    ; Stage 0: +$0000 (128 B) -> $0134+$0000
+    LDX.w $0134 : STX.w $2116
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #1 : STA.w $420B
+    LDA.b #$5B : STA.l Horse_AnimCacheValid
+    LDA.b #$01 : STA.l Slot1_ArbiterSpare
+    RTL
+
+.anim_cont
+  LDA.l Slot1_ArbiterSpare
+  BEQ .s1
+  CMP.b #$08 : BCS .s1
+  BRA .have_s
+.s1
+  LDA.b #$01
+.have_s
+  PHA                                   ; 1,S = sub-stage s (1..7)
+  REP #$20
+  AND.w #$0007
+  XBA : LSR                             ; s * $0080 (byte offset)
+  PHA                                   ; 1,S = s*$0080, 3,S = s
+  CLC : ADC.w $0ADC : STA.w $4302
+  PLA : LSR                             ; s * $0040 (VRAM word offset)
+  CLC : ADC.w $0134 : STA.w $2116
+  SEP #$20
+  LDX.w #$0080 : STX.w $4305
+  LDA.b #1 : STA.w $420B
+  LDX.w $0ADC : STX.w $4302
+  PLA : INC A                           ; next sub-stage (2..8)
+  CMP.b #$08 : BCS .anim_done
+    STA.l Slot1_ArbiterSpare
+    RTL
+.anim_done
+  LDA.b #$00 : STA.l Slot1_ArbiterSpare
+  LDA.b $11 : BNE .tr_reset
+    LDA.b #$5A
+    BRA .store_valid
+.tr_reset
+  LDA.b #$00
+.store_valid
+  STA.l Horse_AnimCacheValid
+  RTL
+}
+
+if defined("HORSE_NPC_NS_TAILS") && defined("Horse_NpcHeadOffset")
+; ---------------------------------------------------------
+; Horse_NpcDmaStaged_Long (Bank $6C, FastROM $EC):
+; Entry: M=8, X=16, DBR=$00. Preserves M=8, X=16, DBR=$00.
+; Uploads parked Ranch NPC cells ($5000..$51FF, 1,024 B) across EIGHT 128 B
+; single-channel CH0 VBlank stages using Slot1_ArbiterSpare+1 ($7E023E),
+; cutting peak Ranch NPC DMA from 512 B -> 128 B so every frame fits <= 261.
+; ---------------------------------------------------------
+Horse_NpcStageSrcOff:
+  dw $0000, $0080, $0000, $0080, $0100, $0180, $0100, $0180
+
+Horse_NpcDmaStaged_Long:
+{
+  LDA.l Nmi_CustomDmaUsed : BEQ + : RTL : +
+  REP #$20 : LDA.w #128 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+  BCC + : RTL : +
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  LDA.b #HorseGraphics>>16 : STA.w $4304
+  LDA.l Horse_NpcFrame
+  CMP.b #12 : BEQ .npc_north
+  CMP.b #13 : BEQ .npc_south
+    LDX.w #HorseGraphics+!Horse_NpcHeadOffset
+    LDY.w #HorseNpcTail
+    BRA .npc_dma
+.npc_north
+    LDX.w #HorseGraphics+$0A80
+    LDY.w #HorseNpcNorthTail
+    BRA .npc_dma
+.npc_south
+    LDX.w #HorseGraphics
+    LDY.w #HorseNpcSouthTail
+.npc_dma
+  ; X = head src, Y = tail src
+  LDA.l Horse_NpcFrame : ORA.b #$80
+  CMP.l Horse_NpcUploadedFrame : BEQ .npc_cont
+    ; Stage 0: head+$0000 (128 B) -> $5000
+    STX.w $4302
+    LDY.w #$5000 : STY.w $2116
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
+    LDA.l Horse_NpcFrame : ORA.b #$80 : STA.l Horse_NpcUploadedFrame
+    LDA.b #$01 : STA.l Slot1_ArbiterSpare+1
+    BRA .npc_done
+.npc_cont
+  LDA.l Slot1_ArbiterSpare+1
+  BEQ .npc_s1
+  CMP.b #$08 : BCS .npc_s1
+  BRA .npc_have_s
+.npc_s1
+  LDA.b #$01
+.npc_have_s
+  PHA                                   ; 1,S = stage s (1..7)
+  BIT.b #$02 : REP #$20 : BEQ .base_x
+    TYA : BRA .add_off
+.base_x
+    TXA
+.add_off
+  PHA                                   ; 1,S = 16-bit base, 3,S = s
+  LDA 3, S : AND.w #$0007 : ASL : TAX
+  PLA : CLC : ADC.l Horse_NpcStageSrcOff, X : STA.w $4302
+  ; Compute VRAM addr = $5000 + s * $0040
+  LDA 1, S : AND.w #$0007 : XBA : LSR : LSR : CLC : ADC.w #$5000 : STA.w $2116
+  SEP #$20
+  LDX.w #$0080 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+  PLA : INC A
+  CMP.b #$08 : BCS .npc_finish
+    STA.l Slot1_ArbiterSpare+1
+    BRA .npc_done
+.npc_finish
+  LDA.b #$00 : STA.l Slot1_ArbiterSpare+1
+  LDA.l Horse_NpcFrame : STA.l Horse_NpcUploadedFrame
+.npc_done
+  LDA.b #$7E : STA.w $4304
+  RTL
+}
+endif
 
 HudTransfer_Bank6CEnd:
 assert pc() <= $6CC000, "HudTransfer Bank $6C slice overlapped Wardrobe ($6CC000)"
