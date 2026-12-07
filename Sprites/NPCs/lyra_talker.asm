@@ -15,7 +15,7 @@
 ; types >= $0E here; type $0E stays the Banana shop item.
 ;
 ; Messages are PLACEHOLDERS (vanilla shop/thief lines) until scawful approves
-; the wording. Progression gates and the gear take/return are not built.
+; the wording. Crescent talkers 0-3 dispatch to Bank $6B Items/crescent_thieves.asm.
 ; =========================================================
 
 
@@ -116,8 +116,96 @@ LyraTalker_Main:
   LDA.w LyraTalker_Messages+1,Y : TAY
   PLA
   PLB
-  JSL $05E1A7                              ; Sprite_ShowSolicitedMessage
+  JSL $05E1A7                              ; Sprite_ShowSolicitedMessage (C=1 if talked)
+  BCC .check_duel_hit
+  LDA.w SprMiscA,X : CMP.b #$04 : BCS .exit
+  JSL LyraTalker_DispatchCrescent
+  BRA .exit
+
+  .check_duel_hit
+  LDA.w SprMiscA,X : CMP.b #$03 : BNE .exit
+  JSL LyraTalker_TickBrawlerDuel
   .exit
+  RTL
+}
+
+; Dispatch Crescent Island Thieves quest step when Link talks to T0..T3.
+; In: X = slot, A = SprMiscA,X (0..3), M=8, X=8, DBR=$1E.
+LyraTalker_DispatchCrescent:
+{
+  CMP.b #$00 : BEQ .t0_ambush
+  CMP.b #$01 : BEQ .t1_trade
+  CMP.b #$02 : BEQ .t2_camp
+  CMP.b #$03 : BEQ .t3_duel
+  RTL
+
+  .t0_ambush
+  JSL CrescentThieves_CaptureAndStrip
+  BCC .done
+  LDA.b #$2B : STA.l $7E012E               ; SFX2 ambush/steal cue
+  RTL
+
+  .t1_trade
+  JSL CrescentThieves_ReturnByTrade
+  BCC .done
+  LDA.b #$1B : STA.l $7E012F               ; SFX3 puzzle/item return chime
+  RTL
+
+  .t2_camp
+  JSL CrescentThieves_ReturnByCampGame
+  BCC .done
+  LDA.b #$1B : STA.l $7E012F               ; SFX3 puzzle/item return chime
+  RTL
+
+  .t3_duel
+  JSL CrescentThieves_StartFistDuel
+  BCC .done
+  LDA.b #$2D : STA.l $7E012E               ; SFX2 duel bell/start cue
+  .done
+  RTL
+}
+
+; Detect unarmed fist-punch hits on T3 (Brawler) while Crescent_DuelState == 1.
+; Edge-triggered via Crescent_TempScratch so 1 punch swing = 1 hit (3 hits win).
+; In: X = slot, M=8, X=8, DBR=$1E.
+LyraTalker_TickBrawlerDuel:
+{
+  LDA.l Crescent_DuelState : CMP.b #$01 : BNE .clear_latch
+  LDA.l $7EF359 : BNE .clear_latch             ; must fight unarmed (SRAM Sword == 0)
+  LDA.b $3C : BEQ .clear_latch                 ; Link swing/punch timer == 0 -> reset latch
+  LDA.l Crescent_TempScratch : BNE .done       ; already counted this swing
+
+  ; Check proximity |LinkX - SprX| < 28 && |LinkY - SprY| < 28
+  REP #$20
+  LDA.w SprX,X : AND.w #$00FF : STA.b $00
+  LDA.w SprXH,X : AND.w #$00FF : XBA : ORA.b $00
+  SEC : SBC.b $22
+  BPL .dx_pos : EOR.w #$FFFF : INC A
+  .dx_pos
+  CMP.w #$001C : BCS .too_far
+
+  LDA.w SprY,X : AND.w #$00FF : STA.b $00
+  LDA.w SprYH,X : AND.w #$00FF : XBA : ORA.b $00
+  SEC : SBC.b $20
+  BPL .dy_pos : EOR.w #$FFFF : INC A
+  .dy_pos
+  CMP.w #$001C : BCS .too_far
+  SEP #$20
+
+  LDA.b #$01 : STA.l Crescent_TempScratch
+  LDA.b #$05 : STA.l $7E012E                   ; SFX2 unarmed punch impact
+  JSL CrescentThieves_HitFistDuel
+  BCC .done
+  LDA.b #$1B : STA.l $7E012F                   ; SFX3 victory chime (Sword restored!)
+  RTL
+
+  .too_far
+  SEP #$20
+  RTL
+
+  .clear_latch
+  LDA.b #$00 : STA.l Crescent_TempScratch
+  .done
   RTL
 }
 
@@ -148,10 +236,10 @@ LyraTalker_DrawVillager:
 ; operator precedence (left to right), so keep the parentheses. Tiles from the roster
 ; board (ROSTER.md, AFS scratch); provisional until the crescent terrain pass.
 LyraTalker_PosX:
-  dw $0600+(49*16)                           ; 0 T1 wreck robber leader (49,44)
-  dw $0600+(40*16)                           ; 1 T2 camp trader (40,46)
-  dw $0600+(15*16)                           ; 2 T3 shell-game thief (15,38)
-  dw $0600+(30*16)                           ; 3 T4 brawler (30,16)
+  dw $0600+(31*16)                           ; 0 T1 Crescent Thieves chief/ambush (31,49) by camp hut door
+  dw $0600+(36*16)                           ; 1 T2 camp shield trader (36,48) by campfire
+  dw $0600+(39*16)                           ; 2 T3 camp-game thief (39,46) east camp clearing
+  dw $0600+(32*16)                           ; 3 T4 North Horn fist-duel brawler (32,17)
   ; Fishing village: parent $A0 (2x1) at X $0000, Y $0800. Tiles rechecked
   ; against the 3-hut layout (Q2 A, 2026-12-01); each spawn is a phase-1 $BB
   ; in the $A0 sprite list at the same tile. The south pier is scenery.
@@ -162,10 +250,10 @@ LyraTalker_PosX:
   dw $0000+(34*16)                           ; 8 V5 kid, west of the hut (34,17)
   dw $FFFF
 LyraTalker_PosY:
-  dw $0C00+(44*16)
+  dw $0C00+(49*16)
+  dw $0C00+(48*16)
   dw $0C00+(46*16)
-  dw $0C00+(38*16)
-  dw $0C00+(16*16)
+  dw $0C00+(17*16)
   dw $0800+(25*16)                           ; 4 V1
   dw $0800+(20*16)                           ; 5 V2
   dw $0800+(22*16)                           ; 6 V3
