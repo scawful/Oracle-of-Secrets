@@ -500,14 +500,37 @@ class FortressCompiled65816Tests(unittest.TestCase):
         try:
             slot = 1
             # 1a. Keep $012C: 4 stomps spawn 4 symmetric 2x2 Garnish $03 crumbling pit pockets
-            #     strictly inside the Agahnim octagon (zero Overlords $0C..$0F, 5th stomp capped).
+            #     strictly inside the Agahnim octagon, staggered 1 sub-tile every 4 frames
+            #     (T=$18 impact + T=$14/$10/$0C recover) so <=1 24 B tilemap stripe fires per VBlank!
             h.put(0x7E00A0, KEEP_ROOM & 0xFF)
             h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
             h.put(0x7E0023, 0x18)
             h.put(0x7E0021, 0x05)
             h.put(0x7E0E30 + slot, 0)  # SprSubtype
+            h.put(0x7E0DB0 + slot, 0)  # SprMiscB
             for i in range(5):
+                before_cnt = sum(1 for g in range(0x1E) if h.get(0x7FF800 + g) == 0x03)
                 h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
+                after_impact = sum(1 for g in range(0x1E) if h.get(0x7FF800 + g) == 0x03)
+                if i < 4:
+                    self.assertEqual(after_impact - before_cnt, 1, "Impact frame must spawn exactly 1 Garnish $03 sub-tile (no 96B VBlank spike)")
+                    self.assertEqual(h.get(0x7E0DB0 + slot), 3, "Impact must arm SprMiscB=3 remaining staggered sub-tiles")
+                    # Step Ganondorf_Stomp.recover across SprTimerA = $17..$01 and verify <=1 spawn/frame on $14/$10/$0C
+                    h.put(0x7E0ED0 + slot, 0x02)  # SprMiscG = .recover
+                    prev_cnt = after_impact
+                    spawn_timers = []
+                    for timer_a in range(0x17, 0x00, -1):
+                        h.put(0x7E0DF0 + slot, timer_a)
+                        h.call("Ganondorf_Stomp", x=slot, db=0x2A, long_call=False)
+                        cur_cnt = sum(1 for g in range(0x1E) if h.get(0x7FF800 + g) == 0x03)
+                        self.assertLessEqual(cur_cnt - prev_cnt, 1, f"At most 1 Garnish $03 spawn allowed per frame (T={timer_a:#x})")
+                        if cur_cnt > prev_cnt:
+                            spawn_timers.append(timer_a)
+                        prev_cnt = cur_cnt
+                    self.assertEqual(spawn_timers, [0x14, 0x10, 0x0C], "Remaining 3 sub-tiles must stagger 4 frames apart")
+                    self.assertEqual(h.get(0x7E0DB0 + slot), 0)
+                else:
+                    self.assertEqual(after_impact, before_cnt, "5th stomp must be capped at 4 pockets")
             self.assertEqual(h.get(0x7E0E30 + slot), 4, "Keep $012C capped at 4 pit pockets")
             self.assertEqual(bytes(h.ram[0x0B00:0x0B08]), b"\x00" * 8, "Keep $012C must not spawn raw $0C..$0F Overlords")
             self.assertEqual(h.get(0x7E0FB4), 0x1F, "Garnish active timer $0FB4 must be armed")

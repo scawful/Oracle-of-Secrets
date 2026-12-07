@@ -1076,7 +1076,14 @@ Ganondorf_Stomp:
   .recover
   JSL Sprite_CheckDamageToPlayer
   LDA.w SprTimerA, X : BEQ .rise_again
-    AND.b #$01 : ASL A : TAY
+    AND.b #$03 : BNE .shake_only
+      LDA.w SprMiscB, X : BEQ .shake_only
+        DEC.w SprMiscB, X
+        LDA.b #$03 : SEC : SBC.w SprMiscB, X : TAY
+        LDA.w SprSubtype, X : DEC A
+        JSR Ganondorf_SpawnKeepPitSub
+    .shake_only
+    LDA.w SprTimerA, X : AND.b #$01 : ASL A : TAY
     REP #$20
     LDA.w .shake, Y : STA.w $011C
     SEP #$20
@@ -1084,6 +1091,7 @@ Ganondorf_Stomp:
   .rise_again
   STZ.w $011C
   STZ.w $011D
+  STZ.w SprMiscB, X
   LDA.b #$10 : STA.w SprHeight, X
   ; Guarantee a different movement pattern for the next rally. Clear the
   ; completed return's rear-art flag without sharing the stomp substate.
@@ -1162,30 +1170,14 @@ Ganondorf_SpawnFloorCollapse:
   ; LW Upper Kalyxo Castle Keep ($012C): spawn 4 symmetric 32x32 px (2x2 Garnish $03)
   ; crumbling pit pockets strictly inside the Agahnim octagonal floor (>=2 tiles clear
   ; of every diagonal chamfer and leaving the South Shutter S6 lane x=12..19, y=54..57 solid).
+  ; Staggered 1 sub-tile every 4 frames during Ganondorf_Stomp.recover (SprMiscB = 3..0)
+  ; so at most ONE Garnish03_FallingTile hits CMP #$1E (24 B stripe) per VBlank (0 overrun).
   .keep_pits
   LDA.w SprSubtype, X : INC.w SprSubtype, X
-  PHX
-  TAX
-  LDA.w .keep_x, X : STA.b $00
-  LDA.w .keep_y, X : STA.b $01
-  LDY.b #$03
-  .keep_sub
-    LDX.b #$1D
-    .find_garnish
-      LDA.l $7FF800, X : BEQ .got_garnish
-      DEX : BPL .find_garnish
-      BRA .keep_next
-    .got_garnish
-      LDA.b #$03 : STA.l $7FF800, X ; Garnish03_FallingTile
-      LDA.b $00 : CLC : ADC.w .keep_dx, Y : STA.l $7FF83C, X
-      LDA.b $23 : STA.l $7FF878, X
-      LDA.b $01 : CLC : ADC.w .keep_dy, Y : STA.l $7FF81E, X
-      LDA.b $21 : STA.l $7FF85A, X
-      LDA.b #$1F : STA.l $7FF90E, X : STA.w $0FB4
-    .keep_next
-    DEY : BPL .keep_sub
+  LDY.b #$00
+  JSR Ganondorf_SpawnKeepPitSub
+  LDA.b #$03 : STA.w SprMiscB, X
   LDA.b #$1F : STA.w $012E ; crumble tile SFX2 ($1F)
-  PLX
   RTS
 
   .type   : db $0C, $0D, $0E, $0F
@@ -1195,6 +1187,32 @@ Ganondorf_SpawnFloorCollapse:
   .keep_y : db $50, $50, $90, $90 ; NW/NE (y=42..45), SW/SE (y=50..53)
   .keep_dx: db $00, $10, $00, $10
   .keep_dy: db $10, $10, $20, $20 ; includes +$10 SpawnFallingTile Y bias
+}
+
+; Spawn one 16x16 Garnish $03 falling floor sub-tile for Keep $012C.
+; Entry: A = pocket index (0..3), Y = sub-tile index (0..3), X = boss slot.
+; Preserves X. Keeps $7FF90E = #$1F (vanilla-legal 4-entry .char,Y index).
+Ganondorf_SpawnKeepPitSub:
+{
+  PHX
+  TAX
+  LDA.w Ganondorf_SpawnFloorCollapse_keep_x, X : STA.b $00
+  LDA.w Ganondorf_SpawnFloorCollapse_keep_y, X : STA.b $01
+  LDX.b #$1D
+  .find_garnish
+    LDA.l $7FF800, X : BEQ .got_garnish
+    DEX : BPL .find_garnish
+    PLX
+    RTS
+  .got_garnish
+  LDA.b #$03 : STA.l $7FF800, X ; Garnish03_FallingTile
+  LDA.b $00 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_dx, Y : STA.l $7FF83C, X
+  LDA.b $23 : STA.l $7FF878, X
+  LDA.b $01 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_dy, Y : STA.l $7FF81E, X
+  LDA.b $21 : STA.l $7FF85A, X
+  LDA.b #$1F : STA.l $7FF90E, X : STA.w $0FB4
+  PLX
+  RTS
 }
 
 ; Clear any in-flight Garnish $03 crumbling floor tiles on Keep $012C defeat
