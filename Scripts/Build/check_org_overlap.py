@@ -73,12 +73,6 @@ ALLOWED_BASE_CONTAINERS = (
 # Tuple: (lorom_bank, slice_a_start_file, slice_b_start_file, max_overlap_bytes)
 PENDING_LIVE_OVERLAP_DEBT: tuple[tuple[int, str, str, int], ...] = (
     (
-        0x70,
-        "Sprites/Bosses/king_dodongo_4bpp.asm",
-        "Dungeons/Data/mc_kits/d8_aether_sandstone/wind_tribe_door_patterns.asm",
-        1354,
-    ),
-    (
         0x73,
         "Sprites/NPCs/cats_cuccos_4bpp.asm",
         "Sprites/Bosses/king_dodongo_chamber.asm",

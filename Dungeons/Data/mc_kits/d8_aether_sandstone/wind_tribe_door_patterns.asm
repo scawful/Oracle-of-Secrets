@@ -1,8 +1,8 @@
 ; Generated d8_aether_sandstone 4-tile MC DFR1 patterns & lookup.
-; Strictly isolated inside Bank 0x70 ($70FA00..$70FFFF).
+; Strictly isolated inside Bank 0x58 ($58D800..$58DFFF), clearing King Dodongo Bank $70 overlap.
 
 pushpc
-org $70FA00 ; @manifest-org-bank=0x70
+org $58D800 ; @manifest-org-bank=0x58
 
 WindTribeArt_Passage_N:
   dw $FFFF, $28A7, $28A8, $28A8, $68A7, $FFFF
@@ -197,5 +197,5 @@ WindTribeDoor_PatternLookup:
   dw $31A2, WindTribeArt_Shutter_E
   dw $FFFF
 
-assert pc() <= $710000, "d8_aether_sandstone DFR1 patterns exceeded $70FA00-$70FFFF"
+assert pc() <= $58E000, "d8_aether_sandstone DFR1 patterns exceeded $58D800-$58DFFF"
 pullpc
