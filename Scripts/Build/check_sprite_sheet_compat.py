@@ -153,6 +153,7 @@ DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
     0x47: {"name": "TorchFreezeSlug", "reads_slots": set(), "vram_slots": {1}},
     0x49: {"name": "Caromadillo",     "reads_slots": set(), "vram_slots": {1}},
     0x4D: {"name": "TheyGhost",       "reads_slots": set(), "vram_slots": {1}},
+    0x66: {"name": "StretchMushroom", "reads_slots": set(), "vram_slots": {2}, "full_slots": {2}},
     0x77: {"name": "DekuLeaf",        "reads_slots": set(), "vram_slots": {2}, "tiles": {
         0x80, 0x81, 0x82, 0x83, 0x90, 0x91, 0x92, 0x93,
         0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3,
@@ -195,7 +196,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x01: {"name": "Vulture",             "slot": 2, "sheets": {0x85, 0x8C}, "scope": "ow"},
     0x02: {"name": "StalfosHead",         "slot": 0, "sheets": {0x92}, "alt_slot": (2, {0x95, 0x98, 0x9A, 0x9C}), "scope": "both"},
     0x04: {"name": "PullSwitch_Good",     "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "alt_slot": (2, {0xB0, 0xB1}), "scope": "both"},
+    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "alt_slot": (1, {0xB0, 0xB1}), "scope": "both"},
     0x06: {"name": "PullSwitch_Bad",      "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
     0x07: {"name": "BeanVendor",          "slot": 2, "sheets": {0xBD, 0xBF}, "scope": "both"},
     0x08: {"name": "Octorok",             "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
@@ -291,7 +292,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x61: {"name": "Beamos",              "slot": 2, "sheets": {0x98, 0x9B, 0xA1, 0xA7}, "alt_slot": (0, {0x92, 0xA2}), "scope": "dungeon"},
     0x62: {"name": "MasterSword",         "slot": 2, "sheets": {0xAA, 0xA9}, "scope": "both"},
     0x65: {"name": "ArcheryGuy",          "slot": 0, "sheets": {0xBE, 0xBD}, "scope": "both"},
-    0x66: {"name": "WallCannon_VLeft",    "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
+    # 0x66 StretchMushroom handled dynamically via DYNAMIC_VRAM_SPRITES (Slot 2 full $5800-$5BFF).
     0x67: {"name": "WallCannon_VRight",   "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
     0x68: {"name": "WallCannon_HTop",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
     0x69: {"name": "WallCannon_HBot",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
@@ -567,6 +568,10 @@ def _resolve_sprite_requirement(
         return None
 
     # --- Context-sensitive / World-variant Oracle sprites ---
+    if sid == 0x05 and scope == "dungeon" and context_id == 0x005B:
+        # Giant Helmet ChuChu miniboss ($05 sub $01) uploads its own Slots 2-3 via Graphics_Transfer.
+        return None
+
     if sid == 0x0A:
         if scope == "ow" and context_id == 0x0E:
             return ("KaeporaGaebora", 2, {0xAA}, None)

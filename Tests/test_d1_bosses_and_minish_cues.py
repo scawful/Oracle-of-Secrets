@@ -70,7 +70,7 @@ class TestHelmetChuchuAndMinishCuesCompiled(unittest.TestCase):
         src_giant = (ROOT / "Sprites/Enemies/giant_helmet_chuchu.asm").read_text(encoding="utf-8")
         # Strip base-ROM assertion for synthetic test ROM
         src = src.replace(
-            'assert read1($00DD05) == $2A || read1($00DD05) == $3D, "Dungeon spriteset 43 Slot 2 moved"',
+            'assert read1($00DD04) == $1E || read1($00DD04) == $3D, "Dungeon spriteset 43 Slot 1 moved"',
             '; synthetic ROM',
         )
         harness = f"""
@@ -218,10 +218,10 @@ org $328000
 
     def test_slot_aware_chr_offset_for_d1_spr43(self) -> None:
         h = self._make_harness()
-        # spr_uw 43 = index 107 ($6B), patched at $00DD05 = $3D (Sheet 0xB0 in Slot 2!)
+        # spr_uw 43 = index 107 ($6B), patched at $00DD04 = $3D (Sheet 0xB0 in Slot 1!)
         h.put(0x0AA3, 64 + 43)
         h.call_jsl(h.addr("HelmetChuchu_GetChrSlotOffset"), x=0, db=0x31)
-        self.assertEqual(h.cpu.a & 0xFF, 0x80, "D1 spr=43 must resolve Sheet 0xB0 to Slot 2 (+$80)")
+        self.assertEqual(h.cpu.a & 0xFF, 0x40, "D1 spr=43 must resolve Sheet 0xB0 to Slot 1 (+$40)")
 
     def test_giant_chuchu_draw_uses_region_a_not_defer_to_player(self) -> None:
         h = self._make_harness()

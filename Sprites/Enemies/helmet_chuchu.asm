@@ -7,12 +7,13 @@
 ;            (implemented in Bank $32: Sprites/Enemies/giant_helmet_chuchu.asm)
 ; =========================================================
 
-; Bind Sheet 0xB0 (raw $3D) into Slot 2 of D1-exclusive dungeon spriteset 43
-; (['0x92', '0x91', '0x9D'->'0xB0', '0xAE']) so Helmet ChuChus coexist cleanly
-; alongside Puffstools ($B1, Slot 3 0xAE) and dungeon enemies (Slot 0 0x92).
+; Bind Sheet 0xB0 (raw $3D) into Slot 1 of D1-exclusive dungeon spriteset 43
+; (['0x92', '0x91'->'0xB0', '0x9D', '0xAE']) so Helmet ChuChus coexist cleanly
+; alongside DekuBabas ($86, Slot 2 NMI), StretchMushrooms ($66, Slot 2 NMI),
+; Puffstools ($B1, Slot 3 NMI), and dungeon enemies (Slot 0 0x92).
 pushpc
-assert read1($00DD05) == $2A || read1($00DD05) == $3D, "Dungeon spriteset 43 Slot 2 moved"
-org $00DD05
+assert read1($00DD04) == $1E || read1($00DD04) == $3D, "Dungeon spriteset 43 Slot 1 moved"
+org $00DD04
   db $3D
 pullpc
 
@@ -348,7 +349,7 @@ Sprite_HelmetChuchu_Draw:
   .apply_flash
   AND.b #$0E : STA $08
 
-  ; Slot-aware Sheet 0xB0 ($3D) offset: +$00 Slot 0 (OW/Abyss), +$40 Slot 1, +$80 Slot 2 (D1 spr=43).
+  ; Slot-aware Sheet 0xB0 ($3D) offset: +$00 Slot 0 (OW/Abyss), +$40 Slot 1 (D1 spr=43), +$80 Slot 2.
   JSL HelmetChuchu_GetChrSlotOffset : STA $09
 
   PHX
