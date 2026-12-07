@@ -293,11 +293,13 @@ class Volcanic2ACompiledRomTests(unittest.TestCase):
         # Row 6 (offset 60): lo_acc -> gleaming Sapphire Blue (for $0004 NE rupees + NW blue pegs)
         self.assertEqual((words[60 + 4], words[60 + 6], words[60 + 3]), (0x5D22, 0x7A26, 0x7F93), "R6_LO Accent must be Sapphire Blue")
         # Verify volcanic.5C tiles $04/$05 (cols 32..48, frames 0..2 = rows 0..23) use Accent {4, 5, 7}
+        # with opaque floor base idx 2 outside the outline (ZERO transparent '.' / idx-0 black boxes on BG1!)
         lines_5c = (ROOT / "Dungeons/Data/abyss_gbc/volcanic.5C.txt").read_text().splitlines()
         rupee_pixels = "".join(lines_5c[y][32:48] for y in range(24))
         pixels = set(rupee_pixels)
-        self.assertTrue({"4", "5", "7"}.issubset(pixels), f"Rupee $5C[$04/$05] must use Accent shades 4/5/7, got {pixels}")
-        self.assertTrue(pixels.isdisjoint({"2", "3", "6"}), f"Rupee $5C[$04/$05] must not use Primary shades 2/3/6, got {pixels}")
+        self.assertTrue({"1", "2", "4", "5", "7"}.issubset(pixels), f"Rupee $5C[$04/$05] must use Accent 4/5/7 + outline 1 + floor 2, got {pixels}")
+        self.assertNotIn(".", pixels, f"Rupee $5C[$04/$05] must have 0 transparent idx-0 pixels (prevents BG1 black boxes), got {pixels}")
+        self.assertTrue(pixels.isdisjoint({"3", "6"}), f"Rupee $5C[$04/$05] must not use Primary mid/light shades 3/6, got {pixels}")
 
 
 if __name__ == "__main__":

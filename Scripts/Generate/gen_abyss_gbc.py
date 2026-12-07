@@ -1993,13 +1993,14 @@ def generate_artifacts(
                             for xx in range(8):
                                 g[rty + yy][rtx + xx] = _pri_to_acc[g[rty + yy][rtx + xx]]
 
-                # Optional crisp 8x16 faceted GBC Rupee in R6_LO Accent at $5C tiles $04/$05 (all 3 frames)
+                # Optional crisp 8x16 faceted GBC Rupee in R6_LO Accent at $5C tiles $04/$05 (all 3 frames).
+                # Outer pixels use floor base idx 2 (NOT idx 0) so BG1 single-layer rooms never show black boxes.
                 if s == SHARED_ANIM_SHEET and style.get("rupee_5c_accent"):
                     for fr in range(3):
                         rupee_rows = [
-                            [0, 0, 0, 1, 1, 0, 0, 0],
-                            [0, 0, 1, 4, 7, 1, 0, 0],
-                            [0, 1, 4, 4, 7, 5, 1, 0],
+                            [2, 2, 2, 1, 1, 2, 2, 2],
+                            [2, 2, 1, 4, 7, 1, 2, 2],
+                            [2, 1, 4, 4, 7, 5, 1, 2],
                             [1, 4, 4, 7, 7, 5, 5, 1],
                             [1, 4, 7, 7, 7, 7, 5, 1],
                             [1, 4, 7, 7, 7, 7, 5, 1],
@@ -2009,10 +2010,10 @@ def generate_artifacts(
                             [1, 7, 7, 7, 5, 5, 5, 1],
                             [1, 7, 7, 5, 5, 5, 5, 1],
                             [1, 7, 5, 5, 5, 5, 5, 1],
-                            [0, 1, 7, 5, 5, 5, 1, 0],
-                            [0, 0, 1, 5, 5, 1, 0, 0],
-                            [0, 0, 0, 1, 1, 0, 0, 0],
-                            [0, 0, 0, 0, 0, 0, 0, 0],
+                            [2, 1, 7, 5, 5, 5, 1, 2],
+                            [2, 2, 1, 5, 5, 1, 2, 2],
+                            [2, 2, 2, 1, 1, 2, 2, 2],
+                            [2, 2, 2, 2, 2, 2, 2, 2],
                         ]
                         if fr == 0:
                             rupee_rows[4][3] = 4

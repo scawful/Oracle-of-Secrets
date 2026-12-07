@@ -106,8 +106,8 @@
  "bank_metrics": {
   "bank5a_stream_budget": 25132,
   "bank5a_stream_bytes": 25001,
-  "bank5b_stream_bytes": 28139,
-  "bank5b_free_bytes": 21,
+  "bank5b_stream_bytes": 28140,
+  "bank5b_free_bytes": 20,
   "bank56_stream_bytes": 18426,
   "bank56_free_bytes": 6,
   "bank72_stream_bytes": 1123,
@@ -116,7 +116,7 @@
   "bank7c_free_bytes": 2,
   "bank7d_stream_bytes": 2303,
   "bank7d_free_bytes": 577,
-  "total_lz2_bytes": 79054
+  "total_lz2_bytes": 79055
  },
  "styles": {
   "onox": {
