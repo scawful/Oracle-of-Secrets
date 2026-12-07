@@ -128,7 +128,7 @@ Cucco_IsActiveContext:
   LDA.l $7E008A
   CMP.b #$00 : BEQ .ow00
   CMP.b #$22 : BEQ .check_cat
-  CMP.b #$23 : BEQ .ow00
+  CMP.b #$23 : BEQ .check_cat ; OW $23 Slot 0 ($5000..$53FF) belongs to Village Dog ($9E); use Slot 3 co-located with Cat $28
 .no
   CLC
   RTS
