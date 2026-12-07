@@ -110,7 +110,7 @@ GanonBall_DissipateMain:
 }
 
 ; Reject coordinates outside Link's current 512px arena room ($0000 Sanctum or
-; $0020 LW Upper Kalyxo Castle Keep), before native tile lookup can wrap its
+; $012C LW Upper Kalyxo Castle Keep), before native tile lookup can wrap its
 ; low nine coordinate bits into the opposite room edge.
 GanonBall_InsideArena:
 {

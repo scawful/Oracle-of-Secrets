@@ -142,7 +142,7 @@ Sprite_Ganondorf_Prep:
   .keep_already_defeated
     LDA.w $0403 : ORA.b #!Ganondorf_KeepBossFlagLive : STA.w $0403
     LDA.l !Ganondorf_KeepBossSramHi : ORA.b #!Ganondorf_KeepBossFlagSram : STA.l !Ganondorf_KeepBossSramHi
-    STZ.w $0468 : STZ.w $068E : STZ.w $0690
+    JSL RoomState_MarkSolved
     LDA.b #$01 : STA.w $0466
     STZ.w SprState, X
     PLB
@@ -467,11 +467,13 @@ Ganondorf_Main:
       ; Room $012C (LW Upper Kalyxo Castle Keep): standalone Human/Phantom
       ; Ganondorf volley duel finishes with boss explosion SFX, vanilla dying
       ; puff burst (SprState=$06), room boss-defeated persistence ($0403|$80 &
-      ; $7EF041|$08), and shutter unlock — without spawning Beast Ganon or
-      ; mutating Sanctum's GanondorfFight ($7E1EA6) or checkpoint.
+      ; $7EF259|$08 + RoomState solved bit), OBJ Pal 6 restore, and shutter
+      ; unlock — without spawning Beast Ganon or mutating Sanctum's
+      ; GanondorfFight ($7E1EA6) or checkpoint.
       JSR Ganondorf_IsKeepRoom : BCC .sanctum_handoff
         JSR Ganondorf_StopQuake
         JSL Sprite_KillFriends
+        JSR Ganondorf_RestoreObjPal6
         LDA.b #$22 : STA.w $012E ; boss defeat explosion SFX
         LDA.b #$1B : STA.w $012F ; victory / shutter-unlock chime
         LDA.w $0136 : BEQ .keep_song_dead
@@ -479,7 +481,10 @@ Ganondorf_Main:
         .keep_song_dead
         LDA.w $0403 : ORA.b #!Ganondorf_KeepBossFlagLive : STA.w $0403
         LDA.l !Ganondorf_KeepBossSramHi : ORA.b #!Ganondorf_KeepBossFlagSram : STA.l !Ganondorf_KeepBossSramHi
+        JSL RoomState_MarkSolved
+        REP #$20
         STZ.w $0468 : STZ.w $068E : STZ.w $0690
+        SEP #$20
         LDA.b #$05 : STA.b $11   ; animate room shutters open
         LDA.b #$01 : STA.w $0466
         LDA.b #$06 : STA.w SprState, X ; vanilla Sprite_Dying puff burst
@@ -1469,8 +1474,8 @@ Finale_BeatRumble:
 ; Fairy revive hook. GameOver_ResituateLink ($09F742) is the last step of the fairy path
 ; (it hands Module12 back to the previous module); the room is not reloaded and sprites keep
 ; their state. Replaces `LDA.b #$90 : STA.w $031F` (A9 90 8D 1F 03 in the base ROM).
-; Room $00, Kydreeok's chamber $02, and LW Upper Kalyxo Castle Keep $20: Kydreeok and
-; Ganondorf see BossReinject on their next frame.
+; Room $0000, Kydreeok's chamber $0002, and LW Upper Kalyxo Castle Keep $012C:
+; Kydreeok and Ganondorf see BossReinject on their next frame.
 
 BossReinject_Set:
 {
@@ -1752,6 +1757,30 @@ ApplyGanondorfPalette:
   LDA.b #$01 : STA.b $15
   PLX : PLP
   RTL
+}
+
+; Restore OBJ palette 6 ($7EC4C2/$7EC6C2 + $7EC4D2/$7EC6D2) from the current
+; room's SpriteAux2 + SpriteEnvironment tables so Ganondorf_DeathPal never
+; leaves SP-6 faded black after Keep $012C defeat. M=8 X=8, preserves X/Y/DBR.
+Ganondorf_RestoreObjPal6:
+{
+  PHB : PHX : PHY
+  LDA.b #$00 : PHA : PLB ; Bank $1B palette loaders read $0AA8/$0AAE/$0AB1 in Bank $00
+  LDA.w $0AA8 : PHA : LDA.w $0AA9 : PHA
+  REP #$20 : STZ.w $0AA8 : SEP #$20
+  JSL $1BECE4 ; Palettes_Load_SpriteAux2 -> $7EC4C2..$7EC4CE
+  JSL $1BED6E ; Palettes_Load_SpriteEnvironment -> $7EC4D2..$7EC4DE
+  REP #$30
+  LDX.w #$001C
+  .copy
+    LDA.l $7EC4C2, X
+    STA.l $7EC6C2, X
+    DEX : DEX : BPL .copy
+  SEP #$30
+  PLA : STA.w $0AA9 : PLA : STA.w $0AA8
+  LDA.b #$01 : STA.b $15
+  PLY : PLX : PLB
+  RTS
 }
 
 ; Finale Maku Seed raise cutscene decoupled to Core/finale_cutscenes.asm (Bank $6D).

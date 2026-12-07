@@ -368,6 +368,71 @@ class OOSRDoorOverridesTests(unittest.TestCase):
         finally:
             c.close()
 
+    def test_05_lakesnes_underworld_loaddoors_012c_partner_match(self) -> None:
+        # Verify $01:B744 OOSR_CheckAdjacentDoors hook matches $012C S6 (0x18 shutter)
+        # against OOSR_DoorOverrides partner $0030 N0 (not vanilla $013C) on first entry!
+        p_hook = snes_to_pc(0x01B744)
+        self.assertEqual(self.rom_bytes[p_hook : p_hook + 4], bytes([0xA0, 0x00, 0x00, 0x22]))
+        target = (
+            self.rom_bytes[p_hook + 4]
+            | (self.rom_bytes[p_hook + 5] << 8)
+            | (self.rom_bytes[p_hook + 6] << 16)
+        )
+        self.assertEqual(target, self.labels["Oracle_OOSR_NextDoorPartner"])
+
+        rom_mut = bytearray(self.rom_bytes)
+        hdr_tbl_pc = snes_to_pc(0x228000)
+        # If running on unstaged base ROM in CI, stage $012C's S6 shutter door (0x66, 0x18) in-memory
+        if struct.unpack_from("<H", rom_mut, hdr_tbl_pc + 0x12C * 2)[0] < 0x8000:
+            struct.pack_into("<H", rom_mut, hdr_tbl_pc + 0x12C * 2, 0xB7AC)
+            door_ptr_pc = snes_to_pc(0x1F83C0) + 0x12C * 3
+            snes_door = 0x148360
+            rom_mut[door_ptr_pc : door_ptr_pc + 3] = bytes(
+                [snes_door & 0xFF, (snes_door >> 8) & 0xFF, (snes_door >> 16) & 0xFF]
+            )
+            dp = snes_to_pc(snes_door)
+            # Object/door stream pointer for $012C: door 0 = pos 6 South (byte0=$66), type $18, terminator $FFFF
+            rom_mut[dp : dp + 4] = bytes([0x66, 0x18, 0xFF, 0xFF])
+
+        c = self._cpu(bytes(rom_mut))
+        try:
+            def run_load_doors(prev_room: int) -> None:
+                c.clear_ram()
+                c.word(0x7E00A0, 0x012C)
+                c.word(0x7E00A2, prev_room)
+                c.word(0x7E0468, 0x0001)
+                c.word(0x7E068C, 0x0F00)
+                # Push RTS return sentinel $FFFE so inner JSR $B759 returns to $01:B758 without stopping early
+                c.put(0x7E01FF, 0xFF)
+                c.put(0x7E01FE, 0xFE)
+                c.cpu.mf = True
+                c.cpu.xf = True
+                c.cpu.k = 0x01
+                c.cpu.pc = 0xB6B0
+                c.cpu.db = 0x00
+                c.cpu.sp = 0x01FD
+                for _ in range(50000):
+                    if ((c.cpu.k << 16) | c.cpu.pc) == 0x01FFFF:
+                        return
+                    self.lib.cpu_runOpcode(c.ptr)
+                self.fail("Underworld_LoadDoors ($01:B6B0) timed out before RTS")
+
+            # 1. Entering $012C from $A2=$0030 (unsolved first entry): South Shutter MUST be OPEN
+            #    during scroll ($0468=$0000, $068C bit 15 set) so Module07_02_0F slams it cleanly!
+            run_load_doors(0x0030)
+            self.assertEqual(c.get16(0x7E0468), 0x0000, "$012C<-$0030 partner match must clear $0468")
+            self.assertTrue(
+                c.get16(0x7E068C) & 0x8000,
+                f"$012C<-$0030 partner match must open door 0 in $068C (got ${c.get16(0x7E068C):04X})",
+            )
+
+            # 2. Entering $012C from unrelated $A2=$0040: South Shutter stays CLOSED ($0468=$0001, $068C bit 15 = 0)
+            run_load_doors(0x0040)
+            self.assertEqual(c.get16(0x7E0468), 0x0001, "non-partner entry must keep $0468 == 1")
+            self.assertFalse(c.get16(0x7E068C) & 0x8000, "non-partner entry must keep door 0 closed")
+        finally:
+            c.close()
+
 
 if __name__ == "__main__":
     unittest.main()

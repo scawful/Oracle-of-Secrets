@@ -261,6 +261,37 @@ class CompiledHarness:
             self.lib.cpu_runOpcode(self.p)
         raise AssertionError(f"{name} did not return within {max_steps} opcodes (PC=${self.cpu.k:02X}:{self.cpu.pc:04X})")
 
+    def run_until(
+        self,
+        start_addr: int,
+        stop_addrs: set[int],
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        db: int = 0x00,
+        mf: bool = True,
+        xf: bool = True,
+        max_steps: int = 50000,
+    ) -> int:
+        self.cpu.mf = mf
+        self.cpu.xf = xf
+        self.cpu.a = a & (0xFF if mf else 0xFFFF)
+        self.cpu.x = x & (0xFF if xf else 0xFFFF)
+        self.cpu.y = y & (0xFF if xf else 0xFFFF)
+        self.cpu.k = (start_addr >> 16) & 0xFF
+        self.cpu.pc = start_addr & 0xFFFF
+        self.cpu.db = db & 0xFF
+        self.cpu.sp = 0x01FF
+        for _ in range(max_steps):
+            cur = (self.cpu.k << 16) | self.cpu.pc
+            if cur in stop_addrs:
+                return cur
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(
+            f"run_until(${start_addr:06X}) timed out at ${self.cpu.k:02X}:{self.cpu.pc:04X}"
+        )
+
     def close(self) -> None:
         if self.p:
             self.lib.cpu_free(self.p)
@@ -492,11 +523,18 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.put(0x7E0DF0 + slot, 0x00)  # SprTimerA = 0
             h.put(0x7E0403, 0x00)
             h.put(KEEP_BOSS_SRAM_HI, 0x00)
-            h.put(0x7E0468, 0x01)
-            h.put(0x7E068E, 0x01)
-            h.put(0x7E0690, 0x01)
+            h.put16(0x7E0468, 0xAA01)  # verify full 16-bit STZ clears high byte too
+            h.put16(0x7E068E, 0xBB01)
+            h.put16(0x7E0690, 0xCC01)
             h.put(0x7E0466, 0x00)
             h.put(0x7E0011, 0x00)
+            h.put(0x7E001B, 0x01)  # indoors for Palettes_Load_SpriteEnvironment
+            h.put(0x7E0AAE, 0x00)
+            h.put(0x7E0AB1, 0x00)
+            h.put16(0x7E0AA8, 0x0200)  # verify Ganondorf_RestoreObjPal6 preserves $0AA8
+            for off in range(0, 0x1E, 2):
+                h.put16(0x7EC6C2 + off, 0x0000)  # simulate black-faded SP-6 from Ganondorf_DeathPal
+            h.put(0x7E0015, 0x00)
             h.put(0x7E0136, 0x01)  # boss BGM active -> must restore Kalyxo Castle BGM ($10)
             h.put(0x7E012C, 0x1F)
             h.put(GANONDORF_FIGHT, 0x00)
@@ -509,21 +547,29 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E012F), 0x1B, "Victory shutter-unlock chime expected")
             self.assertTrue(h.get(0x7E0403) & 0x80, "Live boss-defeated flag $0403 bit 7 expected")
             self.assertTrue(h.get(KEEP_BOSS_SRAM_HI) & 0x08, "SRAM boss-defeated flag $7EF259 bit 3 expected")
-            self.assertEqual((h.get(0x7E0468), h.get(0x7E068E), h.get(0x7E0690)), (0, 0, 0))
+            self.assertEqual((h.get16(0x7E0468), h.get16(0x7E068E), h.get16(0x7E0690)), (0, 0, 0))
             self.assertEqual((h.get(0x7E0011), h.get(0x7E0466)), (0x05, 0x01))
+            self.assertEqual(h.get16(0x7E0AA8), 0x0200, "$0AA8 must be preserved by SP-6 restore")
+            self.assertEqual(h.get(0x7E0015), 0x01, "CGRAM upload flag $15 must be set after SP-6 restore")
+            self.assertTrue(
+                any(h.get16(0x7EC6C2 + off) != 0 for off in range(0, 0x1E, 2)),
+                "OBJ Pal 6 ($7EC6C2) must be restored non-black after Keep $012C defeat",
+            )
+            h.call("RoomState_IsSolved", db=0x2A, long_call=True)
+            self.assertTrue(bool(h.cpu.c), "Keep $012C RoomState solved bit must be persisted on defeat")
             self.assertEqual(h.spawns, [], "LW Keep $012C defeat must not spawn Beast Ganon")
             self.assertEqual(h.get(GANONDORF_FIGHT), 0x00)
             self.assertEqual(h.get(FINALE_CHECKPOINT), 0xA5)
 
             # 2b. Re-entering $012C after defeat: Sprite_Ganondorf_Prep suppresses respawn
-            #     and keeps shutters unlocked cleanly!
+            #     and backfills RoomState without inverting $0468!
             h.put(0x7E0DD0 + slot, 0x08)
             h.put(0x7E0403, 0x00)  # simulate fresh room load before $0403 restore; SRAM $7EF259=$08 persists
-            h.put(0x7E0468, 0x01)
+            h.put16(0x7E0468, 0x0000)  # RoomState_InitShutters leaves $0468=0 on solved mode-$12 load
             h.put(0x7E0466, 0x00)
             h.call("Sprite_Ganondorf_Prep", x=slot, db=0x2A, long_call=True)
             self.assertEqual(h.get(0x7E0DD0 + slot), 0x00, "Defeated Keep $012C Ganondorf must NOT respawn")
-            self.assertEqual(h.get(0x7E0468), 0x00)
+            self.assertEqual(h.get16(0x7E0468), 0x0000)
             self.assertEqual(h.get(0x7E0466), 0x01)
             self.assertTrue(h.get(0x7E0403) & 0x80)
 
@@ -541,6 +587,125 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(beast_type, 0xD3)
             self.assertEqual(h.get(0x7E0D80 + beast_slot), 0x08)  # !Beast_ActEnter
             self.assertEqual(h.get(GANONDORF_FIGHT), 0x03)
+        finally:
+            h.close()
+
+    def test_keep_012c_defeated_reentry_full_loaddoors_prep_and_entryclose(self) -> None:
+        h = self._new(db=0x00)
+        try:
+            # Mark $012C solved + boss defeated in SRAM (as left by Ganondorf_Dead)
+            h.put16(0x7E00A0, KEEP_ROOM)
+            h.put16(0x7E00A2, 0x0030)
+            h.put(KEEP_BOSS_SRAM_HI, 0x08)
+            h.call("RoomState_MarkSolved", db=0x2A, long_call=True)
+
+            # 1. Underworld_LoadDoors ($01:B6B0 -> real RTS sentinel $01:FFFF) on solved mode-$12 $012C:
+            #    must clear $AE ($0A -> $00) and leave $0468 = $0000 (open!)
+            h.put(0x7E00AE, 0x0A)  # RoomTag_RoomTrigger
+            h.put(0x7E00AF, 0x00)
+            h.put16(0x7E0468, 0x0001)
+            h.put16(0x7E068C, 0x0F00)
+            h.put(0x7E01FF, 0xFF)
+            h.put(0x7E01FE, 0xFE)
+            h.cpu.mf = True
+            h.cpu.xf = True
+            h.cpu.k = 0x01
+            h.cpu.pc = 0xB6B0
+            h.cpu.db = 0x00
+            h.cpu.sp = 0x01FD
+            for _ in range(50000):
+                if ((h.cpu.k << 16) | h.cpu.pc) == 0x01FFFF:
+                    break
+                h.lib.cpu_runOpcode(h.p)
+            else:
+                self.fail("Underworld_LoadDoors ($01:B6B0) timed out before RTS")
+            self.assertEqual(h.get(0x7E00AE), 0x00, "Solved mode-$12 $012C must clear tag1 $AE (no repeat $1B chime)")
+            self.assertEqual(h.get16(0x7E0468), 0x0000, "Solved $012C LoadDoors must keep $0468 == 0")
+
+            # 2. RoomState_FlagSolvedShutter ($01:B0F3 hook target): marks door 0 shutter 0x18 OPEN in $068C
+            h.put16(0x7E1980, 0x0018)
+            h.call("RoomState_FlagSolvedShutter", x=0, y=0, db=0x00, mf=False, xf=False, long_call=True)
+            self.assertTrue(h.get16(0x7E068C) & 0x8000, "Solved $012C must set door 0 OPEN bit in $068C")
+
+            # 3. Sprite_Ganondorf_Prep suppresses respawn without disturbing $0468/$AE
+            slot = 1
+            h.put(0x7E0DD0 + slot, 0x08)
+            h.call("Sprite_Ganondorf_Prep", x=slot, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0DD0 + slot), 0x00)
+            self.assertEqual(h.get16(0x7E0468), 0x0000)
+
+            # 4. Module07_02_0F entry check ($02:8BB1 -> $02:8BD7): RoomState_EntryClose must
+            #    take .stay_open -> $0468 stays 0, $11 stays 0 (zero close freeze!), $012F stays 0!
+            h.put(0x7E0011, 0x00)
+            h.put(0x7E012F, 0x00)
+            h.run_until(0x028BB1, {0x028BD7}, db=0x02, mf=True, xf=True)
+            self.assertEqual(h.get16(0x7E0468), 0x0000, "Module07_02_0F must NOT re-close solved $012C shutter")
+            self.assertEqual(h.get(0x7E0011), 0x00, "Module07_02_0F must NOT trigger $11=$05 freeze on solved $012C")
+            self.assertEqual(h.get(0x7E012F), 0x00)
+        finally:
+            h.close()
+
+    def test_keep_012c_ganon_ball_zero_frame1_shatter_across_arena(self) -> None:
+        h = self._new(db=0x2A)
+        try:
+            # Build actual $012C COLMAPA grid + canonical clean perimeter baseline (same walls as $0000)
+            grid_clean = [0x00 if (4 <= x <= 27 and 38 <= y <= 57) else 0x01 for y in range(64) for x in range(64)]
+            import json as _json
+            tt_env = os.environ.get("OOS_SANCTUM_TILE_TYPES_JSON")
+            tt_path = Path(tt_env) if tt_env else (self.rom_path.parent.parent / "tile_types_0x012C.json")
+            if tt_path.is_file():
+                tt = _json.loads(tt_path.read_text(encoding="utf-8"))
+                rows = tt["layers"][0]["rows"]
+                grid_12c = [0] * 4096
+                for y in range(64):
+                    r = rows[y]
+                    vals = (
+                        [int(v, 16) for v in (r.get("hex") or r.get("bytes") or "").split()]
+                        if isinstance(r, dict)
+                        else ([int(v, 16) for v in r.split()] if isinstance(r, str) else r)
+                    )
+                    for x in range(64):
+                        grid_12c[y * 64 + x] = vals[x]
+            else:
+                grid_12c = list(grid_clean)
+
+            slot = 2
+            h.put(0x7E001B, 0x01)
+            h.put16(0x7E00A0, KEEP_ROOM)
+            h.put(0x7E0023, 0x18)  # SW quadrant XH = $18
+            h.put(0x7E0021, 0x05)  # SW quadrant YH = $05 (tile_y 32..63 -> y_hi=$05, y_lo=$00..$FF)
+            h.put(0x7E0F20 + slot, 0x00)  # upper layer
+
+            extra_hits = []
+            shatters = []
+            # Sweep entire Ganondorf_MoveClamped envelope (SprX=$38..$A8, SprY=$58..$B8, SprHeight=$10)
+            # where Ganondorf_SpawnBall spawns at (SprX, SprY - SprHeight - $20) = (SprX, SprY - $30):
+            # 1) ZERO extra collision bits in $012C vs clean perimeter room ($0000 parity) across all 550 casts.
+            # 2) ZERO downward/diagonal shatters for every spr_y >= $60 AND every straight-down cast at spr_y == $58
+            #    (explicitly covering ($38,$60) DR, ($38,$68) DR, and ($70,$58) D).
+            for spr_x in range(0x38, 0xA9, 8):
+                for spr_y in range(0x58, 0xB9, 8):
+                    ball_y = spr_y - 0x10 - 0x20
+                    for vx, vy in ((0x20, 0x20), (0xE0, 0x20), (0x00, 0x20), (0x20, 0xE0), (0xE0, 0xE0)):
+                        colls = []
+                        for grid in (grid_clean, grid_12c):
+                            h.ram[0x12000:0x13000] = bytes(grid)
+                            h.put(0x7E0D10 + slot, spr_x)
+                            h.put(0x7E0D30 + slot, 0x18)
+                            h.put(0x7E0D00 + slot, ball_y)
+                            h.put(0x7E0D20 + slot, 0x05)
+                            h.put(0x7E0D50 + slot, vx)
+                            h.put(0x7E0D40 + slot, vy)
+                            h.put(0x7E0E70 + slot, 0x00)
+                            h.call("GanonBall_CheckBackground", x=slot, db=0x2A, long_call=False)
+                            colls.append(h.get(0x7E0E70 + slot))
+                        c_clean, c_12c = colls
+                        if c_12c & ~c_clean:
+                            extra_hits.append((hex(spr_x), hex(spr_y), hex(vx), hex(vy), hex(c_clean), hex(c_12c)))
+                        if ((spr_y >= 0x60 and vy == 0x20) or (spr_y == 0x58 and vx == 0x00 and vy == 0x20)) and c_12c != 0:
+                            shatters.append((hex(spr_x), hex(spr_y), hex(vx), hex(vy), hex(c_12c)))
+            self.assertEqual(extra_hits, [], f"$012C had extra ball collisions vs clean $0000: {extra_hits[:10]}")
+            self.assertEqual(shatters, [], f"Frame-1 rally-ball shatter(s) in $012C: {shatters[:10]}")
         finally:
             h.close()
 

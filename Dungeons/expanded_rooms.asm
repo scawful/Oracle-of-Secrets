@@ -514,6 +514,71 @@ OOSR_CheckNorthHalfSouthExit:
   JML $02B79E   ; vanilla lower-half South exit / inter-room transition
 }
 
+;------------------------------------------------------------------------------
+; OOSR_NextDoorPartner (called in loop from $01:B744 in Underworld_LoadDoors)
+; Entry: M=16 X=16, Y = iterator (0 = vanilla South $A0+$10, 1+ = OOSR_DoorOverrides row Y-1).
+; Exit:  M=16 X=16, DBR preserved.
+;        C=1: A = Underworld_CheckAdjacentRoomsForOpenDoors dir offset ($0000 S/$000C N/$0018 E/$0024 W),
+;             X = partner room ID, Y = next iterator index.
+;        C=0: iteration complete.
+;------------------------------------------------------------------------------
+OOSR_DirToDoorCheckOff:
+  dw $0018 ; !OOSR_DOOR_EAST  (0) -> East adjacent check
+  dw $0024 ; !OOSR_DOOR_WEST  (1) -> West adjacent check
+  dw $0000 ; !OOSR_DOOR_SOUTH (2) -> South adjacent check
+  dw $000C ; !OOSR_DOOR_NORTH (3) -> North adjacent check
+
+OOSR_NextDoorPartner:
+{
+  PHB : PHK : PLB
+  TYA : BNE .scan_overrides
+  ; Step 0: vanilla South neighbor ($A0 + $10 < $0140)
+  INY                                ; next step = 1 (first override row)
+  LDA.b $A0 : CLC : ADC.w #$0010 : TAX
+  CMP.w #$0140 : BCS .scan_overrides
+  LDA.w #$0000                       ; South door check offset
+  PLB : SEC : RTL
+
+.scan_overrides
+  ; Byte offset X = (Y - 1) * 7 = (Y - 1) * 8 - (Y - 1)
+  TYA : DEC A : STA.b $00
+  ASL #3 : SEC : SBC.b $00 : TAX
+.loop
+  LDA.w OOSR_DoorOverrides,X
+  CMP.w #$FFFF : BEQ .done
+  INY                                ; advance Y past this row for next call
+  CMP.b $A0 : BNE .next
+  ; Matched src_room == $A0; enforce Bank $22 staging guard when dst >= $0128
+  LDA.w OOSR_DoorOverrides+3,X       ; 16-bit dst_room
+  CMP.w #!EXPANDED_ROOMS_BASE : BCC .yield
+  PHA
+  PHX
+  CMP.w #!OOSR2_EXT_BASE : BCS .chk_v2_hdr
+    ASL A : TAX
+    LDA.l $228000,X
+    BRA .chk_hdr_done
+.chk_v2_hdr
+  SEC : SBC.w #!OOSR2_EXT_BASE
+  ASL A : TAX
+  LDA.l ExpandedRooms_ExtHeaderPtrs,X
+.chk_hdr_done
+  PLX
+  CMP.w #$8000
+  PLA
+  BCC .next
+.yield
+  PHA                                ; save dst_room
+  LDA.w OOSR_DoorOverrides+2,X : AND.w #$0003 : ASL A : TAX
+  LDA.w OOSR_DirToDoorCheckOff,X     ; A = dir offset ($0000/$000C/$0018/$0024)
+  PLX                                ; X = dst_room
+  PLB : SEC : RTL
+.next
+  TXA : CLC : ADC.w #$0007 : TAX
+  BRA .loop
+.done
+  PLB : CLC : RTL
+}
+
 OOSR2_Bank6C_End:
 print "OOSR2 Core Bank6C Free Space ($6CB000): ", dec($6CB000-OOSR2_Bank6C_End), " bytes"
 assert pc() <= $6CB000, "OOSR2 Core exceeded $6C:A800..$6C:AFFF slice"
@@ -776,6 +841,22 @@ org $01B6C5 ; @hook module=Dungeons name=OOSR2_LoadDoorPtr_1 kind=jsl target=OOS
   JSL OOSR2_LoadDoorPtr
   db $80, $06 ; BRA $01:B6D1 (leaves $01:B6CB..$01:B6D0 intact for d6_chu_gate_97/sky_pit_damage)
 assert pc() == $01B6CB
+
+; Partner-door lookup at Underworld_LoadDoors tail ($01:B744..$01:B755):
+; checks vanilla South neighbor ($A0+$10) plus any OOSR_DoorOverrides partners for $A0.
+assert read4($01B744) == $6918A0A5 && read4($01B752) == $B7592000, "Underworld_LoadDoors South partner check at $01:B744 moved"
+org $01B744 ; @hook module=Dungeons name=OOSR_CheckAdjacentDoors kind=jsl target=OOSR_NextDoorPartner expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=18
+  LDY.w #$0000
+.oosr_adj_loop
+  JSL OOSR_NextDoorPartner
+  BCC .oosr_adj_done
+  PHY
+  JSR $B759 ; Underworld_CheckAdjacentRoomsForOpenDoors
+  PLY
+  BRA .oosr_adj_loop
+.oosr_adj_done
+  NOP #2
+assert pc() == $01B756
 
 assert read4($01B7F7) == $1F83C1BF && read4($01B7FD) == $1F83C0BF, "RoomData_DoorDataPointers lookup at $01:B7F7 moved"
 org $01B7F7 ; @hook module=Dungeons name=OOSR2_LoadDoorPtr_2 kind=jsl target=OOSR2_LoadDoorPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=6
