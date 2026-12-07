@@ -73,7 +73,7 @@ SCROLL_CASE_EXPECTATIONS = [
     ("D5 Glacia Estate",   0x12, 0x10, 0x019D),
     ("D6 Goron Mines",     0x0E, 0x20, 0x019E),
     ("D7 Dragon Ship",     0x18, 0x40, 0x019F),
-    ("D8 Sky Tower",       0x04, 0x80, 0x023D),
+    ("D8 Sky Tower",       0x04, 0x80, 0x02A2),
 ]
 
 
@@ -493,7 +493,7 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
         self.assertEqual(fx_y.get(0x0300), 0x00)
         self.assertEqual(fx_y.get(0x012E), 0x00)
         self.assertEqual(fx_y.get(0x02ED), 0x01)
-        self.assertEqual(fx_y.msgs, [0x023F])
+        self.assertEqual(fx_y.msgs, [0x029C])
 
         # 2. X-bound Book ($0E) via active ItemBindings_Route latch (Y holds Somaria $0F!)
         fx_x_latch = self.make_fx(db=0x1E)
@@ -515,7 +515,7 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
         self.assertEqual(fx_x_latch.cpu.x & 0xFF, 0x03)
         self.assertEqual(fx_x_latch.get(0x037A), 0x20)
         self.assertEqual(fx_x_latch.get(0x02ED), 0x01)
-        self.assertEqual(fx_x_latch.msgs, [0x0240])
+        self.assertEqual(fx_x_latch.msgs, [0x029D])
 
         # 3. X-bound Book ($0E) even when ItemBindingButton latch is idle
         fx_x_idle = self.make_fx(db=0x1E)
@@ -529,7 +529,7 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
         fx_x_idle.put(0xF6, 0x40)        # Pressing X
         fx_x_idle.run_jsl("CheckForBook", db=0x1E, x=0x02)
         self.assertEqual(fx_x_idle.get(0x037A), 0x20)
-        self.assertEqual(fx_x_idle.msgs, [0x0241])
+        self.assertEqual(fx_x_idle.msgs, [0x029E])
 
         # 4. Somaria ($0F) on Y + Y/X/A press MUST be rejected (no Book pose, no translated msg)
         for btn_addr, btn_val, expected_msgs in [
@@ -568,10 +568,10 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
     def test_pedestal_plaques_shrines_zora_castle_and_area30_abi(self) -> None:
         # Shrines ($91, $B0, $A6) & Zora ($1E) Book dispatch
         for area, expected_msg in [
-            (0x91, 0x0241),
-            (0xB0, 0x0242),
-            (0xA6, 0x0243),
-            (0x1E, 0x0244),
+            (0x91, 0x029E),
+            (0xB0, 0x029F),
+            (0xA6, 0x02A0),
+            (0x1E, 0x02A1),
         ]:
             with self.subTest(area=hex(area)):
                 fx = self.make_fx(db=0x1E)
@@ -608,7 +608,7 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
         self.assertEqual(fx_c.get(0x04C6), 0x02)
         self.assertEqual(fx_c.get(0x02ED), 0x01)
         self.assertEqual(fx_c.word16(0x0632), 0x06D0)
-        self.assertEqual(fx_c.msgs, [0x023E])
+        self.assertEqual(fx_c.msgs, [0x029B])
 
         # Full Sprite_B3 ($1EE05F): AreaIndex==#$30 branches to Mountain plaque ($1EE09F)
         fx_30 = self.make_fx(db=0x1E)
@@ -717,11 +717,11 @@ class BookOfSecretsOptionCTest(unittest.TestCase):
         self.assertEqual(fx.get(0x0ED0), 7)   # SprMiscG ($0ED0) = index 7 (D8)
         self.assertEqual(fx.get(0x0D80), 3)
 
-        # Step 3: Librarian_TranslateScroll -> shows $023D (A=$3D, Y=$02 -> NOT clobbered to $01!)
+        # Step 3: Librarian_TranslateScroll -> shows $02A2 (A=$A2, Y=$02 -> NOT clobbered to $01!)
         fx.msgs.clear()
         fx.run_jsr("Sprite_Librarian_Wrapper", db=0x30, x=0)
-        self.assertEqual(fx.msgs, [0x023D])
-        self.assertEqual(fx.word16(0x1CF0), 0x023D)
+        self.assertEqual(fx.msgs, [0x02A2])
+        self.assertEqual(fx.word16(0x1CF0), 0x02A2)
 
         # Finish translation -> returns to idle (0)
         fx.run_jsr("Sprite_Librarian_Wrapper", db=0x30, x=0)

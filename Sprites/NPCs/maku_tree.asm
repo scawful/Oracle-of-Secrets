@@ -85,9 +85,10 @@
 
 ; Maku Seed receipt (see MESSAGES above) + Wave 2 Old/Reborn Maku placeholders.
 ; Named placeholder constants default to existing safe IDs (zero unapproved prose).
-!MakuSeed_Message         = $01BC
-!OldMaku_MsgFallenDormant = $01CA ; placeholder until scawful approves fallen-dormant prose
-!OldMaku_MsgRebornPeace   = $0022 ; placeholder until scawful approves Reborn Maku peacetime prose
+!MakuSeed_Message          = $01BC
+!OldMaku_MsgFallenDormant  = $02A8 ; approved Act III fallen-dormant prose (scawful 2026-12-07)
+!OldMaku_MsgDyingBreathSeed = $02A9 ; approved Act III State 3 dying-breath 8-Essence Maku Seed
+!OldMaku_MsgRebornPeace    = $02AA ; approved Act III Reborn Maku peacetime prose
 !GirlMakuCount            = 27 ; pieces per pose in Data/girl_maku/poses.asm
 ; The body is BG tiles on $5A (sheet $F3); the sprite draws only the face.
 !GirlMakuFaceCount  = 12
@@ -837,8 +838,8 @@ MakuTree_SelectSw80StateMessage:
   .dying_breath_seed
   LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .fallen_dormant
     LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
-    LDA.b #(!MakuSeed_Message&$FF)
-    LDY.b #(!MakuSeed_Message>>8)
+    LDA.b #(!OldMaku_MsgDyingBreathSeed&$FF)
+    LDY.b #(!OldMaku_MsgDyingBreathSeed>>8)
     PLB
     SEC
     RTL

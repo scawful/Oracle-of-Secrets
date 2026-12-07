@@ -1912,10 +1912,20 @@ WaywardQuest_MsgTable:
   dw $0019 ; [18] !WMsg_ElderChat       - Wise Staff Elder greeting
 
 ; Show solicited message by WaywardQuest_MsgTable index in A (preserves X).
+; Overrides OW $23 townsfolk/elder with Act III Siege ($02A3/$02A4) or Peacetime ($02AD)
+; and returns C=0 on override so unrelated quest/rupee side effects never fire.
 WaywardQuest_ShowSolicitedIdx:
 {
+  STA.b $00
+if defined("ACT3_DIALOGUE_PACK_INCLUDED")
+  JSL Act3Dialogue_CheckWaywardOverride : BCC .normal
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+    CLC
+    RTS
+.normal
+endif
   PHX
-  ASL A : TAX
+  LDA.b $00 : ASL A : TAX
   LDA.l WaywardQuest_MsgTable, X
   PHA
   LDA.l WaywardQuest_MsgTable+1, X : TAY
@@ -1962,6 +1972,15 @@ WaywardRoster_LoadMsgArgs:
 
 WaywardRoster_ShowSolicitedMsg:
 {
+  STA.b $00
+if defined("ACT3_DIALOGUE_PACK_INCLUDED")
+  JSL Act3Dialogue_CheckWaywardOverride : BCC .normal
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+    CLC
+    RTS
+.normal
+endif
+  LDA.b $00
   JSR WaywardRoster_LoadMsgArgs
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
   RTS

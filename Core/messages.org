@@ -2251,3 +2251,175 @@ Five Rock Sirloins! Now THAT
 You obtained Quarter Magic!
 [2]Your magic consumption is
 [3]cut to a quarter!
+
+** 29B - !PedestalMsg_CastleMoat (OW $1B — Kalyxo Castle Moat (drawbridge seal))
+[S:02]By Kalyxo's oath,
+[2]this moat bars
+[3]the restless sea.[K]
+[V]Read the old seal
+[V]with true eyes,
+[V]and let it wake.
+
+** 29C - !PedestalMsg_GoronDesert (OW $36 — Goron Desert (Red Rock / D6 Mines approach))
+[S:02]Beneath red stone
+[2]sleep crystals of
+[3]the first Mirror.[K]
+[V]Goron hammers dug
+[V]too deep, and the
+[V]Abyss answered.
+
+** 29D - !PedestalMsg_Fortress (OW $4B — Fortress of Secrets (Eon Abyss gate))
+[S:02]Here sleeps the
+[2]prisoner of the
+[3]Eon Abyss.[K]
+[V]Only a Maku Seed
+[V]of eight Essences
+[V]unseals this gate.
+
+** 29E - !PedestalMsg_ShrineWisdom (OW $91 — Shrine of Wisdom (Sea Zora islet))
+[S:02]Calm waters keep
+[2]the Shrine of
+[3]Wisdom.[K]
+[V]Zora sages carved
+[V]this trial to
+[V]test clear sight.
+
+** 29F - !PedestalMsg_ShrinePower (OW $B0 — Shrine of Power (Goron Coast east))
+[S:02]Stone yields only
+[2]to an unbending
+[3]arm.[K]
+[V]Claim the strength
+[V]within to earn
+[V]Power's Pendant.
+
+** 2A0 - !PedestalMsg_ShrineCourage (OW $A6 — Shrine of Courage (Jungle Island, post-D7))
+[S:02]Step where shadow
+[2]grows deepest,
+[3]without turning.[K]
+[V]The final Pendant
+[V]wakes the sacred
+[V]blade of Kalyxo.
+
+** 2A1 - !PedestalMsg_ZoraTemple (OW $1E — Zora Temple (non-Song Book of Secrets read))
+[S:02]These temple
+[2]waters answer no
+[3]mortal hand.[K]
+[V]Play the Zora's
+[V]song here to part
+[V]the hidden way.
+
+** 2A2 - !BookMsg_D8_SkyTower / !LibrarianMsg_ScrollD8 (D8 Tower of the Triforce Scroll (8th $00B6 placeholder))
+[S:02]Above the clouds
+[2]rises the Tower
+[3]of the Triforce.[K]
+[V]Loomi and Wind
+[V]Tribe kept the
+[V]eighth Essence[K]
+[V]beyond reach of
+[V]any shadow from
+[V]the Abyss below.
+
+** 2A3 - !WaywardMsg_SiegeVillager (OW $23 — Wayward Village townsfolk (during Moblin Siege))
+[S:02]Moblins raided
+[2]the square! Stay
+[3]sharp, [L]![K]
+[V]Impa still waits
+[V]inside the Hall
+[V]of Secrets.
+
+** 2A4 - !WaywardMsg_SiegeElder (OW $23 — Wayward Village Wise Elder (during Moblin Siege))
+[S:02]Dark beasts pour
+[2]across Kalyxo
+[3]since dusk fell.[K]
+[V]Even the Maku
+[V]glade has fallen
+[V]eerily silent[...]
+
+** 2A5 - !CastleMsg_SiegeGuard (OW $0B — Kalyxo Castle Courtyard Guard (during Moblin Siege))
+[S:02]Moblins breached
+[2]the outer wall!
+[3]We hold the gate![K]
+[V]A dread power
+[V]stirs inside the
+[V]upper keep now[...]
+
+** 2A6 - !ImpaZelda_MsgReveal (Room $0012 — Hall of Secrets (Impa drops disguise -> Zelda 4BPP))
+[W:02][S:03]Forgive my guise,
+[2][L]. I am
+[3]Princess Zelda.[K]
+[V]I came in secret
+[V]to aid Farore.
+[V]Now Maku fell[...][K]
+[V]Claim the eighth
+[V]Essence in the
+[V]Sky for his Seed.
+
+** 2A7 - !ImpaZelda_MsgPostReveal (Room $0012 — Hall of Secrets (Zelda repeat guidance during Siege))
+[W:02][S:03]I will guard this
+[2]Hall while the
+[3]siege endures.[K]
+[V]Unite all eight
+[V]Essences, then
+[V]wake Maku's Seed!
+
+** 2A8 - !OldMaku_MsgFallenDormant (SW $80 — Fallen Old Maku Tree (< 8 Essences or post-Seed hushed hollow))
+[W:02][S:03]The scarred trunk
+[2]is still[...]
+[3]A soft voice hums.[K]
+[V]A golden Seed
+[V]sleeps within me.
+[V]Bring all eight[K]
+[V]Essences to wake
+[V]my last light.
+[V]My kin stays safe.
+
+** 2A9 - !OldMaku_MsgDyingBreathSeed (optional upgrade for State 3) (SW $80 — Old Maku Dying-Breath Spirit awakens at 8 Essences ($FF))
+[W:02][S:03][L][...] All
+[2]eight Essences
+[3]warm my roots.[K]
+[V]Take my last gift
+[V]- the Maku Seed.
+[V]Unseal the gate[K]
+[V]of the Fortress,
+[V]and let Kalyxo
+[V]bloom once more.
+
+** 2AA - !OldMaku_MsgRebornPeace (SW $80 — Reborn Maku Tree (Peacetime))
+[W:02][S:03]Ah, [L]! Feel
+[2]the warm breeze
+[3]in my new leaves![K]
+[V]Old roots sleep,
+[V]yet Kalyxo blooms
+[V]bright once more.
+
+** 2AB - !ImpaZelda_MsgPeacetime (OW $23 / Room $0012 — Revealed Princess Zelda (Peacetime))
+[W:02][S:03]You did it, [L]!
+[2]Farore and Kalyxo
+[3]are safe at last.[K]
+[V]Hyrule owes you
+[V]its peace again.
+[V]Thank you, hero.
+
+** 2AC - !LinksHouseMsg_Peacetime (OW $33 / Room $0104 — Link's House (Peacetime))
+[S:02]Dawn breaks calm
+[2]over Kalyxo's
+[3]quiet shore.[K]
+[V]Rest well, [L],
+[V]or roam the isle
+[V]in newfound peace.
+
+** 2AD - !WaywardMsg_PeacetimeVillager (OW $23 — Wayward Village townsfolk (Peacetime))
+[S:02]The Moblins fled
+[2]at sunrise! Our
+[3]square is lively![K]
+[V]Three cheers for
+[V][L], the hero
+[V]of Kalyxo!
+
+** 2AE - !CastleMsg_PeacetimeGuard (OW $0B — Kalyxo Castle Courtyard Guard (Peacetime))
+[S:02]The shadow left
+[2]the upper keep
+[3]and our moat![K]
+[V]Walk tall, [L].
+[V]Kalyxo Castle
+[V]salutes you!

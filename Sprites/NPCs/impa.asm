@@ -65,9 +65,9 @@ Impa_SetSpawnPointFlag:
 
 ; Progression-aware Hall of Secrets / Wayward hint & Impa=Zelda reveal dispatch (Q4 Opt A).
 ; Named placeholder constants default to existing safe IDs (zero unapproved prose).
-!ImpaZelda_MsgReveal     = $0247 ; placeholder until scawful approves Impa=Zelda reveal prose
-!ImpaZelda_MsgPostReveal = $0247 ; placeholder post-reveal guidance tier in HoS/Wayward
-!ImpaZelda_MsgPeacetime  = $0240 ; placeholder peacetime greeting after !MakuTree_GameCleared
+!ImpaZelda_MsgReveal     = $02A6 ; approved Act III Impa=Zelda reveal (scawful 2026-12-07)
+!ImpaZelda_MsgPostReveal = $02A7 ; approved post-reveal guidance tier in HoS $0012
+!ImpaZelda_MsgPeacetime  = $02AB ; approved peacetime greeting after !MakuTree_GameCleared
 
 ; Entry: M=8, X=8, DBR=$05 (from Zelda_AtSanctuary $05EE15), X = sprite slot.
 ; Exit:  A = message lo, Y = message hi; X, DBR, M/X preserved for

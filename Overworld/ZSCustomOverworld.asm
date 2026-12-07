@@ -6974,6 +6974,7 @@ Link_Read_Interupt:
     else
     LDA.w Pool_Overworld_SignText_New, Y
     endif
+    JSL.l Oracle_Act3Dialogue_CheckLinksHouseSign
 
     PLB
 

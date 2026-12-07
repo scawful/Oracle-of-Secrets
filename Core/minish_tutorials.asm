@@ -52,6 +52,7 @@ MinishTutorialPointers:
   LDA.b #QuarterMagic_29A>>16 : STA.l $7F71C2+($29A*3)
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
+  JSL Act3Dialogue_InstallMessagePointers
   PLA
   ; Replay SEP #$30 / PLB / RTL; PLB consumes the original routine's PHB.
   SEP #$30
@@ -211,3 +212,5 @@ QuarterMagic_29A:
   db $2E, $1A, $2B, $2D, $1E, $2B, $3E, $7F
 assert pc() <= $6AB000, "ImpaTelepathy_036 + QuarterMagic_29A crossed Bank $6A tail ($6AAE00-$6AAFFF)"
 pullpc
+
+incsrc "Core/act3_dialogue_pack.asm"

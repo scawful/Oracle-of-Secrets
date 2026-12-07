@@ -271,7 +271,11 @@ HylianGuard_ParryWeapon:
 .skip
   RTL
 .hylian
+if !OOS_UNITTEST_HYLIAN_GUARD == 0
+  JSL Act3Dialogue_HylianGuardSkipParry : BCS .skip
+else
   LDA.w SprSubtype, X : AND.b #$08 : BNE .skip
+endif
   ; index = pose*8 + dir*2 (pose 0 patrol, 1 alert, 2 lunge; same rules as the draw)
   LDA.w SprMiscC, X : AND.b #$03 : ASL A : STA.b $00
   LDA.w SprType, X : CMP.b #$44 : BEQ .got_pose
@@ -1108,7 +1112,11 @@ HylianGuard_CheckContact:
   LDA.w SprSubtype, X : AND.b #$08 : BEQ .hostile
   JSR HylianGuard_IsHylianSheet : BCS .friendly
 .hostile
+if !OOS_UNITTEST_HYLIAN_GUARD == 0
+  JML Act3Dialogue_CastleGuardInteract
+else
   JML $06F121 ; Sprite_CheckDamageToLink_long
+endif
 .friendly
   CLC
   RTL

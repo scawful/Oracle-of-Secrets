@@ -101,13 +101,13 @@ class Wave2SourceContractTests(unittest.TestCase):
     def test_pedestal_plaque_unified_indexed_table(self) -> None:
         ped = (ROOT / "Sprites/Objects/pedestal.asm").read_text(encoding="utf-8")
         for sym in (
-            "!PedestalMsg_CastleMoat     = $00B6",
-            "!PedestalMsg_GoronDesert    = $00B6",
-            "!PedestalMsg_Fortress       = $00B6",
-            "!PedestalMsg_ShrineWisdom   = $00B6",
-            "!PedestalMsg_ShrinePower    = $00B6",
-            "!PedestalMsg_ShrineCourage  = $00B6",
-            "!PedestalMsg_ZoraTemple     = $00B6",
+            "!PedestalMsg_CastleMoat     = $029B",
+            "!PedestalMsg_GoronDesert    = $029C",
+            "!PedestalMsg_Fortress       = $029D",
+            "!PedestalMsg_ShrineWisdom   = $029E",
+            "!PedestalMsg_ShrinePower    = $029F",
+            "!PedestalMsg_ShrineCourage  = $02A0",
+            "!PedestalMsg_ZoraTemple     = $02A1",
             "!PedestalMsg_Hylian         = $00B6",
             "PedestalPlaque_Areas:",
             "db $1B, $36, $4B, $91, $B0, $A6, $1E",
@@ -383,7 +383,8 @@ class Wave2Compiled65816Tests(unittest.TestCase):
                 int.from_bytes(self.rom[snes_to_pc(msgs_addr) + 2 * i:snes_to_pc(msgs_addr) + 2 * i + 2], "little")
                 for i in range(7)
             ]
-            self.assertEqual(msgs, [0x00B6] * 7)
+            expected_plaque_msgs = [0x029B, 0x029C, 0x029D, 0x029E, 0x029F, 0x02A0, 0x02A1]
+            self.assertEqual(msgs, expected_plaque_msgs)
 
             shown: list[int] = []
             show_uncond = self.labels["Oracle_Sprite_ShowMessageUnconditional"]
@@ -398,17 +399,17 @@ class Wave2Compiled65816Tests(unittest.TestCase):
 
             h.handle_stub = _hook  # type: ignore[method-assign]
 
-            # 1. All 7 areas with Book held (Y=1) dispatch table message $00B6
-            for area in areas:
+            # 1. All 7 areas with Book held (Y=1) dispatch approved table message ($029B..$02A1)
+            for area, expected_msg in zip(areas, expected_plaque_msgs):
                 shown.clear()
                 h.put(0x7E008A, area)
                 h.put(0x7EF29E, 0x20)  # Zora already opened so it reads plaque
                 h.put(0x7EF280 + 0x1B, 0x20)  # Castle moat already opened
                 h.put(0x7E04C6, 0x00)
                 h.call("PedestalPlaque", y=1, long_return=False, db=0x30)
-                self.assertEqual(shown, [0x00B6], f"Area ${area:02X} failed Book read")
+                self.assertEqual(shown, [expected_msg], f"Area ${area:02X} failed Book read")
 
-            # 2. Castle Moat ($1B) unopened triggers drawbridge ($04C6=2) + CameraCache + msg
+            # 2. Castle Moat ($1B) unopened triggers drawbridge ($04C6=2) + CameraCache + msg $029B
             shown.clear()
             h.put(0x7E008A, 0x1B)
             h.put(0x7EF280 + 0x1B, 0x00)
@@ -417,7 +418,7 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             h.call("PedestalPlaque", y=1, long_return=False, db=0x30)
             self.assertEqual(h.get(0x7E04C6), 0x02)
             self.assertEqual(h.get16(self.labels["Oracle_CameraCache"]), 0x0345)
-            self.assertEqual(shown, [0x00B6])
+            self.assertEqual(shown, [0x029B])
 
             # 3. Zora Temple ($1E) unopened with SongFlag==3 triggers $04C6=1, clears SongFlag, no msg
             shown.clear()

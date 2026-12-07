@@ -20,7 +20,7 @@
 ;
 ; Originally by XaserLE, updated by scawful
 
-!BookMsg_D8_SkyTower    = $00B6
+!BookMsg_D8_SkyTower    = $02A2
 
 ; Tight moat/bridge-approach coordinate box on OW $1B (Small 32x32, origin $0600,$0600):
 ; Covers south bank posts (cols 14-17, row 12) and the two flanking wooden signs

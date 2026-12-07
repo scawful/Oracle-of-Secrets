@@ -14,13 +14,13 @@
 ; Secrets ($4B), Shrine of Wisdom ($91), Shrine of Power ($B0), Shrine of
 ; Courage ($A6), Zora Temple ($1E, non-Song read).
 
-!PedestalMsg_CastleMoat     = $00B6
-!PedestalMsg_GoronDesert    = $00B6
-!PedestalMsg_Fortress       = $00B6
-!PedestalMsg_ShrineWisdom   = $00B6
-!PedestalMsg_ShrinePower    = $00B6
-!PedestalMsg_ShrineCourage  = $00B6
-!PedestalMsg_ZoraTemple     = $00B6
+!PedestalMsg_CastleMoat     = $029B
+!PedestalMsg_GoronDesert    = $029C
+!PedestalMsg_Fortress       = $029D
+!PedestalMsg_ShrineWisdom   = $029E
+!PedestalMsg_ShrinePower    = $029F
+!PedestalMsg_ShrineCourage  = $02A0
+!PedestalMsg_ZoraTemple     = $02A1
 !PedestalMsg_Hylian         = $00B6
 
 pushpc

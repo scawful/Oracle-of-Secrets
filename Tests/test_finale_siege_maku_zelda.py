@@ -508,7 +508,7 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         h.call_jsl(self.sym("MakuTree_SelectSw80StateMessage"), x=2, db=0x30)
         self.assertFalse(h.cpu.c)
 
-        # 2. Fallen / dormant-Seed (!MakuTree_OldMakuDead, Crystals < $FF) -> state 1, song $F1, msg $01CA, no Seed
+        # 2. Fallen / dormant-Seed (!MakuTree_OldMakuDead, Crystals < $FF) -> state 1, song $F1, msg $02A8, no Seed
         h.put(MAKU_QUEST, MAKU_MET | MAKU_OLD_MAKU_DEAD)
         h.put(CRYSTALS, 0x7F)
         h.call_jsl(self.sym("MakuTree_PrepSw80State"), x=2, db=0x30)
@@ -516,31 +516,31 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         self.assertEqual(h.get(0x012C), 0xF1)
         h.call_jsl(self.sym("MakuTree_SelectSw80StateMessage"), x=2, db=0x30)
         self.assertTrue(h.cpu.c)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x01CA)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A8)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_HAS_SEED, 0)
 
-        # 3. Dying-breath awakening (Q5 Opt A: !MakuTree_OldMakuDead, Crystals == $FF) -> state 3, grants Seed ($01BC) once
+        # 3. Dying-breath awakening (Q5 Opt A: !MakuTree_OldMakuDead, Crystals == $FF) -> state 3, grants Seed ($02A9) once
         h.put(CRYSTALS, 0xFF)
         h.call_jsl(self.sym("MakuTree_PrepSw80State"), x=2, db=0x30)
         self.assertEqual(h.get(SPR_MISCE + 2), 0x03)
         self.assertEqual(h.get(0x012C), 0x03)
         h.call_jsl(self.sym("MakuTree_SelectSw80StateMessage"), x=2, db=0x30)
         self.assertTrue(h.cpu.c)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x01BC)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A9)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_HAS_SEED, MAKU_HAS_SEED)
-        # Second talk does NOT double-grant Seed; returns dormant placeholder $01CA
+        # Second talk does NOT double-grant Seed; returns dormant fallen msg $02A8
         h.call_jsl(self.sym("MakuTree_SelectSw80StateMessage"), x=2, db=0x30)
         self.assertTrue(h.cpu.c)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x01CA)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A8)
 
-        # 4. Peacetime Reborn Maku (!MakuTree_GameCleared set even alongside !MakuTree_OldMakuDead) -> state 2, song $03, msg $0022
+        # 4. Peacetime Reborn Maku (!MakuTree_GameCleared set even alongside !MakuTree_OldMakuDead) -> state 2, song $03, msg $02AA
         h.put(MAKU_QUEST, MAKU_MET | MAKU_HAS_SEED | MAKU_OLD_MAKU_DEAD | MAKU_GAME_CLEARED)
         h.call_jsl(self.sym("MakuTree_PrepSw80State"), x=2, db=0x30)
         self.assertEqual(h.get(SPR_MISCE + 2), 0x02)
         self.assertEqual(h.get(0x012C), 0x03)
         h.call_jsl(self.sym("MakuTree_SelectSw80StateMessage"), x=2, db=0x30)
         self.assertTrue(h.cpu.c)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0022)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02AA)
 
     def test_girl_maku_5a_invariant_safe_across_all_states(self) -> None:
         h = Compiled65816Harness(self.lib, self.rom, self.syms, self._base_stubs())
@@ -585,20 +585,20 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0240)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, 0)
 
-        # 2. Old Maku dead in HoS ($0012): triggers reveal, sets !MakuTree_ZeldaRevealed, resets SprMiscD
+        # 2. Old Maku dead in HoS ($0012): triggers reveal ($02A6), sets !MakuTree_ZeldaRevealed, resets SprMiscD
         h.put(MAKU_QUEST, MAKU_MET | MAKU_OLD_MAKU_DEAD)
         h.put(SPR_MISCD + 3, 0x03)
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0247)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A6)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
         self.assertEqual(h.get(SPR_MISCD + 3), 0x00)
         self.assertEqual(h.cpu.db, 0x05, "Must preserve caller DBR=$05")
         self.assertEqual(h.cpu.x & 0xFF, 3, "Must preserve sprite slot X")
 
-        # 3. Post-reveal talk keeps SprMiscD untouched and returns post-reveal tier
+        # 3. Post-reveal talk keeps SprMiscD untouched and returns post-reveal tier ($02A7)
         h.put(SPR_MISCD + 3, 0x03)
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0247)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A7)
         self.assertEqual(h.get(SPR_MISCD + 3), 0x03)
 
         # 4. Wayward Village ($23 LW) also supports reveal; unrelated OW $33 does NOT
@@ -612,11 +612,11 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
 
-        # 5. Peacetime (!MakuTree_GameCleared): ensures revealed, resets SprMiscD, returns peacetime msg $0240
+        # 5. Peacetime (!MakuTree_GameCleared): ensures revealed, resets SprMiscD, returns peacetime msg $02AB
         h.put(MAKU_QUEST, MAKU_MET | MAKU_GAME_CLEARED)
         h.put(SPR_MISCD + 3, 0x06)
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
-        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0240)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02AB)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
         self.assertEqual(h.get(SPR_MISCD + 3), 0x00, ".peacetime must reset SprMiscD to trigger 4BPP upload")
 

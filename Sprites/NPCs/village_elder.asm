@@ -55,6 +55,13 @@ Sprite_VillageElder_Main:
     %ShowSolicitedMessage($24D)
     RTS
   .not_cursed
+  ; Post-D7 Moblin Siege (!MakuTree_SiegeActive, superseded by !MakuTree_GameCleared):
+  ; Elder shares the Maku glade crisis warning ($02A4).
+  LDA.l MakuTreeQuest : BIT.b #!MakuTree_GameCleared : BNE .after_siege
+  BIT.b #!MakuTree_SiegeActive : BEQ .after_siege
+    %ShowSolicitedMessage($2A4)
+    RTS
+  .after_siege
   ; Post-D1 hint: look into the missing Ranch Girl (beat 10). Skipped once
   ; Link owns the Ocarina (the girl is already found).
   LDA.l $7EF37A : AND.b #!Crystal_D1_MushroomGrotto : BEQ .default_dialog

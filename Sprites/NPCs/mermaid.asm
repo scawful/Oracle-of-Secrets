@@ -143,7 +143,7 @@ Sprite_Mermaid_Main:
   !LibrarianMsg_TeachSongOfSecrets = $01A2
   ; D8 scroll text not written yet: glyph placeholder $00B6
   ; (matches Items/book_of_secrets.asm !BookMsg_D8_SkyTower).
-  !LibrarianMsg_ScrollD8           = $00B6
+  !LibrarianMsg_ScrollD8           = $02A2
 
   LibrarianHandler:
   {
