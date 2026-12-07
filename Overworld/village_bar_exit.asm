@@ -95,7 +95,7 @@ VillageBar_ExitPrecheck:
   ; ($7EC137). Opening the World Map on Light/Dark World overwrites $7EC108/$7EC10A
   ; for Link's blinking dot while leaving $7EC100 == $002A, so skipping on
   ; `$7EC100 == $002A` would keep clobbered return coordinates when leaving SW $80.
-  CMP.w #$0012 : BNE .exit
+  CMP.w #$0012 : BNE .check_tail_palace
     PHB : PHK : PLB
     PHX
     LDX.b #$30
@@ -109,6 +109,18 @@ VillageBar_ExitPrecheck:
     REP #$20
     PLX
     PLB
+    BRA .exit
+
+  .check_tail_palace
+  ; Room $005F (D2 Tail Palace entrance -> Exit #4 -> OW $2F):
+  ; Ensure OW $2F overlay bit 5 ($20) in $7EF2AF is set before
+  ; Overworld_LoadOverlay runs so exiting Rm $005F never traps Link inside
+  ; the closed purple doorway tiles ($0A91/$0A96 at $0328/$03A8). Never runs
+  ; when approaching OW $2F on the overworld, preserving earned D2 opening.
+  CMP.w #$005F : BNE .exit
+    SEP #$20
+    LDA.l $7EF2AF : ORA.b #$20 : STA.l $7EF2AF
+    REP #$20
     BRA .exit
 }
 
