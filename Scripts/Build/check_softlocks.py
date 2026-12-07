@@ -95,7 +95,20 @@ GAP_RULES = frozenset({
 # is copied into the report. Example:
 # {"dungeon": "D1_mushroom_grotto", "rule": "one_way_trap", "room": "$009",
 #  "reason": "Red turnstile drop is the designed shortcut back to the hub."}
-ALLOWLIST: tuple[dict[str, Any], ...] = ()
+ALLOWLIST: tuple[dict[str, Any], ...] = (
+    {
+        "dungeon": "D3_kalyxo_castle",
+        "rule": "big_key_missing",
+        "room": "$029",
+        "reason": "Kalyxo Castle Big Key (item 0x32) lives in basement room $0080, outside this 14-room set.",
+    },
+    {
+        "dungeon": "D5_glacia_estate",
+        "rule": "stair_unresolved",
+        "room": "$0CC",
+        "reason": "Stair index 1 at (50,41) targets expanded room $012F via OOSR 16-bit stair override (Tests/test_oosr_16bit_stairs.py).",
+    },
+)
 
 
 @dataclass(frozen=True)
