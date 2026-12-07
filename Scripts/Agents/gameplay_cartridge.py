@@ -73,11 +73,125 @@ def selected_cartridge(actual: str | None = None) -> tuple[Path, str]:
     return Path(chosen["playable"]).expanduser(), chosen["playable_sha256"]
 
 
-def check_gameplay_sha(actual: str) -> Path:
+PINNED_PLAYABLE_ENV = "OOS_PINNED_PLAYABLE_SHA256"
+HISTORY_LIMIT = 16
+
+
+def _normalize_sha256(value: str | None) -> str | None:
+    if not value:
+        return None
+    text = value.strip().lower()
+    if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
+        raise ValueError(f"Invalid SHA-256 digest {value!r}; expected 64 hex characters")
+    return text
+
+
+def check_pinned_playable_sha(actual: str, pinned_sha: str, path: Path | None = None) -> Path:
+    """Verify a read-only pinned snapshot against current, lanes, or recorded promotion history.
+
+    Prevents an unrelated mid-flight live-ROM promotion from breaking a read-only
+    review or proof job that explicitly pinned a previously verified playable SHA-256,
+    while still refusing any unrecorded/unverified ROM bytes.
+    """
+    expected = _normalize_sha256(pinned_sha)
+    actual_norm = _normalize_sha256(actual)
+    if actual_norm != expected:
+        raise ValueError(
+            f"Pinned playable SHA mismatch: ROM is {actual_norm}, expected pinned {expected}."
+        )
+    sel_path = path or selection_path()
+    selection = read_selection(sel_path)
+    candidates: list[dict] = []
+    current = selection.get("current")
+    if isinstance(current, dict):
+        candidates.append(current)
+    for entry in (selection.get("lanes") or {}).values():
+        if isinstance(entry, dict):
+            candidates.append(entry)
+    for entry in (selection.get("history") or []):
+        if isinstance(entry, dict):
+            candidates.append(entry)
+    for entry in candidates:
+        if str(entry.get("playable_sha256", "")).lower() == expected:
+            playable = entry.get("playable")
+            return Path(playable).expanduser() if playable else sel_path
+    raise ValueError(
+        f"Pinned SHA {expected} is not a recorded verified playable cartridge in {sel_path}."
+    )
+
+
+def check_gameplay_sha(actual: str, pinned_sha: str | None = None) -> Path:
     """On a configured Oracle host, aliases and in-memory copies must match the selection."""
+    if pinned_sha is None:
+        pinned_sha = os.environ.get(PINNED_PLAYABLE_ENV) or None
+    if pinned_sha:
+        return check_pinned_playable_sha(actual, pinned_sha)
     path = selection_path()
     selected, expected = selected_cartridge(actual)
     if actual != expected:
         raise ValueError(f"STALE or unverified gameplay cartridge {actual}. "
                          f"Selected {selected} ({expected}). See {path}.")
     return selected
+
+
+def record_promotion(
+    *,
+    project: Path,
+    editable: Path,
+    editable_sha256: str,
+    playable: Path,
+    playable_sha256: str,
+    source: str,
+    rollback: Path | str | None = None,
+    evidence: Path | str | None = None,
+    promoted_by: str | None = None,
+    promoted_at: str | None = None,
+    git_commit: str | None = None,
+    path: Path | None = None,
+) -> dict:
+    """Atomically update gameplay_cartridge.json, moving prior `current` into `history`."""
+    sel_path = path or selection_path()
+    if sel_path.is_file():
+        selection = read_selection(sel_path)
+    else:
+        selection = {"version": 1, "current": {}, "lanes": {}}
+    prev = selection.get("current")
+    history = list(selection.get("history") or [])
+    if isinstance(prev, dict) and prev.get("playable_sha256"):
+        if prev.get("playable_sha256") != playable_sha256 or prev.get("editable_sha256") != editable_sha256:
+            archived = dict(prev)
+            if promoted_at:
+                archived.setdefault("superseded_at", promoted_at)
+            history = [h for h in history if h.get("playable_sha256") != archived.get("playable_sha256")]
+            history.append(archived)
+            if len(history) > HISTORY_LIMIT:
+                history = history[-HISTORY_LIMIT:]
+    new_current = dict(prev) if isinstance(prev, dict) else {}
+    new_current.update({
+        "project": str(project.expanduser().resolve()),
+        "editable": str(editable.expanduser().resolve()),
+        "editable_sha256": _normalize_sha256(editable_sha256),
+        "playable": str(playable.expanduser().resolve()),
+        "playable_sha256": _normalize_sha256(playable_sha256),
+        "source": source,
+    })
+    if rollback is not None:
+        new_current["rollback"] = str(rollback)
+    if evidence is not None:
+        new_current["evidence"] = str(evidence)
+    if promoted_by:
+        new_current["promoted_by"] = promoted_by
+    if promoted_at:
+        new_current["promoted_at"] = promoted_at
+    if git_commit:
+        new_current["git_commit"] = git_commit
+    selection["version"] = 1
+    selection["current"] = new_current
+    if history:
+        selection["history"] = history
+    selection.setdefault("lanes", {})
+    sel_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = sel_path.with_name(f".{sel_path.name}.tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, sel_path)
+    return selection

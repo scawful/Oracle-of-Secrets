@@ -544,15 +544,80 @@ def cmd_bookmark(args) -> int:
     return 0
 
 
+DEFAULT_FARM_HOST = os.environ.get("OOS_FARM_DEFAULT_HOST", "mm")
+
+
+def _load_farm_module(farm=None):
+    if farm is not None:
+        return farm
+    spec = importlib.util.spec_from_file_location("oos_farm", REPO / "Scripts" / "Farm" / "farm.py")
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+def pick_farm_host(preferred_host: str = DEFAULT_FARM_HOST, farm=None) -> tuple[str, int, int] | None:
+    """Return (host_name, free_slots, total_slots) for a reachable farm host with free slots."""
+    farm_mod = _load_farm_module(farm)
+    all_hosts = farm_mod.hosts()
+    candidates: list[tuple[str, dict]] = []
+    if preferred_host and preferred_host != "auto":
+        if preferred_host in all_hosts:
+            candidates.append((preferred_host, all_hosts[preferred_host]))
+    else:
+        candidates.extend(all_hosts.items())
+    best: tuple[str, int, int] | None = None
+    for name, host in candidates:
+        status = farm_mod.host_status(host)
+        if not status:
+            continue
+        slots = status.get("slots") or []
+        idle = sum(1 for slot in slots if not slot.get("busy"))
+        if idle > 0 and (best is None or idle > best[1]):
+            best = (name, idle, len(slots))
+    return best
+
+
+def build_farm_submit_argv(
+    *,
+    host: str,
+    owner: str,
+    purpose: str,
+    run_dir: str | Path,
+    rom: str | Path,
+    command: list[str],
+    deadline: float = 600,
+    files: list[str] | None = None,
+    battery: str | None = None,
+    bookmark: str | None = None,
+) -> list[str]:
+    argv = [
+        sys.executable,
+        str(REPO / "Scripts" / "Farm" / "farm.py"),
+        "submit",
+        "--host", host,
+        "--owner", owner,
+        "--purpose", purpose,
+        "--rom", str(rom),
+        "--deadline", str(int(deadline)),
+        "--run-dir", str(run_dir),
+    ]
+    if battery:
+        argv += ["--battery", str(battery)]
+    if bookmark:
+        argv += ["--bookmark", str(bookmark)]
+    for path in files or []:
+        argv += ["--file", str(path)]
+    argv += ["--", *command]
+    return argv
+
+
 def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
     """One log line naming farm hosts with free slots, or None when none are free."""
-    if farm is None:
-        spec = importlib.util.spec_from_file_location("oos_farm", REPO / "Scripts" / "Farm" / "farm.py")
-        farm = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(farm)
+    farm_mod = _load_farm_module(farm)
     free = []
-    for name, host in farm.hosts().items():
-        status = farm.host_status(host)
+    for name, host in farm_mod.hosts().items():
+        status = farm_mod.host_status(host)
         if not status:
             continue
         slots = status.get("slots") or []
@@ -562,7 +627,7 @@ def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
     if not free:
         return None
     return (f"local Mesen lane busy; farm has {', '.join(free)}. A driver that takes {{socket}} and {{rom}} "
-            f"can run there now: Scripts/Farm/farm.py submit --host auto --owner {owner} "
+            f"can run there now: Scripts/Farm/farm.py submit --host {DEFAULT_FARM_HOST} --owner {owner} "
             f"--purpose {purpose!r} --rom ROM [--file DRIVER] -- python3 {{inputs}}/DRIVER {{socket}} {{out}}")
 
 
@@ -846,11 +911,70 @@ def _stop_group(child: subprocess.Popen, log) -> bool:
     return False
 
 
-def cmd_run(args) -> int:
+def cmd_farm_route(args, farm=None) -> int:
+    """Report whether a headless mesen job should route to farm or run locally."""
+    preferred = args.host or DEFAULT_FARM_HOST
+    picked = pick_farm_host(preferred, farm=farm)
+    q = heavy_lock.queue_status("mesen")
+    local_busy = bool(q.get("holders"))
+    payload = {
+        "route": "farm" if picked else "local",
+        "preferred_host": preferred,
+        "selected_host": picked[0] if picked else None,
+        "free_slots": picked[1] if picked else 0,
+        "total_slots": picked[2] if picked else 0,
+        "local_mesen_busy": local_busy,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        if picked:
+            print(f"route=farm host={picked[0]} ({picked[1]}/{picked[2]} free, local_busy={local_busy})")
+        else:
+            print(f"route=local (farm {preferred} unavailable/full, local_busy={local_busy})")
+    return 0
+
+
+def cmd_run(args, farm=None, runner=None) -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         print("run: give the command after --", file=sys.stderr)
         return 2
+    # Farm-first routing when --farm-rom is supplied (and --local is not forced).
+    if getattr(args, "farm_rom", None) and not getattr(args, "local", False) and args.lane == "mesen":
+        preferred = getattr(args, "farm_host", None) or DEFAULT_FARM_HOST
+        picked = pick_farm_host(preferred, farm=farm)
+        if picked is not None:
+            host_name, free_slots, total_slots = picked
+            print(
+                f"native_session: farm-first routing to {host_name} ({free_slots}/{total_slots} free); "
+                f"pass --local to force local Mesen lane",
+                file=sys.stderr,
+            )
+            submit_argv = build_farm_submit_argv(
+                host=host_name,
+                owner=args.owner,
+                purpose=args.purpose,
+                run_dir=args.run_dir,
+                rom=args.farm_rom,
+                command=command,
+                deadline=args.deadline,
+                files=getattr(args, "farm_file", None),
+                battery=getattr(args, "farm_battery", None),
+                bookmark=getattr(args, "farm_bookmark", None),
+            )
+            run_fn = runner or (lambda cmd: subprocess.run(cmd).returncode)
+            return int(run_fn(submit_argv))
+        if getattr(args, "farm_only", False):
+            print(
+                f"native_session: farm host {preferred!r} has no free slots and --farm-only was set",
+                file=sys.stderr,
+            )
+            return 3
+        print(
+            f"native_session: farm host {preferred!r} unavailable/full; falling back to local mesen lane",
+            file=sys.stderr,
+        )
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
                             wait=args.wait, poll=args.poll, lane=args.lane, max_run=args.max_run)
     code = None
@@ -1046,6 +1170,18 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
     r.add_argument("--max-run", type=float, metavar="SEC",
                    help=f"raise the mesen run cap ({heavy_lock.MESEN_RUN_CAP}s); logged")
+    r.add_argument("--farm-rom", metavar="ROM",
+                   help="Route headless mesen runs to the farm first (default host: mm) unless --local is set")
+    r.add_argument("--farm-host", default=DEFAULT_FARM_HOST,
+                   help=f"Preferred farm host when --farm-rom is set (default {DEFAULT_FARM_HOST})")
+    r.add_argument("--farm-file", action="append", default=[], metavar="PATH",
+                   help="Extra driver/input file for farm submit (repeatable)")
+    r.add_argument("--farm-battery", metavar="SRM", help="Battery .srm for farm submit")
+    r.add_argument("--farm-bookmark", metavar="JSON", help="Bookmark manifest for farm submit")
+    r.add_argument("--local", action="store_true",
+                   help="Force local mesen lane even when --farm-rom is supplied")
+    r.add_argument("--farm-only", action="store_true",
+                   help="Refuse (exit 3) instead of falling back locally if farm is unavailable")
     r.add_argument("command", nargs=argparse.REMAINDER)
     g = sub.add_parser("register")
     g.add_argument("--registry", required=True)
@@ -1074,11 +1210,15 @@ def main(argv: list[str] | None = None) -> int:
     q = sub.add_parser("queue", help="Lane holders and the waiting line, in order")
     q.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
     q.add_argument("--json", action="store_true")
+    fr = sub.add_parser("farm-route", help="Check whether a headless mesen job should route to farm or local")
+    fr.add_argument("--host", default=DEFAULT_FARM_HOST)
+    fr.add_argument("--json", action="store_true")
     gc = sub.add_parser("gc", help="Find stale Mesen status/socket files and orphaned session records")
     gc.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)
     return {"run": cmd_run, "check-inputs": cmd_check_inputs, "register": cmd_register, "teardown": cmd_teardown,
-            "list": cmd_list, "gc": cmd_gc, "queue": cmd_queue, "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
+            "list": cmd_list, "gc": cmd_gc, "queue": cmd_queue, "farm-route": cmd_farm_route,
+            "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
 
 
 if __name__ == "__main__":

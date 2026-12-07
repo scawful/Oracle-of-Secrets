@@ -56,6 +56,7 @@ REPEAT_LIMIT = 3
 REPEAT_WINDOW_HOURS = 24.0
 STALE_ENV = "OOS_ALLOW_STALE_ROM"
 REPEAT_ENV = "OOS_ALLOW_REPEAT_RUN"
+PINNED_ENV = gameplay_cartridge.PINNED_PLAYABLE_ENV
 RECORD_ENVS = ("OOS_NATIVE_SESSION_RECORD_ID", "OOS_NATIVE_SESSION_INSTANCE")
 
 _spec = importlib.util.spec_from_file_location("session_records", Path(__file__).with_name("session_records.py"))
@@ -188,7 +189,8 @@ def repeat_failures(owner: str, identity: dict, exclude: str | None,
 
 
 def evaluate(rom: Path, owner: str | None, exclude: str | None = None, floor: dict | None = None,
-             session_records: list[dict] | None = None, env=os.environ, log=None) -> tuple[int, dict]:
+             session_records: list[dict] | None = None, env=os.environ, log=None,
+             pinned_sha: str | None = None) -> tuple[int, dict]:
     """Return (0 or REFUSED, the entry to store under the session record's "roms")."""
     log = log or (lambda message: print(f"rom_guard: {message}", file=sys.stderr))
     identity = rom_identity(rom)
@@ -196,8 +198,11 @@ def evaluate(rom: Path, owner: str | None, exclude: str | None = None, floor: di
     base = base_verdict(rom, identity, floor)
     refusals, overrides = [], {}
     selected = None
+    effective_pinned = pinned_sha if pinned_sha is not None else (env.get(PINNED_ENV) or None)
     try:
-        selected = gameplay_cartridge.check_gameplay_sha(identity["sha256"])
+        selected = gameplay_cartridge.check_gameplay_sha(identity["sha256"], pinned_sha=effective_pinned)
+        if effective_pinned:
+            overrides["pinned_snapshot"] = effective_pinned
     except (OSError, ValueError, KeyError, TypeError) as error:
         refusals.append(f"Game content check failed: {error}")
     if base["status"] == "stale":
@@ -252,7 +257,7 @@ def cmd_check(args) -> int:
     owner = args.owner
     if owner is None and record_id:
         owner = (records.load(record_id) or {}).get("owner")
-    return check(rom, owner, record_id)
+    return check(rom, owner, record_id, pinned_sha=args.pinned_sha)
 
 
 def cmd_floor(args) -> int:
@@ -289,6 +294,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--rom", required=True)
     c.add_argument("--owner")
     c.add_argument("--record")
+    c.add_argument("--pinned-sha", metavar="SHA256",
+                   help=f"Verify read-only snapshot against recorded playable SHA256 (or set {PINNED_ENV})")
     sub.add_parser("current", help="Print the verified playable path for this gameplay lane")
     f = sub.add_parser("floor")
     f.add_argument("--set", metavar="COMMIT")
