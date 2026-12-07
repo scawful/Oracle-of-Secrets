@@ -2632,6 +2632,22 @@ class EditorManagedRegionsTest(unittest.TestCase):
             {"start": "0x64C000", "end": "0x658000"},
             {"start": "0x67C000", "end": "0x688000"},
         ])
+        w1_w2_header = bytes.fromhex(
+            "4f4f5354 0100 0f00 0010 0300 00803d00 00c06400 00c02100 00c06700 00c02400")
+        data[0x7FF10:0x7FF30] = w1_w2_header
+        rom.write_bytes(data)
+        self.assertEqual(
+            derive_editor_managed_regions(rom),
+            sorted(
+                fallback + [
+                    {"start": "0x21C000", "end": "0x228000"},
+                    {"start": "0x24C000", "end": "0x258000"},
+                    {"start": "0x64C000", "end": "0x658000"},
+                    {"start": "0x67C000", "end": "0x688000"},
+                ],
+                key=lambda r: int(r["start"], 16),
+            ),
+        )
         data[0x7FF22] = 0x65
         rom.write_bytes(data)
         with self.assertRaisesRegex(ManifestGenerationError, "Unsupported OOST"):

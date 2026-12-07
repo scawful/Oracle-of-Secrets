@@ -2079,20 +2079,30 @@ def _native_editor_ranges(
 
 
 def _oost_editor_ranges(data: bytes) -> list[tuple[str, int, int]]:
-    """Grant the two split tables only for the project's supported OOST v1 layout."""
+    """Grant the split tables only for the project's supported OOST v1 layouts."""
     header = data[0x7FF10:0x7FF30]
     if header[:4] != b"OOST":
         return []
-    # The active flag can vary. Every other byte, including the pointers,
-    # must match Overworld/abyss_tile16_bank.asm before granting ownership.
-    expected = bytes.fromhex(
+    # Every byte, including pointers, must match Overworld/abyss_tile16_bank.asm
+    # before granting editor ownership of the split 16 KiB Tile16 half-banks.
+    expected_w1_inactive = bytes.fromhex(
         "4f4f5354 0100 0400 0010 0300 00803d00 00c06400 00803d00 00c06700 00000000")
-    if header == expected:
+    expected_w1_active = bytes.fromhex(
+        "4f4f5354 0100 0500 0010 0300 00803d00 00c06400 00803d00 00c06700 00000000")
+    expected_w1_w2_active = bytes.fromhex(
+        "4f4f5354 0100 0f00 0010 0300 00803d00 00c06400 00c02100 00c06700 00c02400")
+    if header == expected_w1_inactive:
         return []
-    if header != expected[:6] + b"\x05" + expected[7:]:
-        raise ManifestGenerationError("Unsupported OOST World 1 Tile16 layout")
-    regions = [("oost_world1_lo", 0x324000, 0x328000),
-               ("oost_world1_hi", 0x33C000, 0x340000)]
+    if header == expected_w1_active:
+        regions = [("oost_world1_lo", 0x324000, 0x328000),
+                   ("oost_world1_hi", 0x33C000, 0x340000)]
+    elif header == expected_w1_w2_active:
+        regions = [("oost_world1_lo", 0x324000, 0x328000),
+                   ("oost_world1_hi", 0x33C000, 0x340000),
+                   ("oost_world2_lo", 0x10C000, 0x110000),
+                   ("oost_world2_hi", 0x124000, 0x128000)]
+    else:
+        raise ManifestGenerationError("Unsupported OOST Tile16 layout")
     for name, start, end in regions:
         _require_rom_span(data, start, end - start, name)
     return regions
