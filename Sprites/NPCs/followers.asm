@@ -1620,6 +1620,7 @@ org $0289BF ; @hook module=Sprites name=CheckForFollowerIntraroomTransition kind
   JSL CheckForFollowerIntraroomTransition
 
 ; Retired Soldier GBC follower graphics ($04 / $02) -> $7EB940..$7EBD3F (1024 B 4bpp)
+; Gated strictly to Eon Abyss / GBC World (WORLDFLAG|$7EF3CA != 0); Light World keeps vanilla Old Man.
 assert read4($00D423) == $A0AB4B8B, "LoadFollowerGraphics prologue moved"
 org $00D423 ; @hook module=Sprites name=LoadFollowerGraphics_GbcRetiredSoldier kind=jml target=LoadFollowerGraphics_GbcRetiredSoldier expected_m=8 expected_x=8
   JML LoadFollowerGraphics_GbcRetiredSoldier
@@ -1629,9 +1630,16 @@ assert pc() == $00D428
 org $71F000 ; @manifest-org-bank=$71
 LoadFollowerGraphics_GbcRetiredSoldier:
 {
+  ; Gate strictly to Eon Abyss / GBC World (WORLDFLAG $7E0FFF or SavedWorld $7EF3CA != 0).
+  LDA.l WORLDFLAG
+  ORA.l SavedWorld
+  BEQ .vanilla
+
   LDA.l $7EF3CC
   CMP.b #$04 : BEQ .retired_soldier
   CMP.b #$02 : BEQ .retired_soldier
+
+.vanilla
   ; Vanilla LoadFollowerGraphics prologue ($00D423..$00D427): PHB : PHK : PLB : LDY.b #$64
   PHB
   LDA.b #$00 : PHA : PLB
