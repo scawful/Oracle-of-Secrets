@@ -8,13 +8,18 @@
 ; 1. Damage classes (SpriteData_Bump $0DB266, low nibble). Damage per class,
 ;    green/blue/red mail, in 1/8 hearts (Sprite_BumpDamageGroups $06F427):
 ;      1 = 4/4/4 (half heart)   3 = 8/4/2 (1 heart on green)
-;      4 = 8/8/8 (1 heart)      6 = 32/16/8 (4 hearts on green)
+;      4 = 8/8/8 (1 heart)      5 = 16/8/4 (2 hearts on green)
+;      6 = 32/16/8 (4 hearts on green)
 ;    These are per sprite ID, so they apply everywhere the sprite is placed.
 ;    Sea Urchin ($AE) is an Oracle sprite: its HP/damage change is in
 ;    Sprites/Enemies/sea_urchin.asm under the same flag.
+; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept):
+;    Fixes Pack 0 (0% drop) combat enemies and assigns Pack 3 (magic: full/small
+;    magic + blue rupee + heart) to magic-themed enemies.
 ; 2. Per-location HP overrides: EnemyBalance_HPOverrides below. Add a row to
 ;    give one sprite ID a different HP in one room, area or dungeon.
-; 3. Red Potion: 150 -> 100 rupees.
+; 3. Potion pricing: Red Potion (Standard Stock) 150 -> 100 rupees; Witch Hut
+;    Green Potion 60 -> 50 rupees; Witch Hut Blue Potion 160 -> 120 rupees.
 ; 4. Shops: the Standard Stock middle item is the vanilla Heart again
 ;    (10 rupees; Core/patches.asm skips its Banana patch under this flag), except
 ;    in shop room !ShopBananaRoom, which sells Bananas
@@ -24,31 +29,64 @@
 pushpc
 
 ; ---------------------------------------------------------
-; 1. Damage classes (bump byte: high bits kept, all are $0x today)
-org $0DB266+$9B : db $03   ; Wizzrobe (D1): class 6 -> 3
-org $0DB266+$20 : db $04   ; Sluggula (D1): class 6 -> 4
-org $0DB266+$23 : db $01   ; Red Bari (D1/D2): class 3 -> 1
-org $0DB266+$58 : db $01   ; Crab (Loom Beach): class 3 (1H) -> 1 (0.5H)
-org $0DB266+$99 : db $03   ; Pengator (D5): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
-org $0DB266+$9D : db $03   ; VRat (D5 only): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
-org $0DB266+$A1 : db $05   ; Freezor (D5): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
-org $0DB266+$C7 : db $05   ; FuzzyStack (D4/D7/Fort): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
-org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H)
-org $0DB266+$18 : db $01   ; Mini-Moldorm (D1/D2): class 3 (1H/0.5H/0.25H) -> 1 (0.5H)
+; 1. Damage classes (bump byte: high-nibble flags preserved)
+assert read1($0DB266+$9B) == $06 : org $0DB266+$9B : db $03   ; Wizzrobe (D1): class 6 -> 3
+assert read1($0DB266+$20) == $06 : org $0DB266+$20 : db $04   ; Sluggula (D1): class 6 -> 4
+assert read1($0DB266+$23) == $03 : org $0DB266+$23 : db $01   ; Red Bari (D1/D2): class 3 -> 1
+assert read1($0DB266+$58) == $03 : org $0DB266+$58 : db $01   ; Crab (Loom Beach): class 3 (1H) -> 1 (0.5H)
+assert read1($0DB266+$99) == $05 : org $0DB266+$99 : db $03   ; Pengator (D5): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$9D) == $05 : org $0DB266+$9D : db $03   ; VRat (D5 only): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$A1) == $06 : org $0DB266+$A1 : db $05   ; Freezor (D5): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
+assert read1($0DB266+$C7) == $06 : org $0DB266+$C7 : db $05   ; FuzzyStack (D4/D7/Fort): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
+assert read1($0DB266+$C9) == $05 : org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$18) == $03 : org $0DB266+$18 : db $01   ; Mini-Moldorm (D1/D2): class 3 (1H/0.5H/0.25H) -> 1 (0.5H)
+assert read1($0DB266+$19) == $85 : org $0DB266+$19 : db $83   ; Poe (LW/DW OW): class 5 (2H) -> 3 (1H/0.5H/0.25H), keeps $80 flag
+assert read1($0DB266+$8B) == $05 : org $0DB266+$8B : db $03   ; Gibdo (D1 rm $32): class 5 (2H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$8F) == $05 : org $0DB266+$8F : db $03   ; Blob/Zol (D1/D2): class 5 (2H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$D0) == $06 : org $0DB266+$D0 : db $05   ; Lynel (LW OW $05/$06): class 6 (4H) -> 5 (2H/1H/0.5H)
 
 ; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept).
 ;     Restores heart/magic drops on custom Oracle sprites (D2 0% heart-drop drought,
-;     D1/D5/S2 attrition) while keeping standalone sprite unit tests untouched.
-org $0DB632+$05 : db $01   ; Helmet Chuchu (D1/D2): Pack 0 -> 1 (hearts/rupees)
-org $0DB632+$1D : db $01   ; Darknut (S2/D2/D3/D7): Pack 2 (rupees) -> 1 (hearts/rupees)
-org $0DB632+$86 : db $86   ; Deku Baba (D1/D2/OW): Pack 0 -> 6 (keeps !Interaction=1 $80 + Deku Stick drop)
-org $0DB632+$B4 : db $86   ; Night Poe (D5/OW): Pack 2 -> 6 (keeps !Interaction=1 $80 ghost flag)
+;     D1/D5/S2 attrition) while keeping standalone sprite unit tests untouched, and
+;     assigns Pack 3 (magic: full/small magic + blue rupee + heart) to magic enemies.
+assert read1($0DB632+$05) == $81 : org $0DB632+$05 : db $01   ; Helmet Chuchu (D1/D2): Pack 0 -> 1 (hearts/rupees)
+assert read1($0DB632+$1D) == $11 : org $0DB632+$1D : db $01   ; Darknut (S2/D2/D3/D7): Pack 2 (rupees) -> 1 (hearts/rupees)
+assert read1($0DB632+$86) == $06 : org $0DB632+$86 : db $86   ; Deku Baba (D1/D2/OW): Pack 0 -> 6 (keeps !Interaction=1 $80 + Deku Stick drop)
+assert read1($0DB632+$B4) == $00 : org $0DB632+$B4 : db $86   ; Night Poe (D5/OW): Pack 2 -> 6 (keeps !Interaction=1 $80 ghost flag)
+assert read1($0DB632+$9B) == $11 : org $0DB632+$9B : db $13   ; Wizzrobe (D1): Pack 1 -> 3 (magic; keeps !Sound=1 $10)
+assert read1($0DB632+$19) == $96 : org $0DB632+$19 : db $93   ; Poe (OW): Pack 6 -> 3 (magic; keeps !Interaction+$10 = $90)
+assert read1($0DB632+$4D) == $81 : org $0DB632+$4D : db $83   ; TheyGhost (Eon Abyss): Pack 2 -> 3 (magic; keeps !Interaction=1 $80)
+assert read1($0DB632+$CC) == $01 : org $0DB632+$CC : db $03   ; Booki (LW night ghost): Pack 0 -> 3 (magic)
+assert read1($0DB632+$B1) == $01 : org $0DB632+$B1 : db $01   ; Puffstool (D1/OW): Pack 0 -> 1 (hearts/rupees)
+assert read1($0DB632+$A1) == $10 : org $0DB632+$A1 : db $13   ; Freezor (D5): Pack 0 -> 3 (magic; keeps !Sound=1 $10)
+assert read1($0DB632+$9D) == $80 : org $0DB632+$9D : db $81   ; VRat/Babasu (D5): Pack 0 -> 1 (hearts/rupees; keeps !Interaction=1 $80)
 
 ; ---------------------------------------------------------
-; 3. Red Potion price (ShopItem_RedPotion150) and its price digits
-;    (SpriteDraw_ShopItem group 0: "1" "5" "0" -> "1" "0" "0").
+; 3. Potion pricing parity:
+;    - Standard Stock Red Potion (ShopItem_RedPotion150): 150 -> 100 rupees
+;      (SpriteDraw_ShopItem group 0: "1" "5" "0" -> "1" "0" "0").
+;    - Witch Hut Green Potion (Sprite_GreenCauldron): 60 -> 50 rupees
+;      (SpriteDraw_GreenCauldron: "6" "0" -> "5" "0").
+;    - Witch Hut Blue Potion (Sprite_BlueCauldron): 160 -> 120 rupees
+;      (SpriteDraw_BlueCauldron: "1" "6" "0" -> "1" "2" "0").
+assert read2($1EF183) == $96A9
 org $1EF183 : LDA.b #100
+assert read1($1EF3C2) == $13
 org $1EF3C2 : db $30       ; middle digit tile: $13 "5" -> $30 "0"
+
+assert read3($05F6C0) == $003CC9
+org $05F6C0 : CMP.w #50    ; GreenCauldron affordability check: 60 -> 50
+assert read3($05F6DF) == $003CE9
+org $05F6DF : SBC.w #50    ; GreenCauldron deduction: 60 -> 50
+assert read1($05F714) == $22
+org $05F714 : db $13       ; GreenCauldron tens digit tile: $22 "6" -> $13 "5"
+
+assert read3($05F75D) == $00A0C9
+org $05F75D : CMP.w #120   ; BlueCauldron affordability check: 160 -> 120
+assert read3($05F77C) == $00A0E9
+org $05F77C : SBC.w #120   ; BlueCauldron deduction: 160 -> 120
+assert read1($05F7B1) == $22
+org $05F7B1 : db $02       ; BlueCauldron tens digit tile: $22 "6" -> $02 "2"
 
 ; ---------------------------------------------------------
 ; 2. HP overrides. SpritePrep_LoadProperties ($0DB818) loads HP from
@@ -209,8 +247,10 @@ ShopBalance_BananaOAM:
 ;         2 = dungeon ($040C)
 EnemyBalance_HPOverrides:
   db $91, 0 : dw $0033 : db 24   ; Stalfos Knight, D1 room $33 (D2 keeps 64)
+  db $8B, 0 : dw $0032 : db 12   ; Gibdo, D1 room $32 (32 -> 12 HP; later dungeons keep 32)
   db $FF
 
 print "End of early-game balance         ", pc
+assert pc() <= $3AED80, "Early-game balance crossed $3AED80 (stalfos_patrol.asm overflow)"
 assert pc() <= $3AF000, "Early-game balance crossed $3AF000 (2P PoC)"
 pullpc

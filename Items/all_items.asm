@@ -393,6 +393,7 @@ incsrc "Sprites/NPCs/village_animals.asm"
 endif
 
 incsrc "Items/mirror_shield_palette.asm"
+incsrc "Items/magic_balance.asm"
 
 ; Sprites/NPCs/dream_entry_fx.asm owns $2BF000-$2BFFFF.
 print "Bank2B Free Space: ", dec($2BE000-pc()), " bytes"
