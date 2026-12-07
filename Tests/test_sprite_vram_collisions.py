@@ -93,13 +93,8 @@ class TestSpriteVramCollisions(unittest.TestCase):
         # Verify minecart rooms are included
         self.assertGreaterEqual(report["summary"]["indoor_rooms_checked"], 25)
 
-        # Verify documented OW $23 RichardLady/Cucco exception is explicitly surfaced
-        ex_keys = {
-            (e["scope"], e["context_id"], e["phase"], e["writer"]["sprite_id"], e["victim"]["sprite_id"], e["slot"])
-            for e in report["exempted"]
-        }
-        self.assertIn(("ow", "0x23", 1, "0x0B", "0x3D", 3), ex_keys)
-        self.assertIn(("ow", "0x23", 2, "0x0B", "0x3D", 3), ex_keys)
+        # OW $23 Cucco Mode 4 tile-carving eliminates the old $0B vs $3D exception (0 collisions, 0 exceptions)
+        self.assertEqual(report["exempted"], [])
 
         # Verify CLI returns 0 with valid JSON output
         proc = subprocess.run(
@@ -118,11 +113,16 @@ class TestSpriteVramCollisions(unittest.TestCase):
         specs = audit.load_uploader_specs(ROOT)
         cc = specs["cats_cuccos"]
 
-        # Cucco modes 0..3 VRAM ranges
+        # Cucco modes 0..4 VRAM ranges (Mode 4 is tile-carved $C4..$CF + $D4..$DF)
         self.assertEqual(cc["cucco_mode_ranges"][0], (0x5C00, 0x400))  # $5C00..$5FFF
         self.assertEqual(cc["cucco_mode_ranges"][1], (0x5200, 0x200))  # $5200..$53FF
         self.assertEqual(cc["cucco_mode_ranges"][2], (0x5C00, 0x200))  # $5C00..$5DFF
         self.assertEqual(cc["cucco_mode_ranges"][3], (0x5E00, 0x200))  # $5E00..$5FFF
+        self.assertEqual(
+            cc["cucco_mode_tiles"][4],
+            frozenset(list(range(0xC4, 0xD0)) + list(range(0xD4, 0xE0))),
+        )
+        self.assertEqual(cc["cucco_ow"][0x23], (4, 4))  # Wayward Village uses Mode 4
 
         # Cat modes 0..1 VRAM ranges
         self.assertEqual(cc["cat_mode_ranges"][0], (0x5D00, 0x300))  # $5D00..$5FFF

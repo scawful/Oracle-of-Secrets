@@ -262,9 +262,16 @@ STATIC_SPRITE_FOOTPRINTS: dict[int, dict[str, Any]] = {
     },
     0x3D: {
         "name": "RichardLady_OldSnitch",
-        # usdasm SpriteDraw_RaceGameLady ($1A:F8AC): $C0/$C2/$E0/$E2/$E4/$E6/$E8 -> Slot 3 rows 0..3
+        # usdasm SpriteDraw_RaceGameLady ($1A:F8AC): 16x16 $C0/$C2 + $E0/$E2/$E4/$E6/$E8
+        # (disjoint from Cucco Mode 4 tile-carved $C4..$CF / $D4..$DF on OW $23)
         "slot_rows": {3: ALL_ROWS},
-        "source": "usdasm/bank_1A.asm SpriteDraw_RaceGameLady",
+        "tiles": frozenset(
+            list(range(0xC0, 0xC4))
+            + list(range(0xD0, 0xD4))
+            + list(range(0xE0, 0xEA))
+            + list(range(0xF0, 0xFA))
+        ),
+        "source": "usdasm/bank_1A.asm SpriteDraw_RaceGameLady ($C0/$C2/$E0..$E8)",
     },
     0x3F: {
         "name": "TutorialGuard",
@@ -384,14 +391,7 @@ STATIC_SPRITE_FOOTPRINTS: dict[int, dict[str, Any]] = {
 # Every matched exception is surfaced in audit output under `exempted` so
 # nothing is silently ignored.
 # ---------------------------------------------------------------------------
-KNOWN_EXCEPTIONS: dict[tuple[str, int, int, int, int], str] = {
-    ("ow", 0x23, 0x0B, 0x3D, 3): (
-        "Intentional OW $23 Wayward Village coexistence: Slot 0 belongs to Village Dog ($25, "
-        "sheet $9E), Slot 1 belongs to WaywardVillager ($30), and Slot 2 belongs to BottleMerchant "
-        "($75) + Swiftblade ($87), leaving Slot 3 for 4BPP Cucco ($0B) alongside off-plaza "
-        "OldSnitch/RichardLady ($3D)."
-    ),
-}
+KNOWN_EXCEPTIONS: dict[tuple[str, int, int, int, int], str] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -573,7 +573,6 @@ def parse_cats_cuccos_asm(asm_text: str) -> dict[str, Any]:
                     j += 2
                 else:
                     break
-            break
 
     m_c_lim8 = re.search(
         r"^\s*\.limit_8\b.*?CMP\.b\s+#\$(8[0-9A-Fa-f])",
@@ -598,10 +597,30 @@ def parse_cats_cuccos_asm(asm_text: str) -> dict[str, Any]:
         )
 
     cucco_mode_ranges: dict[int, tuple[int, int]] = {}
+    cucco_mode_tiles: dict[int, frozenset[int]] = {}
     for mode in range(4):
         base = cucco_mode_bases.get(mode, default_cucco_base)
         stages = cucco_stages_m0 if mode == 0 else cucco_stages_other
         cucco_mode_ranges[mode] = (base, stages * 0x80)
+
+    # Parse Mode 4 tile-carved DMA tables (.mode4_vram / .mode4_len) when present.
+    m_m4_vram = re.search(r"\.mode4_vram\s*:\s*dw\s+([^\n;]+)", cucco_nmi_block)
+    m_m4_len = re.search(r"\.mode4_len\s*:\s*dw\s+([^\n;]+)", cucco_nmi_block)
+    if m_m4_vram and m_m4_len:
+        m4_vrams = [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{4})", m_m4_vram.group(1))]
+        m4_lens = [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{4})", m_m4_len.group(1))]
+        if len(m4_vrams) != len(m4_lens) or not m4_vrams:
+            raise ValueError(f"Invalid Cucco Mode 4 tables: vram={m4_vrams}, len={m4_lens}")
+        m4_tiles: set[int] = set()
+        for vw, blen in zip(m4_vrams, m4_lens):
+            wlen = blen // 2
+            t0 = (vw - 0x5000) >> 4
+            t1 = (vw + wlen - 0x5000) >> 4
+            m4_tiles.update(range(t0, t1))
+        cucco_mode_tiles[4] = frozenset(m4_tiles)
+        lo_w = min(m4_vrams)
+        hi_w = max(vw + blen // 2 for vw, blen in zip(m4_vrams, m4_lens))
+        cucco_mode_ranges[4] = (lo_w, hi_w - lo_w)
 
     # Parse Cat_NmiUpload mode -> (base_word, stage_count)
     m_cat_5d = re.search(
@@ -653,6 +672,7 @@ def parse_cats_cuccos_asm(asm_text: str) -> dict[str, Any]:
         "cucco_ow": cucco_ow,
         "cucco_uw": cucco_uw,
         "cucco_mode_ranges": cucco_mode_ranges,
+        "cucco_mode_tiles": cucco_mode_tiles,
         "cat_ow": cat_ow,
         "cat_uw": cat_uw,
         "cat_mode_ranges": cat_mode_ranges,
@@ -1044,12 +1064,14 @@ def resolve_scene_footprints(
     if cucco_4bpp_active and cucco_ctx is not None:
         mode = cucco_ctx[1] if has_live_cat else cucco_ctx[0]
         base, words = cc["cucco_mode_ranges"][mode]
+        m_tiles = cc.get("cucco_mode_tiles", {}).get(mode)
         add_fp(
             SpriteFootprint(
                 sprite_id=0x0B,
                 name=f"Cucco_4Bpp_Mode{mode}",
                 kind="dynamic_nmi",
-                slot_rows=vram_range_to_slot_rows(base, words),
+                slot_rows=tiles_to_slot_rows(m_tiles) if m_tiles is not None else vram_range_to_slot_rows(base, words),
+                tiles=m_tiles,
                 source=f"Sprites/NPCs/cats_cuccos_4bpp.asm (Cucco_IsActiveContext mode {mode}: ${base:04X}..${base + words - 1:04X})",
             )
         )
