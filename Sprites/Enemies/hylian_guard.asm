@@ -334,6 +334,14 @@ HylianGuard_GetAreaKey:
 ; ------------------------------------------------------------------------------
 HylianGuard_EnsureVram:
 {
+  ; Never arm Slot-1 VRAM streaming during a scroll/room transition ($11 != 0)
+  ; or while vanilla incremental sprite VRAM upload ($19 != 0) is active; abort
+  ; any in-flight stage back to $00 so vanilla reloads cannot overwrite early
+  ; stages and leave blocks 0..1 permanently garbled.
+  LDA.b $11 : ORA.b $19 : BEQ .can_sync
+    LDA.b #$00 : STA.l HylianGuard_VramState
+    RTS
+.can_sync
   LDA.l HylianGuard_VramState : BEQ .need
 if defined("NMI_ARBITER_DEFINED")
   LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_HylianGuard : BNE .need
@@ -348,12 +356,9 @@ endif
   STA.l HylianGuard_LastArea
   TYA : STA.l HylianGuard_LastInd
 if defined("NMI_ARBITER_DEFINED")
+  assert HylianGuard_LastInd == HylianGuard_LastArea+1, "LastArea/LastInd must stay contiguous for 16-bit load"
   PHP : REP #$30 : PHX : PHY
-  LDA.l HylianGuard_LastInd : XBA : AND.w #$FF00
-  PHA
-  LDA.l HylianGuard_LastArea : AND.w #$00FF
-  ORA 1, S : TAX
-  PLA
+  LDA.l HylianGuard_LastArea : TAX
   LDY.w #$0000
   SEP #$20
   LDA.b #!Slot1Owner_HylianGuard
@@ -379,6 +384,7 @@ HylianGuard_SyncIndigoPalette:
   ; is active ($11 != 0 or $7EC005/$7EC007 != 0), otherwise ZSCustomOverworld transition
   ; blending overflows Indigo into Aux1. Once settled, self-heal both buffers via PalC7.
   LDA.b $11 : BNE .fast_exit
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .fast_exit
   LDA.l $7EC005 : ORA.l $7EC007 : BNE .fast_exit
   LDA.b $1B : BNE .chk_uw
     LDA.l HylianGuard_PalInd : BNE .do_sync_push
@@ -520,6 +526,7 @@ HylianGuard_TryDrawCore:
   STA.b $04
 
   ; 3. Fast inline VRAM check (steady-state skips JSR EnsureVram + JSR GetAreaKey)
+  LDA.b $19 : BNE .vram_slow
   LDA.l HylianGuard_VramState : CMP.b #$01 : BNE .vram_slow
 if defined("NMI_ARBITER_DEFINED")
   LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_HylianGuard : BNE .vram_slow
@@ -535,7 +542,6 @@ endif
 .vram_slow
   JSR HylianGuard_EnsureVram
   BIT.b $04 : BPL .chk_vram_done
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .chk_vram_done
     JSR HylianGuard_SyncIndigoPalette
 .chk_vram_done
   ; Gate visual emission on completed 8-stage NMI DMA (zero half-uploaded tile flash!)
@@ -545,9 +551,8 @@ endif
     JMP .finish_ok
 
 .vram_live
-  ; Steady-state VRAM is live; only check Indigo SP5 if Tier 3 ($04 bit 7) and not Abyss
+  ; Steady-state VRAM is live; only check Indigo SP5 if Tier 3 ($04 bit 7)
   BIT.b $04 : BPL .vram_ready
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .vram_ready
     JSR HylianGuard_SyncIndigoPalette
 
 .vram_ready
@@ -560,10 +565,11 @@ endif
     LDA.b $04 : ORA.b #$04 : STA.b $04
 .still
 
-  ; 6. Check Unarmed mode ($4B Recruit OR SprSubtype & #$08 Friendly NPC OR $48 post-throw)
-  LDA.w SprType, X : CMP.b #$4B : BEQ .set_unarmed
+  ; 6. Check Unarmed mode (SprSubtype & #$08 Friendly NPC OR $4B Recruit OR $48 post-throw)
   LDA.w SprSubtype, X : AND.b #$08 : BNE .set_unarmed
-  LDA.w SprType, X : CMP.b #$48 : BNE .check_combat
+  LDA.w SprType, X
+  CMP.b #$4B : BEQ .set_unarmed
+  CMP.b #$48 : BNE .check_combat
   LDA.w $0DC0, X : CMP.b #$14 : BCS .set_unarmed
   BRA .build_prop_mask
 
@@ -623,9 +629,14 @@ endif
 .post_emit
   ; Clear fast-path flag bit 7 from $06 and restore X = sprite slot
   LDA.b $06 : AND.b #$0F : STA.b $06 : TAX
-  ; Single SprNbrOAM check: skip HideRemainingSlots & write once already trimmed!
+  ; Compute persistent SprNbrOAM target: 2 for permanently unarmed ($4B or
+  ; SprSubtype & $08), 4 for armed guards AND $48 (which reloads its spear,
+  ; so shrinking $48 to 2 post-throw would overflow OAM on reload!).
   LDA.b $04 : AND.b #$08 : BEQ .oam_armed
+  LDA.w SprType, X : CMP.b #$48 : BEQ .oam_48_unarmed
     LDA.b #$02 : BRA .oam_apply
+.oam_48_unarmed
+  JSR HylianGuard_HideRemainingSlots
 .oam_armed
   LDA.b #$04
 .oam_apply
@@ -915,12 +926,18 @@ HylianGuard_ArbiterStage:
 endif
 {
 if defined("NMI_ARBITER_DEFINED")
-  REP #$30
+  LDA.b $11 : ORA.b $19 : BEQ .arb_ok
+    LDA.b #$00 : STA.l HylianGuard_VramState
+    RTL
+.arb_ok
   PHX : PHY
-  SEP #$20
 else
   PHP : SEP #$20 : PHA
   LDA.l HylianGuard_VramState : BPL .fast_exit
+  LDA.b $11 : ORA.b $19 : BEQ .chk_mod
+    LDA.b #$00 : STA.l HylianGuard_VramState
+    BRA .fast_exit
+.chk_mod
 
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BEQ .mod_ok
@@ -955,13 +972,14 @@ endif
   SEP #$20
 endif
 
-  ; Compute stage index (0..7) -> X = stage * 2, Y = HylianGuard_GfxStart + stage * $0100
+  ; Compute stage index (0..7) -> X = VRAM base word addr, Y = GfxStart + stage * $0100
   LDA.l HylianGuard_VramState : AND.b #$07
   PHA ; save stage (0..7)
   REP #$20
   AND.w #$0007
   PHA
   ASL A : TAX                           ; X = stage * 2 (for 16-bit table lookup)
+  LDA.l .stage_vram, X : TAX
   PLA : XBA
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   PHA
@@ -969,20 +987,18 @@ if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss_src
   REP #$20
   PLA : CLC : ADC.w #HylianGuard_GfxStart : TAY
-  LDA.l .stage_vram, X : TAX
   SEP #$20
-  LDA.b #HylianGuard_GfxStart>>16 : STA.w $4304
-  BRA .bursts
+  LDA.b #HylianGuard_GfxStart>>16
+  BRA .set_bank
 .abyss_src
   REP #$20
   PLA : CLC : ADC.w #AbyssGuard_Gfx4bpp : TAY
-  LDA.l .stage_vram, X : TAX
   SEP #$20
-  LDA.b #AbyssGuard_Gfx4bpp>>16 : STA.w $4304
-.bursts
+  LDA.b #AbyssGuard_Gfx4bpp>>16
+.set_bank
+  STA.w $4304
 else
   CLC : ADC.w #HylianGuard_GfxStart : TAY
-  LDA.l .stage_vram, X : TAX
   SEP #$20
   LDA.b #HylianGuard_GfxStart>>16 : STA.w $4304
 endif
@@ -1012,9 +1028,8 @@ endif
   REP #$20
   LDA.w $0ADC : STA.w $4302
 if defined("NMI_ARBITER_DEFINED")
-  REP #$30
-  PLY : PLX
   SEP #$20
+  PLY : PLX
   LDA.l HylianGuard_VramState
   RTL
 else

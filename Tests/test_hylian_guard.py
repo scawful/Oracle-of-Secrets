@@ -1607,6 +1607,109 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(run_parry(0, 0, stun=0x80), [])
         self.assertEqual(h.illegal_bank_accesses, [])
 
+    def test_18_transition_and_incvram_defer_no_partial_corrupt(self) -> None:
+        """Never arm or advance Slot-1 DMA during $11!=0 transitions or $19!=0 incremental sprite reloads."""
+        h = self._harness()
+        draw_entry = self.labels["HylianGuard_TryDraw"] | 0x800000
+        nmi_entry = self.labels["HylianGuard_NmiUpload"]
+        h.put(0x0010, 0x09)    # Overworld module
+        h.put(0x001B, 0x00)    # Outdoors
+        h.put(0x008A, 0x1B)    # Kalyxo Castle Courtyard
+        h.put(0x0AA3, 0x03)    # Sheet $BC (seeded in mock SpriteBlockset)
+        h.put(SPR_TYPE, 0x4B)  # Green Recruit
+        h.put(SPR_MISCC, 2)    # South
+
+        # 1. During OW transition ($11 == $03): TryDraw MUST NOT arm VRAM and MUST hide OAM!
+        h.put(0x0011, 0x03)
+        h.put(0x0019, 0x00)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        res = h.call_jsl(draw_entry, x=0, db=0x05)
+        self.assertEqual(res["c"], 1)
+        self.assertEqual(h.get(VRAM_STATE), 0x00, "Must not arm Slot-1 VRAM while $11 != 0")
+        for ent in h.read_oam_slots(8):
+            self.assertEqual(ent["y"], 0xF0)
+
+        # 2. If a mid-stream upload ($81) is interrupted by $11 != 0 or $19 != 0:
+        #    NmiUpload aborts back to $00 with ZERO DMA (never skips Stage 0 after vanilla overwrite!).
+        for z11, z19 in ((0x06, 0x00), (0x00, 0x01)):
+            h.put(0x0011, z11)
+            h.put(0x0019, z19)
+            h.put(VRAM_STATE, 0x81)
+            before = len(h.dma_transfers)
+            res_nmi = h.call_jsl(nmi_entry, a=0x5A, x=0x1234, y=0x5678, db=0x00, m8=True, x8=False)
+            self.assertEqual(len(h.dma_transfers), before, f"Must skip DMA when $11={z11:#x} $19={z19:#x}")
+            self.assertEqual(h.get(VRAM_STATE), 0x00, "Interrupted mid-stream must reset to $00")
+            self.assertEqual((res_nmi["a"], res_nmi["x"], res_nmi["y"], res_nmi["db"]), (0x5A, 0x1234, 0x5678, 0x00))
+
+        # 3. Once settled ($11 == 0, $19 == 0): arms $80 and streams all 8 stages bit-exact!
+        h.put(0x0011, 0x00)
+        h.put(0x0019, 0x00)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.call_jsl(draw_entry, x=0, db=0x05)
+        self.assertEqual(h.get(VRAM_STATE), 0x80)
+        h.stream_all_vram()
+        self.assertEqual(h.get(VRAM_STATE), 0x01)
+
+        raw = guard_art.OUT_4BPP.read_bytes()
+        for blk_idx in range(16):
+            row, col = blk_idx // 8, blk_idx % 8
+            v_top = (0x5400 + row * 0x200 + col * 0x20) * 2
+            v_bot = v_top + 0x200
+            got = bytes(h.vram[v_top : v_top + 64]) + bytes(h.vram[v_bot : v_bot + 64])
+            self.assertEqual(got, raw[blk_idx * 128 : (blk_idx + 1) * 128], f"Block {blk_idx} mismatch")
+
+        # 4. In-place $19 != 0 reload while steady-state live ($01) invalidates back to $00!
+        h.put(0x0019, 0x01)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.call_jsl(draw_entry, x=0, db=0x05)
+        self.assertEqual(h.get(VRAM_STATE), 0x00)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_19_guard48_post_throw_keeps_oam_budget_and_hides_halberd(self) -> None:
+        """$48 Red Javelin post-throw ($0DC0 >= $14) hides halberd slots without shrinking SprNbrOAM below 4."""
+        h = self._harness()
+        draw48 = self.labels["HylianGuard_Draw48"] | 0x800000
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x56)
+        h.put(0x0AA3, 0x61)  # Sheet $BC
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x56)
+        h.put(LAST_IND, 0x80)
+        h.stream_all_vram()
+
+        # Armed $48 ($0DC0 == $03, vanilla SprNbrOAM == $06): emits 4 tiles and trims to 4
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=6, slot=2)
+        h.put(SPR_TYPE + 2, 0x48)
+        h.put(SPR_SUBTYPE + 2, 0x00)
+        h.put(SPR_MISCC + 2, 2)
+        h.put(SPR_GFX + 2, 0x03)
+        h.call_jsl(draw48, x=2, db=0x05, nested_return=True)
+        self.assertEqual(h.get(SPR_NBROAM + 2) & 0x1F, 4)
+        oam_armed = h.read_oam_slots(6)
+        self.assertEqual([e["chr"] for e in oam_armed[:4]], [0x46, 0x48, 0x40, 0x6A])
+        self.assertEqual([e["y"] for e in oam_armed[4:6]], [0xF0, 0xF0])
+
+        # Post-throw $48 ($0DC0 == $14): emits 2 tiles (Helmet + Body), hides slots 2..3,
+        # and MUST preserve SprNbrOAM == 4 so reloading spear never overflows OAM!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=4, slot=2)
+        h.put(SPR_GFX + 2, 0x14)
+        h.call_jsl(draw48, x=2, db=0x05, nested_return=True)
+        self.assertEqual(h.get(SPR_NBROAM + 2) & 0x1F, 4, "$48 post-throw must keep SprNbrOAM == 4")
+        oam_post = h.read_oam_slots(4)
+        self.assertEqual([e["chr"] for e in oam_post[:2]], [0x40, 0x6A])
+        self.assertEqual([e["y"] for e in oam_post[2:4]], [0xF0, 0xF0], "Slots 2..3 must be hidden post-throw")
+        self.assertEqual(h.get(OAM_BUF + 4 * 4 + 1), 0x77, "Shadow sentinel untouched")
+
+        # Reloaded $48 ($0DC0 == $03): writes all 4 tiles safely inside preserved 4-slot allocation!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=4, slot=2)
+        h.put(SPR_GFX + 2, 0x03)
+        h.call_jsl(draw48, x=2, db=0x05, nested_return=True)
+        self.assertEqual(h.get(SPR_NBROAM + 2) & 0x1F, 4)
+        oam_reload = h.read_oam_slots(4)
+        self.assertEqual([e["chr"] for e in oam_reload[:4]], [0x46, 0x48, 0x40, 0x6A])
+        self.assertEqual(h.get(OAM_BUF + 4 * 4 + 1), 0x77, "Shadow sentinel untouched on reload")
+        self.assertEqual(h.illegal_bank_accesses, [])
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
