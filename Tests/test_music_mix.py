@@ -72,18 +72,24 @@ ACTIVE_TRACKS = (
     ("deku_theme.asm", "GreatDekuTreeTheme", "owaux"),
     ("great_sea.asm", "GreatSea", "owaux"),
     ("color_dungeon_theme.asm", "ColorDungeonTheme", "uwmain"),
-    ("stone_tower_temple_v2.asm", "StoneTowerTempleTheme", "uwmain"),
+    ("dungeon_theme.asm", "DungeonTheme", "uwmain"),
     ("song_of_healing.asm", "SongOfHealingTheme", "uwmain"),
     ("ww_ganondorf.asm", "GanondorfBattle", "uwaux"),
-    ("dungeon_theme.asm", "DungeonTheme", "uwaux"),
+    ("stone_tower_temple_v2.asm", "StoneTowerTempleTheme", "uwaux"),
     ("boss_sky_mother.asm", "BossSkyMother", "uwextaux"),
     ("boss_spire_gale.asm", "BossSpireGale", "uwextaux"),
+    ("boss_shadow_duel.asm", "BossShadowDuel", "uwextaux"),
     ("boss_final_battle.asm", "BossFinalBattle", "uwextmain"),
 )
 
 # Boss tracks: every channel of a section must last exactly as long as
 # channel 0 (the "echo" lead of Spire Gale may run one 8th longer).
-BOSS_TRACKS = ("boss_sky_mother.asm", "boss_spire_gale.asm", "boss_final_battle.asm")
+BOSS_TRACKS = (
+    "boss_sky_mother.asm",
+    "boss_spire_gale.asm",
+    "boss_shadow_duel.asm",
+    "boss_final_battle.asm",
+)
 
 
 def lorom_pc(addr: int) -> int:
@@ -100,9 +106,9 @@ def rom_to_aram(bank_kind: str, snes_addr: int) -> int:
     if bank_kind == "uwaux":
         return snes_addr - 0x1BACC7 + 0x2B00
     if bank_kind == "uwextaux":
-        return snes_addr - 0x208004 + 0x3640
+        return snes_addr - 0x208004 + 0x35A0
     if bank_kind == "uwextmain":
-        return snes_addr - 0x2085C8 + 0xFCC0
+        return snes_addr - 0x208668 + 0xFCC0
     raise ValueError(f"Unknown bank kind: {bank_kind}")
 
 
@@ -117,13 +123,13 @@ function owmain_aram(x) = x-owrom($1A9EF9)+$D000
 function owaux_aram(x) = x-owrom($1ACCAB)+$2B00
 function uwmain_aram(x) = x-$1B8004+$D000
 function uwaux_aram(x) = x-$1BACC7+$2B00
-function uwextaux_aram(x) = x-$208004+$3640
-function uwextmain_aram(x) = x-$2085C8+$FCC0
+function uwextaux_aram(x) = x-$208004+$35A0
+function uwextmain_aram(x) = x-$208668+$FCC0
 
-!UWExtAuxAram = $3640
-!UWExtAuxSize = $05C0
+!UWExtAuxAram = $35A0
+!UWExtAuxSize = $0660
 !UWExtMainAram = $FCC0
-!UWExtMainSize = $0300
+!UWExtMainSize = $0260
 !SongAuxAramLimit = $3938
 !SongAuxAramOWLimit = $3C00
 LoadIntroSongBankExpanded = $20EF80
@@ -147,22 +153,22 @@ assert pc() <= $20F000, "OW chain overruns $20F000"
 assert pc() <= $20EE00, "OW aux songs overrun the NMI area-song remap"
 assert pc() <= LoadIntroSongBankExpanded, "OW aux songs overrun cold-loader reservation"
 
-; Underworld main slots: Color Dungeon + Stone Tower v2, Song of Healing
+; Underworld main slots: Color Dungeon + Z1 Dungeon Theme, Song of Healing
 incsrc "{MUSIC_DIR / 'color_dungeon_theme.asm'}"
 ColorDungeonThemeEnd:
-incsrc "{MUSIC_DIR / 'stone_tower_temple_v2.asm'}"
-StoneTowerTempleThemeEnd:
-assert pc() <= $1B9C0F+$5C6, "Stone Tower v2 overruns song $17"
+incsrc "{MUSIC_DIR / 'dungeon_theme.asm'}"
+DungeonThemeEnd:
+assert pc() <= $1B9C0F+$5C6, "Dungeon Theme overruns song $17"
 
 incsrc "{MUSIC_DIR / 'song_of_healing.asm'}"
 SongOfHealingThemeEnd:
 assert pc() <= $1BA584, "Song of Healing overruns song $1A (ARAM $F580)"
 
-; Underworld aux chain: WW Ganondorf + Z1 Dungeon Theme
+; Underworld aux chain: WW Ganondorf + Stone Tower Temple v1.30
 org $1BB1D3
 incsrc "{MUSIC_DIR / 'ww_ganondorf.asm'}"
 GanondorfBattleEnd:
-incsrc "{MUSIC_DIR / 'dungeon_theme.asm'}"
+incsrc "{MUSIC_DIR / 'stone_tower_temple_v2.asm'}"
 UWSongChainEnd:
   dw $0000, $0800
 assert uwaux_aram(UWSongChainEnd) <= !SongAuxAramLimit, "UW aux block overruns ARAM"
@@ -175,13 +181,14 @@ UWExtSongChain:
   dw !UWExtAuxSize, !UWExtAuxAram
 incsrc "{MUSIC_DIR / 'boss_sky_mother.asm'}"
 incsrc "{MUSIC_DIR / 'boss_spire_gale.asm'}"
+incsrc "{MUSIC_DIR / 'boss_shadow_duel.asm'}"
 UWExtAuxEnd:
 assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
 padbyte $00 : pad $208004+!UWExtAuxSize
   dw !UWExtMainSize, !UWExtMainAram
 incsrc "{MUSIC_DIR / 'boss_final_battle.asm'}"
 UWExtMainEnd:
-assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
+assert pc() <= $208668+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
 """
     with tempfile.TemporaryDirectory(prefix="oos-music-mix-") as tmp:
         d = Path(tmp)
@@ -459,12 +466,13 @@ class TestMusicMixMastering(unittest.TestCase):
             "GreatDekuTreeTheme": "GreatDekuTreeThemeEnd",
             "GreatSea": "GreatSeaEnd",
             "ColorDungeonTheme": "ColorDungeonThemeEnd",
-            "StoneTowerTempleTheme": "StoneTowerTempleThemeEnd",
+            "DungeonTheme": "DungeonThemeEnd",
             "SongOfHealingTheme": "SongOfHealingThemeEnd",
             "GanondorfBattle": "GanondorfBattleEnd",
-            "DungeonTheme": "UWSongChainEnd",
+            "StoneTowerTempleTheme": "UWSongChainEnd",
             "BossSkyMother": "BossSkyMotherEnd",
             "BossSpireGale": "BossSpireGaleEnd",
+            "BossShadowDuel": "BossShadowDuelEnd",
             "BossFinalBattle": "BossFinalBattleEnd",
         }
         cls.songs: dict[str, dict] = {}
@@ -500,18 +508,18 @@ class TestMusicMixMastering(unittest.TestCase):
         ow_end = self.labels["OWSongChainEnd"]
         self.assertLessEqual(rom_to_aram("owaux", ow_end), 0x3C00)
         self.assertLessEqual(ow_end + 4, 0x20EE00)
-        # UW main Color Dungeon + Stone Tower v2: <= $1B9C0F + $5C6 ($1BA1D5)
-        self.assertLessEqual(self.labels["StoneTowerTempleThemeEnd"], 0x1B9C0F + 0x5C6)
+        # UW main Color Dungeon + Z1 Dungeon Theme: <= $1B9C0F + $5C6 ($1BA1D5)
+        self.assertLessEqual(self.labels["DungeonThemeEnd"], 0x1B9C0F + 0x5C6)
         # Song of Healing slot: <= $1BA584
         self.assertLessEqual(self.labels["SongOfHealingThemeEnd"], 0x1BA584)
-        # UW aux chain: ARAM <= $3938 and ROM <= $1BB800
+        # UW aux chain: ARAM <= $35A0 (before UW ext aux) and ROM <= $1BB800
         uw_end = self.labels["UWSongChainEnd"]
         self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x3938)
         self.assertLessEqual(uw_end + 4, 0x1BB800)
-        self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x3640)
-        # UW extension aux block: ARAM $3640-$3BFF
+        self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x35A0)
+        # UW extension aux block: ARAM $35A0-$3BFF
         self.assertLessEqual(rom_to_aram("uwextaux", self.labels["UWExtAuxEnd"]), 0x3C00)
-        # UW extension main block: ARAM $FCC0-$FFBF
+        # UW extension main block: ARAM $FCC0-$FF1F (<= $FFC0)
         self.assertLessEqual(rom_to_aram("uwextmain", self.labels["UWExtMainEnd"]), 0xFFC0)
 
     def test_boss_track_channel_lengths(self) -> None:
@@ -682,6 +690,7 @@ class TestMusicMixMastering(unittest.TestCase):
             "stone_tower_temple_v2.asm",
             "deku_theme.asm",
             "song_of_healing.asm",
+            "boss_shadow_duel.asm",
         ):
             distinct_pans = {
                 p
@@ -728,12 +737,13 @@ class TestMusicMixMastering(unittest.TestCase):
             "frozen_hyrule.asm": (2, 1, 1966, "b51d5afcad7d0ef0"),
             "deku_theme.asm": (1, 0, 102, "7da6540ff27d7277"),
             "color_dungeon_theme.asm": (1, 0, 1586, "ddab63d57444440c"),
-            "stone_tower_temple_v2.asm": (1, 0, 1008, "c3af5404bf3b6fad"),
+            "stone_tower_temple_v2.asm": (2, 1, 1282, "4656a361fd5a8ab9"),
             "song_of_healing.asm": (1, 0, 681, "302f63f864a035ea"),
             "ww_ganondorf.asm": (2, 1, 2196, "a610b4d0addec939"),
             "dungeon_theme.asm": (1, 0, 429, "9d318ae5fd5b28a5"),
             "boss_sky_mother.asm": (2, 1, 817, "b8943a23ddb5959d"),
             "boss_spire_gale.asm": (2, 1, 1164, "11c26fdb89e6c0d3"),
+            "boss_shadow_duel.asm": (1, 0, 503, "3a91792df3d8cc24"),
             "boss_final_battle.asm": (2, 1, 676, "688af41070df7547"),
         }
         for filename, (exp_secs, exp_loop, exp_notes, exp_fp) in expected_structure.items():

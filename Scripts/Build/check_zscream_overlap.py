@@ -84,6 +84,7 @@ OWNED_REGIONS = (
         "Core/music_macros.asm",
         "Music/boss_sky_mother.asm",
         "Music/boss_spire_gale.asm",
+        "Music/boss_shadow_duel.asm",
         "Music/boss_final_battle.asm",
     )),
 )

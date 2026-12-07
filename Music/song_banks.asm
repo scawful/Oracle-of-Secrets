@@ -38,29 +38,29 @@
 ; posts $BBAA, then upload from $208000 (bank $20 zero run before the bunny
 ; hood code at $20AF20). Both blocks have a fixed size, so the ARAM functions
 ; below are constants.
-;   UW ext aux   ROM $208000 -> ARAM $3640-$3BFF, size $05C0 (data $208004)
-;   UW ext main  ROM $2085C4 -> ARAM $FCC0-$FFBF, size $0300 (data $2085C8)
-; ARAM $3640-$3BFF: after the UW aux block (ROM-capped at ARAM $3635), before
-; the sample pointers at $3C00. ARAM $FCC0-$FFBF: after the UW main block,
+;   UW ext aux   ROM $208000 -> ARAM $35A0-$3BFF, size $0660 (data $208004)
+;   UW ext main  ROM $208664 -> ARAM $FCC0-$FF1F, size $0260 (data $208668)
+; ARAM $35A0-$3BFF: after the UW aux block (ends at ARAM $359B), before
+; the sample pointers at $3C00. ARAM $FCC0-$FF1F: after the UW main block,
 ; before the IPL ROM. The echo buffer is ESA = $D0 - EDL*8, always below $D000.
 ; @source usdasm/resources/spc.asm:1404 (EDL/ESA)
-; Song IDs: UW $0A Sky Mother, UW $09 Spire Gale, UW $08 Final Battle
-; (Music/all_music.asm).
+; Song IDs: UW $0A Sky Mother, UW $09 Spire Gale, UW $08 Final Battle,
+; UW $07 Shadow Duel (Music/all_music.asm).
 
 function owrom(a) = a-$1A9EF5+$20B000
 function owmain_aram(x) = x-owrom($1A9EF9)+$D000
 function owaux_aram(x) = x-owrom($1ACCAB)+$2B00
 function uwmain_aram(x) = x-$1B8004+$D000
 function uwaux_aram(x) = x-$1BACC7+$2B00
-function uwextaux_aram(x) = x-$208004+$3640
-function uwextmain_aram(x) = x-$2085C8+$FCC0
+function uwextaux_aram(x) = x-$208004+$35A0
+function uwextmain_aram(x) = x-$208668+$FCC0
 
 !SongAuxAramLimit = $3938
 !SongAuxAramOWLimit = $3C00
-!UWExtAuxAram = $3640
-!UWExtAuxSize = $05C0
+!UWExtAuxAram = $35A0
+!UWExtAuxSize = $0660
 !UWExtMainAram = $FCC0
-!UWExtMainSize = $0300
+!UWExtMainSize = $0260
 
 SamplePointers = $198000
 

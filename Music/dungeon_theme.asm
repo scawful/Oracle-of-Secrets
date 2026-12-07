@@ -13,7 +13,7 @@ lorom
 
 ; org $1B9C0F; Sections?
 DungeonTheme: 
-!ARAMAddr = uwaux_aram(DungeonTheme)
+!ARAMAddr = uwmain_aram(DungeonTheme)
 dw !ARAMAddr+$08
 dw $00FF
 dw !ARAMAddr

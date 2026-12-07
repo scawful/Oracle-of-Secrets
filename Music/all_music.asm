@@ -51,10 +51,10 @@ org $20B026 : assert pc() == owrom($1A9EF9+$22)
 incsrc "Music/color_dungeon_theme.asm"
 print  "End of color_dungeon_theme.asm    ", pc
 
-; Song $0F: tail of the song $16 slot (song $17 starts at ARAM $F1D1).
-incsrc "Music/stone_tower_temple_v2.asm"
-assert pc() <= $1B9C0F+$5C6, "Stone Tower v2 overruns song $17"
-print  "End of stone_tower_temple_v2.asm  ", pc
+; Song $0D: tail of the song $16 slot (song $17 starts at ARAM $F1D1).
+incsrc "Music/dungeon_theme.asm"
+assert pc() <= $1B9C0F+$5C6, "Dungeon Theme overruns song $17"
+print  "End of Music/dungeon_theme.asm    ", pc
 
 incsrc "Music/song_of_healing.asm"
 assert pc() <= $1BA584, "Song of Healing overruns song $1A (ARAM $F580)"
@@ -66,8 +66,8 @@ print  "End of Music/song_of_healing.asm  ", pc
 
 org $1BB1D3
 incsrc "Music/ww_ganondorf.asm"
-incsrc "Music/dungeon_theme.asm"
-print  "End of Music/dungeon_theme.asm    ", pc
+incsrc "Music/stone_tower_temple_v2.asm"
+print  "End of stone_tower_temple_v2.asm  ", pc
 UWSongChainEnd:
   dw $0000, $0800
 assert uwaux_aram(UWSongChainEnd) <= !SongAuxAramLimit, "UW aux block overruns ARAM"
@@ -90,16 +90,18 @@ incsrc "Music/boss_sky_mother.asm"
 print  "End of Music/boss_sky_mother.asm  ", pc
 incsrc "Music/boss_spire_gale.asm"
 print  "End of Music/boss_spire_gale.asm  ", pc
+incsrc "Music/boss_shadow_duel.asm"
+print  "End of Music/boss_shadow_duel.asm ", pc
 UWExtAuxEnd:
 assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
 padbyte $00 : pad $208004+!UWExtAuxSize
   dw !UWExtMainSize, !UWExtMainAram
-assert pc() == $2085C8
+assert pc() == $208668
 incsrc "Music/boss_final_battle.asm"
 print  "End of Music/boss_final_battle.asm", pc
 UWExtMainEnd:
-assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
-padbyte $00 : pad $2085C8+!UWExtMainSize
+assert pc() <= $208668+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
+padbyte $00 : pad $208668+!UWExtMainSize
 UWExtSongChainEnd:
   dw $0000, $0800
 assert pc() <= $208900, "UW extension chain overlaps Mirror Shield lighting"
@@ -107,9 +109,10 @@ assert pc() <= $208900, "UW extension chain overlaps Mirror Shield lighting"
 org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
 org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09
 org $1B8004+$0E : dw uwextmain_aram(BossFinalBattle)      ; UW $08
+org $1B8004+$0C : dw uwextaux_aram(BossShadowDuel)        ; UW $07
 org $1B8004+$16 : dw uwaux_aram(GanondorfBattle)          ; UW $0C
-org $1B8004+$18 : dw uwaux_aram(DungeonTheme)             ; UW $0D
-org $1B8004+$1C : dw uwmain_aram(StoneTowerTempleTheme)   ; UW $0F
+org $1B8004+$18 : dw uwmain_aram(DungeonTheme)            ; UW $0D
+org $1B8004+$1C : dw uwaux_aram(StoneTowerTempleTheme)    ; UW $0F
 
 ; ---------------------------------------------------------
 ; Entrance songs: base table $0F9F00, one byte per entrance ID.
