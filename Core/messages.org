@@ -2238,3 +2238,11 @@ Five Rock Sirloins! Now THAT
 [S:02]You found a thief's
 [2]hidden hull stash!
 [3]Fifty Rupees inside!
+
+** 299 - Lost Woods Warning Squirrel (OW $29)
+[S:02]Chitter! Careful, stranger!
+[2]These woods twist on anyone
+[3]who wanders blindly in mist.[K]
+[V]One wrong turn loops you
+[V]back! Listen close and mind
+[V]the signs along the path.

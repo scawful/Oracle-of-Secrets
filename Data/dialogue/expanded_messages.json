@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 268,
+    "expanded": 269,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1343,6 +1343,11 @@
     {
       "bank": "expanded",
       "id": 267,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 268,
       "text": ""
     }
   ],

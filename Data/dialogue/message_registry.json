@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x298",
-  "next_append_id": "0x299",
+  "current_expanded_end": "0x299",
+  "next_append_id": "0x29A",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -445,6 +445,14 @@
       "expected_content": "authored",
       "owner": "crescent-thieves",
       "purpose": "Crescent Island Thieves T0..T3 (0x28C-0x297) and Option A Minish Overturned Rowboat hull stash (0x298), approved by scawful 2026-12-07. Text lives in Bank $6B (Items/crescent_thieves.asm) and is installed into $7F71C0+($28C..$298)*3 via MinishTutorialPointers (Core/minish_tutorials.asm) to preserve Bank $2F headroom."
+    },
+    {
+      "start": "0x299",
+      "end": "0x299",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "lost-woods-squirrel",
+      "purpose": "Lost Woods Warning Squirrel ($5A on OW $29) Mysterious Woods-style mist/path warning, approved by scawful 2026-12-07 (Option A). Text lives in Bank $6D (Sprites/NPCs/lost_woods_squirrel.asm) and is installed into $7F71C0+($299*3) to preserve Bank $2F headroom."
     }
   ]
 }

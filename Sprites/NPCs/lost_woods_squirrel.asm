@@ -19,11 +19,10 @@
 ;   - PALETTE:  OBJ Pal 0 low half ($0102..$010E / $7EC602..$7EC60E, free on
 ;               OW $29) synced with warm chestnut/gold squirrel colors through
 ;               LoadDayNightPaletteEffect for outdoor day/night tinting.
-;   - DIALOGUE: Safe placeholder !LostWoodsSquirrel_Msg = $0018 in ASM until
-;               scawful approves final canon text for expanded slot $023D.
+;   - DIALOGUE: Expanded message $0299 (approved 2026-12-07, Option A).
 ; ==============================================================================
 
-!LwSq_MsgId        = $0018 ; Placeholder until a canon Lost Woods warning is approved (append a new ID)
+!LwSq_MsgId        = $0299 ; Lost Woods Warning Squirrel (approved 2026-12-07, Option A)
 !LwSq_Area         = $29
 !LwSq_SpriteSheet  = $42   ; Squirrel 3bpp sprite sheet ($B5 in Yaze numbering)
 !LwSq_Bank00RTL    = $00E33A ; Vanilla RTL in Bank $00 for RTS->RTL trampolines
@@ -102,6 +101,15 @@ LostWoodsSquirrel_Main:
     JSR LwSquirrel_FacePlayer
     JSR LwSquirrel_UpdateHop
     JSR LwSquirrel_CheckApproach
+    ; Solid 12x14 body barrier ($00) while preserving $0F60=$0A talk hitbox so
+    ; walking into the Squirrel from any side stops Link inside the talk band.
+    JSL Sprite_PlayerCantPassThrough
+
+    ; Point expanded msg $0299 at Bank $6D text (preserves Bank $2F headroom).
+    REP #$20
+    LDA.w #LwSquirrel_Msg299 : STA.l $7F71C0+(!LwSq_MsgId*3)
+    SEP #$20
+    LDA.b #LwSquirrel_Msg299>>16 : STA.l $7F71C2+(!LwSq_MsgId*3)
 
     LDY.b #!LwSq_MsgId>>8
     LDA.b #!LwSq_MsgId&$FF
@@ -357,6 +365,21 @@ LwSquirrel_Palette:
   dw $14A5 ; 5: Dark charcoal outline (#292929)
   dw $02BF ; 6: Golden amber fur highlight (#ffac00)
   dw $1199 ; 7: Rich chestnut squirrel fur (#cd6220)
+
+; Approved Option A Lost Woods Squirrel dialogue ($0299, scawful 2026-12-07; mirrors Core/messages.org ** 299):
+; [S:02]Chitter! Careful, stranger![2]These woods twist on anyone[3]who wanders blindly in mist.[K][V]One wrong turn loops you[V]back! Listen close and mind[V]the signs along the path.
+LwSquirrel_Msg299:
+  db $7A, $02, $02, $21, $22, $2D, $2D, $1E, $2B, $3E, $59, $02, $1A, $2B, $1E, $1F
+  db $2E, $25, $42, $59, $2C, $2D, $2B, $1A, $27, $20, $1E, $2B, $3E, $75, $13, $21
+  db $1E, $2C, $1E, $59, $30, $28, $28, $1D, $2C, $59, $2D, $30, $22, $2C, $2D, $59
+  db $28, $27, $59, $1A, $27, $32, $28, $27, $1E, $76, $30, $21, $28, $59, $30, $1A
+  db $27, $1D, $1E, $2B, $2C, $59, $1B, $25, $22, $27, $1D, $25, $32, $59, $22, $27
+  db $59, $26, $22, $2C, $2D, $41, $7E, $73, $0E, $27, $1E, $59, $30, $2B, $28, $27
+  db $20, $59, $2D, $2E, $2B, $27, $59, $25, $28, $28, $29, $2C, $59, $32, $28, $2E
+  db $73, $1B, $1A, $1C, $24, $3E, $59, $0B, $22, $2C, $2D, $1E, $27, $59, $1C, $25
+  db $28, $2C, $1E, $59, $1A, $27, $1D, $59, $26, $22, $27, $1D, $73, $2D, $21, $1E
+  db $59, $2C, $22, $20, $27, $2C, $59, $1A, $25, $28, $27, $20, $59, $2D, $21, $1E
+  db $59, $29, $1A, $2D, $21, $41, $7F
 
 LostWoodsSquirrel_Bank6DEnd:
 assert pc() <= $6DFC00, "Lost Woods squirrel overlapped Blade Brothers lessons"

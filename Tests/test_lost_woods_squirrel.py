@@ -138,6 +138,7 @@ class Harness:
         self.msg_log: list[int] = []
         self.sfx3_log: list[int] = []
         self.shadow_calls: list[int] = []
+        self.barrier_calls: list[int] = []
         self.decomp_calls: list[tuple[int, int]] = []
         self.conv_calls: list[tuple[int, int, int, int, int, int]] = []
         self.inc_uploads: list[int] = []
@@ -224,6 +225,9 @@ class Harness:
         def draw_shadow(h: "Harness") -> None:
             h.shadow_calls.append(h.get(0x05))
 
+        def barrier(h: "Harness") -> None:
+            h.barrier_calls.append(h.get(SPR_F60 + (h.cpu.x & 0xFF)))
+
         def solicit(h: "Harness") -> None:
             msg_id = (h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8)
             if h.talk_accept:
@@ -253,6 +257,7 @@ class Harness:
         self._add_stub(self.addr("Sprite_PrepOamCoord"), "PrepOam", prep_oam)
         self._add_stub(self.addr("Sprite_OAM_AllocateDeferToPlayer"), "AllocOam", alloc_oam)
         self._add_stub(self.addr("Sprite_DrawShadow"), "DrawShadow", draw_shadow)
+        self._add_stub(self.addr("Sprite_PlayerCantPassThrough"), "Barrier", barrier)
         self._add_stub(self.addr("Sprite_ShowSolicitedMessageIfPlayerFacing"), "SolicitMsg", solicit)
         self._add_stub(self.addr("Sound_SetSfx3PanLong"), "Sfx3", sfx3)
         self._add_stub(self.addr("LoadDayNightPaletteEffect"), "DayNight", daynight)
@@ -416,11 +421,24 @@ class TestLostWoodsSquirrel(unittest.TestCase):
             peak_heights.append((h.get(SPR_HEIGHT + s), h.ram[OAM + 2]))
         self.assertTrue(any(ht >= 4 and tile == 0x21 for ht, tile in peak_heights))
 
-        # Solicited talk opens placeholder message $0018 and triggers excited hop
+        # Solicited talk opens approved message $0299, installs its Bank $6D pointer, and triggers excited hop
         h.talk_accept = True
         h.run_from(0x059468, {0x0594AE}, x=s, dbr=0x05)
-        self.assertEqual(h.msg_log, [0x0018])
+        self.assertEqual(h.msg_log, [0x0299])
+        ptr_addr = 0x7F71C0 + (0x0299 * 3)
+        msg_ptr = h.get(ptr_addr) | (h.get(ptr_addr + 1) << 8) | (h.get(ptr_addr + 2) << 16)
+        self.assertEqual(msg_ptr, self.labels["LwSquirrel_Msg299"])
+        self.assertEqual(h.read(msg_ptr), 0x7A)  # [S:02] prefix
         self.assertGreaterEqual(len(h.sfx3_log), 2)
+        self.assertGreater(len(h.barrier_calls), 0)
+        self.assertTrue(all((f60 & 0x1F) == 0x0A for f60 in h.barrier_calls))
+
+        # Inactive frame (e.g. textbox open) renders only and skips barrier/talk
+        prev_barriers = len(h.barrier_calls)
+        h.check_active = False
+        h.run_from(0x059468, {0x0594AE}, x=s, dbr=0x05)
+        self.assertEqual(len(h.barrier_calls), prev_barriers)
+        self.assertEqual(h.msg_log, [0x0299])
 
     def test_04_fresh_ow_load_upincstep_zero_sets_decomp_ptr(self):
         s = 5
