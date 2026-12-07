@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x299",
-  "next_append_id": "0x29A",
+  "current_expanded_end": "0x29A",
+  "next_append_id": "0x29B",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -453,6 +453,14 @@
       "expected_content": "authored",
       "owner": "lost-woods-squirrel",
       "purpose": "Lost Woods Warning Squirrel ($5A on OW $29) Mysterious Woods-style mist/path warning, approved by scawful 2026-12-07 (Option A). Text lives in Bank $6D (Sprites/NPCs/lost_woods_squirrel.asm) and is installed into $7F71C0+($299*3) to preserve Bank $2F headroom."
+    },
+    {
+      "start": "0x29A",
+      "end": "0x29A",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "volcanic-2a",
+      "purpose": "Abyss Volcanic Cave System ($2A, Q9 Option A) Quarter Magic (0x5B) pickup message, approved verbatim by scawful 2026-12-07: 'You obtained Quarter Magic! Your magic consumption is cut to a quarter!'. Text lives in Bank $6A (Core/minish_tutorials.asm QuarterMagic_29A) and is installed into $7F71C0+($29A*3) via MinishTutorialPointers to preserve Bank $2F headroom."
     }
   ]
 }

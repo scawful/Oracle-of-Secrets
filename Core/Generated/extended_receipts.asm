@@ -74,7 +74,7 @@ OOSI_Overflow_Tbl:
 OOSI_SramAddr_Tbl:
   dw $F3AD, $F3AE, $F340, $F45A, $F45B, $F45C, $F45D, $F466, $F467, $F468, $F351, $F469, $F469, $F469, $F37B, $F37B, $F3A6, $F34D
 OOSI_Message_Tbl:
-  dw $01BD, $023F, $FFFF, $FFFF, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $01BD, $023F, $FFFF, $FFFF, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $029A, $FFFF, $FFFF
 
 ; 16-bit Bank $69 pointers for held-item GFX selectors [$39..OOSI_GFX_END-1]
 ; ($FFFF marks passthrough slots like $3B Slingshot handled by Items/slingshot.asm)

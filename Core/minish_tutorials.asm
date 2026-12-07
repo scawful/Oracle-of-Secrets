@@ -36,6 +36,7 @@ MinishTutorialPointers:
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   LDA.w #FaroreMeadowBlade_070 : STA.l $7F71C0+($070*3) ; Core/farore_meadow_blade_070.asm
   LDA.w #FaroreCrystalRescue_138 : STA.l $7F71C0+($138*3) ; Core/farore_crystal_rescue_138.asm (bank $6A)
+  LDA.w #QuarterMagic_29A : STA.l $7F71C0+($29A*3) ; Abyss Volcanic $2A Quarter Magic receipt (bank $6A)
   SEP #$20
   LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
@@ -48,6 +49,7 @@ MinishTutorialPointers:
   LDA.b #FinaleTriforceSpeech_173>>16 : STA.l $7F71C2+($173*3)
   LDA.b #FaroreMeadowBlade_070>>16 : STA.l $7F71C2+($070*3)
   LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
+  LDA.b #QuarterMagic_29A>>16 : STA.l $7F71C2+($29A*3)
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
   PLA
@@ -198,5 +200,14 @@ ImpaTelepathy_036:
   db $32, $31, $28, $42, $59, $2C, $1E, $1E, $24, $59, $2D, $21, $1E, $59, $06, $2B
   db $1E, $1A, $2D, $59, $0C, $1A, $24, $2E, $73, $13, $2B, $1E, $1E, $41, $59, $06
   db $28, $28, $1D, $59, $25, $2E, $1C, $24, $42, $59, $6A, $43, $7F
-assert pc() <= $6AB000, "ImpaTelepathy_036 crossed Bank $6A tail ($6AAE00-$6AAFFF)"
+
+QuarterMagic_29A:
+; Approved Q9 Option A Quarter Magic pickup (scawful 2026-12-07; mirrors Core/messages.org ** 29A).
+; You obtained Quarter Magic![2]Your magic consumption is[3]cut to a quarter!
+  db $18, $28, $2E, $59, $28, $1B, $2D, $1A, $22, $27, $1E, $1D, $59, $10, $2E, $1A
+  db $2B, $2D, $1E, $2B, $59, $0C, $1A, $20, $22, $1C, $3E, $75, $18, $28, $2E, $2B
+  db $59, $26, $1A, $20, $22, $1C, $59, $1C, $28, $27, $2C, $2E, $26, $29, $2D, $22
+  db $28, $27, $59, $22, $2C, $76, $1C, $2E, $2D, $59, $2D, $28, $59, $1A, $59, $2A
+  db $2E, $1A, $2B, $2D, $1E, $2B, $3E, $7F
+assert pc() <= $6AB000, "ImpaTelepathy_036 + QuarterMagic_29A crossed Bank $6A tail ($6AAE00-$6AAFFF)"
 pullpc

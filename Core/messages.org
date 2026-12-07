@@ -2246,3 +2246,8 @@ Five Rock Sirloins! Now THAT
 [V]One wrong turn loops you
 [V]back! Listen close and mind
 [V]the signs along the path.
+
+** 29A - Quarter Magic Pickup ($2A Volcanic Cave $0004 NW)
+You obtained Quarter Magic!
+[2]Your magic consumption is
+[3]cut to a quarter!

@@ -310,7 +310,7 @@
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
-      "message_id": "0xFFFF",
+      "message_id": "0x029A",
       "notes": "1/4 Magic consumption upgrade (Abyss Great Fairy 0x008); max_val upgrades 0 or 1 -> 2."
     },
     {

@@ -181,6 +181,11 @@ EXPANDED_ENTRANCES_ALLOWLIST: tuple[AllowlistSpan, ...] = (
     AllowlistSpan(0x079E16, 0x079E18, "Overworld/entrances.asm", "Ent $8B exit ($0000)"),
     AllowlistSpan(0x079F8B, 0x079F8C, "Overworld/entrances.asm", "Ent $8B music ($14)"),
     AllowlistSpan(0x07A08B, 0x07A08C, "Overworld/entrances.asm", "Ent $8B extra ($00)"),
+    # Abyss Volcanic Cave System ($2A) conditional entrance dungeon_id fixes (yield once Yaze saves $2A).
+    AllowlistSpan(0x079818, 0x079819, "Overworld/entrances.asm", "Ent $18 dungeon_id ($2A)"),
+    AllowlistSpan(0x079819, 0x07981A, "Overworld/entrances.asm", "Ent $19 dungeon_id ($2A)"),
+    AllowlistSpan(0x079824, 0x079825, "Overworld/entrances.asm", "Ent $24 dungeon_id ($2A)"),
+    AllowlistSpan(0x07982D, 0x07982E, "Overworld/entrances.asm", "Ent $2D dungeon_id ($2A)"),
 )
 
 

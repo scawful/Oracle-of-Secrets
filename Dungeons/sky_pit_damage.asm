@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 85
+  !PIT_DAMAGE_EXT_WORDS = 86
 else
-  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009 + Garrison $0147 + LW Keep $012C.
-  !PIT_DAMAGE_EXT_WORDS = 82
+  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009 + Garrison $0147 + LW Keep $012C + $2A $0015.
+  !PIT_DAMAGE_EXT_WORDS = 83
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -66,9 +66,9 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=170 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=172 name=RoomsWithPitDamageExt
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=164 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=166 name=RoomsWithPitDamageExt
 endif
 for pit_byte = $33F860..($33F860+!PIT_DAMAGE_EXT_BYTES)
   assert read1(!pit_byte) == 0, "Extended pit table in bank $33 is not free"
@@ -110,6 +110,9 @@ endif
   ; LW Upper Kalyxo Castle Keep ($012C): Ganondorf's crumbling arena pits deal 1 heart
   ; and respawn Link safely inside $012C at his South Shutter S6 entry tile.
   dw $012C
+  ; Abyss Volcanic Cave System ($2A) East Lava Causeway $0015: 240 lava-pit cells
+  ; with holewarp $00 (Beast Ganon Sanctum); pit damage returns safely to $0015 entry.
+  dw $0015
 RoomsWithPitDamage_Ext_end:
 assert pc() <= $340000, "Extended pit-damage table overflows bank $33"
 assert pc() == $33F860+!PIT_DAMAGE_EXT_BYTES, "Extended pit-damage table size mismatch; update protected_size and the LDX"

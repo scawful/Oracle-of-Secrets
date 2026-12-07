@@ -777,6 +777,23 @@ if read2($0F8116) == $0000 && read2($0F9E16) == $FFFF
   pullpc
 endif
 
+; Abyss Volcanic Cave System ($2A, ExtendedDungeonKeys $7EF470): fix legacy
+; Turtle Rock ($18), Hyrule Castle ($08), and Ice Palace ($16) dungeon_id bytes
+; on Ent $18/$19/$24/$2D -> $2A. Conditional-init yields automatically once Yaze
+; saves $2A into the base ROM.
+if read1($0F9818) == $18
+  pushpc : org $0F9818 : db $2A : pullpc ; Ent $18 ($0023)
+endif
+if read1($0F9819) == $18
+  pushpc : org $0F9819 : db $2A : pullpc ; Ent $19 ($0024)
+endif
+if read1($0F9824) == $08
+  pushpc : org $0F9824 : db $2A : pullpc ; Ent $24 ($0015)
+endif
+if read1($0F982D) == $16
+  pushpc : org $0F982D : db $2A : pullpc ; Ent $2D ($0014)
+endif
+
 ; OverworldDoor_FindOpenStyle, OverworldDoorStyles, and OverworldDoor_ExitOpen
 ; live in Overworld/village_bar_exit.asm (Bank $2B) to preserve Bank $34 headroom.
 
