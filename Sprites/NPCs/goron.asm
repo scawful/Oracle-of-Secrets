@@ -40,10 +40,12 @@
 Sprite_Goron_Long:
 {
   PHB : PHK : PLB
-  JSL D6ChuActor_IsRoom : BCS .kalyxo
-  if defined("GORON_CAST_NMI_UPLOAD")
-    JSL GoronCast_IsD6CrewRoom : BCS .kalyxo
-  endif
+  LDA.b $1B : BEQ .not_d6_room
+    JSL D6ChuActor_IsRoom : BCS .kalyxo
+    if defined("GORON_CAST_NMI_UPLOAD")
+      JSL GoronCast_IsD6CrewRoom : BCS .kalyxo
+    endif
+  .not_d6_room
   LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_sub
     JSL PunchGoron_EnsureVram
     JSL PunchGoron_Draw
@@ -52,7 +54,7 @@ Sprite_Goron_Long:
   if defined("GORON_CAST_NMI_UPLOAD")
     LDA.w SprSubtype, X : CMP.b #$03 : BCC .not_cast_sub
     CMP.b #$08 : BCS .not_cast_sub
-      JSL GoronCast_LongHook
+      JSL GoronCast_LongHook|$800000
       PLB
       RTL
     .not_cast_sub
@@ -91,7 +93,7 @@ Sprite_Goron_Prep:
   .ordinary_prep
   if defined("GORON_CAST_NMI_UPLOAD")
     LDA.w SprSubtype, X : CMP.b #$02 : BEQ .do_punch_prep
-    JSL GoronCast_PrepHook : BCC .not_cast_prep
+    JSL GoronCast_PrepHook|$800000 : BCC .not_cast_prep
       PLB : RTL
     .not_cast_prep
     ; OW selector can resolve an unlisted OW $F2 into Subtype 2 (Punching Trainer)

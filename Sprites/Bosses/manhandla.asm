@@ -42,7 +42,7 @@ Sprite_Manhandla_Long:
 {
   %BossLong_DefeatedRemnant()
   if defined("GROTTO_MANHANDLA_NMI")
-    JSL GrottoManhandla_TryRun : BCC + : RTL : +
+    JSL GrottoManhandla_TryRun|$800000 : BCC + : RTL : +
   endif
   PHB : PHK : PLB
   JSL D1BossGfx_EnsureLoaded
@@ -75,7 +75,7 @@ Sprite_Manhandla_Prep:
 {
   %BossPrep_DefeatedRemnant()
   if defined("GROTTO_MANHANDLA_NMI")
-    JSL GrottoManhandla_TryPrep : BCC + : RTL : +
+    JSL GrottoManhandla_TryPrep|$800000 : BCC + : RTL : +
   endif
   PHB : PHK : PLB
   LDA.b #$04 : STA $36          ; Stores initial movement speeds

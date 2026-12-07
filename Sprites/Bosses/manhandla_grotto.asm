@@ -122,6 +122,7 @@ GrottoManhandla_Intro:
     LDA.b #$08 : STA.w SprNbrOAM, Y     ; three jaw and up to six vine pieces
     LDA.b #$20 : STA.w SprHitbox, Y
     LDA.b #$01 : STA.w SprBump, Y
+    STA.w SprPrize, Y                   ; Pack 1 (hearts/rupees) on severed jaws
     LDA.b #$02 : STA.w SprHealth, Y
     LDA.b #$00 : STA.w SprGfxProps, Y ; use the native poof
     LDA.b #$90 : STA.w SprTileDie, Y
@@ -163,7 +164,7 @@ GrottoManhandla_Patrol:
   .done
   RTS
   .speeds
-  db $20, $1C, $18, $16
+  db $1C, $19, $16, $14
 }
 
 GrottoManhandla_HeadTell:
@@ -236,7 +237,7 @@ GrottoManhandla_RushTell:
 {
   JSR GrottoManhandla_CheckWind : BCS GrottoManhandla_Expose
   LDA.w SprTimerD, X : BNE .done
-    LDA.b #$2A : JSL Sprite_ApplySpeedTowardsPlayer
+    LDA.b #$24 : JSL Sprite_ApplySpeedTowardsPlayer
     JSR GrottoManhandla_PickBloomAxis
     LDA.b #!ManhandlaRush : STA.w SprAction, X
     LDA.b #$30 : STA.w SprTimerD, X

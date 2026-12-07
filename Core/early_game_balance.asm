@@ -36,6 +36,14 @@ org $0DB266+$C7 : db $05   ; FuzzyStack (D4/D7/Fort): class 6 (4H/2H/1H) -> 5 (2
 org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H)
 org $0DB266+$18 : db $01   ; Mini-Moldorm (D1/D2): class 3 (1H/0.5H/0.25H) -> 1 (0.5H)
 
+; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept).
+;     Restores heart/magic drops on custom Oracle sprites (D2 0% heart-drop drought,
+;     D1/D5/S2 attrition) while keeping standalone sprite unit tests untouched.
+org $0DB632+$05 : db $01   ; Helmet Chuchu (D1/D2): Pack 0 -> 1 (hearts/rupees)
+org $0DB632+$1D : db $01   ; Darknut (S2/D2/D3/D7): Pack 2 (rupees) -> 1 (hearts/rupees)
+org $0DB632+$86 : db $86   ; Deku Baba (D1/D2/OW): Pack 0 -> 6 (keeps !Interaction=1 $80 + Deku Stick drop)
+org $0DB632+$B4 : db $86   ; Night Poe (D5/OW): Pack 2 -> 6 (keeps !Interaction=1 $80 ghost flag)
+
 ; ---------------------------------------------------------
 ; 3. Red Potion price (ShopItem_RedPotion150) and its price digits
 ;    (SpriteDraw_ShopItem group 0: "1" "5" "0" -> "1" "0" "0").

@@ -1090,17 +1090,17 @@ GoronCast_Draw:
     BRA .piece_idx_ready
 .std_piece
   SEC : SBC.b #!Sub_Goron_Elder
-  PHX : TAX : LDA.l GoronCast_SubPieceOffset, X : PLX
+  PHX : TAX : LDA.l GoronCast_SubPieceOffset|$800000, X : PLX
 .piece_idx_ready
   PHX : TAX ; X = ROM piece table byte offset; 1,S = sprite slot
   LDY.b #$00
 
 .piece_loop
-  LDA.l GoronCast_PieceTable, X : CMP.b #$80 : BEQ .pieces_done
+  LDA.l GoronCast_PieceTable|$800000, X : CMP.b #$80 : BEQ .pieces_done
   LDA.b $04 : BNE .use_dx_flip
-    LDA.l GoronCast_PieceTable+0, X : BRA .dx_ready
+    LDA.l (GoronCast_PieceTable+0)|$800000, X : BRA .dx_ready
 .use_dx_flip
-  LDA.l GoronCast_PieceTable+1, X
+  LDA.l (GoronCast_PieceTable+1)|$800000, X
 .dx_ready
   REP #$20
   AND.w #$00FF
@@ -1110,7 +1110,7 @@ GoronCast_Draw:
   CLC : ADC.b $00 : STA.b $08
   SEP #$20
 
-  LDA.l GoronCast_PieceTable+2, X
+  LDA.l (GoronCast_PieceTable+2)|$800000, X
   REP #$20
   AND.w #$00FF
   BIT.w #$0080 : BEQ .dy_pos
@@ -1119,9 +1119,9 @@ GoronCast_Draw:
   CLC : ADC.b $06 : STA.b $0A
   SEP #$20
 
-  LDA.l GoronCast_PieceTable+4, X : STA.b $0C
-  LDA.b $05                       : STA.b $0D
-  LDA.l GoronCast_PieceTable+3, X : STA.b $0E
+  LDA.l (GoronCast_PieceTable+4)|$800000, X : STA.b $0C
+  LDA.b $05                                 : STA.b $0D
+  LDA.l (GoronCast_PieceTable+3)|$800000, X : STA.b $0E
   JSR GoronCast_EmitOam
 
   INX #5
