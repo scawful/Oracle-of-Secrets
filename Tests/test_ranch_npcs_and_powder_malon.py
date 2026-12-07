@@ -374,7 +374,7 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         h.talk_accept = True
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
         self.assertEqual(h.msg_log[-1], 0x0187)
-        self.assertEqual(h.get(0x012E), 0x20, "Bunny Hood must trigger upbeat reaction chime!")
+        self.assertEqual(h.get(0x012F), 0x20, "Bunny Hood must trigger upbeat reaction chime!")
         self.assertTrue(h.get(wt.QUEST_FLAGS) & wt.WQ_POST_DELIV, "Post-reveal talk completes Postman delivery!")
         self.assertEqual(h.get(wt.SPR_MISCD + slot), 0x02)
 

@@ -148,7 +148,7 @@ Sprite_ThunderGhost_Move:
         LDA.b #$18 : STA.w SprTimerD, X
         LDA.w SprMiscC, X : EOR.b #$01 : STA.w SprMiscC, X
         PHX
-        LDA.b #$2B : JSL SpriteSFX_QueueSFX2WithPan
+        LDA.b #$2B : JSL SpriteSFX_QueueSFX3WithPan ; SFX3.$2B electrocution
         PLX
         JSR SpawnLightningAttack
         BRA .contact_only
@@ -196,7 +196,7 @@ endif
     JSR ThunderGhost_DistToPlayer : CMP.b #$90 : BCS .cooldown_active
       LDA.b #$28 : STA.w SprMiscD, X
       PHX
-      LDA.b #$27 : JSL SpriteSFX_QueueSFX3WithPan
+      LDA.b #$2A : JSL SpriteSFX_QueueSFX3WithPan ; SFX3.$2A energy charge (SFX3.$27 is Song of Time)
       PLX
       JSR ThunderGhost_FacePlayer
     .stop_and_damage

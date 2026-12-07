@@ -2256,7 +2256,7 @@ WaywardNpc_MaskReactionChime:
   CMP.b #!Wayward_DekuMaskId  : BEQ .chime_deku
   RTS
 .chime_bunny
-  LDA.b #$20 : STA.w $012E ; bright upbeat chime
+  LDA.b #$20 : STA.w $012F ; bright upbeat chime (SFX3.$20)
   RTS
 .chime_wolf
   LDA.b #$30 : STA.w $012E ; startled cluck/bark reaction
@@ -2686,7 +2686,7 @@ WaywardSub_MilkCart_Main:
   BCS .done
 
   LDA.b #$80 : TRB.b $F6
-  LDA.b #$20 : STA.w $012E ; SFX2.$20 soft chime
+  LDA.b #$20 : STA.w $012F ; SFX3.$20 soft chime
   JSR WaywardNpc_MaskReactionChime
   LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
   LDA.b #$1E : STA.w SprTimerA, X
@@ -2767,7 +2767,7 @@ WaywardSub_Peddler_Main:
 .do_hint
   LDA.b #!WMsg_PeddlerHint : JSR WaywardQuest_ShowSolicitedIdx : BCC .done
     LDA.l WaywardQuestFlags : ORA.b #!WaywardQuest_PeddlerMet : STA.l WaywardQuestFlags
-    LDA.b #$20 : STA.w $012E
+    LDA.b #$20 : STA.w $012F
     RTS
 
 .offer_pack
@@ -2799,7 +2799,7 @@ WaywardSub_Postman_Main:
 
   LDA.b #!WMsg_PostStart : JSR WaywardQuest_ShowSolicitedIdx : BCC .done
     LDA.l WaywardQuestFlags : ORA.b #!WaywardQuest_PostStart : STA.l WaywardQuestFlags
-    LDA.b #$20 : STA.w $012E
+    LDA.b #$20 : STA.w $012F
     RTS
 
 .state_remind
@@ -2835,7 +2835,7 @@ WaywardSub_Carpenter_Main:
     LDA.b #!WMsg_CarpReward : JSR WaywardQuest_ShowSolicitedIdx : BCC .done
       LDA.l WaywardQuestFlags : ORA.b #!WaywardQuest_CarpDone : STA.l WaywardQuestFlags
       JSR WaywardQuest_Add50Rupees
-      LDA.b #$1B : STA.w $012E
+      LDA.b #$1B : STA.w $012F
       LDA.b #$3C : STA.w SprTimerA, X
       RTS
 

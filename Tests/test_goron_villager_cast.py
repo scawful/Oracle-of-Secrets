@@ -889,7 +889,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         for _ in range(18):
             h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
         self.assertEqual(h.get(SPR_ACTION), 0x02)
-        self.assertEqual(h.get(0x012E), 0x20)
+        self.assertEqual(h.get(0x012F), 0x20)
 
         # 5) Awake draws MM Kalyxo body ($43/$63/$45/$55/$65/$75) + dust puff while settling,
         #    faces Link right (1), and responds to solicited talk ($01B1 <5 RockMeat, $01E1 >=5)
@@ -1231,11 +1231,11 @@ class GoronVillagerCastTests(unittest.TestCase):
         # 3) Lens ON within 20px -> latches Action 1 + reveal SFX $1B + poof
         h.put16(LINK_X, 0x0300)
         h.put16(LINK_Y, 0x0CD4)
-        h.put(0x012E, 0x00)
+        h.put(0x012F, 0x00)
         h.calls.clear()
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.get(SPR_ACTION), 0x01)
-        self.assertEqual(h.get(0x012E), 0x1B)
+        self.assertEqual(h.get(0x012F), 0x1B)
         self.assertIn("Sprite_SpawnPoofGarnish", h.calls)
 
         # 4) Turn Lens OFF (Pause Menu swap to Ocarina): stays manifested, draws 8 pieces + shadow, talks $01A7

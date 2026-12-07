@@ -906,7 +906,7 @@ class WaywardTravelersTest(unittest.TestCase):
         h.talk_accept = True
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
         self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_START, WQ_POST_START)
-        self.assertEqual(h.get(0x012E), 0x20)
+        self.assertEqual(h.get(0x012F), 0x20)
         self.assertEqual(h.msg_log[-1], 0x00AD)
 
         # State 1: In transit reminder
@@ -967,7 +967,7 @@ class WaywardTravelersTest(unittest.TestCase):
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
         self.assertEqual(h.get(QUEST_FLAGS) & WQ_CARP_DONE, WQ_CARP_DONE)
         self.assertEqual(h.get16(RUPEES), 100)
-        self.assertEqual(h.get(0x012E), 0x1B)
+        self.assertEqual(h.get(0x012F), 0x1B)
         self.assertEqual(h.get(SPR_TIMERA + cp), 0x3C)
         self.assertEqual(h.msg_log[-1], 0x0188)
 

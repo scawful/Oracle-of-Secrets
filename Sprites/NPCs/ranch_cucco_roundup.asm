@@ -472,7 +472,7 @@ CuccoRoundup_RanchHandTalk:
   LDA.b #!CuccoRoundup_MsgReward&$FF
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .owned
     LDA.b #!CuccoRoundup_HandRewardPending : STA.w SprMiscD, X
-    LDA.b #$20 : STA.w $012E ; soft chime
+    LDA.b #$20 : STA.w $012F ; SFX3.$20 soft chime
 .owned
   SEC
   RTL

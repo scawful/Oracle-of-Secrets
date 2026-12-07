@@ -950,7 +950,7 @@ AbyssGbcEnm_PoeFireOrb:
   JSL AbyssGbcEnm_NightPoe_PrepLong
   LDA.b #$16
   JSL Sprite_ApplySpeedTowardsPlayer
-  LDA.b #$2B : JSL Sound_SetSfx2PanLong
+  LDA.b #$19 : JSL Sound_SetSfx3PanLong ; SFX3.$19 Fireball / magic shot
   PLX
 .no_slot
   RTS

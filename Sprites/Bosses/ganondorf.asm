@@ -503,7 +503,7 @@ Ganondorf_Main:
         JSR Ganondorf_ClearFallingPits
         JSL Sprite_KillFriends
         JSR Ganondorf_RestoreObjPal6
-        LDA.b #$22 : STA.w $012E ; boss defeat explosion SFX
+        LDA.b #$0C : STA.w $012E ; boss defeat explosion SFX (SFX2.$0C Explosion)
         LDA.b #$1B : STA.w $012F ; victory / shutter-unlock chime
         LDA.w $0136 : BEQ .keep_song_dead
           LDA.b #$10 : STA.w $012C ; restore Kalyxo Castle BGM ($10)

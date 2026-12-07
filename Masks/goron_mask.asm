@@ -312,7 +312,7 @@ if defined("GoronRubbleEnabled")
   JSL Goron_FindBerthRubble_Long : BCS .done
 endif
   LDA.b #!OreWagonLoose : STA.w SprMiscG,Y
-  LDA.b #$1F : STA.w $012F ; break
+  LDA.b #$1F : STA.w $012E ; break (SFX2.$1F Item breaking)
   RTS
 .rolling
   CMP.b #$03 : BEQ .has_momentum
@@ -484,7 +484,7 @@ endif
   LDA.b $A0
 .store_area
   STA.l Goron_AreaKey
-  LDA.b #$23 : STA.l $7E012F                ; curl start swoosh
+  LDA.b #$21 : STA.l $7E012E                ; curl tuck thud (SFX2.$21)
   BRL .lock_freeze_controls
 
 ; --- STATE 1: Curling into Ball (8f freeze) ---
@@ -502,7 +502,7 @@ endif
     LDA.b #$00 : STA.l Goron_RollTimer : STA.l Goron_StallCount
     LDA.b $22 : STA.l Goron_PrevX
     LDA.b $20 : STA.l Goron_PrevY
-    LDA.b #$23 : STA.l $7E012F
+    LDA.b #$22 : STA.l $7E012E              ; heavy Goron roll start (SFX2.$22)
     BRL .apply_roll_controls
 .curl_wait
   BRL .lock_freeze_controls
@@ -574,7 +574,7 @@ endif
       LDA.b #$03 : STA.l Goron_RollState
       LDA.b #!GORON_SPIKE_MP_INTERVAL : STA.l Goron_SpikeMpTimer
       JSR Goron_RollDust
-      LDA.b #$27 : STA.l $7E012E            ; power spike erupt chime SFX2
+      LDA.b #$37 : STA.l $7E012E            ; power spike erupt chime (SFX2.$37 Spin charged)
       BRA .roll_hit
 
 .tick_spikes

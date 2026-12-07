@@ -74,13 +74,13 @@ class CrescentTalkerWiringTests(_post_b1.PostB1QuestsGameplayTests):
         c.wb(0x7EF35A, 0x02)  # Fire Shield
         c.wb(0x7EF34D, 0x01)  # Roc's Feather
 
-        # T0 Ambush -> steals Sword, Shield, Feather + plays SFX2 $2B
+        # T0 Ambush -> steals Sword, Shield, Feather + plays SFX3 $04 (ambush alert)
         c.jsl(self.labels["LyraTalker_DispatchCrescent"], a=0, x=1, db=0x1E)
         self.assertEqual(c.rb(0x7EF359), 0x00)
         self.assertEqual(c.rb(0x7EF35A), 0x00)
         self.assertEqual(c.rb(0x7EF34D), 0x00)
         self.assertEqual(c.rb(0x7EF447), 0xC7)
-        self.assertEqual(c.rb(0x7E012E), 0x2B)
+        self.assertEqual(c.rb(0x7E012F), 0x04)
 
         # Out-of-order T2 before T1 must refuse (no Feather, no SFX3)
         c.wb(0x7E012F, 0x00)

@@ -154,7 +154,7 @@ LyraTalker_DispatchCrescent:
   .t0_ambush
   JSL CrescentThieves_CaptureAndStrip
   BCC .done
-  LDA.b #$2B : STA.l $7E012E               ; SFX2 ambush/steal cue
+  LDA.b #$04 : STA.l $7E012F               ; SFX3.$04 Angry soldier / ambush alert
   RTL
 
   .t1_trade

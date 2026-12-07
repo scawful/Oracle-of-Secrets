@@ -336,7 +336,7 @@ Manta_EclipseCore:
   LDA.b #$00 : STA.l Manta_EclFlags : STA.l Manta_ShieldAbs : STA.l Manta_ShieldCue
   LDA.b #!Ecl_Total : STA.l Manta_EclTmr
   LDA.b #$01 : LDY.b #$00 : JSR Manta_EclSeekSky
-  LDA.b #$27 : STA.w $012F             ; SFX3.27 Agahnim charge
+  LDA.b #$2A : STA.w $012F             ; SFX3.2A Somaria/Byrna/Ether spell charge (SFX3.27 is Song of Time)
   RTS
 
   .live

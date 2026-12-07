@@ -761,7 +761,7 @@ GoronCast_BoulderMain:
 .pop_open
   LDA.b #$02 : STA.w SprAction, X
   LDA.b #!GoronCast_BoulderPopLen : STA.w SprMiscD, X
-  LDA.b #$20 : STA.w $012E ; cheerful uncurl pop SFX
+  LDA.b #$20 : STA.w $012F ; cheerful uncurl pop SFX (SFX3.$20)
   JSR GoronCast_FaceNearbyPlayer
   RTS
 
@@ -864,7 +864,7 @@ if defined("LENS_TRUESIGHT_API")
   BCC .unseen_done
 endif
     LDA.b #$01 : STA.w SprAction, X
-    LDA.b #$1B : STA.w $012E            ; mystical Lens reveal chime
+    LDA.b #$1B : STA.w $012F            ; mystical Lens reveal chime (SFX3.$1B Puzzle jingle)
     PHX
     JSL Sprite_SpawnPoofGarnish
     PLX

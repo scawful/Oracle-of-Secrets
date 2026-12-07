@@ -672,7 +672,7 @@ Farore_Beat25Pedestal_Main_Long:
 .channel
   %PlayAnimation(1, 2, 8)
   LDA.w SprTimerA, X : BNE .exit
-    LDA.b #$27 : STA.l $7E012F              ; centered chime SFX3.$27
+    LDA.b #$1B : STA.l $7E012F              ; centered blessing/puzzle chime SFX3.$1B (SFX3.$27 is Song of Time)
     LDA.l StoryProgress : ORA.b #!Story_MasterSword : STA.l StoryProgress
     ; Canon Beat 25: if Link already holds Master Sword (Lv4), align story-blade
     ; slot to 4 while leaving SwordSlotFlags ($7EF3BD) heavy-sword bits untouched.

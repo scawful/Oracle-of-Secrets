@@ -565,25 +565,29 @@ class TestEquipMasksAndRings(unittest.TestCase):
         for _ in range(10):
             fx.run_jsl("ExtraMasks_FrameTick")
 
-        # 3. Y press -> Curl (state 1, 8f, vel=0) -> Roll (state 2, vel=$28) -> 36f momentum Spiked Roll (state 3, vel=$36, 1 MP)
-        fx.put(0xF4, 0x40); fx.put(0xF0, 0x40)
+        # 3. Y press -> Curl (state 1, 8f, vel=0, SFX2.$21) -> Roll (state 2, vel=$28, SFX2.$22) -> 36f momentum Spiked Roll (state 3, vel=$36, 1 MP, SFX2.$37)
+        fx.put(0xF4, 0x40); fx.put(0xF0, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
         fx.run_jsl("ExtraMasks_YActionTick")
         self.assertEqual(fx.get(0x7ECF03), 1, "Y press enters Curl (state 1)")
+        self.assertEqual(fx.get(0x012E), 0x21, "Curl start plays SFX2.$21 tuck thud")
         a_curl, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
         self.assertEqual(a_curl & 0xFF, 0x00, "Curl freezes ground velocity")
-        fx.put(0xF4, 0x00)
+        fx.put(0xF4, 0x00); fx.put(0x012E, 0)
         for f in range(8):
             fx.word(0x20, 0x0100 - f * 2)  # simulated forward movement
             fx.run_jsl("ExtraMasks_YActionTick")
         self.assertEqual(fx.get(0x7ECF03), 2, "After 8f curl transitions to Unspiked Roll (state 2)")
+        self.assertEqual(fx.get(0x012E), 0x22, "Roll launch plays SFX2.$22 heavy rock roll")
         a_roll, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
         self.assertEqual(a_roll & 0xFF, 0x28, "Unspiked roll velocity must be $28")
 
         # Advance 37 rolling ticks while moving to build full momentum and erupt Spikes (costs 1 MP: 16->15)
+        fx.put(0x012E, 0)
         for f in range(37):
             fx.word(0x20, 0x00EE - f)
             fx.run_jsl("ExtraMasks_YActionTick")
         self.assertEqual(fx.get(0x7ECF03), 3, "36f roll momentum must erupt Spiked Roll (state 3)")
+        self.assertEqual(fx.get(0x012E), 0x37, "Spike eruption must play SFX2.$37 (Spin charged), never SFX2.$27 (Fainting)")
         self.assertEqual(fx.get(0x7EF36E), 0x0F, "Spike eruption consumes 1 MP")
         a_spike, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
         self.assertEqual(a_spike & 0xFF, 0x36, "Spiked roll velocity must be $36")

@@ -272,7 +272,7 @@ HylianGuard_ParryWeapon:
   RTL
 .hylian
   LDA.w SprSubtype, X : AND.b #$08 : BNE .skip
-if !OOS_UNITTEST_HYLIAN_GUARD == 0
+if !OOS_UNITTEST_HYLIAN_GUARD == 0 && defined("ACT3_DIALOGUE_PACK_INCLUDED")
   LDA.b $8A : CMP.b #$0B : BNE .do_parry
   LDA.b $1B : BNE .do_parry
     JSL Act3Dialogue_IsCastleGuardAllied|$800000 : BCS .skip
@@ -1105,7 +1105,7 @@ HylianGuard_CheckContact:
   LDA.w SprSubtype, X : AND.b #$08 : BEQ .hostile
   JSR HylianGuard_IsHylianSheet : BCS .friendly
 .hostile
-if !OOS_UNITTEST_HYLIAN_GUARD == 0
+if !OOS_UNITTEST_HYLIAN_GUARD == 0 && defined("ACT3_DIALOGUE_PACK_INCLUDED")
   LDA.b $8A : CMP.b #$0B : BNE .vanilla_contact
   LDA.b $1B : BNE .vanilla_contact
     JML Act3Dialogue_CastleGuardInteract
