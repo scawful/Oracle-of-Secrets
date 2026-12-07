@@ -855,12 +855,37 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.dmas, [])
 
             # Human Ganondorf Prep also sets $15 = 1 (CGRAM palette update); first NMI defers cleanly.
+            # Also verify deferral while $11 != 0 (inter-room scroll $02 / shutter slam $05) or
+            # $19 != 0 (vanilla Graphics_IncrementalVRAMUpload $50..$5F) so vanilla spriteset=$12
+            # finishes before Ganondorf streams VRAM $5000..$5FFF, and verify .streaming holds
+            # SprTimerA = $40 during SprAction == 0 so Intro gets its full 64-frame fade-in!
             self.assertEqual(h.get(0x7E0015), 0x01)
-            h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
-            self.assertFalse(bool(h.cpu.c), "Must defer 1 VBlank when Human Prep CGRAM $15 != 0")
-            self.assertEqual(h.get(BOSS_REINJECT), 0x80)
-            self.assertEqual(h.dmas, [])
+            for reg, val, label in (
+                (0x7E0015, 0x01, "CGRAM $15"),
+                (0x7E0011, 0x02, "inter-room scroll $11=$02"),
+                (0x7E0011, 0x05, "shutter slam $11=$05"),
+                (0x7E0019, 0x50, "vanilla incremental VRAM $19=$50"),
+            ):
+                h.put(0x7E0011, 0x00)
+                h.put(0x7E0014, 0x00)
+                h.put(0x7E0015, 0x00)
+                h.put(0x7E0019, 0x00)
+                h.put(reg, val)
+                h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
+                self.assertFalse(bool(h.cpu.c), f"Must defer VBlank during {label}")
+                self.assertEqual(h.get(BOSS_REINJECT), 0x80)
+                self.assertEqual(h.dmas, [])
+            h.put(0x7E0011, 0x00)
+            h.put(0x7E0014, 0x00)
             h.put(0x7E0015, 0x00)
+            h.put(0x7E0019, 0x00)
+
+            # While BossReinject is streaming ($80), Sprite_Ganondorf_Long must keep SprTimerA = $40
+            # on Intro (SprAction == 0) so fade-in isn't truncated!
+            h.put(0x7E0D80 + 2, 0x00)
+            h.put(0x7E0DF0 + 2, 0x12)
+            h.call("Sprite_Ganondorf_Long", x=2, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E0DF0 + 2), 0x40, ".streaming must hold SprTimerA=$40 during Intro")
             for stage in range(32):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Ganondorf VBlank stage {stage} must return C=1")

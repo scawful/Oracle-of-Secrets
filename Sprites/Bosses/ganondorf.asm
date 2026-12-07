@@ -125,7 +125,12 @@ Sprite_Ganondorf_Long:
   JSL Sprite_CheckActive : BCC .not_active
     JSR Ganondorf_Main
   .not_active
+  PLB
+  RTL
   .streaming
+  LDA.w SprAction, X : BNE .stream_exit
+    LDA.b #$40 : STA.w SprTimerA, X ; hold full 64-frame Intro fade-in until VRAM DMA completes
+  .stream_exit
   PLB
   RTL
 }
@@ -1549,7 +1554,10 @@ Ganondorf_NmiUpload:
   CLC : RTL
 
 .room_ok
-  LDA.b $14 : ORA.b $15 : BEQ +         ; defer 1 VBlank if stripes ($14) or CGRAM ($15) pending
+  ; Defer while room transition/shutter submodule ($11), stripes ($14), CGRAM ($15),
+  ; or vanilla incremental sprite VRAM upload ($19 = $50..$5F) is active so
+  ; Graphics_IncrementalVRAMUpload finishes before Ganondorf owns VRAM $5000..$5FFF.
+  LDA.b $11 : ORA.b $14 : ORA.b $15 : ORA.b $19 : BEQ +
     CLC : RTL
   +
   LDA.w BossReinject : BIT.b #$40 : BNE .beast
