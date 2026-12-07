@@ -986,12 +986,16 @@ Wayward_CheckR7Doors_Long:
   CLC : RTL
 .chk_r
   TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss_pla
-  LDA.l Wayward_OpenDoorPairs+2, X : PHX : TYX : CMP.l $7E2082, X : PHP : PLX : PLP : BNE .next
-  PLA : SEC : RTL
+  LDA.l Wayward_OpenDoorPairs+2, X : PHX : TYX : CMP.l $7E2082, X : BEQ .match_r
+  PLX : BRA .next
+.match_r
+  PLX : PLA : SEC : RTL
 .chk_l
   TYA : AND.w #$007E : BEQ .miss_pla
-  LDA.l Wayward_OpenDoorPairs+0, X : PHX : TYX : CMP.l $7E207E, X : PHP : PLX : PLP : BNE .next
-  PLA : DEY : DEY : SEC : RTL
+  LDA.l Wayward_OpenDoorPairs+0, X : PHX : TYX : CMP.l $7E207E, X : BEQ .match_l
+  PLX : BRA .next
+.match_l
+  PLX : PLA : DEY : DEY : SEC : RTL
 }
 assert pc() <= $6DD800, "Wayward_CheckR7Doors_Long exceeded Bank $6D slice ($6DD780-$6DD7FF)"
 pullpc
