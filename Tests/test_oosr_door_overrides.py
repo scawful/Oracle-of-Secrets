@@ -391,8 +391,8 @@ class OOSRDoorOverridesTests(unittest.TestCase):
                 [snes_door & 0xFF, (snes_door >> 8) & 0xFF, (snes_door >> 16) & 0xFF]
             )
             dp = snes_to_pc(snes_door)
-            # Object/door stream pointer for $012C: door 0 = pos 6 South (byte0=$66), type $18, terminator $FFFF
-            rom_mut[dp : dp + 4] = bytes([0x66, 0x18, 0xFF, 0xFF])
+            # Object/door stream pointer for $012C: door 0 = pos 6 South (byte0=$61 = (6<<4)|1), type $18, terminator $FFFF
+            rom_mut[dp : dp + 4] = bytes([0x61, 0x18, 0xFF, 0xFF])
 
         c = self._cpu(bytes(rom_mut))
         try:
