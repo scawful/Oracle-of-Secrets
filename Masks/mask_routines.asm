@@ -117,7 +117,7 @@ if defined("KORL_MOUNT_DEFINED")
   JSL KORL_ClearState
 endif
   JSL LinkGraphics_IsD8 : BCS .normal
-  LDA $0FFF : BNE +
+  LDA $0FFF : ORA.l SavedWorld : BNE +
   .normal
     STZ !CurrentMask
     LDA.b #$10 : STA.w !LinkGraphics
@@ -125,6 +125,12 @@ endif
   +
   LDA.b #$06 : STA.w !CurrentMask
   LDA.b #$3B : STA.w !LinkGraphics
+  ; Growing back from Minish (or dropping a mask) in the Dark World without
+  ; the Moon Pearl must restore bunny state indoors too: Minish room loads
+  ; clear $02E0/$56 while tiny, and vanilla only re-checks MoonPearl on load.
+  LDA.l MoonPearl : BNE ++
+    LDA.b #$01 : STA.w $02E0 : STA.b $56
+    LDA.b #$17 : STA.b $5D
   ++
   JSL Palette_ArmorAndGloves
   RTL
