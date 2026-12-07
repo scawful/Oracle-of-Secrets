@@ -177,7 +177,7 @@ MasterSword_06F:
 assert pc() <= $6A9F00, "Minish tutorials crossed Bank $6A slice ($6A9800-$6A9EFF)"
 
 ; Tail of Bank $6A OcarinaEngine slice ($6AA000-$6AAFFF; engine ends ~$6AA37F).
-org $6AAD00 ; @manifest-org-bank=$6A
+org $6AAD40 ; @manifest-org-bank=$6A
 AbyssConnectorSign_0C2:
 ; Approved OW $51 Crossroads + SW Minish secret sign (scawful 2026-12-07).
 ; North - Temporal Pyramid[2]East - Lupo Foothills[3]South - Forest of Dreams[K][V]Shrink at the stump to[V]slip between the west[V]twin stones.
