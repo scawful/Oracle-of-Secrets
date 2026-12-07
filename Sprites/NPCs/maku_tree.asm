@@ -281,18 +281,24 @@ GirlMaku_BlockLink:
   RTS
 }
 
-; Girl Maku ($5A) message slots (safe existing placeholder $0233 until scawful
-; approves expanded-bank allocation). Post-Sword Abyss return delivers scawful's
-; locked verbatim Essence line right before warping Link home:
-;   "The eight Essences keep the Abyss sealed. Their light is fading."
+; Girl Maku ($5A) message slots:
+;   $0233: post-Abyss / revisit greeting
+;   $028A: Abyss stranded (SavedWorld=$40, MoonPearl=0) -> point to right-root stairs ($014C)
+;   $028B: Abyss stranded (SavedWorld=$40, MoonPearl!=0, Sword=0) -> point to Forest of Dreams ($58)
+;   $023D: post-Sword Abyss return ("The eight Essences keep the Abyss sealed. Their light is fading.")
 !GirlMaku_MsgIntro          = $0233
+!GirlMaku_MsgNeedPearl      = $028A
+!GirlMaku_MsgNeedSword      = $028B
 !GirlMaku_MsgReturnEssences = $023D
 !OldMaku_MsgFirstBriefing   = $023E
 
 ; Talk when A is pressed just outside the footprint. The vanilla solicited
 ; check uses the small !Hitbox at her origin, which Link can no longer reach.
-; With sword + Abyss lock (SavedWorld=$40), select the post-Sword Essence
-; message and arm GirlMaku_ReturnHome; otherwise show the pre-Sword greeting.
+; While stranded in the Abyss (SavedWorld=$40):
+;   - Sword != 0: post-Sword Essence message + arm GirlMaku_ReturnHome
+;   - MoonPearl == 0: direct Link to the stairs by her right root ($014C)
+;   - MoonPearl != 0: direct Link to the Forest of Dreams ($58) for his blade
+; Otherwise (revisits after returning home): show standard greeting ($0233).
 GirlMaku_TryTalk:
 {
   LDA.b $F6 : BPL .done
@@ -305,10 +311,19 @@ GirlMaku_TryTalk:
   CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
   SEP #$20
   LDA.l SavedWorld : CMP.b #$40 : BNE .intro_msg
-  LDA.l Sword : BEQ .intro_msg
+  LDA.l Sword : BEQ .stranded_no_sword
     %ShowUnconditionalMessage(!GirlMaku_MsgReturnEssences)
     LDA.b #$40 : STA.w $0F10, X
     LDA.b #$01 : STA.w SprMiscE, X
+    RTS
+  .stranded_no_sword
+  LDA.l MoonPearl : BNE .stranded_need_sword
+    %ShowUnconditionalMessage(!GirlMaku_MsgNeedPearl)
+    LDA.b #$40 : STA.w $0F10, X
+    RTS
+  .stranded_need_sword
+    %ShowUnconditionalMessage(!GirlMaku_MsgNeedSword)
+    LDA.b #$40 : STA.w $0F10, X
     RTS
   .intro_msg
   %ShowUnconditionalMessage(!GirlMaku_MsgIntro)

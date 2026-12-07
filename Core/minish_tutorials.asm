@@ -27,6 +27,7 @@ MinishTutorialPointers:
   ; Keep the Fortune Teller's original fortune index and window position.
   LDA.l $7F71C0+($26B*3) : STA.l $7F71C0+($0EC*3)
   LDA.w #MinishTutorial_038 : STA.l $7F71C0+($038*3)
+  LDA.w #ImpaTelepathy_036 : STA.l $7F71C0+($036*3)
   LDA.w #EonOwl_0E6 : STA.l $7F71C0+($0E6*3)
   LDA.w #MinishTutorial_15B : STA.l $7F71C0+($15B*3)
   LDA.w #MinishTutorial_15C : STA.l $7F71C0+($15C*3)
@@ -38,6 +39,7 @@ MinishTutorialPointers:
   SEP #$20
   LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
+  LDA.b #ImpaTelepathy_036>>16 : STA.l $7F71C2+($036*3)
   LDA.b #EonOwl_0E6>>16 : STA.l $7F71C2+($0E6*3)
   LDA.b #MinishTutorial_15B>>16 : STA.l $7F71C2+($15B*3)
   LDA.b #MinishTutorial_15C>>16 : STA.l $7F71C2+($15C*3)
@@ -167,4 +169,33 @@ MasterSword_06F:
 
 ; Keep inside $6A9800-$6A9EFF ($6A9F00-$6A9FFF reserved for DreamRoom_CourageStage).
 assert pc() <= $6A9F00, "Minish tutorials crossed Bank $6A slice ($6A9800-$6A9EFF)"
+
+; Tail of Bank $6A OcarinaEngine slice ($6AA000-$6AAFFF; engine ends ~$6AA37F).
+org $6AAE00 ; @manifest-org-bank=$6A
+ImpaTelepathy_036:
+; Source-owned override for vanilla $0036 (Impa Telepathic Abyss on Module $15 landing).
+; Replaces stale "Shrine of Origins, west of the great pyramid" text in Roms/oos168.sfc
+; with directions to Girl Maku's roots ($5A <-> $014C) for the Moon Pearl.
+; [W:02][S:03]I sense your despair[...][2]Kydrog has cast you into the[3]Eon Abyss, a place where time[K][V]stands still. You must find the[V]Moon Pearl. It will protect you[V]against the dark magic here.[K][V]Seek the young Maku Tree to[V]the south - its roots shelter[V]the Pearl. Once you return to[K][V]Kalyxo, seek the Great Maku[V]Tree. Good luck, [L][...]
+  db $6B, $02, $7A, $03, $08, $59, $2C, $1E, $27, $2C, $1E, $59, $32, $28, $2E, $2B
+  db $59, $1D, $1E, $2C, $29, $1A, $22, $2B, $43, $75, $0A, $32, $1D, $2B, $28, $20
+  db $59, $21, $1A, $2C, $59, $1C, $1A, $2C, $2D, $59, $32, $28, $2E, $59, $22, $27
+  db $2D, $28, $59, $2D, $21, $1E, $76, $04, $28, $27, $59, $00, $1B, $32, $2C, $2C
+  db $42, $59, $1A, $59, $29, $25, $1A, $1C, $1E, $59, $30, $21, $1E, $2B, $1E, $59
+  db $2D, $22, $26, $1E, $7E, $73, $2C, $2D, $1A, $27, $1D, $2C, $59, $2C, $2D, $22
+  db $25, $25, $41, $59, $18, $28, $2E, $59, $26, $2E, $2C, $2D, $59, $1F, $22, $27
+  db $1D, $59, $2D, $21, $1E, $73, $0C, $28, $28, $27, $59, $0F, $1E, $1A, $2B, $25
+  db $41, $59, $08, $2D, $59, $30, $22, $25, $25, $59, $29, $2B, $28, $2D, $1E, $1C
+  db $2D, $59, $32, $28, $2E, $73, $1A, $20, $1A, $22, $27, $2C, $2D, $59, $2D, $21
+  db $1E, $59, $1D, $1A, $2B, $24, $59, $26, $1A, $20, $22, $1C, $59, $21, $1E, $2B
+  db $1E, $41, $7E, $73, $12, $1E, $1E, $24, $59, $2D, $21, $1E, $59, $32, $28, $2E
+  db $27, $20, $59, $0C, $1A, $24, $2E, $59, $13, $2B, $1E, $1E, $59, $2D, $28, $73
+  db $2D, $21, $1E, $59, $2C, $28, $2E, $2D, $21, $59, $40, $59, $22, $2D, $2C, $59
+  db $2B, $28, $28, $2D, $2C, $59, $2C, $21, $1E, $25, $2D, $1E, $2B, $73, $2D, $21
+  db $1E, $59, $0F, $1E, $1A, $2B, $25, $41, $59, $0E, $27, $1C, $1E, $59, $32, $28
+  db $2E, $59, $2B, $1E, $2D, $2E, $2B, $27, $59, $2D, $28, $7E, $73, $0A, $1A, $25
+  db $32, $31, $28, $42, $59, $2C, $1E, $1E, $24, $59, $2D, $21, $1E, $59, $06, $2B
+  db $1E, $1A, $2D, $59, $0C, $1A, $24, $2E, $73, $13, $2B, $1E, $1E, $41, $59, $06
+  db $28, $28, $1D, $59, $25, $2E, $1C, $24, $42, $59, $6A, $43, $7F
+assert pc() <= $6AB000, "ImpaTelepathy_036 crossed Bank $6A tail ($6AAE00-$6AAFFF)"
 pullpc

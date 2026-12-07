@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 252,
+    "expanded": 255,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -553,7 +553,7 @@
     {
       "bank": "expanded",
       "id": 109,
-      "text": "Hoo hoo! A stranger in[2]the Abyss? Your shape is[3]not your own here.[K][V]The Shrine of Origins[V]lies west of the pyramid.[V]Hoo hoo! Off you go![K]"
+      "text": "Hoo hoo! A stranger in[2]the Abyss? Your shape is[3]not your own here.[K][V]Head south to the young[V]Maku Tree. Her roots hold[V]the Moon Pearl. Hoo hoo![K]"
     },
     {
       "bank": "expanded",
@@ -1264,6 +1264,21 @@
       "bank": "expanded",
       "id": 251,
       "text": "[S:02]Hoo hoo! Your Soaring song[2]had no wind to ride here.[3]Now it does, [L].[K][V]Play it to fly to any place[V]in the Abyss you have been.[V]Hoo hoo!"
+    },
+    {
+      "bank": "expanded",
+      "id": 252,
+      "text": "[L]? Wait... where is Impa?[2]She was waiting for you on[3]Loom Beach. Go find her first!"
+    },
+    {
+      "bank": "expanded",
+      "id": 253,
+      "text": "Oh! A visitor, cursed by[2]the Abyss! Step down the[3]stairs by my right root.[K][V]The Moon Pearl waits inside[V]to restore your true form!"
+    },
+    {
+      "bank": "expanded",
+      "id": 254,
+      "text": "The Moon Pearl broke the[2]curse! My north root path[3]leads to the Forest of Dreams.[K][V]Claim your blade there, then[V]return so I can send you home!"
     }
   ],
   "version": 1

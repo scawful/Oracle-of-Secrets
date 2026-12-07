@@ -495,17 +495,16 @@ TimeSystem_CheckCanRun:
     BRA .counter_increasing
 
     .overworld
+    ; Pause sprite-GFX reloads and hourly palette/clock ticks during ANY active
+    ; overworld transition ($11 != 0: scroll $01-$0C, mosaic $0D+, mirror/warp
+    ; $23+). Resumes cleanly on the first frame back at $11 == 0.
+    LDA.b $11 : BEQ .ow_idle
+      CLC : RTS
+    .ow_idle
     ; Sprite gfx reload gate: TimeSystem_GfxGate (Items/ocarina.asm, bank $2B;
     ; bank $34 has no room). M=8 in and out, X width kept, A clobbered.
     JSL TimeSystem_GfxGate|$800000
-
-    .skip_reload_gfx
-    LDA $11 : CMP #$23 : BNE .mosaic ; HDMA transfer? (warping)
-      ; Lol what?
-    .mosaic
-
-    CMP #$0D : BMI .counter_increasing ; Mosaic ?
-      CLC : RTS
+    BRA .counter_increasing
 
     .dialog
     STA.l TimeState.GfxLastMode

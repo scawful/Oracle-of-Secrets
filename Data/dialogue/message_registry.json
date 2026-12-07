@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x288",
-  "next_append_id": "0x289",
+  "current_expanded_end": "0x28B",
+  "next_append_id": "0x28C",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -429,6 +429,14 @@
       "expected_content": "authored",
       "owner": "act3-dialogue-gates",
       "purpose": "Pre-approved Sky 3b core 6 slots (0x281 4F Loomi rescue, 0x282 Elder Gentari Harp gift, 0x283 Tempest Harp item-get, 0x284 OW $87 Farore locked, 0x285 OW $87 Farore open, 0x286 D8 $0096 Farore 8th Essence finale; scawful 2026-12-01, decisions.org), Garrison Owl $8B Text A (0x287; scawful 2026-11-15, decisions.org), and Windmill Eon Owl $63 Text C (0x288; scawful 2026-11-29, decisions.org)."
+    },
+    {
+      "start": "0x289",
+      "end": "0x28B",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "discord-bugfix-20261206",
+      "purpose": "0x289 Farore $2A turn-back line when Impa is not following ($7EF3CC != $01); 0x28A Girl Maku $5A pre-Pearl root-stair hint; 0x28B Girl Maku $5A post-Pearl/pre-Sword Forest of Dreams hint."
     }
   ]
 }

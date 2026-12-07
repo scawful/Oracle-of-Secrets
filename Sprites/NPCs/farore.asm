@@ -216,38 +216,21 @@ Sprite_Farore_Main:
   IntroStart:
   {
     ; Despawn cleanly once Kydrog has kidnapped Farore.
-    LDA.l KydrogFaroreRemoved : BNE .despawn
-    ; Check actual map ID ($8A == $80) rather than relying solely on transient $B6.
-    LDA.b $8A : CMP.b #$80 : BEQ .maku_area
-
-    ; On OW $2A (Farore's Clearing): leave Link free until entering the central
-    ; clearing around Farore ($0510, $0AD0), instead of freezing across the map
-    ; or snaring against the signpost / south trees.
-    LDA.b #$00 : STA.l InCutScene : STA.w $02E4
-    %PlayAnimation(0, 0, 8)
-    LDA.l GameState : CMP.b #$02 : BCS .wait_outside
-    REP #$20
-    LDA.b $22 : SEC : SBC.w #$04D0 : CMP.w #$0088 : BCS .wait_outside16
-    LDA.b $20 : SEC : SBC.w #$0A98 : CMP.w #$0080 : BCS .wait_outside16
-      SEP #$20
-      LDA.b #$01 : STA.l InCutScene
-      STZ.b $49
-      LDA.b #$B4 : STA.w SprTimerB, X ; 3s safety timeout for scripted walk
-      %GotoAction(1)
+    LDA.l KydrogFaroreRemoved : BEQ +
+      STZ.w SprState, X
       RTS
-  .wait_outside16
-    SEP #$20
-  .wait_outside
-    RTS
+    +
+    ; Check actual map ID ($8A == $80) rather than relying solely on transient $B6.
+    LDA.b $8A : CMP.b #$80 : BNE +
+      LDA.b #$03 : STA.w SprFrame, X
+      LDA.b #$08 : STA.w SprTimerB, X
+      %GotoAction(6)
+      RTS
+    +
 
-  .despawn
-    STZ.w SprState, X
-    RTS
-
-    .maku_area
-    LDA.b #$03 : STA.w SprFrame, X
-    LDA.b #$08 : STA.w SprTimerB, X
-    %GotoAction(6)
+    ; OW $2A trigger + Impa-follower gate live in Bank $6D to preserve Bank $30 headroom.
+    %PlayAnimation(0, 0, 8)
+    JSL Farore_IntroCheck2A_Long
     RTS
   }
 
@@ -271,7 +254,7 @@ Sprite_Farore_Main:
     LDA.w SprTimerA, X : BNE +
       STZ.b $2F
       LDA #$00 : STA InCutScene
-      ; Farore's greeting (msg $0E)
+      ; Farore's greeting (msg $0E; IntroStart already requires Impa follower)
       %ShowUnconditionalMessage($0E)
       %GotoAction(4)
     +
@@ -327,14 +310,14 @@ Farore_WalkUp2A_Long:
   LDA.w SprTimerB, X : BEQ .timeout
   LDA.b #WALKSPEED : NOP : STA.b $57
 
-  ; Walk north/south using 16-bit POSY: Y=$0AC8 clears signpost (20,14)
-  ; when entering from the east road (X >= $0540), else Y=$0AE4 in front
-  ; of Farore ($0510, $0AD0).
+  ; Walk north/south using 16-bit POSY: Y=$0AF8 aligns onto the open dirt road
+  ; cleanly below the signpost (20,14) and bushes when entering from the east
+  ; T-junction/road (X >= $0540), else Y=$0AE4 in front of Farore ($0510, $0AD0).
   REP #$20
   LDA.w #$0AE4
   LDY.b $23 : CPY.b #$05 : BNE +
     LDY.b $22 : CPY.b #$40 : BCC +
-      LDA.w #$0AC8
+      LDA.w #$0AF8
   +
   STA.b $00
   LDA.b $20 : SEC : SBC.b $00
@@ -706,6 +689,44 @@ Farore_Beat25Pedestal_Main_Long:
   LDA.b #(!FaroreMsg_Beat25Post&$FF)
   JSL Sprite_ShowSolicitedMessage
   .exit
+  RTL
+}
+
+; OW $2A (Farore's Clearing) trigger + Impa-follower gate (Bank $6D; M=8, X=8).
+; Grabs Link on entering the clearing or east T-junction ($04D0..$05FF, $0A98..$0B37)
+; so he cannot walk east behind the Wayward ($23) Stalfos guards. If Impa is not
+; following ($7EF3CC != #$01), Farore shows $0289 and nudges Link safely outside.
+Farore_IntroCheck2A_Long:
+{
+  LDA.b #$00 : STA.l InCutScene : STA.w $02E4
+  LDA.l GameState : CMP.b #$02 : BCS .wait_outside
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #$04D0 : CMP.w #$0130 : BCS .wait_outside16
+  LDA.b $20 : SEC : SBC.w #$0A98 : CMP.w #$00A0 : BCS .wait_outside16
+    SEP #$20
+    LDA.l $7EF3CC : CMP.b #$01 : BNE .need_impa
+    LDA.b #$01 : STA.l InCutScene
+    STZ.b $49
+    LDA.b #$B4 : STA.w SprTimerB, X ; 3s safety timeout for scripted walk
+    %GotoAction(1)
+    RTL
+.need_impa
+  %ShowUnconditionalMessage($0289)
+  REP #$20
+  LDA.b $22 : CMP.w #$0520 : BCS .nudge_south
+    LDA.w #$04C4 : STA.b $22         ; open grass west of clearing trigger
+    SEP #$20
+    LDA.b #$04 : STA.b $2F           ; face west
+    RTL
+.nudge_south
+  LDA.w #$0590 : STA.b $22           ; open south dirt road below T-junction
+  LDA.w #$0B40 : STA.b $20
+  SEP #$20
+  LDA.b #$02 : STA.b $2F             ; face south
+  RTL
+.wait_outside16
+  SEP #$20
+.wait_outside
   RTL
 }
 

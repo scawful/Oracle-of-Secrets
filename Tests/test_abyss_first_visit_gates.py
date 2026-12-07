@@ -162,6 +162,28 @@ class TestAbyssFirstVisitGates(unittest.TestCase):
                 self.assertEqual(pushed, expect_push)
                 self.assertEqual(h.messages, [])  # dx >= +16 never talks
 
+    def test_girl_maku_abyss_stranded_telegraphing(self) -> None:
+        slot = 3
+        cases = (
+            # (saved_world, pearl, sword, expected_msg, label)
+            (0x40, 0x00, 0x00, 0x028A, "Abyss stranded, no pearl -> right-root stair hint"),
+            (0x40, 0x01, 0x00, 0x028B, "Abyss stranded, pearl no sword -> Forest of Dreams hint"),
+            (0x40, 0x01, 0x01, 0x023D, "Abyss stranded, has sword -> return home Essence line"),
+            (0x00, 0x01, 0x01, 0x0233, "Post-Abyss revisit -> standard greeting"),
+        )
+        for world, pearl, sword, want_msg, label in cases:
+            with self.subTest(label=label):
+                h = self.make()
+                self.addCleanup(h.close)
+                self._setup_girl_maku(h, slot=slot)
+                h.put(str01.SAVED_WORLD, world)
+                h.put(str01.MOON_PEARL, pearl)
+                h.put(str01.SWORD, sword)
+                h.set_link_pos(0x0200 - 8, 0x0200 + 16 - 16)
+                h.put(str01.JOY_NEW_A, 0x80)
+                h.call_jsr("GirlMaku_Interact", bank=0x30, x=slot)
+                self.assertEqual(h.messages, [want_msg])
+
 
 if __name__ == "__main__":
     unittest.main()
