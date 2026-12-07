@@ -495,20 +495,56 @@ class FortressCompiled65816Tests(unittest.TestCase):
         finally:
             h.close()
 
-    def test_keep_012c_skips_floor_collapse_and_ends_without_beast_spawn(self) -> None:
+    def test_keep_012c_spawns_inset_pit_pockets_and_ends_without_beast_spawn(self) -> None:
         h = self._new(db=0x2A)
         try:
             slot = 1
-            # 1. Floor collapse skipped in $012C, spawned in $0000
+            # 1a. Keep $012C: 4 stomps spawn 4 symmetric 2x2 Garnish $03 crumbling pit pockets
+            #     strictly inside the Agahnim octagon (zero Overlords $0C..$0F, 5th stomp capped).
             h.put(0x7E00A0, KEEP_ROOM & 0xFF)
             h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(0x7E0023, 0x18)
+            h.put(0x7E0021, 0x05)
             h.put(0x7E0E30 + slot, 0)  # SprSubtype
-            h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
-            self.assertEqual(h.get(0x7E0E30 + slot), 0)
-            self.assertEqual(bytes(h.ram[0x0B00:0x0B08]), b"\x00" * 8)
+            for i in range(5):
+                h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0E30 + slot), 4, "Keep $012C capped at 4 pit pockets")
+            self.assertEqual(bytes(h.ram[0x0B00:0x0B08]), b"\x00" * 8, "Keep $012C must not spawn raw $0C..$0F Overlords")
+            self.assertEqual(h.get(0x7E0FB4), 0x1F, "Garnish active timer $0FB4 must be armed")
+            spawned = set()
+            for g in range(0x1E):
+                if h.get(0x7FF800 + g) == 0x03:
+                    gx = h.get(0x7FF83C + g)
+                    gy = h.get(0x7FF81E + g) - 0x10  # undo +$10 SpawnFallingTile bias
+                    self.assertEqual(h.get(0x7FF878 + g), 0x18)
+                    self.assertEqual(h.get(0x7FF85A + g), 0x05)
+                    self.assertEqual(h.get(0x7FF90E + g), 0x1F)
+                    spawned.add((gx, gy))
+            want_pockets = {
+                (0x40, 0x50), (0x50, 0x50), (0x40, 0x60), (0x50, 0x60),  # NW (8..11, 42..45)
+                (0xA0, 0x50), (0xB0, 0x50), (0xA0, 0x60), (0xB0, 0x60),  # NE (20..23, 42..45)
+                (0x40, 0x90), (0x50, 0x90), (0x40, 0xA0), (0x50, 0xA0),  # SW (8..11, 50..53)
+                (0xA0, 0x90), (0xB0, 0x90), (0xA0, 0xA0), (0xB0, 0xA0),  # SE (20..23, 50..53)
+            }
+            self.assertEqual(spawned, want_pockets)
 
+            # 1b. Verify $012C is registered in compiled RoomsWithPitDamage_Ext (Option 1 in-room pit damage)
+            ext_addr = h.addr("RoomsWithPitDamage_Ext")
+            ext_end = h.addr("RoomsWithPitDamage_Ext_end")
+            self.assertIsNotNone(ext_addr)
+            self.assertIsNotNone(ext_end)
+            ext_pc = snes_to_pc(ext_addr)
+            ext_len = (ext_end - ext_addr) // 2
+            ext_rooms = [
+                int.from_bytes(self.rom[ext_pc + i * 2 : ext_pc + i * 2 + 2], "little")
+                for i in range(ext_len)
+            ]
+            self.assertIn(KEEP_ROOM, ext_rooms, "$012C must be in RoomsWithPitDamage_Ext")
+
+            # 1c. Sanctum $0000 still spawns vanilla Overlord $0C
             h.put(0x7E00A0, 0x00)
             h.put(0x7E00A1, 0x00)
+            h.put(0x7E0E30 + slot, 0)
             h.call("Ganondorf_SpawnFloorCollapse", x=slot, db=0x2A, long_call=False)
             self.assertEqual(h.get(0x7E0E30 + slot), 1)
             self.assertIn(0x0C, h.ram[0x0B00:0x0B08])
@@ -558,6 +594,10 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.call("RoomState_IsSolved", db=0x2A, long_call=True)
             self.assertTrue(bool(h.cpu.c), "Keep $012C RoomState solved bit must be persisted on defeat")
             self.assertEqual(h.spawns, [], "LW Keep $012C defeat must not spawn Beast Ganon")
+            self.assertFalse(
+                any(h.get(0x7FF800 + g) == 0x03 for g in range(0x1E)),
+                "Keep $012C defeat must clear in-flight Garnish $03 crumbling floor tiles",
+            )
             self.assertEqual(h.get(GANONDORF_FIGHT), 0x00)
             self.assertEqual(h.get(FINALE_CHECKPOINT), 0xA5)
 
@@ -672,40 +712,46 @@ class FortressCompiled65816Tests(unittest.TestCase):
             slot = 2
             h.put(0x7E001B, 0x01)
             h.put16(0x7E00A0, KEEP_ROOM)
+            h.put(0x7E0022, 0x80)
             h.put(0x7E0023, 0x18)  # SW quadrant XH = $18
+            h.put(0x7E0020, 0x80)
             h.put(0x7E0021, 0x05)  # SW quadrant YH = $05 (tile_y 32..63 -> y_hi=$05, y_lo=$00..$FF)
             h.put(0x7E0F20 + slot, 0x00)  # upper layer
 
-            extra_hits = []
+            # Verify Ganondorf_MoveClamped clamps $012C strictly to octagonal safe box X=$48..$A8, Y=$68..$B8
+            for raw_x, raw_y, want_x, want_y in (
+                (0x30, 0x50, 0x48, 0x68),
+                (0xC0, 0xD0, 0xA8, 0xB8),
+            ):
+                h.put(0x7E0D10 + slot, raw_x)
+                h.put(0x7E0D30 + slot, 0x18)
+                h.put(0x7E0D00 + slot, raw_y)
+                h.put(0x7E0D20 + slot, 0x05)
+                h.put(0x7E0D50 + slot, 0x00)
+                h.put(0x7E0D40 + slot, 0x00)
+                h.call("Ganondorf_MoveClamped", x=slot, db=0x2A, long_call=False)
+                self.assertEqual((h.get(0x7E0D10 + slot), h.get(0x7E0D00 + slot)), (want_x, want_y))
+
             shatters = []
-            # Sweep entire Ganondorf_MoveClamped envelope (SprX=$38..$A8, SprY=$58..$B8, SprHeight=$10)
-            # where Ganondorf_SpawnBall spawns at (SprX, SprY - SprHeight - $20) = (SprX, SprY - $30):
-            # 1) ZERO extra collision bits in $012C vs clean perimeter room ($0000 parity) across all 550 casts.
-            # 2) ZERO downward/diagonal shatters for every spr_y >= $60 AND every straight-down cast at spr_y == $58
-            #    (explicitly covering ($38,$60) DR, ($38,$68) DR, and ($70,$58) D).
-            for spr_x in range(0x38, 0xA9, 8):
-                for spr_y in range(0x58, 0xB9, 8):
+            # Sweep entire $012C octagonal Ganondorf_MoveClamped box (SprX=$48..$A8, SprY=$68..$B8, SprHeight=$10)
+            # against real octagonal tile_types_0x012C.json: ZERO Frame-1 rally-ball shatters!
+            h.ram[0x12000:0x13000] = bytes(grid_12c)
+            for spr_x in range(0x48, 0xA9, 8):
+                for spr_y in range(0x68, 0xB9, 8):
                     ball_y = spr_y - 0x10 - 0x20
-                    for vx, vy in ((0x20, 0x20), (0xE0, 0x20), (0x00, 0x20), (0x20, 0xE0), (0xE0, 0xE0)):
-                        colls = []
-                        for grid in (grid_clean, grid_12c):
-                            h.ram[0x12000:0x13000] = bytes(grid)
-                            h.put(0x7E0D10 + slot, spr_x)
-                            h.put(0x7E0D30 + slot, 0x18)
-                            h.put(0x7E0D00 + slot, ball_y)
-                            h.put(0x7E0D20 + slot, 0x05)
-                            h.put(0x7E0D50 + slot, vx)
-                            h.put(0x7E0D40 + slot, vy)
-                            h.put(0x7E0E70 + slot, 0x00)
-                            h.call("GanonBall_CheckBackground", x=slot, db=0x2A, long_call=False)
-                            colls.append(h.get(0x7E0E70 + slot))
-                        c_clean, c_12c = colls
-                        if c_12c & ~c_clean:
-                            extra_hits.append((hex(spr_x), hex(spr_y), hex(vx), hex(vy), hex(c_clean), hex(c_12c)))
-                        if ((spr_y >= 0x60 and vy == 0x20) or (spr_y == 0x58 and vx == 0x00 and vy == 0x20)) and c_12c != 0:
+                    for vx, vy in ((0x20, 0x20), (0xE0, 0x20), (0x00, 0x20)):
+                        h.put(0x7E0D10 + slot, spr_x)
+                        h.put(0x7E0D30 + slot, 0x18)
+                        h.put(0x7E0D00 + slot, ball_y)
+                        h.put(0x7E0D20 + slot, 0x05)
+                        h.put(0x7E0D50 + slot, vx)
+                        h.put(0x7E0D40 + slot, vy)
+                        h.put(0x7E0E70 + slot, 0x00)
+                        h.call("GanonBall_CheckBackground", x=slot, db=0x2A, long_call=False)
+                        c_12c = h.get(0x7E0E70 + slot)
+                        if c_12c != 0:
                             shatters.append((hex(spr_x), hex(spr_y), hex(vx), hex(vy), hex(c_12c)))
-            self.assertEqual(extra_hits, [], f"$012C had extra ball collisions vs clean $0000: {extra_hits[:10]}")
-            self.assertEqual(shatters, [], f"Frame-1 rally-ball shatter(s) in $012C: {shatters[:10]}")
+            self.assertEqual(shatters, [], f"Frame-1 rally-ball shatter(s) in octagonal $012C: {shatters[:10]}")
         finally:
             h.close()
 

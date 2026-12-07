@@ -500,6 +500,7 @@ Ganondorf_Main:
       ; GanondorfFight ($7E1EA6) or checkpoint.
       JSR Ganondorf_IsKeepRoom : BCC .sanctum_handoff
         JSR Ganondorf_StopQuake
+        JSR Ganondorf_ClearFallingPits
         JSL Sprite_KillFriends
         JSR Ganondorf_RestoreObjPal6
         LDA.b #$22 : STA.w $012E ; boss defeat explosion SFX
@@ -754,9 +755,15 @@ Ganondorf_ChooseEscapeCorner:
 Ganondorf_EscapeVelocity:
 {
   LDA.w SprMiscA, X : AND.b #$03 : TAY
-  LDA.w Ganondorf_EscapeX, Y : STA.b $04
+  JSR Ganondorf_IsKeepRoom : BCS .keep_esc
+    LDA.w Ganondorf_EscapeX, Y : STA.b $04
+    LDA.w Ganondorf_EscapeY, Y : STA.b $06
+    BRA .esc_hi
+  .keep_esc
+    LDA.w Ganondorf_KeepEscapeX, Y : STA.b $04
+    LDA.w Ganondorf_KeepEscapeY, Y : STA.b $06
+  .esc_hi
   LDA.b $23 : STA.b $05
-  LDA.w Ganondorf_EscapeY, Y : STA.b $06
   LDA.b $21 : STA.b $07
   LDA.w SprX, X : STA.b $00
   LDA.w SprXH, X : STA.b $01
@@ -771,8 +778,10 @@ Ganondorf_EscapeVelocity:
   RTS
 }
 
-Ganondorf_EscapeX: db $38, $A8, $38, $A8
-Ganondorf_EscapeY: db $58, $58, $B8, $B8
+Ganondorf_EscapeX:     db $38, $A8, $38, $A8
+Ganondorf_EscapeY:     db $58, $58, $B8, $B8
+Ganondorf_KeepEscapeX: db $48, $A8, $48, $A8
+Ganondorf_KeepEscapeY: db $68, $68, $B8, $B8
 
 ; Carry clear when Link is above the boss's ground position, set otherwise.
 ; Compare full coordinates without changing the 8-bit sprite index.
@@ -831,18 +840,30 @@ Ganondorf_MoveClamped:
 {
   JSR GanonMagic_TryAfterimage
   JSL Sprite_Move
+  ; Room $012C octagonal arena insets X=$48..$A8 (span $60) & Y=$68..$B8 (span $50)
+  ; so overhead rally-ball spawns stay clear of NW/NE diagonal wall chamfers.
+  JSR Ganondorf_IsKeepRoom
+  PHP
   REP #$20
   STZ.b $08
   SEP #$20
   LDA.w SprX, X : STA.b $00
   LDA.w SprXH, X : STA.b $01
+  PLP : PHP
   REP #$20
-  LDA.b $22 : AND.w #$FF00 : ORA.w #$0038 : STA.b $02
+  BCS .keep_x_bounds
+    LDA.b $22 : AND.w #$FF00 : ORA.w #$0038 : STA.b $02
+    LDA.w #$0070 : STA.b $04
+    BRA .chk_x
+  .keep_x_bounds
+    LDA.b $22 : AND.w #$FF00 : ORA.w #$0048 : STA.b $02
+    LDA.w #$0060 : STA.b $04
+  .chk_x
   LDA.b $00 : CMP.b $02 : BCS .x_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .x_max
-  LDA.b $02 : CLC : ADC.w #$0070 : CMP.b $00 : BCS .x_store
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .x_store
     STA.b $00
     LDA.w #$0001 : STA.b $08
   .x_store
@@ -851,13 +872,21 @@ Ganondorf_MoveClamped:
   LDA.b $01 : STA.w SprXH, X
   LDA.w SprY, X : STA.b $00
   LDA.w SprYH, X : STA.b $01
+  PLP
   REP #$20
-  LDA.b $20 : AND.w #$FF00 : ORA.w #$0058 : STA.b $02
+  BCS .keep_y_bounds
+    LDA.b $20 : AND.w #$FF00 : ORA.w #$0058 : STA.b $02
+    LDA.w #$0060 : STA.b $04
+    BRA .chk_y
+  .keep_y_bounds
+    LDA.b $20 : AND.w #$FF00 : ORA.w #$0068 : STA.b $02
+    LDA.w #$0050 : STA.b $04
+  .chk_y
   LDA.b $00 : CMP.b $02 : BCS .y_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .y_max
-  LDA.b $02 : CLC : ADC.w #$0060 : CMP.b $00 : BCS .y_store
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .y_store
     STA.b $00
     LDA.w #$0001 : STA.b $08
   .y_store
@@ -1105,10 +1134,9 @@ Ganondorf_SpawnStompWave:
 
 Ganondorf_SpawnFloorCollapse:
 {
-  ; Sanctum $0000 only: skip vanilla falling-floor overlords in LW Keep $012C
-  ; so stomp impacts never punch pits into the Agahnim-style Keep room.
-  JSR Ganondorf_IsKeepRoom : BCS .done
   LDA.w SprSubtype, X : CMP.b #$04 : BCS .done
+  JSR Ganondorf_IsKeepRoom : BCS .keep_pits
+  ; Sanctum $0000: vanilla Overlords $0C..$0F crumble the 4 outer platform rims.
   LDY.b #$07
   .next
   LDA.w OverlordId, Y : BEQ .free
@@ -1131,9 +1159,57 @@ Ganondorf_SpawnFloorCollapse:
   .done
   RTS
 
-  .type : db $0C, $0D, $0E, $0F
-  .x    : db $18, $D8, $D8, $18
-  .y    : db $28, $28, $D8, $D8
+  ; LW Upper Kalyxo Castle Keep ($012C): spawn 4 symmetric 32x32 px (2x2 Garnish $03)
+  ; crumbling pit pockets strictly inside the Agahnim octagonal floor (>=2 tiles clear
+  ; of every diagonal chamfer and leaving the South Shutter S6 lane x=12..19, y=54..57 solid).
+  .keep_pits
+  LDA.w SprSubtype, X : INC.w SprSubtype, X
+  PHX
+  TAX
+  LDA.w .keep_x, X : STA.b $00
+  LDA.w .keep_y, X : STA.b $01
+  LDY.b #$03
+  .keep_sub
+    LDX.b #$1D
+    .find_garnish
+      LDA.l $7FF800, X : BEQ .got_garnish
+      DEX : BPL .find_garnish
+      BRA .keep_next
+    .got_garnish
+      LDA.b #$03 : STA.l $7FF800, X ; Garnish03_FallingTile
+      LDA.b $00 : CLC : ADC.w .keep_dx, Y : STA.l $7FF83C, X
+      LDA.b $23 : STA.l $7FF878, X
+      LDA.b $01 : CLC : ADC.w .keep_dy, Y : STA.l $7FF81E, X
+      LDA.b $21 : STA.l $7FF85A, X
+      LDA.b #$1F : STA.l $7FF90E, X : STA.w $0FB4
+    .keep_next
+    DEY : BPL .keep_sub
+  LDA.b #$1F : STA.w $012E ; crumble tile SFX2 ($1F)
+  PLX
+  RTS
+
+  .type   : db $0C, $0D, $0E, $0F
+  .x      : db $18, $D8, $D8, $18
+  .y      : db $28, $28, $D8, $D8
+  .keep_x : db $40, $A0, $40, $A0 ; NW (x=8..11), NE (x=20..23), SW (x=8..11), SE (x=20..23)
+  .keep_y : db $50, $50, $90, $90 ; NW/NE (y=42..45), SW/SE (y=50..53)
+  .keep_dx: db $00, $10, $00, $10
+  .keep_dy: db $10, $10, $20, $20 ; includes +$10 SpawnFallingTile Y bias
+}
+
+; Clear any in-flight Garnish $03 crumbling floor tiles on Keep $012C defeat
+; so no pit opens after Ganondorf explodes. Preserves X/Y.
+Ganondorf_ClearFallingPits:
+{
+  PHX
+  LDX.b #$1D
+  .loop
+    LDA.l $7FF800, X : CMP.b #$03 : BNE .next
+      LDA.b #$00 : STA.l $7FF800, X
+    .next
+    DEX : BPL .loop
+  PLX
+  RTS
 }
 
 ; Two return poses plus a draw-only recoil. Freeze front/rear for the entire

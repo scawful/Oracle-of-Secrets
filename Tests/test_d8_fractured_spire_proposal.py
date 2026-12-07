@@ -138,9 +138,9 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
             # Current sky_pit_damage.asm holds the unified 80/83-word table
             # (base + Goron + Glacia + D8/Wind Tribe + Root Nexus + D1 $0009),
             # which patch_sandbox_asm preserves idempotently without shrinking.
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 80", pit_txt)
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 83", pit_txt)
-            for size in (160, 166):
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 82", pit_txt)
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 85", pit_txt)
+            for size in (164, 170):
                 self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", pit_txt)
             self.assertEqual(pit_txt.count("dw $0079"), 1)
             P.patch_sandbox_asm(sb)
