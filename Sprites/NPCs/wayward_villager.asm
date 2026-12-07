@@ -1974,6 +1974,9 @@ WaywardRoster_ShowSolicitedMsg:
 {
   STA.b $00
 if defined("ACT3_DIALOGUE_PACK_INCLUDED")
+  ; Keep active trading-quest offers (offset $02, e.g. mc_elder $11) reachable
+  ; during Siege and Peacetime; override only idle pre ($00) / post ($06) chatter.
+  CMP.b #$02 : BEQ .normal
   JSL Act3Dialogue_CheckWaywardOverride : BCC .normal
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     CLC

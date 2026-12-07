@@ -27,10 +27,9 @@ import test_ferryman_garo_crescent_farore as _harness  # noqa: E402
 import validate_expanded_message_source as vems  # noqa: E402
 
 DEFAULT_ROM = Path(
-    os.environ.get(
-        "OOS_ACT3_DIALOGUE_ROM",
-        "/Users/scawful/src/hobby/oracle-of-secrets-scratch/act3-dialogue-pack-20261207/out/oos168x.sfc",
-    )
+    os.environ.get("OOS_ACT3_DIALOGUE_ROM")
+    or os.environ.get("OOS_TEST_ROM")
+    or (ROOT / "Roms/oos168x.sfc")
 )
 
 EXPECTED_CANONICAL_STRINGS: dict[int, str] = {
@@ -226,6 +225,38 @@ class Act3DialogueCompiledTests(unittest.TestCase):
         self.assertEqual(call_quest_idx(15, 6, 0x08), (True, 0x02A3))  # AnjuDone Siege
         self.assertEqual(call_quest_idx(17, 11, 0x0C), (True, 0x02AD)) # GrannyChat Peacetime
         self.assertEqual(call_quest_idx(18, 0x0F, 0x08), (True, 0x02A4)) # ElderChat Siege
+
+        # P1 guard: WaywardRoster_ShowSolicitedMsg must NOT override active trading-quest
+        # offer ($02, e.g. mc_elder $11 on OW $23) during Siege or Peacetime, while still
+        # overriding idle pre ($00) / post ($06) chatter.
+        roster_fn = self.labels["WaywardRoster_ShowSolicitedMsg"]
+        load_args_fn = self.labels["WaywardRoster_LoadMsgArgs"]
+        show_msg_fn = self.labels["Sprite_ShowSolicitedMessageIfPlayerFacing"]
+        check_ovr_fn = self.labels["Act3Dialogue_CheckWaywardOverride"]
+        # Verify compiled bytes at WaywardRoster_ShowSolicitedMsg:
+        #   STA.b $00 (85 00) ; CMP.b #$02 (C9 02) ; BEQ .normal (F0 0C)
+        #   JSL Act3Dialogue_CheckWaywardOverride (22 lo hi bank)
+        pc_roster = snes_to_pc(roster_fn)
+        prologue = self.rom_bytes[pc_roster : pc_roster + 10]
+        self.assertEqual(
+            prologue[:6],
+            bytes([0x85, 0x00, 0xC9, 0x02, 0xF0, 0x0C]),
+            f"Expected STA $00; CMP #$02; BEQ +$0C guard at WaywardRoster_ShowSolicitedMsg, got {prologue.hex()}",
+        )
+        self.assertEqual(prologue[6], 0x22)
+        self.assertEqual(
+            prologue[7] | (prologue[8] << 8) | (prologue[9] << 16),
+            check_ovr_fn,
+        )
+        # Confirm .normal target (pc + 6 + 12 = pc + 18) is LDA $00; JSR WaywardRoster_LoadMsgArgs; JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+        normal_bytes = self.rom_bytes[pc_roster + 18 : pc_roster + 27]
+        self.assertEqual(normal_bytes[:3], bytes([0xA5, 0x00, 0x20]))
+        self.assertEqual(normal_bytes[3] | (normal_bytes[4] << 8), load_args_fn & 0xFFFF)
+        self.assertEqual(normal_bytes[5], 0x22)
+        self.assertEqual(
+            normal_bytes[6] | (normal_bytes[7] << 8) | (normal_bytes[8] << 16),
+            show_msg_fn,
+        )
 
     def test_04_castle_guard_allied_gate_on_ow_0b(self) -> None:
         c = self.client
