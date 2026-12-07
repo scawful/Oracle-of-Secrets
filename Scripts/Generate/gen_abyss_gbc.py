@@ -293,12 +293,32 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
             if triforce_gold_rgb is not None or accent_half != "both":
                 raise ValueError(f"{path}: style {name!r} diag_face_row needs plain accents (accent_half both, no gold)")
 
+        palette_rows = None
+        if "palette_rows" in entry:
+            palette_rows = {}
+            for rk_s, rspec in entry["palette_rows"].items():
+                rk = parse_int(rk_s)
+                if not (2 <= rk <= 7):
+                    raise ValueError(f"{path}: style {name!r} palette_rows key {rk} must be in 2..7")
+                parsed_row = {}
+                for part in ("lo_pri", "lo_acc", "hi_pri", "hi_acc"):
+                    triples = rspec.get(part)
+                    if not isinstance(triples, list) or len(triples) != 3:
+                        raise ValueError(f"{path}: style {name!r} palette_rows[{rk}].{part} needs 3 RGB triples")
+                    parsed_row[part] = [tuple(int(ch) for ch in c) for c in triples]
+                palette_rows[rk] = parsed_row
+
+        accent_remap_tiles = {}
+        for sh_hex, tids in entry.get("accent_remap_tiles", {}).items():
+            accent_remap_tiles[int(sh_hex, 16)] = [int(t) for t in tids]
+
         norm = {
             "name": name,
             "notes": entry.get("notes", ""),
             "donor": donor,
             "rooms": rooms,
             "more_rooms": more_rooms,
+            "more_rooms_palette_only": bool(entry.get("more_rooms_palette_only", False)),
             "floor_meta": parse_int(entry["floor_meta"]) if "floor_meta" in entry else defaults["floor_meta"],
             "skip_floors": [parse_int(v) for v in entry.get("skip_floors", defaults["skip_floors"])],
             "row_pal": row_pal,
@@ -310,6 +330,9 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
             "posterize_like": parse_int(entry["posterize_like"]) if "posterize_like" in entry else None,
             "triforce_gold_rgb": triforce_gold_rgb,
             "diag_face_row": diag_face_row,
+            "palette_rows": palette_rows,
+            "accent_remap_tiles": accent_remap_tiles,
+            "rupee_5c_accent": bool(entry.get("rupee_5c_accent", False)),
         }
         styles.append(norm)
 
@@ -1462,21 +1485,38 @@ def render_abyss_asm(
         ("7d", BANK7D_CAPACITY, f'assert pc() <= ${BANK7D_END:06X}, "Abyss GBC bank $7D Fierce Deity-tail segment overrun ($7DF4C0-$7DFFFF)"'),
     ]
     seg_orgs = {"5b": 0x5B8000, "56": BANK56_START, "72": BANK72_START, "7c": BANK7C_START, "7d": BANK7D_START}
-    used = {key: 0 for key, _, _ in segments}
-    placed: dict[str, list[str]] = {key: [] for key, _, _ in segments}
-    # First fit in stream order: a stream that does not fit the remaining room of an
-    # earlier segment goes to the first later segment with room, so small streams can
-    # still fill the tail of an earlier segment.
-    for stem in streams:
-        size = stream_sizes[stem]
-        for key, cap, _ in segments:
-            if used[key] + size <= cap:
-                used[key] += size
-                placed[key].append(stem)
-                break
-        else:
-            raise ValueError(f"Abyss GBC stream {stem} ({size} B) fits no segment; free: "
-                             + ", ".join(f"${k.upper()}={c - used[k]}" for k, c, _ in segments))
+    # First fit in stream order; if fragmentation leaves enough total bytes but no single
+    # hole for a trailing stream, fall back to deterministic first-fit decreasing (FFD).
+    # Labels are resolved symbolically by Asar so stream IDs / AbyssGbc_Ptr never change.
+    def _pack(order: list[str]) -> tuple[dict[str, int], dict[str, list[str]]] | None:
+        u = {key: 0 for key, _, _ in segments}
+        p: dict[str, list[str]] = {key: [] for key, _, _ in segments}
+        for stem in order:
+            size = stream_sizes[stem]
+            for key, cap, _ in segments:
+                if u[key] + size <= cap:
+                    u[key] += size
+                    p[key].append(stem)
+                    break
+            else:
+                return None
+        return u, p
+
+    packed = _pack(streams)
+    if packed is None:
+        packed = _pack(sorted(streams, key=lambda s: (-stream_sizes[s], s)))
+    if packed is None:
+        u = {key: 0 for key, _, _ in segments}
+        for stem in sorted(streams, key=lambda s: (-stream_sizes[s], s)):
+            size = stream_sizes[stem]
+            for key, cap, _ in segments:
+                if u[key] + size <= cap:
+                    u[key] += size
+                    break
+            else:
+                raise ValueError(f"Abyss GBC stream {stem} ({size} B) fits no segment; free: "
+                                 + ", ".join(f"${k.upper()}={c - u[k]}" for k, c, _ in segments))
+    used, placed = packed
     last = max(i for i, (key, _, _) in enumerate(segments) if placed[key] or i == 0)
     for i, (key, _, close) in enumerate(segments[:last + 1]):
         if i:
@@ -1578,7 +1618,8 @@ def generate_artifacts(
         slot_sheets: dict[int, set[int]] = defaultdict(set)
         slot_rooms: dict[tuple[int, int], list[int]] = defaultdict(list)
         pal_ids = []
-        for r in rooms:
+        sheet_rooms = style["rooms"] if style.get("more_rooms_palette_only") else rooms
+        for r in sheet_rooms:
             bs, pid = gw.room_blockset_palette(rom, r)
             pal_ids.append(pid)
             for slot, s in enumerate(gw.effective_slots(rom, bs)[:7]):
@@ -1830,26 +1871,42 @@ def generate_artifacts(
         words = []
         triforce_gold = style.get("triforce_gold_rgb")
         accent_half = style.get("accent_half", "both")
-        for r in range(2, 8):
-            cols = donor.pal[row_pal[r]]
-            base_half = [cols[quant[i] - 1] for i in range(1, 8)]
-            lo_half = list(base_half)
-            hi_half = list(base_half)
-            if r in accent:
-                acc = sorted(donor.pal[accent[r]][:3], key=lambda c: -lum(c5(c)))
-                targets = []
-                if accent_half in ("both", "low"):
-                    targets.append(lo_half)
-                if accent_half in ("both", "high"):
-                    targets.append(hi_half)
-                for target in targets:
-                    for k, i in enumerate(spare):
-                        target[i - 1] = acc[k]
-                    if triforce_gold is not None:
-                        target[inv[0] - 1] = _rgb8_to_5(triforce_gold)
-            row = lo_half + [cols[0]] + hi_half
-            for c in row:
-                words.append(c[0] | (c[1] << 5) | (c[2] << 10))
+        explicit_rows = style.get("palette_rows")
+        if explicit_rows:
+            def _bgr555_rgb8(rgb8: tuple[int, int, int]) -> int:
+                r8, g8, b8 = rgb8
+                return ((b8 >> 3) << 10) | ((g8 >> 3) << 5) | (r8 >> 3)
+            for r in range(2, 8):
+                rs = explicit_rows[r]
+                lpd, lpm, lpl = (_bgr555_rgb8(c) for c in rs["lo_pri"])
+                lad, lam, lal = (_bgr555_rgb8(c) for c in rs["lo_acc"])
+                hpd, hpm, hpl = (_bgr555_rgb8(c) for c in rs["hi_pri"])
+                had, ham, hal = (_bgr555_rgb8(c) for c in rs["hi_acc"])
+                words.extend([
+                    0x0000, lpd, lpl, lal, lad, lpm, lam, lpl,
+                    0x0000, hpd, hpl, hal, had, hpm, ham,
+                ])
+        else:
+            for r in range(2, 8):
+                cols = donor.pal[row_pal[r]]
+                base_half = [cols[quant[i] - 1] for i in range(1, 8)]
+                lo_half = list(base_half)
+                hi_half = list(base_half)
+                if r in accent:
+                    acc = sorted(donor.pal[accent[r]][:3], key=lambda c: -lum(c5(c)))
+                    targets = []
+                    if accent_half in ("both", "low"):
+                        targets.append(lo_half)
+                    if accent_half in ("both", "high"):
+                        targets.append(hi_half)
+                    for target in targets:
+                        for k, i in enumerate(spare):
+                            target[i - 1] = acc[k]
+                        if triforce_gold is not None:
+                            target[inv[0] - 1] = _rgb8_to_5(triforce_gold)
+                row = lo_half + [cols[0]] + hi_half
+                for c in row:
+                    words.append(c[0] | (c[1] << 5) | (c[2] << 10))
         palettes.append(words)
 
         for door_c, door_g in build_door_glyphs(style, donor, disasm_root).items():
@@ -1925,6 +1982,54 @@ def generate_artifacts(
                         donor_chars.append(c if anim_map is None else ((0x1C0 if s == SHARED_ANIM_SHEET else 0x1B0) + (t % 16)))
                     elif tile_rewrote and any(g[ty + y][tx + x] for y in range(8) for x in range(8)):
                         fallback.append(c)
+
+                # Optional per-style tile Accent remap (Primary {2,6,3} -> Accent {5,7,4})
+                remap_tids = style.get("accent_remap_tiles", {}).get(s)
+                if remap_tids:
+                    _pri_to_acc = {0: 0, 1: 1, 2: 5, 6: 7, 3: 4, 4: 4, 5: 5, 7: 7}
+                    for rt in remap_tids:
+                        rtx, rty = (rt % 16) * 8, (rt // 16) * 8
+                        for yy in range(8):
+                            for xx in range(8):
+                                g[rty + yy][rtx + xx] = _pri_to_acc[g[rty + yy][rtx + xx]]
+
+                # Optional crisp 8x16 faceted GBC Rupee in R6_LO Accent at $5C tiles $04/$05 (all 3 frames)
+                if s == SHARED_ANIM_SHEET and style.get("rupee_5c_accent"):
+                    for fr in range(3):
+                        rupee_rows = [
+                            [0, 0, 0, 1, 1, 0, 0, 0],
+                            [0, 0, 1, 4, 7, 1, 0, 0],
+                            [0, 1, 4, 4, 7, 5, 1, 0],
+                            [1, 4, 4, 7, 7, 5, 5, 1],
+                            [1, 4, 7, 7, 7, 7, 5, 1],
+                            [1, 4, 7, 7, 7, 7, 5, 1],
+                            [1, 7, 7, 7, 7, 5, 5, 1],
+                            [1, 7, 7, 7, 7, 5, 5, 1],
+                            [1, 7, 7, 7, 7, 5, 5, 1],
+                            [1, 7, 7, 7, 5, 5, 5, 1],
+                            [1, 7, 7, 5, 5, 5, 5, 1],
+                            [1, 7, 5, 5, 5, 5, 5, 1],
+                            [0, 1, 7, 5, 5, 5, 1, 0],
+                            [0, 0, 1, 5, 5, 1, 0, 0],
+                            [0, 0, 0, 1, 1, 0, 0, 0],
+                            [0, 0, 0, 0, 0, 0, 0, 0],
+                        ]
+                        if fr == 0:
+                            rupee_rows[4][3] = 4
+                            rupee_rows[5][2] = 4
+                        elif fr == 1:
+                            rupee_rows[5][3] = 4
+                            rupee_rows[6][3] = 4
+                            rupee_rows[6][4] = 4
+                        else:
+                            rupee_rows[4][3] = 4
+                            rupee_rows[7][3] = 4
+                        for part_off, sub_rows in ((4, rupee_rows[:8]), (5, rupee_rows[8:])):
+                            rt = fr * 16 + part_off
+                            rtx, rty = (rt % 16) * 8, (rt // 16) * 8
+                            for yy in range(8):
+                                for xx in range(8):
+                                    g[rty + yy][rtx + xx] = sub_rows[yy][xx]
 
                 identical = (g == orig)
                 remapped = not (skip_unchanged and identical)

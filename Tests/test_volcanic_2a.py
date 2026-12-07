@@ -15,8 +15,18 @@ Verifies:
      MinishTutorialPointers pointing to Bank $6A QuarterMagic_29A with exact
      approved wording:
        "You obtained Quarter Magic![2]Your magic consumption is[3]cut to a quarter!"
-4. Compiled ROM chest table ($01:E96E) carries $0004 -> [0x5B, 0x17] and
-   $0013 -> [0x46] when tested against the staged Volcanic ROM.
+4. S1 (1-Key Lower-to-Upper Gauntlet):
+   - Compiled ROM chest table ($01:E96E) carries $0004 -> [0x5B, 0x17],
+     $0013 -> [0x24 (Small Key)], and $0015 -> [0x46 (300 Rupees)].
+   - Room $0014 N0 (pos=0, dir=North) and Room $0004 S6 (pos=6, dir=South) are
+     both Small Key Doors (type 0x1C).
+   - OOSD_SaveDungeonKeys / OOSD_LoadDungeonKeys persist $7E040C=$2A keys
+     exclusively to/from ExtendedDungeonKeys+5 ($7EF470).
+5. C1 Subrosian Basalt & Ember + Sapphire Blue Rupees (AbyssGbc Style 9):
+   - All 6 $2A rooms ($0004/$0013/$0014/$0015/$0023/$0024) map to Style 9.
+   - Compiled AbyssGbc_Pal Style 9 carries C1 rows 2..7 with Sapphire Blue
+     R6_LO/R6_HI Accent (0x5D22, 0x7A26, 0x7F93), warm stone-copper R5_HI
+     idx 11 (0x2618), basalt R2 Accent, and ember-orange R3_LO Accent.
 """
 from __future__ import annotations
 
@@ -55,7 +65,7 @@ _ALTTP_CHAR = {
 
 
 def snes_to_pc(addr: int) -> int:
-    bank = (addr >> 16) & 0xFF
+    bank = (addr >> 16) & 0x7F
     off = addr & 0xFFFF
     return (bank * 0x8000) + (off - 0x8000)
 
@@ -176,7 +186,7 @@ class Volcanic2ACompiledRomTests(unittest.TestCase):
         self.assertIn(target_lo, mtp_slice, "MinishTutorialPointers must write $7F71C0+($29A*3)")
         self.assertIn(target_hi, mtp_slice, "MinishTutorialPointers must write $7F71C2+($29A*3)")
 
-    def test_05_compiled_volcanic_chests_match_option_a(self) -> None:
+    def test_05_compiled_volcanic_chests_match_s1(self) -> None:
         pc = 0x00E96E
         chests_by_room: dict[int, list[int]] = {}
         for i in range(168):
@@ -186,7 +196,95 @@ class Volcanic2ACompiledRomTests(unittest.TestCase):
             rm = r_lo | ((r_hi & 0x7F) << 8)
             chests_by_room.setdefault(rm, []).append(item)
         self.assertEqual(chests_by_room.get(0x0004), [0x5B, 0x17], "$0004 chests must be [Quarter Magic 0x5B, PoH 0x17]")
-        self.assertEqual(chests_by_room.get(0x0013), [0x46], "$0013 chest must be [300 Rupees 0x46]")
+        self.assertEqual(chests_by_room.get(0x0013), [0x24], "$0013 chest must be [Small Key 0x24]")
+        self.assertEqual(chests_by_room.get(0x0015), [0x46], "$0015 chest must be [300 Rupees 0x46]")
+
+    def _read_room_doors(self, room_id: int) -> list[tuple[int, int]]:
+        """Parse (pos_byte, type_byte) door pairs from room object stream."""
+        # Oracle expanded room object pointer table lives at PC 0x0F8000 ($1F:8000).
+        ptr_pc = 0x0F8000 + room_id * 3
+        stream_snes = (
+            self.rom_bytes[ptr_pc]
+            | (self.rom_bytes[ptr_pc + 1] << 8)
+            | (self.rom_bytes[ptr_pc + 2] << 16)
+        )
+        off = snes_to_pc(stream_snes) + 2  # skip floor/layout header
+        layer = 0
+        doors: list[tuple[int, int]] = []
+        in_doors = False
+        while off + 1 < len(self.rom_bytes):
+            b0, b1 = self.rom_bytes[off], self.rom_bytes[off + 1]
+            if b0 == 0xFF and b1 == 0xFF:
+                off += 2
+                if in_doors or layer == 2:
+                    break
+                layer += 1
+                continue
+            if not in_doors and b0 == 0xF0 and b1 == 0xFF:
+                in_doors = True
+                off += 2
+                continue
+            if in_doors:
+                doors.append((b0, b1))
+                off += 2
+            else:
+                off += 3
+        return doors
+
+    def test_06_s1_small_key_doors_between_0014_and_0004(self) -> None:
+        doors_14 = self._read_room_doors(0x0014)
+        doors_04 = self._read_room_doors(0x0004)
+        # ALTTP door pos byte: bits 4..7 = position index (0..11); direction encoded in stream order / bits
+        # $0014 N0 has pos_byte == 0x00 (North pos 0), type == 0x1C (Small Key Door)
+        # $0004 S6 has pos_byte == 0x62 (South pos 6 -> (6<<4)|2), type == 0x1C (Small Key Door)
+        self.assertIn((0x00, 0x1C), doors_14, f"$0014 N0 must be Small Key Door (0x1C), got {doors_14}")
+        self.assertTrue(
+            any(((pos >> 4) == 6 and dtype == 0x1C) for pos, dtype in doors_04),
+            f"$0004 S6 must be Small Key Door (0x1C), got {doors_04}",
+        )
+
+    def test_07_oosd_small_key_persistence_for_dungeon_2a(self) -> None:
+        c = self.client
+        c.reset_wram()
+        c.wb(0x7EF46F, 0x5A)  # guard neighbor ($28)
+        c.wb(0x7EF470, 0x00)  # $2A slot
+        c.wb(0x7EF471, 0xA5)  # guard neighbor ($2C)
+        c.wb(0x7E040C, 0x2A)
+        c.wb(0x7EF36F, 0x01)  # 1 Small Key held in HUD
+        c.jsl(self.labels["OOSD_SaveDungeonKeys"], m8=True, x8=True)
+        self.assertEqual(c.rb(0x7EF470), 0x01, "OOSD_SaveDungeonKeys must store $2A keys to $7EF470")
+        self.assertEqual(c.rb(0x7EF46F), 0x5A, "Adjacent $28 key slot must remain untouched")
+        self.assertEqual(c.rb(0x7EF471), 0xA5, "Adjacent $2C key slot must remain untouched")
+
+        c.wb(0x7EF36F, 0x00)
+        res = c.jsl(self.labels["OOSD_LoadDungeonKeys"], m8=True, x8=True)
+        self.assertEqual(res["A"] & 0xFF, 0x01, "OOSD_LoadDungeonKeys must restore $2A keys from $7EF470")
+
+    def test_08_c1_volcanic_palette_and_sapphire_rupees(self) -> None:
+        style_tbl_pc = snes_to_pc(self.labels["AbyssGbc_RoomStyle"])
+        for r in (0x04, 0x13, 0x14, 0x15, 0x23, 0x24):
+            self.assertEqual(
+                self.rom_bytes[style_tbl_pc + r],
+                9,
+                f"Room 0x{r:03X} must map to AbyssGbc Style 9 (volcanic)",
+            )
+        # Style 9 palette is 0-indexed slot 8 (9 - 1), 90 words (180 bytes) per style
+        pal_pc = snes_to_pc(self.labels["AbyssGbc_Pal"]) + (8 * 180)
+        words = list(struct.unpack_from("<90H", self.rom_bytes, pal_pc))
+        # Row 2 (offset 0): lo_acc at idx 5, 7, 4 -> indices [4, 6, 3] in 1-based row words
+        self.assertEqual((words[4], words[6], words[3]), (0x20C5, 0x3D8A, 0x5E92), "R2_LO Accent must be cool basalt")
+        # Row 3 (offset 15): lo_acc -> ember orange
+        self.assertEqual((words[15 + 4], words[15 + 6], words[15 + 3]), (0x0091, 0x059D, 0x235F), "R3_LO Accent must be ember orange")
+        # Row 5 (offset 45): hi idx 11 (word index 45 + 10) -> warm stone-copper 0x2618
+        self.assertEqual(words[45 + 10], 0x2618, "R5_HI idx 11 must be harmonized warm stone-copper (0x2618)")
+        # Row 6 (offset 60): lo_acc -> gleaming Sapphire Blue (for $0004 NE rupees + NW blue pegs)
+        self.assertEqual((words[60 + 4], words[60 + 6], words[60 + 3]), (0x5D22, 0x7A26, 0x7F93), "R6_LO Accent must be Sapphire Blue")
+        # Verify volcanic.5C tiles $04/$05 (cols 32..48, frames 0..2 = rows 0..23) use Accent {4, 5, 7}
+        lines_5c = (ROOT / "Dungeons/Data/abyss_gbc/volcanic.5C.txt").read_text().splitlines()
+        rupee_pixels = "".join(lines_5c[y][32:48] for y in range(24))
+        pixels = set(rupee_pixels)
+        self.assertTrue({"4", "5", "7"}.issubset(pixels), f"Rupee $5C[$04/$05] must use Accent shades 4/5/7, got {pixels}")
+        self.assertTrue(pixels.isdisjoint({"2", "3", "6"}), f"Rupee $5C[$04/$05] must not use Primary shades 2/3/6, got {pixels}")
 
 
 if __name__ == "__main__":
