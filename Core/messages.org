@@ -2170,3 +2170,71 @@ Five Rock Sirloins! Now THAT
 [V]Play it to fly to any place
 [V]in the Abyss you have been.
 [V]Hoo hoo!
+
+** 28C - Crescent Thief Chief (T0 Ambush)
+[S:02]Easy, mainlander!
+[2]Nice blade. Nice
+[3]shield. Feather too![K]
+[V]Our camp, our rules.
+[V]Want them back? Deal
+[V]with my crew first!
+
+** 28D - Crescent Thief Chief (T0 Post-Ambush Taunt)
+[S:02]Empty hands suit you!
+[2]Check by the fire if
+[3]you want your gear.
+
+** 28E - Crescent Thief Chief (T0 Post-Quest Respect)
+[S:02]Won it all back with
+[2]bare fists? Not bad.
+[3]Try the north cave!
+
+** 28F - Crescent Thief Trader (T1 Shield Trade)
+[S:02]That shield's heavy
+[2]for a thief. Take it
+[3]and call us even!
+
+** 290 - Crescent Thief Trader (T1 Post-Trade)
+[S:02]Fair trade, pal. Try
+[2]the trickster east
+[3]of camp next!
+
+** 291 - Crescent Thief Trickster (T2 Camp Game - Feather)
+[S:02]Quick hands! You
+[2]beat my camp game.
+[3]Here's your Feather!
+
+** 292 - Crescent Thief Trickster (T2 Post-Return)
+[S:02]Feather's yours. Our
+[2]brawler up north
+[3]still has your blade!
+
+** 293 - Crescent Thief Brawler (T3 Duel Challenge)
+[S:02]Want your sword back?
+[2]No blades! Land three
+[3]punches on me first!
+
+** 294 - Crescent Thief Brawler (T3 Victory Sword Return)
+[S:02]Oof! Three good hits!
+[2]You earned this back.
+[3]Take your sword, kid!
+
+** 295 - Crescent Thief Brawler (T3 Post-Duel)
+[S:02]My jaw still aches.
+[2]You're tougher than
+[3]Kydrog's whole crew!
+
+** 296 - Crescent Thief Trickster (T2 Locked - Pre-Shield)
+[S:02]Not so fast! Trade
+[2]for your shield by
+[3]the fire first.
+
+** 297 - Crescent Thief Brawler (T3 Locked - Pre-Feather)
+[S:02]Too early, kid. Win
+[2]your shield and
+[3]Feather back first!
+
+** 298 - Crescent Minish Boat Stash (Option A)
+[S:02]You found a thief's
+[2]hidden hull stash!
+[3]Fifty Rupees inside!

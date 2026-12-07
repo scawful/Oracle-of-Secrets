@@ -1084,6 +1084,7 @@ CrescentGearFlags         = $7EF441
   !Crescent_FeatherReturned = $04
   !Crescent_SwordReturned   = $08
   !Crescent_QuestComplete   = $10
+  !Crescent_BoatStashFound  = $20 ; Option A Minish overturned rowboat hull stash ($B3 16,40)
 
 CrescentStashedSword      = $7EF442 ; exact $7EF359 level
 CrescentStashedStoryBlade = $7EF443 ; exact SwordStoryBlade ($7EF3BC)

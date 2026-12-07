@@ -117,12 +117,17 @@ endif
   ; Same idle animation as the Light World clerk: body frame flips every 16 frames.
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w $0DC0,X
 
+  LDA.w SprMiscA,X : CMP.b #$04 : BCS .villager_msg
+  JSL CrescentThieves_SelectTalkerMessage
+  BRA .show_msg
+  .villager_msg
   PHB : PHK : PLB
-  LDA.w SprMiscA,X : ASL A : TAY
+  ASL A : TAY
   LDA.w LyraTalker_Messages,Y : PHA
   LDA.w LyraTalker_Messages+1,Y : TAY
   PLA
   PLB
+  .show_msg
   JSL $05E1A7                              ; Sprite_ShowSolicitedMessage (C=1 if talked)
   BCC .check_duel_hit
   LDA.w SprMiscA,X : CMP.b #$04 : BCS .exit
@@ -204,6 +209,9 @@ LyraTalker_TickBrawlerDuel:
   JSL CrescentThieves_HitFistDuel
   BCC .done
   LDA.b #$1B : STA.l $7E012F                   ; SFX3 victory chime (Sword restored!)
+  LDA.b #$94                                   ; !CrescentMsg_DuelVictory ($0294) lo
+  LDY.b #$02                                   ; !CrescentMsg_DuelVictory ($0294) hi
+  JSL $05E219                                  ; Sprite_ShowMessageUnconditional
   RTL
 
   .too_far

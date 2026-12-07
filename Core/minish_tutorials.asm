@@ -49,6 +49,7 @@ MinishTutorialPointers:
   LDA.b #FaroreMeadowBlade_070>>16 : STA.l $7F71C2+($070*3)
   LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
   REP #$20
+  JSL CrescentThieves_InstallMessagePointers
   PLA
   ; Replay SEP #$30 / PLB / RTL; PLB consumes the original routine's PHB.
   SEP #$30

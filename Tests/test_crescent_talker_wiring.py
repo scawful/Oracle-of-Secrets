@@ -142,17 +142,114 @@ class CrescentTalkerWiringTests(_post_b1.PostB1QuestsGameplayTests):
         c.jsl(self.labels["LyraTalker_TickBrawlerDuel"], x=1, db=0x1E)
         self.assertEqual(c.rb(0x7F5F6D), 0x02)
 
-        # Release swing, then punch 3 -> Victory! Sword restored, custody settled, SFX3 $1B
+        # Release swing, then punch 3 -> Victory! Sword restored, custody settled, SFX3 $1B, msg $0294
         c.wb(0x7E003C, 0x00)
         c.jsl(self.labels["LyraTalker_TickBrawlerDuel"], x=1, db=0x1E)
         c.wb(0x7E003C, 0x04)
         c.wb(0x7E012F, 0x00)
-        c.jsl(self.labels["LyraTalker_TickBrawlerDuel"], x=1, db=0x1E)
+        c.ww(0x7E0FC2, bx + 12)
+        c.ww(0x7E0FC4, by + 8)
+        c.jsl(self.labels["LyraTalker_TickBrawlerDuel"], x=1, db=0x1E, max_steps=300000)
         self.assertEqual(c.rb(0x7EF359), 0x02)  # Sword restored
         self.assertEqual(c.rb(0x7EF3BC), 0x02)  # Story Blade restored
         self.assertEqual(c.rb(0x7EF447), 0xCE)  # Custody settled
         self.assertEqual(c.rb(0x7F5F6C), 0x00)  # Duel ended
         self.assertEqual(c.rb(0x7E012F), 0x1B)  # Victory chime
+        self.assertEqual(c.rw(0x7E1CF0), 0x0294)  # T3 Victory Sword Return message
+        self.assertEqual(c.rb(0x7E0010), 0x0E)    # Textbox overlay mode
+        self.assertEqual(c.rb(0x7E0011), 0x02)    # Message display submodule
+
+    def test_06_crescent_dialogue_pointers_states_and_boat_stash(self):
+        c = self.client
+
+        # 1. Verify CrescentThieves_InstallMessagePointers populates $7F71C0+($28C..$298)*3
+        c.reset_wram()
+        c.jsl(self.labels["CrescentThieves_InstallMessagePointers"], m8=False, x8=False)
+        for offset in range(13):
+            msg_id = 0x28C + offset
+            lbl = f"CrescentMsgData_{msg_id:03X}"
+            expected = self.labels[lbl]
+            ptr_addr = 0x7F71C0 + msg_id * 3
+            lo = c.rw(ptr_addr)
+            bank = c.rb(ptr_addr + 2)
+            self.assertEqual((bank << 16) | lo, expected, f"Message ${msg_id:03X} pointer mismatch")
+
+        # 2. Verify state-aware dialogue selection for T0..T3 ($028C..$0297)
+        def select_msg(talker_idx: int) -> int:
+            r = c.jsl(self.labels["CrescentThieves_SelectTalkerMessage"], a=talker_idx, db=0x1E)
+            return ((r["Y"] & 0xFF) << 8) | (r["A"] & 0xFF)
+
+        c.reset_wram()
+        # Pre-ambush ($7EF441 = $00)
+        self.assertEqual(select_msg(0), 0x028C)  # T0 Ambush
+        self.assertEqual(select_msg(1), 0x0290)  # T1 Post/Idle
+        self.assertEqual(select_msg(2), 0x0296)  # T2 Locked (Pre-Shield)
+        self.assertEqual(select_msg(3), 0x0297)  # T3 Locked (Pre-Feather)
+
+        # Active custody ($01: StolenActive)
+        c.wb(0x7EF441, 0x01)
+        self.assertEqual(select_msg(0), 0x028D)  # T0 Post-Ambush Taunt
+        self.assertEqual(select_msg(1), 0x028F)  # T1 Shield Trade Offer
+        self.assertEqual(select_msg(2), 0x0296)  # T2 Locked (Pre-Shield)
+        self.assertEqual(select_msg(3), 0x0297)  # T3 Locked (Pre-Feather)
+
+        # After T1 Shield returned ($03: StolenActive | ShieldReturned)
+        c.wb(0x7EF441, 0x03)
+        self.assertEqual(select_msg(1), 0x0290)  # T1 Post-Trade
+        self.assertEqual(select_msg(2), 0x0291)  # T2 Camp Game Offer
+        self.assertEqual(select_msg(3), 0x0297)  # T3 Locked (Pre-Feather)
+
+        # After T2 Feather returned ($07: StolenActive | Shield | Feather)
+        c.wb(0x7EF441, 0x07)
+        self.assertEqual(select_msg(2), 0x0292)  # T2 Post-Return
+        self.assertEqual(select_msg(3), 0x0293)  # T3 Duel Challenge
+
+        # After quest complete ($1E: Shield | Feather | Sword | QuestComplete)
+        c.wb(0x7EF441, 0x1E)
+        self.assertEqual(select_msg(0), 0x028E)  # T0 Post-Quest Respect
+        self.assertEqual(select_msg(1), 0x0290)  # T1 Post-Trade
+        self.assertEqual(select_msg(2), 0x0292)  # T2 Post-Return
+        self.assertEqual(select_msg(3), 0x0295)  # T3 Post-Duel
+
+        # 3. Verify Option A Minish Overturned Rowboat hull stash at $B3 (16,40)
+        c.reset_wram()
+        c.wb(0x7EF36C, 0x50)   # 10 hearts max health
+        c.ww(0x7EF360, 0x0064) # 100 Rupees
+        # Outside tile (15,40) -> no trigger
+        c.ww(0x7E0022, 0x0600 + 15 * 16)
+        c.ww(0x7E0020, 0x0C00 + 40 * 16 - 8)
+        c.jsl(self.labels["CrescentThieves_CheckBoatStash"], db=0x00)
+        self.assertEqual(c.rb(0x7EF441) & 0x20, 0x00)
+        self.assertEqual(c.rw(0x7EF360), 0x0064)
+
+        # Inside tile (16,40): foot X=$0708, Y=$0E88 -> awards +50r, full heal, chime $1B, msg $0298
+        c.ww(0x7E0022, 0x0700)
+        c.ww(0x7E0020, 0x0E78)
+        c.ww(0x7E0FC2, 0x0700)
+        c.ww(0x7E0FC4, 0x0E78)
+        c.jsl(self.labels["CrescentThieves_CheckBoatStash"], db=0x00, max_steps=300000)
+        self.assertEqual(c.rb(0x7EF441) & 0x20, 0x20)   # !Crescent_BoatStashFound
+        self.assertEqual(c.rw(0x7EF360), 0x0096)        # 150 Rupees
+        self.assertEqual(c.rb(0x7EF372), 0x50)          # Full heart refill
+        self.assertEqual(c.rb(0x7E012F), 0x1B)          # Secret chime
+        self.assertEqual(c.rw(0x7E1CF0), 0x0298)        # Boat stash message
+
+        # Second visit must NOT double-award
+        c.wb(0x7E012F, 0x00)
+        c.jsl(self.labels["CrescentThieves_CheckBoatStash"], db=0x00)
+        self.assertEqual(c.rw(0x7EF360), 0x0096)
+        self.assertEqual(c.rb(0x7E012F), 0x00)
+
+        # T0 ambush after boat stash must preserve !Crescent_BoatStashFound ($20)
+        c.reset_wram()
+        c.wb(0x7EF441, 0x20)
+        c.wb(0x7EF359, 0x02)
+        c.wb(0x7EF3BC, 0x02)
+        c.wb(0x7EF3BD, 0x80)
+        c.wb(0x7EF35A, 0x02)
+        c.wb(0x7EF34D, 0x01)
+        c.jsl(self.labels["CrescentThieves_CaptureAndStrip"], db=0x00, max_steps=300000)
+        self.assertEqual(c.rb(0x7EF441), 0x21)          # $20 | $01 preserved!
 
 
 if __name__ == "__main__":

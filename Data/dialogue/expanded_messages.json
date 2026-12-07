@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 255,
+    "expanded": 268,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1279,6 +1279,71 @@
       "bank": "expanded",
       "id": 254,
       "text": "The Moon Pearl broke the[2]curse! My north root path[3]leads to the Forest of Dreams.[K][V]Claim your blade there, then[V]return so I can send you home!"
+    },
+    {
+      "bank": "expanded",
+      "id": 255,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 256,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 257,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 258,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 259,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 260,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 261,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 262,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 263,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 264,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 265,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 266,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 267,
+      "text": ""
     }
   ],
   "version": 1

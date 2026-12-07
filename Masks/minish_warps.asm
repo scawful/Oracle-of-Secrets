@@ -91,7 +91,11 @@ MinishWarp_Tick:
     STA.l $7E002F
     LDA.b #$FF : STA.l MinishReturn_PendingFacing
 .check_small
-  LDA.l $7E02B2 : CMP.b #$05 : BEQ .table_chk
+  LDA.l $7E02B2 : CMP.b #$05 : BNE .check_gbc
+  LDA.l $7E008A : CMP.b #$B3 : BNE .table_chk
+  JSL CrescentThieves_CheckBoatStash
+  BRA .table_chk
+.check_gbc
   CMP.b #$06 : BNE .done
   LDA.l $7E008A : CMP.b #$5A : BEQ .table_chk
   CMP.b #$58 : BNE .done
