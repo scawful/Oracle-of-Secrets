@@ -19,7 +19,7 @@
     {"id": "0x02", "slot": 1,  "name": "Hyrule Castle (Shared Sewer Keys)", "tier": "vanilla", "mask_word": "base", "mask_bit": "0x4000", "keys_sram": "0x7EF37C"},
     {"id": "0x04", "slot": 2,  "name": "D8 The Aether Spire", "tier": "main", "mask_word": "base", "mask_bit": "0x2000", "keys_sram": "0x7EF37E"},
     {"id": "0x06", "slot": 3,  "name": "S2 Shrine of Power", "tier": "shrine", "mask_word": "base", "mask_bit": "0x1000", "keys_sram": "0x7EF37F"},
-    {"id": "0x08", "slot": 4,  "name": "Final Boss Route / Agahnim Slot", "tier": "main", "mask_word": "base", "mask_bit": "0x0800", "keys_sram": "0x7EF380"},
+    {"id": "0x08", "slot": 4,  "name": "Final Boss Route / Agahnim Slot", "tier": "main", "mask_word": "base", "mask_bit": "0x0800", "keys_sram": "0x7EF380", "rooms": ["0x030", "0x12C"], "notes": "LW Upper Kalyxo Castle Keep ($0030 Curtain -> $012C Ganondorf Throne Arena)."},
     {"id": "0x0A", "slot": 5,  "name": "D2 Tail Palace", "tier": "main", "mask_word": "base", "mask_bit": "0x0400", "keys_sram": "0x7EF381"},
     {"id": "0x0C", "slot": 6,  "name": "D1 Mushroom Grotto", "tier": "main", "mask_word": "base", "mask_bit": "0x0200", "keys_sram": "0x7EF382"},
     {"id": "0x0E", "slot": 7,  "name": "D6 Goron Mines", "tier": "main", "mask_word": "base", "mask_bit": "0x0100", "keys_sram": "0x7EF383"},

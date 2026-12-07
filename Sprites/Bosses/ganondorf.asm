@@ -474,6 +474,9 @@ Ganondorf_Main:
         JSL Sprite_KillFriends
         LDA.b #$22 : STA.w $012E ; boss defeat explosion SFX
         LDA.b #$1B : STA.w $012F ; victory / shutter-unlock chime
+        LDA.w $0136 : BEQ .keep_song_dead
+          LDA.b #$10 : STA.w $012C ; restore Kalyxo Castle BGM ($10)
+        .keep_song_dead
         LDA.w $0403 : ORA.b #!Ganondorf_KeepBossFlagLive : STA.w $0403
         LDA.l !Ganondorf_KeepBossSramHi : ORA.b #!Ganondorf_KeepBossFlagSram : STA.l !Ganondorf_KeepBossSramHi
         STZ.w $0468 : STZ.w $068E : STZ.w $0690

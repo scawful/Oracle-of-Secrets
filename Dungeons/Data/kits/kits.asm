@@ -152,6 +152,9 @@ assert read1(($220000|read2($228000+$0B0))+2) == $02 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$0CC))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$0CC))+1)*4)) == $00, "room $066 header no longer matches kit d3_kalyxo_main"
 assert read1(($220000|read2($228000+$0CE))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$0CE))+1)*4)) == $00, "room $067 header no longer matches kit d3_kalyxo_main"
 assert read1(($220000|read2($228000+$0D0))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$0D0))+1)*4)) == $00, "room $068 header no longer matches kit d3_kalyxo_main"
+if read2($228000+$258) >= $8000
+  assert read1(($220000|read2($228000+$258))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$258))+1)*4)) == $00, "room $12C header no longer matches kit d3_kalyxo_main"
+endif
 assert read1($00E083) == $00, "kit d3_kalyxo_main slot 0 source is not sheet $00"
 assert read1($00E084) == $01, "kit d3_kalyxo_main slot 1 source is not sheet $01"
 assert read1($00E085) == $10, "kit d3_kalyxo_main slot 2 source is not sheet $10"

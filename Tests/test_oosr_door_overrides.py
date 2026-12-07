@@ -298,6 +298,76 @@ class OOSRDoorOverridesTests(unittest.TestCase):
         finally:
             c.close()
 
+    def test_04_lakesnes_ganondorf_sanctum_0030_012c_curtain_roundtrip(self) -> None:
+        hdr_tbl_pc = snes_to_pc(0x228000)
+
+        # 1. Unstaged $012C safety: $0030 N0 falls back to vanilla $0020
+        unstaged = bytearray(self.rom_bytes)
+        struct.pack_into("<H", unstaged, hdr_tbl_pc + 0x12C * 2, 0x0000)
+        c = self._cpu(bytes(unstaged))
+        try:
+            c.clear_ram()
+            c.word(0x7E00A0, 0x0030)
+            c.word(0x7E048E, 0x0030)
+            c.put(0x7E00A9, 0x00)
+            c.put(0x7E00AA, 0x00)
+            self._seed_cam(c, 0x0030)
+            c.run_until(0x02B869, {0x02B87C}, db=0x02, m8=True, x8=True)
+            self.assertEqual(c.get16(0x7E00A0), 0x0020, "unstaged $012C must keep $0030 N0 -> $0020")
+        finally:
+            c.close()
+
+        # 2. Staged $012C roundtrip: $0030 N0 ($A9=0) <-> $012C S6 ($A9=0)
+        staged = bytearray(self.rom_bytes)
+        if struct.unpack_from("<H", staged, hdr_tbl_pc + 0x12C * 2)[0] < 0x8000:
+            struct.pack_into("<H", staged, hdr_tbl_pc + 0x12C * 2, 0xB7AC)
+        c = self._cpu(bytes(staged))
+        try:
+            # North from $0030 N0 ($A9=0) -> $012C S6 (caller already scrolled $21 to row 2 bottom = $05)
+            c.clear_ram()
+            c.word(0x7E00A0, 0x0030)
+            c.word(0x7E048E, 0x0030)
+            c.put(0x7E00A9, 0x00)
+            c.put(0x7E00AA, 0x00)
+            self._seed_cam(c, 0x0030)
+            c.put(0x7E0021, ((0x30 >> 4) & 0x0F) * 2 - 1)  # $05 = bottom half of row 2
+            c.run_until(0x02B869, {0x02B87C}, x=0x13, y=0x24, db=0x02, m8=True, x8=True)
+            self.assertEqual(c.get16(0x7E00A0), 0x012C)
+            self.assertEqual(c.get16(0x7E00A2), 0x0030)
+            self.assertEqual(c.get(0x7E0023), (0x2C & 0x0F) * 2)  # $18 = left half of $012C (S6)
+            self.assertEqual(c.get(0x7E0021), 0x05)  # bottom half of $012C (S6)
+            self.assertEqual((c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.db, c.cpu.sp), (0x13, 0x24, 0x02, 0x01FF))
+            self.assertTrue(c.cpu.mf and c.cpu.xf)
+
+            # South return from $012C S6 ($A9=0) -> $0030 N0 (caller already scrolled $21 to row 3 top = $06)
+            c.clear_ram()
+            c.word(0x7E00A0, 0x012C)
+            c.word(0x7E048E, 0x012C)
+            c.put(0x7E00A9, 0x00)
+            c.put(0x7E00AA, 0x02)
+            self._seed_cam(c, 0x012C)
+            c.put(0x7E0021, (((0x2C >> 4) & 0x0F) + 1) * 2)  # $06 = top half of row 3
+            c.run_until(0x02B7C8, {0x02B7DB}, x=0x31, y=0x42, db=0x02, m8=True, x8=True)
+            self.assertEqual(c.get16(0x7E00A0), 0x0030)
+            self.assertEqual(c.get(0x7E00A1), 0x00, "return from $012C must clear $A1")
+            self.assertEqual(c.get16(0x7E00A2), 0x012C)
+            self.assertEqual(c.get(0x7E0023), 0x00)  # left half of $0030 (N0)
+            self.assertEqual(c.get(0x7E0021), 0x06)  # top half of $0030 (N0)
+            self.assertEqual((c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.db, c.cpu.sp), (0x31, 0x42, 0x02, 0x01FF))
+            self.assertTrue(c.cpu.mf and c.cpu.xf)
+
+            # Quadrant guard: $0030 N2 ($A9=1 right half) must stay vanilla -> $0020
+            c.clear_ram()
+            c.word(0x7E00A0, 0x0030)
+            c.word(0x7E048E, 0x0030)
+            c.put(0x7E00A9, 0x01)
+            c.put(0x7E00AA, 0x00)
+            self._seed_cam(c, 0x0030)
+            c.run_until(0x02B869, {0x02B87C}, db=0x02, m8=True, x8=True)
+            self.assertEqual(c.get16(0x7E00A0), 0x0020, "$0030 N2 ($A9=1) must stay vanilla -> $0020")
+        finally:
+            c.close()
+
 
 if __name__ == "__main__":
     unittest.main()
