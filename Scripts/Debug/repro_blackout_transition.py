@@ -30,6 +30,14 @@ MESEN2_DIR = REPO_ROOT / "Scripts" / "Mesen2"
 # so `import scripts.*` fails unless we explicitly add the repo root.
 if str(MESEN2_DIR) not in sys.path:
     sys.path.insert(0, str(MESEN2_DIR))
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(REPO_ROOT / "Scripts" / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 ADDR_MODE = 0x7E0010
 ADDR_SUBMODE = 0x7E0011
@@ -260,16 +268,34 @@ def main() -> int:
     if args.arm:
         _run(_capture_cmd(args, "arm"), cwd=REPO_ROOT, timeout_s=30)
 
-    if args.lib:
-        ok = client.load_library_state(str(args.lib))
-    elif args.state:
-        state_path = Path(str(args.state)).expanduser()
-        if not state_path.is_absolute():
-            state_path = (REPO_ROOT / state_path).resolve()
-        report["seed"] = str(state_path)
-        ok = client.load_state(path=str(state_path))
-    else:
-        ok = client.load_state(slot=int(args.slot))
+    try:
+        if args.lib:
+            savestate_guard.require_matching_library_savestate(
+                str(args.lib),
+                rom_path=rom_path if rom_path.is_file() else None,
+                repo_root=REPO_ROOT,
+            )
+            ok = client.load_library_state(str(args.lib))
+        elif args.state:
+            state_path = Path(str(args.state)).expanduser()
+            if not state_path.is_absolute():
+                state_path = (REPO_ROOT / state_path).resolve()
+            report["seed"] = str(state_path)
+            savestate_guard.require_matching_savestate_for_bridge(
+                state_path,
+                client,
+                rom_path=rom_path if rom_path.is_file() else None,
+            )
+            ok = client.load_state(path=str(state_path))
+        else:
+            savestate_guard.require_matching_slot_savestate(
+                int(args.slot),
+                rom_path=rom_path if rom_path.is_file() else None,
+            )
+            ok = client.load_state(slot=int(args.slot))
+    except (savestate_guard.SavestateMismatchError, FileNotFoundError, ValueError) as exc:
+        print(f"Refused seed savestate: {exc}", file=sys.stderr)
+        return 125
     if not ok:
         seed_desc = args.lib or args.state or f"slot {args.slot}"
         print(f"Failed to load seed state ({seed_desc}).", file=sys.stderr)

@@ -39,6 +39,14 @@ REPO = Path(__file__).resolve().parents[3]
 NATIVE = REPO / "Tests" / "native"
 CLIENT = REPO / "Scripts" / "Mesen2"
 QA_DIR = REPO / "Scripts" / "QA"
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(QA_DIR)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 LAUNCHER = REPO / "Scripts" / "Mesen2" / "mesen2_launch_instance.sh"
 APP = Path("/Applications/Mesen2 OOS.app")
 SETTINGS_TEMPLATES = (
@@ -1228,7 +1236,14 @@ def _execute_scene(
         session.check_owner()
 
         if "state" in load.args:
-            require(bridge.load_state(path=str(load.args["state"])), f"load_state failed: {load.args['state']}")
+            state_path = Path(load.args["state"])
+            savestate_guard.require_matching_savestate(
+                state_path,
+                rom_path=rom,
+                rom_sha256=rom_sha256,
+                rom_sha1=sha1,
+            )
+            require(bridge.load_state(path=str(state_path)), f"load_state failed: {state_path}")
             _pause_settled(bridge)
             session.snap()
             result["boot_mode"] = "load_state"
@@ -1251,6 +1266,12 @@ def _execute_scene(
                     log(f"checkpoint {load_ckpt_name} miss ({reason}); using RESET/cold-boot fallback")
 
             if entry is not None:
+                savestate_guard.require_matching_savestate(
+                    entry.mss_path,
+                    rom_path=rom,
+                    rom_sha256=rom_sha256,
+                    rom_sha1=sha1,
+                )
                 require(bridge.load_state(path=str(entry.mss_path)), f"LOAD_STATE failed: {entry.mss_path}")
                 bridge.pause()
                 session.snap()

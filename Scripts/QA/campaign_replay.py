@@ -19,6 +19,14 @@ from campaign_progression import capture_observer
 from campaign_report import capture_path, load_run
 from lakesnes_gauntlet import LakeSnesRuntime
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=False):
     path = path.resolve()
@@ -80,17 +88,38 @@ def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=Fals
                 encoded = read_source(prior_path, 32 * 1024**2)
                 if source_record(prior_path, encoded)["sha256"] != start["prior_run"]["sha256"]:
                     raise ValueError("The parent receipt has changed")
-                _, saved, image, _, _ = load_prior_run(prior_path, rom_bytes, stamp)
+                prior_start, saved, image, _, _ = load_prior_run(prior_path, rom_bytes, stamp)
                 if image != capture_path(path, run["initial"]).read_bytes():
                     raise ValueError("The inherited first picture differs from the parent checkpoint")
-                runtime.load_state(saved)
+                prior_doc = json.loads(encoded)
+                prior_ckpt = prior_path.parent / prior_start["checkpoint"]["path"]
+                prior_meta = {
+                    "rom_sha256": prior_doc["rom"]["sha256"],
+                    "state_sha256": prior_start["checkpoint"]["sha256"],
+                }
+                savestate_guard.require_matching_savestate(
+                    prior_ckpt,
+                    rom_sha256=runtime.rom_sha256,
+                    metadata=prior_meta,
+                )
+                runtime.load_state(saved, state_path=prior_ckpt, metadata=prior_meta)
             elif start["kind"] == "placed_lakesnes_fixture":
                 # The zero-input fixture defines a starting point. The setup is
                 # recorded separately in its survey. Only its saved state is checked here.
                 if run["steps"] or not run.get("checkpoint"):
                     raise ValueError("A fixture origin requires a zero-input placement checkpoint")
-                _, saved, _, _, _ = load_prior_run(path, rom_bytes, stamp)
-                runtime.load_state(saved)
+                fix_start, saved, _, _, _ = load_prior_run(path, rom_bytes, stamp)
+                fix_ckpt = path.parent / fix_start["checkpoint"]["path"]
+                fix_meta = {
+                    "rom_sha256": run["rom"]["sha256"],
+                    "state_sha256": fix_start["checkpoint"]["sha256"],
+                }
+                savestate_guard.require_matching_savestate(
+                    fix_ckpt,
+                    rom_sha256=runtime.rom_sha256,
+                    metadata=fix_meta,
+                )
+                runtime.load_state(saved, state_path=fix_ckpt, metadata=fix_meta)
                 resumed = True
                 report["scope"] = "restored fixture observation"
             else:

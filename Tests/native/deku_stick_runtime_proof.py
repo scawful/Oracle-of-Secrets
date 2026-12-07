@@ -82,6 +82,14 @@ import sys
 import time
 from pathlib import Path
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parents[2] / "Scripts" / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -348,6 +356,11 @@ class DekuStickRuntimeTest:
         state_path = resolve_savestate("library", "oos_1772076682_Agent_Gameplay_Baseline_Fresh.mss")
         if not state_path.is_file():
             state_path = resolve_savestate("oos168x", "oos168x_1.mss")
+        savestate_guard.require_matching_savestate_for_bridge(
+            state_path,
+            self.b,
+            rom_path=self.rom_copy,
+        )
         res = self.b.load_state(path=str(state_path))
         self._spc_clean = False
         print(f"[*] load_state result: {res}")
@@ -362,6 +375,11 @@ class DekuStickRuntimeTest:
         state_path = resolve_savestate("library", "oos_1772076582_Agent_D6_Inside_Entry_Fresh.mss")
         if not state_path.is_file():
             state_path = resolve_savestate("library", "oos_1772076583_Agent_Zora_Inside_Fresh.mss")
+        savestate_guard.require_matching_savestate_for_bridge(
+            state_path,
+            self.b,
+            rom_path=self.rom_copy,
+        )
         res = self.b.load_state(path=str(state_path))
         self._spc_clean = False
         print(f"[*] load_state indoor result: {res}")
@@ -1075,6 +1093,11 @@ class DekuStickRuntimeTest:
 
         # Part B: Enter real spiral stairs using joypad input UP in Zora Temple (Room 0x28)
         stairs_state_path = resolve_savestate("library", "oos168x", "zora_temple_stairs_seed_20260207.mss")
+        savestate_guard.require_matching_savestate_for_bridge(
+            stairs_state_path,
+            self.b,
+            rom_path=self.rom_copy,
+        )
         res = self.b.load_state(path=str(stairs_state_path))
         self._spc_clean = False
         time.sleep(0.5)
@@ -1635,6 +1658,11 @@ class DekuStickRuntimeTest:
         # Part A: Real controller-driven overworld screen-edge crossing (Screen 0x23 -> 0x2A)
         # Load Village West overworld state (Screen 0x23, Link=(1572, 2790))
         village_state_path = resolve_savestate("library", "oos_1769374342_Village_West.mss")
+        savestate_guard.require_matching_savestate_for_bridge(
+            village_state_path,
+            self.b,
+            rom_path=self.rom_copy,
+        )
         self.b.load_state(path=str(village_state_path))
         time.sleep(0.5)
         self.wait_play(8.0)

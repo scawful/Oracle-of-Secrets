@@ -27,6 +27,14 @@ REPO_ROOT = SCRIPT_DIR.parents[1]
 MESEN2_DIR = REPO_ROOT / "Scripts" / "Mesen2"
 if str(MESEN2_DIR) not in sys.path:
     sys.path.insert(0, str(MESEN2_DIR))
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(REPO_ROOT / "Scripts" / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 # Game mode $7E0010; if 0 = reset/dead/black screen
 MODE_ADDR = 0x7E0010
@@ -73,6 +81,11 @@ def main() -> int:
 
     if args.verbose:
         print(f"Loading state slot {args.slot}...")
+    try:
+        savestate_guard.require_matching_slot_savestate(int(args.slot))
+    except savestate_guard.SavestateMismatchError as exc:
+        print(f"Refused savestate slot {args.slot}: {exc}", file=sys.stderr)
+        return 125
     if not bridge.load_state(slot=args.slot):
         print("Load state failed", file=sys.stderr)
         return 125

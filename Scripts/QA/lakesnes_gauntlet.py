@@ -31,6 +31,14 @@ from typing import Any, Callable
 
 from PIL import Image, ImageDraw
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 QA_DIR = Path(__file__).resolve().parent
 REPO_ROOT = QA_DIR.parents[1]
 if str(QA_DIR) not in sys.path:
@@ -1093,9 +1101,23 @@ class LakeSnesRuntime:
         got = self.lib.gauntlet_save_state(ctx, buf, needed)
         if got <= 0:
             raise RuntimeError("gauntlet_save_state failed")
-        return bytes(buf[:got])
+        blob = bytes(buf[:got])
+        savestate_guard.register_live_snapshot(blob, rom_sha256=self.rom_sha256)
+        return blob
 
-    def load_state(self, state_blob: bytes) -> None:
+    def load_state(
+        self,
+        state_blob: bytes,
+        *,
+        state_path: Path | str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        savestate_guard.require_matching_savestate_bytes(
+            state_blob,
+            rom_sha256=self.rom_sha256,
+            state_path=state_path,
+            metadata=metadata,
+        )
         ctx = self._check_open()
         buf = (C.c_uint8 * len(state_blob)).from_buffer_copy(state_blob)
         if not self.lib.gauntlet_load_state(ctx, buf, len(state_blob)):
@@ -1103,6 +1125,21 @@ class LakeSnesRuntime:
         self._record_load("state", state_blob)
         if self.tripwires is not None and hasattr(self.tripwires, "notify_discontinuity"):
             self.tripwires.notify_discontinuity()
+
+    def load_state_file(
+        self,
+        state_path: Path | str,
+        *,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        sp = Path(state_path)
+        meta = savestate_guard.require_matching_savestate(
+            sp,
+            rom_sha256=self.rom_sha256,
+            metadata=metadata,
+        )
+        self.load_state(sp.read_bytes(), state_path=sp, metadata=metadata)
+        return meta
 
     def u8(self, addr: int) -> int:
         return int(self.lib.gauntlet_read_wram8(self._check_open(), addr))

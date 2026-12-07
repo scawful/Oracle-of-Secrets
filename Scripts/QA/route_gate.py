@@ -64,6 +64,16 @@ import hashlib
 import json
 import os
 import sys
+from pathlib import Path
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1078,6 +1088,7 @@ def plan_resume_points(route: Route, rom_bytes: bytes, out_dir: Path, *, guard_e
             snap, sram_before = rt.save_state(), rt.read_sram()
             ok = _scripted_save_and_quit(rt)
             battery = rt.read_sram() if ok else b""
+            savestate_guard.require_matching_savestate_bytes(snap, rom_sha256=rt.rom_sha256)
             rt.load_state(snap)
             rt.load_sram(sram_before)
             if ok and battery != sram_before:

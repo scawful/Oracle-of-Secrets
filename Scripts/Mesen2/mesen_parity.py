@@ -23,6 +23,15 @@ import os
 import socket
 import sys
 import time
+from pathlib import Path
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 
 CHECK_EVERY = 300
 # (buttons, frames). Title -> file select -> file 1 -> walking; meaning only
@@ -112,9 +121,11 @@ def run(args) -> dict:
         send(sock, {"type": "PAUSE"})
         send(sock, {"type": "SAVESTATE", "path": os.path.abspath(args.create_state), "allow_external": "true"})
         state = args.create_state
+        savestate_guard.stamp_savestate_sidecar(os.path.abspath(state), rom_path=os.path.abspath(args.rom))
     else:
         send(sock, {"type": "PAUSE"})
         state = args.state
+    savestate_guard.require_matching_savestate(os.path.abspath(state), rom_path=os.path.abspath(args.rom))
     send(sock, {"type": "LOADSTATE", "path": os.path.abspath(state), "allow_external": "true"})
     send(sock, {"type": "PAUSE"})
     started = time.monotonic()

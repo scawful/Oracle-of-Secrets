@@ -22,6 +22,14 @@ from campaign_sessions import publish, session_records, start as start_session
 from campaign_progression import GRAPH_PATH, capture_observer
 from lakesnes_gauntlet import LakeSnesRuntime, find_lakesnes, make_minimal_sram
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 CHECKPOINTS = Path(__file__).resolve().parents[2] / "Data/debug/checkpoints.json"
 SCHEMA = "oracle.campaign-survey.v1"
 ACTION = {"button": "up", "hold_frames": 12, "release_frames": 8}
@@ -160,9 +168,11 @@ def write_fixture(directory: Path, row: dict, state: bytes, placed_frame: int,
     still = "initial.png"
     # Keep the survey's established frame path and one copy of its PNG data.
     os.link(directory / image["path"], out / still)
-    descriptor = os.open(out / CHECKPOINT_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    ckpt_file = out / CHECKPOINT_NAME
+    descriptor = os.open(ckpt_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as file:
         file.write(state)
+    savestate_guard.stamp_savestate_sidecar(ckpt_file, rom_sha256=report["rom"]["sha256"])
     run = {
         "schema": RUN_SCHEMA, "run_id": f"fixture-{row['stop'].lower()}", "mode": "scripted_control",
         "status": "complete", "rom": report["rom"], "runtime_sha256": report["runtime_sha256"],
@@ -183,8 +193,23 @@ def write_fixture(directory: Path, row: dict, state: bytes, placed_frame: int,
     return out / "run.json", run
 
 
-def exercise(runtime, base: bytes, directory: Path, row: dict, on_placement) -> None:
-    runtime.load_state(base)
+def exercise(
+    runtime,
+    base: bytes,
+    directory: Path,
+    row: dict,
+    on_placement,
+    *,
+    base_path: Path | None = None,
+    base_meta: dict | None = None,
+) -> None:
+    savestate_guard.require_matching_savestate_bytes(
+        base,
+        rom_sha256=runtime.rom_sha256,
+        state_path=base_path,
+        metadata=base_meta,
+    )
+    runtime.load_state(base, state_path=base_path, metadata=base_meta)
     runtime.enter_entrance(row["entrance"], row["fixture_room"], max_frames=SETUP_LIMIT)
     before = row["before"] = gameplay(runtime)
     if not settled(before) or before["indoors"] != 1 or before["room"] != row["fixture_room"]:
@@ -203,6 +228,7 @@ def exercise(runtime, base: bytes, directory: Path, row: dict, on_placement) -> 
     after = row["after"] = gameplay(runtime)
     row["after_picture"] = picture(runtime, directory, row["stop"] + "-after.png")
     stop = runtime.frames_run
+    savestate_guard.require_matching_savestate_bytes(placed, rom_sha256=runtime.rom_sha256)
     runtime.load_state(placed)
     length = ACTION["hold_frames"] + ACTION["release_frames"]
     runtime.step(length)
@@ -292,8 +318,21 @@ def survey(args) -> int:
         if seed is None or not args.rom_sha256:
             raise ValueError("--verified-seed-room requires a checked SRAM and ROM hash")
         bind_seed_room(rows[0], args.verified_seed_room, entrances)
+    base_path = None
+    base_meta = None
     if args.resume_from:
         setup, base, _, _, _ = load_prior_run(args.resume_from, rom, runtime)
+        prior_doc = json.loads(read_source(args.resume_from, 32 * 1024 * 1024))
+        base_path = args.resume_from.parent / setup["checkpoint"]["path"]
+        base_meta = {
+            "rom_sha256": prior_doc["rom"]["sha256"],
+            "state_sha256": setup["checkpoint"]["sha256"],
+        }
+        savestate_guard.require_matching_savestate(
+            base_path,
+            rom_sha256=hashlib.sha256(rom).hexdigest(),
+            metadata=base_meta,
+        )
         base_setup = {"kind": "verified same-ROM campaign checkpoint",
                       "prior_run": setup["prior_run"], "checkpoint_sha256": hashlib.sha256(base).hexdigest()}
     out = args.out.resolve()
@@ -335,7 +374,7 @@ def survey(args) -> int:
                     if row["status"] == "pending":
                         session_records.set_progress(session, f"Checking {row['stop']} {row['name']}",
                                                      stop=row["stop"], receipt=str(recording))
-                        exercise(console, base, out, row, save_placement)
+                        exercise(console, base, out, row, save_placement, base_path=base_path, base_meta=base_meta)
         report["status"] = "complete"
     except (OSError, RuntimeError, ValueError) as error:
         report.update(status="incomplete", error=str(error)[:500])

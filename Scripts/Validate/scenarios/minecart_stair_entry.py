@@ -53,6 +53,14 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'Scripts' / 'Mesen2'))
 from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(REPO / 'Scripts' / 'QA')
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 LAUNCHER = REPO / 'Scripts' / 'Mesen2' / 'mesen2_launch_instance.sh'
 
 MODULE, SUBMODULE, ROOM, NO_DAMAGE, SPRTILE = 0x7E0010, 0x7E0011, 0x7E00A0, 0x7E037B, 0x7E0FA5
@@ -276,6 +284,7 @@ class Run:
         self.persist()
 
     def load(self, path, room):
+        savestate_guard.require_matching_savestate(path, rom_path=self.rom)
         if not self.b.load_state(path=str(path)):
             raise RuntimeError(f'load_state failed: {path}')
         self.fixture(f'savestate {path} (sha256 {sha(Path(path))[:16]})')

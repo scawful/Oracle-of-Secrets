@@ -59,6 +59,14 @@ for _p in (QA_DIR, REPO_ROOT / "Scripts" / "Tools", REPO_ROOT / "Scripts" / "Bui
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 from video_pixel_inspector import OamEntry, decode_oam  # noqa: E402
 
 SCHEMA = "oos.scene-check.v1"
@@ -829,9 +837,15 @@ def cmd_capture(args) -> int:
     start = {"rom": str(args.rom)}
     with lg.LakeSnesRuntime(rom) as rt:
         if args.state:
-            blob = Path(args.state).read_bytes()
+            state_path = Path(args.state)
+            savestate_guard.require_matching_savestate(
+                state_path,
+                rom_path=Path(args.rom),
+                rom_sha256=sha,
+            )
+            blob = state_path.read_bytes()
             start.update(state=str(args.state), state_sha256=hashlib.sha256(blob).hexdigest())
-            rt.load_state(blob)
+            rt.load_state(blob, state_path=state_path)
         elif args.sram:
             blob = Path(args.sram).read_bytes()
             start.update(sram=str(args.sram), sram_sha256=hashlib.sha256(blob).hexdigest())

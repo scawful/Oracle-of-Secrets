@@ -17,6 +17,14 @@ import time
 
 DEFAULT_CACHE_DIR = Path.home() / "src/hobby/oracle-of-secrets-scratch/warm-boot-cache"
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 MOD = 0x7E0010
 SUB = 0x7E0011
 
@@ -147,6 +155,7 @@ def ensure_warm_boot_state(
     target = warm_state_path(Path(rom_path), cache_root)
 
     if not force_rebuild and target.is_file() and target.stat().st_size > 0:
+        savestate_guard.require_matching_savestate(target, rom_path=Path(rom_path))
         if not bridge.load_state(path=str(target), allow_external=True):
             raise RuntimeError(f"Failed loading warm boot state: {target}")
         return target
@@ -161,6 +170,7 @@ def ensure_warm_boot_state(
         if not tmp_path.is_file() or tmp_path.stat().st_size <= 0:
             raise RuntimeError(f"Warm boot save produced empty file: {tmp_path}")
         os.replace(tmp_path, target)
+        savestate_guard.stamp_savestate_sidecar(target, rom_path=Path(rom_path))
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise

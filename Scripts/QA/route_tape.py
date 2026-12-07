@@ -64,6 +64,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 QA_DIR = Path(__file__).resolve().parent
 if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
@@ -372,6 +380,7 @@ class LakeSnesEmu:
         return self.rt.save_state()
 
     def load(self, blob: bytes) -> None:
+        savestate_guard.require_matching_savestate_bytes(blob, rom_sha256=self.rt.rom_sha256)
         self.rt.load_state(blob)
         self._bind()
 

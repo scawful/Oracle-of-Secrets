@@ -38,6 +38,15 @@ from typing import Any, Optional
 _MESEN2_DIR = Path(__file__).resolve().parents[1] / "Mesen2"
 if str(_MESEN2_DIR) not in sys.path:
     sys.path.insert(0, str(_MESEN2_DIR))
+_QA_DIR = Path(__file__).resolve().parents[1] / "QA"
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(_QA_DIR)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 try:
     from mesen2_client_lib.client import OracleDebugClient
@@ -116,9 +125,19 @@ def _parse_addr(addr: Any) -> Optional[int]:
         return None
 
 
+def _resolve_active_rom_path(explicit: Optional[Path] = None) -> Optional[Path]:
+    if explicit is not None:
+        return Path(explicit)
+    env_rom = os.environ.get("OOS_TEST_ROM")
+    if env_rom:
+        return Path(env_rom).expanduser()
+    return None
+
+
 class MesenSocketBackend:
-    def __init__(self):
+    def __init__(self, rom_path: Optional[Path] = None):
         self.client = OracleDebugClient()
+        self.rom_path: Optional[Path] = rom_path
 
     def is_connected(self) -> bool:
         return self.client.is_connected()
@@ -206,6 +225,14 @@ class MesenSocketBackend:
                 path = str(args[0]) if args else ""
                 if not path:
                     return False, "Missing loadstate path"
+                try:
+                    savestate_guard.require_matching_savestate_for_bridge(
+                        path,
+                        self.client,
+                        rom_path=_resolve_active_rom_path(self.rom_path),
+                    )
+                except (savestate_guard.SavestateMismatchError, FileNotFoundError, ValueError) as exc:
+                    return False, str(exc)
                 ok = self.client.load_state(path=path)
                 return ok, f"LOADSTATE:{path}"
 
@@ -213,6 +240,13 @@ class MesenSocketBackend:
                 slot = parse_int(args[0]) if args else None
                 if slot is None:
                     return False, "Invalid loadslot"
+                try:
+                    savestate_guard.require_matching_slot_savestate(
+                        int(slot),
+                        rom_path=_resolve_active_rom_path(self.rom_path),
+                    )
+                except (savestate_guard.SavestateMismatchError, ValueError) as exc:
+                    return False, str(exc)
                 ok = self.client.load_state(slot=int(slot))
                 return ok, f"LOADSLOT:{slot}"
 
@@ -227,7 +261,8 @@ class MesenSocketBackend:
 
 
 class YazeBackend:
-    def __init__(self):
+    def __init__(self, rom_path: Optional[Path] = None):
+        self.rom_path: Optional[Path] = rom_path
         if not HAS_YAZE_BACKEND or YAZE_ADAPTER is None:
             raise RuntimeError("Yaze backend not available")
         grpc_target = os.getenv("YAZE_GRPC_TARGET")
@@ -345,6 +380,13 @@ class YazeBackend:
                     return False, "Missing loadstate path"
                 if path.endswith(".mss"):
                     return False, "yaze does not support Mesen2 .mss states"
+                try:
+                    savestate_guard.require_matching_savestate(
+                        path,
+                        rom_path=_resolve_active_rom_path(self.rom_path),
+                    )
+                except (savestate_guard.SavestateMismatchError, FileNotFoundError, ValueError) as exc:
+                    return False, str(exc)
                 ok = self.adapter.load_state(path)
                 return ok, f"LOADSTATE:{path}"
 
@@ -373,6 +415,7 @@ class MesenBackend:
         self.mode = mode
         self.socket_backend = None
         self.yaze_backend = None
+        self.rom_path: Optional[Path] = None
 
         if mode == "yaze":
             if HAS_YAZE_BACKEND:
@@ -384,6 +427,13 @@ class MesenBackend:
             candidate = MesenSocketBackend()
             if candidate.is_connected() or mode == "socket":
                 self.socket_backend = candidate
+
+    def set_rom_path(self, rom_path: Optional[Path]) -> None:
+        self.rom_path = Path(rom_path) if rom_path is not None else None
+        if self.socket_backend is not None:
+            self.socket_backend.rom_path = self.rom_path
+        if self.yaze_backend is not None:
+            self.yaze_backend.rom_path = self.rom_path
 
     def backend_name(self) -> str:
         if self.yaze_backend is not None:
@@ -1301,6 +1351,21 @@ def _prepare_emulator(test: dict, out, *, verbose: bool, quiet: bool, skip_preco
                         return "skipped", msg
                     out(f"{Colors.RED}{msg}{Colors.RESET}")
                     return "failed", msg
+                active_rom_str = (placeholders or {}).get("rom") or os.environ.get("OOS_TEST_ROM")
+                active_rom = Path(active_rom_str) if active_rom_str else None
+                if active_rom is not None and active_rom.is_file():
+                    get_backend().set_rom_path(active_rom)
+                bridge_obj = getattr(get_backend().socket_backend, "client", None)
+                try:
+                    savestate_guard.require_matching_savestate_for_bridge(
+                        state_path,
+                        bridge_obj,
+                        rom_path=active_rom if (active_rom is not None and active_rom.is_file()) else None,
+                    )
+                except (savestate_guard.SavestateMismatchError, FileNotFoundError, ValueError) as exc:
+                    msg = str(exc)
+                    out(f"{Colors.RED}Loadstate refused: {msg}{Colors.RESET}")
+                    return "failed", msg
                 out(f"\nLoading save state: {state_path}")
                 success, output = mesen_cmd("loadstate", str(state_path), timeout=4.0)
                 if not success:
@@ -1311,6 +1376,17 @@ def _prepare_emulator(test: dict, out, *, verbose: bool, quiet: bool, skip_preco
                 if not slot:
                     out(f"{Colors.RED}Invalid saveState slot{Colors.RESET}")
                     return "failed", "Invalid saveState slot"
+                active_rom_str = (placeholders or {}).get("rom") or os.environ.get("OOS_TEST_ROM")
+                active_rom = Path(active_rom_str) if active_rom_str else None
+                try:
+                    savestate_guard.require_matching_slot_savestate(
+                        int(slot),
+                        rom_path=active_rom if (active_rom is not None and active_rom.is_file()) else None,
+                    )
+                except (savestate_guard.SavestateMismatchError, ValueError) as exc:
+                    msg = str(exc)
+                    out(f"{Colors.RED}Loadslot refused: {msg}{Colors.RESET}")
+                    return "failed", msg
                 out(f"\nLoading save slot: {slot}")
                 success, output = mesen_cmd("loadslot", str(slot), timeout=4.0)
                 if not success:

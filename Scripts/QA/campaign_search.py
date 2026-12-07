@@ -2,12 +2,21 @@
 from __future__ import annotations
 
 import heapq
+import sys
 import math
 import time
 from pathlib import Path
 
 from campaign_motor import DIRECTIONS, distance, matches_scope, settled, snapshot, validate_goal
 from lakesnes_gauntlet import LakeSnesRuntime, PLAYABLE_MODULES
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 
 
 # Core/tables.asm: underworld, overworld and special-overworld loaders,
@@ -34,12 +43,17 @@ def probe_directions(runtime, goal, *, lakesnes_dir=None, capacity, deadline, ho
     health = runtime.u8(0x7EF36D)
     height = runtime.u16(0x7E0024)
     checkpoint = runtime.save_state()
+    savestate_guard.register_live_snapshot(checkpoint, rom_sha256=runtime.rom_sha256)
     goal = goal if goal and matches_scope(origin, goal.get("scope", {})) else None
     choices = []
     with LakeSnesRuntime(runtime.rom_bytes, lakesnes_dir=lakesnes_dir) as private:
         if private is runtime or private.rom_sha256 != runtime.rom_sha256:
             raise ValueError("Movement probes require an independent same-ROM emulator")
         for direction in ("", *DIRECTIONS):
+            savestate_guard.require_matching_savestate_bytes(
+                checkpoint,
+                rom_sha256=private.rom_sha256,
+            )
             private.load_state(checkpoint)
             after = snapshot(private)
             if after != origin:
@@ -103,6 +117,7 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
             or not transition and starting_distance <= tolerance):
         return result("ineligible", "start_or_goal_already_settled")
     state = runtime.save_state()
+    savestate_guard.register_live_snapshot(state, rom_sha256=runtime.rom_sha256)
     if len(state) > max_checkpoint_bytes:
         return result("exhausted", "checkpoint_budget")
 
@@ -131,6 +146,7 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
                 if retained + prefix_bytes + len(checkpoint) > max_checkpoint_bytes:
                     return
                 saved = private.save_state()
+                savestate_guard.register_live_snapshot(saved, rom_sha256=private.rom_sha256)
                 total = retained + prefix_bytes + len(saved)
                 if total <= max_checkpoint_bytes:
                     prefixes[direction] = saved
@@ -145,7 +161,12 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
                     if cached is not None:
                         prefix_bytes -= len(cached)
                     reuse = cached is not None and max_frames - evidence["frames"] >= SHORT_HOLD
-                    private.load_state(cached if reuse else checkpoint)
+                    restore_blob = cached if reuse else checkpoint
+                    savestate_guard.require_matching_savestate_bytes(
+                        restore_blob,
+                        rom_sha256=private.rom_sha256,
+                    )
+                    private.load_state(restore_blob)
                     del cached
                     if first:
                         if snapshot(private) != origin:

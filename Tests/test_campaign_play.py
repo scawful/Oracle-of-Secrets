@@ -64,7 +64,8 @@ class CampaignPlayTest(unittest.TestCase):
     def test_runtime_records_only_successful_loads_and_writes_touching_hp(self):
         import lakesnes_gauntlet as gauntlet
         lib = Mock()
-        with patch.object(gauntlet, "compile_shim", return_value=lib):
+        with patch.object(gauntlet, "compile_shim", return_value=lib), \
+             patch.object(gauntlet, "check_gameplay_sha"):
             with gauntlet.LakeSnesRuntime(b"cartridge") as runtime:
                 lib.gauntlet_load_sram.return_value = 0
                 self.assertFalse(runtime.load_sram(b"wrong size"))
@@ -78,10 +79,15 @@ class CampaignPlayTest(unittest.TestCase):
                 runtime.w8(0x7EF36D, 48)
                 self.assertEqual(runtime.input_evidence["first_hp_write"],
                                  {"frame": 8, "address": 0xF36C, "value": 0x2028, "width": 2})
+                import savestate_guard
+                with self.assertRaises(savestate_guard.SavestateMismatchError):
+                    runtime.load_state(b"unregistered")
+                savestate_guard.register_live_snapshot(b"replacement", rom_sha256=runtime.rom_sha256)
                 runtime.load_state(b"replacement")
                 self.assertEqual(runtime.input_evidence["seed"]["kind"], "sram")
                 self.assertEqual(runtime.input_evidence["first_reload"]["frame"], 8)
             with runtime:
+                savestate_guard.register_live_snapshot(b"fresh console", rom_sha256=runtime.rom_sha256)
                 runtime.load_state(b"fresh console")
                 self.assertEqual(runtime.input_evidence["seed"]["frame"], 0)
                 self.assertNotIn("first_wram_write", runtime.input_evidence)

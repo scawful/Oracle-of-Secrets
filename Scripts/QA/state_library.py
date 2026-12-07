@@ -28,6 +28,14 @@ AGENTS_DIR = QA_DIR.parent / "Agents"
 if str(AGENTS_DIR) not in sys.path:
     sys.path.insert(0, str(AGENTS_DIR))
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 from native_evidence import (
     PROVENANCE_RANK,
     replace_sample_file,
@@ -542,11 +550,23 @@ class StateLibrary:
         if entry is None:
             return None
         lssf_path = self.states_dir / entry["state_file"]
+        rom_sha256 = (
+            hashlib.sha256(rom_bytes).hexdigest()
+            if rom_bytes is not None
+            else getattr(runtime, "rom_sha256", None)
+        )
+        savestate_guard.require_matching_savestate(
+            lssf_path,
+            rom_sha256=rom_sha256,
+        )
         blob = lssf_path.read_bytes()
         digest = hashlib.sha256(blob).hexdigest()
         if entry.get("state_sha256") and digest != entry["state_sha256"]:
             raise ValueError(f"State file corrupted for {entry['key']}: sha256 mismatch")
-        runtime.load_state(blob)
+        if hasattr(runtime, "load_state_file"):
+            runtime.load_state_file(lssf_path)
+        else:
+            runtime.load_state(blob)
         return entry
 
     def on_room_arrival(

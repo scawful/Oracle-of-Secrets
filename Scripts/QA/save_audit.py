@@ -38,6 +38,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 import stop_saves as ss  # noqa: E402
 
 DEFAULT_ATLAS = Path.home() / ".context/projects/oracle-of-secrets/scratchpad/planning_board/atlas.json"
@@ -225,13 +233,24 @@ def block_from_bookmark(manifest: Path) -> tuple[bytes, dict]:
     rom = Path(m["rom"]["source"]).read_bytes()
     if hashlib.sha256(rom).hexdigest() != m["rom"]["sha256"]:
         raise ValueError(f"{manifest}: ROM at {m['rom']['source']} no longer matches the bookmark")
-    blob = Path(state["path"]).read_bytes()
+    state_path = Path(state["path"])
+    bookmark_meta = {
+        "rom_sha256": m["rom"]["sha256"],
+        "state_sha256": state["sha256"],
+    }
+    savestate_guard.require_matching_savestate(
+        state_path,
+        rom_path=Path(m["rom"]["source"]),
+        rom_sha256=m["rom"]["sha256"],
+        metadata=bookmark_meta,
+    )
+    blob = state_path.read_bytes()
     if hashlib.sha256(blob).hexdigest() != state["sha256"]:
         raise ValueError(f"{manifest}: state file changed since the bookmark")
     import lakesnes_gauntlet as g
     rt = g.LakeSnesRuntime(rom)
     try:
-        rt.load_state(blob)
+        rt.load_state(blob, state_path=state_path, metadata=bookmark_meta)
         block = rt.read_wram_block(ss.BASE, BLOCK)
     finally:
         rt.close()

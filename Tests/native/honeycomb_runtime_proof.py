@@ -45,6 +45,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(REPO / "Scripts" / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 def _common_repo_root() -> Path:
     try:
@@ -248,6 +256,11 @@ class HoneycombRuntimeTest:
         state_path = resolve_savestate("library", "oos_1772076682_Agent_Gameplay_Baseline_Fresh.mss")
         if not state_path.is_file():
             state_path = resolve_savestate("oos168x", "oos168x_1.mss")
+        savestate_guard.require_matching_savestate_for_bridge(
+            state_path,
+            self.b,
+            rom_path=self.rom_copy,
+        )
         res = self.b.load_state(path=str(state_path))
         print(f"[*] load_state result: {res}")
         time.sleep(0.5)

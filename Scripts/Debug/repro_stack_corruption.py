@@ -33,6 +33,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Mesen2"))
 from mesen2_client_lib.bridge import MesenBridge
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 
 # Stack region where the corrupted JSL return address lands
 STACK_WATCH_START = "0x7E01FC"
@@ -399,6 +407,11 @@ def run_repro(
     bridge.send_command("TRACE", action="start", clear="true", labels="true", format=trace_format)
 
     # 5. Load save state
+    try:
+        savestate_guard.require_matching_slot_savestate(int(slot))
+    except savestate_guard.SavestateMismatchError as exc:
+        report["error"] = str(exc)
+        return report
     load_resp = bridge.send_command("LOADSTATE", slot=str(slot))
     if not load_resp.get("success"):
         report["error"] = f"Failed to load state {slot}: {load_resp.get('error')}"
@@ -614,6 +627,17 @@ def _run_polling_strategy(bridge, report, max_frames, save_last_good_path: str |
                 allow_external="true",
             )
             if save_resp.get("success"):
+                rom_info = bridge.get_rom_info() if hasattr(bridge, "get_rom_info") else {}
+                rom_sha256 = (rom_info or {}).get("sha256") or (rom_info or {}).get("rom_sha256")
+                rom_sha1 = (rom_info or {}).get("sha1") or (rom_info or {}).get("rom_sha1")
+                rom_file = (rom_info or {}).get("path") or (rom_info or {}).get("romPath")
+                if rom_sha256 or rom_sha1 or (rom_file and Path(rom_file).is_file()):
+                    savestate_guard.stamp_savestate_sidecar(
+                        save_last_good_path,
+                        rom_path=rom_file if (rom_file and Path(rom_file).is_file()) else None,
+                        rom_sha256=rom_sha256,
+                        rom_sha1=rom_sha1,
+                    )
                 report["last_good_state_path"] = save_last_good_path
                 report["last_good_frame"] = frame
 
@@ -645,6 +669,12 @@ def _step_from_saved_state(bridge: MesenBridge, state_path: str, max_steps: int 
     }
 
     bridge.send_command("PAUSE")
+    try:
+        savestate_guard.require_matching_savestate_for_bridge(state_path, bridge)
+    except (savestate_guard.SavestateMismatchError, FileNotFoundError, ValueError) as exc:
+        result["status"] = "load_failed"
+        result["error"] = str(exc)
+        return result
     load_resp = bridge.send_command("LOADSTATE", path=state_path, allow_external="true")
     if not load_resp.get("success"):
         result["status"] = "load_failed"

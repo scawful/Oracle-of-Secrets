@@ -46,6 +46,14 @@ REPO_ROOT = QA_DIR.parents[1]
 if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 import tripwires as tw  # noqa: E402  (pure Python, no emulator)
 
 DEFAULT_MAIN_CHECKOUT = Path(os.environ.get("OOS_MAIN_CHECKOUT", "/Users/scawful/src/hobby/oracle-of-secrets"))
@@ -274,8 +282,16 @@ def split_state_spec(spec: str) -> tuple[str, str]:
 def prepare_start_state(rt: Any, spec: str, rom_bytes: bytes) -> dict[str, Any]:
     """Drive `rt` to the start described by spec; return metadata (state saved by caller)."""
     if spec.endswith(".lssf") and "@" not in spec:
-        rt.load_state(Path(spec).read_bytes())
-        return {"kind": "lssf", "source": str(Path(spec).resolve()), "provenance": "unknown"}
+        state_path = Path(spec)
+        savestate_guard.require_matching_savestate(
+            state_path,
+            rom_sha256=hashlib.sha256(rom_bytes).hexdigest(),
+        )
+        if hasattr(rt, "load_state_file"):
+            rt.load_state_file(state_path)
+        else:
+            rt.load_state(state_path.read_bytes())
+        return {"kind": "lssf", "source": str(state_path.resolve()), "provenance": "unknown"}
     if spec.startswith("library:"):
         import state_library  # noqa: PLC0415
         parts = spec.split(":")
@@ -351,16 +367,19 @@ def build_start_states(rom: Path, rom_bytes: bytes, specs: list[str], out_dir: P
             rt.save_screenshot(shot)
         path = sdir / f"{name}.lssf"
         path.write_bytes(blob)
+        rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
         entry = {
             "name": name,
             "spec": spec,
             "state": str(path.resolve()),
             "state_sha256": hashlib.sha256(blob).hexdigest(),
+            "rom_sha256": rom_sha256,
             "screenshot": str(shot.resolve()),
             "scene": scene,
             **meta,
         }
         (sdir / f"{name}.json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+        savestate_guard.stamp_savestate_sidecar(path, rom_path=rom, rom_sha256=rom_sha256)
         starts.append(entry)
     return starts
 
@@ -387,8 +406,10 @@ def run_episode(job: dict[str, Any]) -> dict[str, Any]:
     monitor = tw.TripwireMonitor(make_monitor_config(ep_dir / "tripwire"))
     result: dict[str, Any] = {"start": job["start"], "seed": seed, "frames_requested": frames}
     t0 = time.monotonic()
+    state_path = Path(job["state"])
+    savestate_guard.require_matching_savestate(state_path, rom_path=rom)
     with lg.LakeSnesRuntime(rom_bytes, symbols=_load_symbols(rom), artifacts_dir=ep_dir, tripwires=monitor) as rt:
-        rt.load_state(Path(job["state"]).read_bytes())
+        rt.load_state(state_path.read_bytes(), state_path=state_path)
         base_frame = rt.frames_run
         outcome = "clean"
         modules_seen: set[int] = set()

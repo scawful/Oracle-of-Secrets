@@ -20,6 +20,14 @@ import time
 
 from PIL import Image, ImageChops
 
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
+
 if __package__:
     from . import campaign_journal
     from .lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
@@ -131,6 +139,15 @@ def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str, *, policy_
         if checkpoint["runtime_sha256"] != runtime_sha:
             raise ValueError("Checkpoint came from an incompatible LakeSnes runtime")
         state = verified_artifact(receipt.parent, checkpoint["path"], checkpoint, CHECKPOINT_LIMIT)
+        ckpt_path = receipt.parent / checkpoint["path"]
+        savestate_guard.require_matching_savestate(
+            ckpt_path,
+            rom_sha256=hashlib.sha256(rom_bytes).hexdigest(),
+            metadata={
+                "rom_sha256": prior["rom"]["sha256"],
+                "state_sha256": checkpoint["sha256"],
+            },
+        )
         if state_version(state) != checkpoint["version"]:
             raise ValueError("Checkpoint version disagrees with the receipt")
         tail = prior["steps"][-1]["after"] if prior["steps"] else prior["initial"]
@@ -505,11 +522,17 @@ def worker(args: argparse.Namespace, out: Path) -> int:
             if run.get("runtime_sha256") and fingerprint_runtime(find_lakesnes(args.lakesnes)) != run["runtime_sha256"]:
                 raise ValueError("LakeSnes sources changed while preparing the checkpoint")
             if args.resume_from:
-                state = args.rom.with_name(CHECKPOINT_NAME).read_bytes()
+                ckpt_path = args.rom.with_name(CHECKPOINT_NAME)
+                savestate_guard.require_matching_savestate(
+                    ckpt_path,
+                    rom_path=args.rom,
+                    rom_sha256=runtime.rom_sha256,
+                )
+                state = ckpt_path.read_bytes()
                 reference = runtime.save_state()
                 if len(reference) != len(state) or state_version(reference) != state_version(state):
                     raise ValueError("Checkpoint size or version does not match the active emulator")
-                runtime.load_state(state)
+                runtime.load_state(state, state_path=ckpt_path)
                 initial_png = args.rom.with_name("resume.png").read_bytes()
                 expected_state = json.loads(args.rom.with_name("resume-probe.json").read_text())
             else:
@@ -544,6 +567,11 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 descriptor = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 with os.fdopen(descriptor, "wb") as handle:
                     handle.write(state)
+                savestate_guard.stamp_savestate_sidecar(
+                    file,
+                    rom_path=args.rom,
+                    rom_sha256=runtime.rom_sha256,
+                )
                 png = (out / tail["image"]).read_bytes()
                 run["checkpoint"] = {
                     "path": CHECKPOINT_NAME, "format": CHECKPOINT_FORMAT, "version": version,
@@ -680,7 +708,9 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
             command.extend(("--sram", str(sram)))
         if resume_data is not None:
             state, png, probe = resume_data
-            rom.with_name(CHECKPOINT_NAME).write_bytes(state)
+            staged_ckpt = rom.with_name(CHECKPOINT_NAME)
+            staged_ckpt.write_bytes(state)
+            savestate_guard.stamp_savestate_sidecar(staged_ckpt, rom_path=rom)
             rom.with_name("resume.png").write_bytes(png)
             rom.with_name("resume-probe.json").write_text(json.dumps(probe))
         # A series starts this supervisor as its own group leader and owns

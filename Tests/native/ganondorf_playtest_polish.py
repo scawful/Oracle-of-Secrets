@@ -21,6 +21,13 @@ import time
 
 sys.dont_write_bytecode = True
 CLIENT_ROOT = Path.home() / "src/hobby/mesen2-oos/tools/oos_client"
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parents[2] / "Scripts" / "QA")
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 TABLES = {"y": 0x0D00, "x": 0x0D10, "yh": 0x0D20, "xh": 0x0D30,
           "yspeed": 0x0D40, "xspeed": 0x0D50, "action": 0x0D80,
           "frame": 0x0D90, "a": 0x0DA0, "b": 0x0DB0, "c": 0x0DE0,
@@ -254,7 +261,14 @@ class Fixture:
     def restore(self):
         self.owner()
         require(self.paused() and not self.breakpoints, "State load requires paused CPU without breakpoints")
-        require(self.b.load_state(path=str(self.a.state.resolve())), "Candidate state load rejected")
+        state_path = self.a.state.resolve()
+        savestate_guard.require_matching_savestate(
+            state_path,
+            rom_path=self.a.rom,
+            rom_sha256=self.result["rom_sha256"],
+            rom_sha1=self.rom_sha1,
+        )
+        require(self.b.load_state(path=str(state_path)), "Candidate state load rejected")
         time.sleep(0.15)
         require(self.b.pause(), "Pause after state load rejected")
         require(self.paused(), "Pause after state load did not settle")

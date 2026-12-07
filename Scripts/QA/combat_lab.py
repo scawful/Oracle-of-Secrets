@@ -40,6 +40,14 @@ from typing import Any, Callable, Iterable
 
 QA_DIR = Path(__file__).resolve().parent
 REPO_ROOT = QA_DIR.parents[1]
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 PROFILE_DIR = QA_DIR / "combat_profiles"
 if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
@@ -465,6 +473,7 @@ def run_fight(rom: Path, seed: Path, profile: dict, out: Path, *, hearts: int | 
 
     out = assert_outside_repo(out)
     out.mkdir(parents=True, exist_ok=True)
+    savestate_guard.require_matching_savestate(seed, rom_path=rom)
     blob, seed_blob = rom.read_bytes(), seed.read_bytes()
     writer = VideoWriter(out / "fight.mp4") if video else None
     tracker = Tracker(profile)
@@ -475,7 +484,7 @@ def run_fight(rom: Path, seed: Path, profile: dict, out: Path, *, hearts: int | 
     outcome = "timeout"
     try:
         with LakeSnesRuntime(blob) as live, LakeSnesRuntime(blob) as test:
-            live.load_state(seed_blob)
+            live.load_state(seed_blob, state_path=seed)
             if hearts is not None:
                 live.w8(0x7E0000 + MAX_HP, hearts * 8)
                 live.w8(0x7E0000 + HP, hearts * 8)
@@ -494,6 +503,7 @@ def run_fight(rom: Path, seed: Path, profile: dict, out: Path, *, hearts: int | 
                     break
                 best = None
                 for i, seq in enumerate(moves):
+                    savestate_guard.require_matching_savestate_bytes(state, rom_sha256=test.rom_sha256)
                     test.load_state(state)
                     apply(test, seq)
                     score = evaluate(observe(test, profile), profile)
@@ -527,7 +537,9 @@ def run_fight(rom: Path, seed: Path, profile: dict, out: Path, *, hearts: int | 
                 png = out / f"beat-{len(beats):02d}-reward.png"
                 live.save_screenshot(png, scale=2)
                 beats.append(png)
-            (out / "final.lssf").write_bytes(live.save_state())
+            final_state = out / "final.lssf"
+            final_state.write_bytes(live.save_state())
+            savestate_guard.stamp_savestate_sidecar(final_state, rom_path=rom)
     finally:
         if writer:
             writer.close()

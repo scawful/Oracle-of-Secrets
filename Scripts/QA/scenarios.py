@@ -9,8 +9,17 @@ timing measurements with `"timing_status": "unconfirmed_lakesnes_pending_mesen"`
 from __future__ import annotations
 
 from dataclasses import dataclass
+import sys
 from pathlib import Path
 from typing import Any, Callable
+
+try:
+    import savestate_guard
+except ImportError:
+    _sg_qa_dir = str(Path(__file__).resolve().parent)
+    if _sg_qa_dir not in sys.path:
+        sys.path.insert(0, _sg_qa_dir)
+    import savestate_guard
 
 from lakesnes_gauntlet import (
     ContactPanel,
@@ -1244,6 +1253,7 @@ def run_savemenu_vblank(rt: LakeSnesRuntime, out_dir: Path | None, run_label: st
         return {"max_fb": max_fb, "max_vb": max_vb, "max_dma": max_dma}
 
     plain = _run_case("plain", force_dirty=False)
+    savestate_guard.require_matching_savestate_bytes(ow_state, rom_sha256=rt.rom_sha256)
     rt.load_state(ow_state)
     dirty = _run_case("dirty", force_dirty=True)
     ctx.metrics.update({
