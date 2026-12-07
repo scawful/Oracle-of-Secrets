@@ -901,6 +901,39 @@ class TestGarrisonWindBell(unittest.TestCase):
             f.call("D8Farore_Frame", x=slot, long_return=True)
             self.assertEqual(f.get(0x11), 0x00,
                              "Solved $0147 re-entry must NOT trigger $11=$05 shutter-slam freeze")
+
+            # 12. OOSR v2 cardinal door proof ($0147 N0 -> $0148 S6 and $0148 S6 -> $0147 N0)
+            def _call_cardinal(room_id: int, quad_x: int, quad_y: int, direction: int, xh: int, yh: int):
+                f.word(0xA0, room_id)
+                f.word(0x048E, room_id)
+                f.put(0xA9, quad_x)
+                f.put(0xAA, quad_y)
+                f.put(0x23, xh)
+                f.put(0xE3, xh)
+                f.put(0x21, yh)
+                f.put(0xE9, yh)
+                sp = f.cpu.sp
+                f.ram[sp] = 0x00
+                f.ram[sp - 1] = 0xFF
+                f.ram[sp - 2] = 0xEF
+                f.cpu.sp = (sp - 3) & 0xFFFF
+                caddr = self.labels["OOSR_ResolveCardinalDoor"]
+                f.cpu.k = caddr >> 16
+                f.cpu.pc = caddr & 0xFFFF
+                f.cpu.a = direction
+                f.cpu.db = 0x02
+                f.cpu.mf = True
+                f.cpu.xf = True
+                _run_with_noop()
+                return f.get(0xA0) | (f.get(0xA1) << 8), f.get(0x23), f.get(0x21)
+
+            dst_n, xh_n, yh_n = _call_cardinal(GARRISON_ROOM, 0, 0, 3, 0x0E, 0x28)
+            self.assertEqual(dst_n, GARRISON_VAULT_ROOM, "$0147 N0 must resolve to $0148 (v2 ExtHeaderPtrs)")
+            self.assertEqual((xh_n, yh_n), (0x10, 0x2A), "$0147 N0 -> $0148 camera X/Y shift must be (+2, +2)")
+
+            dst_s, xh_s, yh_s = _call_cardinal(GARRISON_VAULT_ROOM, 0, 2, 2, 0x10, 0x2A)
+            self.assertEqual(dst_s, GARRISON_ROOM, "$0148 S6 must resolve back to $0147 (v2 ExtHeaderPtrs)")
+            self.assertEqual((xh_s, yh_s), (0x0E, 0x28), "$0148 S6 -> $0147 camera X/Y shift must be (-2, -2)")
         finally:
             f.close()
 

@@ -399,8 +399,16 @@ OOSR_ResolveCardinalDoor:
   LDA.w OOSR_DoorOverrides+3,X      ; 16-bit dst_room
   CMP.w #!EXPANDED_ROOMS_BASE : BCC .apply_override
   PHA
-  ASL A : PHX : TAX
-  LDA.l $228000,X                   ; Bank $22 staging gate for $0128+
+  PHX
+  CMP.w #!OOSR2_EXT_BASE : BCS .chk_v2_hdr
+    ASL A : TAX
+    LDA.l $228000,X                 ; Bank $22 staging gate for v1 $0128..$013F
+    BRA .chk_hdr_done
+.chk_v2_hdr
+  SEC : SBC.w #!OOSR2_EXT_BASE
+  ASL A : TAX
+  LDA.l ExpandedRooms_ExtHeaderPtrs,X ; Bank $22 staging gate for v2 $0140..$014F
+.chk_hdr_done
   PLX
   CMP.w #$8000
   PLA
