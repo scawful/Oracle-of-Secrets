@@ -43,6 +43,7 @@
 !s6E = MinishStumpCells_a6E-MinishStumpCells+1
 !s6F = MinishStumpCells_a6F-MinishStumpCells+1
 !sAD = MinishStumpCells_aAD-MinishStumpCells+1
+!sB3 = MinishStumpCells_aB3-MinishStumpCells+1
 
 MinishStumpAreas:
   db $00, $00, $00, !s03, !s04, $00, $00, $00, $00, $00, !s0A, !s0B, !s0B, $00, !s0E, $00 ; $00-$0F
@@ -56,7 +57,7 @@ MinishStumpAreas:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $80-$8F
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $90-$9F
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, !sAD, $00, $00 ; $A0-$AF
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $B0-$BF
+  db $00, $00, $00, !sB3, !sB3, $00, $00, $00, $00, $00, $00, !sB3, !sB3, $00, $00, $00 ; $B0-$BF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $C0-$CF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $D0-$DF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $E0-$EF
@@ -90,5 +91,6 @@ MinishStumpCells:
 .a6E: db 200, 166, $FF
 .a6F: db 240, 184, $FF
 .aAD: db $FF                     ; $AD (171,180) and (180,180): never probed
+.aB3: db 115, 231, $FF           ; $B3/$B4/$BB/$BC Crescent Island Minish stump (19,39)
 MinishStumpCells_End:
 assert MinishStumpCells_End-MinishStumpCells < 255, "MinishStumpCells offsets must fit the area byte"

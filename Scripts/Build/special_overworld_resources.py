@@ -904,6 +904,55 @@ def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
     return beach_art
 
 
+def _apply_crescent_island_art(areas, graphics_root):
+    """Bind Crescent Island ($B3) page-local Minish Skiff & Real Wooden Dock art pack."""
+    if graphics_root is None:
+        return False
+    directory = graphics_root / 'Data/graphics/sea_zora_domain/buildings'
+    meta_path = directory / 'crescent-island.json'
+    chr_path = directory / 'crescent-island.4bpp'
+    if not (meta_path.is_file() and chr_path.is_file()):
+        return False
+    art = json.loads(meta_path.read_text())
+    parent_id = int(art['parent'])
+    sentinel = int(art['sentinel_tile16'])
+    tile_patterns = art['tile16_patterns']
+    for area in areas:
+        if area['parent_map_id'] != parent_id:
+            continue
+        if not any(e['tile16_id'] == sentinel for e in area['remaps']):
+            return False
+        prefix = bytes.fromhex(area['static_chr']['payload_hex'])
+        extra = chr_path.read_bytes()
+        prefix_count, prefix_rem = divmod(len(prefix), 32)
+        extra_count, extra_rem = divmod(len(extra), 32)
+        _require(not prefix_rem and not extra_rem, 'Crescent art pack must be 32-byte aligned 4bpp')
+        total_count = prefix_count + extra_count
+        _require(total_count <= len(STATIC_SLOTS), 'Crescent art pack exceeds resident static tile bank')
+        patterns = prefix + extra
+        for entry in area['remaps']:
+            key = str(entry['tile16_id'])
+            if key not in tile_patterns:
+                continue
+            local_idx, pal_row = tile_patterns[key][entry['quadrant']]
+            slot = STATIC_SLOTS[prefix_count + local_idx]
+            entry['target_word'] = (pal_row << 10) | slot
+        palette = list(area['palette']['words'])
+        for idx_str, bgr in art.get('row7_additions', {}).items():
+            palette[7 * 16 + int(idx_str)] = int(bgr)
+        area.update(
+            static_slots=list(STATIC_SLOTS[:total_count]),
+            static_pattern_count=total_count,
+            static_chr=_payload(patterns, tile_count=total_count, format='snes4bpp'),
+            palette=dict(
+                words=palette,
+                **_payload(struct.pack('<128H', *palette), format='bgr555_uint16le', hypothetical_rows=list(range(2, 8))),
+            ),
+        )
+        return True
+    return False
+
+
 def _compact_invariant_animation(area):
     """Keep identical animation frames once in the existing static namespace."""
     if not area.get('terrain_plan_ready'):
@@ -1146,6 +1195,7 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
             kwargs['_extracted'] = extracted_by_id[pid]
         planned.append(_plan_area(area, tiles, assets, definitions, read_sheet, **kwargs))
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
+    _apply_crescent_island_art(planned, graphics_root)
     if experimental_page_tile16:
         for area in planned:
             _compact_invariant_animation(area)
