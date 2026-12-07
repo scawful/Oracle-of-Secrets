@@ -1,0 +1,1418 @@
+{
+  "schema": "oracle.rule_ledger.v1",
+  "updated_at": "2026-12-07",
+  "base_commit": "ca0d2a71b42feab5bbb63e304a9e449698f01a65",
+  "sources": [
+    {
+      "key": "agents_md",
+      "file": "AGENTS.md",
+      "location": "repo"
+    },
+    {
+      "key": "agent_rules_md",
+      "file": "AFS:memory/agent_rules.md",
+      "location": "afs"
+    },
+    {
+      "key": "lessons_learned_md",
+      "file": "AFS:scratchpad/lessons_learned.md",
+      "location": "afs"
+    }
+  ],
+  "known_findings": [
+    {
+      "id": "KF-001",
+      "recorded_at": "2026-12-07",
+      "source": "AFS:memory/agent_rules.md:41",
+      "rules_affected": ["ROM-001", "ROM-002", "ROM-006"],
+      "summary": "AFS memory/agent_rules.md:41 claims ~/src/scripts/oos-rom-write-gate.py enforces ROM/stager protection in both Claude and Codex, but on 2026-12-07 only ~/.codex/hooks.json referenced it; Claude Code had no hook wiring for oos-rom-write-gate.py (tracked for L336)."
+    },
+    {
+      "id": "KF-002",
+      "recorded_at": "2026-12-07",
+      "source": "AFS:memory/agent_rules.md:196",
+      "rules_affected": ["QA-001"],
+      "summary": "Scripts/QA/savestate_guard.py exists and is unit-tested, but as of 2026-12-07 only paired_replay.py and d8_full_showcase_driver.py import it; 9+ savestate loaders bypass it (L337) and no harness hook blocks cross-build .mss/.state loads (L336)."
+    },
+    {
+      "id": "KF-003",
+      "recorded_at": "2026-12-07",
+      "source": "AFS:memory/agent_rules.md:90",
+      "rules_affected": ["ART-004"],
+      "summary": "check_tile16_pins.py and check_overlay_tile16.py refuse --update without OOS_ALLOW_PIN_REBASE, but an agent can set that env var itself in shell commands until harness hooks deny it (L336)."
+    }
+  ],
+  "rules": [
+    {
+      "id": "ROM-001",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 6,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 82
+          }
+        ]
+      },
+      "text": "Native Yaze/z3ed only: never write new Python ROM/map/room stagers or binary patchers.",
+      "quote": "Native Yaze/z3ed Only — ZERO Python Stagers: Never write stage_*.py/apply_*.py, python3 -c patches, or procedural batchers (incl. scratch).",
+      "enforced_by": [
+        "Scripts/Build/check_python_rom_writers.py",
+        "Scripts/Build/pre_commit_gate.py",
+        "Scripts/QA/run_fast_tests.sh",
+        "~/src/scripts/oos-rom-write-gate.py"
+      ],
+      "enforced_where": ["build", "codex"],
+      "missing_where": ["claude", "agy"],
+      "notes": "Known finding KF-001: agent_rules.md:41 says oos-rom-write-gate.py covers Claude, but on 2026-12-07 only ~/.codex/hooks.json referenced it. agy_dispatch.py blocks writes outside scratch but does not AST-block stagers inside scratch.",
+      "evidence_match": {
+        "any_regex": [
+          "\\bpython\\s+stager\\b",
+          "\\bno\\s+python\\s+rom\\b",
+          "\\bstop\\s+writing\\s+python\\s+(scripts|stagers|patchers)\\b"
+        ]
+      }
+    },
+    {
+      "id": "ROM-002",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 38,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## Gates & Build",
+            "line": 24
+          }
+        ]
+      },
+      "text": "Zero unapproved writes to live/protected ROMs (.yazeproj/rom, Roms/oos*.sfc, DevBuilds/) or project.*.private.yaze inside .yazeproj.",
+      "quote": "Never write Oracle-of-Secrets.yazeproj/rom, Roms/oos*.sfc, DevBuilds/, or oos-rc-play without scawful's OK",
+      "enforced_by": [
+        "~/src/scripts/oos-rom-write-gate.py",
+        "AFS:scratchpad/operations/tools/agy_dispatch.py"
+      ],
+      "enforced_where": ["codex", "agy"],
+      "missing_where": ["claude"],
+      "notes": "Known finding KF-001: agent_rules.md:41 claims oos-rom-write-gate.py covers Claude; on 2026-12-07 only ~/.codex/hooks.json referenced it.",
+      "evidence_match": {
+        "any_regex": [
+          "\\btouched\\s+(my|the)\\s+live\\s+rom\\b",
+          "\\boverwrote\\s+(my|the)\\s+rom\\b",
+          "\\bmodified\\s+(my|the)\\s+base\\s+rom\\b"
+        ]
+      }
+    },
+    {
+      "id": "ROM-003",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 10,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 33
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 42
+          }
+        ]
+      },
+      "text": "Keep repo and live ROM in lockstep: promote_live_rom.py preflight/reconcile and commit matching collision/message/manifest sources in the same step.",
+      "quote": "commit Data/dungeons/custom_collision.json/manifests with live writes; run promote_live_rom.py preflight before and reconcile --rebuild --apply after approved live .yazeproj/rom saves",
+      "enforced_by": [
+        "Scripts/Generate/validate_custom_collision_source.py",
+        "Scripts/Generate/validate_expanded_message_source.py",
+        "Scripts/Build/check_yaze_owned_writes.py",
+        "Scripts/Build/build_rom.sh"
+      ],
+      "enforced_where": ["build"],
+      "partial_tools": [
+        "Scripts/Agents/promote_live_rom.py",
+        "Scripts/Agents/project_rom_lock.py"
+      ]
+    },
+    {
+      "id": "ROM-004",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 37,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## 6 Non-Negotiable Rules",
+            "line": 10
+          }
+        ]
+      },
+      "text": "No bin-only room geometry: objects in runtime-swapped streams (d4_water/*.bin, *-remix.bin) must exist in the saved Yaze room unless allowlisted.",
+      "quote": "Objects in an in-play stream (Data/Rooms/d4_water/*.bin and any other runtime-swapped room stream) must also exist in the saved Yaze room for that state, so the editor shows everything that plays.",
+      "enforced_by": [
+        "Tests/test_room_bin_vs_saved_room.py"
+      ],
+      "enforced_where": ["build"],
+      "evidence_match": {
+        "any_regex": [
+          "\\bthey\\s+arent\\s+in\\s+the\\s+rom\\s+you\\s+opened\\b",
+          "\\bwrong\\s+(fucking\\s+)?(room|revision\\s+of\\s+that\\s+room)\\b",
+          "\\bdrop\\s+the\\s+swap\\b",
+          "\\bstaircase\\s+sitting\\s+in\\s+the\\s+middle\\s+of\\s+the\\s+floor\\b"
+        ]
+      }
+    },
+    {
+      "id": "ROM-005",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 35
+      },
+      "text": "Keep ROM-derived generated water contracts clean after builds unless OOS_ACCEPT_GENERATED_CONTRACT=1 is set intentionally.",
+      "quote": "build_rom.sh restores ROM-derived tracked includes (Dungeons/generated/water_gate_runtime_tables.asm, water_fill_table.asm) automatically after every build",
+      "enforced_by": [
+        "Scripts/Build/generated_contract.py",
+        "Scripts/Build/build_rom.sh"
+      ],
+      "enforced_where": ["build"]
+    },
+    {
+      "id": "ROM-006",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Gates & Build",
+        "line": 24,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 46
+          }
+        ]
+      },
+      "text": "Never touch oos-rc-play; auto-delete temporary headless Mesen2-instances homes on exit.",
+      "quote": "Never touch oos-rc-play or project.*.private.yaze.",
+      "enforced_by": [
+        "~/src/scripts/oos-rom-write-gate.py",
+        "Scripts/Mesen2/mesen2_launch_instance.sh"
+      ],
+      "enforced_where": ["codex"],
+      "missing_where": ["claude", "agy"],
+      "notes": "oos-rom-write-gate.py protects oos-rc-play in Codex only (KF-001 Claude gap)."
+    },
+    {
+      "id": "ART-001",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+        "line": 78,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## 6 Non-Negotiable Rules",
+            "line": 7
+          }
+        ]
+      },
+      "text": "NEVER make up or synthesize pixel graphics unless scawful explicitly asks; default strictly to verbatim 1:1 authentic donor graphics.",
+      "quote": "Agents must NEVER invent, hand-draw, or procedurally synthesize new pixel art, cliffs, terrain tiles, props, chests, ships, or sprite graphics unless scawful explicitly asks for custom-drawn art.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Validate/check_art_preview_gate.py"
+      ],
+      "notes": "check_art_preview_gate.py --literal-only is opt-in and not wired into build/pre-commit/hooks; L340 adds a graphics provenance ratchet.",
+      "evidence_match": {
+        "any_regex": [
+          "\\bdidn'?t\\s+say\\s+to\\s+draw\\s+your\\s+own\\b",
+          "\\bgraphics\\s+you\\s+made\\s+up\\b",
+          "\\bnot\\s+make\\s+up\\s+graphics\\b",
+          "\\bnot\\s+the\\s+graphics\\s+from\\s+(the\\s+)?minish\\s+cap\\b",
+          "\\buse\\s+the\\s+minish\\s+cap\\s+graphics\\b",
+          "\\bminish\\s+caps?\\s+texture\\s+style\\b",
+          "\\bdoesnt\\s+look\\s+like\\s+the\\s+shutter\\s+door\\b"
+        ]
+      }
+    },
+    {
+      "id": "ART-002",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 7,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 85
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 92
+          }
+        ]
+      },
+      "text": "Kit/stamp-first default & holistic progression: no unapproved map/room rewrites or route decor; trace progression/neighbors first and reshape landforms holistically.",
+      "quote": "No unapproved map/room rewrites or route decor; default to donor 3bpp/4bpp sheets, Tile16 stamps, & ASM for Yaze. On edits: trace whole progression, tags, & neighbors (±0x10, ±1) first",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Overworld/check_ow_grammar.py",
+        "Scripts/Rooms/dungeon_route_audit.py",
+        "Scripts/Build/check_progression_graph.py"
+      ],
+      "evidence_match": {
+        "any_regex": [
+          "\\bslapping\\s+shit\\s+on\\s+existing\\s+map\\b",
+          "\\bslap\\s+a\\s+bunch\\s+of\\b",
+          "\\bstupid\\s+house\\s+positions\\b",
+          "\\bnot\\s+rly\\s+a\\s+good\\s+redesign\\b",
+          "\\bchange\\s+all\\s+the\\s+basic\\s+graphics\\s+in\\s+tiny\\s+stupid\\s+ways\\b",
+          "\\bthe\\s+old\\s+rim\\s+is\\s+fine\\b",
+          "\\bdont\\s+want\\s+some\\s+random\\s+4bpp\\s+injection\\b"
+        ]
+      }
+    },
+    {
+      "id": "ART-003",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 8,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 88
+          }
+        ]
+      },
+      "text": "Never steal overlay/event/door/reveal/shared Tile16s or sheets; check all 6 consumer classes, preserve OverworldTileTypes ($0E9459), and prove 0 px foreign-map diff.",
+      "quote": "0 static uses != free. Allocate via check_tile16_pins.py + z3ed overworld-tile16-refs --free --asm-root . --pins Data/tile16_pins.json",
+      "enforced_by": [
+        "Scripts/Build/check_tile16_pins.py",
+        "Scripts/Build/check_overlay_tile16.py",
+        "Scripts/Build/check_overworld_overlay_and_doors.py",
+        "Scripts/Build/check_sheet_reveal_safety.py",
+        "Scripts/Build/build_rom.sh"
+      ],
+      "enforced_where": ["build"],
+      "notes": "Pins, overlay, and door checks run in build_rom.sh; full 192-map Tile16 integrity and 0 px foreign-map diff are tracked for L324.",
+      "evidence_match": {
+        "any_regex": [
+          "\\btile16\\b.*\\b(messed\\s+up|broken|corrupt|overwrit|stole)\\b",
+          "\\b(messed\\s+up|broken|corrupt|stole)\\b.*\\btile16\\b"
+        ]
+      }
+    },
+    {
+      "id": "ART-004",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+        "line": 90,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## 6 Non-Negotiable Rules",
+            "line": 8
+          }
+        ]
+      },
+      "text": "Never pass --update to Tile16/overlay pin checkers without explicit rebase approval (OOS_ALLOW_PIN_REBASE=1).",
+      "quote": "Never pass --update to pin checkers without explicit rebase approval (OOS_ALLOW_PIN_REBASE=1).",
+      "enforced_by": [
+        "Scripts/Build/check_tile16_pins.py",
+        "Scripts/Build/check_overlay_tile16.py"
+      ],
+      "enforced_where": ["build"],
+      "missing_where": ["claude", "codex", "agy"],
+      "notes": "Known finding KF-003: CLI requires OOS_ALLOW_PIN_REBASE env var, which an agent can self-set until harness hooks block it (L336)."
+    },
+    {
+      "id": "ART-005",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 9,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 93
+          }
+        ]
+      },
+      "text": "Mandatory >=2x/3x donor & neighbor visual self-critique via read_file before showing scawful (flips, 8px shifts, corners, 4-wall trim shade, priority, stacked faces, BG1 black boxes).",
+      "quote": "Check PNGs via read_file at >=2x/3x vs MC/SePH/ALTTP donors & neighbors: N/S & W/E flips, 8px shifts, inner/outer corners, 4-wall trim shade, BG1 idx-0 black boxes",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Rooms/dungeon_kit_parity.py",
+        "Scripts/Overworld/check_map_boundaries.py"
+      ],
+      "evidence_match": {
+        "any_regex": [
+          "\\bnot\\s+properly\\s+tiled\\b",
+          "\\btiles\\s+are\\s+inverted\\b",
+          "\\bshifted\\s+off\\s+a\\s+whole\\s+column\\b",
+          "\\bpriority\\s+is\\s+wrong\\b",
+          "\\bside\\s+walls\\s+got\\s+dark\\s+trim\\b",
+          "\\btrim\\s+diagonal\\s+band\\s+too\\s+large\\b",
+          "\\bbottom\\s+trim\\s+is\\s+grey\\b",
+          "\\bremoved\\s+the\\s+trim\\s+incorrectly\\b",
+          "\\blook\\s+at\\s+the\\s+horizontal\\s+walls\\b",
+          "\\bbeams\\s+in\\s+the\\s+corners\\s+reversed\\b",
+          "\\bbeams\\s+at\\s+the\\s+inner\\s+and\\s+outer\\s+corners\\b",
+          "\\bno\\s+corner\\s+beams\\b",
+          "\\bmessed\\s+up\\s+the\\s+side\\s+doors\\b",
+          "\\blook\\s+at\\s+it\\s+compared\\s+to\\s+minish\\s+cap\\b",
+          "\\bthat'?s\\s+not\\s+lava\\s+that'?s\\s+the\\s+land\\b",
+          "\\bbad\\s+pal\\s+swap\\b",
+          "\\bdungeon\\s+graphics\\s+looking\\s+wrong\\b",
+          "\\bkeep\\s+making\\s+mistakes\\s+despite\\s+me\\s+providing\\s+references\\b",
+          "\\binjected\\s+some\\s+custom\\s+palette\\b",
+          "\\bstop\\s+being\\s+sloppy\\b",
+          "\\bwrong\\s+y\\s+pos\\b",
+          "\\bthat'?s\\s+not\\s+correct\\s+it'?s\\s+broken\\s+there\\b",
+          "\\bsprites?\\s+you\\s+compared\\b.*\\bawkward\\b"
+        ]
+      }
+    },
+    {
+      "id": "ART-006",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+        "line": 95,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## 6 Non-Negotiable Rules",
+            "line": 9
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 54
+          }
+        ]
+      },
+      "text": "Every ask to scawful carries a clean, readable >=2x image (<=4 panels, >=768px, big labels, ROM-font for dialogue, opened via read_file first).",
+      "quote": "Every ask to scawful has a readable image (scawful 2026-12-01): ... No text-only asks, dialogue included (render the box in the game font).",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Validate/check_art_preview_gate.py",
+        "Scripts/Review/factory_gate.py"
+      ],
+      "evidence_match": {
+        "any_regex": [
+          "\\bwithout\\s+(a\\s+)?pic(ture)?s?\\b",
+          "\\bwithout\\s+showing\\s+me\\s+(pictures|pics|images)\\b",
+          "\\bwhy\\s+arent\\s+u\\s+showing\\s+me\\b",
+          "\\bshow\\s+me\\s+images\\s+of\\b",
+          "\\btext[- ]only\\s+ask\\b"
+        ]
+      }
+    },
+    {
+      "id": "ART-007",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+        "line": 99
+      },
+      "text": "Run check_art_preview_gate.py (--before/--after --mask, --literal-only, --markdown inline previews, --rom-patch-spans) before showing scawful art changes.",
+      "quote": "Load oos-pixel-art-workflow & run Scripts/Validate/check_art_preview_gate.py before showing scawful",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Validate/check_art_preview_gate.py",
+        "Scripts/Validate/tests/test_art_preview_gate.py"
+      ]
+    },
+    {
+      "id": "ART-008",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+        "line": 104
+      },
+      "text": "Hard-blocker stop rule: if a constraint makes literal exact output impossible, stop and report the blocker instead of faking workarounds.",
+      "quote": "If a hard constraint makes literal exact output impossible, stop and report the exact blocker rather than faking workarounds or nearest-pattern substitutions.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "ART-009",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 4. Dungeon Tile & Water-Masking Invariant (Astra Zora STOP)",
+        "line": 108
+      },
+      "text": "Never patch dungeon/room tile bugs with NMI/VBlank DMA display-buffer hacks that decouple visible tiles from collision ($7E2000/$7E4000); preserve user STOP locks.",
+      "quote": "Never patch around dungeon or room tile bugs with NMI/VBlank DMA display-buffer hacks that decouple visible tiles from collision ($7E2000/$7E4000).",
+      "enforced_by": [
+        "Scripts/Rooms/check_dungeon_water_mask.py",
+        "Scripts/Rooms/tests/test_dungeon_water_mask.py"
+      ],
+      "enforced_where": ["build"],
+      "notes": "check_dungeon_water_mask.py validates D4 dry/flooded water collision runs; arbitrary NMI/VBlank DMA decoupling outside D4 water files is not statically blocked."
+    },
+    {
+      "id": "ART-010",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 128
+      },
+      "text": "In Data/graphics/source_sprite_sheets.json, unflagged World 2 entries sharing a global_sheet must precede non-World-2 entries.",
+      "quote": "In Data/graphics/source_sprite_sheets.json, unflagged World 2 entries sharing a global_sheet must precede non-World-2 entries (sheet_overrides.py enforces).",
+      "enforced_by": [
+        "Scripts/Generate/sheet_overrides.py",
+        "Scripts/Generate/tests/test_source_sprite_sheets.py",
+        "Scripts/Build/build_rom.sh"
+      ],
+      "enforced_where": ["build"]
+    },
+    {
+      "id": "ART-011",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "## Beta 1 sprint lessons: live `.yazeproj` paths, bare archives & bank headroom (2026-11-21, `eec0f5eb`)",
+        "line": 136
+      },
+      "text": "Every yaze_editable_manifest.json asset must survive a clean git archive and stay synced with editable art and VRAM layout.",
+      "quote": "Every yaze_editable_manifest.json asset must survive a clean git archive: .gitignore:115 ignored Masks/gfx/gbc_dark_link.4bpp",
+      "enforced_by": [
+        "Scripts/Generate/sync_yaze_editable_art.py",
+        "Scripts/Build/check_vram_layout.py",
+        "Scripts/Build/pre_commit_gate.py"
+      ],
+      "enforced_where": ["build"]
+    },
+    {
+      "id": "ART-012",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 53
+      },
+      "text": "Never copy screenshots or renders into ~/Zelda/Media/ReadyToPost/ without visually inspecting every PNG via read_file first.",
+      "quote": "Never copy into ReadyToPost/ without visually inspecting every PNG via read_file first",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "ART-013",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 8. Graphics proposals and capture credit",
+        "line": 144
+      },
+      "text": "Register showcase screenshots with actual agent/ROM/room identity, record indexed pixel hashes/rects on sheet moves, and rebuild indexes independently of user folders.",
+      "quote": "Register supporting screenshots via the Showcase registration command (scratchpad/planning_board/README.md) with actual agent, visible result, room/map ID, and ROM/build identity",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "QA-001",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Room and campaign handoffs",
+        "line": 21,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## Decide, don't ask (scawful 2026-12-05)",
+            "line": 196
+          },
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## Native harness: exit-load pokes and DW spriteset cache (2026-11-16, Claude-Lupo-Eon01)",
+            "line": 125
+          }
+        ]
+      },
+      "text": "NEVER load an emulator savestate (.mss/.state) captured on a different ROM build/SHA-256; cold-boot from .srm or use a same-SHA savestate.",
+      "quote": "NEVER load an emulator savestate (.mss/.state) from a different ROM build/SHA-256 for visual, VRAM, OAM, or gameplay proof — savestates bake old VRAM/WRAM and corrupt walls/sprites.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/QA/savestate_guard.py",
+        "Scripts/QA/tests/test_savestate_guard.py"
+      ],
+      "notes": "Known finding KF-002: savestate_guard.py is only wired in paired_replay.py and d8_full_showcase_driver.py (9+ loaders bypass it: L337; harness hook gap: L336).",
+      "evidence_match": {
+        "any_regex": [
+          "\\b(stale|old|cross[- ]build)\\s+savestate",
+          "\\bwrong\\s+rom\\s+savestate\\b"
+        ]
+      }
+    },
+    {
+      "id": "QA-002",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Room and campaign handoffs",
+        "line": 21,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 43
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+            "line": 167
+          }
+        ]
+      },
+      "text": "Resolve and validate the gameplay cartridge with Scripts/Agents/rom_guard.py current/check before agent gameplay.",
+      "quote": "Before agent gameplay, resolve python3 Scripts/Agents/rom_guard.py current. Check an explicit cart with rom_guard.py check --rom PATH",
+      "enforced_by": [
+        "Scripts/Agents/rom_guard.py",
+        "Scripts/Mesen2/mesen2_launch_instance.sh",
+        "Tests/test_rom_guard.py"
+      ],
+      "enforced_where": ["build"],
+      "notes": "mesen2_launch_instance.sh and monkey_fuzz.py call rom_guard.py automatically; standalone ad-hoc drivers can still bypass it."
+    },
+    {
+      "id": "QA-003",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Gameplay scene entry (scawful, 2026-11-27)",
+        "line": 7
+      },
+      "text": "Start playtests/showcases from real file select or ROM-matched checkpoints using controller input; never construct destinations via synthetic RAM pokes.",
+      "quote": "Never construct a destination by poking the room, map, entrance, module/submodule, or Link's coordinates and assuming the loader did the rest.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Agents/proof_audit.py",
+        "Tests/test_proof_audit.py"
+      ]
+    },
+    {
+      "id": "QA-004",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Gameplay scene entry (scawful, 2026-11-27)",
+        "line": 11,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## 6 Non-Negotiable Rules",
+            "line": 9
+          },
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## Beta 1 sprint lessons: live `.yazeproj` paths, bare archives & bank headroom (2026-11-21, `eec0f5eb`)",
+            "line": 138
+          }
+        ]
+      },
+      "text": "Verify showcased entities are physically framed inside 256x224 (OAM 0..255 x 24..216) with non-background rendered pixels and visual read_file inspection.",
+      "quote": "Every showcased or live-verified entity MUST be physically framed inside the 256×224 camera viewport (unoccluded by HUD or dialogue) and verified both programmatically (live OAM screen coordinates inside 0..255 × 24..216",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/QA/scene_check.py",
+        "Scripts/QA/tripwires.py"
+      ]
+    },
+    {
+      "id": "QA-005",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Gameplay scene entry (scawful, 2026-11-27)",
+        "line": 16
+      },
+      "text": "Inspect the full native frame (incidental actors and HUD) for route receipts and handoffs, stating verified player action and explicit visual verdict at the top.",
+      "quote": "Before passing a room or sharing its gameplay frame, the driver and coordinator inspect the full native frame, including incidental actors and the HUD.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "QA-006",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Room and campaign handoffs",
+        "line": 15
+      },
+      "text": "Before changing geometry/keys/progression for a failing test, compare scawful's ruling, prior native play, and unchanged cart; record verified D4 claims under playtest.progression_claims.",
+      "quote": "Before changing geometry, keys or progression to satisfy a failing test, compare the latest applicable scawful ruling, prior native play and the same action on the unchanged cartridge.",
+      "enforced_by": [
+        "Scripts/Review/factory_gate.py",
+        "Scripts/Review/publish_board.py",
+        "Scripts/Review/verify_board_evidence.py",
+        "Scripts/QA/verify_claim_receipt.py"
+      ],
+      "enforced_where": ["build"],
+      "notes": "Review Board progression_claims receipts are validated by factory_gate.py / verify_claim_receipt.py; pre-edit comparison against rulings is prose-only."
+    },
+    {
+      "id": "QA-007",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Room and campaign handoffs",
+        "line": 18
+      },
+      "text": "Record full cartridge/save ancestry, controls, last crossing, and first unresolved action on the beta row; credit boss fixtures separately from earned segments.",
+      "quote": "On the current steward’s beta row, record source/base, compiled cartridge, starting save and ancestry, controls (including lookahead), last observed crossing and first unresolved action.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "QA-008",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Decide, don't ask (scawful 2026-12-05)",
+        "line": 195,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## Room and campaign handoffs",
+            "line": 19
+          }
+        ]
+      },
+      "text": "Code before geometry: grep the room ID in Dungeons/Overworld/Core and inspect the actual foot tile/collision/handler before proposing a room or geometry fix.",
+      "quote": "Code before geometry (scawful 2026-12-05, \"did u check the code first\"): when a playtest or route fails in a room, grep the room ID in Dungeons/ Overworld/ Core/",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bdid\\s+u\\s+check\\s+the\\s+code\\s+first\\b",
+          "\\bcheck\\s+the\\s+code\\s+first\\b"
+        ]
+      }
+    },
+    {
+      "id": "QA-009",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 125,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+            "line": 178
+          }
+        ]
+      },
+      "text": "Strict Review Boards & factory_gate: audit/dedupe stale packets before waiting; playable_rom requires 64-hex baseline_sha256, source_kind, .build.json lineage, and non-duplicate PNGs.",
+      "quote": "Scripts/Review/publish_board.py enforces strict factory_gate by default (--draft for WIP outside waiting; playable_rom requires 64-hex baseline_sha256, source_kind, .build.json lineage",
+      "enforced_by": [
+        "Scripts/Review/factory_gate.py",
+        "Scripts/Review/publish_board.py",
+        "Scripts/Review/verify_board_evidence.py",
+        "Scripts/Review/tests/test_verify_board_evidence.py"
+      ],
+      "enforced_where": ["build"]
+    },
+    {
+      "id": "QA-010",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 9. Swarm Playable-Loop, Toolsmith & Context Hygiene",
+        "line": 152
+      },
+      "text": "Any dungeon, mechanic, mount, or cutscene milestone must pass an end-to-end headless Mesen2 controller run (paired_replay.py + save_audit.py + stop_saves.py) at landing before READY/deploy.",
+      "quote": "Any dungeon, mechanic, mount, or cutscene milestone MUST pass one end-to-end headless Mesen2 controller run via Scripts/QA/paired_replay.py (paired with Scripts/QA/save_audit.py + Scripts/QA/stop_saves.py",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/QA/paired_replay.py",
+        "Scripts/QA/save_audit.py",
+        "Scripts/QA/stop_saves.py"
+      ]
+    },
+    {
+      "id": "QA-011",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 9. Swarm Playable-Loop, Toolsmith & Context Hygiene",
+        "line": 153
+      },
+      "text": "Early Milestone-1 checkpoint: render and post one cohesive concept/room proof before fanning out across multiple rooms or maps.",
+      "quote": "Early Milestone-1 checkpoint: Render and post 1 cohesive concept/room proof to /showcase + #view=updates + /reviews before fanning out across multiple rooms or maps.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "QA-012",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 45,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 34
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+            "line": 160
+          },
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## Leftover Mesen2 instances pile up across agents (2026-11-23, Claude-dreaming)",
+            "line": 140
+          }
+        ]
+      },
+      "text": "Never spawn bare asar or bare Mesen2; use build_rom.sh and native_session.py (900s cap, FIFO queue, PID-only teardown, zero leftover Mesen2 instances, heavy_lock for Mac Yaze builds).",
+      "quote": "Never spawn bare asar or bare Mesen2 — use Scripts/Build/build_rom.sh (--fast-asm for iterative ASM) and Scripts/Agents/native_session.py",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Agents/native_session.py",
+        "Scripts/Agents/heavy_lock.py",
+        "Scripts/Agents/swarm_health.py",
+        "Scripts/Validate/tests/test_native_session.py",
+        "Scripts/Validate/tests/test_heavy_lock.py"
+      ],
+      "notes": "Wrappers enforce the 900s cap and PID teardown when invoked, but no harness hook stops agents from spawning bare Mesen2 or bare asar.",
+      "evidence_match": {
+        "any_regex": [
+          "\\bcleanup\\s+mesen\\s+instances\\b",
+          "\\bfan\\s+going\\s+crazy\\b",
+          "\\bleftover\\s+mesen",
+          "\\bmany\\s+mesen\\b"
+        ]
+      }
+    },
+    {
+      "id": "QA-013",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Oracle render checks",
+        "line": 30
+      },
+      "text": "Use oracle-render properly (--rom with matching --project-context, --graphics-entrance for dungeon routes, --compiled-build-receipt for compiled dungeons, check-index for atlases).",
+      "quote": "Use --rom <scratch.sfc> --project-context <matching.yaze> together. Dungeon route reviews specify --graphics-entrance. For a compiled dungeon, use oracle-render dungeon-render with the authoring project and its verified --compiled-build-receipt.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Tools/oracle_render.py"
+      ]
+    },
+    {
+      "id": "QA-014",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "## Validation Policy (MANDATORY — Read Before Every Session)",
+        "line": 10
+      },
+      "text": "No code change is 'fixed' until runtime-validated in Mesen2; a clean assembly build or static disassembly reading is only a hypothesis.",
+      "quote": "No code change is \"fixed\" until runtime-validated in Mesen2. This is non-negotiable.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "QA-015",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "## Beta 1 sprint lessons: live `.yazeproj` paths, bare archives & bank headroom (2026-11-21, `eec0f5eb`)",
+        "line": 134
+      },
+      "text": "Verify editor features against a disposable copy of the user's real .yazeproj and check Large/Wide/Tall Overworld visual rendering on canvas/nav changes.",
+      "quote": "Verify against a disposable copy of the user's real .yazeproj before announcing an editor feature ready",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "BUILD-001",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 124,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## Gates & Build",
+            "line": 25
+          }
+        ]
+      },
+      "text": "Commit locally on branches with 0 pushes and no unapproved PR opens/merges (PR creation gated by agent-pr-gate).",
+      "quote": "Commit locally on branches; do NOT push or open/merge PRs unless scawful asks (~/src/scripts/agent-pr-gate).",
+      "enforced_by": [
+        "~/src/scripts/agent-pr-gate",
+        "AFS:scratchpad/operations/tools/agy_dispatch.py"
+      ],
+      "enforced_where": ["claude", "codex", "agy"],
+      "notes": "agent-pr-gate guards gh pr create / GitHub pulls API; agy_dispatch.py restricts git to read-only subcommands. Raw git push has no local pre-push hook.",
+      "evidence_match": {
+        "any_regex": [
+          "\\bdon'?t\\s+push\\s+and\\s+open\\s+the\\s+pr\\b",
+          "\\bwhy\\s+did\\s+(u|you)\\s+push\\b"
+        ]
+      }
+    },
+    {
+      "id": "BUILD-002",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Gates & Build",
+        "line": 25,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 3. Art, Authoring, Tile16 & Double-Check Rules",
+            "line": 103
+          },
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## Beta 1 sprint lessons: live `.yazeproj` paths, bare archives & bank headroom (2026-11-21, `eec0f5eb`)",
+            "line": 137
+          }
+        ]
+      },
+      "text": "Build overlap, headroom, allocation ownership, hook JSON, and ASM hygiene checks must pass on every build.",
+      "quote": "./Scripts/Build/build_rom.sh 168 + check_zscream_overlap.py",
+      "enforced_by": [
+        "Scripts/Build/build_rom.sh",
+        "Scripts/Build/check_zscream_overlap.py",
+        "Scripts/Build/check_bank_overlap.py",
+        "Scripts/Build/check_org_overlap.py",
+        "Scripts/Build/check_rom_pack_overlap.py",
+        "Scripts/Build/check_asm_hygiene.py",
+        "Scripts/Build/check_allocation_ownership.py",
+        "Scripts/Build/bank_headroom.py",
+        "Scripts/Build/check_sprite_vram_collisions.py",
+        "Scripts/Validate/verify_hooks_json.py",
+        "Scripts/Validate/check_window_sheet_claims.py"
+      ],
+      "enforced_where": ["build"]
+    },
+    {
+      "id": "BUILD-003",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "### 6. Feature Flag Else-Branches Must Build",
+        "line": 45
+      },
+      "text": "Validate feature flags strictly and ensure both = 0 and = 1 if/else/endif paths assemble cleanly.",
+      "quote": "When adding a feature flag with if/else/endif, always build with both = 0 and = 1 to verify both paths assemble.",
+      "enforced_by": [
+        "Scripts/Build/verify_feature_flags.py",
+        "Scripts/Build/build_rom.sh"
+      ],
+      "enforced_where": ["build"],
+      "notes": "verify_feature_flags.py --strict runs on every build; full =0/=1 dual-assembly is run via run_module_isolation_auto.py."
+    },
+    {
+      "id": "BUILD-004",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 6. Expansion coverage and generated output",
+        "line": 132,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+            "line": 175
+          }
+        ]
+      },
+      "text": "Versioned tables, editor-facing writers, and multi-file generators must emit coverage receipts, reject unknown metadata before writing, and preserve prior outputs on late failure.",
+      "quote": "A coverage receipt states the tool revision, ROM SHA-256 and role, descriptor version, declared capacity, decoded count, and skipped IDs. Exercise each table boundary and reject unknown metadata before a scan claims success or a writer opens its output.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "BUILD-005",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+        "line": 176,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## Gates & Build",
+            "line": 25
+          }
+        ]
+      },
+      "text": "Preserve exact exit status (rc) on build and test commands; never mask failing commands behind tail or pipes.",
+      "quote": "Keep exit status on build/test commands: CMD > /tmp/oos-check.log 2>&1; rc=$?; tail -30 /tmp/oos-check.log; (exit $rc).",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "BUILD-006",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 124
+      },
+      "text": "Zero-Leak Naming Rule: never leak Oracle/Lyra symbols into yaze core.",
+      "quote": "Never leak Oracle/Lyra symbols into yaze core (Zero-Leak Naming Rule).",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "BUILD-007",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 49,
+        "also_in": [
+          {
+            "file": "AGENTS.md",
+            "heading": "## Gates & Build",
+            "line": 24
+          }
+        ]
+      },
+      "text": "Deploy verified builds to Retroid Pocket 5 (4ecb9f77) strictly via oos_retroid.sh; never pass --force within 30m of non-launcher input; APK installs stay gated.",
+      "quote": "If a non-launcher app had input in the last 30 minutes, the script stages without relaunching — never override with --force without scawful's own words (APK installs stay gated).",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "~/src/hobby/oos-rg353p/oos_retroid.sh"
+      ]
+    },
+    {
+      "id": "BUILD-008",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 55
+      },
+      "text": "Agents using the yaze GUI must launch hidden (yaze --service) or on an unused Space with zero focus steal on a scratch project copy only, and quit when done.",
+      "quote": "Launch hidden (yaze --service) or on an unused Space with zero focus steal, strictly on a scratch project copy (never live Oracle-of-Secrets.yazeproj or scawful's running yaze), and quit when done.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\blaunch\\s+the\\s+window\\s+right\\s+in\\s+my\\s+face\\b",
+          "\\bsteal(ing)?\\s+focus\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-001",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 10,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 30
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 32
+          }
+        ]
+      },
+      "text": "Claim ownership via oos_coord.py claim / lane_lease.py before first edit and run check_cross_branch_claims.py --auto-active; one writer per area.",
+      "quote": "oos_coord.py claim (wraps lane_lease.py + bank/WRAM conflict checks) first",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Agents/oos_coord.py",
+        "Scripts/Agents/lane_lease.py",
+        "Scripts/Build/check_cross_branch_claims.py"
+      ]
+    },
+    {
+      "id": "COORD-002",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 28,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 22
+          },
+          {
+            "file": "AGENTS.md",
+            "heading": "## Gates & Build",
+            "line": 25
+          }
+        ]
+      },
+      "text": "Use one isolated worktree per swarm lane under <repo>-worktrees/, keep main checkout on master, self-land when done, and remove clean merged worktrees immediately.",
+      "quote": "parallel multi-agent swarms use one isolated worktree per lane in <repo>-worktrees/ and never edit a dirty master. ... Delete clean merged worktrees immediately after merge",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Agents/swarm_health.py",
+        "Scripts/Agents/landing_manifest.py"
+      ]
+    },
+    {
+      "id": "COORD-003",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## 6 Non-Negotiable Rules",
+        "line": 11,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 59
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 73
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 74
+          }
+        ]
+      },
+      "text": "One task per session, <=40-line handoff; lanes stop at task done or 2h (not 1st compaction), coordinators hand off at 1st compaction or 2h; pin .oos-task-contract.json.",
+      "quote": "One Task Per Session: <=40-line handoff (scratchpad/handoffs/<lane>/); lanes stop at task done or 2h (not at compaction; scawful 2026-12-06); coordinators hand off at 1st compaction or 2h.",
+      "enforced_by": [
+        "~/src/scripts/oos-compaction-tripwire.py",
+        "Scripts/Validate/tests/test_agent_hooks.py"
+      ],
+      "enforced_where": ["claude", "codex"],
+      "notes": "oos-compaction-tripwire.py is advisory (exits 0) on UserPromptSubmit/Stop and prints .oos-task-contract.json summary; it warns rather than hard-blocking."
+    },
+    {
+      "id": "COORD-004",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 2. Compaction Budget & Task Contracts",
+        "line": 61,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 67
+          }
+        ]
+      },
+      "text": "Unfinished task = start a fresh successor session on the <=40-line handoff and archive self; never stop on a handoff alone.",
+      "quote": "When a session must stop (compaction, 2h) and its task is not done, it writes the <=40-line handoff and starts a fresh successor session on that handoff before ending.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bmake\\s+a\\s+new\\s+session\\s+unless\\b",
+          "\\bnew\\s+session\\s+not\\s+stop\\b",
+          "\\bwhy\\s+didnt\\s+u\\s+start\\s+a\\s+new\\s+session\\b",
+          "\\bstart\\s+the\\s+next\\s+session\\s+then\\b",
+          "\\barchive\\s+(urself|yourself)\\b",
+          "\\bdid\\s+u\\s+just\\s+stop\\b",
+          "\\bmake\\s+you\\s+not\\s+stop\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-005",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Decide, don't ask (scawful 2026-12-05)",
+        "line": 186,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 69
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 70
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 71
+          }
+        ]
+      },
+      "text": "Decide, don't ask: start ungated local lanes and archive finished lanes without asking; make design/taste picks yourself; at most 1 question per reply for real Need-OK gates.",
+      "quote": "make them stop asking me questions im tired of the context switching it should be like decided for me and give me high value stuff to review",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bwhy\\s+are\\s+(u|you)\\s+asking\\s+me\\b",
+          "\\bstop\\s+asking\\s+me\\s+questions\\b",
+          "\\ball\\s+the\\s+fucking\\s+questions\\b",
+          "\\basking\\s+me\\s+lame\\s+questions\\b",
+          "\\bidk\\s+u\\s+decide\\b",
+          "\\bwhy\\s+the\\s+fuck\\s+are\\s+u\\s+asking\\s+me\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-006",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## Decide, don't ask (scawful 2026-12-05)",
+        "line": 191
+      },
+      "text": "Consolidate Act II/III changes into one integration editable and branch rather than sprawling private ROMs and per-change approvals.",
+      "quote": "we cant have everything spread apart in a bunch of private roms make them consolidate stuff together i shouldnt need to approve tiny fucking changes",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bspread\\s+apart\\s+in\\s+a\\s+bunch\\s+of\\s+private\\s+roms\\b",
+          "\\bapprove\\s+tiny\\s+fucking\\s+changes\\b",
+          "\\bconsolidate\\s+stuff\\s+together\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-007",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 2. Compaction Budget & Task Contracts",
+        "line": 62,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 66
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 2. Compaction Budget & Task Contracts",
+            "line": 72
+          }
+        ]
+      },
+      "text": "Coordinator lifecycle: never idle with ungated backlog left, honor scawful's verbatim words first (top of inbox.md), keep turns <=5 lines, and do not trim named scope.",
+      "quote": "Never idle: when a lane note arrives, start the next ungated BACKLOG.md item in that same turn, before replying... scawful's words win",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bother\\s+two\\s+got\\s+stuck\\s+together\\b",
+          "\\bcoordination\\s+issue\\b",
+          "\\bleave\\s+for\\s+next\\s+beta\\b",
+          "\\bjust\\s+put\\s+the\\s+code\\s+in\\s+the\\s+bag\\b",
+          "\\bdidnt\\s+mean\\s+start\\s+agy\\s+cli\\s+lanes\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-008",
+      "source": {
+        "file": "AGENTS.md",
+        "heading": "## Gates & Build",
+        "line": 24,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 1. Worktree, Scratch & Build Isolation",
+            "line": 26
+          },
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## Decide, don't ask (scawful 2026-12-05)",
+            "line": 189
+          }
+        ]
+      },
+      "text": "Hard Need-OK gates: require explicit scawful approval for story/dialogue/canon changes, releases, installs, Discord posts, and deletions.",
+      "quote": "Need OK: base/live ROM writes, shared Roms/, playtest staging, installs, Discord, PR merges, story/dialogue/canon, deletions (no canned phrase).",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bhallucination/not\\s+agreed\\s+to\\s+by\\s+me\\b",
+          "\\bnot\\s+agreed\\s+to\\s+by\\s+me\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-009",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 114,
+        "also_in": [
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## agy lanes: timeouts and resume (2026-11-18, Claude-Menu-Opus)",
+            "line": 129
+          }
+        ]
+      },
+      "text": "Reserve Antigravity AI credits for Gemini models (stop using Claude in agy when Claude quota is exhausted); keep agy_dispatch.py --timeout 0 and resume via --resume.",
+      "quote": "Stop spawning or using Claude models (claude-opus-*, claude-sonnet-*) in Antigravity subagents/swarms when Claude quota is exhausted. Never let Claude fall back onto AI credits — reserve AI credits for Gemini models",
+      "enforced_by": [
+        "AFS:scratchpad/operations/tools/agy_dispatch.py"
+      ],
+      "enforced_where": ["agy"],
+      "notes": "agy_dispatch.py enforces QUOTA_FLOOR (0.02) group switching automatically; manual CLI spawns outside agy_dispatch.py are not gated."
+    },
+    {
+      "id": "COORD-010",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 5. Model Routing & Lean Coordination",
+        "line": 123
+      },
+      "text": "Keep inbox.md lines <=240 chars leading with plain dungeon/feature names and agent_board.md lines <=160 chars.",
+      "quote": "Keep inbox.md lines <=240 chars leading with plain dungeon/feature names (Scripts/Agents/inbox_lint.py --check-line \"<line>\") and agent_board.md lines <=160 chars.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Agents/inbox_lint.py"
+      ]
+    },
+    {
+      "id": "COORD-011",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 9. Swarm Playable-Loop, Toolsmith & Context Hygiene",
+        "line": 151,
+        "also_in": [
+          {
+            "file": "AFS:memory/agent_rules.md",
+            "heading": "## 7. Progression feedback and Atlas evidence",
+            "line": 138
+          }
+        ]
+      },
+      "text": "Start design/content swarms by checking planning board open items, waiting proposals, design_taste.md, and board feedback; preserve human-authored routes and cite ROM hash.",
+      "quote": "Start every design/content swarm with python3 scratchpad/planning_board/board.py open --json, z3ed proposal-list --queue --waiting-only --format=json, and reading memory/design_taste.md + oos-swarm-playbook.",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "COORD-012",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 9. Swarm Playable-Loop, Toolsmith & Context Hygiene",
+        "line": 156
+      },
+      "text": "Context-budget hygiene: grep/slice before reading files >300 lines and avoid unnecessary standing notes/token bloat.",
+      "quote": "Context-budget hygiene: Grep/slice before reading files >300 lines.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bburned\\s+tokens\\b",
+          "\\bburning\\s+the\\s+fuck\\s+out\\s+of\\s+my\\s+quota\\b",
+          "\\bsaved\\s+that\\s+as\\s+a\\s+standing\\s+note\\b",
+          "\\brun\\s+out\\s+of\\s+tokens\\s+fast\\b"
+        ]
+      }
+    },
+    {
+      "id": "COORD-013",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 1. Worktree, Scratch & Build Isolation",
+        "line": 52
+      },
+      "text": "Update DevBuilds/Latest, showcase_bookmarks.json, RP5 deploy, and/or oos-scawful-test with showcase SaveRAM when delivering batched playable changes.",
+      "quote": "When delivering batched playable gameplay, item, mask, or room changes, update persistent ~/Zelda/DevBuilds/Latest/Oracle - Latest.sfc and ~/Documents/Mesen2/showcase_bookmarks.json",
+      "enforced_by": "unenforced",
+      "enforced_where": []
+    },
+    {
+      "id": "COORD-014",
+      "source": {
+        "file": "AFS:memory/agent_rules.md",
+        "heading": "## 10. Verification & CLI Recipes (Refactored from AGENTS.md)",
+        "line": 181
+      },
+      "text": "Use Oracle of Secrets room/dungeon names and glossary terminology rather than raw vanilla ALTTP labels.",
+      "quote": "Ground terms in Docs/Technical/terminology_glossary.md#special-overworld-domain-model",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\buse\\s+oracle\\s+of\\s+secrets\\s+room\\s+names\\b"
+        ]
+      }
+    },
+    {
+      "id": "DBG-001",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "## Debugging Anti-Patterns",
+        "line": 51
+      },
+      "text": "Check existing repo debugging tools before ad-hoc work, verify emulator state before sending inputs, and capture known-good baseline states.",
+      "quote": "Before debugging, run ls scripts/ and check which tools already exist... Always check emulator state before sending inputs... Capture before/after states.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bmanually\\s+check\\s+a\\s+sprite\\s+placement\\s+stop\\s+it\\b"
+        ]
+      }
+    },
+    {
+      "id": "DBG-002",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "### 3. Ignoring User Corrections",
+        "line": 68
+      },
+      "text": "Immediately pivot when scawful corrects a hypothesis or direction instead of defending or repeating the rejected approach.",
+      "quote": "When user corrects a hypothesis, immediately pivot. Document the correction and why the old hypothesis was wrong.",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "evidence_match": {
+        "any_regex": [
+          "\\bur\\s+doing\\s+it\\s+again\\b",
+          "\\bthat'?s\\s+not\\s+what\\s+i\\s+meant\\b",
+          "\\bthat'?s\\s+not\\s+the\\s+direction\\s+i\\s+meant\\b",
+          "\\bif\\s+i\\s+reject\\s+a\\s+boring\\s+fucking\\s+idea\\s+make\\s+a\\s+new\\s+one\\b",
+          "\\bi\\s+already\\s+(told|said)\\b"
+        ]
+      }
+    },
+    {
+      "id": "DBG-003",
+      "source": {
+        "file": "AFS:scratchpad/lessons_learned.md",
+        "heading": "### Known Pitfalls (Quick Reference)",
+        "line": 115,
+        "also_in": [
+          {
+            "file": "AFS:scratchpad/lessons_learned.md",
+            "heading": "## Native harness: exit-load pokes and DW spriteset cache (2026-11-16, Claude-Lupo-Eon01)",
+            "line": 124
+          }
+        ]
+      },
+      "text": "Respect 65816/ALTTP invariants ($20-$23 transition regs, SprState vs SprTimerD, JumpTableLocal 8-bit Y, sprite states RTS not RTL, 24-bit cross-bank RAM, $13=$80 forced blank before $10=$08).",
+      "quote": "Never modify $20-$23 during overworld transition flow... Sprite/NPC state routines return via RTS, not RTL... 16-bit addresses use DBR — always use 24-bit ($7Exxxx) for cross-bank RAM access",
+      "enforced_by": "unenforced",
+      "enforced_where": [],
+      "partial_tools": [
+        "Scripts/Build/check_asm_hygiene.py"
+      ]
+    }
+  ]
+}
