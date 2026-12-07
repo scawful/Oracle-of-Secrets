@@ -199,6 +199,100 @@ class TestVblankAndTransferGuards(unittest.TestCase):
         ):
             self.assertIn(needle, src)
 
+    def test_08_default_tripwires_catch_ppu_transfer_and_midframe_blank_violations(self) -> None:
+        import shutil
+        import subprocess
+
+        lua_bin = shutil.which("lua")
+        if not lua_bin:
+            self.skipTest("lua binary not installed")
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td)
+            driver = out_dir / "driver.lua"
+            driver.write_text(
+                f"""
+local mem = {{
+  [0x7E0010] = 0x09, -- Overworld
+  [0x7E0011] = 0x00, -- Settled
+  [0x7E0013] = 0x0F, -- Lit
+  [0x7E001A] = 0x01,
+  [0x7E001B] = 0x00,
+  [0x7E008A] = 0x23,
+  [0x7E00A0] = 0x00,
+  [0x7E00A1] = 0x00,
+  [0x004300] = 0x01, -- CPU->PPU DMA ch0
+  [0x004301] = 0x18, -- $2118 VMDATAL
+  [0x004302] = 0x00,
+  [0x004303] = 0x80,
+  [0x004304] = 0x5E,
+  [0x004305] = 0x00,
+  [0x004306] = 0x01, -- 256 bytes
+}}
+local ppu_state = {{ ["ppu.scanline"] = 230, ["ppu.cycle"] = 100, ["cpu.k"] = 0x5E, ["cpu.pc"] = 0xE410, ["ppu.forcedBlank"] = false, ["ppu.brightness"] = 15 }}
+emu = {{
+  memType = {{ snesMemory = 1, snesSpriteRam = 2 }},
+  eventType = {{ nmi = 1, endFrame = 2, reset = 3, scriptEnded = 4 }},
+  callbackType = {{ write = 1, exec = 2 }},
+  cpuType = {{ snes = 1 }},
+  read = function(addr, mtype)
+    if mtype == 2 then return 0xF0 end
+    return mem[addr] or 0
+  end,
+  getState = function() return ppu_state end,
+  getRomInfo = function() return {{ name = "test.sfc" }} end,
+  addEventCallback = function() end,
+  addMemoryCallback = function() end,
+  log = function() end,
+}}
+_G.OOS_TRIPWIRE_CONFIG = {{
+  out_dir = {json.dumps(str(out_dir))},
+  instance_id = "unit-ppu",
+  warmup_frames = 1,
+  rule_cooldown_frames = 0,
+}}
+local tw = dofile({json.dumps(str(ROOT / "Scripts/Lua/tripwires.lua"))})
+-- Frame 1: arm playable & unblanked; VBlank DMA at sl=230 must NOT trigger
+tw.on_inidisp_write(0x002100, 0x0F)
+ppu_state["ppu.scanline"] = 230
+tw.on_mdmaen_write(0x00420B, 0x01)
+tw.on_nmi()
+tw.on_end_frame()
+
+-- Frame 2: active-display VRAM DMA at sl=6, CPU CGDATA write at sl=12, midframe blank at sl=18
+mem[0x7E001A] = 0x02
+ppu_state["ppu.scanline"] = 6
+tw.on_mdmaen_write(0x00420B, 0x01)
+ppu_state["ppu.scanline"] = 12
+tw.on_direct_ppu_write(0x002122, 0x7F)
+ppu_state["ppu.scanline"] = 18
+tw.on_inidisp_write(0x002100, 0x80)
+-- Blanked DMA at sl=30 must NOT trigger another active_display_ppu_dma
+ppu_state["ppu.scanline"] = 30
+tw.on_mdmaen_write(0x00420B, 0x01)
+tw.on_nmi()
+tw.on_end_frame()
+""",
+                encoding="utf-8",
+            )
+            proc = subprocess.run([lua_bin, str(driver)], capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            jsonl = out_dir / "tripwires.jsonl"
+            self.assertTrue(jsonl.is_file(), "Expected tripwires.jsonl to be written")
+            rows = [json.loads(line) for line in jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rules = [r["rule"] for r in rows]
+            self.assertEqual(
+                rules,
+                ["active_display_ppu_dma", "active_display_ppu_write", "midframe_forced_blank"],
+            )
+            self.assertEqual(rows[0]["detail"]["scanline"], 6)
+            self.assertEqual(rows[0]["detail"]["size"], 256)
+            self.assertEqual(rows[0]["detail"]["reg"], "$2118")
+            self.assertEqual(rows[0]["detail"]["pc"], "$5EE410")
+            self.assertEqual(rows[1]["detail"]["scanline"], 12)
+            self.assertEqual(rows[1]["detail"]["reg"], "$2122")
+            self.assertEqual(rows[2]["detail"]["scanline"], 18)
+            self.assertEqual(rows[2]["detail"]["reg"], "$2100")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,9 @@
 --   6. black_screen : Forced blank / zero brightness held outside normal transitions/exempt modules
 --   7. stuck        : Stalled transition ($7E0011 ~= 0 unchanged for >= 180 frames); settled D-pad
 --                     stall detection is opt-in via cfg.stuck_input = true
+--   8. midframe_forced_blank   : $2100 INIDISP bit 7 set during scanlines 1..224 while playable & lit
+--   9. active_display_ppu_dma  : $420B MDMAEN DMA to $2104/$2118/$2119/$2122 during scanlines 1..224 while unblanked
+--  10. active_display_ppu_write: Direct CPU write to $2104/$2118/$2119/$2122 during scanlines 1..224 while unblanked
 --
 -- Hit caps:
 --   * max_hits_per_rule (default 3) and max_hits_total (default 12) cap PNG + .mss capture per run.
@@ -160,6 +163,15 @@ local state = {
   dir_created = false,
   pending_savestates = {},
   exec_cb_ref = nil,
+  forced_blank_live = true,
+  pending_ppu_events = {},
+}
+
+local PPU_MEM_PORTS = {
+  [0x04] = "OAMDATA",
+  [0x18] = "VMDATAL",
+  [0x19] = "VMDATAH",
+  [0x22] = "CGDATA",
 }
 
 local function json_escape(s)
@@ -631,6 +643,8 @@ local function on_reset()
   state.frames_since_modsub_change = 0
   state.seen_playable = false
   state.seen_non_blank = false
+  state.forced_blank_live = true
+  state.pending_ppu_events = {}
   reset_unarmed_streaks()
   state.pending_savestates = {}
   disarm_exec_callback()
@@ -705,9 +719,19 @@ local function on_end_frame()
   -- lag_streak and other streak counters never accumulate outside the armed set.
   if not armed then
     reset_unarmed_streaks()
+    state.pending_ppu_events = {}
     state.prev_1a = frame_1a
     state.nmi_fired_this_frame = false
     return
+  end
+
+  -- 8, 9 & 10. Live PPU transfer & mid-frame forced blank violations captured during this frame:
+  if #state.pending_ppu_events > 0 then
+    local events = state.pending_ppu_events
+    state.pending_ppu_events = {}
+    for _, ev in ipairs(events) do
+      emit_hit(ev.rule, ev.reason, ctx, ev.detail)
+    end
   end
 
   -- 1 & 2. Game-loop lag & lag streaks:
@@ -824,10 +848,133 @@ local function on_end_frame()
   end
 end
 
+local function get_live_ppu_pos()
+  local st = (emu and emu.getState and emu.getState()) or {}
+  local sl = tonumber(st["ppu.scanline"] or st.scanline) or 0
+  local hc = tonumber(st["ppu.cycle"] or st.cycle) or 0
+  local pc = tonumber(st["cpu.pc"] or st.pc) or 0
+  local k = tonumber(st["cpu.k"] or st.k) or 0
+  return sl, hc, (k * 65536) + pc
+end
+
+local function queue_ppu_event(rule, reason, detail)
+  -- Keep at most 1 queued event per rule per frame so high-rate loops stay fast.
+  for _, ev in ipairs(state.pending_ppu_events) do
+    if ev.rule == rule then
+      ev.detail.frame_event_count = (ev.detail.frame_event_count or 1) + 1
+      return
+    end
+  end
+  detail.frame_event_count = 1
+  state.pending_ppu_events[#state.pending_ppu_events + 1] = {
+    rule = rule,
+    reason = reason,
+    detail = detail,
+  }
+end
+
+local function on_inidisp_write(_addr, value)
+  local is_fb = (value >= 128)
+  if is_fb and (not state.forced_blank_live) then
+    local sl, hc, pc24 = get_live_ppu_pos()
+    if sl >= 1 and sl <= 224 then
+      local mod = read_u8(WRAM.MODULE)
+      local sub = read_u8(WRAM.SUBMODULE)
+      local iq = read_u8(WRAM.INIDISPQ)
+      if PLAYABLE_MODULES[mod] and sub == 0 and iq < 128 then
+        queue_ppu_event(
+          "midframe_forced_blank",
+          string.format("Mid-frame $2100=0x%02X at sl=%d hc=%d pc=$%06X", value, sl, hc, pc24),
+          {
+            reg = "$2100",
+            value = string.format("0x%02X", value),
+            scanline = sl,
+            hclock = hc,
+            pc = string.format("$%06X", pc24),
+          }
+        )
+      end
+    end
+  end
+  state.forced_blank_live = is_fb
+end
+
+local function on_mdmaen_write(_addr, value)
+  if value == 0 or state.forced_blank_live then
+    return
+  end
+  local sl, hc, pc24 = get_live_ppu_pos()
+  if sl < 1 or sl > 224 then
+    return
+  end
+  for ch = 0, 7 do
+    if (math.floor(value / (2 ^ ch)) % 2) == 1 then
+      local base = 0x004300 + (ch * 0x10)
+      local ctrl = read_u8(base + 0)
+      local b_adr = read_u8(base + 1)
+      local port_name = PPU_MEM_PORTS[b_adr]
+      if ctrl < 128 and port_name ~= nil then
+        local sz = read_u8(base + 5) + (read_u8(base + 6) * 256)
+        if sz == 0 then
+          sz = 65536
+        end
+        local src24 = read_u8(base + 2) + (read_u8(base + 3) * 256) + (read_u8(base + 4) * 65536)
+        queue_ppu_event(
+          "active_display_ppu_dma",
+          string.format("Active-display DMA ch%d -> $21%02X (%s) %d B at sl=%d pc=$%06X",
+            ch, b_adr, port_name, sz, sl, pc24),
+          {
+            channel = ch,
+            reg = string.format("$21%02X", b_adr),
+            port = port_name,
+            src = string.format("$%06X", src24),
+            size = sz,
+            scanline = sl,
+            hclock = hc,
+            pc = string.format("$%06X", pc24),
+          }
+        )
+      end
+    end
+  end
+end
+
+local function on_direct_ppu_write(addr, value)
+  if state.forced_blank_live then
+    return
+  end
+  local sl, hc, pc24 = get_live_ppu_pos()
+  if sl < 1 or sl > 224 then
+    return
+  end
+  local port = addr % 256
+  local port_name = PPU_MEM_PORTS[port] or "PPU"
+  queue_ppu_event(
+    "active_display_ppu_write",
+    string.format("Active-display CPU write $21%02X (%s)=0x%02X at sl=%d pc=$%06X",
+      port, port_name, value, sl, pc24),
+    {
+      reg = string.format("$21%02X", port),
+      port = port_name,
+      value = string.format("0x%02X", value),
+      scanline = sl,
+      hclock = hc,
+      pc = string.format("$%06X", pc24),
+    }
+  )
+end
+
 if emu and emu.addEventCallback and emu.eventType then
   emu.addEventCallback(on_nmi, emu.eventType.nmi)
   emu.addEventCallback(on_end_frame, emu.eventType.endFrame)
   emu.addEventCallback(on_reset, emu.eventType.reset)
+  if emu.addMemoryCallback and emu.callbackType and emu.callbackType.write then
+    emu.addMemoryCallback(on_inidisp_write, emu.callbackType.write, 0x002100, 0x002100)
+    emu.addMemoryCallback(on_mdmaen_write, emu.callbackType.write, 0x00420B, 0x00420B)
+    emu.addMemoryCallback(on_direct_ppu_write, emu.callbackType.write, 0x002104, 0x002104)
+    emu.addMemoryCallback(on_direct_ppu_write, emu.callbackType.write, 0x002118, 0x002119)
+    emu.addMemoryCallback(on_direct_ppu_write, emu.callbackType.write, 0x002122, 0x002122)
+  end
   if emu.eventType.scriptEnded then
     emu.addEventCallback(flush_summary, emu.eventType.scriptEnded)
   end
@@ -842,6 +989,9 @@ return {
   on_nmi = on_nmi,
   on_end_frame = on_end_frame,
   on_reset = on_reset,
+  on_inidisp_write = on_inidisp_write,
+  on_mdmaen_write = on_mdmaen_write,
+  on_direct_ppu_write = on_direct_ppu_write,
   flush_summary = flush_summary,
   write_summary_snapshot = write_summary_snapshot,
 }

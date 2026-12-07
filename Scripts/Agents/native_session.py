@@ -1352,7 +1352,19 @@ class NativeSession:
                     finalize_tripwire_summaries(self.tripwire_dir)
                 hits = sync_tripwire_hits(self.record_id, self.tripwire_dir, enabled=self.tripwires)
                 if hits:
-                    self.log(f"tripwires: recorded {len(hits)} hit(s) in {self.tripwire_dir}")
+                    rule_counts: dict[str, int] = {}
+                    for h in hits:
+                        rname = str(h.get("rule") or "unknown")
+                        rule_counts[rname] = rule_counts.get(rname, 0) + 1
+                    breakdown = ", ".join(f"{k}={v}" for k, v in sorted(rule_counts.items()))
+                    self.log(f"tripwires: recorded {len(hits)} hit(s) [{breakdown}] in {self.tripwire_dir}")
+                    ppu_rules = ("midframe_forced_blank", "active_display_ppu_dma", "active_display_ppu_write")
+                    ppu_bad = [f"{r}={rule_counts[r]}" for r in ppu_rules if rule_counts.get(r)]
+                    if ppu_bad:
+                        self.log(
+                            f"[PPU-TRANSFER ALERT] Live black-line/VRAM transfer violation(s) detected: "
+                            f"{', '.join(ppu_bad)} (see {self.tripwire_dir / 'tripwires.jsonl'})"
+                        )
             if not self.nested:
                 state = getattr(self, "_final_state", None)
                 if state is None:
