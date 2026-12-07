@@ -97,9 +97,27 @@ _spec = importlib.util.spec_from_file_location("session_records", Path(__file__)
 records = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(records)
 RUN_DIR_ENV = "OOS_NATIVE_SESSION_RUN_DIR"
+TRIPWIRES_ENV = "OOS_NATIVE_TRIPWIRES"
+TRIPWIRE_DIR_ENV = "OOS_NATIVE_TRIPWIRE_DIR"
+TRIPWIRE_OVERRIDES_ENV = "OOS_TRIPWIRE_OVERRIDES"
+TRIPWIRE_OVERRIDE_KEYS = frozenset({
+    "warmup_frames", "lag_streak_frames", "black_screen_frames", "transition_black_screen_frames",
+    "module_settle_frames", "stuck_frames", "transition_stuck_frames", "stuck_input", "rule_cooldown_frames",
+    "max_hits_per_rule", "max_hits_total", "oam_x_min", "oam_x_max", "oam_y_min", "oam_y_max",
+})
+TRIPWIRE_SUMMARY_SNAPSHOT = "tripwires_summary.json"
+TRIPWIRE_SCRIPT = REPO / "Scripts" / "Lua" / "tripwires.lua"
+TRIPWIRE_SCRIPT_NAME = "mesen_socket_bridge_tripwires"
 _spec = importlib.util.spec_from_file_location("native_evidence", Path(__file__).with_name("native_evidence.py"))
 evidence = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(evidence)
+_savestate_guard_path = REPO / "Scripts" / "QA" / "savestate_guard.py"
+if _savestate_guard_path.is_file():
+    _sg_spec = importlib.util.spec_from_file_location("savestate_guard", _savestate_guard_path)
+    savestate_guard = importlib.util.module_from_spec(_sg_spec)
+    _sg_spec.loader.exec_module(savestate_guard)
+else:
+    savestate_guard = None
 
 
 class SessionInterrupted(BaseException):
@@ -377,6 +395,469 @@ def owns_endpoint(entry: dict) -> bool:
         return False
 
 
+def _tripwires_enabled() -> bool:
+    return os.environ.get(TRIPWIRES_ENV, "1") != "0"
+
+
+def _sha256_file(path: Path) -> str:
+    try:
+        if path.is_file():
+            h = hashlib.sha256()
+            with path.open("rb") as handle:
+                while chunk := handle.read(65536):
+                    h.update(chunk)
+            return h.hexdigest()
+    except OSError:
+        return ""
+    return ""
+
+
+def _sha1_file(path: Path) -> str:
+    try:
+        h = hashlib.sha1()
+        with path.open("rb") as handle:
+            while chunk := handle.read(65536):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return ""
+
+
+def _rom_candidates_of_pid(pid) -> list[Path]:
+    """Cartridge paths named on the command line of the Mesen process this session owns."""
+    if not pid:
+        return []
+    try:
+        argv = subprocess.run(["/bin/ps", "-o", "command=", "-p", str(int(pid))],
+                              capture_output=True, text=True, timeout=5, check=False).stdout
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+    # Paths may hold spaces; cut the command line at every " /" and keep cartridge suffixes.
+    found = []
+    for piece in re.split(r"\s(?=/)", argv.strip()):
+        match = re.match(r"(/.*?\.(?:sfc|smc))(?:\s|$)", piece, re.IGNORECASE)
+        if match:
+            found.append(Path(match.group(1)))
+    return found
+
+
+def resolve_tripwire_rom_sha256(rom_info, candidates=None, pid=None) -> str:
+    """SHA-256 of the cartridge Mesen has loaded.
+
+    Mesen's ROMINFO reports a file name and a SHA-1 only. A candidate file (ROMINFO's path
+    when present, else the cartridge on the owned Mesen's command line) is accepted only when
+    its SHA-1 equals the one Mesen reported, so a wrong guess yields "" and never a wrong hash.
+    """
+    if not isinstance(rom_info, dict):
+        return ""
+    if rom_info.get("sha256"):
+        return str(rom_info["sha256"]).lower()
+    sha1 = str(rom_info.get("sha1") or "").lower()
+    paths = [Path(str(rom_info["path"]))] if rom_info.get("path") else []
+    if candidates is None:
+        candidates = _rom_candidates_of_pid(pid)
+    for path in [*paths, *candidates]:
+        if path.is_file() and (not sha1 or _sha1_file(path) == sha1):
+            return _sha256_file(path)
+    return ""
+
+
+def tripwire_overrides(raw: str | None = None) -> dict:
+    """Threshold overrides from OOS_TRIPWIRE_OVERRIDES (a JSON object of known threshold keys).
+
+    Unknown keys and non-numeric values are rejected, so nothing but a number or a boolean
+    ever reaches the Lua header.
+    """
+    raw = os.environ.get(TRIPWIRE_OVERRIDES_ENV, "") if raw is None else raw
+    if not raw.strip():
+        return {}
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError(f"{TRIPWIRE_OVERRIDES_ENV} must be a JSON object")
+    out = {}
+    for key, value in data.items():
+        if key not in TRIPWIRE_OVERRIDE_KEYS:
+            raise ValueError(f"{TRIPWIRE_OVERRIDES_ENV}: unknown threshold {key!r}")
+        if isinstance(value, bool):
+            if key != "stuck_input":
+                raise ValueError(f"{TRIPWIRE_OVERRIDES_ENV}: {key} must be a number")
+        elif not isinstance(value, int) or key == "stuck_input":
+            raise ValueError(f"{TRIPWIRE_OVERRIDES_ENV}: {key} has an invalid value {value!r}")
+        out[key] = value
+    return out
+
+
+def build_tripwire_script_content(
+    tripwire_dir: Path,
+    instance_id: str,
+    *,
+    rom_sha256: str = "",
+    script_path: Path = TRIPWIRE_SCRIPT,
+    overrides: dict | None = None,
+) -> str:
+    """Wrap Scripts/Lua/tripwires.lua with per-session _G.OOS_TRIPWIRE_CONFIG."""
+    body = Path(script_path).read_text(encoding="utf-8")
+    overrides = tripwire_overrides() if overrides is None else overrides
+    extra = "".join(
+        f"  {key} = {'true' if value is True else 'false' if value is False else int(value)},\n"
+        for key, value in sorted(overrides.items())
+    )
+    header = (
+        "_G.OOS_TRIPWIRE_CONFIG = {\n"
+        f"  out_dir = {json.dumps(str(Path(tripwire_dir).resolve()))},\n"
+        f"  instance_id = {json.dumps(str(instance_id))},\n"
+        f"  rom_sha256 = {json.dumps(str(rom_sha256 or ''))},\n"
+        f"{extra}"
+        "}\n"
+    )
+    return header + body
+
+
+def _resolve_attach_pid(socket_path: Path, pid: int | None) -> int | str:
+    if pid is not None:
+        return int(pid)
+    try:
+        data = json.loads(status_path(socket_path).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("pid") is not None:
+            return int(data["pid"])
+    except (OSError, ValueError, TypeError):
+        pass
+    return "unknown"
+
+
+def _tripwire_attach_marker(
+    socket, tripwire_dir: Path, pid: int | None = None
+) -> tuple[Path, Path, str, int | str]:
+    sock_path = Path(socket)
+    try:
+        sock_key = str(sock_path.resolve())
+    except OSError:
+        sock_key = str(sock_path)
+    resolved_pid = _resolve_attach_pid(sock_path, pid)
+    digest = hashlib.sha256(f"{sock_key}|{resolved_pid}".encode("utf-8")).hexdigest()[:16]
+    out_dir = Path(tripwire_dir).resolve()
+    marker = out_dir / f".attached-{digest}.json"
+    lock_file = out_dir / f".attached-{digest}.lock"
+    return marker, lock_file, sock_key, resolved_pid
+
+
+def _write_attach_marker(marker: Path, payload: dict) -> None:
+    tmp = marker.parent / f".{marker.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, marker)
+
+
+def attach_tripwires(
+    socket,
+    tripwire_dir: Path,
+    instance_id: str,
+    *,
+    pid: int | None = None,
+    script_path: Path = TRIPWIRE_SCRIPT,
+    timeout: float = 0.75,
+) -> str | None:
+    """Load Scripts/Lua/tripwires.lua into an owned Mesen instance via LOADSCRIPT (once per pid/socket)."""
+    if not Path(script_path).is_file():
+        return None
+    out_dir = Path(tripwire_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    marker, lock_file, sock_key, resolved_pid = _tripwire_attach_marker(socket, out_dir, pid=pid)
+    if marker.is_file():
+        return None
+    with open(lock_file, "a+", encoding="utf-8") as lock_handle:
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+        try:
+            if marker.is_file():
+                return None
+            client = evidence.connect(socket)
+            try:
+                rom_sha256 = ""
+                try:
+                    rom_info = evidence.command(client, "ROMINFO", timeout=timeout)
+                    rom_sha256 = resolve_tripwire_rom_sha256(rom_info, pid=resolved_pid)
+                except (OSError, ValueError, RuntimeError):
+                    pass
+                content = build_tripwire_script_content(
+                    out_dir, instance_id, rom_sha256=rom_sha256, script_path=script_path
+                )
+                reply = client.send_command(
+                    "LOADSCRIPT",
+                    {
+                        "name": TRIPWIRE_SCRIPT_NAME,
+                        "path": str(Path(script_path).resolve()),
+                        "content": content,
+                    },
+                    timeout=timeout,
+                )
+                if not isinstance(reply, dict) or not reply.get("success"):
+                    raise ValueError("Mesen LOADSCRIPT failed")
+                result = reply.get("data")
+                script_id = str(result) if result is not None else "loaded"
+                _write_attach_marker(
+                    marker,
+                    {
+                        "socket": sock_key,
+                        "pid": resolved_pid,
+                        "instance": instance_id,
+                        "script_id": script_id,
+                        "attached_at": _now(),
+                    },
+                )
+                return script_id
+            finally:
+                for attr in ("disconnect", "close"):
+                    fn = getattr(client, attr, None)
+                    if callable(fn):
+                        try:
+                            fn()
+                        except OSError:
+                            pass
+                raw_sock = getattr(client, "_socket", None)
+                if raw_sock is not None:
+                    try:
+                        raw_sock.close()
+                    except OSError:
+                        pass
+                    client._socket = None
+        finally:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+
+
+def _best_effort_attach_tripwires(
+    socket,
+    tripwire_dir: Path,
+    instance_id: str,
+    log=None,
+    *,
+    pid: int | None = None,
+) -> str | None:
+    try:
+        marker, _, _, _ = _tripwire_attach_marker(socket, tripwire_dir, pid=pid)
+        if marker.is_file():
+            return "already-attached"
+        script_id = attach_tripwires(socket, tripwire_dir, instance_id, pid=pid)
+        if script_id is None:
+            if marker.is_file():
+                return "already-attached"
+            return None
+        if log:
+            log(f"tripwires attached ({TRIPWIRE_SCRIPT_NAME}, id={script_id}, dir={tripwire_dir})")
+        return script_id
+    except (FileNotFoundError, ConnectionRefusedError):
+        return None
+    except (OSError, ValueError, RuntimeError, ImportError) as error:
+        if log:
+            log(f"tripwires attach deferred: {error}")
+        return None
+
+
+def _ensure_hit_savestate_sidecar(row: dict) -> None:
+    state_raw = row.get("savestate")
+    if not state_raw:
+        return
+    state_path = Path(str(state_raw))
+    if not state_path.is_file():
+        return
+    sidecar_path = Path(f"{state_path}.sha256.json")
+    existing: dict = {}
+    if sidecar_path.is_file():
+        try:
+            loaded = json.loads(sidecar_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        except (OSError, ValueError):
+            existing = {}
+    if existing.get("state_sha256") and (existing.get("rom_sha256") or existing.get("rom_sha1")):
+        return
+    rom_path = Path(str(row["rom_path"])) if row.get("rom_path") else None
+    rom_sha256 = (row.get("rom_sha256") or existing.get("rom_sha256") or "").strip() or None
+    rom_sha1 = (row.get("rom_sha1") or existing.get("rom_sha1") or "").strip() or None
+    if rom_path and rom_path.is_file() and not rom_sha256:
+        rom_sha256 = _sha256_file(rom_path) or None
+    if not rom_sha256 and not rom_sha1:
+        return
+    extra = {
+        k: v
+        for k, v in (
+            ("schema", "oos-tripwire-savestate-v1"),
+            ("rule", row.get("rule")),
+            ("frame", row.get("frame")),
+            ("room", row.get("room")),
+            ("area", row.get("area")),
+            ("module", row.get("module")),
+            ("sub", row.get("sub")),
+            ("screenshot", row.get("screenshot")),
+            ("rom_path", row.get("rom_path")),
+        )
+        if v is not None
+    }
+    if savestate_guard is not None:
+        savestate_guard.stamp_savestate_sidecar(
+            state_path,
+            rom_path=rom_path if (rom_path and rom_path.is_file()) else None,
+            rom_sha256=rom_sha256,
+            rom_sha1=rom_sha1,
+            extra=extra,
+        )
+        return
+    payload = {
+        "schema_version": 1,
+        "state_file": state_path.name,
+        "state_sha256": _sha256_file(state_path),
+        "rom_sha256": rom_sha256.lower() if rom_sha256 else None,
+        "rom_sha1": rom_sha1.lower() if rom_sha1 else None,
+        **extra,
+    }
+    sidecar_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _iter_tripwire_rows(tripwire_dir: Path) -> list[dict]:
+    d = Path(tripwire_dir)
+    if not d.is_dir():
+        return []
+    files = []
+    primary = d / "tripwires.jsonl"
+    if primary.is_file():
+        files.append(primary)
+    for extra in sorted(d.glob("*.jsonl")):
+        if extra != primary:
+            files.append(extra)
+    rows: list[dict] = []
+    for path in files:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            text = line.strip()
+            if not text:
+                continue
+            try:
+                row = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and "rule" in row:
+                rows.append(row)
+    return rows
+
+
+def collect_tripwire_hits(tripwire_dir: Path) -> list[dict]:
+    """Read and deduplicate captured tripwire hit rows emitted under `tripwire_dir`."""
+    hits: list[dict] = []
+    seen: set[tuple] = set()
+    for row in _iter_tripwire_rows(tripwire_dir):
+        if row.get("kind") == "summary":
+            continue
+        key = (row.get("instance"), row.get("hit_index"), row.get("frame"), row.get("rule"))
+        if key in seen:
+            continue
+        seen.add(key)
+        _ensure_hit_savestate_sidecar(row)
+        hits.append(row)
+    return hits
+
+
+def _snapshot_summaries(tripwire_dir: Path) -> list[dict]:
+    try:
+        data = json.loads((Path(tripwire_dir) / TRIPWIRE_SUMMARY_SNAPSHOT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get("summaries") if isinstance(data, dict) else None
+    return [r for r in rows if isinstance(r, dict) and r.get("rule")] if isinstance(rows, list) else []
+
+
+def finalize_tripwire_summaries(tripwire_dir: Path) -> int:
+    """Append the snapshot's suppressed-hit rows to tripwires.jsonl once the script can no longer run.
+
+    The Lua only writes summary rows on scriptEnded, which a killed Mesen never reaches.
+    Rules that already have a summary row for the same instance are left alone.
+    """
+    d = Path(tripwire_dir)
+    pending = _snapshot_summaries(d)
+    if not pending:
+        return 0
+    have = {
+        (row.get("instance"), row.get("rule"))
+        for row in _iter_tripwire_rows(d)
+        if row.get("kind") == "summary"
+    }
+    new_rows = [r for r in pending if (r.get("instance"), r.get("rule")) not in have]
+    if new_rows:
+        with (d / "tripwires.jsonl").open("a", encoding="utf-8") as handle:
+            for row in new_rows:
+                handle.write(json.dumps(row, sort_keys=True) + "\n")
+    return len(new_rows)
+
+
+def collect_tripwire_summaries(tripwire_dir: Path) -> list[dict]:
+    """Read and deduplicate final suppressed-hit summary rows under `tripwire_dir`.
+
+    A row in tripwires.jsonl wins; while the script is still running the live snapshot stands in.
+    """
+    summaries: list[dict] = []
+    seen: set[tuple] = set()
+    jsonl_rows = [r for r in _iter_tripwire_rows(tripwire_dir) if r.get("kind") == "summary"]
+    final = {(r.get("instance"), r.get("rule")) for r in jsonl_rows}
+    live = [r for r in _snapshot_summaries(tripwire_dir) if (r.get("instance"), r.get("rule")) not in final]
+    for row in jsonl_rows + live:
+        if row.get("kind") != "summary":
+            continue
+        key = (
+            row.get("instance"),
+            row.get("rule"),
+            row.get("frame"),
+            row.get("suppressed_count"),
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        summaries.append(row)
+    return summaries
+
+
+def sync_tripwire_hits(
+    record_id: str,
+    tripwire_dir: Path,
+    *,
+    enabled: bool = True,
+    script_path: Path = TRIPWIRE_SCRIPT,
+) -> list[dict]:
+    """Sync observed tripwire hits and summary rows into the session record."""
+    d = Path(tripwire_dir).resolve()
+    hits = collect_tripwire_hits(d)
+    summaries = collect_tripwire_summaries(d)
+    jsonl_path = d / "tripwires.jsonl"
+    suppressed_by_rule: dict[str, int] = {}
+    for s in summaries:
+        rule = s.get("rule")
+        if rule:
+            suppressed_by_rule[str(rule)] = suppressed_by_rule.get(str(rule), 0) + int(
+                s.get("suppressed_count") or 0
+            )
+    payload = {
+        "enabled": bool(enabled),
+        "script": str(Path(script_path).resolve()),
+        "dir": str(d),
+        "jsonl": str(jsonl_path) if jsonl_path.is_file() else None,
+        "hit_count": len(hits),
+        "rules_triggered": sorted(
+            {str(h.get("rule")) for h in hits if h.get("rule")}
+            | {str(s.get("rule")) for s in summaries if s.get("rule")}
+        ),
+        "suppressed_count": sum(suppressed_by_rule.values()),
+        "suppressed_by_rule": suppressed_by_rule,
+        "summaries": summaries,
+        "hits": hits,
+    }
+
+    def _mutate(record: dict) -> None:
+        record["tripwires"] = payload
+
+    if record_id and record_id != "unknown":
+        records.update(record_id, _mutate)
+    return hits
+
+
 class EndpointRecording:
     def __init__(self, directory):
         self.directory = directory
@@ -433,6 +914,8 @@ class EndpointRecording:
 def record_samples(session, stop: threading.Event) -> None:
     """Observe only registered endpoints. A held frame keeps one archive slot."""
     recordings = {}
+    tripwire_attached = set()
+    last_tripwire_sync = -float("inf")
     while not stop.is_set():
         for entry in session.registry.entries():
             socket = entry["socket"]
@@ -442,6 +925,18 @@ def record_samples(session, stop: threading.Event) -> None:
                 recordings[key] = EndpointRecording(directory)
             recording = recordings[key]
             now = time.monotonic()
+            if getattr(session, "tripwires", False) and key not in tripwire_attached and owns_endpoint(entry):
+                if (
+                    _best_effort_attach_tripwires(
+                        socket,
+                        session.tripwire_dir,
+                        session.instance,
+                        log=session.log,
+                        pid=entry.get("pid"),
+                    )
+                    is not None
+                ):
+                    tripwire_attached.add(key)
             if stop.is_set() or now < recording.next_poll:
                 continue
             if not owns_endpoint(entry):
@@ -470,6 +965,10 @@ def record_samples(session, stop: threading.Event) -> None:
                         and recording.last_error != str(error) and owns_endpoint(entry)):
                     session.log(f"native recording sample unavailable: {error}")
                     recording.last_error = str(error)
+        now = time.monotonic()
+        if getattr(session, "tripwires", False) and not stop.is_set() and (now - last_tripwire_sync >= 2.0):
+            last_tripwire_sync = now
+            sync_tripwire_hits(session.record_id, session.tripwire_dir, enabled=session.tripwires)
         stop.wait(1)
 
 
@@ -634,7 +1133,7 @@ def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
-                 lane: str = "mesen", max_run: float | None = None):
+                 lane: str = "mesen", max_run: float | None = None, tripwires: bool | None = None):
         self.instance = records.new_session_id(owner, purpose)
         self.owner, self.purpose = owner, purpose
         self.run_dir = Path(run_dir)
@@ -644,6 +1143,15 @@ class NativeSession:
         self.nested = inherited is not None
         if self.nested and os.environ.get(LANE_ENV) == "lakesnes":
             self.lane = "lakesnes"
+        # Tripwires attach automatically to Mesen runs unless explicitly opted out.
+        if tripwires is None:
+            self.tripwires = _tripwires_enabled()
+        else:
+            self.tripwires = bool(tripwires)
+        if self.lane == "lakesnes":
+            self.tripwires = False
+        inherited_tw_dir = os.environ.get(TRIPWIRE_DIR_ENV) if self.nested else None
+        self.tripwire_dir = Path(inherited_tw_dir) if inherited_tw_dir else self.run_dir.resolve() / "tripwires"
         # The wrapper that takes the mesen lock enforces the lane's run cap on its own run.
         self.cap_note = None
         if not self.nested:
@@ -730,6 +1238,8 @@ class NativeSession:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")
                 records.set_state(self.instance, "running")
+                if self.lane != "lakesnes":
+                    sync_tripwire_hits(self.instance, self.tripwire_dir, enabled=self.tripwires)
                 if self.lane == "mesen" and os.getenv("OOS_NATIVE_RECORD", "1") != "0":
                     self._sampler = threading.Thread(target=record_samples, args=(self, self._sample_stop),
                                                      name="native-recording", daemon=True)
@@ -774,6 +1284,8 @@ class NativeSession:
             launch_env[RUN_DIR_ENV] = str(self.run_dir.resolve())
         launch_env["OOS_NATIVE_SESSION_OWNER_PID"] = str(os.getpid())
         launch_env[RECORD_ENV] = self.record_id  # rom_guard.py reads the owner from this record
+        launch_env[TRIPWIRES_ENV] = "1" if self.tripwires else "0"
+        launch_env[TRIPWIRE_DIR_ENV] = str(self.tripwire_dir)
         since = time.time()
         with (self.run_dir / f"launch-{self._launches}.log").open("w") as out:
             subprocess.run(cmd, cwd=REPO, stdout=out, stderr=out, check=True, timeout=timeout,
@@ -788,6 +1300,10 @@ class NativeSession:
             raise
         self.log(f"registered pid {pid} ({socket})")
         self._record_mesen(pid, socket)
+        if self.tripwires and self.lane != "lakesnes":
+            _best_effort_attach_tripwires(
+                socket, self.tripwire_dir, self.instance, log=self.log, pid=pid
+            )
         return pid
 
     def _record_mesen(self, pid: int, socket) -> None:
@@ -831,6 +1347,12 @@ class NativeSession:
                 trimmed = records.trim_homes(self.run_dir)
                 if trimmed:
                     self.log(f"trimmed {trimmed // (1 << 20)} MiB of runtime libraries from profiles")
+            if self.lane != "lakesnes" and self.tripwires:
+                if not self.nested:
+                    finalize_tripwire_summaries(self.tripwire_dir)
+                hits = sync_tripwire_hits(self.record_id, self.tripwire_dir, enabled=self.tripwires)
+                if hits:
+                    self.log(f"tripwires: recorded {len(hits)} hit(s) in {self.tripwire_dir}")
             if not self.nested:
                 state = getattr(self, "_final_state", None)
                 if state is None:
@@ -976,7 +1498,8 @@ def cmd_run(args, farm=None, runner=None) -> int:
             file=sys.stderr,
         )
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
-                            wait=args.wait, poll=args.poll, lane=args.lane, max_run=args.max_run)
+                            wait=args.wait, poll=args.poll, lane=args.lane, max_run=args.max_run,
+                            tripwires=not getattr(args, "no_tripwires", False))
     code = None
     try:
         with session:
@@ -985,6 +1508,8 @@ def cmd_run(args, farm=None, runner=None) -> int:
                                       RECORD_ENV: session.record_id,
                                       LANE_ENV: session.lane,
                                       RUN_DIR_ENV: str(session.run_dir.resolve()),
+                                      TRIPWIRES_ENV: "1" if session.tripwires else "0",
+                                      TRIPWIRE_DIR_ENV: str(session.tripwire_dir),
                                       "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
             if session.lane == "lakesnes":
                 inherited_log = env.get("OOS_LAKESNES_INPUT_LOG") if session.nested else None
@@ -1080,6 +1605,9 @@ def cmd_register(args) -> int:
         if record and record.get("state") in records.ACTIVE_STATES:
             label = f"{record['owner']} · {record.get('purpose', '')}".strip(" ·")
             records.add_mesen(record_id, pid, str(args.socket), label)
+    if _tripwires_enabled():
+        tw_dir = Path(os.environ.get(TRIPWIRE_DIR_ENV) or (Path(args.registry).resolve().parent / "tripwires"))
+        _best_effort_attach_tripwires(args.socket, tw_dir, instance, pid=pid)
     print(pid)
     return 0
 
@@ -1182,6 +1710,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Force local mesen lane even when --farm-rom is supplied")
     r.add_argument("--farm-only", action="store_true",
                    help="Refuse (exit 3) instead of falling back locally if farm is unavailable")
+    r.add_argument("--no-tripwires", action="store_true",
+                   help="Disable automatic Scripts/Lua/tripwires.lua attachment for Mesen runs")
     r.add_argument("command", nargs=argparse.REMAINDER)
     g = sub.add_parser("register")
     g.add_argument("--registry", required=True)
