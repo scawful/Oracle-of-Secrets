@@ -78,8 +78,8 @@ assert (!LYRA_CURRENT_RESIDENT_CODE_BASE&$7F0000) == (!LYRA_STRIPE_STASH_CODE&$7
 ; Full hooks also replace the following four-byte native long store.
 macro LyraResidentWord(name, old, quadrant, source, full, destination, stash)
 <name>:
-    ; Fast native bypass for LW/DW (< $80): preserves C/V/D/I, sets N/Z from A.
-    LDA.l $7E008A : AND.w #$0080 : BNE ?special
+    ; Fast native bypass for LW/DW (< $80) and $C0..$FF: preserves C/V/D/I, sets N/Z from A.
+    LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0080 : BEQ ?special
 if defined("ABYSS_TILE16_BANK_ACTIVE")
 if <full> == 1
   if <quadrant> == $0000
