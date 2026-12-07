@@ -712,7 +712,7 @@
         0
       ],
       "source": "wayward_village/gFB_slot0.txt",
-      "decoded_sha256": "807580afe60deb3b7203a0abffb566d412606731e995348ea25493be5f1c02ec",
+      "decoded_sha256": "60b14655b1102e7986d371ecfb1bea6722105a9d7f1c36bd178f96a8a9027e28",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 0 HIGH MC bright 7H/slate extension + preserved exterior tiles."
     },
     {
@@ -721,7 +721,7 @@
         0
       ],
       "source": "wayward_village/gF8_slot1.txt",
-      "decoded_sha256": "5a7706bb5e5cb45f6a9b18b7becbd750841b7f6d6fe67fb1cdd2abdaad222388",
+      "decoded_sha256": "bc81150cd1ee4122c133ee684bdd330d91d0cb879458096985e19cba6be4fc18",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 1 LOW reserve extension + preserved exterior tiles."
     },
     {
@@ -730,7 +730,7 @@
         0
       ],
       "source": "wayward_village/gF7_slot2.txt",
-      "decoded_sha256": "5e8ff292935f9119a93f9722b4a7671b574e6661e94222199288b81339f574c5",
+      "decoded_sha256": "ebe53764d8a3c17ea5ba8b6680e60a0478f95205ca35e8d633eff65294a0510e",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 2 LOW MC red clay/cream stone/timber + bar sign + preserved exterior tiles."
     },
     {
@@ -739,7 +739,7 @@
         0
       ],
       "source": "wayward_village/gF3_slot3.txt",
-      "decoded_sha256": "3c3201152ef025b876a1fe827a01c1ea5dcc8e30e3a8f6dba6b9cf2a3dd084c3",
+      "decoded_sha256": "c3952d738f5b90681bb862de3df213cd5567f0dea6f0e6d0f3b23333b5f4ee6a",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles."
     },
     {
@@ -757,7 +757,7 @@
         0
       ],
       "source": "wayward_village/gF1_slot5.txt",
-      "decoded_sha256": "3f5f9fd66636dcc0da56e6ff18984a4d89f6b2fa1e5f458c33ce1f9ca61813eb",
+      "decoded_sha256": "d4c4d9f204c2b0b31582397f4625a07d5c8bbcb9e79230f05da6fb1058e7f40e",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 5 HIGH Mayor purple extension + preserved exterior tiles."
     },
     {
@@ -766,7 +766,7 @@
         0
       ],
       "source": "wayward_village/gF5_slot6.txt",
-      "decoded_sha256": "5fdbdcaa3b57aa923ae3609145a2fa8af29612147f2ef835d82793968cce1385",
+      "decoded_sha256": "cbc0e6c68c9bcc0d2076103b14d2e43454b6b7ec745c755c4f02b3d4f9aa6584",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 6 LOW MC red clay/cream stone/timber + reveal safety + preserved exterior tiles."
     }
   ]
