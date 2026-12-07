@@ -934,6 +934,67 @@ class FortressCompiled65816Tests(unittest.TestCase):
         finally:
             h.close()
 
+    def test_garo_mask_blocked_damage_branch_and_ganondorf_intro_palette_refresh(self) -> None:
+        # 1. Verify Masks/garo_mask.asm ($06:ED92) encodes BEQ +1 ; RTL (F0 01 6B), NOT D0 9F crash!
+        pc_bne = snes_to_pc(0x06ED92)
+        self.assertEqual(
+            self.rom[pc_bne : pc_bne + 3],
+            b"\xF0\x01\x6B",
+            f"$06:ED92 must be F0 01 6B (BEQ +1 ; RTL), got {self.rom[pc_bne : pc_bne + 3].hex()}",
+        )
+
+        h = self._new(db=0x06)
+        try:
+            # Execute real $06:ED8E on an invulnerable sprite ($0E60,X & $40 != 0, e.g. Ganondorf $D3):
+            # must exit cleanly via RTL at $06:ED94 instead of jumping backward into $06:ED33 COP crash!
+            slot = 0
+            h.put(0x7E0E60 + slot, 0x40)
+            h.put(0x7E0E20 + slot, 0xD3)
+            end_pc = h.run_until(0x06ED8E, {0x06ED94, 0x06ED9F, 0x06ED95}, x=slot, db=0x06, mf=True, xf=True)
+            self.assertIn(end_pc, {0x06ED94, 0x06ED9F}, "Invulnerable sprite damage must exit cleanly via RTL")
+
+            # 2. Simulate Module07_02 overwriting $7EC4C2/$7EC6C2 with Castle SP-6 palette after Prep:
+            #    Ganondorf_Intro first active frame must refresh $7EC4C2 from GanondorfPalette,
+            #    zero live $7EC6C2, and subsequent frames must fade $7EC6C2 into true GanondorfPalette!
+            pal_addr = h.addr("GanondorfPalette")
+            self.assertIsNotNone(pal_addr)
+            pal_pc = snes_to_pc(pal_addr)
+            want_pal = [
+                int.from_bytes(self.rom[pal_pc + 2 + i * 2 : pal_pc + 4 + i * 2], "little")
+                for i in range(15)
+            ]
+            h.put(0x7E00A0, KEEP_ROOM & 0xFF)
+            h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
+            h.put(0x7E0D80 + slot, 0x00)  # SprAction = Intro
+            h.put(0x7E0DA0 + slot, 0x00)  # SprMiscA = 0 (first active frame)
+            h.put(0x7E0DF0 + slot, 0x40)  # SprTimerA = $40
+            for i in range(15):
+                h.put16(0x7EC4C2 + i * 2, 0x7FFF)  # Castle SP-6 clobber
+                h.put16(0x7EC6C2 + i * 2, 0x7FFF)
+            h.call("Ganondorf_Intro", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(h.get(0x7E0DA0 + slot), 0x01)
+            self.assertEqual(
+                [h.get16(0x7EC4C2 + i * 2) for i in range(15)],
+                want_pal,
+                "Ganondorf_Intro must refresh $7EC4C2 with true GanondorfPalette",
+            )
+            self.assertEqual(
+                [h.get16(0x7EC6C2 + i * 2) for i in range(15)],
+                [0] * 15,
+                "Ganondorf_Intro must black live $7EC6C2 before fade-in",
+            )
+            # Run 16 fade steps (even frames) -> live $7EC6C2 reaches exact GanondorfPalette!
+            h.put(0x7E001A, 0x00)
+            for _ in range(16):
+                h.call("Ganondorf_Intro", x=slot, db=0x2A, long_call=False)
+            self.assertEqual(
+                [h.get16(0x7EC6C2 + i * 2) for i in range(15)],
+                want_pal,
+                "Ganondorf_FadeIn must converge live $7EC6C2 to authentic GanondorfPalette",
+            )
+        finally:
+            h.close()
+
 
 if __name__ == "__main__":
     unittest.main()

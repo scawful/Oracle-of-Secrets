@@ -121,7 +121,13 @@ Sprite_Ganondorf_Long:
   .check_stream
   LDA.w BossReinject : BMI .streaming
   .no_reinject
+  ; Avoid a 1-frame Castle SP-6 flash on the first post-stream Intro frame:
+  ; skip draw until Ganondorf_Intro refreshes ApplyGanondorfPalette + blacks $7EC6C2.
+  LDA.w SprAction, X : BNE .draw_now
+  LDA.w SprMiscA, X : BEQ .skip_first_draw
+  .draw_now
   JSR Ganondorf_Draw
+  .skip_first_draw
   JSL Sprite_CheckActive : BCC .not_active
     JSR Ganondorf_Main
   .not_active
@@ -260,15 +266,32 @@ Ganondorf_Main:
                    Ganondorf_Dead,
                    Ganondorf_Stomp)
 
-  ; 0: appear (flicker)
+  ; 0: appear (flicker / fade in from black into GanondorfPalette)
   Ganondorf_Intro:
   {
+    ; Module07_02 room palette load overwrites $7EC4C2/$7EC6C2 after Sprite_Ganondorf_Prep;
+    ; refresh ApplyGanondorfPalette and zero live SP-6 once active post-stream.
+    LDA.w SprMiscA, X : BNE .pal_ready
+      INC.w SprMiscA, X
+      JSL ApplyGanondorfPalette
+      PHX
+      REP #$20
+      LDA.w #$0000
+      LDX.b #$1C
+      .black
+        STA.l $7EC6C2, X
+        DEX : DEX : BPL .black
+      SEP #$20
+      PLX
+      RTS
+    .pal_ready
     JSR Ganondorf_Bob
     LDA.b $1A : AND.b #$01 : BNE .hold
       JSR Ganondorf_FadeIn
     .hold
     LDA.w SprTimerA, X : BNE .wait
       %GotoAction(1)
+      STZ.w SprMiscA, X
       LDA.b #$40 : STA.w SprTimerA, X
     .wait
     RTS
@@ -1687,13 +1710,13 @@ Kydreeok_FinalePal:
   .white : dw $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF
 }
 
-; One fade step for Ganondorf's live row toward the fade-target copy.
+; One fade step for Ganondorf's live row toward GanondorfPalette directly.
 Ganondorf_FadeIn:
 {
   PHX
   REP #$30
-  LDA.w #$C4C2 : STA.b $00
-  LDA.w #$007E : STA.b $02
+  LDA.w #GanondorfPalette+2 : STA.b $00
+  LDA.w #(GanondorfPalette+2)>>16 : STA.b $02
   LDX.w #$01C2 : LDA.w #$000F : JSR Finale_PalStepN
   SEP #$30
   LDA.b #$01 : STA.b $15
