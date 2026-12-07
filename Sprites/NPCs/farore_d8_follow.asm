@@ -1,3 +1,4 @@
+!GARRISON_WIND_BELL_DEFINED = 1
 !D8Farore_A6WorldX = $0C38
 !D8Farore_A6WorldY = $1440
 !D8Farore_A6Layer  = 0
@@ -994,9 +995,12 @@ D8Farore_Draw:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
-  JSR D8Farore_IsDrawMember : BCC .done
-  JSL D8Farore_HideInBossArena : BCS .done
-  JSL Sprite_PrepOamCoord : BCS .done
+  JSR D8Farore_IsDrawMember : BCC .early_done
+  JSL D8Farore_HideInBossArena : BCS .early_done
+  JSL Sprite_PrepOamCoord : BCC +
+.early_done
+    PLB : PLP : RTL
++
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprGfx,X : CLC : ADC.w SprFrame,X
@@ -1256,7 +1260,6 @@ pullpc
 
 ; Royal Garrison Wind-Bell Gate (Bank $2A tail $2AFB00-$2AFFFF, 1,280 B;
 ; strictly >= $2AFB00 so it never collides with Fortress D9 $2AF820-$2AFAFF).
-!GARRISON_WIND_BELL_DEFINED = 1
 pushpc
 org $2AFB00 ; @manifest-org-bank=$2A
 incsrc "Dungeons/garrison_wind_bell.asm"

@@ -635,7 +635,7 @@ if defined("GARRISON_WIND_BELL_DEFINED")
 ;   Slot 0: Upper Wooden Louver ($C2 Shut / $C4 Open) at room-local ($98, $70)
 ;   Slot 1: Lower Wooden Louver ($C2 Shut / $C4 Open) at room-local ($98, $80)
 ;   Slot 2: Crimson Wind Ribbon ($C6 Limp / $C8 Flutter) at room-local ($8C, $78)
-;   Slot 3: Hanging Brass Wind-Bell ($C0 idle / swaying / latched) at ($C4, $60)
+;   Slot 3: Hanging Brass Wind-Bell ($C0 idle / swaying / latched) at ($C0, $60)
 ; Zero runtime VBlank DMA, zero Bank $3A bytes, zero D8 VRAM/OAM impact.
 ; Entry: M/X=8, DBR=$00 (called from D8Farore_Draw). Preserves A/X/Y/P/DBR & $00..$05,$90..$93.
 ; ==============================================================================
@@ -695,11 +695,11 @@ GarrisonBell_DrawVisuals:
   LDY.b #$08
   JSR GarrisonBell_EmitOam16
 
-  ; --- Slot 3: Hanging Brass Wind-Bell ($C0) at ($C4,$60) ---
+  ; --- Slot 3: Hanging Brass Wind-Bell ($C0) at ($C0,$60) ---
   LDA.b #$C0 : STA.b $04
   LDA.b #$23 : STA.b $05
   REP #$20
-  LDA.w #(!GBell_RoomBaseX+$00C4) : STA.b $00
+  LDA.w #(!GBell_RoomBaseX+$00C0) : STA.b $00
   LDA.w #(!GBell_RoomBaseY+$0060) : STA.b $02
   SEP #$20
   LDA.l GarrisonBell_State : BIT.b #!GBellState_BellLatched : BEQ .bell_emit

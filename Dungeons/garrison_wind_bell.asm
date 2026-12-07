@@ -64,15 +64,15 @@ assert GarrisonBell_Flags <= $7ECFFF, "GarrisonBell WRAM escaped $7ECFFC-$7ECFFF
 
 ; Room-local (0..511) accessible ground & puzzle geometry constants (NW quad):
 ; West/Center solid balcony x=4..18 connects South Exit (14..17,26) <-> Firing Line <-> North Shutter (14..17,4).
-; Wall-to-wall Wind-Shaft Chasm x=19..22, y=6..25 separates East Farore balcony x=23..27.
+; Wall-to-wall Wind-Shaft Chasm x=19..22, y=6..25 separates East Farore balcony x=24..25 (rails x=18,23; wall x=26).
 !GBell_LinkSafeLocalX       = $0078 ; Link West/Center firing line (tile_x=15, y=16)
 !GBell_LinkSafeLocalY       = $0080
-!GBell_FaroreStartLocalX    = $00C8 ; Farore East balcony start (tile_x=25, y=19)
+!GBell_FaroreStartLocalX    = $00C0 ; Farore East balcony start (tile_x=24, y=19 — 0px wall clip)
 !GBell_FaroreStartLocalY    = $0098
 
-; Floor treadle hitbox (0x0F93 at tile (25,15) = $C8..$D7 x $78..$87; Farore feet X+8, Y+14):
-!GBell_TreadleMinX          = $00C0
-!GBell_TreadleMaxX          = $00E0
+; Floor treadle hitbox (0x0F93 at tile (24,15) = $C0..$CF x $78..$87; Farore feet X+8, Y+14):
+!GBell_TreadleMinX          = $00B8
+!GBell_TreadleMaxX          = $00D8
 !GBell_TreadleMinY          = $0070
 !GBell_TreadleMaxY          = $0090
 

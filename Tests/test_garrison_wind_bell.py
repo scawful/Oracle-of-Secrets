@@ -283,7 +283,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             f.call("D8Farore_Follow", long_return=True)
             self.assertEqual(f.cpu.db, 0x30)
             self.assertEqual(f.get(0x0DB6), 1, "Farore should be placed on East gallery")
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertEqual(f.get(WRAM_STATE), STATE_INIT)
             self.assertEqual(f.get(0x0468), 1, "Shutter must start locked")
 
@@ -295,13 +295,13 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertFalse(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
             self.assertEqual(f.get(0x012E), 0x09, "Closed-louver blast should flutter ribbon SFX")
             self.assertEqual(f.get(0x0468), 1, "Shutter must stay locked on closed louvers")
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x98))
             f.put(GUST_STATE, 0x00)
 
             # 3. Swap to Playable Farore (L-swap): parked Link at slot 6, Farore at ($22,$20)
             f.put(SWAP_ACTIVE, 0x01)
             f.put(CURRENT_MASK, 0x0A)
-            f.word(0x22, BASE_X + 0xC8)
+            f.word(0x22, BASE_X + 0xC0)
             f.word(0x20, BASE_Y + 0x98)
             f.put(0x0D16, (BASE_X + 0x78) & 0xFF)
             f.put(0x0D36, (BASE_X + 0x78) >> 8)
@@ -316,7 +316,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(0x0DC6), 0x13, "Parked Link pose must be preserved")
 
             # Walk Playable Farore onto treadle -> louvers swing open & hold indefinitely
-            f.word(0x22, BASE_X + 0xC8)
+            f.word(0x22, BASE_X + 0xC0)
             f.word(0x20, BASE_Y + 0x78)  # feet center ($C8, $86) inside [$B8..$D8]x[$70..$90]
             f.call("D8Farore_SyncFromPlayable", long_return=True)
             self.assertTrue(f.get(WRAM_STATE) & STATE_LOUVERS_OPEN)
@@ -349,8 +349,8 @@ class TestGarrisonWindBell(unittest.TestCase):
             f.put(CURRENT_MASK, 0x00)
             f.word(0x22, BASE_X + 0x78)
             f.word(0x20, BASE_Y + 0x80)
-            f.put(0x0D16, (BASE_X + 0xC8) & 0xFF)
-            f.put(0x0D36, (BASE_X + 0xC8) >> 8)
+            f.put(0x0D16, (BASE_X + 0xC0) & 0xFF)
+            f.put(0x0D36, (BASE_X + 0xC0) >> 8)
             f.put(0x0D06, (BASE_Y + 0x78) & 0xFF)
             f.put(0x0D26, (BASE_Y + 0x78) >> 8)
             f.put(0x2F, 0x04)  # Farore facing West
@@ -397,7 +397,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             # Both characters stay untouched for another try
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
                              (BASE_X + 0x78, BASE_Y + 0x80))
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x78))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x78))
 
             # 6. Approaching charged Tier 2 blast before louver & inside louver gap -> no false reject
             f.put(WRAM_STATE, f.get(WRAM_STATE) & ~STATE_FLUTTER)
@@ -431,7 +431,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             f.put(SWAP_ACTIVE, 0x01)
             f.put(CURRENT_MASK, 0x0A)
             f.put(HOLD_ACTIVE, 0x00)
-            f.word(0x22, BASE_X + 0xC8)
+            f.word(0x22, BASE_X + 0xC0)
             f.word(0x20, BASE_Y + 0x98)
             f.put(0x012F, 0x00)
             f.call("D8Farore_SyncFromPlayable", long_return=True)
@@ -447,13 +447,13 @@ class TestGarrisonWindBell(unittest.TestCase):
             f.put(CURRENT_MASK, 0x00)
             f.word(0x22, BASE_X + 0x78)
             f.word(0x20, BASE_Y + 0x80)
-            f.put(0x0D16, (BASE_X + 0xC8) & 0xFF)
-            f.put(0x0D36, (BASE_X + 0xC8) >> 8)
+            f.put(0x0D16, (BASE_X + 0xC0) & 0xFF)
+            f.put(0x0D36, (BASE_X + 0xC0) >> 8)
             f.put(0x0D06, (BASE_Y + 0x98) & 0xFF)
             f.put(0x0D26, (BASE_Y + 0x98) >> 8)
             for _ in range(60):
                 f.call("D8Farore_Follow", long_return=True)
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED)
         finally:
             f.close()
@@ -462,7 +462,7 @@ class TestGarrisonWindBell(unittest.TestCase):
         f = self._fixture()
         try:
             _setup_garrison_room(f)
-            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC8, y=BASE_Y + 0x78, placed=1)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC0, y=BASE_Y + 0x78, placed=1)
             f.cpu.x = 6
             # Simulate already-rung bell in room
             f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN | STATE_BELL_LATCHED | STATE_GATE_OPEN)
@@ -490,7 +490,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertTrue(f.get(0x0403) & 0x20)
             self.assertEqual((f.get(0x0468), f.get(0x068E), f.get(0x0690), f.get(0x0466)), (0, 0, 0, 1))
             self.assertEqual(f.get(0x11), 0x05, "Closed trap shutters must fire $11=$05 on persisted re-entry")
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x98))
 
             # If shutters are already open (0,0,0), persisted re-entry must NOT re-trigger $11=$05
             _setup_garrison_room(f)
@@ -525,7 +525,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(0x2F), 0x06)
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
                              (BASE_X + 0x78, BASE_Y + 0x80))
-            self.assertEqual(_pos(f, 6), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, 6), (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertEqual(f.get(0x0F26), 0x00)  # SprFloor = 0
             self.assertEqual(f.get(0x0F76), 0x00)  # SprHeight = 0
             self.assertEqual(f.get(HOLD_ACTIVE), 0x00)
@@ -575,7 +575,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             # Garrison swap-back OFF treadle on plain floor returns C=0 and knocks louvers shut
             _setup_garrison_room(f)
             f.tile = lambda x, y: 0x00
-            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC8, y=BASE_Y + 0x98, placed=1)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC0, y=BASE_Y + 0x98, placed=1)
             f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN)
             f.put(0x012F, 0x00)
             f.cpu.y = 6
@@ -591,7 +591,7 @@ class TestGarrisonWindBell(unittest.TestCase):
         try:
             # Garrison $0147 -> D8Farore_Draw allocates OAM & renders Head+Body
             _setup_garrison_room(f)
-            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC8, y=BASE_Y + 0x98, placed=1)
+            _stage_companion(f, slot=6, room=GARRISON_ROOM, x=BASE_X + 0xC0, y=BASE_Y + 0x98, placed=1)
             f.word(0xE2, BASE_X)
             f.word(0xE8, BASE_Y + 0x10)
             f.put(0x90, 0x00)
@@ -713,7 +713,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertTrue(f.cpu.c, "D8Farore_Frame must return C=1 (draw) in $0147")
             self.assertEqual(f.get(0x0DD0 + slot), 0x09, "D8Farore_Frame must NOT delete Farore on frame 1")
             self.assertEqual(f.get(0x0DB0 + slot), 0x01, "SprMiscB must be placed")
-            self.assertEqual(_pos(f, slot), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, slot), (BASE_X + 0xC0, BASE_Y + 0x98))
 
             # 5. Real Masks/farore_form.asm L-swap (`FaroreSwap_FrameTick`) activates Playable Farore!
             f.put(0x7F5F71, 0x00)  # Cooldown = 0
@@ -734,7 +734,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(SWAP_ACTIVE), 0x01, "L-press in $0147 must swap to Playable Farore")
             self.assertEqual(f.get(CURRENT_MASK), 0x0A)
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
-                             (BASE_X + 0xC8, BASE_Y + 0x98))
+                             (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertEqual(_pos(f, slot), (BASE_X + 0x78, BASE_Y + 0x80))
 
             # 6. Walk Playable Farore onto treadle -> D8Farore_SyncFromPlayable opens louvers
@@ -767,7 +767,18 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertTrue(f.get(0x0403) & 0x20)
             self.assertTrue(f.get(GARRISON_SRAM_HI) & 0x02)
 
-            # 8b. Bank $61 GarrisonBell_DrawVisuals OAM proof through REAL OAM_AllocateFromRegionB ($0DBA84)
+            # 8b. Prove D8Farore_Draw ACTUALLY emits JSL GarrisonBell_DrawVisuals in compiled ROM!
+            draw_start = self.labels["D8Farore_Draw"]
+            draw_pc = (((draw_start >> 16) & 0x7F) << 15) | (draw_start & 0x7FFF)
+            vis_addr = self.labels["GarrisonBell_DrawVisuals"]
+            jsl_bytes = bytes([0x22, vis_addr & 0xFF, (vis_addr >> 8) & 0xFF, (vis_addr >> 16) & 0xFF])
+            self.assertIn(
+                jsl_bytes,
+                self.rom[draw_pc : draw_pc + 0xE0],
+                "Compiled D8Farore_Draw must emit JSL GarrisonBell_DrawVisuals!",
+            )
+
+            # 8c. Bank $61 GarrisonBell_DrawVisuals OAM proof through REAL OAM_AllocateFromRegionB ($0DBA84)
             f.word(0xE2, BASE_X)
             f.word(0xE8, BASE_Y + 0x10)
             f.word(0x00, 0x1234)
@@ -779,7 +790,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(0x0802), 0xC4, "Open louver upper tile must be $C4")
             self.assertEqual(f.get(0x0806), 0xC4, "Open louver lower tile must be $C4")
             self.assertEqual(f.get(0x080A), 0xC6, "Idle ribbon tile must be $C6")
-            self.assertEqual(f.get(0x080C), 0xC6, "Latched bell X must cant +2px East ($C6)")
+            self.assertEqual(f.get(0x080C), 0xC2, "Latched bell X must cant +2px East ($C2)")
             self.assertEqual(f.get(0x080E), 0xC0, "Brass bell tile must be $C0")
             self.assertEqual(f.get(0x080F), 0x63, "Latched bell must be canted/H-flipped ($63)")
             self.assertEqual(f.get(0x00) | (f.get(0x01) << 8), 0x1234, "DP $00 preserved for shadow")
@@ -792,7 +803,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(0x0812), 0xC2, "Shut louver tile must be $C2")
             self.assertEqual(f.get(0x0818), 0x8E, "Fluttering ribbon X must shift +2px ($8E)")
             self.assertEqual(f.get(0x081A), 0xC8, "Fluttering ribbon tile must be $C8")
-            self.assertEqual(f.get(0x081C), 0xC4, "Idle unlatched bell X must be $C4")
+            self.assertEqual(f.get(0x081C), 0xC0, "Idle unlatched bell X must be $C0")
             self.assertEqual(f.get(0x081F), 0x23, "Idle unlatched bell attr must be $23")
             f.put(WRAM_STATE, STATE_INIT | STATE_LOUVERS_OPEN | STATE_BELL_LATCHED | STATE_GATE_OPEN)
 
@@ -828,7 +839,7 @@ class TestGarrisonWindBell(unittest.TestCase):
             self.assertEqual(f.get(WRAM_FLAGS), FLAG_RESET_DONE)
             self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)),
                              (BASE_X + 0x78, BASE_Y + 0x80))
-            self.assertEqual(_pos(f, slot), (BASE_X + 0xC8, BASE_Y + 0x98))
+            self.assertEqual(_pos(f, slot), (BASE_X + 0xC0, BASE_Y + 0x98))
             self.assertTrue(f.get(WRAM_STATE) & STATE_BELL_LATCHED, "Reset must preserve latched bell")
         finally:
             f.close()
