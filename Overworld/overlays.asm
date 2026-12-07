@@ -1600,5 +1600,62 @@ MakuTree_MouthOpenAnimation:
 }
 
 MakuMouth_Bank34End:
-assert pc() <= $34F000, "MakuTree_MouthOpenAnimation exceeded Bank $34 tail ($34EE00-$34EFFF)"
+
+; =========================================================
+; Mount Snowpeak ($03-$07) Frigid Water Hazard
+; Hooked at $079657 (LinkState_Swimming .not_diving, replaces STZ $3A : STZ $3C).
+; Entry/Exit: M=8, X=8, DBR=$07, D=$0000. Preserves X, Y, DBR, M/X.
+; Even with Flippers, swimming unfrozen Snowpeak water deals periodic cold
+; damage (gated by $031F blink timer) and recoils Link backward so Ice Rod
+; water freezing ($00B7) is required to cross safely.
+Snowpeak_FrigidWaterCheck:
+{
+  STZ.b $3A
+  STZ.b $3C
+  LDA.b $1B : BNE .done               ; outdoors only
+  LDA.b $10 : CMP.b #$09 : BNE .done  ; Overworld module only
+  LDA.b $11 : BNE .done               ; normal play only (not scrolling/transition)
+  LDA.b $8A : CMP.b #$03 : BCC .done
+  CMP.b #$08 : BCS .done              ; Snowpeak areas $03-$07 only
+  LDA.l $7EF356 : BEQ .done           ; without Flippers, vanilla drowning handles it
+  LDA.w $031F : BNE .done             ; respect hurt/blink invincibility (~58f cadence)
+  LDA.w $037B : BNE .done             ; respect invincibility
+  LDA.w $0373 : BNE .done             ; don't overwrite already-queued damage
+
+  ; Cold damage: 1 full heart ($08) in Green Mail, half heart ($04) in Blue/Red Mail.
+  LDA.l $7EF35B : BNE .armored
+    LDA.b #$08
+    BRA .set_dmg
+  .armored
+    LDA.b #$04
+  .set_dmg
+  STA.w $0373
+
+  ; Clear Zora diving if active, then recoil backward opposite Link's facing ($2F).
+  STZ.w $0AAB                         ; !ZoraDiving = 0
+  LDA.b #$01 : STA.b $4D              ; LinkState_Swimming -> LinkState_Recoil
+  LDA.b #$0A : STA.b $46              ; 10-frame pushback timer
+  LDA.b #$04 : STA.b $24              ; small hop so Z-arc lands cleanly ($24=$FF,$29=$FF)
+  STZ.b $25
+  LDA.b #$10 : STA.b $29
+  PHX
+  LDA.b $2F : LSR A : AND.b #$03 : TAX
+  LDA.l .recoil_y, X : STA.b $27
+  LDA.l .recoil_x, X : STA.b $28
+  PLX
+.done
+  RTL
+
+.recoil_y db $14, $EC, $00, $00       ; facing U->push D, D->U, L->0, R->0
+.recoil_x db $00, $00, $14, $EC       ; facing U->0, D->0, L->R, R->L
+}
+Snowpeak_FrigidWaterBank34End:
+assert pc() <= $34F000, "MakuTree_MouthOpenAnimation/Snowpeak_FrigidWater exceeded Bank $34 tail ($34EE00-$34EFFF)"
+pullpc
+
+pushpc
+assert read4($079657) == $3C643A64, "LinkState_Swimming .not_diving STZ $3A : STZ $3C at $079657 moved"
+org $079657 ; @hook module=Overworld name=Snowpeak_FrigidWaterCheck kind=jsl target=Snowpeak_FrigidWaterCheck expected_m=8 expected_x=8 protected_size=4
+  JSL Snowpeak_FrigidWaterCheck
+assert pc() == $07965B
 pullpc

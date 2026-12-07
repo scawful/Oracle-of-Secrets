@@ -20,9 +20,10 @@
 ;     area's Source/Current there, so a new tier appears on the next area load
 ;     or screen transition and uses the existing rain overlay ($9F) and rain
 ;     SFX1 ($01) paths. Rain and Storm both use the vanilla rain overlay, which
-;     already animates lightning and thunder. Overcast and Alpine snow carry no
-;     new visuals yet (no overlay or palette writes): the tier is tracked so a
-;     later pass can add a tint without changing this state model.
+;     already animates lightning and thunder. Alpine snow (tiers 2-3) selects
+;     the Falling Snow overlay ($9D) without rain SFX or lightning/thunder.
+;     Overcast carries no new visuals yet: the tier is tracked so a later pass
+;     can add a tint without changing this state model.
 ;   - Weather_IsRainSfxActive replaces the $7EE00E-only checks in the
 ;     ZSCustomOverworld ambient-SFX restore and RainAnimation backup.
 ;   - Ambient weather never runs during the intro: it needs GameState >= 2 and
@@ -41,7 +42,7 @@
 !WB_NONE      = 0 ; no ambient weather (Abyss, Sky, special OW, permanent-rain areas)
 !WB_TEMPERATE = 1 ; Clear / Overcast / Rain / Storm
 !WB_COASTAL   = 2 ; Clear / Overcast / Rain / Storm
-!WB_ALPINE    = 3 ; Clear / Overcast / Snow (tiers 2-3 tracked, no rain visuals)
+!WB_ALPINE    = 3 ; Clear / Overcast / Falling Snow ($9D overlay on tiers 2-3, no rain SFX)
 !WB_ARID      = 4 ; Clear / Overcast only
 !WB_SHELTERED = 5 ; Clear / Overcast only (canopy keeps Lost Woods mist/sunbeams)
 
@@ -163,6 +164,25 @@ Weather_IsAmbientRainHere:
   RTS
 }
 
+; C=1 when the resolved ambient tier shows falling snow here (Alpine tiers 2-3,
+; not story, not Song of Storms).
+Weather_IsAmbientSnowHere:
+{
+  LDA.l $7EE00E : BNE .no
+  LDA.l Weather_Source : BNE .no
+  JSR Weather_AmbientEligible : BCC .no
+  LDA.l Weather_Current : CMP.b #$02 : BCC .no
+  LDX.b $8A
+  LDA.l Weather_BiomeClass, X
+  CMP.b #!WB_ALPINE : BEQ .yes
+.no
+  CLC
+  RTS
+.yes
+  SEC
+  RTS
+}
+
 ; A = global sheet ID. C=1 when it is one of the 4 sheets of the active
 ; overworld spriteset (SpriteBlockset $00DB57 + $0AA3 * 4). Keeps X.
 Weather_IsSheetLoaded:
@@ -195,7 +215,9 @@ Weather_IsSheetLoaded:
 
 ; Overlay readers (replaces Part0Storm_CarryClearIfStorm in ZSCustomOverworld).
 ; C=0 when it rains here (story, Song of Storms or ambient), C=1 otherwise.
-; Keeps the caller's M/X, X and Y; clobbers A.
+; When ambient Alpine snow (tiers 2-3) is active, returns C=1 (no rain SFX/$9F)
+; and selects the Falling Snow overlay ($009D) in X for Overworld_ReloadSubscreenOverlay.
+; Keeps the caller's M/X and Y (and X except on Alpine snow); clobbers A.
 Weather_CarryClearIfRain:
 {
   PHP
@@ -209,6 +231,13 @@ Weather_CarryClearIfRain:
     BRA .not_rain
   .check_ambient
   JSR Weather_IsAmbientRainHere : BCS .rain
+  JSR Weather_IsAmbientSnowHere : BCC .not_rain
+    REP #$10
+    PLY : PLX
+    LDX.w #$009D
+    PLP
+    SEC
+    RTL
   .not_rain
   REP #$10
   PLY : PLX
