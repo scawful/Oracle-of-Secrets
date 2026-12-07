@@ -24,7 +24,7 @@ D1 assets (`d1_grotto_v6` geometry/palettes), or OOSG source sheet hashes (`$EC`
      - Fixes `rooms` to `["0F7"]`, preserves OOSG World-3 `$EC` (Slot 1), routes
        `Slot 0 (0x0A/0x00)` & `Slot 2 (0x15/0x11/0xE8)` in Bank `$70`, adds monotonic
        golden sandstone `Pal 2 LO == HI`, walkable corner separation, `44` wall classes,
-       and un-clipped `PalaceOfWinds1/2` + `md03` DFR1 doors at `$70FA00..$70FFFF`.
+       and un-clipped `PalaceOfWinds1/2` + `md03` DFR1 doors at `$58D800..$58DFFF`.
 
   4. `dragon_ship_timber` + `_bs09` + `_0c0` (D7 Dread Galleon, 22 rooms):
      - Three `(bs, pal)` sibling kits (`$97` 18 rooms `bs=$03 pal=$04`, `$98` 3 rooms
@@ -1980,9 +1980,9 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         prefix="WindTribe",
         df_basename="wind_tribe",
         room_styles=["86"],
-        stream_bank="0x70",
-        org_snes=0x70FA00,
-        end_snes=0x710000,
+        stream_bank="0x58",
+        org_snes=0x58D800,
+        end_snes=0x58E000,
         stamps=stamps,
         lip_walk=wpk["lip_walk"],
         initial_solid_chars=wpk["solid_chars"],
