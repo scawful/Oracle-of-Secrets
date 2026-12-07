@@ -2,27 +2,26 @@
 pushpc
   ; Map $1A p2 ($09:CF31 / PC $04CF31)
   assert read2($2896EC) == $CF31, "Map $1A p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09CF40) == $FF, "Map $1A p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF3D) == $FF, "Map $1A p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
   org $09CF31
-    db $12, $2F, $A9
     db $11, $06, $CD
     db $14, $11, $CC
     db $07, $16, $A9
     db $0E, $0A, $CC
     db $FF
 
-  ; Map $1B p2 ($09:CF41 / PC $04CF41)
-  assert read2($2896EE) == $CF41, "Map $1B p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09CF47) == $FF, "Map $1B p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09CF41
+  ; Map $1B p2 ($09:CF3E / PC $04CF3E)
+  assert read2($2896EE) == $CF3E, "Map $1B p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF44) == $FF, "Map $1B p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CF3E
     db $19, $1A, $CC
     db $12, $0F, $A9
     db $FF
 
-  ; Map $1C p2 ($09:CF48 / PC $04CF48)
-  assert read2($2896F0) == $CF48, "Map $1C p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09CF57) == $FF, "Map $1C p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09CF48
+  ; Map $1C p2 ($09:CF45 / PC $04CF45)
+  assert read2($2896F0) == $CF45, "Map $1C p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF54) == $FF, "Map $1C p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CF45
     db $13, $0F, $CC
     db $0F, $08, $A9
     db $1C, $19, $CD
@@ -30,10 +29,10 @@ pushpc
     db $13, $16, $CC
     db $FF
 
-  ; Map $32 p2 ($09:D00E / PC $04D00E)
-  assert read2($28971C) == $D00E, "Map $32 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09D020) == $FF, "Map $32 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09D00E
+  ; Map $32 p2 ($09:D00B / PC $04D00B)
+  assert read2($28971C) == $D00B, "Map $32 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09D01D) == $FF, "Map $32 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09D00B
     db $0D, $13, $41
     db $04, $10, $41
     db $19, $06, $55
@@ -42,10 +41,10 @@ pushpc
     db $04, $16, $CC
     db $FF
 
-  ; Map $35 p2 ($09:D03A / PC $04D03A)
-  assert read2($289722) == $D03A, "Map $35 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09D049) == $FF, "Map $35 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09D03A
+  ; Map $35 p2 ($09:D037 / PC $04D037)
+  assert read2($289722) == $D037, "Map $35 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09D046) == $FF, "Map $35 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09D037
     db $05, $12, $BA
     db $0E, $0A, $41
     db $18, $15, $58
