@@ -106,6 +106,7 @@ def _assemble_farore_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         "Sprite_Farore_Main: INC.w $1FF4 : RTS\n"
         "Farore_Beat25Pedestal_Prep_Long: RTL\n"
         "Farore_Beat25Pedestal_Main_Long: RTL\n"
+        "GarrisonBell_DrawVisuals: RTL\n"
         f"{draw_block}\n"
         f'incsrc "{ROOT / "Sprites/NPCs/farore_d8_follow.asm"}"\n'
     )

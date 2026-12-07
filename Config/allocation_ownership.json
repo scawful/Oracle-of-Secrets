@@ -7275,7 +7275,7 @@
       "status": "shared",
       "condition": {},
       "lifetime": "Volatile 4-byte WRAM block: GarrisonBell_State ($7ECFFC), GarrisonBell_RoomLo ($7ECFFD), GarrisonBell_AnimTimer ($7ECFFE), GarrisonBell_Flags ($7ECFFF).",
-      "reset": "Resets on room change; latched bell bit persists via vanilla room flags ($7EF001+(!GarrisonBell_Room*2)).",
+      "reset": "Resets on room change; latched bell bit persists via OOSR v2 ExtendedRoomFlags_140 ($7EF32F for $0147, 0 new SRAM bytes).",
       "save": "Volatile WRAM; latched bell persisted in vanilla room flags.",
       "provenance": [
         "shared:Dungeons/garrison_wind_bell.asm"

@@ -471,6 +471,12 @@ assert read1(($220000|read2($228000+$24C))+2) == $03 && read1($0ED460+(read1(($2
 if read2($228000+$250) >= $8000
   assert read1(($220000|read2($228000+$250))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$250))+1)*4)) == $04, "room $128 header no longer matches kit lw_houses_timber"
 endif
+if read2($22FE00+$0E) >= $8000
+  assert read1(($220000|read2($22FE00+$0E))+2) == $03 && read1($0ED460+(read1(($220000|read2($22FE00+$0E))+1)*4)) == $04, "room $147 header no longer matches kit lw_houses_timber"
+endif
+if read2($22FE00+$10) >= $8000
+  assert read1(($220000|read2($22FE00+$10))+2) == $03 && read1($0ED460+(read1(($220000|read2($22FE00+$10))+1)*4)) == $04, "room $148 header no longer matches kit lw_houses_timber"
+endif
 if read2($22FE00+$1E) >= $8000
   assert read1(($220000|read2($22FE00+$1E))+2) == $03 && read1($0ED460+(read1(($220000|read2($22FE00+$1E))+1)*4)) == $04, "room $14F header no longer matches kit lw_houses_timber"
 endif

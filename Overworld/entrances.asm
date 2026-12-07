@@ -685,16 +685,18 @@ if !OOSX_EntNeedsInit == 1
     ; Slot #6 ($FFFF) reserved margin for Act III OW $84 Loomi Temple (Ent $89).
     ; Slot #7: Lyra Ship $AD upper cabin doorway (tile16 (15,21), cell $0A9E)
     ; -> Ent $8A -> Captain's Cabin room $0126 (OOSX Exit row $50 returns to $AD).
-    dw $0063, $0063, $0063, $0018, $0090, $00A0, $FFFF, $00AD
-    fillbyte $FF : fill 240
+    ; Slot #8: Royal Garrison $83/$8B Gatehouse Arch (tile16 (15..16,33), cell $109E)
+    ; -> Ent $8B -> Wind-Bell Gallery room $0147 (OOSX Exit row $51 returns to $83/$8B).
+    dw $0063, $0063, $0063, $0018, $0090, $00A0, $FFFF, $00AD, $0083
+    fillbyte $FF : fill 238
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362, $10BC, $031E, $08CE, $FFFF, $0A9E
-    fillbyte $FF : fill 240
+    dw $035C, $0360, $0362, $10BC, $031E, $08CE, $FFFF, $0A9E, $109E
+    fillbyte $FF : fill 238
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
-    db $33, $33, $33, $87, $88, $47, $FF, $8A
-    fillbyte $FF : fill 248
+    db $33, $33, $33, $87, $88, $47, $FF, $8A, $8B
+    fillbyte $FF : fill 247
   assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
   Overworld_ExpandedEntrances_End:
   pullpc
@@ -711,6 +713,14 @@ else
     org $5E800E : dw $00AD
     org $5E810E : dw $0A9E
     org $5E8207 : db $8A
+    pullpc
+  endif
+  ; Conditional slot #8 init for pre-OOSX base ROMs: Royal Garrison $83/$8B Gatehouse Arch -> Ent $8B.
+  if read4($68A000) != $58534F4F && read2($5E8010) == $FFFF && read2($5E8110) == $FFFF && read1($5E8208) == $FF
+    pushpc
+    org $5E8010 : dw $0083
+    org $5E8110 : dw $109E
+    org $5E8208 : db $8B
     pullpc
   endif
 endif
@@ -738,6 +748,32 @@ if read2($0F8114) == $0000 && read2($0F9E14) == $FFFF
   org $0F9E14 : dw $0000                                 ; Exit ($0F:9D00 + $8A*2)
   org $0F9F8A : db $12                                   ; Music ($0F:9F00 + $8A)
   org $0FA08A : db $00                                   ; Extra ($0F:A000 + $8A)
+  pullpc
+endif
+
+; Expanded Entrance $8B: Royal Garrison ($83/$8B) Gatehouse Arch -> Wind-Bell Gallery ($0147).
+; Single-screen NW quadrant (layout=0, S0 south exit door at (14,26), N0 shutter to $0148,
+; blockset=3, dungeon_id=$26, music=$14). Conditional-init yields once Yaze saves Ent $8B.
+if read2($0F8116) == $0000 && read2($0F9E16) == $FFFF
+  pushpc
+  org $0F8116 : dw $0147                                 ; Room ($0F:8000 + $8B*2)
+  org $0F8658 : db $29, $28, $29, $29, $0E, $0E, $0E, $0F ; ScrollEdge ($0F:8200 + $8B*8)
+  org $0F8B16 : dw $0E00                                 ; XScroll ($0F:8A00 + $8B*2)
+  org $0F8D16 : dw $2810                                 ; YScroll ($0F:8C00 + $8B*2)
+  org $0F8F16 : dw $28D8                                 ; YPos ($0F:8E00 + $8B*2)
+  org $0F9116 : dw $0E78                                 ; XPos ($0F:9000 + $8B*2)
+  org $0F9316 : dw $0087                                 ; CamY ($0F:9200 + $8B*2)
+  org $0F9516 : dw $007F                                 ; CamX ($0F:9400 + $8B*2)
+  org $0F968B : db $03                                   ; Blockset ($0F:9600 + $8B)
+  org $0F978B : db $00                                   ; Floor ($0F:9700 + $8B)
+  org $0F988B : db $26                                   ; Dungeon ($0F:9800 + $8B = Hyrule Garrison Armory)
+  org $0F998B : db $01                                   ; Door ($0F:9900 + $8B = walk up from south door)
+  org $0F9A8B : db $00                                   ; LadderBG ($0F:9A00 + $8B)
+  org $0F9B8B : db $00                                   ; Scrolling ($0F:9B00 + $8B)
+  org $0F9C8B : db $00                                   ; ScrollQuad ($0F:9C00 + $8B = NW quad)
+  org $0F9E16 : dw $0000                                 ; Exit ($0F:9D00 + $8B*2)
+  org $0F9F8B : db $14                                   ; Music ($0F:9F00 + $8B)
+  org $0FA08B : db $00                                   ; Extra ($0F:A000 + $8B)
   pullpc
 endif
 

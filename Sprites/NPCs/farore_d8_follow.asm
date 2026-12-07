@@ -1028,6 +1028,11 @@ D8Farore_Draw:
   JSR D8Farore_EmitOam16
   PLY : PLX
 
+if defined("GARRISON_WIND_BELL_DEFINED")
+  JSL GarrisonBell_IsRoom : BCC .done
+    JSL GarrisonBell_DrawVisuals
+endif
+
 .done
   PLB : PLP
   RTL

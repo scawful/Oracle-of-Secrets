@@ -450,6 +450,15 @@ FaroreSwap_OverlayLinkBuffer:
   LDA.l FaroreSwap_LinkTilesRow0+$C0, X : STA.w $1D40, X ; VRAM $5EA0..$5EFF ($EA/$EC/$EE top)
   LDA.l FaroreSwap_LinkTilesRow1+$C0, X : STA.w $1F40, X ; VRAM $5FA0..$5FFF ($EA/$EC/$EE bot)
   DEX : DEX : BPL .loop
+if defined("GARRISON_WIND_BELL_DEFINED")
+  JSL GarrisonBell_IsRoom : BCC .no_gbell_buf
+  LDX.w #$013E
+.gbell_loop
+  LDA.l GarrisonBell_OamTilesRow0, X : STA.w $1800, X ; VRAM $5C00..$5C9F ($C0/$C2/$C4/$C6/$C8 top)
+  LDA.l GarrisonBell_OamTilesRow1, X : STA.w $1A00, X ; VRAM $5D00..$5D9F ($D0/$D2/$D4/$D6/$D8 bot)
+  DEX : DEX : BPL .gbell_loop
+.no_gbell_buf
+endif
   RTL
 }
 
@@ -484,6 +493,22 @@ FaroreSwap_OverlayLinkVram:
   SEP #$20
   LDA.b #$01 : STA.l $00420B
   REP #$20
+if defined("GARRISON_WIND_BELL_DEFINED")
+  JSL GarrisonBell_IsRoom : BCC .no_gbell_vram
+  LDA.w #$5C00 : STA.l $002116
+  LDA.w #GarrisonBell_OamTilesRow0 : STA.l $004302
+  LDA.w #$0140 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  LDA.w #$5D00 : STA.l $002116
+  LDA.w #GarrisonBell_OamTilesRow1 : STA.l $004302
+  LDA.w #$0140 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+.no_gbell_vram
+endif
   RTL
 }
 
@@ -601,6 +626,200 @@ FaroreSwap_LinkTilesRow1:
   db $88, $70, $90, $60, $E0, $00, $F0, $E0, $F0, $E0, $E0, $00, $00, $00, $00, $00
   db $F8, $00, $F0, $00, $E0, $00, $10, $00, $10, $00, $E0, $00, $00, $00, $00, $00
 assert pc()-FaroreSwap_LinkTilesRow1 == $0180
+
+if defined("GARRISON_WIND_BELL_DEFINED")
+; ==============================================================================
+; Royal Garrison Wind-Bell Gallery ($0147) Visual Feedback (Bank $61)
+; ==============================================================================
+; Renders 4 16x16 OAM sprites in $0147 using static global OBJ1 (SP-1, $23):
+;   Slot 0: Upper Wooden Louver ($C2 Shut / $C4 Open) at room-local ($98, $70)
+;   Slot 1: Lower Wooden Louver ($C2 Shut / $C4 Open) at room-local ($98, $80)
+;   Slot 2: Crimson Wind Ribbon ($C6 Limp / $C8 Flutter) at room-local ($8C, $78)
+;   Slot 3: Hanging Brass Wind-Bell ($C0 idle / swaying / latched) at ($C4, $60)
+; Zero runtime VBlank DMA, zero Bank $3A bytes, zero D8 VRAM/OAM impact.
+; Entry: M/X=8, DBR=$00 (called from D8Farore_Draw). Preserves A/X/Y/P/DBR & $00..$05,$90..$93.
+; ==============================================================================
+!GBell_RoomBaseX = ((!GarrisonBell_Room&$0F)*$0200)
+!GBell_RoomBaseY = ((!GarrisonBell_Room>>4)*$0200)
+
+GarrisonBell_DrawVisuals:
+{
+  PHP : PHB : PEA $0000 : PLB : PLB
+  REP #$30 : PHA : PHX : PHY
+  LDA.b $90 : PHA : LDA.b $92 : PHA
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  SEP #$30
+
+  ; Allocate 4 OAM slots (16 bytes) from Region B (behind Link, above BG2 pit)
+  LDA.b #$10 : JSL $0DBA84 ; OAM_AllocateFromRegionB
+
+  ; --- Slot 0 & 1: Wooden Louvers ($C2 Shut / $C4 Open) at ($98,$70) & ($98,$80) ---
+  LDA.l GarrisonBell_State : BIT.b #!GBellState_LouversOpen : BNE .louvers_open
+    LDA.b #$C2 : BRA .louver_chr_ok
+.louvers_open
+  LDA.b #$C4
+.louver_chr_ok
+  STA.b $04
+  LDA.b #$23 : STA.b $05 ; Priority 2, SP-1 (OBJ1), Page 1
+
+  REP #$20
+  LDA.w #(!GBell_RoomBaseX+$0098) : STA.b $00
+  LDA.w #(!GBell_RoomBaseY+$0070) : STA.b $02
+  SEP #$20
+  LDY.b #$00
+  JSR GarrisonBell_EmitOam16
+
+  REP #$20
+  LDA.w #(!GBell_RoomBaseX+$0098) : STA.b $00
+  LDA.w #(!GBell_RoomBaseY+$0080) : STA.b $02
+  SEP #$20
+  LDY.b #$04
+  JSR GarrisonBell_EmitOam16
+
+  ; --- Slot 2: Crimson Wind Ribbon ($C6 Limp / $C8 Flutter) at ($8C,$78) ---
+  LDA.b #$C6 : STA.b $04
+  LDA.b #$23 : STA.b $05
+  REP #$20
+  LDA.w #(!GBell_RoomBaseX+$008C) : STA.b $00
+  LDA.w #(!GBell_RoomBaseY+$0078) : STA.b $02
+  SEP #$20
+  LDA.l GarrisonBell_AnimTimer : BEQ .ribbon_emit
+  LDA.l GarrisonBell_State : BIT.b #!GBellState_Flutter : BEQ .ribbon_emit
+    LDA.b #$C8 : STA.b $04
+    LDA.l GarrisonBell_AnimTimer : BIT.b #$04 : BEQ .ribbon_emit
+      REP #$20
+      INC.b $00 : INC.b $00
+      DEC.b $02
+      SEP #$20
+.ribbon_emit
+  LDY.b #$08
+  JSR GarrisonBell_EmitOam16
+
+  ; --- Slot 3: Hanging Brass Wind-Bell ($C0) at ($C4,$60) ---
+  LDA.b #$C0 : STA.b $04
+  LDA.b #$23 : STA.b $05
+  REP #$20
+  LDA.w #(!GBell_RoomBaseX+$00C4) : STA.b $00
+  LDA.w #(!GBell_RoomBaseY+$0060) : STA.b $02
+  SEP #$20
+  LDA.l GarrisonBell_State : BIT.b #!GBellState_BellLatched : BEQ .bell_emit
+    LDA.l GarrisonBell_AnimTimer : BEQ .bell_latched_still
+      ; Active ring sway: oscillate +-2px and flip every 4 frames
+      BIT.b #$04 : BEQ .bell_sway_left
+        REP #$20 : INC.b $00 : INC.b $00 : SEP #$20
+        LDA.b #$63 : STA.b $05 ; H-flip + Priority 2 + SP-1 + Page 1
+        BRA .bell_emit
+.bell_sway_left
+      REP #$20 : DEC.b $00 : DEC.b $00 : SEP #$20
+      BRA .bell_emit
+.bell_latched_still
+    ; Latched on its stay: visibly canted East (+2px, H-flipped)
+    REP #$20 : INC.b $00 : INC.b $00 : SEP #$20
+    LDA.b #$63 : STA.b $05
+.bell_emit
+  LDY.b #$0C
+  JSR GarrisonBell_EmitOam16
+
+  REP #$30
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLA : STA.b $92 : PLA : STA.b $90
+  PLY : PLX : PLA
+  PLB : PLP
+  RTL
+}
+
+; Emits one 16x16 OAM sprite from world coords ($00,$02) relative to BG2 scroll ($E2,$E8).
+; In: M/X=8, DBR=$00, $00=worldX16, $02=worldY16, $04=chr, $05=attr, Y=OAM byte offset (0,4,8,12).
+GarrisonBell_EmitOam16:
+{
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
+  CMP.w #$0100 : BCC .x_ok
+  CMP.w #$FFF1 : BCC .offscreen
+    LDA.w #$0003 : BRA .x_ext
+.x_ok
+  LDA.w #$0002
+.x_ext
+  SEP #$20
+  PHA ; save ext byte
+  REP #$20
+  LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  BCS .offscreen_pop
+
+  LDA.b $00 : STA.b ($90), Y : INY
+  LDA.b $02 : STA.b ($90), Y : INY
+  LDA.b $04 : STA.b ($90), Y : INY
+  LDA.b $05 : STA.b ($90), Y
+  TYA : LSR #2 : TAY
+  PLA : STA.b ($92), Y
+  RTS
+
+.offscreen
+  SEP #$20
+  BRA .hide
+.offscreen_pop
+  PLA
+.hide
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y
+  TYA : LSR #2 : TAY
+  LDA.b #$02 : STA.b ($92), Y
+  RTS
+}
+
+; 5 x 16x16 (640 B = 2 x 320 B rows) SP-1 (OBJ1) 4BPP Wind-Bell Gallery tiles:
+;   $C0 = Hanging Brass Wind-Bell   $C2 = Wooden Louvers (Shut)
+;   $C4 = Wooden Louvers (Open)     $C6 = Crimson Wind Ribbon (Limp)
+;   $C8 = Crimson Wind Ribbon (Fluttering)
+GarrisonBell_OamTilesRow0:
+  db $02, $01, $03, $01, $06, $01, $0C, $03, $0C, $03, $18, $07, $18, $07, $10, $0F
+  db $03, $01, $03, $01, $07, $00, $0B, $00, $0B, $00, $17, $00, $17, $00, $1F, $00
+  db $40, $80, $C0, $80, $60, $80, $30, $E0, $30, $E0, $18, $F0, $18, $F0, $68, $F0
+  db $C0, $80, $C0, $80, $E0, $00, $F0, $00, $F0, $00, $F8, $00, $F8, $00, $E8, $10
+  db $5F, $2F, $70, $2F, $50, $2F, $7F, $00, $5F, $2F, $50, $2F, $50, $2F, $7F, $00
+  db $7F, $20, $70, $2F, $50, $20, $7F, $00, $5F, $20, $50, $2F, $50, $20, $7F, $00
+  db $FA, $F4, $0E, $F4, $0A, $F4, $FE, $00, $FA, $F4, $0A, $F4, $0A, $F4, $FE, $00
+  db $FE, $04, $0E, $F4, $0A, $04, $FE, $00, $FA, $04, $0A, $F4, $0A, $04, $FE, $00
+  db $5F, $2F, $7F, $20, $50, $20, $50, $20, $5F, $2F, $5F, $20, $50, $20, $50, $20
+  db $7F, $20, $7F, $20, $50, $20, $50, $20, $5F, $20, $5F, $20, $50, $20, $50, $20
+  db $FA, $F4, $FE, $04, $0A, $04, $0A, $04, $FA, $F4, $FA, $04, $0A, $04, $0A, $04
+  db $FE, $04, $FE, $04, $0A, $04, $0A, $04, $FA, $04, $FA, $04, $0A, $04, $0A, $04
+  db $0E, $00, $15, $00, $11, $06, $0E, $00, $09, $02, $09, $02, $09, $06, $09, $07
+  db $0E, $00, $1B, $0A, $19, $08, $0E, $00, $0D, $04, $0D, $04, $09, $00, $08, $01
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $00
+  db $00, $00, $38, $00, $57, $00, $40, $19, $38, $06, $0F, $03, $03, $00, $00, $00
+  db $00, $00, $38, $00, $6F, $28, $66, $26, $39, $01, $0C, $03, $03, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $C0, $00, $30, $40, $0C, $90, $C2, $E0, $F2, $30
+  db $00, $00, $00, $00, $00, $00, $C0, $00, $B0, $80, $6C, $60, $1E, $DC, $CE, $3C
+assert pc()-GarrisonBell_OamTilesRow0 == $0140
+GarrisonBell_OamTilesRow1:
+  db $30, $0F, $30, $0F, $60, $1F, $70, $0F, $7F, $00, $39, $1E, $02, $01, $01, $00
+  db $2F, $00, $2F, $00, $5F, $00, $4F, $00, $7F, $00, $3F, $00, $03, $00, $01, $00
+  db $64, $F8, $E4, $F8, $E2, $FC, $F2, $FC, $FE, $00, $9C, $78, $40, $80, $80, $00
+  db $E4, $18, $E4, $18, $E2, $1C, $F2, $0C, $FE, $00, $FC, $00, $C0, $00, $80, $00
+  db $5F, $2F, $50, $2F, $50, $2F, $7F, $00, $5F, $2F, $70, $2F, $50, $2F, $7F, $00
+  db $5F, $20, $50, $2F, $50, $20, $7F, $00, $7F, $20, $70, $2F, $50, $20, $7F, $00
+  db $FA, $F4, $0A, $F4, $0A, $F4, $FE, $00, $FA, $F4, $0E, $F4, $0A, $F4, $FE, $00
+  db $FA, $04, $0A, $F4, $0A, $04, $FE, $00, $FE, $04, $0E, $F4, $0A, $04, $FE, $00
+  db $5F, $2F, $5F, $20, $50, $20, $50, $20, $5F, $2F, $7F, $20, $50, $20, $50, $20
+  db $5F, $20, $5F, $20, $50, $20, $50, $20, $7F, $20, $7F, $20, $50, $20, $50, $20
+  db $FA, $F4, $FA, $04, $0A, $04, $0A, $04, $FA, $F4, $FE, $04, $0A, $04, $0A, $04
+  db $FA, $04, $FA, $04, $0A, $04, $0A, $04, $FE, $04, $FE, $04, $0A, $04, $0A, $04
+  db $09, $03, $04, $03, $04, $03, $07, $03, $07, $03, $03, $01, $03, $00, $00, $00
+  db $0C, $05, $04, $00, $04, $00, $04, $03, $04, $03, $02, $01, $03, $00, $00, $00
+  db $80, $00, $C0, $80, $C0, $80, $C0, $80, $80, $00, $80, $00, $00, $00, $00, $00
+  db $80, $00, $40, $80, $40, $80, $40, $80, $80, $00, $80, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $3E, $0C, $0C, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $32, $0C, $0C, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+assert pc()-GarrisonBell_OamTilesRow1 == $0140
+endif
 endif
 
 assert pc() <= $620000, "Masks/farore_form.asm exceeded Bank $61"

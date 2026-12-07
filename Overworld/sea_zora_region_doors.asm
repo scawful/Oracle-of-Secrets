@@ -76,12 +76,25 @@ endif
   ; dark opening spans X=$0AF0..$0B0F so Link's center $22+8 is inside iff
   ; $22 in [$0AE8..$0B07], covering cells $0A9C/$0A9E/$0AA0) -> Ent $8A ->
   ; Captain's Cabin room $0126 (expanded row #7, OOSX Exit row $50).
-  CMP.w #$00AD : BNE .not_ours
+  CMP.w #$00AD : BNE .not_lyra_ship
     CPY.w #$0A9C : BCC .not_ours
     CPY.w #$0AA2 : BCS .not_ours
     LDA.b $22 : CMP.w #$0AE8 : BCC .not_ours
                 CMP.w #$0B08 : BCS .not_ours
     LDY.w #$0A9E
+    BRA .enter
+  .not_lyra_ship
+
+  ; Royal Garrison ($83/$8B tall area, parent $83; cell = row*$80 + col*2).
+  ; Gatehouse Arch doorway at x=15..16, y=33 (cells $109C/$109E/$10A0; world
+  ; opening X=$06F0..$070F so Link's $22 in [$06E8..$0707]) -> Ent $8B ->
+  ; Wind-Bell Gallery room $0147 (expanded row #8, OOSX Exit row $51).
+  CMP.w #$0083 : BNE .not_ours
+    CPY.w #$109C : BCC .not_ours
+    CPY.w #$10A2 : BCS .not_ours
+    LDA.b $22 : CMP.w #$06E8 : BCC .not_ours
+                CMP.w #$0708 : BCS .not_ours
+    LDY.w #$109E
     BRA .enter
   .not_ours
   CLC : RTL

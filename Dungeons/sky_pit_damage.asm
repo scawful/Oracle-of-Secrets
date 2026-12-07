@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 83
+  !PIT_DAMAGE_EXT_WORDS = 84
 else
-  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009.
-  !PIT_DAMAGE_EXT_WORDS = 80
+  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009 + Garrison $0147.
+  !PIT_DAMAGE_EXT_WORDS = 81
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -104,6 +104,9 @@ endif
   ; D1 Mushroom Grotto chasm room $0009: holewarp $4A drops full-size Link into
   ; $4A's sealed center Minish tunnel (hard softlock); pit damage returns to $09 entry.
   dw $0009
+  ; Royal Garrison Wind-Bell Gallery ($0147): chasm fall uses Module07_14 pit recovery
+  ; so GarrisonBell_ResetToAccessibleGround restores Link & Farore cleanly.
+  dw $0147
 RoomsWithPitDamage_Ext_end:
 assert pc() <= $340000, "Extended pit-damage table overflows bank $33"
 assert pc() == $33F860+!PIT_DAMAGE_EXT_BYTES, "Extended pit-damage table size mismatch; update protected_size and the LDX"

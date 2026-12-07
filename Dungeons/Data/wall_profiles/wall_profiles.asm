@@ -90,7 +90,7 @@
 ; group frostpeak_caves_p0e -> frostpeak_caves_p0e: 10E
 ; group kalyxo_fairy_fountain -> kalyxo_fairy_fountain: 008
 ; group graveyard_cavern -> graveyard_cavern: 113
-; group lw_houses_timber -> lw_houses_timber: 0AB 0E9 0F2 0F3 103 104 106 109 10F 118 119 11A 11D 11F 126 128 14F 102 107
+; group lw_houses_timber -> lw_houses_timber: 0AB 0E9 0F2 0F3 103 104 106 109 10F 118 119 11A 11D 11F 126 128 147 148 14F 102 107
 ; group lw_ranch_timber -> lw_ranch_timber: 101 108
 ; group lw_fortune_smith_timber -> lw_fortune_smith_timber: 111 121
 ; group lw_fortune_teller_timber -> lw_fortune_teller_timber: 122
@@ -146,7 +146,7 @@ WallSel_RoomProfile:
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
   db $21, $27, $2C, $04, $11, $04, $25, $13, $25, $00, $0A, $0A, $00, $00, $0B, $03
   db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
+  db $00, $00, $00, $00, $00, $00, $00, $25, $25, $00, $00, $00, $00, $00, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
 !WALLSEL_ABYSS_SHARED_COUNT = 7
@@ -2588,7 +2588,7 @@ WallSel_RoomSyncStyle:
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
   db $9D, $A2, $A8, $00, $8C, $00, $A0, $8E, $A0, $00, $85, $85, $00, $00, $86, $81
   db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0
+  db $00, $00, $00, $00, $00, $00, $00, $A0, $A0, $00, $00, $00, $00, $00, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
   PHP : REP #$30

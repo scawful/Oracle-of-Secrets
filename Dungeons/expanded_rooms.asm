@@ -358,8 +358,10 @@ ExpandedRooms_SyncRoomCopy:
 OOSR_DoorOverrides:
   dw $012A : db !OOSR_DOOR_EAST                      : dw $0038 : dw $0000 ; 0x12A E6 Upper -> 0x038 W0
   dw $0038 : db !OOSR_DOOR_WEST                      : dw $012A : dw $0000 ; 0x038 W0 Upper -> 0x12A E6 (keeps W2->0x037)
-  ; 13 reserved expansion slots + terminator (93 bytes)
-  fillbyte $FF : fill 93
+  dw $0147 : db !OOSR_DOOR_NORTH                     : dw $0148 : dw $0000 ; 0x147 N0 Shutter -> 0x148 S6 Vault
+  dw $0148 : db !OOSR_DOOR_SOUTH                     : dw $0147 : dw $0000 ; 0x148 S6 Door -> 0x147 N0 Gallery
+  ; 11 reserved expansion slots + terminator (79 bytes)
+  fillbyte $FF : fill 79
 
 OOSR_ResolveCardinalDoor:
 {
@@ -485,6 +487,21 @@ OOSR_DoorAdjustCamera:
 .skip_dy
   REP #$20
   RTS
+}
+
+; Allow upper-half South Fancy Exit Doors (TILETYPE $8E at S pos=0, e.g. $0147
+; Wind-Bell Gallery NW quad) to trigger PrepForOverworldExit cleanly while
+; preserving 100% vanilla behavior for lower-half exits and intra-room doors.
+; Entry from $02:B79A: M=8, X=8, DBR=$02, $AA already toggled by EOR #$02.
+OOSR_CheckNorthHalfSouthExit:
+{
+  LDA.b $AA : BEQ .lower_half
+  LDA.w $0114 : CMP.b #$8E : BEQ .exit_ow
+    JML $02B7FA ; intra-room north-half -> south-half scroll (.continue)
+.exit_ow
+  JML $02B7A3   ; STA.b $A2 -> CMP #$8E -> PrepForOverworldExit
+.lower_half
+  JML $02B79E   ; vanilla lower-half South exit / inter-room transition
 }
 
 OOSR2_Bank6C_End:
@@ -872,6 +889,11 @@ org $029431 ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Straight kin
 assert pc() == $029436
 
 ; 16-bit OOSR cardinal door scroll hooks (preserve $02:B670/$02:B711 StraightUp/Down)
+assert read4($02B79A) == $5CD0AAA5, "South exit quadrant check at $02:B79A moved"
+org $02B79A ; @hook module=Dungeons name=OOSR_CheckNorthHalfSouthExit kind=jml target=OOSR_CheckNorthHalfSouthExit expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML OOSR_CheckNorthHalfSouthExit
+assert pc() == $02B79E
+
 assert read4($02B67E) == $C5048EAD && read2($02B68A) == $A0E6, "East door scroll bytes at $02:B67E moved"
 org $02B67E ; @hook module=Dungeons name=OOSR_DoorScroll_East kind=jsl target=OOSR_ResolveCardinalDoor expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=14
   LDA.b #$00

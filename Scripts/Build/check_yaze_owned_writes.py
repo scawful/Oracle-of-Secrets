@@ -141,8 +141,9 @@ UNDERWORLD_EXIT_DATA_ALLOWLIST: tuple[AllowlistSpan, ...] = (
     AllowlistSpan(0x016287, 0x016289, "Overworld/ranch_exit_2e_landing.asm", "exit $2E camera_trigger_x"),
 )
 
-# Conditional-init expanded entrance $8A (Lyra Ship $AD cabin -> room $0126);
-# yields automatically once Yaze saves Ent $8A into the base ROM.
+# Conditional-init expanded entrances $8A (Lyra Ship $AD cabin -> room $0126)
+# and $8B (Royal Garrison $83/$8B Gatehouse Arch -> Wind-Bell Gallery $0147);
+# yield automatically once Yaze saves each entrance into the base ROM.
 EXPANDED_ENTRANCES_ALLOWLIST: tuple[AllowlistSpan, ...] = (
     AllowlistSpan(0x078114, 0x078116, "Overworld/entrances.asm", "Ent $8A room ($0126)"),
     AllowlistSpan(0x078650, 0x078658, "Overworld/entrances.asm", "Ent $8A scroll edges"),
@@ -162,6 +163,24 @@ EXPANDED_ENTRANCES_ALLOWLIST: tuple[AllowlistSpan, ...] = (
     AllowlistSpan(0x079E14, 0x079E16, "Overworld/entrances.asm", "Ent $8A exit ($0000)"),
     AllowlistSpan(0x079F8A, 0x079F8B, "Overworld/entrances.asm", "Ent $8A music ($12)"),
     AllowlistSpan(0x07A08A, 0x07A08B, "Overworld/entrances.asm", "Ent $8A extra ($00)"),
+    AllowlistSpan(0x078116, 0x078118, "Overworld/entrances.asm", "Ent $8B room ($0147)"),
+    AllowlistSpan(0x078658, 0x078660, "Overworld/entrances.asm", "Ent $8B scroll edges"),
+    AllowlistSpan(0x078B16, 0x078B18, "Overworld/entrances.asm", "Ent $8B x_scroll ($0E00)"),
+    AllowlistSpan(0x078D16, 0x078D18, "Overworld/entrances.asm", "Ent $8B y_scroll ($2810)"),
+    AllowlistSpan(0x078F16, 0x078F18, "Overworld/entrances.asm", "Ent $8B y_pos ($28D8)"),
+    AllowlistSpan(0x079116, 0x079118, "Overworld/entrances.asm", "Ent $8B x_pos ($0E78)"),
+    AllowlistSpan(0x079316, 0x079318, "Overworld/entrances.asm", "Ent $8B cam_y ($0087)"),
+    AllowlistSpan(0x079516, 0x079518, "Overworld/entrances.asm", "Ent $8B cam_x ($007F)"),
+    AllowlistSpan(0x07968B, 0x07968C, "Overworld/entrances.asm", "Ent $8B blockset ($03)"),
+    AllowlistSpan(0x07978B, 0x07978C, "Overworld/entrances.asm", "Ent $8B floor ($00)"),
+    AllowlistSpan(0x07988B, 0x07988C, "Overworld/entrances.asm", "Ent $8B dungeon ($26)"),
+    AllowlistSpan(0x07998B, 0x07998C, "Overworld/entrances.asm", "Ent $8B door ($01)"),
+    AllowlistSpan(0x079A8B, 0x079A8C, "Overworld/entrances.asm", "Ent $8B ladder_bg ($00)"),
+    AllowlistSpan(0x079B8B, 0x079B8C, "Overworld/entrances.asm", "Ent $8B scrolling ($00)"),
+    AllowlistSpan(0x079C8B, 0x079C8C, "Overworld/entrances.asm", "Ent $8B scroll_quad ($00)"),
+    AllowlistSpan(0x079E16, 0x079E18, "Overworld/entrances.asm", "Ent $8B exit ($0000)"),
+    AllowlistSpan(0x079F8B, 0x079F8C, "Overworld/entrances.asm", "Ent $8B music ($14)"),
+    AllowlistSpan(0x07A08B, 0x07A08C, "Overworld/entrances.asm", "Ent $8B extra ($00)"),
 )
 
 

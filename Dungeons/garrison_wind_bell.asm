@@ -23,11 +23,14 @@
 ; Exclusive WRAM: $7ECFFC-$7ECFFF (4 B; disjoint from $7ECFF7 and $7ECFF8-$7ECFFB).
 ; =============================================================================
 
-; Easily swappable room & vanilla room-flag persistence constants (0 new SRAM):
-!GarrisonBell_Room          = $00AD
-!GarrisonBell_RoomFlagLive  = $20                             ; $0403 bit 5 (SetRoomFlag)
-!GarrisonBell_RoomFlagSram  = $02                             ; $7EF001+room*2 bit 1 ($0403>>4)
-!GarrisonBell_RoomSramHi    = $7EF001+(!GarrisonBell_Room*2)  ; checksummed SRAM room-flag high byte
+; Easily swappable OOSR v2 room & ExtendedRoomFlags_140 persistence (0 new SRAM):
+; Reassigned off $00AD (D5 Glacia Estate Boss Drop Antechamber) & $00C0 (D7 Dragon Ship)
+; into dedicated OOSR v2 pair $0147 (Wind-Bell Gallery) + $0148 (Armory Vault).
+!GarrisonBell_Room          = $0147
+!GarrisonBell_VaultRoom     = $0148
+!GarrisonBell_RoomFlagLive  = $20                                             ; $0403 bit 5 (SetRoomFlag)
+!GarrisonBell_RoomFlagSram  = $02                                             ; high byte bit 1 ($0403>>4)
+!GarrisonBell_RoomSramHi    = $7EF321+((!GarrisonBell_Room-$0140)*2)          ; ExtendedRoomFlags_140[$0147]+1 = $7EF32F
 
 ; Exclusive WRAM ($7ECFFC-$7ECFFF, 4 B; Bank $7E offsets $CFFC-$CFFF)
 GarrisonBell_State          = $7ECFFC ; bit0=init, bit1=louvers_open, bit2=bell_latched,
@@ -59,26 +62,28 @@ assert GarrisonBell_Flags <= $7ECFFF, "GarrisonBell WRAM escaped $7ECFFC-$7ECFFF
 !GBellFlag_BellHit          = $10
 !GBellFlag_ResetDone        = $80
 
-; Room-local (0..511) accessible ground & puzzle geometry constants:
-!GBell_LinkSafeLocalX       = $0068 ; Link near threshold (west of louvers, daylight patch)
-!GBell_LinkSafeLocalY       = $0098
-!GBell_FaroreStartLocalX    = $00D0 ; Farore narrow East gallery (accessible ground)
-!GBell_FaroreStartLocalY    = $00B8 ; ~3-4 steps south of treadle
+; Room-local (0..511) accessible ground & puzzle geometry constants (NW quad):
+; West/Center solid balcony x=4..18 connects South Exit (14..17,26) <-> Firing Line <-> North Shutter (14..17,4).
+; Wall-to-wall Wind-Shaft Chasm x=19..22, y=6..25 separates East Farore balcony x=23..27.
+!GBell_LinkSafeLocalX       = $0078 ; Link West/Center firing line (tile_x=15, y=16)
+!GBell_LinkSafeLocalY       = $0080
+!GBell_FaroreStartLocalX    = $00C8 ; Farore East balcony start (tile_x=25, y=19)
+!GBell_FaroreStartLocalY    = $0098
 
-; Floor treadle hitbox (Farore feet center: X+8, Y+14, room-local inclusive):
-!GBell_TreadleMinX          = $00C8
-!GBell_TreadleMaxX          = $00E8
-!GBell_TreadleMinY          = $0088
-!GBell_TreadleMaxY          = $00A8
+; Floor treadle hitbox (0x0F93 at tile (25,15) = $C8..$D7 x $78..$87; Farore feet X+8, Y+14):
+!GBell_TreadleMinX          = $00C0
+!GBell_TreadleMaxX          = $00E0
+!GBell_TreadleMinY          = $0070
+!GBell_TreadleMaxY          = $0090
 
-; Wooden louvers & brass bell blast alignment (room-local inclusive):
+; Wooden louvers (x=19, y=14..17) & hanging brass bell (x=24..26, y=12..14) alignment:
 !GBell_RequiredDir          = $06   ; East (!GustJarDir: 0=U, 2=D, 4=L, 6=R)
 !GBell_MinBlastTier         = $02   ; Tier 1 = weak flutter; Tier 2/3 = full ring + latch
-!GBell_ApertureMinY         = $0084 ; vertical louver opening band
-!GBell_ApertureMaxY         = $00AC
-!GBell_LouverLocalX         = $00A0 ; louver grille X plane
-!GBell_BellMinX             = $00B0 ; brass bell hit zone beyond open louvers
-!GBell_BellMaxX             = $00F8
+!GBell_ApertureMinY         = $0060 ; covers hanging bell (y=12..14) & louver aperture (y=14..17)
+!GBell_ApertureMaxY         = $0094
+!GBell_LouverLocalX         = $0098 ; louver grille X plane (tile_x=19)
+!GBell_BellMinX             = $00B0 ; brass bell hit zone beyond open louvers (x=22..29)
+!GBell_BellMaxX             = $00E8
 
 ; Read-only Gust Jar volatile WRAM (owned by Items/gust_jar.asm, $0273-$027F):
 !GBell_GustState            = $0273 ; 0=idle, 1=inhale, 2=blast wave
