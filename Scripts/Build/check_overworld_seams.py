@@ -157,6 +157,7 @@ SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset()
 
 
 _WAYWARD_TILE_TYPES_CACHE: list[int] | None = None
+_SKY_TILE_TYPES_CACHE: dict[str, list[int]] | None = None
 
 
 def _load_wayward_tile_types(root: Path = ROOT) -> list[int] | None:
@@ -174,6 +175,37 @@ def _load_wayward_tile_types(root: Path = ROOT) -> list[int] | None:
     return _WAYWARD_TILE_TYPES_CACHE
 
 
+def _parse_asm_512_byte_table(text: str, start_label: str, end_label: str) -> list[int] | None:
+    if start_label not in text or end_label not in text:
+        return None
+    body = text.split(start_label, 1)[1].split(end_label, 1)[0]
+    vals: list[int] = []
+    for raw in body.splitlines():
+        code = raw.split(";", 1)[0].strip()
+        if code.lower().startswith("db "):
+            vals.extend(int(hx, 16) for hx in re.findall(r"\$([0-9A-Fa-f]{2})", code[3:]))
+    return vals if len(vals) == 0x200 else None
+
+
+def _load_sky_tile_types(root: Path = ROOT) -> dict[str, list[int]]:
+    """Load 512-byte SkyTileTypes and SkyTileTypes_WestLanding from Overworld/sky_tile_types.asm."""
+    global _SKY_TILE_TYPES_CACHE
+    if _SKY_TILE_TYPES_CACHE is not None:
+        return _SKY_TILE_TYPES_CACHE
+    asm = root / "Overworld" / "sky_tile_types.asm"
+    tables: dict[str, list[int]] = {}
+    if asm.is_file():
+        text = asm.read_text(encoding="utf-8", errors="replace")
+        sky = _parse_asm_512_byte_table(text, "SkyTileTypes:", "SkyTileTypesEnd:")
+        if sky is not None:
+            tables["sky"] = sky
+        west = _parse_asm_512_byte_table(text, "SkyTileTypes_WestLanding:", "SkyTileTypes_WestLandingEnd:")
+        if west is not None:
+            tables["west_landing"] = west
+    _SKY_TILE_TYPES_CACHE = tables
+    return _SKY_TILE_TYPES_CACHE
+
+
 def effective_tile8_type(map_id: int, char_id: int, table: list[int]) -> int:
     """Apply Overworld/sky_tile_types.asm scoped overrides over table[char_id & 0x1FF]."""
     ch = char_id & 0x1FF
@@ -181,6 +213,14 @@ def effective_tile8_type(map_id: int, char_id: int, table: list[int]) -> int:
         wtable = _load_wayward_tile_types()
         if wtable is not None:
             return wtable[ch]
+    if map_id in (0x84, 0x85, 0x86, 0x87, 0x8C, 0x8D, 0x8E, 0x8F):
+        sky_tables = _load_sky_tile_types()
+        if map_id == 0x8C and "west_landing" in sky_tables:
+            return sky_tables["west_landing"][ch]
+        if "sky" in sky_tables:
+            if map_id in (0x8D, 0x8E) and ch in (0x01D, 0x081):
+                return 0x01
+            return sky_tables["sky"][ch]
     if ch == 0x0153 and map_id in (0x2E, 0x2F, 0xA8, 0xA9):
         return 0x08
     if 0x90 <= map_id < 0xC0:

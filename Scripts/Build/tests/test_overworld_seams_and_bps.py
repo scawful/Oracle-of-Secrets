@@ -370,6 +370,24 @@ class TestOverworldSeams(unittest.TestCase):
         self.assertIn("Overworld Seam & Arrival Audit", md)
         self.assertIn("0x00 <-> 0x01", md)
 
+    def test_effective_tile8_type_applies_sky_tile_types(self) -> None:
+        # Vanilla $0E9459 marks Tile8 $1E5/$1E6/$1F5/$1F6 (Sky $85 cloud courtyard Tile16 0xCAF)
+        # as $02 (solid), while Overworld/sky_tile_types.asm maps them to $00 (walkable) on Sky
+        # maps ($84-$87, $8C-$8F) and overrides $01D/$081 -> $01 on bridge pages ($8D/$8E).
+        vanilla = [0x02] * 0x200
+        for ch in (0x1E5, 0x1E6, 0x1F5, 0x1F6):
+            self.assertEqual(cos.effective_tile8_type(0x00, ch, vanilla), 0x02)
+            self.assertEqual(cos.effective_tile8_type(0x84, ch, vanilla), 0x00)
+            self.assertEqual(cos.effective_tile8_type(0x85, ch, vanilla), 0x00)
+            self.assertEqual(cos.effective_tile8_type(0x8C, ch, vanilla), 0x00)
+        # Bridge pages $8D/$8E override $01D/$081 from Minish gates ($64/$65) to solid ($01).
+        self.assertEqual(cos.effective_tile8_type(0x84, 0x01D, vanilla), 0x64)
+        self.assertEqual(cos.effective_tile8_type(0x8D, 0x01D, vanilla), 0x01)
+        self.assertEqual(cos.effective_tile8_type(0x8E, 0x081, vanilla), 0x01)
+        # West Landing $8C uses SkyTileTypes_WestLanding ($18C = $40 vs $02 in SkyTileTypes).
+        self.assertEqual(cos.effective_tile8_type(0x8C, 0x18C, vanilla), 0x40)
+        self.assertEqual(cos.effective_tile8_type(0x85, 0x18C, vanilla), 0x02)
+
 
 class TestOverworldRegionBoard(unittest.TestCase):
     def test_custom_grid_parser(self) -> None:

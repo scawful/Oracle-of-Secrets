@@ -145,6 +145,44 @@ D4Zora_FilterBabyReminder:
   PLY : PLX : PLA : PLP
   RTL
 }
+
+!D4Warden_DmgTableRow  = $7F6110 ; DMGTABLE ($7F6000) + ($11 * 16)
+!D4Warden_MaxHitDamage = $06     ; Cap single-hit queued dmg to 6 HP (>=4 hits on 24 HP)
+
+; Install armored-boss DMGTABLE row for Sprite $11 while D4 Pressure Warden is active.
+; Blocks Keese stun/freeze/slime/fairy/64-100 instakills while keeping sword/item progression.
+; Entry/Exit: M=8, X=8, DBR=any. Preserves X and Y.
+D4Warden_SetDamageTable_Long:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+  LDA.l .warden_tbl, X : STA.l !D4Warden_DmgTableRow, X
+  DEX : BPL .loop
+  PLX
+  RTL
+  ; 0:Boom 1:Swd1 2:Swd2 3:Swd3/Ham 4:Swd4 5:Spin 6:Arr/Beam 7:Hook
+  ; 8:Bomb 9:SilvArr A:Powd B:Fire C:Ice D:Bombos E:Ether F:Quake/Cane
+  .warden_tbl
+  db $00, $01, $01, $01, $01, $01, $01, $00
+  db $01, $02, $00, $04, $04, $00, $00, $00
+}
+
+; Restore vanilla Keese ($11) DMGTABLE row so normal Keese outside Room $0046
+; retain their vanilla weaknesses. Entry/Exit: M=8, X=8, DBR=any. Preserves X/Y.
+D4Warden_RestoreKeeseDamageTable_Long:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+  LDA.l .keese_tbl, X : STA.l !D4Warden_DmgTableRow, X
+  DEX : BPL .loop
+  PLX
+  RTL
+  .keese_tbl
+  db $04, $01, $01, $01, $01, $02, $01, $00
+  db $02, $01, $00, $01, $03, $03, $01, $07
+}
 assert pc() <= $370000, "D4 bank $36 helpers overflowed $36FB00-$36FFFF"
 pullpc
 
@@ -363,9 +401,12 @@ D4Warden_Prep:
   LDA.b #$02 : STA.w SprMiscC, X
   LDA.b #!D4Zora_Frame_front_walk_0 : STA.w SprFrame, X
   LDA.l $7EF302 : BNE .cleared
-  LDA.w $0403 : BPL .done
+  LDA.w $0403 : BPL .bind_dmg
   .cleared
   STZ.w SprState, X
+  BRA .done
+  .bind_dmg
+  JSL D4Warden_SetDamageTable_Long
   .done
   PLB : RTL
 }
@@ -374,9 +415,11 @@ D4Warden_Long:
 {
   PHB : PHK : PLB
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
+  JSR D4Warden_ClampQueuedDamage
   JSR D4Zora_RefreshPalettesOnce
   JSL Sprite_CheckActive : BCC .draw
   JSR D4Warden_Main
+  JSR D4Warden_ClampQueuedDamage
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
   JSR D4Warden_SyncArmorBit
   JSR D4Warden_UpdatePaletteCue
@@ -384,6 +427,7 @@ D4Warden_Long:
   JSR D4Zora_Draw
   BRA .done
   .dying
+  JSL D4Warden_RestoreKeeseDamageTable_Long
   JSL D4Warden_RestoreBaseDisplayPalettes_Long
   REP #$20
   STZ.w $011A : STZ.w $011C
@@ -413,6 +457,17 @@ D4Warden_SyncArmorBit:
   RTS
   .armored
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
+  RTS
+}
+
+; Cap any single-hit queued damage ($0CE2,X) to !D4Warden_MaxHitDamage (6 HP)
+; so Power Ring (+16), Lv3/Lv4 Sword, Spin Attack, or Silver Arrows never 1- or
+; 2-shot the 24-HP boss (guarantees >=4 hits & the <=12 HP Valve Assist beat).
+D4Warden_ClampQueuedDamage:
+{
+  LDA.w SprDmgTaken, X : CMP.b #!D4Warden_MaxHitDamage+1 : BCC .ok
+  LDA.b #!D4Warden_MaxHitDamage : STA.w SprDmgTaken, X
+  .ok
   RTS
 }
 
