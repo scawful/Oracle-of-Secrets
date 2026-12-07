@@ -293,6 +293,54 @@ tw.on_end_frame()
             self.assertEqual(rows[2]["detail"]["scanline"], 18)
             self.assertEqual(rows[2]["detail"]["reg"], "$2100")
 
+    def test_09_native_session_exits_4_on_ppu_transfer_tripwire(self) -> None:
+        import importlib.util
+        import os
+
+        ns_path = ROOT / "Scripts/Agents/native_session.py"
+        spec = importlib.util.spec_from_file_location("native_session_under_test", ns_path)
+        ns = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ns)
+
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td) / "run_ppu_fail"
+            tw_dir = run_dir / "tripwires"
+            tw_dir.mkdir(parents=True)
+            (tw_dir / "tripwires.jsonl").write_text(
+                json.dumps({"kind": "hit", "rule": "active_display_ppu_dma", "frame": 12, "reason": "test"}) + "\n",
+                encoding="utf-8",
+            )
+            lock_dir = Path(td) / "locks"
+            lock_dir.mkdir()
+            rec_dir = Path(td) / "records"
+            rec_dir.mkdir()
+            old_env = dict(os.environ)
+            try:
+                os.environ["OOS_HEAVY_LOCK"] = str(lock_dir / "heavy.lock")
+                os.environ["OOS_MESEN_LOCK"] = str(lock_dir / "mesen.lock")
+                os.environ["OOS_NATIVE_SESSION_RECORDS_DIR"] = str(rec_dir)
+                os.environ["OOS_NATIVE_RECORD"] = "0"
+                os.environ["OOS_NATIVE_SPECTATE"] = "0"
+                os.environ["OOS_FARM_HINT"] = "0"
+                # Default: exit 4 when PPU transfer tripwire hit exists
+                rc = ns.main([
+                    "run", "--owner", "qa", "--purpose", "ppu-fail",
+                    "--run-dir", str(run_dir), "--local",
+                    "--", sys.executable, "-c", "pass",
+                ])
+                self.assertEqual(rc, ns.PPU_TRANSFER_EXIT_CODE)
+                # Opt-out flag: preserves child exit 0
+                rc_allow = ns.main([
+                    "run", "--owner", "qa", "--purpose", "ppu-allow",
+                    "--run-dir", str(run_dir), "--local",
+                    "--allow-ppu-transfer-violations",
+                    "--", sys.executable, "-c", "pass",
+                ])
+                self.assertEqual(rc_allow, 0)
+            finally:
+                os.environ.clear()
+                os.environ.update(old_env)
+
 
 if __name__ == "__main__":
     unittest.main()

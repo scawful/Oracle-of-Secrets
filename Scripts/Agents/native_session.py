@@ -108,6 +108,13 @@ TRIPWIRE_OVERRIDE_KEYS = frozenset({
 TRIPWIRE_SUMMARY_SNAPSHOT = "tripwires_summary.json"
 TRIPWIRE_SCRIPT = REPO / "Scripts" / "Lua" / "tripwires.lua"
 TRIPWIRE_SCRIPT_NAME = "mesen_socket_bridge_tripwires"
+PPU_TRANSFER_TRIPWIRE_RULES = frozenset({
+    "midframe_forced_blank",
+    "active_display_ppu_dma",
+    "active_display_ppu_write",
+})
+PPU_TRANSFER_EXIT_CODE = 4
+FAIL_ON_PPU_TRANSFER_ENV = "OOS_FAIL_ON_PPU_TRANSFER"
 _spec = importlib.util.spec_from_file_location("native_evidence", Path(__file__).with_name("native_evidence.py"))
 evidence = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(evidence)
@@ -1133,7 +1140,8 @@ def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
-                 lane: str = "mesen", max_run: float | None = None, tripwires: bool | None = None):
+                 lane: str = "mesen", max_run: float | None = None, tripwires: bool | None = None,
+                 fail_on_ppu_transfer: bool | None = None):
         self.instance = records.new_session_id(owner, purpose)
         self.owner, self.purpose = owner, purpose
         self.run_dir = Path(run_dir)
@@ -1150,6 +1158,11 @@ class NativeSession:
             self.tripwires = bool(tripwires)
         if self.lane == "lakesnes":
             self.tripwires = False
+        if fail_on_ppu_transfer is None:
+            self.fail_on_ppu_transfer = os.environ.get(FAIL_ON_PPU_TRANSFER_ENV, "1") != "0"
+        else:
+            self.fail_on_ppu_transfer = bool(fail_on_ppu_transfer)
+        self.ppu_transfer_hits: list[dict] = []
         inherited_tw_dir = os.environ.get(TRIPWIRE_DIR_ENV) if self.nested else None
         self.tripwire_dir = Path(inherited_tw_dir) if inherited_tw_dir else self.run_dir.resolve() / "tripwires"
         # The wrapper that takes the mesen lock enforces the lane's run cap on its own run.
@@ -1358,13 +1371,26 @@ class NativeSession:
                         rule_counts[rname] = rule_counts.get(rname, 0) + 1
                     breakdown = ", ".join(f"{k}={v}" for k, v in sorted(rule_counts.items()))
                     self.log(f"tripwires: recorded {len(hits)} hit(s) [{breakdown}] in {self.tripwire_dir}")
-                    ppu_rules = ("midframe_forced_blank", "active_display_ppu_dma", "active_display_ppu_write")
-                    ppu_bad = [f"{r}={rule_counts[r]}" for r in ppu_rules if rule_counts.get(r)]
-                    if ppu_bad:
+                    self.ppu_transfer_hits = [
+                        h for h in hits if h.get("rule") in PPU_TRANSFER_TRIPWIRE_RULES
+                    ]
+                    if self.ppu_transfer_hits:
+                        ppu_bad = [
+                            f"{r}={rule_counts[r]}"
+                            for r in sorted(PPU_TRANSFER_TRIPWIRE_RULES)
+                            if rule_counts.get(r)
+                        ]
                         self.log(
                             f"[PPU-TRANSFER ALERT] Live black-line/VRAM transfer violation(s) detected: "
                             f"{', '.join(ppu_bad)} (see {self.tripwire_dir / 'tripwires.jsonl'})"
                         )
+                        if self.fail_on_ppu_transfer and self.exit_code in (None, 0):
+                            self.exit_code = PPU_TRANSFER_EXIT_CODE
+                            self._final_state = "failed"
+                            self.log(
+                                f"[PPU-TRANSFER FAIL] Failing session with exit {PPU_TRANSFER_EXIT_CODE} "
+                                f"(pass --allow-ppu-transfer-violations or OOS_FAIL_ON_PPU_TRANSFER=0 to override)"
+                            )
             if not self.nested:
                 state = getattr(self, "_final_state", None)
                 if state is None:
@@ -1511,7 +1537,8 @@ def cmd_run(args, farm=None, runner=None) -> int:
         )
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
                             wait=args.wait, poll=args.poll, lane=args.lane, max_run=args.max_run,
-                            tripwires=not getattr(args, "no_tripwires", False))
+                            tripwires=not getattr(args, "no_tripwires", False),
+                            fail_on_ppu_transfer=not getattr(args, "allow_ppu_transfer_violations", False))
     code = None
     try:
         with session:
@@ -1547,6 +1574,8 @@ def cmd_run(args, farm=None, runner=None) -> int:
         if session.lane == "lakesnes" and not inherited_log and input_log.is_file():
             with input_log.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({"event": "command_exit", "code": code}) + "\n")
+        if code == 0 and session.fail_on_ppu_transfer and session.ppu_transfer_hits:
+            return PPU_TRANSFER_EXIT_CODE
         return code
     except CleanupError:
         return code or 1
@@ -1724,6 +1753,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Refuse (exit 3) instead of falling back locally if farm is unavailable")
     r.add_argument("--no-tripwires", action="store_true",
                    help="Disable automatic Scripts/Lua/tripwires.lua attachment for Mesen runs")
+    r.add_argument("--allow-ppu-transfer-violations", action="store_true",
+                   help="Do not fail `run` with exit 4 when midframe_forced_blank or active_display_ppu_* tripwires fire")
     r.add_argument("command", nargs=argparse.REMAINDER)
     g = sub.add_parser("register")
     g.add_argument("--registry", required=True)
