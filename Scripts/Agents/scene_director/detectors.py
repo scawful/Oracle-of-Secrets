@@ -125,13 +125,37 @@ def leading_black_scanlines(blob: bytes, threshold: int = 12) -> tuple[int, bool
     return count, height > 0 and count == height
 
 
+def _interior_black_band(rows: list[bytes], leading: int, threshold: int) -> tuple[int, int]:
+    """Return `(max_contiguous_dark_rows, start_y)` for dark bands strictly between lit rows."""
+    height = len(rows)
+    last_lit = height - 1
+    while last_lit >= leading and all(channel <= threshold for channel in rows[last_lit]):
+        last_lit -= 1
+    max_run = 0
+    max_y = -1
+    run = 0
+    run_y = -1
+    for y in range(leading, last_lit + 1):
+        if all(channel <= threshold for channel in rows[y]):
+            if run == 0:
+                run_y = y
+            run += 1
+            if run > max_run:
+                max_run = run
+                max_y = run_y
+        else:
+            run = 0
+    return max_run, max_y
+
+
 def black_bar_detector(
     png_bytes: bytes,
     *,
     threshold: int = 12,
     max_black_scanlines: int = 0,
+    max_midframe_black_band: int = 2,
 ) -> dict[str, Any]:
-    """Detect solid-black frames or leading black scanlines in a PNG screenshot."""
+    """Detect solid-black frames, leading black scanlines, or interior mid-frame black bands."""
     if not png_bytes:
         return _result("black_bar", False, "empty screenshot PNG", {"leading_black_scanlines": 0, "all_black": True})
     try:
@@ -146,12 +170,16 @@ def black_bar_detector(
         else:
             break
     solid = height > 0 and count == height
+    mid_band_rows, mid_band_y = (0, -1) if solid else _interior_black_band(rows, count, threshold)
     details = {
         "width": width,
         "height": height,
         "leading_black_scanlines": count,
+        "midframe_black_band_max_rows": mid_band_rows,
+        "midframe_black_band_y": mid_band_y,
         "all_black": solid,
         "max_black_scanlines": max_black_scanlines,
+        "max_midframe_black_band": max_midframe_black_band,
         "threshold": threshold,
     }
     if solid:
@@ -161,6 +189,13 @@ def black_bar_detector(
             "black_bar",
             False,
             f"{count} leading black scanlines exceed limit {max_black_scanlines}",
+            details,
+        )
+    if max_midframe_black_band >= 0 and mid_band_rows > max_midframe_black_band:
+        return _result(
+            "black_bar",
+            False,
+            f"mid-frame black band of {mid_band_rows} scanlines at y={mid_band_y} exceeds limit {max_midframe_black_band}",
             details,
         )
     return _result("black_bar", True, "", details)

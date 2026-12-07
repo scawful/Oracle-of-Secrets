@@ -210,6 +210,10 @@ class GauntletFrameStats(C.Structure):
         ("reserved2", C.c_uint16),
         ("spc_wait_ops", C.c_uint32),
         ("active_ops", C.c_uint32),
+        ("active_display_ppu_dma_bytes", C.c_uint32),
+        ("active_display_ppu_dma_pc", C.c_uint32),
+        ("active_display_ppu_dma_vpos", C.c_uint16),
+        ("active_display_ppu_dma_count", C.c_uint16),
     ]
 
 
@@ -647,6 +651,7 @@ def analyze_rgba_frame(rgba: bytes, dark_threshold: int = 12) -> dict[str, Any]:
     leading_black = 0
     leading_active = True
     dark_rows = 0
+    dark_flags = [False] * 224
     non_black_pixels = 0
     total_luma = 0
     colors: set[tuple[int, int, int]] = set()
@@ -665,14 +670,39 @@ def analyze_rgba_frame(rgba: bytes, dark_threshold: int = 12) -> dict[str, Any]:
                 colors.add((r, g, b))
         if row_dark:
             dark_rows += 1
+            dark_flags[y] = True
             if leading_active:
                 leading_black += 1
         else:
             leading_active = False
 
+    # Interior horizontal black bands (contiguous dark rows strictly between non-dark rows)
+    mid_band_max = 0
+    mid_band_y = -1
+    mid_black_total = 0
+    last_lit = 223
+    while last_lit >= 0 and dark_flags[last_lit]:
+        last_lit -= 1
+    run_len = 0
+    run_start = -1
+    for y in range(leading_black, last_lit + 1):
+        if dark_flags[y]:
+            if run_len == 0:
+                run_start = y
+            run_len += 1
+            mid_black_total += 1
+            if run_len > mid_band_max:
+                mid_band_max = run_len
+                mid_band_y = run_start
+        else:
+            run_len = 0
+
     total_px = 256 * 224
     return {
         "leading_black_scanlines": leading_black,
+        "midframe_black_band_max_rows": mid_band_max,
+        "midframe_black_band_y": mid_band_y,
+        "midframe_black_rows_total": mid_black_total,
         "total_dark_scanlines": dark_rows,
         "all_black": dark_rows == 224,
         "non_black_ratio": round(non_black_pixels / total_px, 4),
@@ -1575,6 +1605,15 @@ class LakeSnesRuntime:
             if s.forced_blank_pc
         })
         max_dma = max((s.nmi_dma_bytes for s in stats_list), default=0)
+        mid_dma_total = sum(s.midframe_dma_bytes for s in stats_list)
+        active_ppu_dma_bytes = sum(s.active_display_ppu_dma_bytes for s in stats_list)
+        active_ppu_dma_count = sum(s.active_display_ppu_dma_count for s in stats_list)
+        active_ppu_dma_pcs = sorted({
+            self.sym_index.resolve(s.active_display_ppu_dma_pc)
+            for s in stats_list
+            if s.active_display_ppu_dma_pc
+        })
+        active_ppu_vpos = [s.active_display_ppu_dma_vpos for s in stats_list if s.active_display_ppu_dma_count]
         return {
             "frames": frames,
             "timing_status": TIMING_STATUS_UNCONFIRMED,
@@ -1588,6 +1627,11 @@ class LakeSnesRuntime:
             "midframe_forced_blank_lines_max": max_fb,
             "forced_blank_pcs": fb_pcs,
             "nmi_dma_bytes_max": max_dma,
+            "midframe_dma_bytes_total": mid_dma_total,
+            "active_display_ppu_dma_bytes_total": active_ppu_dma_bytes,
+            "active_display_ppu_dma_count": active_ppu_dma_count,
+            "active_display_ppu_dma_pcs": active_ppu_dma_pcs,
+            "active_display_ppu_dma_vpos_min": min(active_ppu_vpos, default=0),
             "range_over_frames": sum(1 for s in stats_list if s.range_over),
             "time_over_frames": sum(1 for s in stats_list if s.time_over),
             "fast_mem": bool(stats_list[-1].fast_mem) if stats_list else False,

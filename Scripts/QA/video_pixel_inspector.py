@@ -1442,6 +1442,44 @@ class VideoPixelInspector:
                     frame_path=frame_path,
                     details={"leading_black_scanlines": leading_dark, "all_black": False},
                 )
+            else:
+                # Detect interior mid-frame black bands strictly between lit rows
+                last_lit = h - 1
+                while last_lit >= leading_dark and max(raw_rgb[last_lit * stride : (last_lit + 1) * stride]) <= self.black_threshold:
+                    last_lit -= 1
+                mid_max = 0
+                mid_y = -1
+                run = 0
+                run_y = -1
+                for y in range(leading_dark, last_lit + 1):
+                    if max(raw_rgb[y * stride : (y + 1) * stride]) <= self.black_threshold:
+                        if run == 0:
+                            run_y = y
+                        run += 1
+                        if run > mid_max:
+                            mid_max = run
+                            mid_y = run_y
+                    else:
+                        run = 0
+                if mid_max > max(2, self.max_black_scanlines):
+                    self._emit(
+                        out,
+                        frame_index=frame_index,
+                        kind="black_frame",
+                        severity="error",
+                        message=f"Mid-frame black band of {mid_max} scanlines at y={mid_y}",
+                        bbox=(0, mid_y, w, mid_max),
+                        phase=phase,
+                        label=label,
+                        emu_frame=emu_frame,
+                        frame_path=frame_path,
+                        details={
+                            "leading_black_scanlines": leading_dark,
+                            "midframe_black_band_max_rows": mid_max,
+                            "midframe_black_band_y": mid_y,
+                            "all_black": False,
+                        },
+                    )
 
         # 5b) Frozen frame streak detection (hashes gameplay area below HUD)
         hud_y = min(h, int(wram.get("hud_height", self.hud_height)))

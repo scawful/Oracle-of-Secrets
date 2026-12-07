@@ -77,6 +77,10 @@ typedef struct GauntletFrameStats {
   uint16_t reserved2;
   uint32_t spc_wait_ops;
   uint32_t active_ops;
+  uint32_t active_display_ppu_dma_bytes;
+  uint32_t active_display_ppu_dma_pc;
+  uint16_t active_display_ppu_dma_vpos;
+  uint16_t active_display_ppu_dma_count;
 } GauntletFrameStats;
 
 typedef struct GauntletPpuSnapshot {
@@ -306,6 +310,18 @@ static void record_dma_trigger(
       stats->nmi_dma_bytes += sz;
     } else {
       stats->midframe_dma_bytes += sz;
+      bool is_ppu_mem_write =
+          ((dma->channel[c].mode & 0x80) == 0) &&
+          (dma->channel[c].bAdr == 0x04 || dma->channel[c].bAdr == 0x18 ||
+           dma->channel[c].bAdr == 0x19 || dma->channel[c].bAdr == 0x22);
+      if (is_ppu_mem_write && !snes->ppu->forcedBlank) {
+        stats->active_display_ppu_dma_bytes += sz;
+        stats->active_display_ppu_dma_count++;
+        if (stats->active_display_ppu_dma_pc == 0) {
+          stats->active_display_ppu_dma_pc = op_pc;
+          stats->active_display_ppu_dma_vpos = snes->vPos;
+        }
+      }
     }
     if ((dma->channel[c].mode & 0x80) == 0 && (dma->channel[c].bAdr == 0x18 || dma->channel[c].bAdr == 0x19)) {
       uint32_t start_w = vram_word;
@@ -508,7 +524,7 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
 
     if (snes->dma->dmaState == 1) {
       if (!dma_counted) {
-        record_dma_trigger(ctx, &stats, op_pc, in_nmi_handler);
+        record_dma_trigger(ctx, &stats, op_pc, snes->inVblank);
         dma_counted = true;
       }
     } else {

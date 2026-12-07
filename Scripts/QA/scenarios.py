@@ -193,6 +193,8 @@ class ScenarioCtx:
         *,
         fail_on_lag: bool = True,
         fail_on_black_bar: bool = True,
+        fail_on_vblank_overrun: bool = True,
+        fail_on_active_ppu_dma: bool = True,
     ) -> dict[str, Any]:
         stats = self.rt.hold_with_stats(buttons, frames)
         stats["timing_status"] = TIMING_STATUS_UNCONFIRMED
@@ -207,10 +209,27 @@ class ScenarioCtx:
                 details={"forced_blank_pcs": stats["forced_blank_pcs"], "stats": stats},
                 confirmed=True,
             )
+        if fail_on_active_ppu_dma and stats.get("active_display_ppu_dma_count", 0) > 0:
+            self.add_finding(
+                f"{tag}_active_display_ppu_dma",
+                "critical",
+                (
+                    f"Live active-display VRAM/CGRAM/OAM DMA while unblanked "
+                    f"({stats['active_display_ppu_dma_count']} xfer(s), "
+                    f"{stats['active_display_ppu_dma_bytes_total']} B, "
+                    f"first vpos={stats['active_display_ppu_dma_vpos_min']})"
+                ),
+                location=loc,
+                details={
+                    "active_display_ppu_dma_pcs": stats.get("active_display_ppu_dma_pcs", []),
+                    "stats": stats,
+                },
+                confirmed=True,
+            )
         if stats["vblank_end_vpos_max"] > 261:
             self.add_finding(
                 f"{tag}_vblank_overrun",
-                "warning",
+                "error" if fail_on_vblank_overrun else "warning",
                 f"VBlank end vpos {stats['vblank_end_vpos_max']} > 261 (indicative LakeSNES timing)",
                 location=loc,
                 details=stats,
@@ -244,12 +263,19 @@ class ScenarioCtx:
             )
         if p["pixels"]["leading_black_scanlines"] > 0:
             indoors = self.rt.u8(WRAM_INDOORS) != 0
-            if (not indoors) or p["pixels"]["leading_black_scanlines"] >= 48:
+            if (not indoors) or p["pixels"]["leading_black_scanlines"] >= 16:
                 self.add_finding(
                     f"{tag}_leading_black", "critical",
                     f"{p['pixels']['leading_black_scanlines']} leading black scanlines in rendered frame",
                     location=loc, details=p["pixels"],
                 )
+        mid_band = int(p["pixels"].get("midframe_black_band_max_rows", 0))
+        if mid_band >= 2:
+            self.add_finding(
+                f"{tag}_midframe_black_band", "critical",
+                f"Mid-frame black band of {mid_band} scanlines at y={p['pixels'].get('midframe_black_band_y', -1)}",
+                location=loc, details=p["pixels"],
+            )
         return p
 
     def has_failures(self) -> bool:
