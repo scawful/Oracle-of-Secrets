@@ -286,18 +286,26 @@ class Act3DialogueCompiledTests(unittest.TestCase):
         c.wb(0x7EF3D4, 0x08)
         r0 = c.jsl(impa_fn, m8=True, x8=True)
         self.assertEqual((r0["A"] & 0xFF) | ((r0["Y"] & 0xFF) << 8), 0x0240)
-        # Old Maku fallen + Siege active, not yet revealed -> $02A6 (and sets !MakuTree_ZeldaRevealed $20)
+        # Old Maku fallen + Siege active, pre-talk frames select $02A6 WITHOUT prematurely setting $20
         c.wb(0x7EF3D4, 0x18)  # !MakuTree_SiegeActive | !MakuTree_OldMakuDead
+        c.wb(0x7E0E90, 0x03)  # SprMiscD slot 0
         r1 = c.jsl(impa_fn, m8=True, x8=True)
         self.assertEqual((r1["A"] & 0xFF) | ((r1["Y"] & 0xFF) << 8), 0x02A6)
+        self.assertEqual(c.rb(0x7EF3D4) & 0x20, 0, "Must not flip ZeldaRevealed before player talks")
+        self.assertEqual(c.rb(0x7E0E90), 0x03)
+        # Actual talk ($05EE46 Impa_SetSpawnPointFlag) commits !MakuTree_ZeldaRevealed ($20) & zeroes SprMiscD
+        c.jsl(self.labels["Impa_SetSpawnPointFlag"], a=0xA0, m8=True, x8=True)
         self.assertNotEqual(c.rb(0x7EF3D4) & 0x20, 0)
+        self.assertEqual(c.rb(0x7E0E90), 0x00)
         # Repeat talk post-reveal -> $02A7
         r2 = c.jsl(impa_fn, m8=True, x8=True)
         self.assertEqual((r2["A"] & 0xFF) | ((r2["Y"] & 0xFF) << 8), 0x02A7)
-        # Peacetime (!MakuTree_GameCleared $04) -> $02AB
+        # Peacetime (!MakuTree_GameCleared $04) -> $02AB without per-frame SprMiscD stall
         c.wb(0x7EF3D4, 0x24)
+        c.wb(0x7E0E90, 0x04)
         r3 = c.jsl(impa_fn, m8=True, x8=True)
         self.assertEqual((r3["A"] & 0xFF) | ((r3["Y"] & 0xFF) << 8), 0x02AB)
+        self.assertEqual(c.rb(0x7E0E90), 0x04, "Peacetime must not re-zero SprMiscD once revealed")
 
         # Old Maku Tree SW $80: Fallen ($02A8), Dying-Breath 8-Essence Seed ($02A9), Reborn Peace ($02AA)
         maku_fn = self.labels["MakuTree_SelectSw80StateMessage"]

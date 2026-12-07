@@ -55,12 +55,12 @@
 ; 0x06 - Old man home
 SPAWNPT         = $7EF3C8
 
-; set spawn point flag for hall of secrets by impa
+; set spawn point flag for hall of secrets by impa (+ commit Impa->Zelda reveal on actual talk)
 Impa_SetSpawnPointFlag:
 {
   STA.l $7EF372
   LDA.l $7EF3D6 : ORA.b #$04 : STA.l $7EF3D6
-  RTL
+  JML ImpaZelda_CommitRevealOnTalk
 }
 
 ; Progression-aware Hall of Secrets / Wayward hint & Impa=Zelda reveal dispatch (Q4 Opt A).
@@ -182,6 +182,10 @@ ImpaZelda_IsRevealSite:
 }
 
 ; Full progression + reveal + peacetime dispatch for Impa/Zelda at HoS/Wayward.
+; Runs EVERY FRAME before Sprite_ShowSolicitedMessage ($05EE38): must NOT commit
+; !MakuTree_ZeldaRevealed during active Siege (that happens in ImpaZelda_CommitRevealOnTalk
+; after Sprite_ShowSolicitedMessage returns C=1, so $02A6 plays first and Impa does not
+; morph prematurely on room entry).
 ; Entry: M=8, X=8, DBR=$05, X = sprite slot.
 ; Exit:  A = msg_lo, Y = msg_hi; X, DBR, M=8, X=8 preserved.
 Impa_SelectSanctuaryMessage_Long:
@@ -193,12 +197,7 @@ Impa_SelectSanctuaryMessage_Long:
   ; Old Maku has fallen: handle Q4 Opt A reveal in Hall of Secrets ($0012) / Wayward ($23)
   JSR ImpaZelda_IsRevealSite : BCC .normal_hints
     LDA.l MakuTreeQuest : BIT.b #!MakuTree_ZeldaRevealed : BNE .post_reveal
-      ORA.b #!MakuTree_ZeldaRevealed : STA.l MakuTreeQuest
-      ; Reset per-sprite 4BPP upload stage (SprMiscD,X = $7E0E90,X) to trigger swap immediately
-      PHB
-      LDA.b #$7E : PHA : PLB
-      STZ.w SprMiscD, X
-      PLB
+      ; Pure read-only: return $02A6; ImpaZelda_CommitRevealOnTalk flips the flag on A-press
       LDA.b #(!ImpaZelda_MsgReveal&$FF)
       LDY.b #(!ImpaZelda_MsgReveal>>8)
       RTL
@@ -208,11 +207,10 @@ Impa_SelectSanctuaryMessage_Long:
     RTL
 
   .peacetime
-  ORA.b #!MakuTree_ZeldaRevealed : STA.l MakuTreeQuest
-  PHB
-  LDA.b #$7E : PHA : PLB
-  STZ.w SprMiscD, X
-  PLB
+  ; Only flip !MakuTree_ZeldaRevealed & reset SprMiscD ONCE (never per-frame, so 6-stage upload completes!)
+  BIT.b #!MakuTree_ZeldaRevealed : BNE .peacetime_msg
+    JSR ImpaZelda_CommitReveal
+  .peacetime_msg
   LDA.b #(!ImpaZelda_MsgPeacetime&$FF)
   LDY.b #(!ImpaZelda_MsgPeacetime>>8)
   RTL
@@ -224,6 +222,33 @@ Impa_SelectSanctuaryMessage_Long:
   LDA.b #ImpaSanctuaryReactionTable>>16 : STA.b $02
   JSL SelectReactionMessage
   RTL
+}
+
+; Called ONLY from Impa_SetSpawnPointFlag ($05EE46) after Sprite_ShowSolicitedMessage ($05EE38)
+; returns C=1 (player actually pressed A to talk to Impa/Zelda).
+; Entry/Exit: M=8, X=8, DBR=$05, X = sprite slot preserved.
+ImpaZelda_CommitRevealOnTalk:
+{
+  LDA.l MakuTreeQuest
+  BIT.b #!MakuTree_OldMakuDead : BEQ .done
+  BIT.b #!MakuTree_ZeldaRevealed : BNE .done
+  JSR ImpaZelda_IsRevealSite : BCC .done
+    JSR ImpaZelda_CommitReveal
+  .done
+  RTL
+}
+
+; Flip !MakuTree_ZeldaRevealed ($20) and reset SprMiscD,X = 0 once to trigger 6-stage 4BPP swap.
+; Entry/Exit: M=8, X=8, DBR & X preserved.
+ImpaZelda_CommitReveal:
+{
+  LDA.l MakuTreeQuest
+  ORA.b #!MakuTree_ZeldaRevealed : STA.l MakuTreeQuest
+  PHB
+  LDA.b #$7E : PHA : PLB
+  STZ.w SprMiscD, X
+  PLB
+  RTS
 }
 
 if defined("DW_Room")

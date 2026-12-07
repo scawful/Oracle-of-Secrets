@@ -585,11 +585,18 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x0240)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, 0)
 
-        # 2. Old Maku dead in HoS ($0012): triggers reveal ($02A6), sets !MakuTree_ZeldaRevealed, resets SprMiscD
+        # 2. Old Maku dead in HoS ($0012): pre-talk frame selects $02A6 WITHOUT mutating flag/SprMiscD!
         h.put(MAKU_QUEST, MAKU_MET | MAKU_OLD_MAKU_DEAD)
         h.put(SPR_MISCD + 3, 0x03)
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
         self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A6)
+        self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, 0, "Must not morph before player presses A")
+        self.assertEqual(h.get(SPR_MISCD + 3), 0x03, "Must not zero SprMiscD before player talks")
+        self.assertEqual(h.cpu.db, 0x05, "Must preserve caller DBR=$05")
+        self.assertEqual(h.cpu.x & 0xFF, 3, "Must preserve sprite slot X")
+
+        # 2b. Actual talk completes -> $05EE46 Impa_SetSpawnPointFlag commits reveal & resets SprMiscD
+        h.call_jsl(self.sym("Impa_SetSpawnPointFlag"), a=0xA0, x=3, db=0x05)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
         self.assertEqual(h.get(SPR_MISCD + 3), 0x00)
         self.assertEqual(h.cpu.db, 0x05, "Must preserve caller DBR=$05")
@@ -600,25 +607,32 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
         self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02A7)
         self.assertEqual(h.get(SPR_MISCD + 3), 0x03)
+        h.call_jsl(self.sym("Impa_SetSpawnPointFlag"), a=0xA0, x=3, db=0x05)
+        self.assertEqual(h.get(SPR_MISCD + 3), 0x03, "Repeat talk must not reset finished upload")
 
-        # 4. Wayward Village ($23 LW) also supports reveal; unrelated OW $33 does NOT
+        # 4. Wayward Village ($23 LW) also supports reveal on talk; unrelated OW $33 does NOT
         h.put(0x1B, 0x00)
         h.put(SAVED_WORLD, 0x00)
         h.put(MAKU_QUEST, MAKU_MET | MAKU_OLD_MAKU_DEAD)
         h.put(0x8A, 0x33)
-        h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
+        h.call_jsl(self.sym("Impa_SetSpawnPointFlag"), a=0xA0, x=3, db=0x05)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, 0)
         h.put(0x8A, 0x23)
-        h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
+        h.call_jsl(self.sym("Impa_SetSpawnPointFlag"), a=0xA0, x=3, db=0x05)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
 
-        # 5. Peacetime (!MakuTree_GameCleared): ensures revealed, resets SprMiscD, returns peacetime msg $02AB
+        # 5. Peacetime (!MakuTree_GameCleared): resets SprMiscD ONCE if unrevealed, NEVER per-frame once revealed!
         h.put(MAKU_QUEST, MAKU_MET | MAKU_GAME_CLEARED)
         h.put(SPR_MISCD + 3, 0x06)
         h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
         self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02AB)
         self.assertEqual(h.get(MAKU_QUEST) & MAKU_ZELDA_REVEALED, MAKU_ZELDA_REVEALED)
-        self.assertEqual(h.get(SPR_MISCD + 3), 0x00, ".peacetime must reset SprMiscD to trigger 4BPP upload")
+        self.assertEqual(h.get(SPR_MISCD + 3), 0x00, "First peacetime frame must start 4BPP upload once")
+        # Next frame: upload advances to 3 -> must NOT re-zero SprMiscD!
+        h.put(SPR_MISCD + 3, 0x03)
+        h.call_jsl(self.sym("Impa_SelectSanctuaryMessage"), x=3, db=0x05)
+        self.assertEqual((h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8), 0x02AB)
+        self.assertEqual(h.get(SPR_MISCD + 3), 0x03, "Subsequent peacetime frames must NOT stall SprMiscD at 0")
 
     def test_impa_draw_or_revealed_zelda_4bpp_swap_palette_and_oam(self) -> None:
         h = Compiled65816Harness(self.lib, self.rom, self.syms, self._base_stubs())
