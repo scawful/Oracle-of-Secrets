@@ -595,6 +595,11 @@ incsrc "Sprites/NPCs/sky_loomi.asm"
 incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 %log_end("sky_wind_tribe", !LOG_SPRITES)
 
+; Shared vanilla NPC fast-exit guards ($05E1A7 / $1EF4F3) in Bank $66 ($668F00..$668FFF).
+%log_start("npc_perf_guards", !LOG_SPRITES)
+incsrc "Sprites/NPCs/npc_perf_guards.asm"
+%log_end("npc_perf_guards", !LOG_SPRITES)
+
 ; Running Man ($74, LW OW $00 Slot 3): MC 4BPP linear sprite sheet + OAM override.
 ; Bank $67 (after SkyLoomi_Bank67End); 0 bytes in Bank $2B / Bank $32; 0 custom palette DMA.
 %log_start("running_man_4bpp", !LOG_SPRITES)
