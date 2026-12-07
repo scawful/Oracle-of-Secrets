@@ -208,6 +208,7 @@ def render_grid_screens(
         project_context = rom_path.with_name("project.yaze")
     if project_context is None and ctx.native_tables:
         raise ValueError("Native Oracle terrain requires a matching --project-context to resolve graphics and palettes.")
+    cfg = None
     if ctx.native_tables:
         project_context, cfg = oracle_render.matched_project(rom_path, project_context)
         oracle_render.check_overworld_binding(project_context, cfg)
@@ -219,6 +220,7 @@ def render_grid_screens(
         parents.setdefault(parent, []).append(m)
 
     footprints = {0: ("small", 1, 1), 1: ("large", 2, 2), 2: ("wide", 2, 1), 3: ("tall", 1, 2)}
+    plan_cache: dict[tuple[str, str, str], Any] = {}
     with sic.staged_ro_rom(rom_path) as (ro_copy, _sha), tempfile.TemporaryDirectory(prefix="oos_ow_board_") as tmp:
         for parent, members in sorted(parents.items()):
             png = Path(tmp) / f"area_{parent:02X}.png"
@@ -244,12 +246,23 @@ def render_grid_screens(
                         or [int(item, 16) for item in info["screens"]] != expected_pages):
                     raise ValueError(f"z3ed geometry disagrees with ROM for parent ${parent:02X}; "
                                      f"expected {label} {expected_size}, received {image.size}, {info.get('screens')}")
+                area_rgba = image.convert("RGBA")
+                if ctx.native_tables and project_context is not None and cfg is not None:
+                    oracle_render.composite_page_local_4bpp_preview(
+                        area_rgba,
+                        parent_id=parent,
+                        rom_path=ro_copy,
+                        descriptor=project_context,
+                        cfg=cfg,
+                        binary=resolved_z3ed,
+                        plan_cache=plan_cache,
+                    )
                 for m in members:
                     dx, dy = m % 8 - parent % 8, m // 8 - parent // 8
                     if not (0 <= dx < cols and 0 <= dy < rows):
                         raise ValueError(f"Physical screen ${m:02X} falls outside parent ${parent:02X}")
                     x, y = dx * 512, dy * 512
-                    crop = image.crop((x, y, x + 512, y + 512)).convert("RGBA")
+                    crop = area_rgba.crop((x, y, x + 512, y + 512))
                     if cell_px != 512:
                         crop = crop.resize((cell_px, cell_px), Image.Resampling.NEAREST)
                     renders[m] = crop

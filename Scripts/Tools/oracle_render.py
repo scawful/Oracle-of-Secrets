@@ -200,6 +200,316 @@ def native_rom(rom):
         return stream.read(8) == b"OOSOW192"
 
 
+def _parse_int_arg(raw):
+    text = raw.strip()
+    if text.startswith("$"):
+        return int(text[1:], 16)
+    return int(text, 0)
+
+
+def _extract_flag_value(flags, name):
+    prefix = f"--{name}="
+    target = f"--{name}"
+    found = None
+    i = 0
+    while i < len(flags):
+        arg = flags[i]
+        if arg.startswith(prefix):
+            found = arg[len(prefix):]
+        elif arg == target and i + 1 < len(flags):
+            found = flags[i + 1]
+            i += 1
+        i += 1
+    return found
+
+
+def _ensure_build_import_path(graphics_root=None):
+    candidates = []
+    if graphics_root is not None:
+        candidates.append(Path(graphics_root) / "Scripts/Build")
+    candidates.append(Path(__file__).resolve().parents[1] / "Build")
+    for folder in candidates:
+        if folder.is_dir():
+            text = str(folder)
+            if text not in sys.path:
+                sys.path.insert(0, text)
+
+
+def resolve_rev5_parent_map(rom_path, screen_id, graphics_root=None):
+    """Return the parent map ID for screen_id if rom_path is a rev5 OOSOW192 ROM."""
+    rom_path = Path(rom_path)
+    if not native_rom(rom_path):
+        return None
+    rom_bytes = rom_path.read_bytes()
+    if len(rom_bytes) < 0x147010:
+        return None
+    revision = int.from_bytes(rom_bytes[0x147008:0x14700A], "little")
+    if revision != 5:
+        return None
+    _ensure_build_import_path(graphics_root)
+    import lyra_native_loaders as native
+    installed = native.read_native_directory(rom_bytes, experimental_page_tile16=True)
+    if installed is None:
+        return None
+    capacity, _, entries = installed
+    if not (0 <= screen_id < capacity) or 7 not in entries:
+        return None
+    parent_addr, _ = entries[7]
+    return rom_bytes[native.pc(parent_addr) + screen_id]
+
+
+def discover_page_local_4bpp_packs(graphics_root):
+    """Discover revision-5 page-local 4bpp building/prop packs under graphics_root."""
+    if graphics_root is None:
+        return {}
+    directory = Path(graphics_root) / "Data/graphics/sea_zora_domain/buildings"
+    if not directory.is_dir():
+        return {}
+    packs = {}
+    for meta_path in sorted(directory.glob("*.json")):
+        chr_path = meta_path.with_suffix(".4bpp")
+        if not chr_path.is_file():
+            continue
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (isinstance(data, dict)
+                and {"parent", "sentinel_tile16", "tile16_patterns"} <= data.keys()
+                and isinstance(data["parent"], int)
+                and isinstance(data["sentinel_tile16"], int)
+                and isinstance(data["tile16_patterns"], dict)):
+            packs[int(data["parent"])] = {
+                "name": meta_path.stem,
+                "meta_path": meta_path,
+                "chr_path": chr_path,
+                "meta": data,
+            }
+    return packs
+
+
+def _bgr555_to_rgb(word):
+    r5 = word & 31
+    g5 = (word >> 5) & 31
+    b5 = (word >> 10) & 31
+    return ((r5 << 3) | (r5 >> 2), (g5 << 3) | (g5 >> 2), (b5 << 3) | (b5 >> 2))
+
+
+def _decode_4bpp_tile(raw_32):
+    pixels = [0] * 64
+    for y in range(8):
+        p0 = raw_32[y * 2]
+        p1 = raw_32[y * 2 + 1]
+        p2 = raw_32[16 + y * 2]
+        p3 = raw_32[16 + y * 2 + 1]
+        row_off = y * 8
+        for x in range(8):
+            bit = 7 - x
+            pixels[row_off + x] = (
+                ((p0 >> bit) & 1)
+                | (((p1 >> bit) & 1) << 1)
+                | (((p2 >> bit) & 1) << 2)
+                | (((p3 >> bit) & 1) << 3)
+            )
+    return pixels
+
+
+def _load_rev5_terrain_plan(rom_path, descriptor, binary, graphics_root, plan_cache=None):
+    rom_resolved = Path(rom_path).resolve(strict=True)
+    desc_resolved = Path(descriptor).resolve(strict=True)
+    root_resolved = Path(graphics_root).resolve(strict=True)
+    cache_key = (str(rom_resolved), str(desc_resolved), str(root_resolved))
+    if plan_cache is not None and cache_key in plan_cache:
+        return plan_cache[cache_key]
+    proc = subprocess.run(
+        [str(binary), "overworld-export-native-source",
+         "--rom", str(rom_resolved),
+         "--project-context", str(desc_resolved),
+         "--format", "json",
+         "--experimental-page-tile16"],
+        capture_output=True, text=True, timeout=120,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Native source export failed ({proc.returncode}): "
+            + (proc.stderr + proc.stdout)[-2000:]
+        )
+    first = proc.stdout.find("{")
+    if first < 0:
+        raise RuntimeError("Native source export did not return JSON")
+    exported = json.loads(proc.stdout[first:])
+    _ensure_build_import_path(root_resolved)
+    import special_overworld_resources as resources
+    plan = resources.plan_saved_native_terrain(
+        rom_resolved.read_bytes(),
+        exported,
+        graphics_root=root_resolved,
+        experimental_page_tile16=True,
+    )
+    result = (exported, plan)
+    if plan_cache is not None:
+        plan_cache[cache_key] = result
+    return result
+
+
+def composite_page_local_4bpp_preview(
+    image,
+    *,
+    parent_id,
+    rom_path,
+    descriptor,
+    cfg,
+    binary,
+    graphics_root=None,
+    plan_cache=None,
+):
+    """Composite rev5 page-local 4bpp pack tiles with compiled palettes onto an area image.
+
+    Returns a metadata dict if a pack was applied, or None if no pack applies.
+    """
+    resolved_root = (
+        Path(graphics_root).resolve(strict=True)
+        if graphics_root is not None
+        else (Path(descriptor).parent / cfg.get("files", "code_folder")).resolve(strict=True)
+    )
+    packs = discover_page_local_4bpp_packs(resolved_root)
+    if parent_id not in packs:
+        return None
+    if resolve_rev5_parent_map(rom_path, parent_id, graphics_root=resolved_root) != parent_id:
+        return None
+
+    exported, plan = _load_rev5_terrain_plan(
+        rom_path, descriptor, binary, resolved_root, plan_cache=plan_cache
+    )
+    area = next(
+        (a for a in plan.get("areas", []) if a.get("parent_map_id") == parent_id),
+        None,
+    )
+    if area is None or not area.get("terrain_plan_ready"):
+        return None
+
+    pack = packs[parent_id]
+    pack_meta = pack["meta"]
+    sentinel = int(pack_meta["sentinel_tile16"])
+    tile_patterns = pack_meta["tile16_patterns"]
+    if not any(e["tile16_id"] == sentinel for e in area.get("remaps", [])):
+        return None
+
+    from PIL import Image
+
+    static_raw = bytes.fromhex(area["static_chr"]["payload_hex"])
+    tiles_by_slot = {
+        slot: static_raw[i * 32:(i + 1) * 32]
+        for i, slot in enumerate(area["static_slots"])
+    }
+    palette_rgb = [_bgr555_to_rgb(w) for w in area["palette"]["words"]]
+    remaps_by_map_tile = {}
+    for entry in area.get("remaps", []):
+        if str(entry["tile16_id"]) in tile_patterns:
+            remaps_by_map_tile.setdefault(
+                (entry["map_id"], entry["tile16_id"]), {}
+            )[entry["quadrant"]] = entry["target_word"]
+    if not remaps_by_map_tile:
+        return None
+
+    size_dims = {"small": (1, 1), "large": (2, 2), "wide": (2, 1), "tall": (1, 2)}
+    cols, rows = size_dims[area["size"]]
+    base_w, base_h = cols * 512, rows * 512
+    sx = image.width / base_w
+    sy = image.height / base_h
+    scaled = image.size != (base_w, base_h)
+    want_rgba = image.mode == "RGBA"
+
+    decoded_chars = {}
+    tile_cache = {}
+    pages_by_id = {p["map_id"]: p for p in exported["native_source"]["pages"]}
+    patched_cells = 0
+
+    for map_id in area["maps"]:
+        page = pages_by_id.get(map_id)
+        if page is None:
+            continue
+        dx = map_id % 8 - parent_id % 8
+        dy = map_id // 8 - parent_id // 8
+        ox, oy = dx * 512, dy * 512
+        for idx, tid in enumerate(page["tiles"]):
+            quads = remaps_by_map_tile.get((map_id, tid))
+            if not quads or len(quads) != 4:
+                continue
+            cache_key = (map_id, tid)
+            tile_img = tile_cache.get(cache_key)
+            if tile_img is None:
+                tile_img = Image.new("RGBA" if want_rgba else "RGB", (16, 16))
+                px_access = tile_img.load()
+                for q, (qx, qy) in enumerate(((0, 0), (8, 0), (0, 8), (8, 8))):
+                    tw = quads[q]
+                    char = tw & 0x3FF
+                    pal_row = (tw >> 10) & 7
+                    hflip = bool(tw & 0x4000)
+                    vflip = bool(tw & 0x8000)
+                    indices = decoded_chars.get(char)
+                    if indices is None:
+                        indices = _decode_4bpp_tile(tiles_by_slot[char])
+                        decoded_chars[char] = indices
+                    row_base = pal_row * 16
+                    for py in range(8):
+                        src_y = 7 - py if vflip else py
+                        src_off = src_y * 8
+                        for px in range(8):
+                            src_x = 7 - px if hflip else px
+                            rgb = palette_rgb[row_base + indices[src_off + src_x]]
+                            px_access[qx + px, qy + py] = (*rgb, 255) if want_rgba else rgb
+                tile_cache[cache_key] = tile_img
+            tx, ty = idx % 32, idx // 32
+            bx, by = ox + tx * 16, oy + ty * 16
+            if scaled:
+                x0, y0 = int(round(bx * sx)), int(round(by * sy))
+                x1, y1 = int(round((bx + 16) * sx)), int(round((by + 16) * sy))
+                patch = tile_img.resize((max(1, x1 - x0), max(1, y1 - y0)), Image.Resampling.NEAREST)
+                image.paste(patch, (x0, y0))
+            else:
+                image.paste(tile_img, (bx, by))
+            patched_cells += 1
+
+    return {
+        "pack": pack["name"],
+        "parent_map_id": parent_id,
+        "patched_cells": patched_cells,
+    }
+
+
+def apply_page_local_4bpp_preview_to_png(
+    png_path,
+    *,
+    parent_id,
+    rom_path,
+    descriptor,
+    cfg,
+    binary,
+    graphics_root=None,
+    plan_cache=None,
+):
+    from PIL import Image
+
+    png_path = Path(png_path)
+    with Image.open(png_path) as raw_img:
+        working = raw_img.convert("RGBA" if raw_img.mode == "RGBA" else "RGB")
+    info = composite_page_local_4bpp_preview(
+        working,
+        parent_id=parent_id,
+        rom_path=rom_path,
+        descriptor=descriptor,
+        cfg=cfg,
+        binary=binary,
+        graphics_root=graphics_root,
+        plan_cache=plan_cache,
+    )
+    if info is not None and info["patched_cells"] > 0:
+        working.save(png_path)
+        return info
+    return None
+
+
 def main():
     exporters = {"region-board": "Tools/overworld_region_board.py",
                  "room-review": "Rooms/render_review_sheet.py"}
@@ -257,6 +567,46 @@ def main():
             sys.exit(1 if any(results.values()) else 0)
         print(json.dumps(binding, indent=2))
         return
+    if args.command == "overworld-render":
+        screen_raw = _extract_flag_value(flags, "screen")
+        out_raw = _extract_flag_value(flags, "out")
+        preview_raw = _extract_flag_value(flags, "graphics-preview")
+        source_root_raw = _extract_flag_value(flags, "source-root")
+        if screen_raw and out_raw and (preview_raw or "").lower() != "off":
+            graphics_root = (
+                Path(source_root_raw).resolve(strict=True)
+                if source_root_raw
+                else (descriptor.parent / cfg.get("files", "code_folder")).resolve(strict=True)
+            )
+            packs = discover_page_local_4bpp_packs(graphics_root)
+            if packs:
+                try:
+                    screen_id = _parse_int_arg(screen_raw)
+                except ValueError:
+                    screen_id = None
+                parent_id = (
+                    resolve_rev5_parent_map(args.rom, screen_id, graphics_root=graphics_root)
+                    if screen_id is not None else None
+                )
+                if parent_id in packs:
+                    proc = subprocess.run(
+                        [str(binary), args.command, f"--rom={args.rom.resolve()}",
+                         f"--project-context={descriptor}", *flags]
+                    )
+                    if proc.returncode != 0:
+                        sys.exit(proc.returncode)
+                    out_path = Path(out_raw)
+                    if out_path.is_file():
+                        apply_page_local_4bpp_preview_to_png(
+                            out_path,
+                            parent_id=parent_id,
+                            rom_path=args.rom,
+                            descriptor=descriptor,
+                            cfg=cfg,
+                            binary=binary,
+                            graphics_root=graphics_root,
+                        )
+                    return
     os.execv(binary, [str(binary), args.command, f"--rom={args.rom.resolve()}",
                       f"--project-context={descriptor}", *flags])
 
