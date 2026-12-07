@@ -468,6 +468,31 @@ def check(lib,rom,labels,candidate):
     return results
 
 
+def check_warden_damage_clamp(lib,rom,labels):
+    """Verify armored boss DMGTABLE ($7F6110..$7F611F) install/restore and <=6 HP clamp."""
+    fd=Fixture(lib,rom,labels)
+    fd.cpu.y=0x5A;fd.cpu.db=0x2C
+    fd.call('D4Warden_SetDamageTable_Long',x=6,long_return=True)
+    assert fd.cpu.y==0x5A and fd.cpu.db==0x2C
+    warden_row=bytes(fd.get(0x7F6110+i) for i in range(16))
+    assert warden_row==bytes([0x00,0x01,0x01,0x01,0x01,0x01,0x01,0x00,0x01,0x02,0x00,0x04,0x04,0x00,0x00,0x00]),warden_row.hex()
+    for raw,exp in ((0,0),(2,2),(4,4),(6,6),(8,6),(16,6),(20,6),(24,6),(32,6),(64,6),(100,6)):
+        fd.spr('SprDmgTaken',raw)
+        fd.call('D4Warden_ClampQueuedDamage',x=6)
+        assert fd.spr('SprDmgTaken')==exp,(raw,fd.spr('SprDmgTaken'),exp)
+    fd.call('D4Warden_RestoreKeeseDamageTable_Long',x=6,long_return=True)
+    keese_row=bytes(fd.get(0x7F6110+i) for i in range(16))
+    vanilla_keese=bytes([0x04,0x01,0x01,0x01,0x01,0x02,0x01,0x00,0x02,0x01,0x00,0x01,0x03,0x03,0x01,0x07])
+    assert keese_row==vanilla_keese,keese_row.hex()
+    # Non-warden Keese prep must also restore vanilla DMGTABLE[$11] if Link left room $0046 mid-fight.
+    fd.call('D4Warden_SetDamageTable_Long',x=6,long_return=True)
+    fd.word(0x00A0,0x0010);fd.spr('SprSubtype',0,slot=6)
+    fd.call('Sprite_Keese_Prep',x=6,long_return=True)
+    assert bytes(fd.get(0x7F6110+i) for i in range(16))==vanilla_keese
+    fd.close()
+    return 14
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     for n in ('rom','symbols','candidate','lakesnes','output'):ap.add_argument('--'+n,type=Path,required=True)
@@ -483,6 +508,8 @@ def main():
     results['palette_handoff_cases']=check_palette_handoff(lib,a.rom.read_bytes(),labels)
     if 'Oracle_D4Zora_FilterBabyReminder' in labels:
         results['baby_reminder_cases']=check_baby_reminder(lib,a.rom.read_bytes(),labels)
+    if 'Oracle_D4Warden_ClampQueuedDamage' in labels:
+        results['warden_damage_clamp_cases']=check_warden_damage_clamp(lib,a.rom.read_bytes(),labels)
     if not a.handoff_only:
         results.update(check(lib,a.rom.read_bytes(),labels,json.loads((a.candidate/'RECEIPT.json').read_text())))
     report=dict(status='COMPILED_CPU_FIXTURE_PASS',rom_sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest(),

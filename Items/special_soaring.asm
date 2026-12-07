@@ -558,9 +558,9 @@ SpecialSoaring_Caches:
   dw $00B0,$0016,$0C30,$0178,$0C80,$01F0,$00B0,$01AE
   dw $0C9F,$01F7,$0C00,$0F1E,$0000,$0300,$0B20,$1000,$FF00,$0400
   dw $2000,$1B30,$0000,$0000,$0000,$0000,$0000
-  ; 4 (Pin 5): Crescent Island ($B3, 64x64 Large): origin ($0600,$0C00), cache (29,43) -> foot (29,44) 5x5 open grass 48.
-  dw $00B3,$0016,$0E60,$0758,$0EB0,$07D0,$00B3,$132A
-  dw $0ECF,$07D7,$0C00,$0F1E,$0600,$0900,$0B20,$1000,$0500,$0A00
+  ; 4 (Pin 5): Crescent Island ($B3, 64x64 Large): origin ($0600,$0C00), cache (29,49) -> foot (29,50) 5x5 open grass 48 in front of hut.
+  dw $00B3,$0016,$0EC0,$0758,$0F10,$07D0,$00B3,$162A
+  dw $0F2F,$07D7,$0C00,$0F1E,$0600,$0900,$0B20,$1000,$0500,$0A00
   dw $2000,$1B30,$0000,$0000,$0000,$0000,$0000
   ; 5 (Pin 6): Courage Island ($A6, 64x64 Large): origin ($0C00,$0800), cache (34,34) -> foot (34,35) 3x3 open grass 00.
   dw $00A6,$0016,$09D0,$0DA8,$0A20,$0E20,$00A6,$0EB4

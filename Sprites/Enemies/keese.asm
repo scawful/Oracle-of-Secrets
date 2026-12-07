@@ -91,6 +91,7 @@ Sprite_Keese_Prep:
   JML D4Warden_Prep
   .legacy_d4
   PHB : PHK : PLB
+  JSL D4Warden_RestoreKeeseDamageTable_Long
   LDA.b #$80 : STA.w SprDefl, X
   LDA.b #$30 : STA.w SprTimerC, X
   LDA.w SprSubtype, X : CMP.b #$02 : BNE +
