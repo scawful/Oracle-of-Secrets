@@ -31,6 +31,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import json
 import re
 import sys
@@ -117,6 +118,20 @@ WALKABLE_TT = frozenset({
     0x64, 0x65,
 })
 PIT_TT = frozenset({0x20})
+PASSABLE_CLASSES = frozenset({"walkable", "shallow_water", "deep_water", "interactive"})
+# Directional one-way ledge jumps in Tile8 units (OverworldTileTypes $28-$2F)
+LEDGE_JUMP_DIRS: dict[int, tuple[int, int]] = {
+    0x28: (1, 0),    # Right
+    0x29: (-1, 0),   # Left
+    0x2A: (0, -1),   # Up
+    0x2B: (0, 1),    # Down
+    0x2C: (1, -1),   # NE
+    0x2D: (-1, -1),  # NW
+    0x2E: (1, 1),    # SE
+    0x2F: (-1, 1),   # SW
+}
+# Known world arrival/spawn screens that may not carry an OW exit record
+WORLD_SPAWN_SEED_MAPS: tuple[int, ...] = (0x2C, 0x33, 0x40, 0x58, 0x80, 0x84, 0xA4)
 
 # SpecialOverworldEdgeGuard / LyraEdgeGuard bitmasks (Overworld/special_overworld/edge_guard.asm)
 EG_NONE = 0x00
@@ -341,6 +356,7 @@ class OverworldContext:
         self._grid_cache: dict[int, list[list[int]]] = {}
         self._parent_cache: dict[int, tuple[int, int]] = {}
         self._area_grid_cache: dict[int, list[list[int]]] = {}
+        self._reach_cache: dict[int, list[list[bool]]] = {}
 
     def parent_and_size(self, area_id: int) -> tuple[int, int]:
         """Return (parent_id, size_code: 0=Small, 1=Large, 2=Wide, 3=Tall)."""
@@ -557,6 +573,119 @@ class OverworldContext:
             })
         return entrances
 
+    def world_reachability(self, world_start: int) -> list[list[bool]]:
+        """Compute 512x512 Tile8 BFS player reachability for one 64-map world ($00/$40/$80).
+
+        Seeds from every active OW exit landing, OW entrance approach, cross-world
+        seam landing, and known world arrival spawn; traverses passable terrain
+        and directional one-way ledges while respecting Special OW edge guards.
+        """
+        ws = world_start & 0xC0
+        cached = self._reach_cache.get(ws)
+        if cached is not None:
+            return cached
+
+        W = 512
+        grid_cls = [["solid"] * W for _ in range(W)]
+        grid_tt = [[0x01] * W for _ in range(W)]
+        w_end = min(ws + 0x40, self.capacity)
+
+        for m in range(ws, w_end):
+            local = m - ws
+            mx, my = (local % 8) * 64, (local // 8) * 64
+            sg = self.screen_grid(m)
+            for ty in range(32):
+                for tx in range(32):
+                    tid = sg[ty][tx]
+                    c = self.tile16_quadrant_classes(m, tid)
+                    t = self.tile16_quadrant_types(m, tid)
+                    x0, y0 = mx + tx * 2, my + ty * 2
+                    grid_cls[y0][x0], grid_cls[y0][x0 + 1] = c[0], c[1]
+                    grid_cls[y0 + 1][x0], grid_cls[y0 + 1][x0 + 1] = c[2], c[3]
+                    grid_tt[y0][x0], grid_tt[y0][x0 + 1] = t[0], t[1]
+                    grid_tt[y0 + 1][x0], grid_tt[y0 + 1][x0 + 1] = t[2], t[3]
+
+        seeds: list[tuple[int, int]] = []
+        for ex in self.read_exits():
+            mp = ex["parent_id"]
+            if ws <= mp < w_end:
+                l = mp - ws
+                seeds.append(((l % 8) * 64 + ex["foot_tile_x"] * 2, (l // 8) * 64 + ex["foot_tile_y"] * 2))
+        for ent in self.read_entrances():
+            mp = ent["parent_id"]
+            if ws <= mp < w_end:
+                l = mp - ws
+                seeds.append(((l % 8) * 64 + ent["local_tile_x"] * 2, (l // 8) * 64 + ent["local_tile_y"] * 2 + 2))
+        if ws == 0x80:
+            for _lw, sw in CROSS_WORLD_SEAMS:
+                if sw < w_end:
+                    l = sw - 0x80
+                    col_x = (l % 8) * 64
+                    row_y = (l // 8) * 64
+                    for ty in range(64):
+                        if grid_cls[row_y + ty][col_x] in PASSABLE_CLASSES:
+                            seeds.append((col_x, row_y + ty))
+        for mp in WORLD_SPAWN_SEED_MAPS:
+            if ws <= mp < w_end:
+                l = mp - ws
+                seeds.append(((l % 8) * 64 + 32, (l // 8) * 64 + 32))
+
+        vis = [[False] * W for _ in range(W)]
+        q: deque[tuple[int, int]] = deque()
+        for sx, sy in seeds:
+            for dy in (-2, -1, 0, 1, 2):
+                for dx in (-2, -1, 0, 1, 2):
+                    nx, ny = sx + dx, sy + dy
+                    if 0 <= nx < W and 0 <= ny < W and not vis[ny][nx] and grid_cls[ny][nx] in PASSABLE_CLASSES:
+                        vis[ny][nx] = True
+                        q.append((nx, ny))
+
+        while q:
+            x, y = q.popleft()
+            mx_a, my_a = x // 64, y // 64
+            ma = ws + my_a * 8 + mx_a
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < W and 0 <= ny < W):
+                    continue
+                mx_b, my_b = nx // 64, ny // 64
+                if ws == 0x80 and (mx_a != mx_b or my_a != my_b):
+                    mb = ws + my_b * 8 + mx_b
+                    pa, _ = self.parent_and_size(ma)
+                    pb, _ = self.parent_and_size(mb)
+                    if pa != pb:
+                        axis = "H" if mx_a != mx_b else "V"
+                        a_id, b_id = (ma, mb) if ma < mb else (mb, ma)
+                        if not self.special_seam_permitted(a_id, b_id, axis):
+                            continue
+                if not vis[ny][nx] and grid_cls[ny][nx] in PASSABLE_CLASSES:
+                    vis[ny][nx] = True
+                    q.append((nx, ny))
+                elif grid_cls[ny][nx] == "ledge":
+                    ld = LEDGE_JUMP_DIRS.get(grid_tt[ny][nx])
+                    if ld and (ld[0] == dx or ld[1] == dy):
+                        for step in range(2, 7):
+                            lx, ly = nx + ld[0] * step, ny + ld[1] * step
+                            if 0 <= lx < W and 0 <= ly < W and grid_cls[ly][lx] in PASSABLE_CLASSES:
+                                if not vis[ly][lx]:
+                                    vis[ly][lx] = True
+                                    q.append((lx, ly))
+                                break
+
+        self._reach_cache[ws] = vis
+        return vis
+
+    def is_edge_tile8_reachable(self, map_id: int, local_t8_x: int, local_t8_y: int) -> bool:
+        """Return True if local Tile8 (0..63, 0..63) on map_id is reachable by BFS."""
+        ws = map_id & 0xC0
+        vis = self.world_reachability(ws)
+        local = map_id - ws
+        gx = (local % 8) * 64 + local_t8_x
+        gy = (local // 8) * 64 + local_t8_y
+        if 0 <= gx < 512 and 0 <= gy < 512:
+            return vis[gy][gx]
+        return False
+
 
 # ---------------------------------------------------------------------------
 # Seam & Arrival Auditors
@@ -734,11 +863,19 @@ def audit_seam_pair(
     map_b: int,
     axis: str,
     is_cross_world: bool = False,
+    *,
+    reachable_only: bool = True,
 ) -> dict[str, Any]:
-    """Compare touching 8x8 subtile edges along one 32-Tile16 border between map_a and map_b."""
+    """Compare touching 8x8 subtile edges along one 32-Tile16 border between map_a and map_b.
+
+    When reachable_only=True (default), suppresses unreachable border-geometry
+    mismatches where neither passable side can be reached by the player via
+    world-wide 8x8 BFS from exits, entrances, cross-world crossings, and spawns.
+    """
     ga = ctx.screen_grid(map_a)
     gb = ctx.screen_grid(map_b)
     raw_hits: list[dict[str, Any]] = []
+    filtered_unreachable = 0
 
     for i in range(32):
         if axis == "H":
@@ -749,8 +886,8 @@ def audit_seam_pair(
             ca = ctx.tile16_quadrant_classes(map_a, tid_a)
             cb = ctx.tile16_quadrant_classes(map_b, tid_b)
             pairs = (
-                ("top", ca[1], cb[0], ta[1], tb[0]),
-                ("bot", ca[3], cb[2], ta[3], tb[2]),
+                ("top", ca[1], cb[0], ta[1], tb[0], 63, i * 2, 0, i * 2),
+                ("bot", ca[3], cb[2], ta[3], tb[2], 63, i * 2 + 1, 0, i * 2 + 1),
             )
         else:
             tid_a = ga[31][i]
@@ -760,13 +897,19 @@ def audit_seam_pair(
             ca = ctx.tile16_quadrant_classes(map_a, tid_a)
             cb = ctx.tile16_quadrant_classes(map_b, tid_b)
             pairs = (
-                ("left", ca[2], cb[0], ta[2], tb[0]),
-                ("right", ca[3], cb[1], ta[3], tb[1]),
+                ("left", ca[2], cb[0], ta[2], tb[0], i * 2, 63, i * 2, 0),
+                ("right", ca[3], cb[1], ta[3], tb[1], i * 2 + 1, 63, i * 2 + 1, 0),
             )
 
-        for half, c_a, c_b, tt_a, tt_b in pairs:
+        for half, c_a, c_b, tt_a, tt_b, xa, ya, xb, yb in pairs:
             mm = _classify_edge_pair(c_a, c_b)
             if mm is not None:
+                if reachable_only:
+                    a_reach = (c_a in PASSABLE_CLASSES) and ctx.is_edge_tile8_reachable(map_a, xa, ya)
+                    b_reach = (c_b in PASSABLE_CLASSES) and ctx.is_edge_tile8_reachable(map_b, xb, yb)
+                    if not (a_reach or b_reach):
+                        filtered_unreachable += 1
+                        continue
                 kind, sev = mm
                 raw_hits.append({
                     "tile_index": i,
@@ -787,6 +930,8 @@ def audit_seam_pair(
         "map_b_int": map_b,
         "axis": axis,
         "cross_world": is_cross_world,
+        "reachable_only": reachable_only,
+        "filtered_unreachable_count": filtered_unreachable,
         "error_tile_count": len(error_tiles),
         "warn_tile_count": len(warn_tiles),
         "error_tiles": error_tiles,
@@ -1172,6 +1317,7 @@ def audit_overworld_seams(
     region: str = "all",
     maps: str | None = None,
     root: Path = ROOT,
+    reachable_only: bool = True,
 ) -> dict[str, Any]:
     """Run full seam continuity & arrival clearance audit on a ROM."""
     ctx = OverworldContext(rom, root=root)
@@ -1188,7 +1334,7 @@ def audit_overworld_seams(
     for ma, mb, axis, is_cw in all_seams:
         if ma not in allowed and mb not in allowed:
             continue
-        res = audit_seam_pair(ctx, ma, mb, axis, is_cw)
+        res = audit_seam_pair(ctx, ma, mb, axis, is_cw, reachable_only=reachable_only)
         checked_seams.append(res)
         if res["error_tile_count"] > 0:
             seam_error_pairs.append(res)
@@ -1288,6 +1434,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-md", type=Path, help="Write Markdown summary report to path")
     ap.add_argument("--strict", action="store_true", help="Exit 1 when any error-severity finding exists")
     ap.add_argument(
+        "--raw-seams",
+        action="store_true",
+        help="Disable BFS player-reachability filtering and report all raw edge tile mismatches",
+    )
+    ap.add_argument(
         "--ow01-focus",
         action="store_true",
         help="OW-01 focused report (special seams of interest, W2 alcoves, P1-1 pool parents, LW $31 warps)",
@@ -1326,7 +1477,9 @@ def main(argv: list[str] | None = None) -> int:
             or report["cached_landing_error_count"] > 0
         )
         return 1 if (args.strict and has_errors) else 0
-    report = audit_overworld_seams(rom, region=args.region, maps=args.maps)
+    report = audit_overworld_seams(
+        rom, region=args.region, maps=args.maps, reachable_only=not args.raw_seams
+    )
 
     if args.out_json:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)
