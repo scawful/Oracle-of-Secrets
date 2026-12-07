@@ -672,6 +672,118 @@ def render_kit_plates(
     return atlas_path, stamps_path
 
 
+def _craft_defects_on_grid(grid: list[list[int]]) -> set[tuple[str, int, int, str]]:
+    """Return {(code, x, y, detail)} for GBC multi-tile stamp splits, baked-BG
+    polarity mismatches, stacked 1-row Minish bridges, and unclosed grass fills."""
+    defects: set[tuple[str, int, int, str]] = set()
+    h = len(grid)
+    w = len(grid[0]) if h else 0
+
+    def at(x: int, y: int) -> int:
+        if 0 <= x < w and 0 <= y < h:
+            return grid[y][x]
+        return -1
+
+    # 1. STAMP-SPLIT: 2x2 GBC tree (329/328 top, 330/331 bottom)
+    tree_offsets = {
+        0x329: (0, 0),
+        0x328: (-1, 0),
+        0x330: (0, -1),
+        0x331: (-1, -1),
+    }
+    tree_expected = ((0, 0, 0x329), (1, 0, 0x328), (0, 1, 0x330), (1, 1, 0x331))
+    checked_trees: set[tuple[int, int]] = set()
+    for y in range(h):
+        for x in range(w):
+            t = grid[y][x]
+            if t in tree_offsets:
+                ox, oy = x + tree_offsets[t][0], y + tree_offsets[t][1]
+                if (ox, oy) in checked_trees:
+                    continue
+                checked_trees.add((ox, oy))
+                if not all(at(ox + dx, oy + dy) == exp for dx, dy, exp in tree_expected):
+                    defects.add(("STAMP-SPLIT", ox, oy, "incomplete 2x2 tree (329/328/330/331)"))
+
+    # 2. STAMP-SPLIT: 3x3 ancient stump (146/144, 141/142/143, 145)
+    stump_offsets = {
+        0x146: (0, 0),
+        0x144: (-1, 0),
+        0x141: (0, -1),
+        0x142: (-1, -1),
+        0x143: (-2, -1),
+        0x145: (-1, -2),
+    }
+    stump_expected = (
+        (0, 0, 0x146), (1, 0, 0x144),
+        (0, 1, 0x141), (1, 1, 0x142), (2, 1, 0x143),
+        (1, 2, 0x145),
+    )
+    checked_stumps: set[tuple[int, int]] = set()
+    for y in range(h):
+        for x in range(w):
+            t = grid[y][x]
+            if t in stump_offsets:
+                ox, oy = x + stump_offsets[t][0], y + stump_offsets[t][1]
+                if (ox, oy) in checked_stumps:
+                    continue
+                checked_stumps.add((ox, oy))
+                if not all(at(ox + dx, oy + dy) == exp for dx, dy, exp in stump_expected):
+                    defects.add(("STAMP-SPLIT", ox, oy, "incomplete 3x3 stump (146/144/141/142/143/145)"))
+
+    # 3. STAMP-SPLIT: stacked 1-row Minish bridge (0x697 on 0x697)
+    for y in range(h - 1):
+        for x in range(w):
+            if grid[y][x] == 0x697 and grid[y + 1][x] == 0x697:
+                defects.add(("STAMP-SPLIT", x, y, "stacked 1-row Minish bridge (0x697 on 0x697)"))
+
+    # 4. BG-MISMATCH: grass-backed pond/cliff top rim (6A1/620/621) on olive ground (0x307)
+    grass_rims = {0x6A1, 0x620, 0x621}
+    stump_tiles = set(stump_offsets.keys())
+    light_grass = {0x172, 0x32B, 0x305, 0x341, 0x2FE, 0x347, 0x332, 0x340, 0x306}
+    for y in range(h):
+        for x in range(w):
+            t = grid[y][x]
+            if t in grass_rims and y > 0 and grid[y - 1][x] == 0x307:
+                defects.add(("BG-MISMATCH", x, y, f"grass-backed rim 0x{t:03X} sits directly below olive ground 0x307"))
+            if t in stump_tiles:
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if at(nx, ny) in light_grass:
+                        defects.add(("BG-MISMATCH", x, y, f"olive-backed stump 0x{t:03X} touches light-green grass 0x{at(nx, ny):03X}"))
+                        break
+
+    # 5. GRASS-UNCLOSED: light-green grass interior (0x172) directly abutting olive ground (0x307)
+    for y in range(h):
+        for x in range(w):
+            if grid[y][x] == 0x172:
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if at(nx, ny) == 0x307:
+                        defects.add(("GRASS-UNCLOSED", x, y, "grass fill 0x172 touches olive ground 0x307 without border tile"))
+                        break
+
+    return defects
+
+
+def audit_craft_integrity(
+    base_grid: list[list[int]],
+    after_grid: list[list[int]],
+    map_id: int,
+) -> list[dict[str, Any]]:
+    """Return new craft-integrity ERROR findings introduced by editing map_id."""
+    before = _craft_defects_on_grid(base_grid)
+    after = _craft_defects_on_grid(after_grid)
+    new_defects = sorted(after - before)
+    findings: list[dict[str, Any]] = []
+    for code, x, y, detail in new_defects:
+        findings.append({
+            "code": code,
+            "severity": "ERROR",
+            "map": f"0x{map_id:02X}",
+            "tile": [x, y],
+            "message": f"${map_id:02X}({x},{y}): {detail}",
+        })
+    return findings
+
+
 def audit_against_kit(
     base_bytes: bytes,
     after_bytes: bytes,
@@ -775,6 +887,12 @@ def audit_against_kit(
                 f"x{len(locs)} (never occurs in baseline {area_slug}; e.g. {', '.join(samples)})"
             ),
         })
+
+    # Emit structural craft integrity findings (STAMP-SPLIT, BG-MISMATCH, GRASS-UNCLOSED)
+    for m in map_ids:
+        gb = base_ctx.screen_grid(m)
+        ga = after_ctx.screen_grid(m)
+        findings.extend(audit_craft_integrity(gb, ga, m))
 
     # Emit RARE-SPAM findings
     for tid in sorted(set(base_total_counts) | set(after_total_counts)):

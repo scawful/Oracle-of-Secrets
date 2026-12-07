@@ -223,6 +223,24 @@ class AreaSetKitTests(unittest.TestCase):
         self.assertIn((0x01, 0x00, 62, 31), parents)
         self.assertIn((0x27, 0x1E, 42, 46), parents)
 
+    def test_craft_integrity_gate_catches_splits_bg_mismatch_and_unclosed_grass(self) -> None:
+        base = [[0x307] * 32 for _ in range(32)]
+        after = [row[:] for row in base]
+        # 1) Split 2x2 tree (missing 0x328/0x331)
+        after[4][4] = 0x329
+        after[5][4] = 0x330
+        # 2) Stacked 1-row Minish bridge (0x697 on 0x697)
+        after[8][8] = 0x697
+        after[9][8] = 0x697
+        # 3) Grass-backed pond rim 0x6A1 sitting below olive ground 0x307
+        after[12][12] = 0x6A1
+        # 4) Unclosed grass fill 0x172 directly touching olive ground 0x307
+        after[16][16] = 0x172
+
+        findings = ask.audit_craft_integrity(base, after, 0x51)
+        codes = {f["code"] for f in findings}
+        self.assertEqual(codes, {"STAMP-SPLIT", "BG-MISMATCH", "GRASS-UNCLOSED"})
+
 
 if __name__ == "__main__":
     unittest.main()
