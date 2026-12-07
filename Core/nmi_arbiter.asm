@@ -274,6 +274,7 @@ NmiArbiter_TrySpend:
   ; or active gameplay transitions ($10 in $07/$09/$0B and $11 != 0).
   SEP #$20
   LDA.l $7E0019 : BNE .deny_m8
+  LDA.l $7E0015 : BNE .deny_m8          ; defer optional DMAs on hourly/palette CGRAM rollover frames
   LDA.l $7E0011 : BEQ .chk_custom
     LDA.l $7E0010
     CMP.b #$07 : BEQ .deny_m8

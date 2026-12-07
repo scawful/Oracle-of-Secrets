@@ -188,7 +188,7 @@ Cat_IsActiveContext:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
   LDA.l $7E001B : BNE .indoors
-  LDA.l $7E008A : CMP.b #$23 : BEQ .check_cucco
+  LDA.l $7E008A : CMP.b #$23 : BEQ .shared_w_cucco ; always use Mode 1 on OW $23 so Cucco spawn/despawn never re-arms Cat VRAM DMA
 .no
   CLC
   RTS

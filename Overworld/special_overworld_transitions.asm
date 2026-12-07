@@ -713,6 +713,28 @@ SpecialOverworld_ShouldMosaic:
   PLA
   SEP #$30
 
+  ; 3b. Explicit scawful-approved smooth-scroll pairs (bypass MainPal/Aux/GFX).
+  LDA $02,S
+  CMP.b $8A : BCC .bypass_ordered
+    TAY : LDA.b $8A : BRA .bypass_scan
+  .bypass_ordered
+    LDY.b $8A
+  .bypass_scan
+  PHA
+  LDX.b #$00
+  .bypass_loop
+    LDA.l .SmoothScrollBypassPairs, X
+    CMP.b #$FF : BEQ .bypass_miss
+    CMP $01,S : BNE .bypass_next
+    TYA : CMP.l .SmoothScrollBypassPairs+1, X : BNE .bypass_next
+      PLA
+      JMP .no
+  .bypass_next
+    INX : INX
+    BRA .bypass_loop
+  .bypass_miss
+  PLA
+
   .check_palette
   ; 4. Main palette, every world, both directions.
   LDA $02,S : TAX
@@ -963,6 +985,11 @@ endif
   ; Opposite direction bit indexed by $0418 (0=Up->$04, 1=Down->$08, 2=Left->$01, 3=Right->$02)
   .OppDirBit:
   db $04, $08, $01, $02
+
+  ; Explicit scawful-approved smooth-scroll pairs (bypass MainPal/Aux/GFX).
+  .SmoothScrollBypassPairs:
+  db $23, $33   ; Wayward Village <-> Loom Beach (scawful OK 2026-12-07)
+  db $FF
 
   ; Sorted Light World parent-ID pairs (min, max) verified 0-conflict across
   ; both 16x14 (+1 deadzone) crossing viewports (checked by CI guardrail
