@@ -27,6 +27,14 @@
    "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
   },
   {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
    "remap_from": "0x01",
    "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot1"
   },

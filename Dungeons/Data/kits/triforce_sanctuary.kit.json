@@ -20,7 +20,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "triforce_sanctuary.slot2.txt",
-   "decoded_sha256": "6020b1ed24e2722f63f9c32e7d343d8011d65337bab93821930f4ce503d636a0"
+   "decoded_sha256": "e3538d90b1ac908d56b074abf3d7fc795ddeea1483b6ce13c1a1346fae66092c"
   }
  ],
  "char_map": {},
@@ -117,6 +117,18 @@
   "copy_offset": "0x0B40",
   "splices": [
    {
+    "first": 0,
+    "words": [
+     "$0C43",
+     "$18E7",
+     "$296B",
+     "$3DF0",
+     "$5295",
+     "$673A",
+     "$7BDF"
+    ]
+   },
+   {
     "first": 8,
     "words": [
      "$0C43",
@@ -138,6 +150,25 @@
      "$4A93",
      "$5F38",
      "$77DE"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$0822",
+     "$10A5",
+     "$1CE7",
+     "$294B",
+     "$39CE",
+     "$4632",
+     "$5295"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$0C43",
+     "$0C43"
     ]
    }
   ]

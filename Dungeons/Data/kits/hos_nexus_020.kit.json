@@ -18,6 +18,14 @@
    "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
   },
   {
+   "remap_from": "0x02",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
    "remap_from": "0x61",
    "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
   },
@@ -30,7 +38,19 @@
    "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
   },
   {
+   "remap_from": "0x11",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
    "remap_from": "0x13",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x15",
    "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
   }
  ],
@@ -141,37 +161,37 @@
    {
     "first": 38,
     "words": [
-     "$0843",
-     "$10A6",
-     "$1509",
-     "$196C",
-     "$2610",
-     "$32B5",
-     "$4F39"
+     "$0C22",
+     "$0C45",
+     "$1487",
+     "$14CA",
+     "$190C",
+     "$1D4F",
+     "$29D2"
     ]
    },
    {
     "first": 45,
     "words": [
      "$0843",
-     "$0C87",
-     "$110C",
-     "$1591",
-     "$1E36",
-     "$2AFC",
-     "$577F"
+     "$0C66",
+     "$10A9",
+     "$190D",
+     "$2192",
+     "$2E37",
+     "$3EDD"
     ]
    },
    {
     "first": 53,
     "words": [
      "$0843",
-     "$0C87",
-     "$110C",
-     "$1591",
-     "$1E36",
-     "$2AFC",
-     "$475E"
+     "$0C66",
+     "$10A9",
+     "$190D",
+     "$2192",
+     "$2E37",
+     "$3EDD"
     ]
    },
    {
@@ -182,8 +202,8 @@
      "$1D88",
      "$2A0C",
      "$3A91",
-     "$4F16",
-     "$677B"
+     "$1043",
+     "$1043"
     ]
    }
   ]

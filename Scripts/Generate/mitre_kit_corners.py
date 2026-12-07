@@ -76,6 +76,21 @@ GROUPS = {
         # scawful 2026-12-06: "usually the BG2 is a darker variant of the BG1 walls".
         "lower_pal": 4,
     },
+    "d3_kalyxo_sewer": {
+        "members": ("d3_kalyxo_sewer", "d3_kalyxo_sewer_072"),
+        "variant": "darkcap",
+        "asset": "d3_kalyxo_sewer",
+        # 20 chars traced free across $071/$072/$081/$082 (corner_beams.json) + 7 chars used
+        # only by the replaced convex corners $104-$107 (verified free in all 4 Sewer rooms).
+        "pool": {
+            1: [0x0C4, 0x0CC, 0x0CD, 0x0CE, 0x0CF, 0x0D0, 0x0D2, 0x0D3, 0x0D4, 0x0D6,
+                0x0D7, 0x0D9, 0x0DC, 0x0DD, 0x0DE, 0x0DF, 0x0E0, 0x0E7],
+            0: [0x0D5, 0x0E8, 0x0C1, 0x0C2],
+            "any": [0x0C0, 0x0C3, 0x0C5, 0x0D1, 0x0F8],
+        },
+        "convex": True,
+        "sync_member_in_place": True,
+    },
     "zora_dark_v10": {
         "members": ("zora_dark_v10",),
         "variant": "knob_smooth",
@@ -130,6 +145,12 @@ CORNERS = {
 # (castle_hallway_01.bmp: room corners have the knob outside, the pit frame's corners have it
 # on the inner, wall-top end). So a block corner takes the donor turned to its inner corner.
 CONVEX = (0x104, 0x105, 0x106, 0x107)
+CONVEX_KINDS = {
+    "104": [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0],
+    "105": [0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0],
+    "106": [0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+    "107": [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1],
+}
 CORNERS.update({
     0x107: ("002", "062", lambda x, y: x < y, lambda x, y: (31 - x, 31 - y)),      # block NW
     0x106: ("001", "062", lambda x, y: x < 31 - y, lambda x, y: (31 - x, y)),      # block SW
@@ -178,7 +199,7 @@ def build_outputs(only: str | None = None) -> dict[Path, bytes]:
     for art, g in GROUPS.items():
         if only and art != only:
             continue
-        kinds = cfg["groups"][art]["kinds"]
+        kinds = {**CONVEX_KINDS, **cfg["groups"][art]["kinds"]}
         owner = rcb.load_kit(art)
         grids = {int(s["slot"]): sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())
                  for s in owner["sheets"]}
@@ -187,11 +208,14 @@ def build_outputs(only: str | None = None) -> dict[Path, bytes]:
         types = {int(k, 16): int(v, 16) for k, v in owner["tile_types"].items()}
         # existing kit chars by canonical form (pool chars excluded: they are rewritten)
         existing: dict[tuple, tuple[int, int]] = {}
-        for c in range(len(grids) * 64):
-            if c in pooled or (c >> 6) not in grids:
+        for slot in sorted(grids):
+            if slot >= 4:
                 continue
-            can, flip = rcb.canonical(word_tile(grids, c))
-            existing.setdefault((can, types.get(c)), (c, flip))
+            for c in range(slot * 64, slot * 64 + 64):
+                if c in pooled:
+                    continue
+                can, flip = rcb.canonical(word_tile(grids, c))
+                existing.setdefault((can, types.get(c)), (c, flip))
         prof0 = json.loads(rcb.words_path(owner).read_text())
         donor = rcb.donor_indices(g["variant"])
         assigned: dict[tuple, tuple[int, int]] = {}
@@ -254,6 +278,9 @@ def build_outputs(only: str | None = None) -> dict[Path, bytes]:
                 k["tile_types"].update(new_types)
             if name == art:
                 k["in_place"] = sorted(set(k.get("in_place", [])) | {f"{c:03X}" for c in new_chars})
+            elif g.get("sync_member_in_place"):
+                owner_slot_chars = {c for c in owner.get("in_place", []) if (int(c, 16) >> 6) in grids}
+                k["in_place"] = sorted(set(k.get("in_place", [])) | owner_slot_chars | {f"{c:03X}" for c in new_chars})
             outputs[KITS_DIR / f"{name}.kit.json"] = (json.dumps(k, indent=1) + "\n").encode()
         entry = next(e for e in manifest["assets"] if e["id"] == g["asset"])
         bin_path = REPO / entry["compiled_4bpp"]
@@ -287,13 +314,66 @@ def cmd_apply(a) -> int:
     return 0
 
 
+def cmd_check(a) -> int:
+    outs = build_outputs(a.group)
+    stale = [p for p, b in outs.items() if not p.exists() or p.read_bytes() != b]
+    for p in stale:
+        print(f"{p.relative_to(REPO)} is stale; run mitre_kit_corners.py apply")
+    if stale:
+        return 1
+    bad = 0
+    for art, g in GROUPS.items():
+        if a.group and art != a.group:
+            continue
+        owner = rcb.load_kit(art)
+        grids = {int(s["slot"]): sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())
+                 for s in owner["sheets"]}
+        cids = OUTER + (CONVEX if g.get("convex") else ())
+        for name in g["members"]:
+            k = owner if name == art else rcb.load_kit(name)
+            classes = json.loads(rcb.words_path(k).read_text())["classes"]
+            for cid in cids:
+                key = f"{cid:03X}"
+                ws = [int(w[1:], 16) for w in classes[key]]
+                if any((w & 0x1C00) != 0x1400 for w in ws):
+                    print(f"{name} ${key}: non-Pal-5 word found")
+                    bad += 1
+                hname, vname, side, nw = CORNERS[cid]
+                hw = [int(w[1:], 16) for w in classes[hname]]
+                vw = [int(w[1:], 16) for w in classes[vname]]
+                cpx = [[0] * 32 for _ in range(32)]
+                for i, w in enumerate(ws):
+                    cx, cy = divmod(i, 4)
+                    t = word_tile(grids, w)
+                    for y in range(8):
+                        cpx[cy * 8 + y][cx * 8:cx * 8 + 8] = t[y]
+                mism = 0
+                for y in range(32):
+                    for x in range(32):
+                        if donor_pixel(*nw(x, y)):
+                            continue
+                        tx, ty = x // 8, y // 8
+                        w = vw[(ty % 2) * 4 + tx] if side(x, y) else hw[(tx % 2) * 4 + ty]
+                        if cpx[y][x] != word_tile(grids, w)[y % 8][x % 8]:
+                            mism += 1
+                if mism:
+                    print(f"{name} ${key}: {mism} wall-seam pixel mismatches")
+                    bad += 1
+        if bad == 0:
+            print(f"{art}: OK ({len(g['members'])} members, {len(cids)} corners, 0/32 seam mismatch, all Pal 5)")
+    return 1 if bad else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     ap_ = sub.add_parser("apply")
     ap_.add_argument("--check", action="store_true")
     ap_.add_argument("--group", choices=sorted(GROUPS), help="only this art kit")
-    return cmd_apply(ap.parse_args())
+    ch_ = sub.add_parser("check")
+    ch_.add_argument("--group", choices=sorted(GROUPS), help="only this art kit")
+    a = ap.parse_args()
+    return cmd_check(a) if a.cmd == "check" else cmd_apply(a)
 
 
 if __name__ == "__main__":

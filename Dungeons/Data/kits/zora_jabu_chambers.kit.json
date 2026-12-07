@@ -35,6 +35,28 @@
    "decoded_sha256": "89e5a64e5c4657f2743ac052fc4310256cabb0d516a5004a674f330db9c75ad6"
   }
  ],
+ "sync_streams": [
+  {
+   "remap_from": "0x10",
+   "symbol": "WallSel_KitRemap_zora_jabu_chambers_slot2"
+  },
+  {
+   "remap_from": "0x11",
+   "symbol": "WallSel_KitRemap_zora_jabu_chambers_slot2"
+  },
+  {
+   "remap_from": "0x12",
+   "symbol": "WallSel_KitRemap_zora_jabu_chambers_slot2"
+  },
+  {
+   "remap_from": "0x13",
+   "symbol": "WallSel_KitRemap_zora_jabu_chambers_slot2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "WallSel_KitRemap_zora_jabu_chambers_slot2"
+  }
+ ],
  "char_map": {},
  "in_place": [
   "080",
@@ -270,6 +292,18 @@
     ]
    },
    {
+    "first": 38,
+    "words": [
+     "$0421",
+     "$0C63",
+     "$10C5",
+     "$1947",
+     "$25CA",
+     "$362D",
+     "$4A92"
+    ]
+   },
+   {
     "first": 53,
     "words": [
      "$0842",
@@ -279,6 +313,13 @@
      "$368E",
      "$4F33",
      "$6FDB"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$0842",
+     "$0842"
     ]
    }
   ]

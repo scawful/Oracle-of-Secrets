@@ -25,7 +25,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "d3_kalyxo_prison.slot0.txt",
-   "decoded_sha256": "60676dcc1997eb3a090e29ba1e4a0a35399209eb215eeea78c5667dd842316df"
+   "decoded_sha256": "4ad84c65350275ae595f1c142f9df10652b370e4bff7a909b752b5d30176d1c1"
   },
   {
    "slot": 1,
@@ -33,7 +33,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "d3_kalyxo_prison.slot1.txt",
-   "decoded_sha256": "770d4c5c8f8bbdb3887afcd13e33a9753d13fbd999ef45dc6b6e1ab11bd6a950"
+   "decoded_sha256": "884f197fc877cd9375a0fdfbb8e7f2680168a57bddf7700ded69466015b841a0"
   },
   {
    "slot": 3,
@@ -47,6 +47,10 @@
  "sync_streams": [
   {
    "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot0"
+  },
+  {
+   "remap_from": "0x61",
    "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot0"
   }
  ],
@@ -63,6 +67,8 @@
   "00B",
   "00C",
   "00E",
+  "019",
+  "01A",
   "01B",
   "01C",
   "01E",
@@ -75,11 +81,14 @@
   "028",
   "029",
   "02A",
+  "02E",
+  "02F",
   "030",
   "034",
   "035",
   "037",
   "03A",
+  "03E",
   "03F",
   "040",
   "041",

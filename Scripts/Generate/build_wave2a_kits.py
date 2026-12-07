@@ -1602,8 +1602,8 @@ def build_s3_courage(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> None:
         df_basename="s3_courage",
         room_styles=["9B"],
         stream_bank="0x70",
-        org_snes=0x63B800,  # kit-owned $63 tail; $6DE000.. is Track 5 Lane B
-        end_snes=0x63BE00,
+        org_snes=0x63AA00,  # kit-owned $63 tail; $6DE000.. is Track 5 Lane B
+        end_snes=0x63B000,
         stamps=stamps,
         lip_walk=wpk["lip_walk"],
         initial_solid_chars=wpk["solid_chars"],

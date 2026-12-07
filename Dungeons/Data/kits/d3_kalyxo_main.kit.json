@@ -34,7 +34,7 @@
    "remap_from": "0x00",
    "copy_of": "0x00",
    "source": "d3_kalyxo_main.slot0.txt",
-   "decoded_sha256": "c102abfa2d857d69479313ea1148592a26c854893989262d797483056632abf8"
+   "decoded_sha256": "5244ecd15a4bdd2492816f3096cf5980765c136388a2c49975d740d7642d5ad6"
   },
   {
    "slot": 1,
@@ -51,6 +51,16 @@
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
    "decoded_sha256": "852e8c47e84cc4f2c2d3a1e608a50c34ea4f65c067cb34d1fc4ff6960de47649"
+  }
+ ],
+ "sync_streams": [
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
   }
  ],
  "char_map": {},
@@ -70,6 +80,8 @@
   "010",
   "011",
   "012",
+  "019",
+  "01A",
   "01B",
   "01C",
   "01D",
@@ -89,6 +101,8 @@
   "02B",
   "02C",
   "02D",
+  "02E",
+  "02F",
   "030",
   "031",
   "032",
@@ -103,6 +117,8 @@
   "03B",
   "03C",
   "03D",
+  "03E",
+  "03F",
   "045",
   "049",
   "04A",

@@ -38,7 +38,7 @@ TriforceArt_StairUp_N:
 TriforceArt_StairDown_N:
   dw $8880, $8880, $8880, $8880, $8880, $8880
   dw $0881, $0882, $0881, $0882, $0881, $0882
-  dw $8883, $C884, $09EF, $09EF, $8883, $C884
+  dw $8883, $C884, $08A8, $08A8, $8883, $C884
   dw $8885, $8885, $0819, $081A, $8885, $8885
 TriforceDoor_PatternLookup:
   dw $2716, TriforceArt_Passage_N

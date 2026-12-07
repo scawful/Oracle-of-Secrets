@@ -5,7 +5,8 @@
    "id": 1,
    "name": "d1_a3052e1d",
    "words": "d1_a3052e1d.words.json",
-   "kit": "d1_grotto_v6"
+   "kit": "d1_grotto_v6",
+   "column_caps": "blank"
   },
   {
    "id": 2,

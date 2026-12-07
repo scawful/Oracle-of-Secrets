@@ -7,14 +7,7 @@
  "origin_rom_sha256": "837bd18c988b43476df0b79c856f345d6a7e7080d3ad6d0f12868b0f560b785b",
  "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
  "rooms": [
-  "0DB",
-  "0CB",
-  "0BB",
-  "0BC",
-  "0BD",
-  "0AD",
-  "0AC",
-  "0CC"
+  "0AC"
  ],
  "base_blockset": "0x0B",
  "base_palette": "0x08",
@@ -302,6 +295,30 @@
     ]
    },
    {
+    "first": 60,
+    "words": [
+     "$0C41",
+     "$1463",
+     "$20A5",
+     "$3107",
+     "$398A",
+     "$4E0D",
+     "$5292"
+    ]
+   },
+   {
+    "first": 68,
+    "words": [
+     "$0C41",
+     "$1463",
+     "$20A5",
+     "$3107",
+     "$398A",
+     "$4E0D",
+     "$5292"
+    ]
+   },
+   {
     "first": 75,
     "words": [
      "$2082",
@@ -381,14 +398,46 @@
  "sync_style": "0x82",
  "sync_streams": [
   {
+   "remap_from": "0x00",
+   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+  },
+  {
+   "remap_from": "0x02",
+   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+  },
+  {
    "remap_from": "0x61",
    "symbol": "Oracle_GlaciaEstate_Slot0_61",
    "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
   },
   {
+   "remap_from": "0x10",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+  },
+  {
+   "remap_from": "0x11",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+  },
+  {
+   "remap_from": "0x12",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+  },
+  {
+   "remap_from": "0x13",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+  },
+  {
    "remap_from": "0x14",
    "symbol": "Oracle_GlaciaEstate_Slot2_14",
    "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
+  },
+  {
+   "remap_from": "0x15",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14"
   },
   {
    "remap_from": "0x27",

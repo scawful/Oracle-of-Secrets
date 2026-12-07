@@ -1,8 +1,8 @@
 ; Generated s3_courage 4-tile MC DFR1 patterns & lookup.
-; Strictly isolated inside Bank 0x63 ($63B800..$63BDFF).
+; Strictly isolated inside Bank 0x63 ($63AA00..$63AFFF).
 
 pushpc
-org $63B800 ; @manifest-org-bank=0x63
+org $63AA00 ; @manifest-org-bank=0x63
 
 S3CourageArt_Passage_N:
   dw $287E, $287F, $2880, $2880, $687F, $687E
@@ -204,5 +204,5 @@ S3CourageDoor_PatternLookup:
   dw $31A2, S3CourageArt_Shutter_E
   dw $FFFF
 
-assert pc() <= $63BE00, "s3_courage DFR1 patterns exceeded $63B800-$63BDFF"
+assert pc() <= $63B000, "s3_courage DFR1 patterns exceeded $63AA00-$63AFFF"
 pullpc

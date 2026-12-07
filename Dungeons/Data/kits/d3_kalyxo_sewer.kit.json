@@ -24,10 +24,26 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "d3_kalyxo_sewer.slot3.txt",
-   "decoded_sha256": "1de7d6310402a8b22e1c916a58f156614de065be4ca9ede527139a2c84f18c60"
+   "decoded_sha256": "639073a1147f1902f559a75f9e6f39b79141175b8454306a2f8c04d7b991c092"
   }
  ],
  "sync_streams": [
+  {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x02",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_main_slot0"
+  },
   {
    "remap_from": "0x01",
    "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot1"
@@ -126,12 +142,12 @@
   "0FF"
  ],
  "tile_types": {
-  "0C0": "0x01",
+  "0C0": "0x00",
   "0C1": "0x00",
   "0C2": "0x00",
-  "0C3": "0x01",
+  "0C3": "0x00",
   "0C4": "0x01",
-  "0C5": "0x01",
+  "0C5": "0x00",
   "0C7": "0x00",
   "0C8": "0x01",
   "0C9": "0x00",
@@ -178,36 +194,36 @@
     "first": 0,
     "words": [
      "$0842",
-     "$1085",
-     "$1CE9",
-     "$294D",
-     "$35D1",
-     "$4255",
-     "$4EF8"
+     "$10A5",
+     "$1908",
+     "$216B",
+     "$2DCE",
+     "$3E52",
+     "$4ED6"
     ]
    },
    {
     "first": 8,
     "words": [
      "$0842",
-     "$1085",
-     "$1CE9",
-     "$294D",
-     "$35D1",
-     "$4255",
-     "$4EF8"
+     "$10A5",
+     "$1908",
+     "$216B",
+     "$2DCE",
+     "$3E52",
+     "$4ED6"
     ]
    },
    {
     "first": 38,
     "words": [
-     "$0842",
-     "$1084",
-     "$18C7",
-     "$212A",
-     "$2D8D",
-     "$3610",
-     "$4293"
+     "$0421",
+     "$0C63",
+     "$10A5",
+     "$14E7",
+     "$1D4A",
+     "$298C",
+     "$35EF"
     ]
    },
    {
