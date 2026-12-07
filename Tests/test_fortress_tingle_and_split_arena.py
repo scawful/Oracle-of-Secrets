@@ -715,7 +715,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
             grid_clean = [0x00 if (4 <= x <= 27 and 38 <= y <= 57) else 0x01 for y in range(64) for x in range(64)]
             import json as _json
             tt_env = os.environ.get("OOS_SANCTUM_TILE_TYPES_JSON")
-            tt_path = Path(tt_env) if tt_env else (self.rom_path.parent.parent / "tile_types_0x012C.json")
+            tt_path = Path(tt_env) if tt_env else (ROM_PATH.parent.parent / "tile_types_0x012C.json")
             if tt_path.is_file():
                 tt = _json.loads(tt_path.read_text(encoding="utf-8"))
                 rows = tt["layers"][0]["rows"]
