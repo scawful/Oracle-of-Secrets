@@ -15,6 +15,12 @@ Runs fast static guardrails and LakeSNES/unit regression suites (~5-10s):
   5. Scripts/Build/check_sprite_vram_collisions.py --rom <resolved_rom>
   6. Fast unittest suites (guardrails, allocation ownership, Sprite-VRAM, LakeSNES)
 
+Advisory checks (named, reported as PASS/WARN, never change the exit status):
+  7. sprite_sheet_ratchet  check_sprite_sheet_compat.py --rom <resolved_rom>
+                           --baseline Tests/baselines/sprite_sheet/baseline.json
+  8. rule_ledger           Scripts/Agents/rule_ledger.py check --strict (+ its tests)
+  9. savestate_guard       Scripts/QA/tests/test_savestate_guard*.py
+
 ROM resolution order (read-only):
   1. --rom <path>
   2. $OOS_LIVE_PROJECT_ROM (default: $HOME/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom)
@@ -104,13 +110,23 @@ step_elapsed=()
 step_codes=()
 passed_count=0
 failed_count=0
+warned_count=0
 
-total_plan=6
+total_plan=9
+# step_required=0 marks an advisory step: a failure is reported as WARN and
+# does not change the suite result. Promoting one to required is a gated call.
+step_required=1
+run_advisory_step() {
+  step_required=0
+  run_step "$@"
+  step_required=1
+}
+
 run_step() {
   local name="$1"
   shift
   local start_ms end_ms elapsed_ms rc
-  echo "==> [$((passed_count + failed_count + 1))/$total_plan] $name"
+  echo "==> [$((passed_count + failed_count + warned_count + 1))/$total_plan] $name"
   start_ms="$(now_ms)"
   (
     cd "$repo_root" && "$@"
@@ -124,6 +140,10 @@ run_step() {
   if [[ $rc -eq 0 ]]; then
     step_statuses+=("PASS")
     passed_count=$((passed_count + 1))
+  elif [[ $step_required -eq 0 ]]; then
+    step_statuses+=("WARN")
+    warned_count=$((warned_count + 1))
+    echo "[WARN] $name exited with status $rc (advisory; not required)" >&2
   else
     step_statuses+=("FAIL")
     failed_count=$((failed_count + 1))
@@ -174,6 +194,24 @@ run_step "fast_unit_tests" \
     Tests/test_ranch_npcs_and_powder_malon.py \
     Scripts/Build/tests/test_special_overworld_graphics.py
 
+# Advisory checks. The sprite-sheet baseline records the findings of one
+# cartridge, so a ROM with other content can report new findings here.
+run_advisory_step "sprite_sheet_ratchet" \
+  python3 "$repo_root/Scripts/Build/check_sprite_sheet_compat.py" \
+    --rom "$resolved_rom" \
+    --baseline "$repo_root/Tests/baselines/sprite_sheet/baseline.json"
+
+rule_ledger_check() {
+  python3 "$repo_root/Scripts/Agents/rule_ledger.py" check --strict &&
+    python3 "${unittest_args[@]}" Scripts/Agents/tests/test_rule_ledger.py
+}
+run_advisory_step "rule_ledger" rule_ledger_check
+
+run_advisory_step "savestate_guard" \
+  python3 "${unittest_args[@]}" \
+    Scripts/QA/tests/test_savestate_guard.py \
+    Scripts/QA/tests/test_savestate_guard_loaders.py
+
 suite_end_ms="$(now_ms)"
 suite_elapsed="$(format_elapsed $((suite_end_ms - suite_start_ms)))"
 
@@ -191,9 +229,9 @@ while [[ $idx -lt $total_steps ]]; do
 done
 echo "------------------------------------------------------------------------"
 if [[ $failed_count -eq 0 ]]; then
-  echo "RESULT: PASS ($passed_count/$total_steps passed, 0 failed in $suite_elapsed)"
+  echo "RESULT: PASS ($passed_count/$total_steps passed, 0 failed, $warned_count advisory warning(s) in $suite_elapsed)"
   exit 0
 else
-  echo "RESULT: FAIL ($passed_count/$total_steps passed, $failed_count failed in $suite_elapsed)"
+  echo "RESULT: FAIL ($passed_count/$total_steps passed, $failed_count failed, $warned_count advisory warning(s) in $suite_elapsed)"
   exit 1
 fi
