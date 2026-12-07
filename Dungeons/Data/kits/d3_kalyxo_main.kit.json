@@ -51,7 +51,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "25836dfd16c3bbe9d41305d9ebfedde60da1edfb753e74036b148e27f176d153"
+   "decoded_sha256": "69db32b7d8039b3fdb9f99a2d911d5784145d87e453453529dba0f1301a5c5a8"
   }
  ],
  "sync_streams": [
