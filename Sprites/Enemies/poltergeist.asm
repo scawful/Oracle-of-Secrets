@@ -49,6 +49,8 @@ pullpc
 
 Sprite_Poltergeist_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
@@ -63,7 +65,7 @@ Sprite_Poltergeist_Long:
   ;     STZ.w SprState, X ; kill the sprite if offscreen and activated
   ; .onscreen
 
-  JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+  JSL Sprite_CheckActive|$800000 : BCC .SpriteIsNotActive
     JSR Sprite_Poltergeist_Main
   .SpriteIsNotActive
   PLB
@@ -205,12 +207,43 @@ Sprite_Poltergeist_Main:
   dw SpawnerTester
 }
 
+; Exact fast-exit pre-guards for Bank $06 player contact/damage checks.
+Poltergeist_CheckDamageToPlayer:
+{
+  LDA.w $037B : ORA.w SprDeath, X : BNE .miss
+  TXA : EOR.b $1A : AND.b #$03 : BNE .miss
+  JSL Sprite_CheckDamageToPlayer
+  RTS
+.miss
+  CLC
+  RTS
+}
+
+Poltergeist_CheckDamageFromPlayer:
+{
+  LDA.w SprDeath, X : BMI .miss
+  LDA.b $EE : CMP.w SprFloor, X : BNE .miss
+  LDA.l $7FF400 : CMP.b #$7C : BEQ .call
+  LDA.b $44 : CMP.b #$80 : BEQ .miss
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .miss
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .miss
+.call
+  JSL Sprite_CheckDamageFromPlayer
+  RTS
+.miss
+  CLC
+  RTS
+}
+
 PictureFrame:
 {
-  JSL Sprite_CheckDamageToPlayer
   REP #$20
-
-  JSR GetLinkDistance16bit : CMP #$0050 : BCS .notcloseenough
+  JSR GetLinkDistance16bit
+  CMP.w #$0050 : BCS .notcloseenough
+    CMP.w #$0040 : BCS .no_touch
+      SEP #$20
+      JSR Poltergeist_CheckDamageToPlayer
+    .no_touch
     SEP #$20
     LDA #$01 : STA.w SprMiscA, X
     LDA #$02 : STA.w SprHeight, X
@@ -225,11 +258,11 @@ PictureFrame:
   %PlayAnimation(0, 3, 6)
 
   LDA #$0A
-  JSL Sprite_ApplySpeedTowardsPlayer
+  JSL Sprite_ApplySpeedTowardsPlayer|$800000
 
-  JSL Sprite_MoveLong
+  JSL Sprite_MoveLong|$800000
 
-  JSL Sprite_CheckDamageFromPlayer : BCC .noShatter
+  JSR Poltergeist_CheckDamageFromPlayer : BCC .noShatter
     JMP Shatter
   .noShatter
   RTS
@@ -261,10 +294,13 @@ GetLinkDistance16bit:
 
 Chair:
 {
-  JSL Sprite_CheckDamageToPlayer
   REP #$20
-
-  JSR GetLinkDistance16bit : CMP #$0050 : BCS .notcloseenough
+  JSR GetLinkDistance16bit
+  CMP.w #$0050 : BCS .notcloseenough
+    CMP.w #$0040 : BCS .no_touch
+      SEP #$20
+      JSR Poltergeist_CheckDamageToPlayer
+    .no_touch
     SEP #$20
     LDA.w SprMiscA, X : BNE +
       LDA #$01 : STA.w SprMiscA, X
@@ -298,9 +334,9 @@ Chair:
 
   CMP #$03 : BNE +
   LDA.w SprTimerA, X : BNE .waitingdelay
-  JSL Sprite_MoveLong
-  JSL Sprite_CheckDamageToPlayer : BCS Shatter
-  JSL Sprite_CheckDamageFromPlayer : BCS Shatter
+  JSL Sprite_MoveLong|$800000
+  JSR Poltergeist_CheckDamageToPlayer : BCS Shatter
+  JSR Poltergeist_CheckDamageFromPlayer : BCS Shatter
   ;JSL Sprite_CheckTileCollision : BNE Shatter
 
   RTS
@@ -308,7 +344,7 @@ Chair:
   RTS
   .waitingdelay
   LDA #$28
-  JSL Sprite_ApplySpeedTowardsPlayer
+  JSL Sprite_ApplySpeedTowardsPlayer|$800000
 
   RTS
 }
@@ -330,9 +366,13 @@ Shatter:
 
 Axe:
 {
-  JSL Sprite_CheckDamageToPlayer
   REP #$20
-  JSR GetLinkDistance16bit : CMP #$0050 : BCS .notcloseenough
+  JSR GetLinkDistance16bit
+  CMP.w #$0050 : BCS .notcloseenough
+    CMP.w #$0040 : BCS .no_touch
+      SEP #$20
+      JSR Poltergeist_CheckDamageToPlayer
+    .no_touch
     SEP #$20
     LDA.w SprMiscA, X : BNE +
       LDA #$01 : STA.w SprMiscA, X
@@ -379,11 +419,11 @@ Axe:
     .done
 
     LDA.w SprTimerA, X : BNE .waitingdelay
-      JSL Sprite_MoveLong
-      JSL Sprite_CheckDamageToPlayer : BCC +
+      JSL Sprite_MoveLong|$800000
+      JSR Poltergeist_CheckDamageToPlayer : BCC +
         JMP Shatter
       +
-      JSL Sprite_CheckDamageFromPlayer : BCC .check_tile_collision
+      JSR Poltergeist_CheckDamageFromPlayer : BCC .check_tile_collision
         JMP Shatter
       .check_tile_collision
       JSL Sprite_CheckTileCollision : BEQ +
@@ -392,7 +432,7 @@ Axe:
   RTS
 
   .other_state
-  JSL Sprite_CheckDamageFromPlayer : BCC .return
+  JSR Poltergeist_CheckDamageFromPlayer : BCC .return
     JMP Shatter
   .return
   RTS
@@ -400,7 +440,7 @@ Axe:
   .waitingdelay
 
   LDA #$20
-  JSL Sprite_ApplySpeedTowardsPlayer
+  JSL Sprite_ApplySpeedTowardsPlayer|$800000
 
   RTS
 }
@@ -502,7 +542,7 @@ Sprite_Poltergeist_Draw:
       RTS
   +
 
-  JSL Sprite_PrepOamCoord : BCC .on_screen
+  JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
     RTS
   .on_screen
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
@@ -516,7 +556,7 @@ Sprite_Poltergeist_Draw:
     AND.w #$00FF : CLC : ADC.w $0FE2 : CMP.w #$0201
     SEP #$20
     BCS .alloc_done
-    JSL Sprite_OAM_AllocateDeferToPlayer
+    JSL Sprite_OAM_AllocateDeferToPlayer|$800000
   .alloc_done
 
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
@@ -532,6 +572,39 @@ Sprite_Poltergeist_Draw:
   TAY ; Animation Frame
   LDA .start_index, Y : STA $06
 
+  ; Fast interior multi-tile OAM emit when strictly on-screen (16<=sx<=220, 24<=sy<=199):
+  ; eliminates per-tile REP/SEP, PHX/PHA/PHY/LSR #2 across all 1..6 tile Poltergeist subtypes.
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0010 : CMP.w #$00CD : BCS .slow_oam_sep
+  LDA.b $02 : SEC : SBC.w #$0018 : CMP.w #$00B0 : BCS .slow_oam_sep
+  SEP #$20
+  PHX
+  LDA .nbr_of_tiles, Y : STA.b $08 ; remaining loop counter (0..5)
+  CLC : ADC.b $06 : TAX            ; current tile table index (counts down to $06)
+  STZ.b $09                        ; ext-OAM index (0..5)
+  LDY.b #$00                       ; OAM byte offset (0, 4, 8, ...)
+.fast_tile
+  TXA : ASL A : STA.b $0E
+  PHY : LDY.b $0E
+  LDA.b $00 : CLC : ADC .x_offsets, Y : STA.b $0A
+  LDA.b $02 : CLC : ADC .y_offsets, Y : STA.b $0B
+  PLY
+  LDA.b $0A : STA ($90), Y : INY
+  LDA.b $0B : STA ($90), Y : INY
+  LDA .chr, X : STA ($90), Y : INY
+  LDA .properties, X : EOR.b $07 : STA ($90), Y : INY
+  PHY : LDY.b $09
+  LDA .sizes, X : STA ($92), Y
+  INC.b $09
+  PLY
+  DEX
+  DEC.b $08 : BPL .fast_tile
+  PLX
+  BRA .after_oam
+
+.slow_oam_sep
+  SEP #$20
+.slow_oam
   PHX
   LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00
@@ -577,8 +650,9 @@ Sprite_Poltergeist_Draw:
   PLX : DEX : BPL .nextTile
 
   PLX
+.after_oam
   LDA.w SprMiscA, X : BEQ .noshadow
-  JSL Sprite_DrawShadow
+  JSL Sprite_DrawShadow|$800000
   .noshadow
   RTS
 

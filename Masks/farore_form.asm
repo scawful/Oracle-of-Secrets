@@ -115,7 +115,7 @@ endif
 pushpc
 assert read4($078005) == $C28D22A5 && read1($078009) == $0F, "FaroreSwap: Link_Main $078005 preimage moved"
 org $078005 ; @hook module=Masks name=FaroreSwap_LinkFramePre kind=jsl target=FaroreSwap_LinkFramePre expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=5
-  JSL FaroreSwap_LinkFramePre
+  JSL FaroreSwap_LinkFramePre|$800000
   NOP
 assert pc() == $07800A
 pullpc
@@ -123,10 +123,25 @@ pullpc
 ; Entry: M=16, X=8, DBR=$07. Preserves A/X/Y/P/DBR and replays LDA $22 : STA $0FC2.
 FaroreSwap_LinkFramePre:
 {
+  ; Exact 0-side-effect fast-exit when not swapped, no cooldown, no partner-ready
+  ; latch, and L ($F6 & $20) is not pressed: FaroreSwap_FrameTick only writes
+  ; FaroreSwap_InputPrev = 0 in that state (~6.5k mc/f saved globally).
+  SEP #$20
+  LDA.l FaroreSwap_Active : BNE .full
+  LDA.l FaroreSwap_Cooldown : BNE .full
+  LDA.l FaroreSwap_PartnerReady : BNE .full
+  LDA.b $F6 : AND.b #$20 : BNE .full
+  STA.l FaroreSwap_InputPrev
+  REP #$20
+  LDA.b $22
+  STA.w $0FC2
+  RTL
+.full
+  REP #$20
   PHP : REP #$30 : PHA : PHX : PHY : PHB
   SEP #$30
   LDA.b #$00 : PHA : PLB                 ; DBR=$00 for LowRAM safety
-  JSL FaroreSwap_FrameTick
+  JSL FaroreSwap_FrameTick|$800000
   PLB : REP #$30 : PLY : PLX : PLA : PLP
   LDA.b $22
   STA.w $0FC2

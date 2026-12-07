@@ -35,6 +35,8 @@
 
 Sprite_Puffstool_Long:
 {
+  JML .fast|$800000
+.fast
   JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
     JML $1E8B11
   .not_d8_pipe
@@ -46,9 +48,9 @@ Sprite_Puffstool_Long:
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
   JSL Sprite_Puffstool_Draw_Long|$800000 : BCS .dying
-    JSL Sprite_DrawShadow
+    JSL Sprite_DrawShadow|$800000
   .dying
-  JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+  JSL Sprite_CheckActive|$800000 : BCC .SpriteIsNotActive
     JSR Sprite_Puffstool_Main
   .SpriteIsNotActive
   PLB
@@ -88,33 +90,14 @@ Sprite_Puffstool_Main:
   Puffstool_Walking:
   {
     %PlayAnimation(0,6,10)
-
-    JSL Sprite_PlayerCantPassThrough
-
-    LDA.w SprTimerA, X : BNE +
-      JSL Sprite_SelectNewDirection
-    +
-    JSL Sprite_MoveXyz
-    JSL Sprite_BounceFromTileCollision
-    JSL Sprite_DamageFlash_Long
-    JSL ThrownSprite_TileAndSpriteInteraction_long
-    JSL Sprite_CheckIfRecoiling
-    JSL Sprite_CheckDamageFromPlayer : BCC .no_dano
-      %GotoAction(1)
-      %SetTimerA($60)
-      %SetTimerF($20)
-    .no_dano
-
+    JSL Puffstool_Walking_Tick_Long|$800000
     RTS
   }
 
   Puffstool_Stunned:
   {
     %PlayAnimation(7,7,10)
-
-    JSL Sprite_CheckIfLifted
-    JSL Sprite_DamageFlash_Long
-    JSL ThrownSprite_TileAndSpriteInteraction_long
+    JSL Puffstool_Stunned_Tick_Long|$800000
 
     LDA.w SprTimerA, X : BNE +
       %GotoAction(0)
@@ -227,6 +210,42 @@ Sprite_Puffstool_Draw_Long:
     LDA.w SprFlash, X
   .apply_flash
   AND.b #$0E : STA.b $08
+  ; Fast interior unrolled OAM emit for frames 0..6 (3 tiles: 16x16 cap + 2x 8x8 feet)
+  ; when strictly on-screen (0 <= sx <= 240 and 8 <= sy <= 223).
+  LDA.b $07 : CMP.b #$02 : BEQ + : JMP .slow_oam : +
+  REP #$20
+  LDA.b $00 : CMP.w #$00F1 : BCS .slow_oam_sep
+  LDA.b $02 : SEC : SBC.w #$0008 : CMP.w #$00D8 : BCS .slow_oam_sep
+  SEP #$20
+  PHX
+  LDX.b $06 ; start_index = frame * 3
+  ; Slot 0 (loop idx 2: right foot at sx+8, sy+8, size=$00)
+  LDA.b $00 : CLC : ADC.b #$08 : LDY.b #$00 : STA.b ($90), Y
+  LDA.b $02 : CLC : ADC.b #$08 : INY : STA.b ($90), Y
+  LDA.l .chr+2, X : INY : STA.b ($90), Y
+  LDA.l .properties+2, X : EOR.b $08 : INY : STA.b ($90), Y
+  ; Slot 1 (loop idx 1: left foot at sx+0, sy+8, size=$00)
+  LDA.b $00 : INY : STA.b ($90), Y
+  LDA.b $02 : CLC : ADC.b #$08 : INY : STA.b ($90), Y
+  LDA.l .chr+1, X : INY : STA.b ($90), Y
+  LDA.l .properties+1, X : EOR.b $08 : INY : STA.b ($90), Y
+  ; Slot 2 (loop idx 0: 16x16 cap at sx+0, sy-8, size=$02)
+  LDA.b $00 : INY : STA.b ($90), Y
+  LDA.b $02 : SEC : SBC.b #$08 : INY : STA.b ($90), Y
+  LDA.l .chr, X : INY : STA.b ($90), Y
+  LDA.l .properties, X : EOR.b $08 : INY : STA.b ($90), Y
+  ; Ext OAM sizes: slot 0 = $00, slot 1 = $00, slot 2 = $02
+  LDA.b #$00 : LDY.b #$00 : STA.b ($92), Y
+  INY : STA.b ($92), Y
+  LDA.b #$02 : INY : STA.b ($92), Y
+  PLX
+  PLB
+  CLC
+  RTL
+
+.slow_oam_sep
+  SEP #$20
+.slow_oam
   PHX
   LDX.b $07
   LDY.b #$00
@@ -333,6 +352,99 @@ Sprite_Puffstool_Draw_Long:
     db $02
     db $00
 }
+
+; FastROM Bank $E6 walking/stunned physics & combat guards (DBR=$00, frees Bank $32 & $6B).
+; Lives in Bank $66 unowned gap ($668E00..$668EFF, after MinishPot $668D00, before $668F00).
+pushpc
+org $668E00 ; @manifest-org-bank=$66
+Puffstool_LinkWithin32:
+{
+  REP #$20
+  LDA.b $22 : SEC : SBC.w SprCachedX : CLC : ADC.w #$0020 : CMP.w #$0040 : BCS .far
+  LDA.b $20 : SEC : SBC.w SprCachedY : CLC : ADC.w #$0020 : CMP.w #$0040 : BCS .far
+  SEP #$20 : SEC : RTS
+.far
+  SEP #$20 : CLC : RTS
+}
+
+Puffstool_Walking_Tick_Long:
+{
+  PHB : LDA.b #$00 : PHA : PLB
+
+  ; Proximity fast-guard for Sprite_PlayerCantPassThrough ($1EF4F3)
+  JSR Puffstool_LinkWithin32 : BCC .skip_barrier
+    JSL Sprite_PlayerCantPassThrough
+  .skip_barrier
+
+  LDA.w SprTimerA, X : BNE +
+    JSL Sprite_SelectNewDirection|$800000
+  +
+
+  ; Skip MoveXyz + BounceFromTileCollision when stationary on the ground.
+  LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : ORA.w $0F80, X : ORA.w SprHeight, X
+  BEQ .stationary
+    JSL Sprite_MoveXyz|$800000
+    JSL Sprite_BounceFromTileCollision|$800000
+    BRA .need_thrown
+  .stationary
+  ; Only run ThrownSprite_TileAndSpriteInteraction if colliding or Link is close enough to lift.
+  LDA.w SprCollision, X : AND.b #$0F : BNE .need_thrown
+  JSR Puffstool_LinkWithin32 : BCC .skip_thrown
+  .need_thrown
+    JSL ThrownSprite_TileAndSpriteInteraction_long
+  .skip_thrown
+
+  ; Inline fast-exit for Sprite_DamageFlash_Long and Sprite_CheckIfRecoiling.
+  LDA.w SprDeath, X : BNE .do_flash
+    STZ.w SprFlash, X : BRA .after_flash
+  .do_flash
+    JSL Sprite_DamageFlash_Long|$800000
+  .after_flash
+  LDA.w SprRecoil, X : BEQ +
+    JSL Sprite_CheckIfRecoiling|$800000
+  +
+
+  ; Fast-exit pre-guard for Sprite_CheckDamageFromPlayer (exact Wave 1 contract).
+  LDA.w SprDeath, X : BMI .no_dano
+  LDA.b $EE : CMP.w SprFloor, X : BNE .no_dano
+  LDA.l $7FF400 : CMP.b #$7C : BEQ .call_dmg
+  LDA.b $44 : CMP.b #$80 : BEQ .no_dano
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_dano
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$40 : CMP.b #$80 : BCS .no_dano
+.call_dmg
+  JSL Sprite_CheckDamageFromPlayer : BCC .no_dano
+    LDA.b #$01 : STA.w SprAction, X
+    LDA.b #$60 : STA.w SprTimerA, X
+    LDA.b #$20 : STA.w SprTimerF, X
+.no_dano
+  PLB
+  RTL
+}
+
+Puffstool_Stunned_Tick_Long:
+{
+  PHB : LDA.b #$00 : PHA : PLB
+
+  LDA.w SprDeath, X : BNE .do_flash
+    STZ.w SprFlash, X : BRA .after_flash
+  .do_flash
+    JSL Sprite_DamageFlash_Long|$800000
+  .after_flash
+
+  ; When stationary on the ground and Link is >32px away, cannot be lifted or hit tiles/sprites.
+  LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : ORA.w $0F80, X : ORA.w SprHeight, X
+  BNE .active_stun
+  LDA.w SprCollision, X : AND.b #$0F : BNE .active_stun
+  JSR Puffstool_LinkWithin32 : BCC .done
+.active_stun
+  JSL Sprite_CheckIfLifted
+  JSL ThrownSprite_TileAndSpriteInteraction_long
+.done
+  PLB
+  RTL
+}
+assert pc() <= $668F00, "Puffstool_Tick_Fast exceeded Bank $66 slice ($668E00..$668EFF before $668F00)"
+pullpc
 
 ; Arms 4-stage 4BPP Slot-3 DMA (8 stages at the outdoor hut) on room/area entry or invalidation.
 ; Preserves full 16-bit A, X, Y, caller P, and DBR.

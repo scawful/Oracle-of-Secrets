@@ -55,8 +55,13 @@ MinishHop_SpinDirLut:
 ;      C=0 falls back to vanilla solid collision ($DDE1 / unrelated $27 blocks).
 MinishPot_Contact:
 {
+  JML MinishPot_Contact_Fast|$800000
+}
+MinishPot_Contact_need_cluster:
+{
+  REP #$30
   PHB : PEA.w $0000 : PLB : PLB
-  PHP : REP #$30 : PHX : PHY
+  PHX : PHY
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
   LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0A : PHA
 
@@ -67,18 +72,11 @@ MinishPot_Contact:
   +
 
   SEP #$30
-  LDA.l MinishHop_State : BNE .passable
-  LDA.w MinishPortalTimer : BEQ .chk_can_act
-  BMI .passable
-  CMP.b #$40 : BCS .passable
-    JMP .solid
-
-  .chk_can_act
-  JSL MinishPortal_CanAct_Long : BCS + : JMP .solid : +
-  LDA.b $F0 : AND.b #$0F : BNE + : JMP .solid : +
-  LDA.w !CurrentMask : BEQ .queue
-  CMP.b #$05 : BEQ .queue
-  CMP.b #$06 : BEQ .queue
+  ; MinishPot_Contact_Fast already rejected cooldown (1..$3F), idle ($F0&$0F==0),
+  ; and ineligible masks (!CurrentMask not in {0,5,6}), so any nonzero timer here
+  ; is latched (>=$40) and passes straight through.
+  LDA.l MinishHop_State : ORA.w MinishPortalTimer : BNE .passable
+  JSL MinishPortal_CanAct_Long : BCS .queue
     JMP .solid
 
   .queue
@@ -97,22 +95,85 @@ MinishPot_Contact:
   REP #$30
   PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
   PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  PLY : PLX : PLP : PLB
+  PLY : PLX : PLB : PLP
   SEC : RTL
 
   .solid
   REP #$30
   PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
   PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  PLY : PLX : PLP : PLB
+  PLY : PLX : PLB : PLP
   CLC : RTL
 }
+
+; FastROM ($E6) pre-check + unrolled 9-cell interior $7F2000 reject in Bank $66
+; unowned gap ($668D00..$668DFF, after TradingQuest $668C5F, before Puffstool $668E00).
+pushpc
+org $668D00 ; @manifest-org-bank=$66
+MinishPot_Contact_Fast:
+{
+  PHP
+  SEP #$20
+  LDA.l MinishHop_State : BNE .go_scan
+  LDA.l MinishPortalTimer : BEQ .chk_idle
+  CMP.b #$40 : BCS .go_scan
+    PLP : CLC : RTL
+  .chk_idle
+  LDA.b $F0 : AND.b #$0F : BEQ .solid
+  LDA.l $7E0000+!CurrentMask : BEQ .go_scan
+  CMP.b #$05 : BEQ .go_scan
+  CMP.b #$06 : BEQ .go_scan
+  .solid
+  PLP : CLC : RTL
+  .go_scan
+  ; Run 9-cell interior $64 reject BEFORE pushing $00..$0A / switching DBR.
+  REP #$30
+  PHX
+  LDA.b $BD
+  JSL MinishPot_FastInteriorScan|$800000 : BCS .hit
+    PLX : PLP : CLC : RTL
+  .hit
+  PLX
+  JML MinishPot_Contact_need_cluster|$800000
+}
+
+; Input: M=16, X=16, A = cell ($0000..$1FFF).
+; Output: C=0 means guaranteed no $64 in 3x3 interior neighborhood (fast reject);
+;         C=1 means $64 present or edge row/col (run exact MinishPot_SeedOffsets expansion), A = cell.
+MinishPot_FastInteriorScan:
+{
+  TAX
+  AND.w #$003F : DEC A : CMP.w #$003E : BCS .slow
+  TXA : AND.w #$0FC0 : SEC : SBC.w #$0040 : CMP.w #$0F80 : BCS .slow
+  SEP #$20
+  LDA.l $7F2000, X    : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000+1, X  : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000-1, X  : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000-64, X : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000+64, X : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000-63, X : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000-65, X : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000+65, X : CMP.b #$64 : BEQ .hit
+  LDA.l $7F2000+63, X : CMP.b #$64 : BEQ .hit
+  REP #$20
+  CLC : RTL
+  .hit
+  REP #$20
+  .slow
+  TXA
+  SEC : RTL
+}
+assert pc() <= $668E00, "MinishPot_Contact_Fast exceeded Bank $66 slice ($668D00..$668DFF)"
+pullpc
 
 ; Input: M=16, X=16, DBR=$00, A = cell ($0000..$1FFF as in $BD).
 ; Clobbers: A, X, Y, DP $00..$0B.
 ; Output: C=1 if a contiguous $64 cluster exists around A; $06=TargetX, $08=TargetY.
 MinishPot_FindClusterFromCell:
 {
+  JSL MinishPot_FastInteriorScan|$800000 : BCS .slow_seed
+    RTS
+  .slow_seed
   STA.b $0A
   AND.w #$1000 : STA.b $00           ; $00 = layer_base ($0000 COLMAPA / $1000 COLMAPB)
   LDA.b $0A : AND.w #$003F : STA.b $04 ; $04 = c0
@@ -849,6 +910,13 @@ MinishHop_QueueOWAtQXY:
 ; M=16, X=16, DBR=$00.
 MinishHop_ProbeUW:
 {
+  ; Hoist RoomIndex origin ($00=x0, $02=y0) and layer base ($06=$0000/$1000) ONCE.
+  LDA.b RoomIndex : AND.w #$000F : ASL #9 : STA.b $00
+  LDA.b RoomIndex : AND.w #$FFF0 : ASL #5 : STA.b $02
+  LDA.w #$0000
+  LDX.b $EE : TXA : AND.w #$0001 : BEQ + : LDA.w #$1000 : +
+  STA.b $06
+
   LDA.b $F0 : AND.w #$0001 : BEQ + : JSR .try_right : BCS .ok : +
   LDA.b $F0 : AND.w #$0002 : BEQ + : JSR .try_left  : BCS .ok : +
   LDA.b $F0 : AND.w #$0004 : BEQ + : JSR .try_down  : BCS .ok : +
@@ -898,37 +966,36 @@ MinishHop_ProbeUW:
   .h_dy: dw 16, 9, 22
   .v_dx: dw 8, 2, 13
 
-  ; Probe COLMAP at ($08=px_x, $0A=px_y). Preserves $04/$06? No, preserves X only!
+  .p_no_near
+  PLX : CLC : RTS
+
+  ; Probe COLMAP at ($08=px_x, $0A=px_y) using hoisted ($00=x0, $02=y0, $06=layer).
   .probe_point
   PHX
-  LDA.b RoomIndex : AND.w #$000F : ASL #9
-  STA.b $00
   LDA.b $08 : SEC : SBC.b $00
-  CMP.w #$0200 : BCC + : JMP .p_no : +
+  CMP.w #$0200 : BCS .p_no_near
   LSR #3 : STA.b $04                 ; local c (0..63)
 
-  LDA.b RoomIndex : AND.w #$FFF0 : ASL #5
-  STA.b $00
-  LDA.b $0A : SEC : SBC.b $00
-  CMP.w #$0200 : BCC + : JMP .p_no : +
+  LDA.b $0A : SEC : SBC.b $02
+  CMP.w #$0200 : BCS .p_no_near
   AND.w #$01F8 : ASL #3              ; (local r) << 6
-  ORA.b $04
-  PHA
-  LDA.b $EE : AND.w #$0001 : BEQ + : LDA.w #$1000 : BRA ++ : + : LDA.w #$0000 : ++
-  ORA $01, S
-  TAX
-  PLA
+  ORA.b $04 : ORA.b $06 : TAX
 
-  LDA.l $7F2000, X : AND.w #$00FF
-  CMP.w #$0064 : BEQ .p_cluster
-  CMP.w #$0027 : BNE .p_no
+  SEP #$20
+  LDA.l $7F2000, X
+  CMP.b #$64 : BEQ .p_cluster_sep
+  CMP.b #$27 : BEQ .p_cluster_sep
+  REP #$20
+  PLX : CLC : RTS
 
-  .p_cluster
+  .p_cluster_sep
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $06 : PHA
   LDA.b $08 : PHA : LDA.b $0A : PHA
   TXA
   JSR MinishPot_FindClusterFromCell
   BCC .p_restore_no
-  PLY : PLY                          ; discard saved $0A, $08 on hit ($06/$08 = target)
+  PLY : PLY : PLY : PLY : PLY        ; discard saved $0A,$08,$06,$02,$00 on hit
   LDA.b $06 : STA.l MinishHop_TargetX
   LDA.b $08 : STA.l MinishHop_TargetY
   LDA.b RoomIndex : ORA.w #$8000 : STA.l MinishHop_AreaStamp
@@ -943,6 +1010,7 @@ MinishHop_ProbeUW:
 
   .p_restore_no
   PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $02 : PLA : STA.b $00
   .p_no
   PLX : CLC : RTS
 }

@@ -47,7 +47,7 @@ LinkState_CheckOWStumpHopRim:
 LinkState_CheckForMinishForm:
 {
   LDA.b $1B : AND.w #$00FF : BEQ .old_portal
-    JSL MinishPot_Contact
+    JSL MinishPot_Contact|$800000
     RTS
   .old_portal
   SEP #$30
@@ -62,7 +62,7 @@ LinkState_CheckForMinishForm:
 ; yields during hop launch/flight/dismount, while unrelated $27 stays solid.
 LinkState_CheckForMinishPotRim:
 {
-  JSL MinishPot_Contact : BCC .solid
+  JSL MinishPot_Contact|$800000 : BCC .solid
   JMP $DDE5 ; native hookshot detection, no solid response while using a pot
   .solid
   JMP $DDE1 ; native TileBehavior_Hookshottables

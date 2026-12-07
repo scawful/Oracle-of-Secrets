@@ -67,6 +67,8 @@
 ; =========================================================
 Sprite_IceBlock_Long:
 {
+  JML .fast|$800000
+.fast
   PHB : PHK : PLB
 
   LDA.w SprMiscC, X : BEQ .not_being_pushed
@@ -142,10 +144,12 @@ endif
 ; =========================================================
 Sprite_IceBlock_Main:
 {
-  JSL IceBlock_CE_PitDrop_Long
-  BCC +
-    RTS
-  +
+  LDA.b $A1 : BNE .not_ce_drop
+  LDA.b $A0 : CMP.b #$CE : BNE .not_ce_drop
+    JSL IceBlock_CE_PitDrop_Long
+    BCC .not_ce_drop
+      RTS
+  .not_ce_drop
 if !D5_ACTIVE_ICE_CHUTES == 1
 if !ENABLE_D5_GLACIA_CHUTES == 1
   ; An old room's actor can survive into the scroll. Its $0642 pressure and
@@ -161,7 +165,7 @@ endif
       RTS
   .ordinary_main
 endif
-  %PlayAnimation(0, 0, 1)
+  STZ.w SprFrame, X
 
   JSR Statue_BlockSprites
 if !ENABLE_D5_GLACIA_CHUTES == 1
@@ -169,8 +173,19 @@ if !ENABLE_D5_GLACIA_CHUTES == 1
 elseif !D5_ACTIVE_ICE_CHUTES == 1
   JSR IceBlock_IsPitRoom : BEQ .check_firerod
 endif
+  ; Fast-exit before slow Bank $06 damage check on non-attack frames ($44 == #$80).
+  LDA.l $7FF400 : CMP.b #$7C : BEQ .call_dmg
+  LDA.b $44 : CMP.b #$80 : BEQ .check_firerod
+.call_dmg
   JSL Sprite_CheckDamageFromPlayer : BCS .try_reset
 .check_firerod
+  ; Fire Rod fireball is ancilla type $02 in slots 0..4; skip cross-bank JSL if absent.
+  LDY.b #$04
+.fr_scan
+  LDA.w $0C4A, Y : CMP.b #$02 : BEQ .call_firerod
+  DEY : BPL .fr_scan
+  BRA .no_damage
+.call_firerod
   JSL IceBlock_CheckFireRodReset_Long : BCC .no_damage
 .try_reset
     ; Guard reset against solved $00CF and against sibling/Link spawn overlap.
@@ -186,6 +201,9 @@ endif
     JSR IceBlock_CF_MarkSolved
   .no_switch
 
+  ; Stationary block cannot move into walls, pits, or siblings: skip heavy
+  ; Sprite_Move + Sprite_CheckTileCollision + sibling scan while speed == 0.
+  LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : BEQ .stationary_skip_move
   JSL Sprite_Move
   JSL Sprite_Get_16_bit_Coords
 if !D5_ACTIVE_ICE_CHUTES == 1
@@ -221,7 +239,11 @@ if !D5_ACTIVE_ICE_CHUTES == 1 && !ENABLE_D5_GLACIA_CHUTES == 0
   .no_rail_stop
 endif
   JSL IceBlock_CheckSiblingCollision_Long
+.stationary_skip_move
 
+  ; Proximity fast-reject before Bank $06 contact check (>36px away -> no contact).
+  LDA.b $22 : SEC : SBC.w SprX, X : CLC : ADC.b #$24 : CMP.b #$48 : BCS .NotInContact
+  LDA.b $20 : SEC : SBC.w SprY, X : CLC : ADC.b #$24 : CMP.b #$48 : BCS .NotInContact
   ; If link is in contact, register a push with the sprite
   ; Must be pushing from correct side for the direction
   JSL Sprite_CheckDamageToPlayerSameLayer : BCC .NotInContact
@@ -305,83 +327,34 @@ IceBlock_StopAtWall:
 ; =========================================================
 Sprite_ApplyPush:
 {
-  ; Only apply the push if the facing direction
-  ; and pushing direction agree with each other
-  LDA.w SprMiscA, X : CMP.b $26 : BEQ .push
-    RTS
-  .push
-
-  LDA $26 : CMP.b #$01 : BEQ .push_right
-            CMP.b #$02 : BEQ .push_left
-            CMP.b #$04 : BEQ .push_down
-            CMP.b #$08 : BEQ .push_up
-
+  LDA.w SprMiscA, X : CMP.b $26 : BNE .done
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+  CMP.b #$01 : BEQ .push_right
+  CMP.b #$02 : BEQ .push_left
+  CMP.b #$04 : BEQ .push_down
+  CMP.b #$08 : BNE .done
+    LDA.b #-16 : STA.w SprYSpeed, X : RTS
   .push_right
-    LDA #16 : STA.w SprXSpeed, X : STZ.w SprYSpeed, X
-    JMP +
+    LDA.b #16 : STA.w SprXSpeed, X : RTS
   .push_left
-    LDA #-16 : STA.w SprXSpeed, X : STZ.w SprYSpeed, X
-    JMP +
+    LDA.b #-16 : STA.w SprXSpeed, X : RTS
   .push_down
-    LDA #16 : STA.w SprYSpeed, X : STZ.w SprXSpeed, X
-    JMP +
-  .push_up
-    LDA #-16 : STA.w SprYSpeed, X : STZ.w SprXSpeed, X
-  +
+    LDA.b #16 : STA.w SprYSpeed, X
+  .done
   RTS
 }
 
-; =========================================================
-; Validate Push Side - Anti-cheat for push direction
-; =========================================================
-; Prevents players from manipulating the block by changing
-; direction while in contact. Uses Sprite_DirectionToFacePlayer
-; to determine Link's actual position relative to the block,
-; then validates that his facing direction ($26) is appropriate.
-;
-; Example: If Link is standing to the RIGHT of the block,
-; he must be facing LEFT ($02) to push it leftward.
-;
-; Returns: Carry set = valid push, Carry clear = invalid push
-; Link facing ($26): $01 = right, $02 = left, $04 = down, $08 = up
-; Sprite_DirectionToFacePlayer returns Y:
-;   Y=0: Link is to the right of sprite  -> must face left ($02)
-;   Y=1: Link is to the left of sprite   -> must face right ($01)
-;   Y=2: Link is below sprite            -> must face up ($08)
-;   Y=3: Link is above sprite            -> must face down ($04)
-; =========================================================
 IceBlock_ValidatePushSide:
 {
-  JSL Sprite_DirectionToFacePlayer  ; Y = Link's position relative to block
-  LDA.b $26                         ; A = Link's facing direction
-  CPY.b #$00 : BEQ .link_is_right
-  CPY.b #$01 : BEQ .link_is_left
-  CPY.b #$02 : BEQ .link_is_below
-  CPY.b #$03 : BEQ .link_is_above
-  BRA .invalid  ; Unknown direction
-
-.link_is_right
-  CMP.b #$02 : BEQ .valid  ; Must face left
-  BRA .invalid
-
-.link_is_left
-  CMP.b #$01 : BEQ .valid  ; Must face right
-  BRA .invalid
-
-.link_is_below
-  CMP.b #$08 : BEQ .valid  ; Must face up
-  BRA .invalid
-
-.link_is_above
-  CMP.b #$04 : BEQ .valid  ; Must face down (fall through to invalid)
-
+  JSL Sprite_DirectionToFacePlayer  ; Y = 0:R, 1:L, 2:D, 3:U
+  CPY.b #$04 : BCS .invalid
+  LDA.b $26 : CMP.w .need_facing, Y : BEQ .valid
 .invalid
-  CLC
-  RTS
-
+  CLC : RTS
 .valid
-  SEC
-  RTS
+  SEC : RTS
+.need_facing
+  db $02, $01, $08, $04
 }
 
 ; =========================================================
@@ -622,12 +595,12 @@ Statue_BlockSprites:
   LDY.b #$0F
 
   .next
+  LDA.w SprState, Y : CMP.b #$09 : BCC .skip_8
+  TYA : EOR.b $1A : AND.b #$01 : BNE .skip_8
+  CPY.w SprSlot : BEQ .skip_8
   ; SPRITE 1C / D5 (don't recoil other statues or sibling ice blocks)
-  LDA.w SprType, Y : CMP.b #$1C : BEQ .skip
-    CMP.b #$D5 : BEQ .skip
-    CPY.w SprSlot : BEQ .skip
-      TYA : EOR.b $1A : AND.b #$01 : BNE .skip
-        LDA.w SprState, Y : CMP.b #$09 : BCC .skip
+  LDA.w SprType, Y : CMP.b #$1C : BEQ .skip_8
+  CMP.b #$D5 : BEQ .skip_8
 
   LDA.w SprX, Y : STA.b $04
   LDA.w SprXH, Y : STA.b $05
@@ -655,9 +628,11 @@ Statue_BlockSprites:
 
   LDA.b $00 : STA.w SprYRecoil, Y
   LDA.b $01 : STA.w SprXRecoil, Y
+  BRA .skip_8
 
   .skip
   SEP #$20
+  .skip_8
 
   DEY
   BPL .next
@@ -741,24 +716,41 @@ if !D5_ACTIVE_ICE_CHUTES == 1
 endif
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA $0DC0, X : CLC : ADC.w SprFrame, X : TAY;Animation Frame
-  LDA .start_index, Y : STA $06
-
+  ; Compact interior 6-tile emit when strictly on-screen (0<=sx<=240, 8<=sy<=223).
+  REP #$20
+  LDA.b $00 : CMP.w #$00F1 : BCS .slow_oam_16
+  LDA.b $02 : SEC : SBC.w #$0008 : CMP.w #$00D8 : BCS .slow_oam_16
+  SEP #$20
   PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
+  LDX.b #$05
+  LDY.b #$00
+.fast_tile
+  LDA.b $00 : CLC : ADC.w .fast_dx, X : STA.b ($90), Y : INY
+  LDA.b $02 : CLC : ADC.w .fast_dy, X : STA.b ($90), Y : INY
+  LDA.w .chr, X : STA.b ($90), Y : INY
+  LDA.b #$25 : STA.b ($90), Y : INY
+  DEX : BPL .fast_tile
+  REP #$20
+  LDA.w #$0000 : LDY.b #$00 : STA.b ($92), Y
+  LDY.b #$02 : STA.b ($92), Y
+  LDY.b #$04 : STA.b ($92), Y
+  SEP #$20
+  PLX
+  RTS
+.fast_dx
+  db 0, 8, 0, 8, 0, 8
+.fast_dy
+  db -8, -8, 0, 0, 8, 8
+
+.slow_oam_16
+  SEP #$20
+  PHX
+  LDX.b #$05 ; 6 static 8x8 tiles (frame 0 only)
   LDY.b #$00
   .nextTile
-
-  PHX ; Save current Tile Index?
-
-  TXA : CLC : ADC $06 ; Add Animation Index Offset
-
-  PHA ; Keep the value with animation index offset?
-
-  ASL A : TAX
-
+  PHX
+  TXA : ASL A : TAX
   REP #$20
-
   LDA $00 : CLC : ADC .x_offsets, X : STA ($90), Y
   AND.w #$0100 : STA $0E
   INY
@@ -766,45 +758,28 @@ endif
   CLC : ADC #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_screen_y
-
-  LDA.b #$F0 : STA ($90), Y ;Put the sprite out of the way
-  STA $0E
+    LDA.b #$F0 : STA ($90), Y ;Put the sprite out of the way
+    STA $0E
   .on_screen_y
-
-  PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
+  PLX
   INY
   LDA .chr, X : STA ($90), Y
   INY
-  LDA .properties, X : STA ($90), Y
-
+  LDA.b #$25 : STA ($90), Y
   PHY
-
   TYA : LSR #2 : TAY
-
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
-
+  LDA $0F : STA ($92), Y ; size=0 | hiX
   PLY : INY
-
-  PLX : DEX : BPL .nextTile
-
+  DEX : BPL .nextTile
   PLX
-
   RTS
 
-  .start_index
-  db $00
-  .nbr_of_tiles
-  db 5
   .x_offsets
   dw 0, 8, 0, 8, 0, 8
   .y_offsets
   dw -8, -8, 0, 0, 8, 8
   .chr
   db $E8, $E9, $F8, $F9, $E0, $F0
-  .properties
-  db $25, $25, $25, $25, $25, $25
-  .sizes
-  db $00, $00, $00, $00, $00, $00
 }
 
 ; =========================================================
@@ -940,15 +915,23 @@ IceBlock_DrawAllSorted:
   LDA.w SprState, X : CMP.b #$09 : BEQ .active
     JMP Sprite_IceBlock_Draw
 .active
+  ; Single pass over slots 15..0: if any higher slot is active $D5, defer;
+  ; if no lower slot is active $D5 (single-block room), draw directly.
   TXA : STA.b $0E
+  STZ.b $0C ; nonzero if any lower sibling $D5 exists
   LDY.b #$0F
-.check_higher
-  CPY.b $0E : BEQ .is_highest : BCC .is_highest
-  LDA.w SprState, Y : CMP.b #$09 : BNE .next_higher
-  LDA.w SprType, Y : CMP.b #$D5 : BNE .next_higher
+.check_siblings
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next_sib
+  LDA.w SprType, Y : CMP.b #$D5 : BNE .next_sib
+  CPY.b $0E : BEQ .next_sib
+  BCC .has_lower
     RTS
-.next_higher
-  DEY : BPL .check_higher
+.has_lower
+  INC.b $0C
+.next_sib
+  DEY : BPL .check_siblings
+  LDA.b $0C : BNE .is_highest
+    JMP Sprite_IceBlock_Draw
 
 .is_highest
   PHX
