@@ -712,7 +712,7 @@
         0
       ],
       "source": "wayward_village/gFB_slot0.txt",
-      "decoded_sha256": "5cfe0a73da6ed707d9bacaf69a0d1824bd475f1c45e59ad50001205fbab5921f",
+      "decoded_sha256": "3915d77407365eb98b75d548d32719911d0525e741ed27b8e7d6dbf73dec8d20",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 0 HIGH MC bright 7H/slate extension + preserved exterior tiles."
     },
     {
@@ -739,7 +739,7 @@
         0
       ],
       "source": "wayward_village/gF3_slot3.txt",
-      "decoded_sha256": "9d0ad75d3d5ca4ee490bb770a6bc14d23b2312acfb352e8a4648c4090978a6fe",
+      "decoded_sha256": "038034ab62fa8460128a630c063b3f2e44e0596b6d59edad65c725489730ed2c",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles."
     },
     {
