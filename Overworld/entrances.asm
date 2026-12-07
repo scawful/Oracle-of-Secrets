@@ -80,8 +80,6 @@ endif
 endif
     JMP FindEntrance
   .not_sea_zora_region
-    JSL Wayward_TryOpenShiftedDoor : BCS .styled
-
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticEntranceSite2:
     JSL Lyra_SemanticEntrance2
@@ -150,12 +148,10 @@ if defined("PART00_POLISH_DEFINED")
     +
 endif
     PHY
-    PHA
     JSL Overworld_DrawMap16_Persist
-    LDA 3, S : STA.l $7E2002, X
-    LDY.w #$0002 : JSL Overworld_DrawMap16_Anywhere
-    PLA : JSL Wayward_DrawOpenBottomRow
     PLA
+    STA.l $7E2002, X
+    LDY.w #$0002 : JSL Overworld_DrawMap16_Anywhere
 
     SEP #$30
 
@@ -967,8 +963,6 @@ org $6DD780 ; @manifest-org-bank=$6D
 ; ($0126/$01A9 at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
 ; Output: C=1 if matched; C=0 otherwise (preserves Y).
 Wayward_OpenDoorPairs:
-  dw $07EF, $07F3
-  dw $0ACE, $0AD2
   dw $0B06, $0BD4
   dw $0126, $01A9
 Wayward_OpenDoorPairs_end:
