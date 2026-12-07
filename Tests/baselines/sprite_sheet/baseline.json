@@ -1,0 +1,2418 @@
+{
+  "schema": "oracle.sprite_sheet_baseline.v1",
+  "rom_sha256": "e033b06b7178736d4802714c4f90a2650dd18b99cbd4720edc50540a17ab525e",
+  "overworld_maps_scanned": 192,
+  "overworld_phases_per_map": 3,
+  "dungeon_rooms_scanned": 322,
+  "dungeon_room_capacity": 336,
+  "total_findings": 227,
+  "error_count": 198,
+  "warn_count": 29,
+  "summary": {
+    "ow_palette_oob": 0,
+    "ow_invalid_sheet_fmt": 0,
+    "ow_sheet_mismatches": 40,
+    "ow_unmapped_sprites": 0,
+    "ow_runtime_vram_collisions": 2,
+    "ow_water_terrain_errors": 1,
+    "ow_water_terrain_warns": 29,
+    "ow_phase_palette_parity_warns": 0,
+    "dungeon_invalid_sheet_fmt": 0,
+    "dungeon_sheet_mismatches": 139,
+    "dungeon_unmapped_sprites": 0,
+    "dungeon_runtime_vram_collisions": 16,
+    "weather_swap_unbacked": 0
+  },
+  "findings": [
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0017:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0017 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0017:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0017 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0032:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0032 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0033:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0033 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0033:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0033 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0034:writer=CheepCheep_Blooper NMI VRAM uploader:victim=0xAE:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0034 slot3",
+      "message": "CheepCheep_Blooper NMI VRAM uploader overwrites 0xAE (SeaUrchin) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0035:writer=CheepCheep_Blooper NMI VRAM uploader:victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0035 slot3",
+      "message": "CheepCheep_Blooper NMI VRAM uploader overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0035:writer=CheepCheep_Blooper NMI VRAM uploader:victim=0xAE:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0035 slot3",
+      "message": "CheepCheep_Blooper NMI VRAM uploader overwrites 0xAE (SeaUrchin) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0043:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0043 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0043:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0043 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0053:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0053 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0063:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0063 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x0063:writer=Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm):victim=0x2C:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0063 slot3",
+      "message": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm) overwrites 0x2C (Goriya) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x007E:writer=DekuBaba NMI VRAM uploader:victim=0x5B:slot=2:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007E slot2",
+      "message": "DekuBaba NMI VRAM uploader overwrites 0x5B (Spark_CW) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x007E:writer=DekuBaba NMI VRAM uploader:victim=0x5C:slot=2:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007E slot2",
+      "message": "DekuBaba NMI VRAM uploader overwrites 0x5C (Spark_CCW) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_runtime_vram_collisions:0x00BE:writer=NightPoe NMI VRAM uploader:victim=0x1E:slot=3:ow=custom_vram_dma",
+      "category": "dungeon_runtime_vram_collisions",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x00BE slot3",
+      "message": "NightPoe NMI VRAM uploader overwrites 0x1E (CrystalSwitch) with custom_vram_dma"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000A:pos=16,4:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000A (16,4)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000A:pos=27,5:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000A (27,5)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000A:pos=5,20:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000A (5,20)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000A:pos=5,26:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000A (5,26)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000B:pos=10,7:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000B (10,7)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000B:pos=24,23:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000B (24,23)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000B:pos=5,8:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000B (5,8)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000C:pos=14,12:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000C (14,12)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000C:pos=27,21:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000C (27,21)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000C:pos=4,11:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000C (4,11)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000C:pos=7,17:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000C (7,17)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x000E:pos=5,12:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x000E (5,12)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0017:pos=10,25:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0017 (10,25)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0017:pos=14,18:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0017 (14,18)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x001A:pos=9,26:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x001A (9,26)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x001B:pos=7,21:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x001B (7,21)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x001E:pos=16,23:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x001E (16,23)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x002A:pos=24,15:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x002A (24,15)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x002A:pos=24,23:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x002A (24,23)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x002A:pos=6,12:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x002A (6,12)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x002B:pos=26,27:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x002B (26,27)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0032:pos=16,11:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0032 (16,11)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0032:pos=22,23:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0032 (22,23)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0032:pos=25,16:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0032 (25,16)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0032:pos=5,10:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0032 (5,10)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0033:pos=16,18:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0033 (16,18)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0033:pos=19,9:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0033 (19,9)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0033:pos=27,14:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0033 (27,14)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0034:pos=11,19:spr=0xAE:slot=3:loaded=0xC6",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0034 (11,19)",
+      "message": "0xAE (SeaUrchin) needs slot 3 0x84/0x8C/0xB7/0xC9, loaded 0xC6"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0034:pos=25,11:spr=0xAE:slot=3:loaded=0xC6",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0034 (25,11)",
+      "message": "0xAE (SeaUrchin) needs slot 3 0x84/0x8C/0xB7/0xC9, loaded 0xC6"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0035:pos=12,8:spr=0xAE:slot=3:loaded=0xC6",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0035 (12,8)",
+      "message": "0xAE (SeaUrchin) needs slot 3 0x84/0x8C/0xB7/0xC9, loaded 0xC6"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003D:pos=20,22:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003D (20,22)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003D:pos=22,17:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003D (22,17)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003D:pos=27,22:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003D (27,22)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003D:pos=5,8:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003D (5,8)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003E:pos=27,24:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003E (27,24)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003E:pos=27,6:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003E (27,6)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003F:pos=23,7:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003F (23,7)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003F:pos=27,26:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003F (27,26)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x003F:pos=6,23:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x003F (6,23)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0043:pos=5,6:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0043 (5,6)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004A:pos=26,24:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004A (26,24)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004B:pos=21,24:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004B (21,24)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004B:pos=26,24:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004B (26,24)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004B:pos=5,6:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004B (5,6)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004E:pos=26,10:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004E (26,10)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004E:pos=7,21:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004E (7,21)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004F:pos=26,23:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004F (26,23)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x004F:pos=4,10:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x004F (4,10)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0053:pos=5,25:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0053 (5,25)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0057:pos=26,21:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0057 (26,21)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0057:pos=5,10:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0057 (5,10)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0058:pos=23,27:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0058 (23,27)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0058:pos=6,7:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0058 (6,7)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0063:pos=18,5:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0063 (18,5)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006A:pos=11,8:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006A (11,8)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=11,21:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (11,21)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=21,17:spr=0x2C:slot=3:loaded=0xA4",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (21,17)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xA4"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=24,8:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (24,8)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=26,27:spr=0x1D:slot=3:loaded=0xA4",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (26,27)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xA4"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=4,20:spr=0x2C:slot=3:loaded=0xA4",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (4,20)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xA4"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006D:pos=5,7:spr=0x1D:slot=3:loaded=0xA4",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006D (5,7)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xA4"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006E:pos=25,26:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006E (25,26)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006E:pos=7,8:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006E (7,8)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006F:pos=26,8:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006F (26,8)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x006F:pos=6,26:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x006F (6,26)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0070:pos=25,8:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0070 (25,8)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0070:pos=4,22:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0070 (4,22)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0071:pos=25,5:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0071 (25,5)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0071:pos=26,26:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0071 (26,26)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0072:pos=11,20:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0072 (11,20)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0072:pos=22,7:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0072 (22,7)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0073:pos=10,13:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0073 (10,13)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0075:pos=8,23:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0075 (8,23)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0076:pos=25,11:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0076 (25,11)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0076:pos=5,21:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0076 (5,21)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=11,15:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (11,15)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=15,10:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (15,10)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=19,20:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (19,20)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=27,11:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (27,11)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=27,27:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (27,27)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007C:pos=6,7:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007C (6,7)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007F:pos=27,6:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007F (27,6)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x007F:pos=4,6:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x007F (4,6)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0081:pos=23,4:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0081 (23,4)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0081:pos=5,25:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0081 (5,25)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0082:pos=26,24:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0082 (26,24)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0082:pos=5,7:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0082 (5,7)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0083:pos=10,11:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0083 (10,11)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0084:pos=13,21:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0084 (13,21)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0084:pos=16,9:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0084 (16,9)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0085:pos=26,8:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0085 (26,8)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0085:pos=6,10:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0085 (6,10)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0086:pos=25,5:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0086 (25,5)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=11,10:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (11,10)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=20,26:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (20,26)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=26,14:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (26,14)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=26,20:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (26,20)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=27,25:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (27,25)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=6,11:spr=0x1D:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (6,11)",
+      "message": "0x1D (Darknut) needs slot 3 0x8E, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=6,6:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (6,6)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008C:pos=8,8:spr=0x2C:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008C (8,8)",
+      "message": "0x2C (Goriya) needs slot 3 0xAB, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008E:pos=12,24:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008E (12,24)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x008F:pos=22,12:spr=0x05:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x008F (22,12)",
+      "message": "0x05 (HelmetChuchu) needs slot 0 0xB0/0xB1, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x00A6:pos=10,24:spr=0xB0:slot=1:loaded=0x80",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x00A6 (10,24)",
+      "message": "0xB0 (SwitchTrack) needs slot 1 0x82, loaded 0x80"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x00A6:pos=20,24:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x00A6 (20,24)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x010D:pos=5,11:spr=0xCD:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x010D (5,11)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x010D:pos=9,7:spr=0xCC:slot=0:loaded=0x92",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x010D (9,7)",
+      "message": "0xCC (Booki) needs slot 0 0xB0, loaded 0x92"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x011A:pos=23,20:spr=0x16:slot=0:loaded=0xC4",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x011A (23,20)",
+      "message": "0x16 (Sahasrahla_Aginah) needs slot 0 0xBE/0xBF, loaded 0xC4"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x011E:pos=24,26:spr=0xB8:slot=3:loaded=0xC3",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x011E (24,26)",
+      "message": "0xB8 (SeaZora_ZoraPrincess) needs slot 3 0xB7/0xC9/0xE7, loaded 0xC3"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=10,10:spr=0x7E:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (10,10)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=14,14:spr=0x9B:slot=2:loaded=0xBD",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (14,14)",
+      "message": "0x9B (Wizzrobe) needs slot 2 0x98/0x9C, loaded 0xBD"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=20,18:spr=0x7E:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (20,18)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=22,10:spr=0xCC:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (22,10)",
+      "message": "0xCC (Booki) needs slot 0 0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=22,22:spr=0xB1:slot=3:loaded=0xCD",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (22,22)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xCD"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0136:pos=8,20:spr=0xCC:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0136 (8,20)",
+      "message": "0xCC (Booki) needs slot 0 0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0137:pos=12,16:spr=0x7E:slot=0:loaded=0xB0",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0137 (12,16)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xB0"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0137:pos=20,16:spr=0x7E:slot=0:loaded=0xB0",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0137 (20,16)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xB0"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0137:pos=22,22:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0137 (22,22)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0137:pos=8,10:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0137 (8,10)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0138:pos=10,22:spr=0xCC:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0138 (10,22)",
+      "message": "0xCC (Booki) needs slot 0 0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0138:pos=18,14:spr=0x8A:slot=2:loaded=0xBD",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0138 (18,14)",
+      "message": "0x8A (SpikeBlock) needs slot 2 0x8F/0x95/0x99/0x9A/0x9C, loaded 0xBD"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0138:pos=22,20:spr=0xCC:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0138 (22,20)",
+      "message": "0xCC (Booki) needs slot 0 0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=12,14:spr=0x7E:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (12,14)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=15,22:spr=0xCD:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (15,22)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=18,20:spr=0x7E:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (18,20)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=20,14:spr=0x7E:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (20,14)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=22,10:spr=0xCD:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (22,10)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=22,22:spr=0xB1:slot=3:loaded=0xCD",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (22,22)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xCD"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=8,10:spr=0xCD:slot=0:loaded=0xBE",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (8,10)",
+      "message": "0xCD (ThunderGhost) needs slot 0 0xAF/0xB0, loaded 0xBE"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0139:pos=8,22:spr=0xB1:slot=3:loaded=0xCD",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0139 (8,22)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xCD"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013A:pos=12,20:spr=0x7E:slot=0:loaded=0xB0",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013A (12,20)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xB0"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013A:pos=20,12:spr=0x7E:slot=0:loaded=0xB0",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013A (20,12)",
+      "message": "0x7E (Firebar_CW) needs slot 0 0x92, loaded 0xB0"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013A:pos=8,20:spr=0xB1:slot=3:loaded=0xC5",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013A (8,20)",
+      "message": "0xB1 (Puffstool) needs slot 3 0xAE/0xC3, loaded 0xC5"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013C:pos=18,8:spr=0x08:slot=2:loaded=0x8F",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013C (18,8)",
+      "message": "0x08 (Octorok) needs slot 2 0x7F/0x8B, loaded 0x8F"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013D:pos=10,12:spr=0x8A:slot=2:loaded=0x8B",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013D (10,12)",
+      "message": "0x8A (SpikeBlock) needs slot 2 0x8F/0x95/0x99/0x9A/0x9C, loaded 0x8B"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x013D:pos=20,24:spr=0x8A:slot=2:loaded=0x8B",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x013D (20,24)",
+      "message": "0x8A (SpikeBlock) needs slot 2 0x8F/0x95/0x99/0x9A/0x9C, loaded 0x8B"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0145:pos=15,19:spr=0xB8:slot=3:loaded=0xC6",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0145 (15,19)",
+      "message": "0xB8 (SeaZora_ZoraPrincess) needs slot 3 0xB7/0xC9/0xE7, loaded 0xC6"
+    },
+    {
+      "finding_key": "dungeon_sheet_mismatches:0x0145:pos=15,5:spr=0xB8:slot=3:loaded=0xC6",
+      "category": "dungeon_sheet_mismatches",
+      "scope": "dungeon",
+      "severity": "ERROR",
+      "location": "Room 0x0145 (15,5)",
+      "message": "0xB8 (SeaZora_ZoraPrincess) needs slot 3 0xB7/0xC9/0xE7, loaded 0xC6"
+    },
+    {
+      "finding_key": "ow_runtime_vram_collisions:0xA0:ph1:writer=SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm):victim=0x87:slot=1:ow=custom_vram_dma",
+      "category": "ow_runtime_vram_collisions",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 slot1",
+      "message": "SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm) overwrites 0x87 (KodongoFire) with custom_vram_dma"
+    },
+    {
+      "finding_key": "ow_runtime_vram_collisions:0xA0:ph1:writer=SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm):victim=0xBB:slot=1:ow=custom_vram_dma",
+      "category": "ow_runtime_vram_collisions",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 slot1",
+      "message": "SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm) overwrites 0xBB (Shopkeeper) with custom_vram_dma"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x0F:ph1:pos=8,6:spr=0xBA:slot=3:loaded=0x81",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x0F ph1 (8,6)",
+      "message": "0xBA (Whirlpool) needs slot 3 0x84/0x88/0xB7, loaded 0x81"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x0F:ph2:pos=6,6:spr=0xBA:slot=3:loaded=0x81",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x0F ph2 (6,6)",
+      "message": "0xBA (Whirlpool) needs slot 3 0x84/0x88/0xB7, loaded 0x81"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x1E:ph1:pos=35,9:spr=0x45:slot=1:loaded=0x80",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x1E ph1 (35,9)",
+      "message": "0x45 (BlueSoldier_Fast) needs slot 1 0xBC, loaded 0x80"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x1E:ph1:pos=59,42:spr=0x45:slot=1:loaded=0x80",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x1E ph1 (59,42)",
+      "message": "0x45 (BlueSoldier_Fast) needs slot 1 0xBC, loaded 0x80"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x1E:ph2:pos=49,28:spr=0x41:slot=1:loaded=0x80",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x1E ph2 (49,28)",
+      "message": "0x41 (BlueSoldier) needs slot 1 0xBC, loaded 0x80"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x1E:ph2:pos=53,38:spr=0x41:slot=1:loaded=0x80",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x1E ph2 (53,38)",
+      "message": "0x41 (BlueSoldier) needs slot 1 0xBC, loaded 0x80"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x22:ph1:pos=12,10:spr=0x36:slot=2:loaded=0xC1",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x22 ph1 (12,10)",
+      "message": "0x36 (Witch) needs slot 2 0xBF, loaded 0xC1"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x22:ph2:pos=12,10:spr=0x36:slot=2:loaded=0xC1",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x22 ph2 (12,10)",
+      "message": "0x36 (Witch) needs slot 2 0xBF, loaded 0xC1"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x23:ph1:pos=30,21:spr=0x87:slot=1:loaded=0xBC",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x23 ph1 (30,21)",
+      "message": "0x87 (KodongoFire) needs slot 1 0x91/0x9E, loaded 0xBC"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x23:ph2:pos=30,21:spr=0x87:slot=1:loaded=0xBC",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x23 ph2 (30,21)",
+      "message": "0x87 (KodongoFire) needs slot 1 0x91/0x9E, loaded 0xBC"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x29:ph1:pos=29,11:spr=0x5A:slot=3:loaded=0x84",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x29 ph1 (29,11)",
+      "message": "0x5A (LostWoodsSquirrel) needs slot 3 0xA9/0xB5, loaded 0x84"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x29:ph2:pos=29,11:spr=0x5A:slot=3:loaded=0x84",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x29 ph2 (29,11)",
+      "message": "0x5A (LostWoodsSquirrel) needs slot 3 0xA9/0xB5, loaded 0x84"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x35:ph2:pos=10,14:spr=0x41:slot=1:loaded=0x80",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x35 ph2 (10,14)",
+      "message": "0x41 (BlueSoldier) needs slot 1 0xBC, loaded 0x80"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x3A:ph2:pos=12,18:spr=0xC0:slot=2:loaded=0x7F",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x3A ph2 (12,18)",
+      "message": "0xC0 (Catfish) needs slot 2 0xAB, loaded 0x7F"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x4D:ph2:pos=27,5:spr=0x52:slot=3:loaded=0x83",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x4D ph2 (27,5)",
+      "message": "0x52 (Collectible_Pineapple) needs slot 3 0x84, loaded 0x83"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x63:ph1:pos=44,8:spr=0x0A:slot=3:loaded=0x8C",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x63 ph1 (44,8)",
+      "message": "0x0A (EonOwl) needs slot 3 0xB5, loaded 0x8C"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x63:ph2:pos=44,8:spr=0x0A:slot=3:loaded=0x8C",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x63 ph2 (44,8)",
+      "message": "0x0A (EonOwl) needs slot 3 0xB5, loaded 0x8C"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x76:ph1:pos=7,43:spr=0x0B:slot=3:loaded=0x8C",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x76 ph1 (7,43)",
+      "message": "0x0B (Cucco) needs slot 3 0x88/0xC3/0xC9, loaded 0x8C"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x83:ph0:pos=13,37:spr=0x0A:slot=3:loaded=0xB7",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x83 ph0 (13,37)",
+      "message": "0x0A (EonOwl) needs slot 3 0xB5, loaded 0xB7"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x83:ph1:pos=13,37:spr=0x0A:slot=3:loaded=0xB7",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x83 ph1 (13,37)",
+      "message": "0x0A (EonOwl) needs slot 3 0xB5, loaded 0xB7"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0x83:ph2:pos=13,37:spr=0x0A:slot=3:loaded=0xB7",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0x83 ph2 (13,37)",
+      "message": "0x0A (EonOwl) needs slot 3 0xB5, loaded 0xB7"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph1:pos=32,25:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 (32,25)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph1:pos=34,17:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 (34,17)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph1:pos=36,20:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 (36,20)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph1:pos=39,14:spr=0x87:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 (39,14)",
+      "message": "0x87 (KodongoFire) needs slot 1 0x91/0x9E, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph1:pos=40,22:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph1 (40,22)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xA0:ph2:pos=39,14:spr=0x87:slot=1:loaded=0xBC",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xA0 ph2 (39,14)",
+      "message": "0x87 (KodongoFire) needs slot 1 0x91/0x9E, loaded 0xBC"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph1:pos=18,13:spr=0xF2:slot=2:loaded=0xAB",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph1 (18,13)",
+      "message": "0xF2 (Goron) needs slot 2 0x85/0x8A/0x8B, loaded 0xAB"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph1:pos=22,53:spr=0x57:slot=2:loaded=0xAB",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph1 (22,53)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0xAB"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph1:pos=24,52:spr=0x57:slot=2:loaded=0xAB",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph1 (24,52)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0xAB"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph1:pos=27,53:spr=0x57:slot=2:loaded=0xAB",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph1 (27,53)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0xAB"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph2:pos=18,13:spr=0xF2:slot=2:loaded=0x7F",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph2 (18,13)",
+      "message": "0xF2 (Goron) needs slot 2 0x85/0x8A/0x8B, loaded 0x7F"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph2:pos=22,53:spr=0x57:slot=2:loaded=0x7F",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph2 (22,53)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0x7F"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph2:pos=24,52:spr=0x57:slot=2:loaded=0x7F",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph2 (24,52)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0x7F"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB2:ph2:pos=27,53:spr=0x57:slot=2:loaded=0x7F",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB2 ph2 (27,53)",
+      "message": "0x57 (DesertGaro_Statue) needs slot 2 0x85, loaded 0x7F"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB3:ph1:pos=31,49:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB3 ph1 (31,49)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB3:ph1:pos=32,17:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB3 ph1 (32,17)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB3:ph1:pos=36,48:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB3 ph1 (36,48)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB3:ph1:pos=39,46:spr=0xBB:slot=1:loaded=0x9D",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB3 ph1 (39,46)",
+      "message": "0xBB (Shopkeeper) needs slot 1 0x91/0xC0, loaded 0x9D"
+    },
+    {
+      "finding_key": "ow_sheet_mismatches:0xB6:ph1:pos=19,15:spr=0x52:slot=3:loaded=0xCF",
+      "category": "ow_sheet_mismatches",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xB6 ph1 (19,15)",
+      "message": "0x52 (Collectible_Pineapple) needs slot 3 0x84, loaded 0xCF"
+    },
+    {
+      "finding_key": "ow_water_terrain:error:0xBA:ph2:pos=4,4:spr=0x55:t16=0x835",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "ERROR",
+      "location": "OW 0xBA ph2 (4,4)",
+      "message": "0x55 (FireBallZora) on tile16 0x835 [0x48,0x00,0x48,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=19,49:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (19,49)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=23,59:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (23,59)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=36,59:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (36,59)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=46,16:spr=0xAE:t16=0xCFC",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (46,16)",
+      "message": "0xAE (SeaUrchin) on tile16 0xCFC [0x48,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=49,16:spr=0xAE:t16=0xCFC",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (49,16)",
+      "message": "0xAE (SeaUrchin) on tile16 0xCFC [0x48,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph1:pos=50,45:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph1 (50,45)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph2:pos=22,53:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph2 (22,53)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x63:ph2:pos=42,52:spr=0xAE:t16=0x172",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x63 ph2 (42,52)",
+      "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x70:ph1:pos=21,18:spr=0xAE:t16=0xE15",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x70 ph1 (21,18)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE15 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=17,44:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x70 ph2 (17,44)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=36,14:spr=0xAE:t16=0xE1E",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x70 ph2 (36,14)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE1E [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=37,25:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x70 ph2 (37,25)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=2,17:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (2,17)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=34,26:spr=0xAE:t16=0xE48",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (34,26)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE48 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=35,25:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (35,25)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=4,15:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (4,15)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=47,22:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (47,22)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=48,40:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (48,40)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=50,40:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph1 (50,40)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=20,39:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph2 (20,39)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=34,31:spr=0xAE:t16=0xE48",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph2 (34,31)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE48 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=48,33:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph2 (48,33)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=5,15:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph2 (5,15)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=50,39:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x73 ph2 (50,39)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x7D:ph2:pos=11,16:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x7D ph2 (11,16)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0x7D:ph2:pos=11,19:spr=0xAE:t16=0xE14",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0x7D ph2 (11,19)",
+      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0xB3:ph2:pos=52,38:spr=0xAE:t16=0xC90",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0xB3 ph2 (52,38)",
+      "message": "0xAE (SeaUrchin) on tile16 0xC90 [0x00,0x00,0x00,0x00]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0xBA:ph2:pos=25,4:spr=0xAE:t16=0x801",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0xBA ph2 (25,4)",
+      "message": "0xAE (SeaUrchin) on tile16 0x801 [0x01,0x28,0x01,0x2E]"
+    },
+    {
+      "finding_key": "ow_water_terrain:warn:0xBA:ph2:pos=4,10:spr=0xAE:t16=0x8B3",
+      "category": "ow_water_terrain",
+      "scope": "ow",
+      "severity": "WARN",
+      "location": "OW 0xBA ph2 (4,10)",
+      "message": "0xAE (SeaUrchin) on tile16 0x8B3 [0x00,0x00,0x00,0x00]"
+    }
+  ],
+  "registry_disagreement_count": 27,
+  "registry_disagreements": [
+    {
+      "disagreement_key": "registry:0x73:sub=$00:name=Sprite_Farore:hinted=3:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 2,
+      "id": "0x73",
+      "subtype": "$00",
+      "csv_name": "Sprite_Farore",
+      "json_name": "Farore",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        3
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        3
+      ],
+      "placement_notes": "Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0",
+      "notes": "Oracle of Secrets outdoors"
+    },
+    {
+      "disagreement_key": "registry:0x7B:sub=$00:name=Sprite_KydrogNPC:hinted=0:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 11,
+      "id": "0x7B",
+      "subtype": "$00",
+      "csv_name": "Sprite_KydrogNPC",
+      "json_name": "KydrogNPC",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        0
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        0
+      ],
+      "placement_notes": "Slot 0 $C4/$B3; despawns when $7EF300 != 0",
+      "notes": "Cutscene Kydrog NPC"
+    },
+    {
+      "disagreement_key": "registry:0xF1:sub=$00:name=Sprite_Korok:hinted=3:declared=0,1,2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 37,
+      "id": "0xF1",
+      "subtype": "$00",
+      "csv_name": "Sprite_Korok",
+      "json_name": "Korok",
+      "json_kind": "dynamic_vram",
+      "hinted_slots": [
+        3
+      ],
+      "declared_slots": [
+        0,
+        1,
+        2
+      ],
+      "unbacked_hinted_slots": [
+        3
+      ],
+      "placement_notes": "Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1)",
+      "notes": "Makar forest spirit (Prep hashes placement coords to 0..2)"
+    },
+    {
+      "disagreement_key": "registry:0xF1:sub=$01:name=Sprite_Korok:hinted=3:declared=0,1,2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 38,
+      "id": "0xF1",
+      "subtype": "$01",
+      "csv_name": "Sprite_Korok",
+      "json_name": "Korok",
+      "json_kind": "dynamic_vram",
+      "hinted_slots": [
+        3
+      ],
+      "declared_slots": [
+        0,
+        1,
+        2
+      ],
+      "unbacked_hinted_slots": [
+        3
+      ],
+      "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords",
+      "notes": "Hollo forest spirit (Prep hashes placement coords to 0..2)"
+    },
+    {
+      "disagreement_key": "registry:0xF1:sub=$02:name=Sprite_Korok:hinted=3:declared=0,1,2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 39,
+      "id": "0xF1",
+      "subtype": "$02",
+      "csv_name": "Sprite_Korok",
+      "json_name": "Korok",
+      "json_kind": "dynamic_vram",
+      "hinted_slots": [
+        3
+      ],
+      "declared_slots": [
+        0,
+        1,
+        2
+      ],
+      "unbacked_hinted_slots": [
+        3
+      ],
+      "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords",
+      "notes": "Rown forest spirit (Prep hashes placement coords to 0..2)"
+    },
+    {
+      "disagreement_key": "registry:0xA0:sub=$03:name=Sprite_DekuScrubNPCs:hinted=1:declared=0",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 46,
+      "id": "0xA0",
+      "subtype": "$03",
+      "csv_name": "Sprite_DekuScrubNPCs",
+      "json_name": "DekuScrubNPC",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        0
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 royal throne dais",
+      "notes": "MM Deku King NPC (24x32 Bank $65; Slot 1 $5400-$57FF NMI streamer + SP-6; Deku Mask form-aware + Royal Blessing)"
+    },
+    {
+      "disagreement_key": "registry:0xA0:sub=$06:name=Sprite_DekuScrubNPCs:hinted=2:declared=0",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 49,
+      "id": "0xA0",
+      "subtype": "$06",
+      "csv_name": "Sprite_DekuScrubNPCs",
+      "json_name": "DekuScrubNPC",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2
+      ],
+      "declared_slots": [
+        0
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches",
+      "notes": "Deku Village Citizen Scrub (Bank $65; Slot 2 Sheet $B8 SP-5 emerald; shy burrow vs Human Link / pop-up chatter vs Deku Link)"
+    },
+    {
+      "disagreement_key": "registry:0xA0:sub=$07:name=Sprite_DekuScrubNPCs:hinted=2:declared=0",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 50,
+      "id": "0xA0",
+      "subtype": "$07",
+      "csv_name": "Sprite_DekuScrubNPCs",
+      "json_name": "DekuScrubNPC",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2
+      ],
+      "declared_slots": [
+        0
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4)",
+      "notes": "Deku Village Friendly Merchant Scrub (Bank $65; Slot 2 Sheet $B8 SP-1 golden bloom; shy peek vs Human / Deku-kin supply gift vs Deku Link)"
+    },
+    {
+      "disagreement_key": "registry:0xA0:sub=$08:name=Sprite_DekuScrubNPCs:hinted=2:declared=0",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 51,
+      "id": "0xA0",
+      "subtype": "$08",
+      "csv_name": "Sprite_DekuScrubNPCs",
+      "json_name": "DekuScrubNPC",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2
+      ],
+      "declared_slots": [
+        0
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2)",
+      "notes": "Deku Village Scout / Canopy Trial Goal Steward (Bank $65; Slot 2 Sheet $B8 SP-3 crimson bloom; lookout vs Human / hop salute + Trial goal vs Deku Link)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$00:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 52,
+      "id": "0x34",
+      "subtype": "$00",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); Special OW SW $A8/$A9 village scope (OW $2E/$2F untouched)",
+      "notes": "Animated River Zora NPC land walker/speaker (4-way Walk + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$01:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 53,
+      "id": "0x34",
+      "subtype": "$01",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; emerging water bob + ripple ($6A/$7A) + mouth-open talk ($4E)",
+      "notes": "Animated River Zora NPC swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$02:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 54,
+      "id": "0x34",
+      "subtype": "$02",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1",
+      "notes": "Animated River Zora NPC Swamp Jade walker (4-way Walk + Mouth-Open Talk; Jade-Ruby SP-6 Preset 1)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$03:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 55,
+      "id": "0x34",
+      "subtype": "$03",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1",
+      "notes": "Animated River Zora NPC Swamp Jade swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Jade-Ruby SP-6 Preset 1)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$04:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 56,
+      "id": "0x34",
+      "subtype": "$04",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2",
+      "notes": "Animated River Zora NPC Cobalt River walker (4-way Walk + Mouth-Open Talk; Cobalt SP-6 Preset 2)"
+    },
+    {
+      "disagreement_key": "registry:0x34:sub=$05:name=Sprite_RiverZora:hinted=1:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 57,
+      "id": "0x34",
+      "subtype": "$05",
+      "csv_name": "Sprite_RiverZora",
+      "json_name": "RiverZora",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2",
+      "notes": "Animated River Zora NPC Cobalt River swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Cobalt SP-6 Preset 2)"
+    },
+    {
+      "disagreement_key": "registry:0xB7:sub=$05:name=Sprite_DungeonWeb:hinted=1:declared=none",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 135,
+      "id": "0xB7",
+      "subtype": "$05",
+      "csv_name": "Sprite_DungeonWeb",
+      "json_name": "DungeonWeb",
+      "json_kind": "page0",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1",
+      "notes": "Opens for an occupied cart on a East-West straight"
+    },
+    {
+      "disagreement_key": "registry:0xB7:sub=$06:name=Sprite_DungeonWeb:hinted=1:declared=none",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 136,
+      "id": "0xB7",
+      "subtype": "$06",
+      "csv_name": "Sprite_DungeonWeb",
+      "json_name": "DungeonWeb",
+      "json_kind": "page0",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1",
+      "notes": "Opens for an occupied cart on a North-South straight"
+    },
+    {
+      "disagreement_key": "registry:0xF2:sub=$03:name=Sprite_Goron:hinted=1:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 177,
+      "id": "0xF2",
+      "subtype": "$03",
+      "csv_name": "Sprite_Goron",
+      "json_name": "Goron",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Bank $64 Slot 1 4BPP linear ($40-$7F) + 15-color Day/Night SP-6; OW $36/$B0 selector assigns Role 1 (Mines-open aware)",
+      "notes": "Goron Elder (24x31 MM2 Snowhead Elder; Bank $64 Slot 1 SP-6)"
+    },
+    {
+      "disagreement_key": "registry:0xF2:sub=$04:name=Sprite_Goron:hinted=1:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 178,
+      "id": "0xF2",
+      "subtype": "$04",
+      "csv_name": "Sprite_Goron",
+      "json_name": "Goron",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns DesertGuide/ScoutCliffs/ScoutShrine roles",
+      "notes": "MM Kalyxo Goron Villager / Rock-Meat Scout (24x32; Bank $64 Slot 1 SP-6)"
+    },
+    {
+      "disagreement_key": "registry:0xF2:sub=$05:name=Sprite_Goron:hinted=1:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 179,
+      "id": "0xF2",
+      "subtype": "$05",
+      "csv_name": "Sprite_Goron",
+      "json_name": "Goron",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36 tile 26x44 assigns Role 7 Garo-Rumor watcher reacting to GaroMaskOwned",
+      "notes": "Weathered Goron Veteran / Garo-Rumor Watcher (22x34; Bank $64 Slot 1 SP-6)"
+    },
+    {
+      "disagreement_key": "registry:0xF2:sub=$06:name=Sprite_Goron:hinted=1:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 180,
+      "id": "0xF2",
+      "subtype": "$06",
+      "csv_name": "Sprite_Goron",
+      "json_name": "Goron",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns Role 3 bouncy hop near Link & RockMeat reaction",
+      "notes": "Young Goron / Elder's Son (16x22 bouncy villager; Bank $64 Slot 1 SP-6)"
+    },
+    {
+      "disagreement_key": "registry:0xF2:sub=$07:name=Sprite_Goron:hinted=1:declared=2",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 181,
+      "id": "0xF2",
+      "subtype": "$07",
+      "csv_name": "Sprite_Goron",
+      "json_name": "Goron",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [
+        2
+      ],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Curls into 24x24 boulder until Link approaches (<40px) or presses A; shakes + emits $4E rock dust + uncurls into MM Kalyxo Goron; recurls when Link leaves (>=84px)",
+      "notes": "Curled / Rolling Boulder Goron (24x24 MC scutes + $4E dust puff -> uncurls to Sub 4; Bank $64 Slot 1 SP-6)"
+    },
+    {
+      "disagreement_key": "registry:0xBE:sub=$00:name=Sprite_BigTektite:hinted=2,3:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 205,
+      "id": "0xBE",
+      "subtype": "$00",
+      "csv_name": "Sprite_BigTektite",
+      "json_name": "VitreousEye",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2,
+        3
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only",
+      "notes": "Eon Abyss Big Tektite mini-boss (DragonDePlatino; crouch telegraph + high arc stomp + eye-open punish; LW $0007 delegates to VitreousEye)"
+    },
+    {
+      "disagreement_key": "registry:0xBE:sub=$01:name=Sprite_BigTektite:hinted=2,3:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 206,
+      "id": "0xBE",
+      "subtype": "$01",
+      "csv_name": "Sprite_BigTektite",
+      "json_name": "VitreousEye",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2,
+        3
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only",
+      "notes": "Eon Abyss GBC Dodongo mini-boss variant (Mister Mike; 4-dir patrol + chomp + bloated stun punish)"
+    },
+    {
+      "disagreement_key": "registry:0xBE:sub=$02:name=Sprite_BigTektite:hinted=2,3:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 207,
+      "id": "0xBE",
+      "subtype": "$02",
+      "csv_name": "Sprite_BigTektite",
+      "json_name": "VitreousEye",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2,
+        3
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only",
+      "notes": "Eon Abyss GBC Kholdstare mini-boss variant (Deathbringer; ice shell armor -> cracked puff + rotating eyeball phase)"
+    },
+    {
+      "disagreement_key": "registry:0xBE:sub=$03:name=Sprite_BigTektite:hinted=2,3:declared=3",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 208,
+      "id": "0xBE",
+      "subtype": "$03",
+      "csv_name": "Sprite_BigTektite",
+      "json_name": "VitreousEye",
+      "json_kind": "static_sheet",
+      "hinted_slots": [
+        2,
+        3
+      ],
+      "declared_slots": [
+        3
+      ],
+      "unbacked_hinted_slots": [
+        2
+      ],
+      "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only",
+      "notes": "Eon Abyss GBC Gleeok mini-boss variant (Mister Mike; winged dragon body + 2 snapping heads + orb phase)"
+    },
+    {
+      "disagreement_key": "registry:0xEA:sub=$00:name=Sprite_MapleEvent:hinted=1:declared=none",
+      "kind": "slot_hint_mismatch",
+      "csv_line": 216,
+      "id": "0xEA",
+      "subtype": "$00",
+      "csv_name": "Sprite_MapleEvent",
+      "json_name": "HeartContainer",
+      "json_kind": "page0",
+      "hinted_slots": [
+        1
+      ],
+      "declared_slots": [],
+      "unbacked_hinted_slots": [
+        1
+      ],
+      "placement_notes": "Dynamically spawned after 30 outdoor kills; Slot 1 Owner 7 SP-6 Bank $74; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike)",
+      "notes": "World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)"
+    }
+  ]
+}

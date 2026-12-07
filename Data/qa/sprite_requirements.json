@@ -1,0 +1,4507 @@
+{
+  "schema": "oracle.sprite_requirements.v1",
+  "description": "Shared Oracle of Secrets sprite sheet, VRAM slot, context override, OAM tile budget, and OBJ palette requirements for overworld (192 maps x 3 phases) and dungeon rooms.",
+  "palette_row_encoding": "SNES OAM attribute ppp = (prop >> 1) & 7 (OBJ palette row 0..7, CGRAM $80 + row*16)",
+  "sprites": [
+    {
+      "id": "0x00",
+      "name": "Raven",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x8C",
+        "0xC9"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xBD"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x01",
+      "name": "Vulture",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x85",
+        "0x8C"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x02",
+      "name": "StalfosHead",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0x95",
+          "0x98",
+          "0x9A",
+          "0x9C"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x03",
+      "name": "Portal",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x04",
+      "name": "PullSwitch_Good",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x05",
+      "name": "HelmetChuchu",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xB0",
+        "0xB1"
+      ],
+      "alt_slot": {
+        "slot": 1,
+        "allowed_sheets": [
+          "0xB0",
+          "0xB1"
+        ]
+      },
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x005B"
+            ]
+          },
+          "exempt": true,
+          "note": "Giant Helmet ChuChu miniboss ($05 sub $01) uploads its own Slots 2-3 via Graphics_Transfer."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x06",
+      "name": "PullSwitch_Bad",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x07",
+      "name": "BeanVendor",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xBD",
+        "0xBF"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x00"
+            ]
+          },
+          "exempt": true,
+          "note": "Wayward Elder uses WaywardNpc NMI Slot 1."
+        },
+        {
+          "when": {
+            "loaded_slot_not_in": {
+              "slot": 2,
+              "sheets": [
+                "0xBD"
+              ]
+            }
+          },
+          "exempt": true,
+          "note": "Non-ranch BeanVendor/Flower runs MagicBean dynamic NMI."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x08",
+      "name": "Octorok",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x09",
+      "name": "Moldorm",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x91"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x0A",
+      "name": "EonOwl",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xB5"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x0E"
+            ]
+          },
+          "name": "KaeporaGaebora",
+          "slot": 2,
+          "allowed_sheets": [
+            "0xAA"
+          ],
+          "alt_slot": null
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x40"
+            ],
+            "spr_gfx": [
+              "0x18"
+            ]
+          },
+          "name": "EonOwl_ArrivalSheet",
+          "slot": 0,
+          "allowed_sheets": [
+            "0xB5"
+          ],
+          "alt_slot": null,
+          "note": "EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5) when Area $40 loads SS $18."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": 4,
+      "specific_tiles": [
+        {
+          "slot": 3,
+          "tiles": [
+            "0xC2",
+            "0xC3",
+            "0xC4",
+            "0xC7",
+            "0xC8",
+            "0xC9",
+            "0xCA",
+            "0xD2",
+            "0xD3",
+            "0xD4",
+            "0xD7",
+            "0xD8",
+            "0xD9",
+            "0xDA"
+          ]
+        }
+      ],
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/eon_owl.asm:5 (allocates up to 4 OAM slots = 16 bytes; Kaepora SP5 vs EonOwl SP3 leaves palette_row null)"
+      }
+    },
+    {
+      "id": "0x0B",
+      "name": "Cucco",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x88",
+        "0xC3",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x0C",
+      "name": "OctorokStone",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x0D",
+      "name": "Buzzblob",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x8C"
+      ],
+      "alt_slot": {
+        "slot": 1,
+        "allowed_sheets": [
+          "0xBC"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x0E",
+      "name": "Piratian_SnapDragon",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8A"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 3,
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/piratian.asm:4 (3 OAM tiles max across standing/walking frames; multi-variant palette leaves palette_row null)"
+      }
+    },
+    {
+      "id": "0x0F",
+      "name": "Octoballoon",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x10",
+      "name": "OctoballoonBaby",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B",
+        "0xA1"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0xA2"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x11",
+      "name": "VampireBat_Keese",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8D",
+        "0xA7",
+        "0xE1"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0xA7",
+          "0xC5",
+          "0xE1",
+          "0xE2"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x12",
+      "name": "Moblin",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8A"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x13",
+      "name": "MiniHelmasaur",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x91"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x14",
+      "name": "BusinessScrub",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xB8"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_min": "0x40",
+            "context_max": "0x7F"
+          },
+          "name": "EonScrub",
+          "slot": 0,
+          "allowed_sheets": [
+            "0x89"
+          ],
+          "alt_slot": null
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x84",
+            "0x94",
+            "0xA6",
+            "0xB4",
+            "0xB5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x15",
+      "name": "Antifairy",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x8D",
+        "0x90",
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x16",
+      "name": "Sahasrahla_Aginah",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBE",
+        "0xBF"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xBF"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x17",
+      "name": "Hoarder",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x88",
+        "0x8C",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x18",
+      "name": "MiniMoldorm",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x81",
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x19",
+      "name": "Poe",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x81",
+        "0x88"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x1A",
+      "name": "Smithy",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8B",
+        "0xBD"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0xB2",
+          "0xBE"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x1B",
+      "name": "Arrow",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x1C",
+      "name": "Statue",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92",
+        "0xA2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x1D",
+      "name": "Darknut",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x8E"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 8,
+      "specific_tiles": [
+        {
+          "slot": 3,
+          "tiles": [
+            "0xE0",
+            "0xE1",
+            "0xE2",
+            "0xE3",
+            "0xE4",
+            "0xE5",
+            "0xE6",
+            "0xE7",
+            "0xE8",
+            "0xE9",
+            "0xEF",
+            "0xF0",
+            "0xF1",
+            "0xF2",
+            "0xF3",
+            "0xF4",
+            "0xF5",
+            "0xF6",
+            "0xF7",
+            "0xF8",
+            "0xF9",
+            "0xFF"
+          ]
+        }
+      ],
+      "provenance": {
+        "oam_tiles_max": "Sprites/Enemies/darknut.asm:6 (8 OAM slots max including shield/sword; damage flash EOR $08 mutates palette row)"
+      }
+    },
+    {
+      "id": "0x1E",
+      "name": "CrystalSwitch",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xA4",
+        "0xAE",
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x1F",
+      "name": "SickKid",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBD",
+        "0xC4"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x20",
+      "name": "Sluggula",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x98"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x21",
+      "name": "WaterSwitch",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x22",
+      "name": "Tingle",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC9",
+        "0xFB"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x23",
+      "name": "RedBari",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x24",
+      "name": "BlueBari",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x25",
+      "name": "VillageDog",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x9E"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_min": "0x40",
+            "context_max": "0x7F"
+          },
+          "name": "EonDog",
+          "slot": 3,
+          "allowed_sheets": [
+            "0x8C"
+          ],
+          "alt_slot": null
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x26",
+      "name": "HardhatBeetle",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x27",
+      "name": "Deadrock",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x83",
+        "0x8E"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x28",
+      "name": "DarkWorldHintNPC",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBE",
+        "0xC1",
+        "0xC2",
+        "0xC4"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x29",
+      "name": "Adult",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xBD",
+        "0xBF"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0xC2"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x2A",
+      "name": "SweepingLady",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC3"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x2B",
+      "name": "Hobo",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8B",
+        "0xBD",
+        "0xC8"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x2C",
+      "name": "Goriya",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAB"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x2D",
+      "name": "HorseNPC_Floater",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "shadowed_static_rule": {
+        "name": "Unused_2D",
+        "slot": 0,
+        "allowed_sheets": [
+          "0xB5"
+        ],
+        "alt_slot": null,
+        "scope": "both"
+      }
+    },
+    {
+      "id": "0x2E",
+      "name": "GlaciaWitches",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 13,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2
+        ],
+        "tiles": [
+          "0xA0",
+          "0xA1",
+          "0xA2",
+          "0xA3",
+          "0xA4",
+          "0xA5",
+          "0xA6",
+          "0xA7",
+          "0xB0",
+          "0xB1",
+          "0xB2",
+          "0xB3",
+          "0xB4",
+          "0xB5",
+          "0xB6",
+          "0xB7"
+        ]
+      },
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/glacia_lw_witches.asm:30 (13 OAM tiles max; Koume SP3 $27 vs Kotake SP4 $29 leaves palette_row null)"
+      }
+    },
+    {
+      "id": "0x2F",
+      "name": "SkyLoomi",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xF7"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 5,
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/sky_loomi.asm:29 (5 OAM tiles max = 4 body/cloud/feather tiles + shadow; multi-subtype SprMiscG palette)"
+      }
+    },
+    {
+      "id": "0x30",
+      "name": "WaywardVillager",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "0x31",
+      "name": "FortuneTeller",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBE",
+        "0xC3"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x32",
+      "name": "ArgueBros",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBD",
+        "0xC2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x33",
+      "name": "RupeePull",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x34",
+      "name": "RiverZora",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x8C",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x35",
+      "name": "Innkeeper",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC3"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x36",
+      "name": "Witch",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xBF"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x37",
+      "name": "Waterfall",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x81",
+        "0x83",
+        "0x84",
+        "0x8E",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x38",
+      "name": "EyeStatue",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x39",
+      "name": "ZoraBaby",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6",
+        "0xC9",
+        "0xE7"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0x95",
+          "0xA1"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x3A",
+      "name": "MagicBat",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x83",
+        "0x90"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x3B",
+      "name": "BonkItem",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBB",
+        "0xC1"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x3C",
+      "name": "KidInKak",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC3"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x3D",
+      "name": "OldSnitch",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xBD"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x3E",
+      "name": "SkyWindTribe",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xF8"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": 4,
+      "oam_tiles_max": 6,
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/sky_wind_tribe.asm:24 (6 OAM tiles max = 5 tiles Siroc + 1 shadow)",
+        "palette_row": "Sprites/NPCs/sky_wind_tribe.asm:33,329-341 (!Palette=04; all 31 WindTribe_properties bytes $29/$69 -> OBJ row 4, zero runtime mutation)"
+      }
+    },
+    {
+      "id": "0x3F",
+      "name": "TutorialGuard",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x80",
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x40",
+      "name": "LightningGate",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x90"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x41",
+      "name": "BlueSoldier",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x42",
+      "name": "GreenSoldier",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x23"
+            ],
+            "phases": [
+              0
+            ]
+          },
+          "name": "IntroPatrol",
+          "slot": 1,
+          "allowed_sheets": [
+            "0x80",
+            "0xBC"
+          ],
+          "alt_slot": null,
+          "note": "IntroPatrol in Kalyxo Castle / Courtyard Phase 0 intentionally uses Skeleton Patrol ($80)."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x43",
+      "name": "RedSpearSoldier",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x44",
+      "name": "BlueTrooper",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x45",
+      "name": "BlueSoldier_Fast",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x46",
+      "name": "GanonBall",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0x47",
+      "name": "TorchFreezeSlug",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      },
+      "shadowed_static_rule": {
+        "name": "GreenGrassArcher",
+        "slot": 1,
+        "allowed_sheets": [
+          "0xBC"
+        ],
+        "alt_slot": null,
+        "scope": "both"
+      }
+    },
+    {
+      "id": "0x48",
+      "name": "RedSpearKnight",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x49",
+      "name": "Caromadillo",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      },
+      "shadowed_static_rule": {
+        "name": "RedGrassSpear",
+        "slot": 1,
+        "allowed_sheets": [
+          "0xBC"
+        ],
+        "alt_slot": null,
+        "scope": "both"
+      }
+    },
+    {
+      "id": "0x4A",
+      "name": "RedBombKnight",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x4B",
+      "name": "Knight",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xBC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x4C",
+      "name": "Geldman",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x85"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x4D",
+      "name": "TheyGhost",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      },
+      "shadowed_static_rule": {
+        "name": "Toppo",
+        "slot": 3,
+        "allowed_sheets": [
+          "0x84",
+          "0xC9"
+        ],
+        "alt_slot": null,
+        "scope": "both"
+      }
+    },
+    {
+      "id": "0x4E",
+      "name": "Popo",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x93",
+        "0x9F"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x4F",
+      "name": "Popo2",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x93",
+        "0x9F"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x50",
+      "name": "Cannonball",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9B",
+        "0xA1"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x51",
+      "name": "ArmosStatue",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x83",
+        "0x8E"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x52",
+      "name": "Collectible",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x83",
+        "0x84"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x58"
+            ]
+          },
+          "name": "Collectible_SwordShield",
+          "slot": 3,
+          "allowed_sheets": [
+            "0x8E"
+          ],
+          "alt_slot": null,
+          "note": "Sprite_SwordShield_Draw draws $EC/$EF/$FC/$FF from Sheet 0x8E (OW $58 SS 0x13 Slot 3)."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x5E",
+              "0xB0",
+              "0xB1",
+              "0xB8",
+              "0xB9"
+            ]
+          },
+          "name": "Collectible_RockSirloin",
+          "slot": 2,
+          "allowed_sheets": [
+            "0x8A",
+            "0x8B"
+          ],
+          "alt_slot": null
+        },
+        {
+          "when": {
+            "scope": "ow"
+          },
+          "name": "Collectible_Pineapple",
+          "slot": 3,
+          "allowed_sheets": [
+            "0x84"
+          ],
+          "alt_slot": null
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x53",
+      "name": "ArmosKnight",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x90"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x54",
+      "name": "Lanmolas",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xA1"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x55",
+      "name": "FireBallZora",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x87",
+        "0x88",
+        "0x8C",
+        "0x8D",
+        "0x8E",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0x7F",
+          "0x8B"
+        ]
+      },
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x56",
+      "name": "WalkingZora",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x87",
+        "0x88",
+        "0x8C",
+        "0x8D",
+        "0x8E",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0x7F",
+          "0x8B"
+        ]
+      },
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x57",
+      "name": "DesertGaro_Statue",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x85"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x58",
+      "name": "Crab",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x8C",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0x7F",
+          "0x8B"
+        ]
+      },
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x59",
+      "name": "LostWoodsBird",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xA9",
+        "0xB5"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x5A",
+      "name": "LostWoodsSquirrel",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xA9",
+        "0xB5"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x5B",
+      "name": "Spark_CW",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A",
+        "0x9B",
+        "0xA1",
+        "0xB0"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x5C",
+      "name": "Spark_CCW",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A",
+        "0x9B",
+        "0xA1",
+        "0xB0"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x5D",
+      "name": "Roller_Down",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x88",
+            "0x89",
+            "0x8A",
+            "0x98",
+            "0x99",
+            "0x9A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x5E",
+      "name": "Roller_Up",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x88",
+            "0x89",
+            "0x8A",
+            "0x98",
+            "0x99",
+            "0x9A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x5F",
+      "name": "Roller_Right",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x8E",
+            "0x8F",
+            "0x9E",
+            "0x9F",
+            "0xAE",
+            "0xAF"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x60",
+      "name": "Roller_Left",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x8E",
+            "0x8F",
+            "0x9E",
+            "0x9F",
+            "0xAE",
+            "0xAF"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x61",
+      "name": "Beamos",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x98",
+        "0x9B",
+        "0xA1",
+        "0xA7"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92",
+          "0xA2"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x62",
+      "name": "MasterSword",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xA9",
+        "0xAA"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x63",
+      "name": "DebirandoPit",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x64",
+      "name": "Debirando",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x65",
+      "name": "ArcheryGuy",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBD",
+        "0xBE"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x66",
+      "name": "StretchMushroom",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2
+        ],
+        "full_slots": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "0x67",
+      "name": "WallCannon_VRight",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xA2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x68",
+      "name": "WallCannon_HTop",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xA2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x69",
+      "name": "WallCannon_HBot",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xA2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6A",
+      "name": "BallNChain",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x86",
+        "0x8F"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6B",
+      "name": "CannonTrooper",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xB9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6C",
+      "name": "MirrorPortal",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6D",
+      "name": "Rat",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8F",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6E",
+      "name": "Snake",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8F"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x6F",
+      "name": "Keese",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8F",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x70",
+      "name": "HelmasaurFireball",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xAD"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0xB1"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x71",
+      "name": "Leever",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x85",
+        "0x8A",
+        "0x8B",
+        "0xA1"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x72",
+      "name": "FairyPondTrigger",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xA9"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xAC"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x73",
+      "name": "Farore",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xC8"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0xA8",
+            "0xA9",
+            "0xAA",
+            "0xAB",
+            "0xB8",
+            "0xB9",
+            "0xBA",
+            "0xBB"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x74",
+      "name": "RunningMan",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xC2"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x75",
+      "name": "BottleMerchant",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x9E",
+        "0xAA",
+        "0xBB"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xBD"
+        ]
+      },
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x76",
+      "name": "Impa_Zelda",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x88",
+        "0xBB",
+        "0xBE"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x77",
+      "name": "DekuLeaf",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2
+        ],
+        "tiles": [
+          "0x80",
+          "0x81",
+          "0x82",
+          "0x83",
+          "0x90",
+          "0x91",
+          "0x92",
+          "0x93",
+          "0xA0",
+          "0xA1",
+          "0xA2",
+          "0xA3",
+          "0xB0",
+          "0xB1",
+          "0xB2",
+          "0xB3"
+        ]
+      }
+    },
+    {
+      "id": "0x78",
+      "name": "SahasrahlasWife",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xBE",
+        "0xC2"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x79",
+      "name": "Bee",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x7A",
+      "name": "Kydreeok",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0x7B",
+      "name": "KydrogNPC",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xB5"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 3,
+          "tiles": [
+            "0xC8",
+            "0xC9",
+            "0xCA",
+            "0xCB",
+            "0xCC",
+            "0xCD",
+            "0xCE",
+            "0xCF",
+            "0xD8",
+            "0xD9",
+            "0xDA",
+            "0xDB",
+            "0xDC",
+            "0xDD",
+            "0xDE",
+            "0xDF",
+            "0xE8",
+            "0xEA",
+            "0xEC",
+            "0xEE",
+            "0xF8",
+            "0xFA",
+            "0xFC",
+            "0xFE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0x7C",
+      "name": "GreenStalfos",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x7D",
+      "name": "BigSpike",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x98",
+        "0xA1"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0x92"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x7E",
+      "name": "Firebar_CW",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x7F",
+      "name": "Firebar_CCW",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x80",
+      "name": "Firesnake",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x98",
+        "0x99",
+        "0x9A",
+        "0xA1",
+        "0xA7"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x81",
+      "name": "WaterBug_Hover",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B",
+        "0x95",
+        "0x9F"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0x84",
+          "0xC5",
+          "0xC6"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x82",
+      "name": "FourBubbles",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x7F",
+        "0x8B",
+        "0x95"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0x84",
+          "0xC5",
+          "0xC6"
+        ]
+      },
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x83",
+      "name": "GreenEyegore",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xA1"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x84",
+      "name": "RedEyegore",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xA1"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x85",
+      "name": "YellowStalfos",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9C"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x86",
+      "name": "DekuBaba",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2
+        ],
+        "tiles": [
+          "0x84",
+          "0x85",
+          "0x86",
+          "0x87",
+          "0x88",
+          "0x89",
+          "0x8A",
+          "0x8B",
+          "0x8C",
+          "0x8D",
+          "0x8E",
+          "0x8F",
+          "0x94",
+          "0x95",
+          "0x96",
+          "0x97",
+          "0x98",
+          "0x99",
+          "0x9A",
+          "0x9B",
+          "0x9C",
+          "0x9D",
+          "0x9E",
+          "0x9F",
+          "0xAA",
+          "0xAB",
+          "0xAC",
+          "0xAD",
+          "0xBA",
+          "0xBB",
+          "0xBC",
+          "0xBD"
+        ]
+      }
+    },
+    {
+      "id": "0x87",
+      "name": "KodongoFire",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x91",
+        "0x9E"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 8,
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/blade_brothers.asm:2 (8 OAM tiles max; Swift vs Wave brother palettes differ)"
+      }
+    },
+    {
+      "id": "0x88",
+      "name": "Manhandla",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0x89",
+      "name": "MothulaBeam",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x91",
+        "0x9E"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x8A",
+      "name": "SpikeBlock",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8F",
+        "0x95",
+        "0x99",
+        "0x9A",
+        "0x9C"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0xC5",
+          "0xC6"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x8B",
+      "name": "Gibdo",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x98"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x8C",
+      "name": "Arrghus",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xAC"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x8D",
+      "name": "Arrghi",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xAC"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x8E",
+      "name": "SwapDiamond",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": 4,
+      "oam_tiles_max": 4,
+      "provenance": {
+        "oam_tiles_max": "Sprites/Objects/swap_diamond.asm:20 (4 8x8 OAM tiles = 16 bytes)",
+        "palette_row": "Sprites/Objects/swap_diamond.asm:112 (.properties db $28,$68,$A8,$E8 -> OBJ row 4, zero runtime mutation)"
+      }
+    },
+    {
+      "id": "0x8F",
+      "name": "Blob",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x80",
+        "0x91",
+        "0x93",
+        "0x9F"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x90",
+      "name": "Wallmaster",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x96"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x91",
+      "name": "StalfosKnight",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x93"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x92",
+      "name": "KingHelmasaur",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xAD"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0xB1"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x93",
+      "name": "Bumper",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8F",
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x94",
+      "name": "Pirogusu",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x95",
+      "name": "LaserEye_Left",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x96",
+      "name": "LaserEye_Right",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x97",
+      "name": "LaserEye_Top",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x98",
+      "name": "LaserEye_Bot",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x99",
+      "name": "Pengator",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x99"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x9A",
+      "name": "Kyameron",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x9B",
+      "name": "Wizzrobe",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x98",
+        "0x9C"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x9C",
+      "name": "PigMoblin",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          3
+        ],
+        "tiles": [
+          "0xC0",
+          "0xC1",
+          "0xC2",
+          "0xC3",
+          "0xC4",
+          "0xC5",
+          "0xC6",
+          "0xC7",
+          "0xC8",
+          "0xC9",
+          "0xCA",
+          "0xCB",
+          "0xCC",
+          "0xCD",
+          "0xCE",
+          "0xCF",
+          "0xD0",
+          "0xD1",
+          "0xD2",
+          "0xD3",
+          "0xD4",
+          "0xD5",
+          "0xD6",
+          "0xD7",
+          "0xD8",
+          "0xD9",
+          "0xDA",
+          "0xDB",
+          "0xDC",
+          "0xDD",
+          "0xDE",
+          "0xDF",
+          "0xEA",
+          "0xEB",
+          "0xEC",
+          "0xED",
+          "0xFA",
+          "0xFB",
+          "0xFC",
+          "0xFD"
+        ]
+      }
+    },
+    {
+      "id": "0x9D",
+      "name": "Babasu",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x95",
+        "0x99"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x9E",
+      "name": "MakuTree",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xC8"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "contract_area": "girl_maku_area"
+          },
+          "exempt": true,
+          "note": "OW !GirlMakuArea ($5A) runs GirlMaku_Draw via GirlMaku DMA."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x80"
+            ]
+          },
+          "exempt": true,
+          "note": "SW $80 MakuTree uses BG map geometry."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0x9F",
+      "name": "HauntedGroveRabbit",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xC1"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA0",
+      "name": "DekuScrubNPC",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xA6"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA1",
+      "name": "Freezor",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x99"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA2",
+      "name": "Octoboss",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x89",
+        "0xBB"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA3",
+      "name": "Minecart",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x82"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA4",
+      "name": "PolsVoice",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x82"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 7,
+      "provenance": {
+        "oam_tiles_max": "Sprites/Enemies/pols_voice.asm:6 (7 OAM tiles max; damage flash EOR $08 at lines 321,351 mutates palette)"
+      }
+    },
+    {
+      "id": "0xA5",
+      "name": "BlueZazak",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9B"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA6",
+      "name": "RedZazak",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9B"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA7",
+      "name": "Stalfos",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x92"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xA8",
+      "name": "AntiKirby",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xB2"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x00A8"
+            ],
+            "spr_gfx": [
+              "0x4A"
+            ]
+          },
+          "name": "AntiKirby",
+          "slot": 3,
+          "allowed_sheets": [
+            "0xB2"
+          ],
+          "alt_slot": {
+            "slot": 0,
+            "allowed_sheets": [
+              "0xB2"
+            ]
+          }
+        },
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x00A9"
+            ],
+            "spr_gfx": [
+              "0x4A"
+            ]
+          },
+          "name": "AntiKirby",
+          "slot": 1,
+          "allowed_sheets": [
+            "0xB2"
+          ],
+          "alt_slot": {
+            "slot": 0,
+            "allowed_sheets": [
+              "0xB2"
+            ]
+          }
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": 7,
+      "provenance": {
+        "oam_tiles_max": "Sprites/Enemies/anti_kirby.asm:5 (7 OAM tiles max; damage flash mutates palette)"
+      }
+    },
+    {
+      "id": "0xA9",
+      "name": "Wolfos",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2,
+          3
+        ],
+        "full_slots": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "0xAA",
+      "name": "Pikit",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x8E"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xAB",
+      "name": "CheepCheep_Blooper",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          3
+        ],
+        "tiles": [
+          "0xC8",
+          "0xC9",
+          "0xCA",
+          "0xCB",
+          "0xD8",
+          "0xD9",
+          "0xDA",
+          "0xDB",
+          "0xE8",
+          "0xE9",
+          "0xEA",
+          "0xEB",
+          "0xF8",
+          "0xF9",
+          "0xFA",
+          "0xFB"
+        ]
+      }
+    },
+    {
+      "id": "0xAC",
+      "name": "Apple",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xAD",
+      "name": "LilyPad",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": 1,
+      "oam_tiles_max": 12,
+      "provenance": {
+        "oam_tiles_max": "Sprites/Objects/lily_pad.asm:43,553 (12 OAM tiles allocated for 32x32 pad + water ripple corners)",
+        "palette_row": "Sprites/Objects/lily_pad.asm:52,641-643 (all 12 LilyPad_DrawProp bytes $22/$62/$A2/$E2 -> OBJ row 1, zero runtime mutation)"
+      }
+    },
+    {
+      "id": "0xAE",
+      "name": "SeaUrchin",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x8C",
+        "0xB7",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xAF",
+      "name": "Mineswitch",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x82"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB0",
+      "name": "SwitchTrack",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x82"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB1",
+      "name": "Puffstool",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAE",
+        "0xC3"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB2",
+      "name": "WindmillGuy",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAB"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB3",
+      "name": "Pedestal",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB4",
+      "name": "NightPoe",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          3
+        ],
+        "tiles": [
+          "0xEC",
+          "0xED",
+          "0xEE",
+          "0xEF",
+          "0xFC",
+          "0xFD",
+          "0xFE",
+          "0xFF"
+        ]
+      }
+    },
+    {
+      "id": "0xB5",
+      "name": "BombShopGuy",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0xC0"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xBD"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB6",
+      "name": "Kiki",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB7",
+      "name": "DungeonWeb",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB8",
+      "name": "SeaZora_ZoraPrincess",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xB7",
+        "0xC9",
+        "0xE7"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "contract_area_set": "sea_zora_cast_ow_areas"
+          },
+          "exempt": true,
+          "note": "SeaZoraCast streams custom 4bpp GFX into Slot 1 ($5400-$57FF) via NMI."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_min": "0x40",
+            "context_max": "0x7F"
+          },
+          "name": "EonZora",
+          "slot": 1,
+          "allowed_sheets": [
+            "0xCA"
+          ],
+          "alt_slot": null
+        },
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0046"
+            ]
+          },
+          "name": "D4Warden_ZoraProtector",
+          "slot": 3,
+          "allowed_sheets": [
+            "0xE2"
+          ],
+          "alt_slot": null
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xB9",
+      "name": "Bully_PinkBall",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x8A"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0x87",
+          "0x88"
+        ]
+      },
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBA",
+      "name": "Whirlpool",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x84",
+        "0x88",
+        "0xB7"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBB",
+      "name": "Shopkeeper",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x91",
+        "0xC0"
+      ],
+      "alt_slot": {
+        "slot": 3,
+        "allowed_sheets": [
+          "0xC3",
+          "0xCD"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x011E",
+              "0x0124",
+              "0x0125"
+            ]
+          },
+          "name": "Shopkeeper_NiceThief",
+          "slot": 0,
+          "allowed_sheets": [
+            "0x81"
+          ],
+          "alt_slot": null,
+          "note": "SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81)."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBC",
+      "name": "Drunkard",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xBD"
+      ],
+      "alt_slot": {
+        "slot": 0,
+        "allowed_sheets": [
+          "0xC2"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBD",
+      "name": "Vitreous",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAF"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBE",
+      "name": "VitreousEye",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAF"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xBF",
+      "name": "Lightning",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xAF"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC0",
+      "name": "Catfish",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xAB"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC1",
+      "name": "DarkLink",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xC2",
+      "name": "Boulder",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC3",
+      "name": "D8SkyBoss",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xC4",
+      "name": "Thief",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x81"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC5",
+      "name": "Medusa",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC6",
+      "name": "FourWayShooter",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC7",
+      "name": "Pokey",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC8",
+      "name": "GreatFairy",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xA9",
+        "0xAC"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xC9",
+      "name": "Tektite",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x83",
+        "0x8E",
+        "0xC9"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xCA",
+      "name": "ChainChomp",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x9A"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xCB",
+      "name": "KydrogBoss",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1,
+          2,
+          3
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xCC",
+      "name": "Booki",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xB0"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 6,
+      "provenance": {
+        "oam_tiles_max": "Sprites/Enemies/booki.asm:6 (6 OAM tiles max; damage flash mutates palette)"
+      }
+    },
+    {
+      "id": "0xCD",
+      "name": "ThunderGhost",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xAF",
+        "0xB0"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xCE",
+      "name": "Twinrova",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xCF",
+      "name": "KydreeokHead",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1,
+          3
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xD0",
+      "name": "Lynel",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0x87",
+        "0x88"
+      ],
+      "alt_slot": null,
+      "scope": "ow",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD1",
+      "name": "BunnyBeam_Smoke",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD2",
+      "name": "CloudBridge",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD3",
+      "name": "Ganondorf",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          3
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xD4",
+      "name": "Landmine",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD5",
+      "name": "IceBlock",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD6",
+      "name": "Ganon",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2,
+          3
+        ],
+        "boss_dma": true
+      }
+    },
+    {
+      "id": "0xD7",
+      "name": "Vasu",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xC4"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xB5"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": 4,
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/vasu.asm:6 (4 OAM tiles max; Vasu SP5 $3B vs Error SP4 $39 leaves palette_row null)"
+      }
+    },
+    {
+      "id": "0xD8",
+      "name": "Heart",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xD9",
+      "name": "GreenRupee",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDA",
+      "name": "BlueRupee",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDB",
+      "name": "RedRupee",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDC",
+      "name": "BombRefill1",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDD",
+      "name": "BombRefill4",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDE",
+      "name": "BombRefill8",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xDF",
+      "name": "SmallMagicDecanter",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE0",
+      "name": "LargeMagicDecanter",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE1",
+      "name": "ArrowRefill5",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE2",
+      "name": "ArrowRefill10",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE3",
+      "name": "Fairy",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE4",
+      "name": "SmallKey",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE5",
+      "name": "BigKey",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE6",
+      "name": "StolenShield",
+      "kind": "static_sheet",
+      "slot": 1,
+      "allowed_sheets": [
+        "0x81",
+        "0x91"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE7",
+      "name": "Mushroom",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE8",
+      "name": "MaskSalesman",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xC1"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xE9",
+      "name": "MagicShopAssistant",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xCD"
+      ],
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xBD"
+        ]
+      },
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xEA",
+      "name": "HeartContainer",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xEB",
+      "name": "HeartPiece",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xEC",
+      "name": "ThrownItem",
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xED",
+      "name": "SomariaPlatform",
+      "kind": "static_sheet",
+      "slot": 3,
+      "allowed_sheets": [
+        "0xC5",
+        "0xC6"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xEE",
+      "name": "CastleMantle",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0xB5"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xEF",
+      "name": "Poltergeist",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0x8D"
+      ],
+      "alt_slot": null,
+      "scope": "dungeon",
+      "overrides": [],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xF0",
+      "name": "Mermaid_Maple",
+      "kind": "static_sheet",
+      "slot": 0,
+      "allowed_sheets": [
+        "0xB0",
+        "0xB2",
+        "0xC1"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x000F"
+            ]
+          },
+          "name": "Maple",
+          "slot": 0,
+          "allowed_sheets": [
+            "0xC4"
+          ],
+          "alt_slot": null
+        },
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0107"
+            ]
+          },
+          "name": "Librarian",
+          "slot": 0,
+          "allowed_sheets": [
+            "0xC1"
+          ],
+          "alt_slot": null
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    },
+    {
+      "id": "0xF1",
+      "name": "Korok",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [],
+      "palette_row": 3,
+      "oam_tiles_max": 9,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          0,
+          1,
+          2
+        ],
+        "full_slots": [
+          0,
+          1,
+          2
+        ]
+      },
+      "provenance": {
+        "oam_tiles_max": "Sprites/NPCs/korok.asm:55 (9 OAM tiles max across Makar/Hollo/Rown tables)",
+        "palette_row": "Sprites/NPCs/korok.asm:39,529-530,706-747 (!KOROK_PROP_NOFLIP=$27 / HFLIP=$67 -> OBJ row 3 across all 36 frame records)"
+      }
+    },
+    {
+      "id": "0xF2",
+      "name": "Goron",
+      "kind": "static_sheet",
+      "slot": 2,
+      "allowed_sheets": [
+        "0x85",
+        "0x8A",
+        "0x8B"
+      ],
+      "alt_slot": null,
+      "scope": "both",
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x4D",
+              "0x55"
+            ]
+          },
+          "name": "Goron",
+          "slot": 2,
+          "allowed_sheets": [
+            "0x85",
+            "0x8A",
+            "0x8B"
+          ],
+          "alt_slot": null,
+          "note": "Eon Gorons include GoronCast / PunchingGoron subtypes as well as Slot 2 Goron."
+        }
+      ],
+      "palette_row": null,
+      "oam_tiles_max": null
+    }
+  ]
+}

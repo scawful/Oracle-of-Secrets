@@ -521,5 +521,360 @@ class TestSpriteSheetCompat(unittest.TestCase):
         self.assertEqual(cssc.validate_weather_swaps(spec, []), [])
 
 
+class TestSpriteRequirementsData(unittest.TestCase):
+    def test_shared_json_schema_and_all_243_entries_valid(self):
+        doc = cssc.load_sprite_requirements()
+        self.assertEqual(doc["schema"], "oracle.sprite_requirements.v1")
+        sprites = doc["sprites"]
+        self.assertEqual(len(sprites), 243)
+
+        required = {
+            "id",
+            "name",
+            "slot",
+            "allowed_sheets",
+            "alt_slot",
+            "scope",
+            "overrides",
+            "palette_row",
+            "oam_tiles_max",
+        }
+        seen_ids = set()
+        non_null_pal = 0
+        non_null_oam = 0
+        for entry in sprites:
+            self.assertTrue(required.issubset(entry.keys()))
+            sid = int(entry["id"], 16)
+            seen_ids.add(sid)
+            if entry["palette_row"] is not None:
+                non_null_pal += 1
+                self.assertIn("palette_row", entry.get("provenance", {}))
+                rel_asm = entry["provenance"]["palette_row"].split(":")[0]
+                self.assertTrue((ROOT / rel_asm).is_file(), rel_asm)
+            if entry["oam_tiles_max"] is not None:
+                non_null_oam += 1
+                self.assertIn("oam_tiles_max", entry.get("provenance", {}))
+                rel_asm = entry["provenance"]["oam_tiles_max"].split(":")[0]
+                self.assertTrue((ROOT / rel_asm).is_file(), rel_asm)
+
+        self.assertEqual(seen_ids, set(range(0xF3)))
+        self.assertEqual(non_null_pal, 4)
+        self.assertEqual(non_null_oam, 14)
+
+    def test_schema_validator_rejects_malformed_inputs(self):
+        base = cssc.load_sprite_requirements()
+
+        def clone_first(**updates):
+            import copy
+            doc = copy.deepcopy(base)
+            doc["sprites"] = [doc["sprites"][0]]
+            doc["sprites"][0].update(updates)
+            return doc
+
+        # Wrong schema
+        bad_schema = clone_first()
+        bad_schema["schema"] = "oracle.sprite_requirements.v0"
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(bad_schema)
+
+        # Missing required nullable key (must be explicit null, not omitted)
+        missing_key = clone_first()
+        del missing_key["sprites"][0]["palette_row"]
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(missing_key)
+
+        # Boolean disguised as int (isinstance(True, int) trap)
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(clone_first(slot=True))
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(clone_first(palette_row=False))
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(clone_first(oam_tiles_max=True))
+
+        # Out-of-bounds palette_row / oam_tiles_max
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(clone_first(palette_row=8))
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(clone_first(oam_tiles_max=0))
+
+        # Page 0 sprite cannot declare a Page 1 slot
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(
+                clone_first(kind="page0", slot=1, allowed_sheets=[], alt_slot=None)
+            )
+
+        # Unknown override 'when' predicate key
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(
+                clone_first(overrides=[{"when": {"bogus_pred": 1}, "exempt": True}])
+            )
+
+        # Duplicate sprite ID
+        dup = clone_first()
+        dup["sprites"].append(dict(dup["sprites"][0]))
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(dup)
+
+    def test_cli_custom_requirements_override_restores_module_globals(self):
+        import copy
+        import json
+
+        orig_sheets = set(cssc.SPRITE_SHEET_RULES[0x41]["sheets"])
+        custom_doc = copy.deepcopy(cssc.load_sprite_requirements())
+        for entry in custom_doc["sprites"]:
+            if entry["id"] == "0x41":
+                entry["allowed_sheets"] = ["0x99"]
+
+        b = SyntheticRomBuilder()
+        b.set_ow_meta(0x00, 1, 0x06)  # Slot 1 = 0xBC (normally valid for 0x41)
+        b.set_ow_sprites(0x00, 1, [(5, 5, 0x41)])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rom_p = Path(tmpdir) / "test.sfc"
+            req_p = Path(tmpdir) / "custom_req.json"
+            rom_p.write_bytes(bytes(b.rom))
+            req_p.write_text(json.dumps(custom_doc), encoding="utf-8")
+
+            with redirect_stdout(io.StringIO()):
+                rc_custom = cssc.main([
+                    "--rom", str(rom_p),
+                    "--requirements", str(req_p),
+                    "--strict",
+                ])
+                rc_restored = cssc.main(["--rom", str(rom_p), "--strict"])
+
+        self.assertEqual(rc_custom, 1)
+        self.assertEqual(rc_restored, 0)
+        self.assertEqual(cssc.SPRITE_SHEET_RULES[0x41]["sheets"], orig_sheets)
+
+
+class TestBaselineRatchet(unittest.TestCase):
+    def test_write_baseline_and_ratchet_ow_and_dungeon(self):
+        import json
+
+        b = SyntheticRomBuilder()
+        # Pre-existing OW error (0x41 on SS 0x0E Slot 1 = 0x80)
+        b.set_ow_meta(0x2A, 2, 0x0E)
+        b.set_ow_sprites(0x2A, 2, [(5, 5, 0x41)])
+        # Pre-existing OW coastal water WARN (0xAE SeaUrchin on default dry tile16 0x0000)
+        b.set_ow_meta(0x05, 1, 0x06)
+        b.set_ow_sprites(0x05, 1, [(8, 8, 0xAE)])
+        # Pre-existing dungeon error (Room 0x003D SS 0x24 -> eff 0x64 Slot 1 = 0x80 + 0x41)
+        b.set_room(0x03D, 0x24, [(6, 6, 0x41)])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rom_p = Path(tmpdir) / "base.sfc"
+            base_json = Path(tmpdir) / "baseline.json"
+            empty_csv = Path(tmpdir) / "empty_registry.csv"
+            empty_csv.write_text("id,name,subtype,placement_notes,notes\n", encoding="utf-8")
+            rom_p.write_bytes(bytes(b.rom))
+
+            with redirect_stdout(io.StringIO()):
+                rc_write = cssc.main([
+                    "--rom", str(rom_p),
+                    "--write-baseline", str(base_json),
+                    "--registry-csv", str(empty_csv),
+                ])
+            self.assertEqual(rc_write, 0)
+
+            snap = json.loads(base_json.read_text(encoding="utf-8"))
+            self.assertEqual(snap["schema"], "oracle.sprite_sheet_baseline.v1")
+            self.assertEqual(snap["overworld_phases_per_map"], 3)
+            self.assertGreaterEqual(snap["error_count"], 2)
+            self.assertGreaterEqual(snap["warn_count"], 1)
+
+            # Baselined errors + warns pass in both normal and --strict modes
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_p), "--baseline", str(base_json)]), 0
+                )
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_p), "--baseline", str(base_json), "--strict"]), 0
+                )
+
+            # Adding a NEW OW error fails the ratchet
+            b_ow_reg = SyntheticRomBuilder()
+            b_ow_reg.rom[:] = b.rom
+            b_ow_reg._ow_cursor = b._ow_cursor
+            b_ow_reg.set_ow_meta(0x10, 0, 0x0E)
+            b_ow_reg.set_ow_sprites(0x10, 0, [(4, 4, 0x41)])
+            rom_ow_p = Path(tmpdir) / "ow_reg.sfc"
+            rom_ow_p.write_bytes(bytes(b_ow_reg.rom))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_ow_p), "--baseline", str(base_json)]), 1
+                )
+
+            # Adding a NEW dungeon error fails the ratchet
+            b_uw_reg = SyntheticRomBuilder()
+            b_uw_reg.rom[:] = b.rom
+            b_uw_reg._uw_cursor = b._uw_cursor
+            b_uw_reg.set_room(0x040, 0x24, [(9, 9, 0x41)])
+            rom_uw_p = Path(tmpdir) / "uw_reg.sfc"
+            rom_uw_p.write_bytes(bytes(b_uw_reg.rom))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_uw_p), "--baseline", str(base_json)]), 1
+                )
+
+    def test_ratchet_duplicate_coordinate_regression_not_masked_by_baseline(self):
+        # Break-it case: adding a 2nd identical offending sprite at the exact same (x, y)
+        # must produce a distinct '#2' finding_key rather than hiding behind the 1st.
+        b1 = SyntheticRomBuilder()
+        b1.set_ow_meta(0x2A, 2, 0x0E)
+        b1.set_ow_sprites(0x2A, 2, [(5, 5, 0x41)])
+        rep1 = cssc.scan_rom_sprite_compat(bytes(b1.rom), root=ROOT)
+        snap = cssc.build_baseline_document(rep1, rom_sha256="synthetic")
+
+        b2 = SyntheticRomBuilder()
+        b2.set_ow_meta(0x2A, 2, 0x0E)
+        b2.set_ow_sprites(0x2A, 2, [(5, 5, 0x41), (5, 5, 0x41)])
+        rep2 = cssc.scan_rom_sprite_compat(bytes(b2.rom), root=ROOT)
+        classified = cssc.classify_ratchet_findings(cssc.extract_ratchet_findings(rep2), snap)
+        self.assertEqual(classified["new_error_count"], 1)
+        self.assertTrue(classified["new_findings"][0]["finding_key"].endswith("#2"))
+        self.assertEqual(cssc.ratchet_exit_code(classified), 1)
+
+    def test_ratchet_warn_only_gating_and_corrupt_baseline_exit_2(self):
+        b_clean = SyntheticRomBuilder()
+        rep_clean = cssc.scan_rom_sprite_compat(bytes(b_clean.rom), root=ROOT)
+        snap = cssc.build_baseline_document(rep_clean, rom_sha256="clean")
+
+        # Add only a new coastal WARN (0xAE SeaUrchin with valid sheet loaded on dry tile)
+        ae_rule = cssc.SPRITE_SHEET_RULES[0xAE]
+        ae_sheets = [0xC2, 0xBC, 0xBD, 0xC3]
+        ae_sheets[ae_rule["slot"]] = sorted(ae_rule["sheets"])[0]
+        b_warn = SyntheticRomBuilder()
+        b_warn.set_spriteset(0x31, ae_sheets)
+        b_warn.set_ow_meta(0x06, 1, 0x31)
+        b_warn.set_ow_sprites(0x06, 1, [(7, 7, 0xAE)])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            import json
+            rom_p = Path(tmpdir) / "warn.sfc"
+            base_p = Path(tmpdir) / "base.json"
+            bad_p = Path(tmpdir) / "bad.json"
+            rom_p.write_bytes(bytes(b_warn.rom))
+            base_p.write_text(json.dumps(snap), encoding="utf-8")
+            bad_p.write_text('{"schema": "wrong.schema", "findings": []}', encoding="utf-8")
+
+            with redirect_stdout(io.StringIO()):
+                # Non-strict passes on WARN-only delta; --strict fails on new WARN
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_p), "--baseline", str(base_p)]), 0
+                )
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_p), "--baseline", str(base_p), "--strict"]), 1
+                )
+            with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", new=io.StringIO()):
+                self.assertEqual(
+                    cssc.main(["--rom", str(rom_p), "--baseline", str(bad_p)]), 2
+                )
+
+
+class TestRegistryConsistency(unittest.TestCase):
+    def test_extract_registry_slot_hints_filters_non_vram_noise(self):
+        self.assertEqual(
+            cssc.extract_registry_slot_hints(
+                "Alternates Red/Blue by slot parity; parent slot in SprMiscA; "
+                "8 OAM slots; Extensible story/reward slot; $7EF300 != 0; $518000"
+            ),
+            set(),
+        )
+        self.assertEqual(
+            cssc.extract_registry_slot_hints(
+                "Place on SW $B0/D6 (avoid OW $36 Goriya Slot 3); native 3BPP gFA"
+            ),
+            set(),
+        )
+        self.assertEqual(
+            cssc.extract_registry_slot_hints(
+                "Slot 2 4BPP ($5800-$5BFF; Bank $68; 0 OW Slot-1)"
+            ),
+            {2},
+        )
+        self.assertEqual(
+            cssc.extract_registry_slot_hints("VRAM Slots 2-3 ($5800-$5FFF)"),
+            {2, 3},
+        )
+        self.assertEqual(
+            cssc.extract_registry_slot_hints("NMI Slot 1 ($5400-$57FF)"),
+            {1},
+        )
+
+    def test_synthetic_registry_csv_detects_disagreement_without_mutating_files(self):
+        import hashlib
+        import json
+
+        csv_body = (
+            "id,name,subtype,placement_notes,notes\n"
+            "$14,Sprite_BusinessScrub,$00,Kalyxo OW Slot 2 sheet $B8,LW Slot 2\n"
+            "$14,Sprite_BusinessScrub,$00,Requires Slot 0 sheet $89,Eon Scrub\n"
+            "$73,Sprite_Farore,$00,Slot 3 $B5/$C3,Stale hint vs JSON Slot 2\n"
+            "$EA,Sprite_MapleEvent,$00,Slot 1 Owner 7,Conflicts with Page 0 HeartContainer\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_p = Path(tmpdir) / "registry.csv"
+            out_reg_p = Path(tmpdir) / "reg_report.json"
+            base_p = Path(tmpdir) / "base.json"
+            csv_p.write_text(csv_body, encoding="utf-8")
+            csv_sha_before = hashlib.sha256(csv_p.read_bytes()).hexdigest()
+            req_sha_before = hashlib.sha256(
+                cssc.DEFAULT_SPRITE_REQUIREMENTS_PATH.read_bytes()
+            ).hexdigest()
+
+            with redirect_stdout(io.StringIO()):
+                rc_adv = cssc.main([
+                    "--check-registry",
+                    "--registry-csv", str(csv_p),
+                    "--out-registry-json", str(out_reg_p),
+                ])
+                rc_strict = cssc.main([
+                    "--check-registry",
+                    "--registry-csv", str(csv_p),
+                    "--strict",
+                ])
+
+            self.assertEqual(rc_adv, 0)
+            self.assertEqual(rc_strict, 1)
+
+            rep = json.loads(out_reg_p.read_text(encoding="utf-8"))
+            self.assertEqual(rep["rows_scanned"], 4)
+            self.assertEqual(rep["rows_with_slot_hints"], 4)
+            self.assertEqual(rep["disagreement_count"], 2)
+            self.assertEqual([d["id"] for d in rep["disagreements"]], ["0x73", "0xEA"])
+
+            # Verify neither file was auto-resolved or touched
+            self.assertEqual(hashlib.sha256(csv_p.read_bytes()).hexdigest(), csv_sha_before)
+            self.assertEqual(
+                hashlib.sha256(cssc.DEFAULT_SPRITE_REQUIREMENTS_PATH.read_bytes()).hexdigest(),
+                req_sha_before,
+            )
+
+            # Verify --baseline ratchets registry disagreements too
+            base_doc = {
+                "schema": "oracle.sprite_sheet_baseline.v1",
+                "findings": [],
+                "registry_disagreements": rep["disagreements"],
+            }
+            base_p.write_text(json.dumps(base_doc), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    cssc.main([
+                        "--check-registry",
+                        "--registry-csv", str(csv_p),
+                        "--baseline", str(base_p),
+                    ]),
+                    0,
+                )
+
+    def test_real_repo_registry_consistency_runs_cleanly(self):
+        res = cssc.check_registry_slot_consistency()
+        self.assertGreater(res["rows_scanned"], 200)
+        self.assertGreater(res["rows_with_slot_hints"], 50)
+        keys = [d["disagreement_key"] for d in res["disagreements"]]
+        self.assertEqual(len(keys), len(set(keys)))
+
+
 if __name__ == "__main__":
     unittest.main()

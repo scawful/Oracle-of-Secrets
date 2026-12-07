@@ -26,6 +26,9 @@ Checks:
 
 Usage:
   python3 Scripts/Build/check_sprite_sheet_compat.py --rom <rom.sfc> [--out-json <p>] [--out-md <p>] [--strict]
+  python3 Scripts/Build/check_sprite_sheet_compat.py --rom <rom.sfc> --baseline Tests/baselines/sprite_sheet/baseline.json
+  python3 Scripts/Build/check_sprite_sheet_compat.py --rom <rom.sfc> --write-baseline Tests/baselines/sprite_sheet/baseline.json
+  python3 Scripts/Build/check_sprite_sheet_compat.py --check-registry [--strict]
 """
 from __future__ import annotations
 
@@ -98,294 +101,405 @@ COASTAL_WATER_SPRITES: dict[int, str] = {
 # governing dungeon crystal is obtained (LoadPeacetimeSprites in Overworld/time_system.asm).
 PEACETIME_OW_MAPS = {0x1E, 0x2E, 0x2F}
 
-# Sprites that draw strictly from Page 0 ($4000-$4FFF static/HUD/FX/object sheets)
-# or are invisible trigger/spawner sprites that do not read Page 1 sprite blockset slots.
-PAGE0_INDEPENDENT_SPRITES: dict[int, str] = {
-    0x03: "Portal",               # Sprites/Objects/portal_sprite.asm ($EE prop $24/$E4/$22)
-    0x1B: "Arrow",                # SpriteData_OAMProp nt=0 (Page 0)
-    0x2D: "HorseNPC_Floater",     # DMA $5000/$5100 or fishing rod Page 0 swap
-    0x33: "RupeePull",            # Invisible trigger / RupeePull
-    0x63: "DebirandoPit",         # Page 0 / sand pit
-    0x64: "Debirando",            # SpriteData_OAMProp nt=0
-    0x6C: "MirrorPortal",         # Page 0 global portal FX
-    0x8E: "SwapDiamond",          # Sprites/Objects/swap_diamond.asm ($E9 prop $28)
-    0xAC: "Apple",                # SpriteData_OAMProp nt=0 (Page 0)
-    0xAD: "LilyPad",              # Sprites/Objects/lily_pad.asm (DMA $4420/$4520/$4800 prop $22)
-    0xB3: "Pedestal",             # Sprites/Objects/pedestal.asm (invisible plaque trigger)
-    0xB6: "Kiki",                 # Handled via Page 0/shared monkey sprite or OW companion
-    0xB7: "DungeonWeb",           # Sprites/Objects/dungeon_web.asm (DMA $44C0/$45C0 prop $22)
-    0xC2: "Boulder",              # SpriteData_OAMProp nt=0 (Page 0 rocks)
-    0xC5: "Medusa",               # Room BG/Page 0 fireball emitter
-    0xC6: "FourWayShooter",       # Room BG/Page 0 turret
-    0xD1: "BunnyBeam_Smoke",      # Page 0 global smoke/transform
-    0xD2: "CloudBridge",          # Sprites/Objects/cloud_bridge.asm ($42/$4C prop $12)
-    0xD4: "Landmine",             # Page 0 bomb/mine
-    0xD5: "IceBlock",             # Sprites/Objects/ice_block.asm ($E9 prop $24)
-    0xD8: "Heart",                # Page 0 absorbable
-    0xD9: "GreenRupee",           # Page 0 absorbable
-    0xDA: "BlueRupee",            # Page 0 absorbable
-    0xDB: "RedRupee",             # Page 0 absorbable
-    0xDC: "BombRefill1",          # Page 0 absorbable
-    0xDD: "BombRefill4",          # Page 0 absorbable
-    0xDE: "BombRefill8",          # Page 0 absorbable
-    0xDF: "SmallMagicDecanter",   # Page 0 absorbable
-    0xE0: "LargeMagicDecanter",   # Page 0 absorbable
-    0xE1: "ArrowRefill5",         # Page 0 absorbable
-    0xE2: "ArrowRefill10",        # Page 0 absorbable
-    0xE3: "Fairy",                # Page 0 absorbable
-    0xE4: "SmallKey",             # Page 0 absorbable
-    0xE5: "BigKey",               # Page 0 absorbable
-    0xE7: "Mushroom",             # Page 0 absorbable
-    0xEA: "HeartContainer",       # Page 0 absorbable
-    0xEB: "HeartPiece",           # Page 0 absorbable
-    0xEC: "ThrownItem",           # Page 0 thrown prop
-}
+SPRITE_REQUIREMENTS_SCHEMA = "oracle.sprite_requirements.v1"
+SPRITE_BASELINE_SCHEMA = "oracle.sprite_sheet_baseline.v1"
+SPRITE_REGISTRY_CONSISTENCY_SCHEMA = "oracle.sprite_registry_consistency.v1"
+DEFAULT_SPRITE_REQUIREMENTS_PATH = ROOT / "Data" / "qa" / "sprite_requirements.json"
+DEFAULT_SPRITE_REGISTRY_CSV_PATH = ROOT / "Sprites" / "registry.csv"
 
-# Sprites backed by staged NMI VRAM uploaders or dedicated room-wide DMA engines.
-# Their slot/tile allocations are checked dynamically in runtime VRAM collision analysis.
-DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
-    0x2E: {"name": "GlaciaWitches",   "reads_slots": set(), "vram_slots": {2}, "tiles": {
-        0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7,
-        0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7,
-    }},
-    0x30: {"name": "WaywardVillager", "reads_slots": set(), "vram_slots": {1}},
-    0x46: {"name": "GanonBall",       "reads_slots": set(), "vram_slots": set(), "boss_dma": True},
-    0x47: {"name": "TorchFreezeSlug", "reads_slots": set(), "vram_slots": {1}},
-    0x49: {"name": "Caromadillo",     "reads_slots": set(), "vram_slots": {1}},
-    0x4D: {"name": "TheyGhost",       "reads_slots": set(), "vram_slots": {1}},
-    0x66: {"name": "StretchMushroom", "reads_slots": set(), "vram_slots": {2}, "full_slots": {2}},
-    0x77: {"name": "DekuLeaf",        "reads_slots": set(), "vram_slots": {2}, "tiles": {
-        0x80, 0x81, 0x82, 0x83, 0x90, 0x91, 0x92, 0x93,
-        0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3,
-    }},
-    0x7A: {"name": "Kydreeok",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
-    0x86: {"name": "DekuBaba",        "reads_slots": set(), "vram_slots": {2}, "tiles": (
-        # Four 256-byte stages in DekuBaba_NmiUpload. Each DMA row is two CHRs.
-        set(range(0x84, 0x90)) | set(range(0x94, 0xA0))
-        | set(range(0xAA, 0xAE)) | set(range(0xBA, 0xBE))
-    )},
-    0x88: {"name": "Manhandla",       "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
-    0x9C: {"name": "PigMoblin",       "reads_slots": set(), "vram_slots": {3}, "tiles": (
-        # Stages 1-3: $C0-$C7/$CC-$CF (bot $D0-$D7/$DC-$DF); Stages 4-5: $C8-$CB/$EA-$ED (bot $D8-$DB/$FA-$FD)
-        set(range(0xC0, 0xE0)) | {0xEA, 0xEB, 0xEC, 0xED, 0xFA, 0xFB, 0xFC, 0xFD}
-    )},
-    0xA9: {"name": "Wolfos",          "reads_slots": set(), "vram_slots": {2, 3}, "full_slots": {2, 3}},
-    0xAB: {"name": "CheepCheep_Blooper", "reads_slots": set(), "vram_slots": {3}, "tiles": (
-        {0xC8, 0xC9, 0xCA, 0xCB, 0xD8, 0xD9, 0xDA, 0xDB, 0xE8, 0xE9, 0xEA, 0xEB, 0xF8, 0xF9, 0xFA, 0xFB}
-    )},
-    0xB4: {"name": "NightPoe",        "reads_slots": set(), "vram_slots": {3}, "tiles": {
-        0xEC, 0xED, 0xEE, 0xEF, 0xFC, 0xFD, 0xFE, 0xFF,
-    }},
-    0xC1: {"name": "DarkLink",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
-    0xC3: {"name": "D8SkyBoss",       "reads_slots": set(), "vram_slots": {0, 1, 2, 3}, "boss_dma": True},
-    0xCB: {"name": "KydrogBoss",      "reads_slots": set(), "vram_slots": {1, 2, 3}, "boss_dma": True},
-    0xCE: {"name": "Twinrova",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
-    0xCF: {"name": "KydreeokHead",    "reads_slots": set(), "vram_slots": {0, 1, 3}, "boss_dma": True},
-    0xD3: {"name": "Ganondorf",       "reads_slots": set(), "vram_slots": {0, 3}, "boss_dma": True},
-    0xD6: {"name": "Ganon",           "reads_slots": set(), "vram_slots": {2, 3}, "boss_dma": True},
-    0xF1: {"name": "Korok",           "reads_slots": set(), "vram_slots": {0, 1, 2}, "full_slots": {0, 1, 2}},
-}
+_REQUIRED_SPRITE_ENTRY_KEYS = frozenset({
+    "id",
+    "name",
+    "slot",
+    "allowed_sheets",
+    "alt_slot",
+    "scope",
+    "overrides",
+    "palette_row",
+    "oam_tiles_max",
+})
+_VALID_SPRITE_KINDS = frozenset({"static_sheet", "page0", "dynamic_vram"})
+_VALID_SPRITE_SCOPES = frozenset({"both", "ow", "dungeon"})
+_VALID_OVERRIDE_WHEN_KEYS = frozenset({
+    "scope",
+    "context_ids",
+    "context_min",
+    "context_max",
+    "phases",
+    "spr_gfx",
+    "loaded_slot_not_in",
+    "contract_area",
+    "contract_area_set",
+})
+_VALID_CONTRACT_AREAS = frozenset({"girl_maku_area"})
+_VALID_CONTRACT_AREA_SETS = frozenset({"sea_zora_cast_ow_areas"})
 
-# Verified Sprite -> Required (slot_index, allowed_global_sheets, label, scope)
-# scope: "both", "ow", or "dungeon"
-# Each rule checks the exact OAM VRAM slot(s) (0..3 -> Page 1 $00/$40/$80/$C0)
-# that the sprite draws from in usdasm + Sprites/**/*.asm.
-SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
-    # --- Overworld / Shared Fauna & Hazards ---
-    0x00: {"name": "Raven",               "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "alt_slot": (2, {0xBD}), "scope": "both"},
-    0x01: {"name": "Vulture",             "slot": 2, "sheets": {0x85, 0x8C}, "scope": "ow"},
-    0x02: {"name": "StalfosHead",         "slot": 0, "sheets": {0x92}, "alt_slot": (2, {0x95, 0x98, 0x9A, 0x9C}), "scope": "both"},
-    0x04: {"name": "PullSwitch_Good",     "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "alt_slot": (1, {0xB0, 0xB1}), "scope": "both"},
-    0x06: {"name": "PullSwitch_Bad",      "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x07: {"name": "BeanVendor",          "slot": 2, "sheets": {0xBD, 0xBF}, "scope": "both"},
-    0x08: {"name": "Octorok",             "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
-    0x09: {"name": "Moldorm",             "slot": 1, "sheets": {0x91}, "scope": "dungeon"},
-    0x0A: {"name": "EonOwl",              "slot": 3, "sheets": {0xB5}, "scope": "both"},
-    0x0B: {"name": "Cucco",               "slot": 3, "sheets": {0x88, 0xC3, 0xC9}, "scope": "both"},
-    0x0C: {"name": "OctorokStone",        "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
-    0x0D: {"name": "Buzzblob",            "slot": 3, "sheets": {0x84, 0x8C}, "alt_slot": (1, {0xBC}), "scope": "both"},
-    0x0E: {"name": "Piratian_SnapDragon", "slot": 2, "sheets": {0x8A}, "scope": "both"},
-    0x0F: {"name": "Octoballoon",         "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
-    0x10: {"name": "OctoballoonBaby",     "slot": 2, "sheets": {0x7F, 0x8B, 0xA1}, "alt_slot": (0, {0xA2}), "scope": "both"},
-    0x11: {"name": "VampireBat_Keese",    "slot": 2, "sheets": {0xA7, 0x8D, 0xE1}, "alt_slot": (3, {0xA7, 0xC5, 0xE1, 0xE2}), "scope": "both"},
-    0x12: {"name": "Moblin",              "slot": 2, "sheets": {0x8A}, "scope": "both"},
-    # $06:A409 -> SpriteDraw_SingleLarge: CHR $64/$66/$68/$6A in OBJ page 1.
-    # All 11 vanilla rooms containing Mini Helmasaurs load $91 into slot 1.
-    0x13: {"name": "MiniHelmasaur",       "slot": 1, "sheets": {0x91}, "scope": "dungeon"},
-    0x14: {"name": "BusinessScrub",       "slot": 2, "sheets": {0xB8}, "scope": "both"},
-    0x15: {"name": "Antifairy",           "slot": 0, "sheets": {0x8D, 0x90, 0x92}, "scope": "dungeon"},
-    0x16: {"name": "Sahasrahla_Aginah",   "slot": 0, "sheets": {0xBE, 0xBF}, "alt_slot": (2, {0xBF}), "scope": "both"},
-    0x17: {"name": "Hoarder",             "slot": 3, "sheets": {0x84, 0x88, 0x8C, 0xC9}, "scope": "ow"},
-    0x18: {"name": "MiniMoldorm",         "slot": 0, "sheets": {0x92, 0x81}, "scope": "dungeon"},
-    0x19: {"name": "Poe",                 "slot": 3, "sheets": {0x81, 0x88}, "scope": "both"},
-    0x1A: {"name": "Smithy",              "slot": 2, "sheets": {0xBD, 0x8B}, "alt_slot": (0, {0xBE, 0xB2}), "scope": "both"},
-    0x1C: {"name": "Statue",              "slot": 0, "sheets": {0x92, 0xA2}, "scope": "dungeon"},
-    0x1D: {"name": "Darknut",             "slot": 3, "sheets": {0x8E}, "scope": "both"},
-    0x1E: {"name": "CrystalSwitch",       "slot": 3, "sheets": {0xC5, 0xC6, 0xA4, 0xAE}, "scope": "dungeon"},
-    0x1F: {"name": "SickKid",             "slot": 0, "sheets": {0xC4, 0xBD}, "scope": "dungeon"},
-    0x20: {"name": "Sluggula",            "slot": 2, "sheets": {0x98}, "scope": "dungeon"},
-    0x21: {"name": "WaterSwitch",         "slot": 3, "sheets": {0xC5, 0xC6}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
-    0x22: {"name": "Tingle",              "slot": 3, "sheets": {0xC9, 0xFB}, "scope": "both"},
-    0x23: {"name": "RedBari",             "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x24: {"name": "BlueBari",            "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x25: {"name": "VillageDog",          "slot": 0, "sheets": {0x9E}, "scope": "both"},
-    0x26: {"name": "HardhatBeetle",       "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x27: {"name": "Deadrock",            "slot": 3, "sheets": {0x83, 0x8E}, "scope": "both"},
-    0x28: {"name": "DarkWorldHintNPC",    "slot": 0, "sheets": {0xBE, 0xC1, 0xC2, 0xC4}, "scope": "both"},
-    0x29: {"name": "Adult",               "slot": 2, "sheets": {0xBD, 0xBF}, "alt_slot": (0, {0xC2}), "scope": "both"},
-    0x2A: {"name": "SweepingLady",        "slot": 3, "sheets": {0xC3}, "scope": "both"},
-    0x2B: {"name": "Hobo",                "slot": 2, "sheets": {0xC8, 0xBD, 0x8B}, "scope": "both"},
-    0x2C: {"name": "Goriya",              "slot": 3, "sheets": {0xAB}, "scope": "both"},
-    0x2D: {"name": "Unused_2D",           "slot": 0, "sheets": {0xB5}, "scope": "both"},
-    # 0x2E GlaciaWitches handled dynamically via DYNAMIC_VRAM_SPRITES (Slot 2 $A0-$A7/$B0-$B7).
-    0x2F: {"name": "SkyLoomi",            "slot": 1, "sheets": {0xF7}, "scope": "both"},
-    0x31: {"name": "FortuneTeller",       "slot": 0, "sheets": {0xBE, 0xC3}, "scope": "dungeon"},
-    0x32: {"name": "ArgueBros",           "slot": 0, "sheets": {0xC2, 0xBD}, "scope": "dungeon"},
-    0x34: {"name": "RiverZora",           "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "both"},
-    0x35: {"name": "Innkeeper",           "slot": 3, "sheets": {0xC3}, "scope": "dungeon"},
-    0x36: {"name": "Witch",               "slot": 2, "sheets": {0xBF}, "scope": "both"},
-    0x37: {"name": "Waterfall",           "slot": 3, "sheets": {0x83, 0x84, 0x8E, 0xB7, 0x81, 0xC9}, "scope": "both"},
-    0x38: {"name": "EyeStatue",           "slot": 3, "sheets": {0xC5, 0xC6}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
-    0x39: {"name": "ZoraBaby",            "slot": 3, "sheets": {0xC5, 0xC6, 0xE7, 0xC9}, "alt_slot": (2, {0xA1, 0x95}), "scope": "both"},
-    0x3A: {"name": "MagicBat",            "slot": 3, "sheets": {0x90, 0x83}, "scope": "dungeon"},
-    0x3B: {"name": "BonkItem",            "slot": 0, "sheets": {0xC1, 0xBB}, "scope": "both"},
-    0x3C: {"name": "KidInKak",            "slot": 3, "sheets": {0xC3}, "scope": "both"},
-    0x3D: {"name": "OldSnitch",           "slot": 2, "sheets": {0xBD}, "scope": "both"},
-    0x3E: {"name": "SkyWindTribe",        "slot": 2, "sheets": {0xF8}, "scope": "both"},
-    0x3F: {"name": "TutorialGuard",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x40: {"name": "LightningGate",       "slot": 3, "sheets": {0x90}, "scope": "dungeon"},
-    # --- Soldiers: OoS overwrote sheet $80 with Skeleton Soldiers, so ONLY $BC is valid ---
-    # (IntroPatrol exception on OW $23 phase 0 is handled explicitly in _check_sprite_rule.)
-    0x41: {"name": "BlueSoldier",         "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x42: {"name": "GreenSoldier",        "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x43: {"name": "RedSpearSoldier",     "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x44: {"name": "BlueTrooper",         "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x45: {"name": "BlueSoldier_Fast",    "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x47: {"name": "GreenGrassArcher",    "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x48: {"name": "RedSpearKnight",      "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x49: {"name": "RedGrassSpear",       "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x4A: {"name": "RedBombKnight",       "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    0x4B: {"name": "Knight",              "slot": 1, "sheets": {0xBC}, "scope": "both"},
-    # --- Desert / Palace / World Sprites ---
-    0x4C: {"name": "Geldman",             "slot": 2, "sheets": {0x85}, "scope": "both"},
-    0x4D: {"name": "Toppo",               "slot": 3, "sheets": {0x84, 0xC9}, "scope": "both"},
-    0x4E: {"name": "Popo",                "slot": 1, "sheets": {0x9F, 0x93}, "scope": "dungeon"},
-    0x4F: {"name": "Popo2",               "slot": 1, "sheets": {0x9F, 0x93}, "scope": "dungeon"},
-    0x50: {"name": "Cannonball",          "slot": 2, "sheets": {0x9B, 0xA1}, "scope": "dungeon"},
-    0x51: {"name": "ArmosStatue",         "slot": 3, "sheets": {0x83, 0x8E}, "scope": "both"},
-    0x52: {"name": "Collectible",         "slot": 3, "sheets": {0x83, 0x84}, "scope": "both"},
-    0x53: {"name": "ArmosKnight",         "slot": 3, "sheets": {0x90}, "scope": "dungeon"},
-    0x54: {"name": "Lanmolas",            "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
-    0x55: {"name": "FireBallZora",        "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x56: {"name": "WalkingZora",         "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x57: {"name": "DesertGaro_Statue",   "slot": 2, "sheets": {0x85}, "scope": "both"},
-    0x58: {"name": "Crab",                "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x59: {"name": "LostWoodsBird",       "slot": 3, "sheets": {0xA9, 0xB5}, "scope": "both"},
-    0x5A: {"name": "LostWoodsSquirrel",   "slot": 3, "sheets": {0xA9, 0xB5}, "scope": "both"},
-    0x5B: {"name": "Spark_CW",            "slot": 2, "sheets": {0x95, 0x9A, 0x9B, 0xA1, 0xB0}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
-    0x5C: {"name": "Spark_CCW",           "slot": 2, "sheets": {0x95, 0x9A, 0x9B, 0xA1, 0xB0}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
-    0x5D: {"name": "Roller_Down",         "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
-    0x5E: {"name": "Roller_Up",           "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
-    0x5F: {"name": "Roller_Right",        "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
-    0x60: {"name": "Roller_Left",         "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
-    0x61: {"name": "Beamos",              "slot": 2, "sheets": {0x98, 0x9B, 0xA1, 0xA7}, "alt_slot": (0, {0x92, 0xA2}), "scope": "dungeon"},
-    0x62: {"name": "MasterSword",         "slot": 2, "sheets": {0xAA, 0xA9}, "scope": "both"},
-    0x65: {"name": "ArcheryGuy",          "slot": 0, "sheets": {0xBE, 0xBD}, "scope": "both"},
-    # 0x66 StretchMushroom handled dynamically via DYNAMIC_VRAM_SPRITES (Slot 2 full $5800-$5BFF).
-    0x67: {"name": "WallCannon_VRight",   "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
-    0x68: {"name": "WallCannon_HTop",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
-    0x69: {"name": "WallCannon_HBot",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
-    0x6A: {"name": "BallNChain",          "slot": 2, "sheets": {0x86, 0x8F}, "scope": "both"},
-    0x6B: {"name": "CannonTrooper",       "slot": 0, "sheets": {0xB9}, "scope": "both"},
-    0x6D: {"name": "Rat",                 "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
-    0x6E: {"name": "Snake",               "slot": 2, "sheets": {0x8F}, "scope": "dungeon"},
-    0x6F: {"name": "Keese",               "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
-    0x70: {"name": "HelmasaurFireball",   "slot": 2, "sheets": {0xAD}, "alt_slot": (3, {0xB1}), "scope": "dungeon"},
-    0x71: {"name": "Leever",              "slot": 2, "sheets": {0x85, 0x8A, 0x8B, 0xA1}, "scope": "both"},
-    0x72: {"name": "FairyPondTrigger",    "slot": 3, "sheets": {0xA9}, "alt_slot": (2, {0xAC}), "scope": "dungeon"},
-    0x73: {"name": "Farore",              "slot": 2, "sheets": {0xC8}, "scope": "both"},
-    0x74: {"name": "RunningMan",          "slot": 0, "sheets": {0xC2}, "scope": "both"},
-    0x75: {"name": "BottleMerchant",      "slot": 0, "sheets": {0xAA, 0xBB, 0x9E}, "alt_slot": (2, {0xBD}), "scope": "ow"},
-    0x76: {"name": "Impa_Zelda",          "slot": 0, "sheets": {0x88, 0xBB, 0xBE}, "scope": "both"},
-    0x78: {"name": "SahasrahlasWife",     "slot": 0, "sheets": {0xBE, 0xC2}, "scope": "dungeon"},
-    0x79: {"name": "Bee",                 "slot": 3, "sheets": {0xC9, 0x84}, "scope": "both"},
-    0x7B: {"name": "KydrogNPC",           "slot": 3, "sheets": {0xB5}, "scope": "ow"},
-    0x7C: {"name": "GreenStalfos",        "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x7D: {"name": "BigSpike",            "slot": 2, "sheets": {0x98, 0xA1}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
-    0x7E: {"name": "Firebar_CW",          "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x7F: {"name": "Firebar_CCW",         "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x80: {"name": "Firesnake",           "slot": 2, "sheets": {0x95, 0x98, 0x99, 0x9A, 0xA1, 0xA7}, "scope": "dungeon"},
-    0x81: {"name": "WaterBug_Hover",      "slot": 2, "sheets": {0x95, 0x7F, 0x8B, 0x9F}, "alt_slot": (3, {0xC5, 0xC6, 0x84}), "scope": "both"},
-    0x82: {"name": "FourBubbles",         "slot": 2, "sheets": {0x95, 0x7F, 0x8B}, "alt_slot": (3, {0xC5, 0xC6, 0x84}), "scope": "both"},
-    0x83: {"name": "GreenEyegore",        "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
-    0x84: {"name": "RedEyegore",          "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
-    0x85: {"name": "YellowStalfos",       "slot": 2, "sheets": {0x9C}, "scope": "dungeon"},
-    0x87: {"name": "KodongoFire",         "slot": 1, "sheets": {0x9E, 0x91}, "scope": "dungeon"},
-    0x89: {"name": "MothulaBeam",         "slot": 1, "sheets": {0x9E, 0x91}, "scope": "dungeon"},
-    0x8A: {"name": "SpikeBlock",          "slot": 2, "sheets": {0x8F, 0x95, 0x99, 0x9A, 0x9C}, "alt_slot": (3, {0xC5, 0xC6}), "scope": "dungeon"},
-    0x8B: {"name": "Gibdo",               "slot": 2, "sheets": {0x98}, "scope": "dungeon"},
-    0x8C: {"name": "Arrghus",             "slot": 2, "sheets": {0xAC}, "scope": "dungeon"},
-    0x8D: {"name": "Arrghi",              "slot": 2, "sheets": {0xAC}, "scope": "dungeon"},
-    0x8F: {"name": "Blob",                "slot": 1, "sheets": {0x93, 0x91, 0x9F, 0x80}, "scope": "dungeon"},
-    0x90: {"name": "Wallmaster",          "slot": 2, "sheets": {0x96}, "scope": "dungeon"},
-    0x91: {"name": "StalfosKnight",       "slot": 1, "sheets": {0x93}, "scope": "dungeon"},
-    0x92: {"name": "KingHelmasaur",       "slot": 2, "sheets": {0xAD}, "alt_slot": (3, {0xB1}), "scope": "dungeon"},
-    0x93: {"name": "Bumper",              "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
-    0x94: {"name": "Pirogusu",            "slot": 2, "sheets": {0x95}, "scope": "dungeon"},
-    0x95: {"name": "LaserEye_Left",       "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
-    0x96: {"name": "LaserEye_Right",      "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
-    0x97: {"name": "LaserEye_Top",        "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
-    0x98: {"name": "LaserEye_Bot",        "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
-    0x99: {"name": "Pengator",            "slot": 2, "sheets": {0x99}, "scope": "dungeon"},
-    0x9A: {"name": "Kyameron",            "slot": 2, "sheets": {0x95}, "scope": "dungeon"},
-    0x9B: {"name": "Wizzrobe",            "slot": 2, "sheets": {0x98, 0x9C}, "scope": "dungeon"},
-    0x9D: {"name": "Babasu",              "slot": 2, "sheets": {0x95, 0x99}, "scope": "dungeon"},
-    0x9E: {"name": "MakuTree",            "slot": 2, "sheets": {0xC8}, "scope": "both"},
-    0x9F: {"name": "HauntedGroveRabbit",  "slot": 2, "sheets": {0xC1}, "scope": "both"},
-    0xA0: {"name": "DekuScrubNPC",        "slot": 0, "sheets": {0xA6}, "scope": "both"},
-    0xA1: {"name": "Freezor",             "slot": 2, "sheets": {0x99}, "scope": "dungeon"},
-    0xA2: {"name": "Octoboss",            "slot": 0, "sheets": {0x89, 0xBB}, "scope": "both"},
-    0xA3: {"name": "Minecart",            "slot": 1, "sheets": {0x82}, "scope": "both"},
-    0xA4: {"name": "PolsVoice",           "slot": 1, "sheets": {0x82}, "scope": "both"},
-    0xA5: {"name": "BlueZazak",           "slot": 2, "sheets": {0x9B}, "scope": "dungeon"},
-    0xA6: {"name": "RedZazak",            "slot": 2, "sheets": {0x9B}, "scope": "dungeon"},
-    0xA7: {"name": "Stalfos",             "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0xA8: {"name": "AntiKirby",           "slot": 0, "sheets": {0xB2}, "scope": "both"},
-    0xAA: {"name": "Pikit",               "slot": 3, "sheets": {0x8E}, "scope": "both"},
-    0xAE: {"name": "SeaUrchin",           "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "both"},
-    0xAF: {"name": "Mineswitch",          "slot": 1, "sheets": {0x82}, "scope": "dungeon"},
-    0xB0: {"name": "SwitchTrack",         "slot": 1, "sheets": {0x82}, "scope": "dungeon"},
-    0xB1: {"name": "Puffstool",           "slot": 3, "sheets": {0xAE, 0xC3}, "scope": "both"},
-    0xB2: {"name": "WindmillGuy",         "slot": 3, "sheets": {0xAB}, "scope": "dungeon"},
-    0xB5: {"name": "BombShopGuy",         "slot": 1, "sheets": {0xC0}, "alt_slot": (2, {0xBD}), "scope": "dungeon"},
-    0xB8: {"name": "SeaZora_ZoraPrincess", "slot": 3, "sheets": {0xC9, 0xE7, 0xB7}, "scope": "both"},
-    0xB9: {"name": "Bully_PinkBall",      "slot": 2, "sheets": {0x8A}, "alt_slot": (3, {0x87, 0x88}), "scope": "ow"},
-    0xBA: {"name": "Whirlpool",           "slot": 3, "sheets": {0xB7, 0x84, 0x88}, "scope": "both"},
-    0xBB: {"name": "Shopkeeper",          "slot": 1, "sheets": {0xC0, 0x91}, "alt_slot": (3, {0xC3, 0xCD}), "scope": "dungeon"},
-    0xBC: {"name": "Drunkard",            "slot": 2, "sheets": {0xBD}, "alt_slot": (0, {0xC2}), "scope": "dungeon"},
-    0xBD: {"name": "Vitreous",            "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
-    0xBE: {"name": "VitreousEye",         "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
-    0xBF: {"name": "Lightning",           "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
-    0xC0: {"name": "Catfish",             "slot": 2, "sheets": {0xAB}, "scope": "ow"},
-    0xC4: {"name": "Thief",               "slot": 0, "sheets": {0x81}, "scope": "both"},
-    0xC7: {"name": "Pokey",               "slot": 2, "sheets": {0x9A}, "scope": "dungeon"},
-    0xC8: {"name": "GreatFairy",          "slot": 2, "sheets": {0xAC, 0xA9}, "scope": "both"},
-    0xC9: {"name": "Tektite",             "slot": 3, "sheets": {0x83, 0x8E, 0xC9}, "scope": "ow"},
-    0xCA: {"name": "ChainChomp",          "slot": 2, "sheets": {0x9A}, "scope": "dungeon"},
-    0xCC: {"name": "Booki",               "slot": 0, "sheets": {0xB0}, "scope": "both"},
-    0xCD: {"name": "ThunderGhost",        "slot": 0, "sheets": {0xAF, 0xB0}, "scope": "both"},
-    0xD0: {"name": "Lynel",               "slot": 3, "sheets": {0x87, 0x88}, "scope": "ow"},
-    0xD7: {"name": "Vasu",                "slot": 0, "sheets": {0xC4}, "alt_slot": (2, {0xB5}), "scope": "dungeon"},
-    0xE6: {"name": "StolenShield",        "slot": 1, "sheets": {0x81, 0x91}, "scope": "both"},
-    0xE8: {"name": "MaskSalesman",        "slot": 2, "sheets": {0xC1}, "scope": "both"},
-    0xE9: {"name": "MagicShopAssistant",  "slot": 3, "sheets": {0xCD}, "alt_slot": (2, {0xBD}), "scope": "dungeon"},
-    0xED: {"name": "SomariaPlatform",     "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
-    0xEE: {"name": "CastleMantle",        "slot": 2, "sheets": {0xB5}, "scope": "dungeon"},
-    0xEF: {"name": "Poltergeist",         "slot": 0, "sheets": {0x8D}, "scope": "dungeon"},
-    0xF0: {"name": "Mermaid_Maple",       "slot": 0, "sheets": {0xB2, 0xB0, 0xC1}, "scope": "both"},
-    0xF2: {"name": "Goron",               "slot": 2, "sheets": {0x85, 0x8A, 0x8B}, "scope": "both"},
-}
+
+def _is_strict_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _parse_hex_int(value: Any, field_name: str, *, lo: int = 0, hi: int = 0xFFFF) -> int:
+    if _is_strict_int(value):
+        num = int(value)
+    elif isinstance(value, str):
+        s = value.strip()
+        if s.startswith(("0x", "0X")):
+            try:
+                num = int(s, 16)
+            except ValueError as exc:
+                raise ValueError(f"{field_name}: invalid hex literal {value!r}") from exc
+        elif s.startswith("$"):
+            try:
+                num = int(s[1:], 16)
+            except ValueError as exc:
+                raise ValueError(f"{field_name}: invalid hex literal {value!r}") from exc
+        else:
+            raise ValueError(f"{field_name}: expected '0x..' hex string or int, got {value!r}")
+    else:
+        raise ValueError(f"{field_name}: expected '0x..' hex string or int, got {type(value).__name__}")
+    if not (lo <= num <= hi):
+        raise ValueError(f"{field_name}: value 0x{num:X} outside [0x{lo:X}, 0x{hi:X}]")
+    return num
+
+
+def _parse_sheet_set(values: Any, field_name: str, *, allow_empty: bool = False) -> set[int]:
+    if not isinstance(values, list):
+        raise ValueError(f"{field_name}: expected list of sheet IDs")
+    if not values and not allow_empty:
+        raise ValueError(f"{field_name}: must not be empty")
+    return {_parse_hex_int(v, field_name, lo=0x00, hi=0xFF) for v in values}
+
+
+def _parse_alt_slot(raw_alt: Any, field_name: str) -> tuple[int, set[int]] | None:
+    if raw_alt is None:
+        return None
+    if not isinstance(raw_alt, dict):
+        raise ValueError(f"{field_name}: expected object or null")
+    slot = raw_alt.get("slot")
+    if not _is_strict_int(slot) or not (0 <= slot <= 3):
+        raise ValueError(f"{field_name}.slot: expected int 0..3, got {slot!r}")
+    sheets = _parse_sheet_set(raw_alt.get("allowed_sheets"), f"{field_name}.allowed_sheets")
+    return (int(slot), sheets)
+
+
+def _validate_and_compile_override(ov: Any, ctx: str) -> dict[str, Any]:
+    if not isinstance(ov, dict):
+        raise ValueError(f"{ctx}: override must be an object")
+    raw_when = ov.get("when")
+    if not isinstance(raw_when, dict) or not raw_when:
+        raise ValueError(f"{ctx}.when: must be a non-empty object")
+    unknown = set(raw_when) - _VALID_OVERRIDE_WHEN_KEYS
+    if unknown:
+        raise ValueError(f"{ctx}.when: unknown predicate keys {sorted(unknown)}")
+
+    compiled_when: dict[str, Any] = {}
+    if "scope" in raw_when:
+        sc = raw_when["scope"]
+        if sc not in ("ow", "dungeon"):
+            raise ValueError(f"{ctx}.when.scope: expected 'ow' or 'dungeon', got {sc!r}")
+        compiled_when["scope"] = sc
+    if "context_ids" in raw_when:
+        cids = raw_when["context_ids"]
+        if not isinstance(cids, list) or not cids:
+            raise ValueError(f"{ctx}.when.context_ids: expected non-empty list")
+        compiled_when["context_ids"] = frozenset(
+            _parse_hex_int(x, f"{ctx}.when.context_ids", lo=0, hi=0xFFFF) for x in cids
+        )
+    if "context_min" in raw_when:
+        compiled_when["context_min"] = _parse_hex_int(
+            raw_when["context_min"], f"{ctx}.when.context_min", lo=0, hi=0xFFFF
+        )
+    if "context_max" in raw_when:
+        compiled_when["context_max"] = _parse_hex_int(
+            raw_when["context_max"], f"{ctx}.when.context_max", lo=0, hi=0xFFFF
+        )
+    if "context_min" in compiled_when and "context_max" in compiled_when:
+        if compiled_when["context_min"] > compiled_when["context_max"]:
+            raise ValueError(f"{ctx}.when: context_min > context_max")
+    if "phases" in raw_when:
+        phs = raw_when["phases"]
+        if not isinstance(phs, list) or not phs or not all(_is_strict_int(p) and 0 <= p <= 2 for p in phs):
+            raise ValueError(f"{ctx}.when.phases: expected non-empty list of ints 0..2")
+        compiled_when["phases"] = frozenset(int(p) for p in phs)
+    if "spr_gfx" in raw_when:
+        sgs = raw_when["spr_gfx"]
+        if not isinstance(sgs, list) or not sgs:
+            raise ValueError(f"{ctx}.when.spr_gfx: expected non-empty list")
+        compiled_when["spr_gfx"] = frozenset(
+            _parse_hex_int(x, f"{ctx}.when.spr_gfx", lo=0, hi=0xFF) for x in sgs
+        )
+    if "loaded_slot_not_in" in raw_when:
+        lsn = raw_when["loaded_slot_not_in"]
+        if not isinstance(lsn, dict):
+            raise ValueError(f"{ctx}.when.loaded_slot_not_in: expected object")
+        lslot = lsn.get("slot")
+        if not _is_strict_int(lslot) or not (0 <= lslot <= 3):
+            raise ValueError(f"{ctx}.when.loaded_slot_not_in.slot: expected int 0..3")
+        lsheets = _parse_sheet_set(lsn.get("sheets"), f"{ctx}.when.loaded_slot_not_in.sheets")
+        compiled_when["loaded_slot_not_in"] = (int(lslot), frozenset(lsheets))
+    if "contract_area" in raw_when:
+        ca = raw_when["contract_area"]
+        if ca not in _VALID_CONTRACT_AREAS:
+            raise ValueError(f"{ctx}.when.contract_area: unsupported contract key {ca!r}")
+        compiled_when["contract_area"] = ca
+    if "contract_area_set" in raw_when:
+        cas = raw_when["contract_area_set"]
+        if cas not in _VALID_CONTRACT_AREA_SETS:
+            raise ValueError(f"{ctx}.when.contract_area_set: unsupported contract key {cas!r}")
+        compiled_when["contract_area_set"] = cas
+
+    if ov.get("exempt") is True:
+        return {"when": compiled_when, "exempt": True}
+
+    name = ov.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"{ctx}.name: expected non-empty string")
+    slot = ov.get("slot")
+    if not _is_strict_int(slot) or not (0 <= slot <= 3):
+        raise ValueError(f"{ctx}.slot: expected int 0..3, got {slot!r}")
+    sheets = _parse_sheet_set(ov.get("allowed_sheets"), f"{ctx}.allowed_sheets")
+    alt = _parse_alt_slot(ov.get("alt_slot"), f"{ctx}.alt_slot")
+    return {
+        "when": compiled_when,
+        "exempt": False,
+        "name": name,
+        "slot": int(slot),
+        "sheets": sheets,
+        "alt_slot": alt,
+    }
+
+
+def validate_sprite_requirements_doc(doc: Any) -> dict[str, Any]:
+    """Validate an oracle.sprite_requirements.v1 JSON document and return it."""
+    if not isinstance(doc, dict):
+        raise ValueError("sprite requirements document must be a JSON object")
+    if doc.get("schema") != SPRITE_REQUIREMENTS_SCHEMA:
+        raise ValueError(
+            f"sprite requirements schema mismatch: expected {SPRITE_REQUIREMENTS_SCHEMA!r}, "
+            f"got {doc.get('schema')!r}"
+        )
+    sprites = doc.get("sprites")
+    if not isinstance(sprites, list) or not sprites:
+        raise ValueError("sprite requirements 'sprites' must be a non-empty list")
+
+    seen_ids: set[int] = set()
+    for idx, entry in enumerate(sprites):
+        ctx = f"sprites[{idx}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{ctx}: must be an object")
+        missing = _REQUIRED_SPRITE_ENTRY_KEYS - set(entry.keys())
+        if missing:
+            raise ValueError(f"{ctx}: missing required keys {sorted(missing)}")
+
+        sid = _parse_hex_int(entry["id"], f"{ctx}.id", lo=0x00, hi=0xF2)
+        if sid in seen_ids:
+            raise ValueError(f"{ctx}.id: duplicate sprite ID 0x{sid:02X}")
+        seen_ids.add(sid)
+
+        name = entry["name"]
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{ctx}.name: expected non-empty string")
+
+        kind = entry.get("kind", "static_sheet")
+        if kind not in _VALID_SPRITE_KINDS:
+            raise ValueError(f"{ctx}.kind: invalid kind {kind!r}")
+
+        scope = entry["scope"]
+        if scope not in _VALID_SPRITE_SCOPES:
+            raise ValueError(f"{ctx}.scope: invalid scope {scope!r}")
+
+        slot = entry["slot"]
+        allowed_sheets = entry["allowed_sheets"]
+        alt_slot = entry["alt_slot"]
+        if kind == "static_sheet":
+            if not _is_strict_int(slot) or not (0 <= slot <= 3):
+                raise ValueError(f"{ctx}.slot: static_sheet requires int 0..3, got {slot!r}")
+            _parse_sheet_set(allowed_sheets, f"{ctx}.allowed_sheets", allow_empty=False)
+            _parse_alt_slot(alt_slot, f"{ctx}.alt_slot")
+        else:
+            if slot is not None:
+                raise ValueError(f"{ctx}.slot: {kind} entry must have slot=null")
+            if allowed_sheets != []:
+                raise ValueError(f"{ctx}.allowed_sheets: {kind} entry must have allowed_sheets=[]")
+            if alt_slot is not None:
+                raise ValueError(f"{ctx}.alt_slot: {kind} entry must have alt_slot=null")
+
+        overrides = entry["overrides"]
+        if not isinstance(overrides, list):
+            raise ValueError(f"{ctx}.overrides: expected list")
+        for oidx, ov in enumerate(overrides):
+            _validate_and_compile_override(ov, f"{ctx}.overrides[{oidx}]")
+
+        pal_row = entry["palette_row"]
+        if pal_row is not None and (not _is_strict_int(pal_row) or not (0 <= pal_row <= 7)):
+            raise ValueError(f"{ctx}.palette_row: expected null or int 0..7, got {pal_row!r}")
+
+        oam_max = entry["oam_tiles_max"]
+        if oam_max is not None and (not _is_strict_int(oam_max) or not (1 <= oam_max <= 128)):
+            raise ValueError(f"{ctx}.oam_tiles_max: expected null or int 1..128, got {oam_max!r}")
+
+        if kind == "dynamic_vram":
+            dv = entry.get("dynamic_vram")
+            if not isinstance(dv, dict):
+                raise ValueError(f"{ctx}.dynamic_vram: required object for kind='dynamic_vram'")
+            for skey in ("reads_slots", "vram_slots"):
+                vals = dv.get(skey)
+                if not isinstance(vals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in vals):
+                    raise ValueError(f"{ctx}.dynamic_vram.{skey}: expected list of ints 0..3")
+            if "full_slots" in dv:
+                fvals = dv["full_slots"]
+                if not isinstance(fvals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in fvals):
+                    raise ValueError(f"{ctx}.dynamic_vram.full_slots: expected list of ints 0..3")
+            if "tiles" in dv:
+                _parse_sheet_set(dv["tiles"], f"{ctx}.dynamic_vram.tiles", allow_empty=False)
+            if "boss_dma" in dv and not isinstance(dv["boss_dma"], bool):
+                raise ValueError(f"{ctx}.dynamic_vram.boss_dma: expected bool")
+
+        if "shadowed_static_rule" in entry and entry["shadowed_static_rule"] is not None:
+            sr = entry["shadowed_static_rule"]
+            if not isinstance(sr, dict):
+                raise ValueError(f"{ctx}.shadowed_static_rule: expected object")
+            if not isinstance(sr.get("name"), str) or not sr["name"].strip():
+                raise ValueError(f"{ctx}.shadowed_static_rule.name: expected non-empty string")
+            if not _is_strict_int(sr.get("slot")) or not (0 <= sr["slot"] <= 3):
+                raise ValueError(f"{ctx}.shadowed_static_rule.slot: expected int 0..3")
+            _parse_sheet_set(sr.get("allowed_sheets"), f"{ctx}.shadowed_static_rule.allowed_sheets")
+            _parse_alt_slot(sr.get("alt_slot"), f"{ctx}.shadowed_static_rule.alt_slot")
+            if sr.get("scope") not in _VALID_SPRITE_SCOPES:
+                raise ValueError(f"{ctx}.shadowed_static_rule.scope: invalid scope")
+
+        if "specific_tiles" in entry and entry["specific_tiles"] is not None:
+            st_list = entry["specific_tiles"]
+            if not isinstance(st_list, list):
+                raise ValueError(f"{ctx}.specific_tiles: expected list")
+            for sidx, st_obj in enumerate(st_list):
+                if not isinstance(st_obj, dict):
+                    raise ValueError(f"{ctx}.specific_tiles[{sidx}]: expected object")
+                st_slot = st_obj.get("slot")
+                if not _is_strict_int(st_slot) or not (0 <= st_slot <= 3):
+                    raise ValueError(f"{ctx}.specific_tiles[{sidx}].slot: expected int 0..3")
+                _parse_sheet_set(st_obj.get("tiles"), f"{ctx}.specific_tiles[{sidx}].tiles")
+
+    return doc
+
+
+def load_sprite_requirements(path: Path | None = None) -> dict[str, Any]:
+    """Load and validate Data/qa/sprite_requirements.json."""
+    target = path if path is not None else DEFAULT_SPRITE_REQUIREMENTS_PATH
+    doc = json.loads(target.read_text(encoding="utf-8"))
+    return validate_sprite_requirements_doc(doc)
+
+
+def _compile_static_rule_dict(raw: dict[str, Any], ctx: str) -> dict[str, Any]:
+    rule: dict[str, Any] = {
+        "name": str(raw["name"]),
+        "slot": int(raw["slot"]),
+        "sheets": _parse_sheet_set(raw["allowed_sheets"], f"{ctx}.allowed_sheets"),
+        "scope": str(raw["scope"]),
+    }
+    alt = _parse_alt_slot(raw.get("alt_slot"), f"{ctx}.alt_slot")
+    if alt is not None:
+        rule["alt_slot"] = alt
+    return rule
+
+
+def build_runtime_tables(doc: dict[str, Any]) -> dict[str, Any]:
+    """Compile validated sprite_requirements.json into checker runtime lookup tables."""
+    validate_sprite_requirements_doc(doc)
+    by_id: dict[int, dict[str, Any]] = {}
+    page0: dict[int, str] = {}
+    dynamic_vram: dict[int, dict[str, Any]] = {}
+    sheet_rules: dict[int, dict[str, Any]] = {}
+    overrides: dict[int, list[dict[str, Any]]] = {}
+    specific_tiles: dict[tuple[int, int], set[int]] = {}
+
+    for idx, entry in enumerate(doc["sprites"]):
+        ctx = f"sprites[{idx}]"
+        sid = _parse_hex_int(entry["id"], f"{ctx}.id", lo=0x00, hi=0xF2)
+        by_id[sid] = entry
+        kind = entry.get("kind", "static_sheet")
+
+        if kind == "page0":
+            page0[sid] = str(entry["name"])
+            if entry.get("shadowed_static_rule"):
+                sheet_rules[sid] = _compile_static_rule_dict(
+                    entry["shadowed_static_rule"], f"{ctx}.shadowed_static_rule"
+                )
+        elif kind == "dynamic_vram":
+            dv = entry["dynamic_vram"]
+            drec: dict[str, Any] = {
+                "name": str(entry["name"]),
+                "reads_slots": {int(x) for x in dv["reads_slots"]},
+                "vram_slots": {int(x) for x in dv["vram_slots"]},
+            }
+            if "full_slots" in dv:
+                drec["full_slots"] = {int(x) for x in dv["full_slots"]}
+            if "tiles" in dv:
+                drec["tiles"] = _parse_sheet_set(dv["tiles"], f"{ctx}.dynamic_vram.tiles")
+            if "boss_dma" in dv:
+                drec["boss_dma"] = bool(dv["boss_dma"])
+            dynamic_vram[sid] = drec
+            if entry.get("shadowed_static_rule"):
+                sheet_rules[sid] = _compile_static_rule_dict(
+                    entry["shadowed_static_rule"], f"{ctx}.shadowed_static_rule"
+                )
+        else:
+            sheet_rules[sid] = _compile_static_rule_dict(entry, ctx)
+
+        if entry["overrides"]:
+            overrides[sid] = [
+                _validate_and_compile_override(ov, f"{ctx}.overrides[{oidx}]")
+                for oidx, ov in enumerate(entry["overrides"])
+            ]
+
+        for st_obj in entry.get("specific_tiles", []) or []:
+            specific_tiles[(sid, int(st_obj["slot"]))] = _parse_sheet_set(
+                st_obj["tiles"], f"{ctx}.specific_tiles.tiles"
+            )
+
+    return {
+        "by_id": by_id,
+        "page0": page0,
+        "dynamic_vram": dynamic_vram,
+        "sheet_rules": sheet_rules,
+        "overrides": overrides,
+        "specific_tiles": specific_tiles,
+    }
+
+
+# Shared tables populated from Data/qa/sprite_requirements.json at module import time.
+# Legacy in-memory SPRITE_SHEET_RULES entry shape preserved for callers:
+#   0xB2: {"name": "WindmillGuy", "slot": 3, "sheets": {0xAB}, "scope": "dungeon"}
+SPRITE_REQUIREMENTS_DOC: dict[str, Any] = {}
+SPRITE_REQUIREMENTS_BY_ID: dict[int, dict[str, Any]] = {}
+PAGE0_INDEPENDENT_SPRITES: dict[int, str] = {}
+DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {}
+SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {}
+SPRITE_OVERRIDES: dict[int, list[dict[str, Any]]] = {}
+SPRITE_SPECIFIC_TILES: dict[tuple[int, int], set[int]] = {}
+
+
+def apply_sprite_requirements(doc: dict[str, Any]) -> None:
+    """Populate module-level sprite requirement tables in-place from a validated doc."""
+    compiled = build_runtime_tables(doc)
+    SPRITE_REQUIREMENTS_DOC.clear()
+    SPRITE_REQUIREMENTS_DOC.update(doc)
+    SPRITE_REQUIREMENTS_BY_ID.clear()
+    SPRITE_REQUIREMENTS_BY_ID.update(compiled["by_id"])
+    PAGE0_INDEPENDENT_SPRITES.clear()
+    PAGE0_INDEPENDENT_SPRITES.update(compiled["page0"])
+    DYNAMIC_VRAM_SPRITES.clear()
+    DYNAMIC_VRAM_SPRITES.update(compiled["dynamic_vram"])
+    SPRITE_SHEET_RULES.clear()
+    SPRITE_SHEET_RULES.update(compiled["sheet_rules"])
+    SPRITE_OVERRIDES.clear()
+    SPRITE_OVERRIDES.update(compiled["overrides"])
+    SPRITE_SPECIFIC_TILES.clear()
+    SPRITE_SPECIFIC_TILES.update(compiled["specific_tiles"])
+
+
+apply_sprite_requirements(load_sprite_requirements())
 
 
 def load_custom_3bpp_sprite_sheets_by_world(root: Path = ROOT) -> dict[int, set[int]]:
@@ -552,6 +666,49 @@ def _make_mismatch(
     }
 
 
+def _match_override_when(
+    when: dict[str, Any],
+    *,
+    scope: str,
+    context_id: int,
+    phase: int,
+    spr_gfx: int,
+    sheets: list[int] | None,
+    contracts: dict[str, Any] | None,
+) -> bool:
+    if "scope" in when and scope != when["scope"]:
+        return False
+    if "context_ids" in when and context_id not in when["context_ids"]:
+        return False
+    if "context_min" in when and context_id < when["context_min"]:
+        return False
+    if "context_max" in when and context_id > when["context_max"]:
+        return False
+    if "phases" in when and phase not in when["phases"]:
+        return False
+    if "spr_gfx" in when and spr_gfx not in when["spr_gfx"]:
+        return False
+    if "loaded_slot_not_in" in when:
+        chk_slot, disallowed_complement = when["loaded_slot_not_in"]
+        if sheets is None or sheets[chk_slot] in disallowed_complement:
+            return False
+    if "contract_area" in when:
+        key = when["contract_area"]
+        default_val = 0x5A if key == "girl_maku_area" else -1
+        area_val = (contracts or {}).get(key, default_val)
+        if context_id != area_val:
+            return False
+    if "contract_area_set" in when:
+        key = when["contract_area_set"]
+        if key == "sea_zora_cast_ow_areas":
+            area_set = _get_sea_zora_cast_ow_areas(contracts)
+        else:
+            area_set = set((contracts or {}).get(key, ()))
+        if context_id not in area_set:
+            return False
+    return True
+
+
 def _resolve_sprite_requirement(
     sid: int,
     scope: str,
@@ -567,86 +724,27 @@ def _resolve_sprite_requirement(
     if sid in DYNAMIC_VRAM_SPRITES:
         return None
 
-    # --- Context-sensitive / World-variant Oracle sprites ---
-    if sid == 0x05 and scope == "dungeon" and context_id == 0x005B:
-        # Giant Helmet ChuChu miniboss ($05 sub $01) uploads its own Slots 2-3 via Graphics_Transfer.
-        return None
-
-    if sid == 0x0A:
-        if scope == "ow" and context_id == 0x0E:
-            return ("KaeporaGaebora", 2, {0xAA}, None)
-        if scope == "ow" and context_id == 0x40 and spr_gfx == 0x18:
-            # EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5) when Area $40 loads SS $18.
-            return ("EonOwl_ArrivalSheet", 0, {0xB5}, None)
-        return ("EonOwl", 3, {0xB5}, None)
-
-    if sid == 0x14 and scope == "ow":
-        if 0x40 <= context_id < 0x80:
-            return ("EonScrub", 0, {0x89}, None)
-        return ("BusinessScrub", 2, {0xB8}, None)
-
-    if sid == 0x25 and scope == "ow":
-        if 0x40 <= context_id < 0x80:
-            return ("EonDog", 3, {0x8C}, None)
-        return ("VillageDog", 0, {0x9E}, None)
-
-    if sid == 0x42 and scope == "ow" and context_id == 0x23 and phase == 0:
-        # IntroPatrol in Kalyxo Castle / Courtyard Phase 0 intentionally uses Skeleton Patrol ($80).
-        return ("IntroPatrol", 1, {0x80, 0xBC}, None)
-
-    if sid == 0x52 and scope == "ow":
-        if context_id == 0x58:
-            # Sprite_SwordShield_Draw draws $EC/$EF/$FC/$FF from Sheet 0x8E (OW $58 SS 0x13 Slot 3).
-            return ("Collectible_SwordShield", 3, {0x8E}, None)
-        if context_id in {0x5E, 0xB0, 0xB1, 0xB8, 0xB9}:
-            return ("Collectible_RockSirloin", 2, {0x8A, 0x8B}, None)
-        return ("Collectible_Pineapple", 3, {0x84}, None)
-
-    if sid == 0x9E:
-        gm_area = contracts.get("girl_maku_area", 0x5A)
-        if scope == "ow" and context_id in {gm_area, 0x80}:
-            # OW !GirlMakuArea ($5A) runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
-            return None
-
-    if sid == 0x07:
-        if scope == "ow" and context_id == 0x00:
-            return None  # Wayward Elder uses WaywardNpc NMI Slot 1
-        if sheets is not None and sheets[2] != 0xBD:
-            return None  # Non-ranch BeanVendor/Flower runs MagicBean dynamic NMI
-
-    if sid == 0xB8:
-        if scope == "ow":
-            if context_id in _get_sea_zora_cast_ow_areas(contracts):
-                return None  # SeaZoraCast streams custom 4bpp GFX into Slot 1 ($5400-$57FF) via NMI
-            if 0x40 <= context_id < 0x80:
-                return ("EonZora", 1, {0xCA}, None)
-        if scope == "dungeon" and context_id == 0x0046:
-            return ("D4Warden_ZoraProtector", 3, {0xE2}, None)
-        return ("SeaZora_ZoraPrincess", 3, {0xC9, 0xE7, 0xB7}, None)
-
-    if sid == 0xF0 and scope == "dungeon":
-        if context_id == 0x000F:
-            return ("Maple", 0, {0xC4}, None)
-        if context_id == 0x0107:
-            return ("Librarian", 0, {0xC1}, None)
-
-    if sid == 0xBB and scope == "dungeon" and context_id in {0x011E, 0x0124, 0x0125}:
-        # SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81).
-        return ("Shopkeeper_NiceThief", 0, {0x81}, None)
-
-    if sid == 0xA8 and scope == "dungeon":
-        if context_id == 0x00A8 and spr_gfx == 0x4A:
-            return ("AntiKirby", 3, {0xB2}, (0, {0xB2}))
-        if context_id == 0x00A9 and spr_gfx == 0x4A:
-            return ("AntiKirby", 1, {0xB2}, (0, {0xB2}))
-
-    if sid == 0xF2 and scope == "ow" and context_id in {0x4D, 0x55}:
-        # Eon Gorons include GoronCast / PunchingGoron subtypes as well as Slot 2 Goron.
-        return ("Goron", 2, {0x85, 0x8A, 0x8B}, None)
-
     rule = SPRITE_SHEET_RULES.get(sid)
     if rule is None:
         return ("UNMAPPED", -1, set(), None)
+
+    for ov in SPRITE_OVERRIDES.get(sid, ()):
+        if _match_override_when(
+            ov["when"],
+            scope=scope,
+            context_id=context_id,
+            phase=phase,
+            spr_gfx=spr_gfx,
+            sheets=sheets,
+            contracts=contracts,
+        ):
+            if ov.get("exempt"):
+                return None
+            alt = ov.get("alt_slot")
+            if alt is not None:
+                alt = (alt[0], set(alt[1]))
+            return (ov["name"], ov["slot"], set(ov["sheets"]), alt)
+
     if rule["scope"] != "both" and rule["scope"] != scope:
         # Cross-scope fallback still enforces the same OAM slot contract if placed there.
         pass
@@ -707,28 +805,8 @@ def _sprite_consumed_slots_and_tiles(
 
 def _specific_tiles_for_sprite(sid: int, slot: int, scope: str, context_id: int, spr_gfx: int) -> set[int] | None:
     """Return exact Page 1 tile numbers for sprites whose OAM table is known, else None (whole slot)."""
-    # SpriteDraw_Roller ($05:8EA1). The moving bar is perpendicular to
-    # its travel. Each 16x16 OAM entry reads chr, +1, +$10 and +$11.
-    if slot == 2 and sid in (0x5D, 0x5E):
-        return {0x88, 0x89, 0x8A, 0x98, 0x99, 0x9A}
-    if slot == 2 and sid in (0x5F, 0x60):
-        return {0x8E, 0x8F, 0x9E, 0x9F, 0xAE, 0xAF}
-    if sid == 0x0A and slot == 3:
-        # EonOwl standing ($C2/$D2) and flight ($C3/$C4/$D3/$D4, $C7/$C8/$D7/$D8, $C9/$CA/$D9/$DA).
-        return {0xC2, 0xD2, 0xC3, 0xC4, 0xD3, 0xD4, 0xC7, 0xC8, 0xD7, 0xD8, 0xC9, 0xCA, 0xD9, 0xDA}
-    if sid == 0x14 and slot == 2:
-        return {0x84, 0x94, 0xA6, 0xB4, 0xB5}
-    if sid == 0x7B and slot == 3:
-        return {0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE8, 0xEA, 0xEC, 0xEE, 0xF8, 0xFA, 0xFC, 0xFE}
-    if sid == 0x1D and slot == 3:
-        # Darknut (.chr in Sprites/Enemies/darknut.asm): 16x16 $E0/$E2/$E4/$E6/$E8 + 8x8 $EF/$FF
-        return {
-            0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEF,
-            0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFF,
-        }
-    if sid == 0x73 and slot == 2:
-        return {0xA8, 0xA9, 0xAA, 0xAB, 0xB8, 0xB9, 0xBA, 0xBB}
-    return None
+    tiles = SPRITE_SPECIFIC_TILES.get((sid, slot))
+    return set(tiles) if tiles is not None else None
 
 
 def _parse_hex_tokens(line: str) -> list[int]:
@@ -1935,11 +2013,550 @@ def report_dungeon_art(report: dict[str, Any]) -> int:
     return int(bool(rooms_by_issue))
 
 
+def _raw_ratchet_record(category: str, item: dict[str, Any]) -> tuple[str, str, str, str, str]:
+    """Return (base_key, scope, severity, location, message) for a raw report finding."""
+    if category == "ow_palette_oob":
+        loc = f"OW {item['map_id']} ph{item['phase']}"
+        msg = f"sprite palette {item['spr_pal']} >= 0x14"
+        key = f"ow_palette_oob:{item['map_id']}:ph{item['phase']}:pal={item['spr_pal']}"
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "ow_invalid_sheet_fmt":
+        loc = f"OW {item['map_id']} ph{item['phase']} slot{item['slot']}"
+        msg = f"spriteset {item['spr_gfx']} sheet {item['sheet']}: {item['reason']}"
+        key = (
+            f"ow_invalid_sheet_fmt:{item['map_id']}:ph{item['phase']}:ss={item['spr_gfx']}:"
+            f"slot={item['slot']}:sheet={item['sheet']}:{item['reason']}"
+        )
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "ow_sheet_mismatches":
+        x, y = item["pos"]
+        loc = f"OW {item['map_id']} ph{item['phase']} ({x},{y})"
+        msg = (
+            f"{item['sprite_id']} ({item['sprite_name']}) needs slot {item['required_slot']} "
+            f"{'/'.join(item['expected_sheets'])}, loaded {item['loaded_sheet']}"
+        )
+        key = (
+            f"ow_sheet_mismatches:{item['map_id']}:ph{item['phase']}:pos={x},{y}:"
+            f"spr={item['sprite_id']}:slot={item['required_slot']}:loaded={item['loaded_sheet']}"
+        )
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "ow_unmapped_sprites":
+        x, y = item["pos"]
+        loc = f"OW {item['map_id']} ph{item['phase']} ({x},{y})"
+        msg = f"unmapped sprite {item['sprite_id']} ({item['sprite_name']})"
+        key = f"ow_unmapped_sprites:{item['map_id']}:ph{item['phase']}:pos={x},{y}:spr={item['sprite_id']}"
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "ow_runtime_vram_collisions":
+        loc = f"OW {item['map_id']} ph{item['phase']} slot{item['colliding_slot']}"
+        msg = (
+            f"{item['writer']} overwrites {item['victim_sprite_id']} ({item['victim_sprite_name']}) "
+            f"with {item['overwritten_with']}"
+        )
+        key = (
+            f"ow_runtime_vram_collisions:{item['map_id']}:ph{item['phase']}:writer={item['writer']}:"
+            f"victim={item['victim_sprite_id']}:slot={item['colliding_slot']}:ow={item['overwritten_with']}"
+        )
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "ow_water_terrain":
+        x, y = item["pos"]
+        sev = "ERROR" if item["severity"] == "error" else "WARN"
+        loc = f"OW {item['map_id']} ph{item['phase']} ({x},{y})"
+        tt = ",".join(item.get("tile_types", []))
+        msg = f"{item['sprite_id']} ({item['sprite_name']}) on tile16 {item['tile16']} [{tt}]"
+        key = (
+            f"ow_water_terrain:{item['severity']}:{item['map_id']}:ph{item['phase']}:"
+            f"pos={x},{y}:spr={item['sprite_id']}:t16={item['tile16']}"
+        )
+        return (key, "ow", sev, loc, msg)
+    if category == "ow_phase_palette_parity":
+        pals = ",".join(f"{k}={v}" for k, v in sorted(item["phase_palettes"].items()))
+        loc = f"OW {item['map_id']}"
+        msg = f"day/night/peacetime sprite palette drift ({pals})"
+        key = f"ow_phase_palette_parity:{item['map_id']}:pals={pals}"
+        return (key, "ow", "WARN", loc, msg)
+    if category == "weather_swap_unbacked":
+        map_id = item.get("map_id", "*")
+        phase = item.get("phase", "*")
+        loc = f"OW {map_id} ph{phase}" if map_id != "*" else "Overworld/weather_dynamic.asm"
+        if "req_sheet" in item:
+            key = (
+                f"weather_swap_unbacked:{item['kind']}:map={map_id}:ph={phase}:"
+                f"{item['req_sheet']}->{item['src_sprite']}->{item['dst_sprite']}@t{item['min_tier']}"
+            )
+            msg = f"{item['kind']} ({item['req_sheet']}/{item['src_sprite']}->{item['dst_sprite']})"
+        else:
+            detail = item.get("detail", item.get("raw", ""))
+            key = f"weather_swap_unbacked:{item['kind']}:{detail}"
+            msg = f"{item['kind']}: {detail}"
+        return (key, "ow", "ERROR", loc, msg)
+    if category == "dungeon_invalid_sheet_fmt":
+        loc = f"Room {item['room_id']} slot{item['slot']}"
+        msg = f"spriteset {item['spriteset']} sheet {item['sheet']}: {item['reason']}"
+        key = (
+            f"dungeon_invalid_sheet_fmt:{item['room_id']}:ss={item['spriteset']}:"
+            f"slot={item['slot']}:sheet={item['sheet']}:{item['reason']}"
+        )
+        return (key, "dungeon", "ERROR", loc, msg)
+    if category == "dungeon_sheet_mismatches":
+        x, y = item["pos"]
+        loc = f"Room {item['room_id']} ({x},{y})"
+        msg = (
+            f"{item['sprite_id']} ({item['sprite_name']}) needs slot {item['required_slot']} "
+            f"{'/'.join(item['expected_sheets'])}, loaded {item['loaded_sheet']}"
+        )
+        key = (
+            f"dungeon_sheet_mismatches:{item['room_id']}:pos={x},{y}:"
+            f"spr={item['sprite_id']}:slot={item['required_slot']}:loaded={item['loaded_sheet']}"
+        )
+        return (key, "dungeon", "ERROR", loc, msg)
+    if category == "dungeon_unmapped_sprites":
+        x, y = item["pos"]
+        loc = f"Room {item['room_id']} ({x},{y})"
+        msg = f"unmapped sprite {item['sprite_id']} ({item['sprite_name']})"
+        key = f"dungeon_unmapped_sprites:{item['room_id']}:pos={x},{y}:spr={item['sprite_id']}"
+        return (key, "dungeon", "ERROR", loc, msg)
+    if category == "dungeon_runtime_vram_collisions":
+        loc = f"Room {item['room_id']} slot{item['colliding_slot']}"
+        msg = (
+            f"{item['writer']} overwrites {item['victim_sprite_id']} ({item['victim_sprite_name']}) "
+            f"with {item['overwritten_with']}"
+        )
+        key = (
+            f"dungeon_runtime_vram_collisions:{item['room_id']}:writer={item['writer']}:"
+            f"victim={item['victim_sprite_id']}:slot={item['colliding_slot']}:ow={item['overwritten_with']}"
+        )
+        return (key, "dungeon", "ERROR", loc, msg)
+    raise ValueError(f"unsupported ratchet category: {category!r}")
+
+
+RATCHET_CATEGORIES: tuple[str, ...] = (
+    "ow_palette_oob",
+    "ow_invalid_sheet_fmt",
+    "ow_sheet_mismatches",
+    "ow_unmapped_sprites",
+    "ow_runtime_vram_collisions",
+    "ow_water_terrain",
+    "ow_phase_palette_parity",
+    "weather_swap_unbacked",
+    "dungeon_invalid_sheet_fmt",
+    "dungeon_sheet_mismatches",
+    "dungeon_unmapped_sprites",
+    "dungeon_runtime_vram_collisions",
+)
+
+
+def extract_ratchet_findings(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten all OW (192 maps x 3 phases) and dungeon findings into unique-keyed ratchet records."""
+    staged: list[tuple[str, str, str, str, str, str]] = []
+    for category in RATCHET_CATEGORIES:
+        for item in report.get(category, []) or []:
+            base_key, scope, severity, loc, msg = _raw_ratchet_record(category, item)
+            staged.append((base_key, severity, category, scope, loc, msg))
+
+    staged.sort(key=lambda t: (t[0], t[1], t[4], t[5]))
+    seen_counts: dict[str, int] = {}
+    out: list[dict[str, Any]] = []
+    for base_key, severity, category, scope, loc, msg in staged:
+        cnt = seen_counts.get(base_key, 0) + 1
+        seen_counts[base_key] = cnt
+        unique_key = base_key if cnt == 1 else f"{base_key}#{cnt}"
+        out.append({
+            "finding_key": unique_key,
+            "category": category,
+            "scope": scope,
+            "severity": severity,
+            "location": loc,
+            "message": msg,
+        })
+    return out
+
+
+def validate_baseline_doc(doc: Any) -> dict[str, Any]:
+    """Validate an oracle.sprite_sheet_baseline.v1 JSON document."""
+    if not isinstance(doc, dict):
+        raise ValueError("baseline JSON must be an object")
+    if doc.get("schema") != SPRITE_BASELINE_SCHEMA:
+        raise ValueError(
+            f"baseline schema mismatch: expected {SPRITE_BASELINE_SCHEMA!r}, got {doc.get('schema')!r}"
+        )
+    findings = doc.get("findings")
+    if not isinstance(findings, list):
+        raise ValueError("baseline 'findings' must be a list")
+    for idx, item in enumerate(findings):
+        if not isinstance(item, dict) or not isinstance(item.get("finding_key"), str) or not item["finding_key"]:
+            raise ValueError(f"baseline findings[{idx}] missing valid 'finding_key'")
+        if item.get("severity") not in ("ERROR", "WARN"):
+            raise ValueError(f"baseline findings[{idx}] invalid severity {item.get('severity')!r}")
+    if "registry_disagreements" in doc and not isinstance(doc["registry_disagreements"], list):
+        raise ValueError("baseline 'registry_disagreements' must be a list")
+    return doc
+
+
+def load_baseline_document(path: Path) -> dict[str, Any]:
+    return validate_baseline_doc(json.loads(path.read_text(encoding="utf-8")))
+
+
+def build_baseline_document(
+    report: dict[str, Any],
+    *,
+    rom_sha256: str = "",
+    registry_result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    findings = extract_ratchet_findings(report)
+    err_cnt = sum(1 for f in findings if f["severity"] == "ERROR")
+    warn_cnt = sum(1 for f in findings if f["severity"] == "WARN")
+    doc: dict[str, Any] = {
+        "schema": SPRITE_BASELINE_SCHEMA,
+        "rom_sha256": rom_sha256,
+        "overworld_maps_scanned": report["overworld_maps_scanned"],
+        "overworld_phases_per_map": 3,
+        "dungeon_rooms_scanned": report["dungeon_rooms_scanned"],
+        "dungeon_room_capacity": report["dungeon_room_capacity"],
+        "total_findings": len(findings),
+        "error_count": err_cnt,
+        "warn_count": warn_cnt,
+        "summary": dict(report["summary"]),
+        "findings": findings,
+    }
+    if registry_result is not None:
+        doc["registry_disagreement_count"] = registry_result["disagreement_count"]
+        doc["registry_disagreements"] = list(registry_result["disagreements"])
+    return doc
+
+
+def classify_ratchet_findings(
+    findings: list[dict[str, Any]],
+    baseline_doc: dict[str, Any] | None,
+) -> dict[str, Any]:
+    ordered = sorted(findings, key=lambda item: (item["finding_key"], item["severity"]))
+    if baseline_doc is None:
+        new_findings = list(ordered)
+        baselined_findings: list[dict[str, Any]] = []
+        resolved_findings: list[dict[str, Any]] = []
+    else:
+        validate_baseline_doc(baseline_doc)
+        prev = baseline_doc["findings"]
+        known = {item["finding_key"] for item in prev}
+        have = {item["finding_key"] for item in ordered}
+        new_findings = [item for item in ordered if item["finding_key"] not in known]
+        baselined_findings = [item for item in ordered if item["finding_key"] in known]
+        resolved_findings = [item for item in prev if item["finding_key"] not in have]
+
+    return {
+        "findings": ordered,
+        "new_findings": new_findings,
+        "baselined_findings": baselined_findings,
+        "resolved_findings": resolved_findings,
+        "new_error_count": sum(1 for f in new_findings if f["severity"] == "ERROR"),
+        "new_warn_count": sum(1 for f in new_findings if f["severity"] == "WARN"),
+    }
+
+
+def ratchet_exit_code(classified: dict[str, Any], *, strict: bool = False) -> int:
+    if classified["new_error_count"] > 0:
+        return 1
+    if strict and classified["new_warn_count"] > 0:
+        return 1
+    return 0
+
+
+def format_ratchet_summary(classified: dict[str, Any]) -> str:
+    lines = [
+        (
+            f"[ratchet] total={len(classified['findings'])} | "
+            f"new={len(classified['new_findings'])} "
+            f"(ERROR={classified['new_error_count']}, WARN={classified['new_warn_count']}) "
+            f"baselined={len(classified['baselined_findings'])} "
+            f"resolved={len(classified['resolved_findings'])}"
+        )
+    ]
+    for item in classified["new_findings"][:40]:
+        lines.append(
+            f"  [NEW {item['severity']:5s}] {item['category']} {item['location']}: {item['message']}"
+        )
+    if len(classified["new_findings"]) > 40:
+        lines.append(f"  ... {len(classified['new_findings']) - 40} additional new findings")
+    return "\n".join(lines)
+
+
+_AVOID_PAREN_RE = re.compile(r"\([^)]*\bavoid\b[^)]*\)", re.IGNORECASE)
+_ZERO_CONFLICT_SLOT_RE = re.compile(r"\b0\s+(?:OW|UW)\s+Slot[- ]\d\b", re.IGNORECASE)
+_NON_VRAM_SLOT_PREFIX_RE = re.compile(
+    r"\b(?:"
+    r"\d+[- ]+OAM|OAM|parent|reward|story/reward|ancilla|follower|"
+    r"item|save|timer|child|spawn|free|sprite|table|palette|hook|body"
+    r")\s+slots?(?:\s+[0-3])?\b",
+    re.IGNORECASE,
+)
+_SLOT_PARITY_RE = re.compile(r"\bslot\s+parity\b", re.IGNORECASE)
+_VRAM_SLOT_RANGE_RE = re.compile(
+    r"\b(?:VRAM\s+|NMI\s+|dynamic\s+)?slots?\s+([0-3])\s*(?:[-/]|\s+or\s+|\s+to\s+)\s*([0-3])\b",
+    re.IGNORECASE,
+)
+_VRAM_SLOT_SINGLE_RE = re.compile(
+    r"\b(?:VRAM\s+|NMI\s+|dynamic\s+|LW\s+|DW\s+|UW\s+|OW\s+)?slot\s+([0-3])\b",
+    re.IGNORECASE,
+)
+_PAGE1_ADDR_RANGE_RE = re.compile(
+    r"(?<![0-9A-Fa-f])\$(5[0-9A-Fa-f]{3})\s*[-]\s*\$(5[0-9A-Fa-f]{3})(?![0-9A-Fa-f])"
+)
+_PAGE1_ADDR_SINGLE_RE = re.compile(
+    r"(?<![0-9A-Fa-f])\$(5[0-9A-Fa-f]{3})(?![0-9A-Fa-f])"
+)
+
+
+def extract_registry_slot_hints(text: str) -> set[int]:
+    """Extract explicit Page 1 VRAM slot hints (0..3) from Sprites/registry.csv notes."""
+    if not text:
+        return set()
+    cleaned = _AVOID_PAREN_RE.sub(" ", text)
+    cleaned = _ZERO_CONFLICT_SLOT_RE.sub(" ", cleaned)
+    cleaned = _NON_VRAM_SLOT_PREFIX_RE.sub(" ", cleaned)
+    cleaned = _SLOT_PARITY_RE.sub(" ", cleaned)
+
+    has_addr_range = bool(_PAGE1_ADDR_RANGE_RE.search(cleaned))
+    slots: set[int] = set()
+
+    # Explicit VRAM word ranges ($5000-$53FF=0, $5400-$57FF=1, $5800-$5BFF=2, $5C00-$5FFF=3)
+    # take precedence when paired with a prose label like 'VRAM Slots 2-3 ($5800-$5BFF)',
+    # while both prose and address ranges union cleanly so any claimed slot is checked.
+    for m in _PAGE1_ADDR_RANGE_RE.finditer(cleaned):
+        lo = int(m.group(1), 16)
+        hi = int(m.group(2), 16)
+        if lo > hi:
+            lo, hi = hi, lo
+        for sl in range(4):
+            sl_lo = 0x5000 + sl * 0x400
+            sl_hi = sl_lo + 0x400
+            if lo < sl_hi and hi >= sl_lo:
+                slots.add(sl)
+
+    cleaned_no_ranges = _PAGE1_ADDR_RANGE_RE.sub(" ", cleaned) if has_addr_range else cleaned
+    for m in _PAGE1_ADDR_SINGLE_RE.finditer(cleaned_no_ranges):
+        addr = int(m.group(1), 16)
+        sl = (addr - 0x5000) >> 10
+        if 0 <= sl <= 3:
+            slots.add(sl)
+
+    for m in _VRAM_SLOT_RANGE_RE.finditer(cleaned):
+        a, b = int(m.group(1)), int(m.group(2))
+        if a > b:
+            a, b = b, a
+        slots.update(range(a, b + 1))
+
+    for m in _VRAM_SLOT_SINGLE_RE.finditer(cleaned):
+        slots.add(int(m.group(1)))
+
+    return slots
+
+
+def declared_slots_for_sprite_entry(entry: dict[str, Any]) -> set[int]:
+    """Return all active Page 1 VRAM slots (0..3) declared for a sprite_requirements.json entry."""
+    slots: set[int] = set()
+    if entry.get("slot") is not None:
+        slots.add(int(entry["slot"]))
+    if entry.get("alt_slot") is not None:
+        slots.add(int(entry["alt_slot"]["slot"]))
+    for ov in entry.get("overrides", []) or []:
+        if ov.get("slot") is not None:
+            slots.add(int(ov["slot"]))
+        if ov.get("alt_slot") is not None:
+            slots.add(int(ov["alt_slot"]["slot"]))
+    dv = entry.get("dynamic_vram")
+    if isinstance(dv, dict):
+        for sl in dv.get("vram_slots", []) or []:
+            slots.add(int(sl))
+    return slots
+
+
+def check_registry_slot_consistency(
+    requirements_doc: dict[str, Any] | None = None,
+    registry_csv_path: Path | None = None,
+) -> dict[str, Any]:
+    """Compare Data/qa/sprite_requirements.json slots against Sprites/registry.csv slot hints.
+
+    Read-only reporter: never auto-resolves or edits either source.
+    """
+    doc = validate_sprite_requirements_doc(requirements_doc) if requirements_doc is not None else (
+        SPRITE_REQUIREMENTS_DOC if SPRITE_REQUIREMENTS_DOC else load_sprite_requirements()
+    )
+    by_id: dict[int, dict[str, Any]] = {
+        _parse_hex_int(e["id"], "sprites.id", lo=0x00, hi=0xF2): e for e in doc["sprites"]
+    }
+    csv_path = registry_csv_path if registry_csv_path is not None else DEFAULT_SPRITE_REGISTRY_CSV_PATH
+    with csv_path.open(encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+
+    hinted_rows = 0
+    disagreements: list[dict[str, Any]] = []
+    seen_keys: dict[str, int] = {}
+
+    for row_idx, row in enumerate(rows, start=2):
+        raw_id = (row.get("id") or "").strip()
+        if not raw_id:
+            continue
+        sid = _parse_hex_int(raw_id, f"registry.csv:{row_idx}.id", lo=0x00, hi=0xFF)
+        csv_name = (row.get("name") or "").strip()
+        subtype = (row.get("subtype") or "").strip()
+        pn = (row.get("placement_notes") or "").strip()
+        nt = (row.get("notes") or "").strip()
+        hinted = extract_registry_slot_hints(pn) | extract_registry_slot_hints(nt)
+        if hinted:
+            hinted_rows += 1
+
+        entry = by_id.get(sid)
+        if entry is None:
+            if sid <= 0xF2:
+                base_k = f"registry:0x{sid:02X}:sub={subtype}:name={csv_name}:missing_in_requirements"
+                cnt = seen_keys.get(base_k, 0) + 1
+                seen_keys[base_k] = cnt
+                dkey = base_k if cnt == 1 else f"{base_k}#{cnt}"
+                disagreements.append({
+                    "disagreement_key": dkey,
+                    "kind": "missing_in_requirements",
+                    "csv_line": row_idx,
+                    "id": f"0x{sid:02X}",
+                    "subtype": subtype,
+                    "csv_name": csv_name,
+                    "json_name": None,
+                    "json_kind": None,
+                    "hinted_slots": sorted(hinted),
+                    "declared_slots": [],
+                    "unbacked_hinted_slots": sorted(hinted),
+                    "placement_notes": pn,
+                    "notes": nt,
+                })
+            continue
+
+        if not hinted:
+            continue
+
+        declared = declared_slots_for_sprite_entry(entry)
+        unbacked = sorted(hinted - declared)
+        if unbacked:
+            h_str = ",".join(str(x) for x in sorted(hinted))
+            d_str = ",".join(str(x) for x in sorted(declared)) or "none"
+            base_k = f"registry:0x{sid:02X}:sub={subtype}:name={csv_name}:hinted={h_str}:declared={d_str}"
+            cnt = seen_keys.get(base_k, 0) + 1
+            seen_keys[base_k] = cnt
+            dkey = base_k if cnt == 1 else f"{base_k}#{cnt}"
+            disagreements.append({
+                "disagreement_key": dkey,
+                "kind": "slot_hint_mismatch",
+                "csv_line": row_idx,
+                "id": f"0x{sid:02X}",
+                "subtype": subtype,
+                "csv_name": csv_name,
+                "json_name": entry["name"],
+                "json_kind": entry.get("kind", "static_sheet"),
+                "hinted_slots": sorted(hinted),
+                "declared_slots": sorted(declared),
+                "unbacked_hinted_slots": unbacked,
+                "placement_notes": pn,
+                "notes": nt,
+            })
+
+    return {
+        "schema": SPRITE_REGISTRY_CONSISTENCY_SCHEMA,
+        "registry_csv": str(csv_path),
+        "rows_scanned": len(rows),
+        "rows_with_slot_hints": hinted_rows,
+        "disagreement_count": len(disagreements),
+        "disagreements_by_sprite_count": len({d["id"] for d in disagreements}),
+        "disagreements": disagreements,
+    }
+
+
+def classify_registry_disagreements(
+    disagreements: list[dict[str, Any]],
+    baseline_doc: dict[str, Any] | None,
+) -> dict[str, Any]:
+    ordered = sorted(disagreements, key=lambda d: d["disagreement_key"])
+    if baseline_doc is None or "registry_disagreements" not in baseline_doc:
+        return {
+            "disagreements": ordered,
+            "new_disagreements": list(ordered),
+            "baselined_disagreements": [],
+            "resolved_disagreements": [],
+        }
+    prev = baseline_doc.get("registry_disagreements", [])
+    known = {d["disagreement_key"] for d in prev if isinstance(d, dict) and "disagreement_key" in d}
+    have = {d["disagreement_key"] for d in ordered}
+    return {
+        "disagreements": ordered,
+        "new_disagreements": [d for d in ordered if d["disagreement_key"] not in known],
+        "baselined_disagreements": [d for d in ordered if d["disagreement_key"] in known],
+        "resolved_disagreements": [d for d in prev if isinstance(d, dict) and d.get("disagreement_key") not in have],
+    }
+
+
+def format_registry_consistency(
+    result: dict[str, Any],
+    *,
+    classified: dict[str, Any] | None = None,
+) -> str:
+    lines = [
+        (
+            f"[registry] scanned {result['rows_scanned']} rows "
+            f"({result['rows_with_slot_hints']} with VRAM slot hints): "
+            f"{result['disagreement_count']} disagreements across "
+            f"{result['disagreements_by_sprite_count']} sprites"
+        )
+    ]
+    if classified is not None:
+        lines.append(
+            f"[registry-ratchet] new={len(classified['new_disagreements'])} "
+            f"baselined={len(classified['baselined_disagreements'])} "
+            f"resolved={len(classified['resolved_disagreements'])}"
+        )
+        to_show = classified["new_disagreements"]
+    else:
+        to_show = result["disagreements"]
+    for d in to_show:
+        sub_s = f" sub={d['subtype']}" if d["subtype"] else ""
+        lines.append(
+            f"  [REGISTRY] line {d['csv_line']} {d['id']}{sub_s} {d['csv_name']} vs "
+            f"JSON {d['json_name']} ({d['json_kind']}): "
+            f"CSV hints slot(s) {d['hinted_slots']}, JSON declares {d['declared_slots']}"
+        )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--rom", required=True, type=Path)
+    ap.add_argument("--rom", type=Path, help="Read-only path to SFC/SMC ROM")
+    ap.add_argument(
+        "--requirements",
+        type=Path,
+        help="Optional override path for Data/qa/sprite_requirements.json",
+    )
+    ap.add_argument(
+        "--baseline",
+        type=Path,
+        help="Baseline JSON snapshot (Tests/baselines/sprite_sheet/baseline.json) for ratchet gating",
+    )
+    ap.add_argument(
+        "--write-baseline",
+        type=Path,
+        help="Write baseline JSON snapshot covering overworld (192 maps x 3 phases) and dungeon",
+    )
+    ap.add_argument(
+        "--check-registry",
+        action="store_true",
+        help="Check Data/qa/sprite_requirements.json against Sprites/registry.csv slot hints",
+    )
+    ap.add_argument(
+        "--registry-csv",
+        type=Path,
+        help="Optional override path for Sprites/registry.csv",
+    )
+    ap.add_argument(
+        "--out-registry-json",
+        type=Path,
+        help="Write JSON report for --check-registry",
+    )
     ap.add_argument("--check-dungeon-art", action="store_true",
                     help="print affected dungeon rooms and exit 1 for sheet or runtime VRAM conflicts")
     ap.add_argument("--emit-sheet-catalog", action="store_true", help="write z3ed ROM-bound scene/slot JSON to stdout")
@@ -1948,69 +2565,139 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--strict", action="store_true", help="exit 1 if any error finding exists")
     args = ap.parse_args(argv)
 
-    rom = args.rom.read_bytes()
-    if args.emit_sheet_catalog:
-        scenes: list[dict[str, Any]] = []
-        report = scan_rom_sprite_compat(rom, catalog=scenes)
-        for scope, prefix, area_key in (("ow", "ow", "map_id"), ("dungeon", "dungeon", "room_id")):
-            by_scene = {(s["area"], s["phase"]): s for s in scenes if s["scope"] == scope}
-            for check in ("invalid_sheet_fmt", "runtime_vram_collisions"):
-                for finding in report[f"{prefix}_{check}"]:
-                    key = int(finding[area_key], 16), finding.get("phase", -1)
-                    by_scene[key].setdefault("findings", []).append({"check": check, **finding})
-        print(json.dumps({"schema": "oracle.sprite_sheet_evidence.v1",
-                          "rom_sha256": hashlib.sha256(rom).hexdigest(),
-                          "room_capacity": report["dungeon_room_capacity"],
-                          "map_capacity": report["overworld_maps_scanned"],
-                          "unreadable_room_headers": report["dungeon_room_headers_unreadable"],
-                          "scenes": scenes}, separators=(",", ":")))
-        return 0
-    report = scan_rom_sprite_compat(rom)
-
-    if args.out_json:
-        args.out_json.parent.mkdir(parents=True, exist_ok=True)
-        args.out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if args.out_md:
-        args.out_md.parent.mkdir(parents=True, exist_ok=True)
-        args.out_md.write_text(format_markdown(report), encoding="utf-8")
-
-    if args.check_dungeon_art:
-        return report_dungeon_art(report)
-
-    s = report["summary"]
-    print(
-        f"[*] Scanned {report['overworld_maps_scanned']} OW maps (3 phases) + "
-        f"{report['dungeon_rooms_scanned']} dungeon rooms:"
+    needs_rom = (
+        not args.check_registry
+        or args.emit_sheet_catalog
+        or args.check_dungeon_art
+        or args.write_baseline is not None
+        or args.out_json is not None
+        or args.out_md is not None
     )
-    print(f"    OW sprite palette OOB (>= $14) : {s['ow_palette_oob']}")
-    print(f"    OW invalid sprite sheet format : {s['ow_invalid_sheet_fmt']}")
-    print(f"    OW sprite-sheet mismatches     : {s['ow_sheet_mismatches']}")
-    print(f"    OW unmapped sprites            : {s['ow_unmapped_sprites']}")
-    print(f"    OW runtime VRAM collisions     : {s['ow_runtime_vram_collisions']}")
-    print(f"    OW water enemies on dry land   : {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} warns")
-    print(f"    OW day/night/peace pal parity  : {s['ow_phase_palette_parity_warns']} warns")
-    print(f"    Dungeon invalid sheet format   : {s['dungeon_invalid_sheet_fmt']}")
-    print(f"    Dungeon sprite-sheet mismatches: {s['dungeon_sheet_mismatches']}")
-    print(f"    Dungeon unmapped sprites       : {s['dungeon_unmapped_sprites']}")
-    print(f"    Dungeon runtime VRAM collisions: {s['dungeon_runtime_vram_collisions']}")
-    print(f"    Weather swaps unbacked         : {s['weather_swap_unbacked']}")
+    if args.rom is None and needs_rom:
+        ap.error("the following arguments are required: --rom")
 
-    if args.strict:
-        errs = (
-            s["ow_palette_oob"]
-            + s["ow_invalid_sheet_fmt"]
-            + s["ow_sheet_mismatches"]
-            + s["ow_unmapped_sprites"]
-            + s["ow_runtime_vram_collisions"]
-            + s["ow_water_terrain_errors"]
-            + s["dungeon_invalid_sheet_fmt"]
-            + s["dungeon_sheet_mismatches"]
-            + s["dungeon_unmapped_sprites"]
-            + s["dungeon_runtime_vram_collisions"]
-            + s["weather_swap_unbacked"]
-        )
-        return 1 if errs else 0
-    return 0
+    prev_doc = dict(SPRITE_REQUIREMENTS_DOC) if args.requirements is not None else None
+    try:
+        if args.requirements is not None:
+            active_req_doc = load_sprite_requirements(args.requirements)
+            apply_sprite_requirements(active_req_doc)
+        else:
+            active_req_doc = SPRITE_REQUIREMENTS_DOC
+
+        baseline_doc = load_baseline_document(args.baseline) if args.baseline is not None else None
+
+        rom_rc = 0
+        if args.rom is not None:
+            rom = args.rom.read_bytes()
+            rom_sha = hashlib.sha256(rom).hexdigest()
+            if args.emit_sheet_catalog:
+                scenes: list[dict[str, Any]] = []
+                report = scan_rom_sprite_compat(rom, catalog=scenes)
+                for scope, prefix, area_key in (("ow", "ow", "map_id"), ("dungeon", "dungeon", "room_id")):
+                    by_scene = {(s["area"], s["phase"]): s for s in scenes if s["scope"] == scope}
+                    for check in ("invalid_sheet_fmt", "runtime_vram_collisions"):
+                        for finding in report[f"{prefix}_{check}"]:
+                            key = int(finding[area_key], 16), finding.get("phase", -1)
+                            by_scene[key].setdefault("findings", []).append({"check": check, **finding})
+                print(json.dumps({"schema": "oracle.sprite_sheet_evidence.v1",
+                                  "rom_sha256": rom_sha,
+                                  "room_capacity": report["dungeon_room_capacity"],
+                                  "map_capacity": report["overworld_maps_scanned"],
+                                  "unreadable_room_headers": report["dungeon_room_headers_unreadable"],
+                                  "scenes": scenes}, separators=(",", ":")))
+                return 0
+
+            report = scan_rom_sprite_compat(rom)
+
+            if args.out_json:
+                args.out_json.parent.mkdir(parents=True, exist_ok=True)
+                args.out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            if args.out_md:
+                args.out_md.parent.mkdir(parents=True, exist_ok=True)
+                args.out_md.write_text(format_markdown(report), encoding="utf-8")
+
+            if args.write_baseline:
+                reg_for_baseline = None
+                reg_csv_target = args.registry_csv if args.registry_csv is not None else DEFAULT_SPRITE_REGISTRY_CSV_PATH
+                if reg_csv_target.is_file():
+                    reg_for_baseline = check_registry_slot_consistency(
+                        active_req_doc, registry_csv_path=reg_csv_target
+                    )
+                snap = build_baseline_document(
+                    report, rom_sha256=rom_sha, registry_result=reg_for_baseline
+                )
+                args.write_baseline.parent.mkdir(parents=True, exist_ok=True)
+                args.write_baseline.write_text(json.dumps(snap, indent=2) + "\n", encoding="utf-8")
+
+            if args.check_dungeon_art:
+                return report_dungeon_art(report)
+
+            s = report["summary"]
+            print(
+                f"[*] Scanned {report['overworld_maps_scanned']} OW maps (3 phases) + "
+                f"{report['dungeon_rooms_scanned']} dungeon rooms:"
+            )
+            print(f"    OW sprite palette OOB (>= $14) : {s['ow_palette_oob']}")
+            print(f"    OW invalid sprite sheet format : {s['ow_invalid_sheet_fmt']}")
+            print(f"    OW sprite-sheet mismatches     : {s['ow_sheet_mismatches']}")
+            print(f"    OW unmapped sprites            : {s['ow_unmapped_sprites']}")
+            print(f"    OW runtime VRAM collisions     : {s['ow_runtime_vram_collisions']}")
+            print(f"    OW water enemies on dry land   : {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} warns")
+            print(f"    OW day/night/peace pal parity  : {s['ow_phase_palette_parity_warns']} warns")
+            print(f"    Dungeon invalid sheet format   : {s['dungeon_invalid_sheet_fmt']}")
+            print(f"    Dungeon sprite-sheet mismatches: {s['dungeon_sheet_mismatches']}")
+            print(f"    Dungeon unmapped sprites       : {s['dungeon_unmapped_sprites']}")
+            print(f"    Dungeon runtime VRAM collisions: {s['dungeon_runtime_vram_collisions']}")
+            print(f"    Weather swaps unbacked         : {s['weather_swap_unbacked']}")
+
+            if baseline_doc is not None:
+                classified = classify_ratchet_findings(extract_ratchet_findings(report), baseline_doc)
+                print(format_ratchet_summary(classified))
+                rom_rc = ratchet_exit_code(classified, strict=args.strict)
+            elif args.strict:
+                errs = (
+                    s["ow_palette_oob"]
+                    + s["ow_invalid_sheet_fmt"]
+                    + s["ow_sheet_mismatches"]
+                    + s["ow_unmapped_sprites"]
+                    + s["ow_runtime_vram_collisions"]
+                    + s["ow_water_terrain_errors"]
+                    + s["dungeon_invalid_sheet_fmt"]
+                    + s["dungeon_sheet_mismatches"]
+                    + s["dungeon_unmapped_sprites"]
+                    + s["dungeon_runtime_vram_collisions"]
+                    + s["weather_swap_unbacked"]
+                )
+                rom_rc = 1 if errs else 0
+
+        reg_rc = 0
+        if args.check_registry:
+            reg_result = check_registry_slot_consistency(
+                active_req_doc, registry_csv_path=args.registry_csv
+            )
+            if args.out_registry_json is not None:
+                args.out_registry_json.parent.mkdir(parents=True, exist_ok=True)
+                args.out_registry_json.write_text(
+                    json.dumps(reg_result, indent=2) + "\n", encoding="utf-8"
+                )
+            if baseline_doc is not None and "registry_disagreements" in baseline_doc:
+                reg_classified = classify_registry_disagreements(
+                    reg_result["disagreements"], baseline_doc
+                )
+                print(format_registry_consistency(reg_result, classified=reg_classified))
+                reg_rc = 1 if reg_classified["new_disagreements"] else 0
+            else:
+                print(format_registry_consistency(reg_result))
+                if args.strict and reg_result["disagreement_count"] > 0:
+                    reg_rc = 1
+
+        return 1 if (rom_rc or reg_rc) else 0
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"check_sprite_sheet_compat: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if prev_doc is not None:
+            apply_sprite_requirements(prev_doc)
 
 
 if __name__ == "__main__":
