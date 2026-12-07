@@ -54,6 +54,7 @@ import time
 FARM = Path(os.environ.get("OOS_FARM_HOME", Path.home() / "oos-farm"))
 EXIT_DEADLINE, EXIT_STALL, EXIT_MESEN = 124, 125, 126
 CACHE_KEEP = 24
+ENGINES = ("mesen", "lakesnes")
 
 
 def now() -> str:
@@ -62,9 +63,23 @@ def now() -> str:
 
 def host_config() -> dict:
     cfg = json.loads((FARM / "host.json").read_text())
-    cfg["mesen"] = os.path.expanduser(cfg["mesen"])
+    if cfg.get("mesen"):
+        cfg["mesen"] = os.path.expanduser(cfg["mesen"])
+    if cfg.get("lakesnes_dir"):
+        cfg["lakesnes_dir"] = os.path.expanduser(cfg["lakesnes_dir"])
+    if cfg.get("lakesnes_python"):
+        cfg["lakesnes_python"] = os.path.expanduser(cfg["lakesnes_python"])
     cfg["env"] = {k: os.path.expanduser(v) for k, v in cfg.get("env", {}).items()}
+    cfg["lakesnes_env"] = {k: os.path.expanduser(v) for k, v in cfg.get("lakesnes_env", {}).items()}
     return cfg
+
+
+def pool_dirs(engine: str = "mesen") -> tuple[Path, Path]:
+    if engine not in ENGINES:
+        raise ValueError(f"unknown engine {engine!r}; expected one of {', '.join(ENGINES)}")
+    if engine == "lakesnes":
+        return FARM / "slots-lakesnes", FARM / "queue-lakesnes"
+    return FARM / "slots", FARM / "queue"
 
 
 def send(sock_path: str, cmd: dict, timeout: float = 5.0) -> dict:
@@ -105,9 +120,10 @@ def tickets_ahead(queue: Path, mine: Path) -> int:
     return ahead
 
 
-def queue_rows() -> list:
+def queue_rows(engine: str = "mesen") -> list:
+    _, queue = pool_dirs(engine)
     rows = []
-    for ticket in sorted((FARM / "queue").glob("*.ticket")):
+    for ticket in sorted(queue.glob("*.ticket")):
         try:
             info = json.loads(ticket.read_text() or "{}")
         except (OSError, ValueError):
@@ -116,10 +132,9 @@ def queue_rows() -> list:
     return rows
 
 
-def take_slot(slots: int, wait: float, priority: int = 0, job_id: str = ""):
-    folder = FARM / "slots"
+def take_slot(slots: int, wait: float, priority: int = 0, job_id: str = "", engine: str = "mesen"):
+    folder, queue = pool_dirs(engine)
     folder.mkdir(parents=True, exist_ok=True)
-    queue = FARM / "queue"
     queue.mkdir(parents=True, exist_ok=True)
     mine = queue / ticket_name(priority)
     ticket = open(mine, "a+")
@@ -273,10 +288,22 @@ def fill_cached(job: dict, staging: Path, inputs: Path) -> list:
     return missing
 
 
+def substitute_command(command: list[str], subs: dict[str, str]) -> list[str]:
+    out = []
+    for part in command:
+        for key, value in subs.items():
+            part = part.replace("{" + key + "}", value)
+        out.append(part)
+    return out
+
+
 def run_job(staging: Path, wait: float) -> int:
     cfg = host_config()
     job = json.loads((staging / "job.json").read_text())
     job_id = job["id"]
+    engine = job.get("engine") or "mesen"
+    if engine not in ENGINES:
+        raise ValueError(f"unknown engine {engine!r}")
     work = FARM / "jobs" / job_id
     if work.exists():
         shutil.rmtree(work)
@@ -292,24 +319,80 @@ def run_job(staging: Path, wait: float) -> int:
             f.write(line + "\n")
         print(line, file=sys.stderr, flush=True)
 
-    result = {"id": job_id, "host": socket.gethostname(), "queued_at": now(), "attempt": job.get("attempt", 1)}
+    result = {"id": job_id, "host": socket.gethostname(), "engine": engine,
+              "queued_at": now(), "attempt": job.get("attempt", 1)}
     missing = fill_cached(job, staging, work / "inputs")
     if missing:
         result.update(state="cache-miss", exit_code=1, missing=missing, ended_at=now())
         return finish(staging, work, result, log)
     if job.get("cached"):
         log(f"cached inputs: {', '.join(job['cached'])}")
-    slot, handle = take_slot(int(cfg.get("slots", 4)), wait, int(job.get("priority", 0)), job_id)
+    slot_count = int(cfg.get("lakesnes_slots", cfg.get("slots", 4))) if engine == "lakesnes" else int(cfg.get("slots", 4))
+    slots_dir, _ = pool_dirs(engine)
+    slot, handle = take_slot(slot_count, wait, int(job.get("priority", 0)), job_id, engine=engine)
     if slot is None:
         result.update(state="no-slot", exit_code=3, ended_at=now())
         return finish(staging, work, result, log)
     result.update(slot=slot, started_at=now())
-    (FARM / "slots" / f"slot-{slot}.job").write_text(json.dumps({"id": job_id, "pid": os.getpid(), "since": now()}))
-    log(f"slot {slot} of {cfg.get('slots')}")
+    (slots_dir / f"slot-{slot}.job").write_text(json.dumps({"id": job_id, "pid": os.getpid(), "since": now(), "engine": engine}))
+    log(f"{engine} slot {slot} of {slot_count}")
 
     rom = work / "inputs" / job["rom"]
-    if job.get("battery"):
-        shutil.copy(work / "inputs" / job["battery"], work / "home" / "Saves" / (rom.stem + ".srm"))
+    battery_path = (work / "inputs" / job["battery"]) if job.get("battery") else None
+    if engine == "lakesnes":
+        child = None
+        try:
+            env = dict(os.environ, **cfg.get("env", {}), **cfg.get("lakesnes_env", {}))
+            if cfg.get("lakesnes_dir") and "OOS_LAKESNES" not in env:
+                env["OOS_LAKESNES"] = cfg["lakesnes_dir"]
+            if cfg.get("lakesnes_python") and "OOS_LAKESNES_PYTHON" not in env:
+                env["OOS_LAKESNES_PYTHON"] = cfg["lakesnes_python"]
+            subs = {
+                "socket": "",
+                "rom": str(rom),
+                "inputs": str(work / "inputs"),
+                "out": str(out),
+                "battery": str(battery_path) if battery_path else "",
+                "slot": str(slot),
+                "lakesnes_python": cfg.get("lakesnes_python") or sys.executable,
+            }
+            command = substitute_command(job["command"], subs)
+            child_env = dict(env, FARM_JOB_ID=job_id, FARM_ENGINE="lakesnes", FARM_SLOT=str(slot),
+                             FARM_INPUTS=subs["inputs"], FARM_OUT=subs["out"], FARM_ROM=subs["rom"])
+            if battery_path:
+                child_env["FARM_BATTERY"] = str(battery_path)
+            log(f"lakesnes command: {' '.join(command)}")
+            with open(out / "stdout.log", "w") as stdout_f, open(out / "stderr.log", "w") as stderr_f:
+                child = subprocess.Popen(command, cwd=str(work), env=child_env, start_new_session=True,
+                                         stdout=stdout_f, stderr=stderr_f)
+                deadline = time.monotonic() + float(job.get("deadline_s", 600))
+                timed_out = False
+                while child.poll() is None:
+                    if time.monotonic() > deadline:
+                        timed_out = True
+                        log("deadline reached")
+                        stop_process(child, group=True)
+                        break
+                    time.sleep(0.2)
+            if timed_out:
+                result.update(exit_code=EXIT_DEADLINE, state="deadline", reason="deadline")
+            else:
+                code = child.returncode
+                result.update(exit_code=code, state="done" if code == 0 else "failed")
+        except Exception as error:
+            log(f"error: {type(error).__name__}: {error}")
+            result.update(exit_code=1, state="error", reason=f"{type(error).__name__}: {error}")
+        finally:
+            if child is not None:
+                stop_process(child, group=True)
+            (slots_dir / f"slot-{slot}.job").unlink(missing_ok=True)
+            handle.close()
+            result["ended_at"] = now()
+            log(f"teardown: {result['state']} exit {result['exit_code']}")
+        return finish(staging, work, result, log)
+
+    if battery_path:
+        shutil.copy(battery_path, work / "home" / "Saves" / (rom.stem + ".srm"))
     sock = f"/tmp/oos-farm-{job_id}.sock"
     if os.path.lexists(sock):
         os.unlink(sock)
@@ -333,10 +416,11 @@ def run_job(staging: Path, wait: float) -> int:
             time.sleep(0.5)
         if job.get("max_speed", True):
             send(sock, {"type": "SPEED", "multiplier": 0})
-        subs = {"socket": sock, "rom": str(rom), "inputs": str(work / "inputs"), "out": str(out)}
-        command = [part.format(**subs) for part in job["command"]]
-        child_env = dict(env, FARM_JOB_ID=job_id, FARM_INPUTS=subs["inputs"], FARM_OUT=subs["out"],
-                         FARM_ROM=subs["rom"])
+        subs = {"socket": sock, "rom": str(rom), "inputs": str(work / "inputs"), "out": str(out),
+                "battery": str(battery_path) if battery_path else "", "slot": str(slot)}
+        command = substitute_command(job["command"], subs)
+        child_env = dict(env, FARM_JOB_ID=job_id, FARM_ENGINE="mesen", FARM_SLOT=str(slot),
+                         FARM_INPUTS=subs["inputs"], FARM_OUT=subs["out"], FARM_ROM=subs["rom"])
         log(f"mesen pid {mesen.pid}; command: {' '.join(command)}")
         child = subprocess.Popen(command, cwd=str(work), env=child_env, start_new_session=True,
                                  stdout=open(out / "stdout.log", "w"), stderr=open(out / "stderr.log", "w"))
@@ -363,7 +447,7 @@ def run_job(staging: Path, wait: float) -> int:
             os.unlink(sock)
         status = Path(sock[:-5] + ".status")
         status.unlink(missing_ok=True)
-        (FARM / "slots" / f"slot-{slot}.job").unlink(missing_ok=True)
+        (slots_dir / f"slot-{slot}.job").unlink(missing_ok=True)
         handle.close()
         if watchdog is not None:
             result["last_frame"] = watchdog.frame
@@ -390,11 +474,10 @@ def finish(staging: Path, work: Path, result: dict, log) -> int:
     return int(result.get("exit_code") or 0)
 
 
-def status(as_json: bool) -> int:
-    cfg = host_config()
+def slot_rows(slots_dir: Path, count: int) -> list:
     rows = []
-    for n in range(int(cfg.get("slots", 4))):
-        lock = FARM / "slots" / f"slot-{n}.lock"
+    for n in range(count):
+        lock = slots_dir / f"slot-{n}.lock"
         busy = False
         if lock.exists():
             with open(lock, "a+") as handle:
@@ -406,22 +489,44 @@ def status(as_json: bool) -> int:
         job = None
         if busy:
             try:
-                job = json.loads((FARM / "slots" / f"slot-{n}.job").read_text())
+                job = json.loads((slots_dir / f"slot-{n}.job").read_text())
             except (OSError, ValueError):
                 job = None
         rows.append({"slot": n, "busy": busy, "job": job})
+    return rows
+
+
+def status(as_json: bool) -> int:
+    cfg = host_config()
+    mesen_dir, _ = pool_dirs("mesen")
+    ls_dir, _ = pool_dirs("lakesnes")
+    rows = slot_rows(mesen_dir, int(cfg.get("slots", 4)))
+    ls_count = int(cfg.get("lakesnes_slots", cfg.get("slots", 4)))
+    ls_rows = slot_rows(ls_dir, ls_count)
     load = os.getloadavg()
-    report = {"host": socket.gethostname(), "slots": rows, "load": [round(x, 2) for x in load],
-              "cpus": os.cpu_count(), "queue": queue_rows()}
+    report = {
+        "host": socket.gethostname(),
+        "slots": rows,
+        "lakesnes_slots": ls_rows,
+        "load": [round(x, 2) for x in load],
+        "cpus": os.cpu_count(),
+        "queue": queue_rows("mesen"),
+        "lakesnes_queue": queue_rows("lakesnes"),
+    }
     if as_json:
         print(json.dumps(report))
     else:
         busy = sum(r["busy"] for r in rows)
+        ls_busy = sum(r["busy"] for r in ls_rows)
         print(f"{report['host']}: {busy}/{len(rows)} slots busy, {len(report['queue'])} waiting, "
+              f"lakesnes {ls_busy}/{len(ls_rows)} busy ({len(report['lakesnes_queue'])} waiting), "
               f"load {report['load'][0]} on {report['cpus']} cpus")
         for r in rows:
             if r["busy"]:
-                print(f"  slot {r['slot']}: {(r['job'] or {}).get('id', '?')}")
+                print(f"  mesen slot {r['slot']}: {(r['job'] or {}).get('id', '?')}")
+        for r in ls_rows:
+            if r["busy"]:
+                print(f"  lakesnes slot {r['slot']}: {(r['job'] or {}).get('id', '?')}")
     return 0
 
 

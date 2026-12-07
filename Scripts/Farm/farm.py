@@ -46,6 +46,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
@@ -60,11 +61,14 @@ DEFAULT_HOSTS = {
     "mm": {
         "ssh": "mm", "wsl": "Ubuntu", "remote_staging": "oos-farm-staging",
         "wsl_staging": "/mnt/c/Users/starw/oos-farm-staging", "farm_home": "/home/scawful/oos-farm",
-        "python": "python3", "slots": 8,
+        "python": "python3", "slots": 8, "lakesnes_slots": 20,
         "mesen": "~/oos-farm/runtime/Mesen",
+        "lakesnes_dir": "~/oos-farm/lakesnes",
+        "lakesnes_python": "~/.venvs/diffusers/bin/python",
         "env": {"DOTNET_ROOT": "~/.dotnet"},
     },
 }
+ENGINES = ("mesen", "lakesnes")
 SSH_NOISE = ("post-quantum", "store now", "may need to be upgraded", "openssh.com/pq")
 # `status` asks every host at once and gives each STATUS_TIMEOUT seconds. A host
 # that accepts TCP and then stalls in key exchange never trips ConnectTimeout,
@@ -94,12 +98,17 @@ def quiet(text: str) -> str:
                      if not any(n in l.lower() for n in SSH_NOISE))
 
 
-def ssh(h: dict, args: list, timeout: float = 120, check: bool = True, stream_to=None, opts=()):
+def ssh(h: dict, args: list, timeout: float = 120, check: bool = True, stream_to=None, opts=(), retries: int = 3):
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", *opts, h["ssh"]]
     if h.get("wsl"):
         cmd += ["wsl", "-d", h["wsl"], "--"]
     cmd += [str(a) for a in args]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    proc = None
+    for attempt in range(max(1, retries)):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if proc.returncode != 255 or attempt + 1 >= max(1, retries):
+            break
+        time.sleep(0.35 * (attempt + 1) + random.uniform(0.05, 0.35))
     if stream_to is not None:
         stream_to.write(quiet(proc.stderr) + "\n")
     if check and proc.returncode != 0:
@@ -112,18 +121,41 @@ def ssh_windows(h: dict, args: list, timeout: float = 60):
                           capture_output=True, text=True, timeout=timeout)
 
 
-def scp(src: str, dest: str, recursive: bool = False, timeout: float = 300) -> None:
-    cmd = ["scp", "-q", "-o", "BatchMode=yes"] + (["-r"] if recursive else []) + [src, dest]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-    if proc.returncode != 0:
-        raise RuntimeError(f"scp {src} -> {dest}: {quiet(proc.stderr)[-300:]}")
+def scp(src: str, dest: str, recursive: bool = False, timeout: float = 300, retries: int = 4) -> None:
+    cmd = ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"] + (["-r"] if recursive else []) + [src, dest]
+    proc = None
+    for attempt in range(max(1, retries)):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if proc.returncode == 0:
+            return
+        err_low = proc.stderr.lower()
+        transient = (
+            proc.returncode == 255
+            or "connection closed" in err_low
+            or "connection reset" in err_low
+            or "broken pipe" in err_low
+            or "timed out" in err_low
+        )
+        if not transient or attempt + 1 >= max(1, retries):
+            break
+        time.sleep(0.35 * (attempt + 1) + random.uniform(0.1, 0.45))
+    raise RuntimeError(f"scp {src} -> {dest}: {quiet(proc.stderr)[-300:]}")
 
 
 def cmd_deploy(args) -> int:
     h = hosts()[args.host]
     ssh_windows(h, ["mkdir", h["remote_staging"]])
     host_json = Path(os.environ.get("TMPDIR", "/tmp")) / f"farm-host-{args.host}.json"
-    host_json.write_text(json.dumps({"mesen": h["mesen"], "slots": h["slots"], "env": h.get("env", {})}, indent=1))
+    host_cfg = {
+        "mesen": h["mesen"],
+        "slots": h["slots"],
+        "lakesnes_slots": h.get("lakesnes_slots", h["slots"]),
+        "env": h.get("env", {}),
+    }
+    for extra in ("lakesnes_dir", "lakesnes_python", "lakesnes_env"):
+        if h.get(extra):
+            host_cfg[extra] = h[extra]
+    host_json.write_text(json.dumps(host_cfg, indent=1))
     scp(str(HOST_SCRIPT), f"{h['ssh']}:{h['remote_staging']}/farm_host.py")
     scp(str(host_json), f"{h['ssh']}:{h['remote_staging']}/host.json")
     ssh(h, ["mkdir", "-p", f"{h['farm_home']}/bin"])
@@ -160,27 +192,33 @@ def host_status(h: dict) -> dict | None:
         return None
 
 
-def local_active() -> dict:
+def local_active(engine: str = "mesen") -> dict:
     """Farm jobs this Mac is still running, per farm host (a job counts from the
     moment its record starts, before it takes a slot on the host)."""
     out = {}
     for r in records.records(include_old_hours=0):
         lane = r.get("lane") or ""
         if lane.startswith("farm:") and r.get("shown_state") in ("waiting", "running"):
-            out[lane[5:]] = out.get(lane[5:], 0) + 1
+            parts = lane.split(":")
+            host_name = parts[1]
+            lane_engine = parts[2] if len(parts) > 2 else "mesen"
+            if lane_engine == engine:
+                out[host_name] = out.get(host_name, 0) + 1
     return out
 
 
-def choose_host(statuses: dict, slots: dict, active: dict) -> str | None:
+def choose_host(statuses: dict, slots: dict, active: dict, engine: str = "mesen") -> str | None:
     """Most free slots wins; ties go to the lower load per cpu, then the name.
     Unreachable hosts (status None) are skipped. When every host is full the job
     goes to the host with the most slots and waits there for one."""
+    slot_key = "lakesnes_slots" if engine == "lakesnes" else "slots"
     rows = []
     for name, st in statuses.items():
         if st is None:
             continue
-        total = len(st.get("slots") or []) or int(slots.get(name, 0))
-        busy = max(sum(1 for s in st.get("slots") or [] if s.get("busy")), active.get(name, 0))
+        pool = st.get(slot_key) if engine == "lakesnes" and st.get(slot_key) is not None else st.get("slots")
+        total = len(pool or []) or int(slots.get(name, 0))
+        busy = max(sum(1 for s in pool or [] if s.get("busy")), active.get(name, 0))
         load = (st.get("load") or [0])[0] / max(1, st.get("cpus") or 1)
         rows.append((-(total - busy), load, -total, name))
     return min(rows)[3] if rows else None
@@ -285,16 +323,19 @@ def run_staged(h: dict, job: dict, local: Path, attempt: int, wait: float, log, 
     remote_id = f"{job['id']}-a{attempt}"
     scp(str(stage), f"{h['ssh']}:{h['remote_staging']}/{remote_id}", recursive=True)
     shutil.rmtree(stage)
-    log(f"attempt {attempt}: staged on {h['ssh']}, running")
-    puller = LivePuller(h, remote_id, local, job["id"], host or h["ssh"])
-    puller.start()
+    log(f"attempt {attempt}: staged on {h['ssh']}, running ({job.get('engine', 'mesen')})")
+    puller = None
+    if job.get("engine", "mesen") == "mesen":
+        puller = LivePuller(h, remote_id, local, job["id"], host or h["ssh"])
+        puller.start()
     try:
         proc = ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "run-job", "--staging",
                    f"{h['wsl_staging']}/{remote_id}", "--wait", int(wait)],
                timeout=wait + float(job.get("deadline_s", 600)) + 300, check=False)
     finally:
-        puller.stop.set()
-        puller.join(timeout=30)
+        if puller is not None:
+            puller.stop.set()
+            puller.join(timeout=30)
     with (local / "farm.log").open("a") as f:
         f.write(quiet(proc.stderr) + "\n")
     back = local / f"attempt-{attempt}"
@@ -373,7 +414,12 @@ def cmd_submit(args) -> int:
     if sha256(staged_rom) != guard_entry["sha256"]:
         print("submit: staged ROM differs from the preflight. Job was not dispatched.", file=sys.stderr)
         return rom_guard.REFUSED
-    job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
+    engine = getattr(args, "engine", "mesen") or "mesen"
+    if engine not in ENGINES:
+        print(f"submit: unknown engine {engine}; known: {', '.join(ENGINES)}", file=sys.stderr)
+        return 2
+    job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "engine": engine,
+           "rom": Path(args.rom).name,
            "battery": Path(args.battery).name if args.battery else None, "command": command,
            "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime,
            "priority": args.priority, "save_check": save_check,
@@ -393,21 +439,29 @@ def cmd_submit(args) -> int:
         # Pick and start the record under one lock, so a burst of submits spreads out.
         fcntl.flock(lock, fcntl.LOCK_EX)
         if args.host == "auto":
-            picked = choose_host(statuses, {n: c.get("slots", 0) for n, c in all_hosts.items()}, local_active())
+            slot_cfg_key = "lakesnes_slots" if engine == "lakesnes" else "slots"
+            picked = choose_host(
+                statuses,
+                {n: c.get(slot_cfg_key, c.get("slots", 0)) for n, c in all_hosts.items()},
+                local_active(engine),
+                engine=engine,
+            )
             if picked is None:
                 print("submit: no farm host reachable", file=sys.stderr)
                 return 3
             args.host = picked
-        records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
+        lane_name = f"farm:{args.host}" if engine == "mesen" else f"farm:{args.host}:{engine}"
+        records.start(job_id, owner=args.owner, purpose=args.purpose, lane=lane_name,
                       run_dir=local, deadline=args.deadline, pid=os.getpid())
         rom_guard.remember(job_id, guard_entry)
     h = all_hosts[args.host]
-    log(f"host {args.host}" + (" (auto: " + ", ".join(
-        f"{n} {'down' if s is None else str(sum(1 for x in s['slots'] if x['busy'])) + '/' + str(len(s['slots']))}"
+    slot_status_key = "lakesnes_slots" if engine == "lakesnes" else "slots"
+    log(f"host {args.host} engine {engine}" + (" (auto: " + ", ".join(
+        f"{n} {'down' if s is None else str(sum(1 for x in (s.get(slot_status_key) or s['slots']) if x['busy'])) + '/' + str(len(s.get(slot_status_key) or s['slots']))}"
         for n, s in statuses.items()) + ")" if statuses else ""))
     # `host` stays this Mac: `pid` is this dispatcher, so the dashboard and `native_session.py gc`
     # can see a crashed farm.py and stop showing the job as running. The farm host is `farm_host`.
-    records.update(job_id, lambda r: r.update(farm_host=args.host, log=str(local / "farm.log")))
+    records.update(job_id, lambda r: r.update(farm_host=args.host, farm_engine=engine, log=str(local / "farm.log")))
     records.set_state(job_id, "running")
     attempts = []
     result = {}
@@ -469,6 +523,8 @@ def main(argv=None) -> int:
     s.add_argument("--retries", type=int, default=1)
     s.add_argument("--run-dir")
     s.add_argument("--realtime", action="store_true", help="Keep normal emulation speed")
+    s.add_argument("--engine", choices=ENGINES, default="mesen",
+                   help="Emulator pool: mesen (socket + watchdog) or lakesnes (lightweight parallel CPU pool)")
     s.add_argument("--priority", type=priority_value, default=0,
                    help="Queue order while waiting for a slot: high, normal, low or -99..99")
     s.add_argument("command", nargs=argparse.REMAINDER)
