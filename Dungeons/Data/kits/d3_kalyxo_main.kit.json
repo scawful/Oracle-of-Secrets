@@ -51,7 +51,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "852e8c47e84cc4f2c2d3a1e608a50c34ea4f65c067cb34d1fc4ff6960de47649"
+   "decoded_sha256": "25836dfd16c3bbe9d41305d9ebfedde60da1edfb753e74036b148e27f176d153"
   }
  ],
  "sync_streams": [
@@ -173,8 +173,12 @@
   "091",
   "092",
   "093",
+  "094",
   "095",
   "096",
+  "097",
+  "098",
+  "099",
   "09A",
   "09B",
   "09C",
@@ -280,7 +284,11 @@
   "092": "0x01",
   "09E": "0x01",
   "096": "0x00",
-  "093": "0x2A"
+  "093": "0x2A",
+  "094": "0x01",
+  "097": "0x01",
+  "098": "0x01",
+  "099": "0x01"
  },
  "palette": null,
  "expanded_palette": {
@@ -345,7 +353,7 @@
   ]
  },
  "blocked": [],
- "free_chars_left": 15,
+ "free_chars_left": 11,
  "note": "D3 Kalyxo Castle Main \u2014 MC Pearl-Lavender Marble 4-Tile Walls, Crimson Doors & Grand Exit",
  "classes": [
   "001",
@@ -366,6 +374,10 @@
   "063",
   "064",
   "071",
+  "076",
+  "077",
+  "081",
+  "082",
   "100",
   "101",
   "102",
