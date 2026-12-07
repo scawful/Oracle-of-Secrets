@@ -837,6 +837,27 @@ fi
 run_check dungeon_sprite_art "$(check_required dungeon_sprite_art 0)" python3 \
   "$repo_root/Scripts/Build/check_sprite_sheet_compat.py" --rom "$patched_rom" --check-dungeon-art
 
+# Named, non-required checks (L347). Each one reports on every build and only
+# gates when a lane opts in, e.g. OOS_REQUIRE_CHECKS=sprite_sheet_ratchet.
+sprite_sheet_baseline="$repo_root/Tests/baselines/sprite_sheet/baseline.json"
+if [[ -f "$sprite_sheet_baseline" ]]; then
+  run_check sprite_sheet_ratchet "$(check_required sprite_sheet_ratchet 0)" python3 \
+    "$repo_root/Scripts/Build/check_sprite_sheet_compat.py" --rom "$patched_rom" \
+    --baseline "$sprite_sheet_baseline"
+fi
+if [[ -f "$repo_root/Scripts/Agents/rule_ledger.py" ]]; then
+  run_check rule_ledger "$(check_required rule_ledger 0)" python3 \
+    "$repo_root/Scripts/Agents/rule_ledger.py" check --strict
+fi
+if [[ -f "$repo_root/Scripts/QA/tests/test_savestate_guard.py" ]]; then
+  run_savestate_guard_suites() {
+    (cd "$repo_root" && python3 -m unittest \
+      Scripts/QA/tests/test_savestate_guard.py \
+      Scripts/QA/tests/test_savestate_guard_loaders.py)
+  }
+  run_check savestate_guard "$(check_required savestate_guard 0)" run_savestate_guard_suites
+fi
+
 validate_on_build="${OOS_VALIDATE_ON_BUILD:-0}"
 if [[ "$asar_bin" != *"z3asm"* && ( "${OOS_VALIDATE_HOOKS:-0}" == "1" || "$validate_on_build" == "1" ) ]]; then
   run_check hooks_source 1 python3 "$repo_root/Scripts/Validate/verify_hooks_json.py" \

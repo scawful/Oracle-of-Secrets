@@ -32,7 +32,7 @@
       "recorded_at": "2026-12-07",
       "source": "AFS:memory/agent_rules.md:196",
       "rules_affected": ["QA-001"],
-      "summary": "Scripts/QA/savestate_guard.py exists and is unit-tested, but as of 2026-12-07 only paired_replay.py and d8_full_showcase_driver.py import it; 9+ savestate loaders bypass it (L337) and no harness hook blocks cross-build .mss/.state loads (L336)."
+      "summary": "Scripts/QA/savestate_guard.py exists and is unit-tested, but as of 2026-12-07 only paired_replay.py and d8_full_showcase_driver.py import it; 9+ savestate loaders bypass it (L337) and no harness hook blocks cross-build .mss/.state loads (L336). Update 2026-12-07: L337 landed (08d3853c0) and L347 wired the guard suites as a non-required build/fast-suite check; the harness hook gap (L336) remains."
     },
     {
       "id": "KF-003",
@@ -546,13 +546,22 @@
       },
       "text": "NEVER load an emulator savestate (.mss/.state) captured on a different ROM build/SHA-256; cold-boot from .srm or use a same-SHA savestate.",
       "quote": "NEVER load an emulator savestate (.mss/.state) from a different ROM build/SHA-256 for visual, VRAM, OAM, or gameplay proof — savestates bake old VRAM/WRAM and corrupt walls/sprites.",
-      "enforced_by": "unenforced",
-      "enforced_where": [],
-      "partial_tools": [
+      "enforced_by": [
         "Scripts/QA/savestate_guard.py",
-        "Scripts/QA/tests/test_savestate_guard.py"
+        "Scripts/QA/tests/test_savestate_guard.py",
+        "Scripts/QA/tests/test_savestate_guard_loaders.py",
+        "Scripts/QA/run_fast_tests.sh",
+        "Scripts/Build/build_rom.sh"
       ],
-      "notes": "Known finding KF-002: savestate_guard.py is only wired in paired_replay.py and d8_full_showcase_driver.py (9+ loaders bypass it: L337; harness hook gap: L336).",
+      "enforced_where": [
+        "build"
+      ],
+      "missing_where": [
+        "claude",
+        "codex",
+        "agy"
+      ],
+      "notes": "L337 (08d3853c0) routed the repo savestate loaders through savestate_guard.py; test_savestate_guard_loaders.py fails when a loader bypasses it. L347 runs both suites as the non-required named check savestate_guard in run_fast_tests.sh and build_rom.sh. Still open (KF-002, L336): no harness hook blocks a cross-build .mss/.state load made outside the repo loaders.",
       "evidence_match": {
         "any_regex": [
           "\\b(stale|old|cross[- ]build)\\s+savestate",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parallel test runner for Oracle of Secrets ``Tests/``.
+"""Parallel test runner for Oracle of Secrets ``Tests/`` and ``Scripts/*/tests``.
 
 Supports concurrent subprocess execution (``--jobs N``), glob filtering
 (``--pattern``), git-diff scoping/prioritization (``--changed-from <ref>``),
@@ -33,6 +33,10 @@ _UNITTEST_FAIL_RE = re.compile(r"\bfailures=(\d+)\b")
 _UNITTEST_ERR_RE = re.compile(r"\berrors=(\d+)\b")
 
 _SKIP_SELF_NAMES = {"_lakesnes_cache.py", "run_fast_tests.py"}
+
+# Unit suites that live next to the tools they cover: Scripts/<Area>/tests/.
+SCRIPTS_DIR = REPO_ROOT / "Scripts"
+SCRIPT_TESTS_GLOB = "*/tests"
 
 
 @dataclass
@@ -145,32 +149,44 @@ def classify_test_file(path: Path, *, include_cli: bool = False) -> TestPlanItem
     )
 
 
-def discover_test_files(pattern: str, *, recursive: bool = False) -> list[Path]:
-    candidates: list[Path] = []
-    if recursive or "**" in pattern:
-        for p in sorted(TESTS_DIR.rglob("*.py")):
-            if not p.is_file() or p.name in _SKIP_SELF_NAMES:
-                continue
-            rel_tests = p.relative_to(TESTS_DIR).as_posix()
-            rel_repo = p.relative_to(REPO_ROOT).as_posix()
-            if (
-                fnmatch.fnmatch(p.name, pattern)
-                or fnmatch.fnmatch(rel_tests, pattern)
-                or fnmatch.fnmatch(rel_repo, pattern)
-            ):
-                candidates.append(p)
-    else:
-        for p in sorted(TESTS_DIR.iterdir()):
+def _matches_pattern(path: Path, pattern: str) -> bool:
+    names = [path.name, path.relative_to(REPO_ROOT).as_posix()]
+    try:
+        names.append(path.relative_to(TESTS_DIR).as_posix())
+    except ValueError:
+        pass
+    return any(fnmatch.fnmatch(name, pattern) for name in names)
+
+
+def discover_script_test_files(pattern: str) -> list[Path]:
+    """Return matching test files directly under ``Scripts/*/tests``."""
+    found: list[Path] = []
+    for tests_dir in sorted(SCRIPTS_DIR.glob(SCRIPT_TESTS_GLOB)):
+        if not tests_dir.is_dir():
+            continue
+        for p in sorted(tests_dir.iterdir()):
             if not p.is_file() or p.suffix != ".py" or p.name in _SKIP_SELF_NAMES:
                 continue
-            rel_tests = p.relative_to(TESTS_DIR).as_posix()
-            rel_repo = p.relative_to(REPO_ROOT).as_posix()
-            if (
-                fnmatch.fnmatch(p.name, pattern)
-                or fnmatch.fnmatch(rel_tests, pattern)
-                or fnmatch.fnmatch(rel_repo, pattern)
-            ):
-                candidates.append(p)
+            if _matches_pattern(p, pattern):
+                found.append(p)
+    return found
+
+
+def discover_test_files(
+    pattern: str, *, recursive: bool = False, include_scripts: bool = True
+) -> list[Path]:
+    candidates: list[Path] = []
+    if recursive or "**" in pattern:
+        tests_iter = sorted(TESTS_DIR.rglob("*.py"))
+    else:
+        tests_iter = sorted(TESTS_DIR.iterdir())
+    for p in tests_iter:
+        if not p.is_file() or p.suffix != ".py" or p.name in _SKIP_SELF_NAMES:
+            continue
+        if _matches_pattern(p, pattern):
+            candidates.append(p)
+    if include_scripts:
+        candidates.extend(discover_script_test_files(pattern))
     return candidates
 
 
@@ -272,6 +288,9 @@ def _run_one(item: TestPlanItem, *, timeout_s: float) -> TestResult:
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     existing_pp = env.get("PYTHONPATH", "")
     pp_parts = [str(TESTS_DIR), str(REPO_ROOT)]
+    if item.path.parent != TESTS_DIR:
+        # Scripts/*/tests files import sibling fixtures by bare module name.
+        pp_parts.append(str(item.path.parent))
     if existing_pp:
         pp_parts.append(existing_pp)
     env["PYTHONPATH"] = os.pathsep.join(pp_parts)
@@ -388,6 +407,7 @@ def run_suite(
     changed_from: str | None = None,
     changed_mode: str = "filter",
     recursive: bool = False,
+    include_scripts: bool = True,
     include_cli: bool = False,
     fail_fast: bool = False,
     timeout_s: float = 180.0,
@@ -397,7 +417,9 @@ def run_suite(
     discovered = (
         resolve_explicit_files(files)
         if files is not None
-        else discover_test_files(pattern, recursive=recursive)
+        else discover_test_files(
+            pattern, recursive=recursive, include_scripts=include_scripts
+        )
     )
     changed_paths: set[str] | None = None
     if changed_from:
@@ -539,7 +561,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         "--pattern",
         "-p",
         default="test_*.py",
-        help="Glob pattern under Tests/ (default: test_*.py)",
+        help=(
+            "Glob matched against the file name or repo-relative path under "
+            "Tests/ and Scripts/*/tests (default: test_*.py)"
+        ),
     )
     ap.add_argument(
         "--files",
@@ -562,6 +587,11 @@ def main(argv: Iterable[str] | None = None) -> int:
         "--recursive",
         action="store_true",
         help="Search Tests/ recursively for matching files",
+    )
+    ap.add_argument(
+        "--no-scripts",
+        action="store_true",
+        help="Discover under Tests/ only; leave out Scripts/*/tests",
     )
     ap.add_argument(
         "--include-cli",
@@ -601,6 +631,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             changed_from=args.changed_from,
             changed_mode=args.changed_mode,
             recursive=args.recursive,
+            include_scripts=not args.no_scripts,
             include_cli=args.include_cli,
             fail_fast=args.fail_fast,
             timeout_s=args.timeout,
