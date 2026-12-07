@@ -1,0 +1,86 @@
+{
+  "kit_id": "goron_volcanic_cliffs_v1",
+  "region": "Goron Coast / Mt. Crenel / Shrine of Power ($B0/$B1/$B8/$B9, parent 0xB0, 64x64)",
+  "gfx": "0x30",
+  "palette": "0x03",
+  "cliff_height_tiles": 5,
+  "rules": {
+    "min_cliff_height": 5,
+    "max_cliff_height": 5,
+    "forbid_vertical_stack_of_top_rims": true,
+    "forbid_outer_border_writes": true,
+    "require_symmetric_ladder_rails": true
+  },
+  "tile16_defines": [
+    {
+      "id": "0xAB2",
+      "role": "ladder_right_top_post",
+      "h_mirror_of": "0x70F",
+      "words": ["0x483E", "0x483D", "0x483F", "0x4925"]
+    },
+    {
+      "id": "0xAB9",
+      "role": "ladder_right_upper",
+      "h_mirror_of": "0x9D5",
+      "words": ["0x492A", "0x4922", "0x492B", "0x4813"]
+    },
+    {
+      "id": "0xABD",
+      "role": "ladder_right_mid",
+      "h_mirror_of": "0xAA1",
+      "words": ["0x494C", "0x4818", "0x494D", "0x494E"]
+    },
+    {
+      "id": "0xAD4",
+      "role": "ladder_right_lower",
+      "h_mirror_of": "0xBBE",
+      "words": ["0x494C", "0x4800", "0x492B", "0x4956"]
+    },
+    {
+      "id": "0xECE",
+      "role": "ladder_right_base",
+      "h_mirror_of": "0x9C8",
+      "words": ["0x493B", "0x4949", "0x4948", "0x494A"]
+    }
+  ],
+  "grammar": {
+    "sand": {
+      "light": "0x11E",
+      "dark": "0x3C5",
+      "edge_n": "0x769",
+      "edge_s": "0x772",
+      "edge_w": "0x503",
+      "edge_e": "0x504"
+    },
+    "cliff_5h": {
+      "top_nw": "0xC16",
+      "top_n": ["0x46E", "0x773", "0x77D", "0xEBB"],
+      "top_ne": "0xC72",
+      "upper_w": "0x935",
+      "upper_mid": "0x3C6",
+      "upper_e": "0x9D7",
+      "mid_w": "0xB26",
+      "mid_mid": "0x3C2",
+      "mid_e": "0xD05",
+      "lower_w": "0xB26",
+      "lower_mid": ["0x54B", "0x78E"],
+      "lower_e": "0xD05",
+      "base_w": "0x90C",
+      "base_mid": ["0x766", "0x784"],
+      "base_e": "0x6FC"
+    },
+    "ladder_5h_symmetric": {
+      "left_rail": ["0x70F", "0x9D5", "0xAA1", "0xBBE", "0x9C8"],
+      "rungs": ["0x802", "0x933", "0x70A", "0x70A", "0xA8B"],
+      "right_rail": ["0xAB2", "0xAB9", "0xABD", "0xAD4", "0xECE"]
+    },
+    "lava_bank_w": ["0x631", "0x2ED"],
+    "lava_bank_e": ["0xEBA", "0xEBC"],
+    "ridge_seal_peaks": ["0x46E", "0x773", "0x77D"],
+    "bridge_4h": {
+      "rail_n": "0xA4B",
+      "deck": "0xA4A",
+      "rail_s": "0xA43"
+    }
+  }
+}
