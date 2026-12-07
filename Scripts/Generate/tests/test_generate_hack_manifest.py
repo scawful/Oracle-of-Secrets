@@ -3177,6 +3177,20 @@ class ExactHookSourceTest(unittest.TestCase):
         self.assertFalse(manifest["protected_regions"]["exact"])
         self.assertEqual(manifest["build_pipeline"]["assembler"], "asar")
 
+    def test_oosr_sprite_ptr_seeds_stay_editor_writable_while_empty_sentinel_protected(self) -> None:
+        # Python-scan mode: one-time Bank $09 OOSR v1 ($09:EABC..$09:EAEB) & v2 ($09:EC00..$09:EC1F)
+        # pointer table seeds must remain editor-writable, while $09:EAEC..$09:EAED stays protected.
+        self.fixture.write_text(
+            "Oracle_main.asm",
+            (
+                "org $09EABC\n  dw $EAEC\n"
+                "org $09EAEC ; @hook module=Dungeons name=ExpandedRooms_EmptySpriteListInit kind=data expected_m=none expected_x=none protected_size=2\n  db $00, $FF\n"
+                "org $09EC00\n  dw $EAEC\n"
+            ),
+        )
+        manifest = generate_manifest(self.fixture.root, self.patched, self.dev_rom)
+        self.assertEqual(self.regions(manifest), [("0x09EAEC", "0x09EAEE")])
+
 
 
 class ExperimentalNativeManifestTest(unittest.TestCase):

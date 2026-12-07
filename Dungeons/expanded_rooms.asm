@@ -752,24 +752,25 @@ if read2($01DDE7) == $FFFF
   assert pc() == $01DDE9
 endif
 
-; Initialize fixed Bank $09 expanded sprite pointers ($09:EABC..$09:EAEB) + shared
-; empty list ($09:EAEC..$09:EAED) only if uninitialized, so editor edits persist.
+; Initialize fixed Bank $09 expanded sprite pointers ($09:EABC..$09:EAEB, editor-writable)
+; + shared empty list ($09:EAEC..$09:EAED, protected) only if uninitialized, so editor edits persist.
 if read2($09EABC) == $0000 && read2($09EAEC) == $0000
   assert read4($09EAEC) == $00000000, "Unexpected data at $09:EAEC before expanded sprite init"
-  org $09EABC ; @hook module=Dungeons name=ExpandedRooms_SpritePtrsInit kind=data expected_m=none expected_x=none protected_size=50
+  org $09EABC ; one-time seed for editor-writable OOSR v1 sprite pointer table ($09:EABC..$09:EAEB)
     !er_i = 0
     while !er_i < !EXPANDED_ROOMS_COUNT
       dw ExpandedRooms_EmptySpriteList
       !er_i #= !er_i+1
     endwhile
     assert pc() == $09EAEC
+  org $09EAEC ; @hook module=Dungeons name=ExpandedRooms_EmptySpriteListInit kind=data expected_m=none expected_x=none protected_size=2
     db $00, $FF
     assert pc() == $09EAEE
 endif
 
-; Initialize Bank $09 v2 extended sprite pointers ($09:EC00..$09:EC1F) if empty.
+; Initialize Bank $09 v2 extended sprite pointers ($09:EC00..$09:EC1F, editor-writable) if empty.
 if read2($09EC00) == $0000
-  org $09EC00 ; @hook module=Dungeons name=ExpandedRooms_ExtSpritePtrsInit kind=data expected_m=none expected_x=none protected_size=32
+  org $09EC00 ; one-time seed for editor-writable OOSR v2 sprite pointer table ($09:EC00..$09:EC1F)
     !er_i = 0
     while !er_i < !OOSR2_EXT_COUNT
       dw ExpandedRooms_EmptySpriteList

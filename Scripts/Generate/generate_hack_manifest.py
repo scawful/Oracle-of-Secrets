@@ -2873,10 +2873,23 @@ def generate_manifest(
     # Protected regions — these are hook addresses in VANILLA banks.
     # Asar overwrites these on build, so yaze edits here are lost.
     # Separate from owned_banks which are entirely ASM-owned.
+    # One-time OOSR Bank $09 sprite pointer table seeds ($09:EABC..$09:EAEB &
+    # $09:EC00..$09:EC1F) are guarded by `if read2(...) == $0000` so Yaze/z3ed
+    # sprite pointer writes persist; only $09:EAEC..$09:EAED (EmptySpriteList)
+    # remains protected.
+    def _is_oosr_editor_sprite_ptr_seed(start_pc: int, end_pc: int) -> bool:
+        return (start_pc >= 0x04EABC and end_pc <= 0x04EAEC) or (
+            start_pc >= 0x04EC00 and end_pc <= 0x04EC20
+        )
+
     vanilla_hooks = [
         h
         for h in hooks
         if ((_physical_org_address(h.address) >> 16) & 0xFF) < 0x1E
+        and not _is_oosr_editor_sprite_ptr_seed(
+            _snes_to_pc(h.address),
+            _snes_to_pc(h.address) + (h.protected_size or 8),
+        )
     ]
     expanded_hooks = [
         h
@@ -2903,6 +2916,7 @@ def generate_manifest(
                 and span.end_pc <= 0x2EFD80
                 and (span.end_pc - span.start_pc) > 1
             )
+            and not _is_oosr_editor_sprite_ptr_seed(span.start_pc, span.end_pc)
         ]
         protected = compute_exact_protected_regions(protected_spans)
         protected_description = (
