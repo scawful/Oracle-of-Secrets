@@ -1,0 +1,2814 @@
+{
+  "schema": "oracle-debug-presets/1",
+  "description": "Playtest file presets shared by Mesen2-OOS Android, desktop and tools/oos_client (FULL in-place file + named milestone kits in game order). Every address and max value is cited from Core/sram.asm or Data/debug/checkpoints.json. Entries marked proposed=true are judgment-call kit quantities for scawful review. Moved from mesen2-oos Android assets to Data/debug on 2026-12-07; the last three entries restore the save-data profiles used by Data/debug/oos_ui_macros.json (formerly Docs/Debugging/Testing/save_data_profiles, archived 2026-10-06).",
+  "presets": [
+    {
+      "id": "full",
+      "name": "FULL",
+      "label": "FULL — Post-intro, all items, songs, crystals, flags (in-place)",
+      "beat": 27,
+      "in_place": true,
+      "proposed": true,
+      "notes": "Post-intro save state with every item at max, all 6 Ocarina songs + Epona, all 8 crystals, all 3 pendants, 20 hearts + 3/4 pieces, full magic/quarter usage, 999 rupees, 4 filled bottles, all 9 masks, all 9 rings, Col 21 items, OOSD extended dungeon keys/maps, and all defined story/quest/dungeon/travel flags. Proposed choices: RingSlot1=Power(2), BoundMask=9 (Fierce Deity), SavedOcarinaSong=1, FollowerId=0, SavedWorld=0, Story2_Part0Storm bit $80 cleared, uncapped trade counters (Pineapples/Seashells/Honeycomb/DekuSticks) filled to practical playtest counts.",
+      "writes": [
+        {
+          "addr": "0x7EF39E",
+          "value": "0x02",
+          "name": "IntroState",
+          "evidence": "Core/sram.asm:481; checkpoints.json:242"
+        },
+        {
+          "addr": "0x7EF3C5",
+          "value": "0x03",
+          "name": "GameState",
+          "evidence": "Core/sram.asm:75 (!GameState_FaroreRescued)"
+        },
+        {
+          "addr": "0x7EF3D6",
+          "value": "0x97",
+          "name": "StoryProgress",
+          "evidence": "Core/sram.asm:81-86 (bits 0,1,2,4,7)"
+        },
+        {
+          "addr": "0x7EF3C6",
+          "value": "0x7F",
+          "name": "StoryProgress2",
+          "evidence": "Core/sram.asm:92-107 (bits 0-6; bit 7 storm clear)"
+        },
+        {
+          "addr": "0x7EF3D4",
+          "value": "0x03",
+          "name": "MakuTreeQuest",
+          "evidence": "Core/sram.asm:277-279 (!MakuTree_Met | !MakuTree_HasSeed)"
+        },
+        {
+          "addr": "0x7EF3C7",
+          "value": "0x08",
+          "name": "MapIcon",
+          "evidence": "Core/sram.asm:201 (!MapIcon_Fortress)"
+        },
+        {
+          "addr": "0x7EF3CA",
+          "value": "0x00",
+          "name": "SavedWorld",
+          "evidence": "Core/sram.asm:567 (0x00 Kalyxo)"
+        },
+        {
+          "addr": "0x7EF3CC",
+          "value": "0x00",
+          "name": "FollowerId",
+          "evidence": "Core/sram.asm:629 (0 = none)"
+        },
+        {
+          "addr": "0x7EF3D7",
+          "value": "0x3F",
+          "name": "SideQuestProgress",
+          "evidence": "Core/sram.asm:136-141 (bits 0-5)"
+        },
+        {
+          "addr": "0x7EF3D8",
+          "value": "0x7F",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-153 (bits 0-6 incl. Epona $02)"
+        },
+        {
+          "addr": "0x7EF300",
+          "value": "0x01",
+          "name": "KydrogFaroreRemoved",
+          "evidence": "Core/sram.asm:228"
+        },
+        {
+          "addr": "0x7EF301",
+          "value": "0x01",
+          "name": "DekuMaskQuestDone",
+          "evidence": "Core/sram.asm:232"
+        },
+        {
+          "addr": "0x7EF302",
+          "value": "0x01",
+          "name": "ZoraMaskQuestDone",
+          "evidence": "Core/sram.asm:236"
+        },
+        {
+          "addr": "0x7EF305",
+          "value": "0x01",
+          "name": "ZoraWaterfallHint",
+          "evidence": "Core/sram.asm:248"
+        },
+        {
+          "addr": "0x7EF306",
+          "value": "0x03",
+          "name": "CastleAmbushFlags",
+          "evidence": "Core/sram.asm:252-254"
+        },
+        {
+          "addr": "0x7EF30F",
+          "value": "0x03",
+          "name": "Part00Flags",
+          "evidence": "Core/sram.asm:490-494 (VillagerB | Checkpoint)"
+        },
+        {
+          "addr": "0x7EF3A0",
+          "value": "0x01",
+          "name": "WolfDigFlags",
+          "evidence": "Core/sram.asm:771-772 (!WolfDig_RanchCache)"
+        },
+        {
+          "addr": "0x7EF3A7",
+          "value": "0x03",
+          "name": "EonOwlFlags",
+          "evidence": "Core/sram.asm:541-543"
+        },
+        {
+          "addr": "0x7EF3BE",
+          "value": "0xBF",
+          "name": "EonGoronQuest",
+          "evidence": "Core/sram.asm:867-871 (bits 0-5, 7)"
+        },
+        {
+          "addr": "0x7EF3C4",
+          "value": "0x0F",
+          "name": "RichardQuestFlags",
+          "evidence": "Core/sram.asm:879-883"
+        },
+        {
+          "addr": "0x7EF410",
+          "value": "0x07",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165-167"
+        },
+        {
+          "addr": "0x7EF411",
+          "value": "0x1F",
+          "name": "WaterGateStates",
+          "evidence": "Core/sram.asm:550; Dungeons/d4_water_control.asm:4-6"
+        },
+        {
+          "addr": "0x7EF412",
+          "value": "0xFF",
+          "name": "TravelSpotsVisited",
+          "evidence": "Core/sram.asm:893; Overworld/travel_destinations.asm:41"
+        },
+        {
+          "addr": "0x7EF374",
+          "value": "0x07",
+          "name": "Pendants",
+          "evidence": "Core/sram.asm:158-160"
+        },
+        {
+          "addr": "0x7EF37A",
+          "value": "0xFF",
+          "name": "Crystals",
+          "evidence": "Core/sram.asm:117-130 (all 8 essences)"
+        },
+        {
+          "addr": "0x7EF396",
+          "value": "0x7F",
+          "name": "TingleMaps",
+          "evidence": "Core/sram.asm:460; Sprites/NPCs/tingle.asm:30-36"
+        },
+        {
+          "addr": "0x7EF397",
+          "value": "0x07",
+          "name": "TingleId",
+          "evidence": "Core/sram.asm:461"
+        },
+        {
+          "addr": "0x7EF398",
+          "value": "0x7F",
+          "name": "DungeonScrolls",
+          "evidence": "Core/sram.asm:183-189,467"
+        },
+        {
+          "addr": "0x7EF39B",
+          "value": "0x7F",
+          "name": "MagicBeanProgress",
+          "evidence": "Core/sram.asm:172-178,474"
+        },
+        {
+          "addr": "0x7EF340",
+          "value": "0x04",
+          "name": "Bow",
+          "evidence": "Core/sram.asm:309 (4=Silver+Arrows)"
+        },
+        {
+          "addr": "0x7EF341",
+          "value": "0x02",
+          "name": "Boomerang",
+          "evidence": "Core/sram.asm:310 (2=Red)"
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x01",
+          "name": "Hookshot",
+          "evidence": "Core/sram.asm:311; Items/goldstar.asm:1089"
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x32",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312 (50)"
+        },
+        {
+          "addr": "0x7EF344",
+          "value": "0x02",
+          "name": "MagicPowder",
+          "evidence": "Core/sram.asm:313 (2=Powder)"
+        },
+        {
+          "addr": "0x7EF345",
+          "value": "0x01",
+          "name": "FireRod",
+          "evidence": "Core/sram.asm:314"
+        },
+        {
+          "addr": "0x7EF346",
+          "value": "0x01",
+          "name": "IceRod",
+          "evidence": "Core/sram.asm:315"
+        },
+        {
+          "addr": "0x7EF347",
+          "value": "0x01",
+          "name": "ZoraMask",
+          "evidence": "Core/sram.asm:316"
+        },
+        {
+          "addr": "0x7EF348",
+          "value": "0x01",
+          "name": "BunnyHood",
+          "evidence": "Core/sram.asm:317"
+        },
+        {
+          "addr": "0x7EF349",
+          "value": "0x01",
+          "name": "DekuMask",
+          "evidence": "Core/sram.asm:318"
+        },
+        {
+          "addr": "0x7EF34A",
+          "value": "0x01",
+          "name": "Lamp",
+          "evidence": "Core/sram.asm:319"
+        },
+        {
+          "addr": "0x7EF34B",
+          "value": "0x01",
+          "name": "Hammer",
+          "evidence": "Core/sram.asm:320"
+        },
+        {
+          "addr": "0x7EF34C",
+          "value": "0x07",
+          "name": "Flute",
+          "evidence": "Core/sram.asm:321; Items/ocarina.asm:687-700"
+        },
+        {
+          "addr": "0x7EF34D",
+          "value": "0x01",
+          "name": "RocsFeather",
+          "evidence": "Core/sram.asm:322"
+        },
+        {
+          "addr": "0x7EF34E",
+          "value": "0x01",
+          "name": "Book",
+          "evidence": "Core/sram.asm:323"
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324"
+        },
+        {
+          "addr": "0x7EF350",
+          "value": "0x01",
+          "name": "Somaria",
+          "evidence": "Core/sram.asm:325"
+        },
+        {
+          "addr": "0x7EF351",
+          "value": "0x02",
+          "name": "CustomRods",
+          "evidence": "Core/sram.asm:326 (2=Portal Rod)"
+        },
+        {
+          "addr": "0x7EF352",
+          "value": "0x01",
+          "name": "StoneMask",
+          "evidence": "Core/sram.asm:327"
+        },
+        {
+          "addr": "0x7EF353",
+          "value": "0x02",
+          "name": "Mirror",
+          "evidence": "Core/sram.asm:328 (2=Mirror)"
+        },
+        {
+          "addr": "0x7EF354",
+          "value": "0x02",
+          "name": "Gloves",
+          "evidence": "Core/sram.asm:333 (2=Titan's Mitt)"
+        },
+        {
+          "addr": "0x7EF355",
+          "value": "0x01",
+          "name": "Boots",
+          "evidence": "Core/sram.asm:334"
+        },
+        {
+          "addr": "0x7EF356",
+          "value": "0x01",
+          "name": "Flippers",
+          "evidence": "Core/sram.asm:335"
+        },
+        {
+          "addr": "0x7EF357",
+          "value": "0x01",
+          "name": "MoonPearl",
+          "evidence": "Core/sram.asm:336"
+        },
+        {
+          "addr": "0x7EF358",
+          "value": "0x01",
+          "name": "WolfMask",
+          "evidence": "Core/sram.asm:337"
+        },
+        {
+          "addr": "0x7EF359",
+          "value": "0x04",
+          "name": "Sword",
+          "evidence": "Core/sram.asm:338 (4=Golden)"
+        },
+        {
+          "addr": "0x7EF35A",
+          "value": "0x03",
+          "name": "Shield",
+          "evidence": "Core/sram.asm:339 (3=Mirror)"
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x02",
+          "name": "Armor",
+          "evidence": "Core/sram.asm:340 (2=Red)"
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (6=Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x06",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (6=Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x05",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (5=Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35F",
+          "value": "0x05",
+          "name": "Bottle4",
+          "evidence": "Core/sram.asm:349 (5=Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xE7",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (999)"
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x03",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358 (999)"
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xE7",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360 (999)"
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x03",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360 (999)"
+        },
+        {
+          "addr": "0x7EF364",
+          "value": "0xFF",
+          "name": "CompassSet1",
+          "evidence": "Core/sram.asm:433"
+        },
+        {
+          "addr": "0x7EF365",
+          "value": "0xFF",
+          "name": "CompassSet2",
+          "evidence": "Core/sram.asm:434"
+        },
+        {
+          "addr": "0x7EF366",
+          "value": "0xFF",
+          "name": "BigKeySet1",
+          "evidence": "Core/sram.asm:435"
+        },
+        {
+          "addr": "0x7EF367",
+          "value": "0xFF",
+          "name": "BigKeySet2",
+          "evidence": "Core/sram.asm:436"
+        },
+        {
+          "addr": "0x7EF368",
+          "value": "0xFF",
+          "name": "DungeonMapSet1",
+          "evidence": "Core/sram.asm:437"
+        },
+        {
+          "addr": "0x7EF369",
+          "value": "0xFF",
+          "name": "DungeonMapSet2",
+          "evidence": "Core/sram.asm:438"
+        },
+        {
+          "addr": "0x7EF36B",
+          "value": "0x03",
+          "name": "HeartPieces",
+          "evidence": "Core/sram.asm:384 (0-3)"
+        },
+        {
+          "addr": "0x7EF36C",
+          "value": "0xA0",
+          "name": "MaxHealth",
+          "evidence": "Core/sram.asm:365 (20 hearts)"
+        },
+        {
+          "addr": "0x7EF36D",
+          "value": "0xA0",
+          "name": "CurrentHealth",
+          "evidence": "Core/sram.asm:366"
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367 (128)"
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x07",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376"
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x07",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377"
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x46",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375 (70)"
+        },
+        {
+          "addr": "0x7EF379",
+          "value": "0xFF",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393-394 (lrtu pbsh)"
+        },
+        {
+          "addr": "0x7EF37B",
+          "value": "0x02",
+          "name": "MagicUsage",
+          "evidence": "Core/sram.asm:368 (2=Quarter)"
+        },
+        {
+          "addr": "0x7EF37C",
+          "value": "0x09",
+          "name": "KeysSewer",
+          "evidence": "Core/sram.asm:414",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37D",
+          "value": "0x09",
+          "name": "KeysHyruleCastle",
+          "evidence": "Core/sram.asm:415",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37E",
+          "value": "0x09",
+          "name": "KeysEastern",
+          "evidence": "Core/sram.asm:416",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37F",
+          "value": "0x09",
+          "name": "KeysDesert",
+          "evidence": "Core/sram.asm:417",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF380",
+          "value": "0x09",
+          "name": "KeysAgahnim",
+          "evidence": "Core/sram.asm:418",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF381",
+          "value": "0x09",
+          "name": "KeysSwamp",
+          "evidence": "Core/sram.asm:419",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF382",
+          "value": "0x09",
+          "name": "KeysPalaceOfDarkness",
+          "evidence": "Core/sram.asm:420",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF383",
+          "value": "0x09",
+          "name": "KeysMiseryMire",
+          "evidence": "Core/sram.asm:421",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF384",
+          "value": "0x09",
+          "name": "KeysSkullWoods",
+          "evidence": "Core/sram.asm:422",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF385",
+          "value": "0x09",
+          "name": "KeysIcePalace",
+          "evidence": "Core/sram.asm:423",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF386",
+          "value": "0x09",
+          "name": "KeysTowerOfHera",
+          "evidence": "Core/sram.asm:424",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF387",
+          "value": "0x09",
+          "name": "KeysThievesTown",
+          "evidence": "Core/sram.asm:425",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF388",
+          "value": "0x09",
+          "name": "KeysTurtleRock",
+          "evidence": "Core/sram.asm:426",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF389",
+          "value": "0x09",
+          "name": "KeysGanonsTower",
+          "evidence": "Core/sram.asm:427",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF38A",
+          "value": "0x01",
+          "name": "FishingRod",
+          "evidence": "Core/sram.asm:447"
+        },
+        {
+          "addr": "0x7EF38B",
+          "value": "0x0A",
+          "name": "Bananas",
+          "evidence": "Core/sram.asm:448; Core/early_game_balance.asm:170 (cap 10)"
+        },
+        {
+          "addr": "0x7EF38D",
+          "value": "0x0A",
+          "name": "Pineapples",
+          "evidence": "Core/sram.asm:450 (no cap defined)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF38F",
+          "value": "0x05",
+          "name": "RockMeatCount",
+          "evidence": "Core/sram.asm:451; Sprites/NPCs/goron.asm:38 (0-5+)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF391",
+          "value": "0x14",
+          "name": "Seashells",
+          "evidence": "Core/sram.asm:452 (no cap defined)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF393",
+          "value": "0x0A",
+          "name": "Honeycomb",
+          "evidence": "Core/sram.asm:453 (no cap defined)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF395",
+          "value": "0x1E",
+          "name": "DekuSticks",
+          "evidence": "Core/sram.asm:454 (no cap defined)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A1",
+          "value": "0x3F",
+          "name": "FOUNDRINGS",
+          "evidence": "Core/sram.asm:502; Items/magic_rings.asm:4-11"
+        },
+        {
+          "addr": "0x7EF3A2",
+          "value": "0x3F",
+          "name": "MAGICRINGS",
+          "evidence": "Core/sram.asm:503; Items/magic_rings.asm:4-11"
+        },
+        {
+          "addr": "0x7EF3A3",
+          "value": "0x02",
+          "name": "RingSlot1",
+          "evidence": "Core/sram.asm:504 (2=Power)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A6",
+          "value": "0x01",
+          "name": "PortalRodOwned",
+          "evidence": "Core/sram.asm:527"
+        },
+        {
+          "addr": "0x7EF3A8",
+          "value": "0x09",
+          "name": "BoundMask",
+          "evidence": "Core/sram.asm:814 (9=Fierce Deity)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A9",
+          "value": "0x01",
+          "name": "GoldstarOwned",
+          "evidence": "Core/sram.asm:793"
+        },
+        {
+          "addr": "0x7EF3AA",
+          "value": "0xA5",
+          "name": "GoldstarInventoryVersion",
+          "evidence": "Core/sram.asm:794; Items/goldstar.asm:1111"
+        },
+        {
+          "addr": "0x7EF3AB",
+          "value": "0x01",
+          "name": "SavedOcarinaSong",
+          "evidence": "Core/sram.asm:806 (1=Healing)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AC",
+          "value": "0x01",
+          "name": "ByrnaOwned",
+          "evidence": "Core/sram.asm:812"
+        },
+        {
+          "addr": "0x7EF3AD",
+          "value": "0x01",
+          "name": "BombchuOwned",
+          "evidence": "Core/sram.asm:814"
+        },
+        {
+          "addr": "0x7EF3AE",
+          "value": "0x01",
+          "name": "SwitchHookOwned",
+          "evidence": "Core/sram.asm:815"
+        },
+        {
+          "addr": "0x7EF3AF",
+          "value": "0x01",
+          "name": "GaroMaskOwned",
+          "evidence": "Core/sram.asm:816"
+        },
+        {
+          "addr": "0x7EF3B0",
+          "value": "0x14",
+          "name": "BombchuAmmo",
+          "evidence": "Core/sram.asm:820-821 (!BOMBCHU_AMMO_MAX=20)"
+        },
+        {
+          "addr": "0x7EF3B1",
+          "value": "0xBF",
+          "name": "SongBits",
+          "evidence": "Core/sram.asm:853-860 (!SongBit_Active | all 6 songs)"
+        },
+        {
+          "addr": "0x7EF3B2",
+          "value": "0xA5",
+          "name": "SkySoaringLearned",
+          "evidence": "Core/sram.asm:830-831 (!SKY_SOARING_LEARNED=$A5)"
+        },
+        {
+          "addr": "0x7EF3B9",
+          "value": "0x01",
+          "name": "ItemBindingSavedVersion",
+          "evidence": "Core/sram.asm:880 (1=2-item HUD bindings active)"
+        },
+        {
+          "addr": "0x7EF3BA",
+          "value": "0x1F",
+          "name": "ItemBindingSavedY",
+          "evidence": "Core/sram.asm:881 ($1F=Clockwork Beetle)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3BB",
+          "value": "0x22",
+          "name": "ItemBindingSavedX",
+          "evidence": "Core/sram.asm:882 ($22=Tempest Harp)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x04",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853"
+        },
+        {
+          "addr": "0x7EF3BD",
+          "value": "0x85",
+          "name": "SwordSlotFlags",
+          "evidence": "Core/sram.asm:854-862 (HeavyOwned | HeavyReforged | Initialized)"
+        },
+        {
+          "addr": "0x7EF3C3",
+          "value": "0x83",
+          "name": "SlingshotBowFlags",
+          "evidence": "Core/sram.asm:925-929 (!SlingshotBow_Init | !Slingshot_Owned | !FullBow_Owned)"
+        },
+        {
+          "addr": "0x7EF438",
+          "value": "0x7F",
+          "name": "SpecialTravelSpotsVisited",
+          "evidence": "Core/sram.asm:959 (bits 0..6)"
+        },
+        {
+          "addr": "0x7EF439",
+          "value": "0x01",
+          "name": "KORL_Unlocked",
+          "evidence": "Core/sram.asm:960; Overworld/kalyxo_boat.asm:376"
+        },
+        {
+          "addr": "0x7EF43A",
+          "value": "0xFF",
+          "name": "AbyssTravelSpotsVisited",
+          "evidence": "Core/sram.asm:961"
+        },
+        {
+          "addr": "0x7EF450",
+          "value": "0x03",
+          "name": "KeysDungeon1C",
+          "evidence": "Core/sram.asm:1071",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF451",
+          "value": "0x03",
+          "name": "KeysDungeon1E",
+          "evidence": "Core/sram.asm:1072",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF45A",
+          "value": "0x01",
+          "name": "ClockworkBeetleOwned",
+          "evidence": "Core/sram.asm:1111"
+        },
+        {
+          "addr": "0x7EF45B",
+          "value": "0x01",
+          "name": "SwitchHookCol21Owned",
+          "evidence": "Core/sram.asm:1112"
+        },
+        {
+          "addr": "0x7EF45C",
+          "value": "0x01",
+          "name": "LensOfTruthOwned",
+          "evidence": "Core/sram.asm:1114"
+        },
+        {
+          "addr": "0x7EF45D",
+          "value": "0x01",
+          "name": "TempestHarpOwned",
+          "evidence": "Core/sram.asm:1115"
+        },
+        {
+          "addr": "0x7EF466",
+          "value": "0x01",
+          "name": "StalfosMaskOwned",
+          "evidence": "Core/sram.asm:1138"
+        },
+        {
+          "addr": "0x7EF467",
+          "value": "0x01",
+          "name": "FrogMaskOwned",
+          "evidence": "Core/sram.asm:1139"
+        },
+        {
+          "addr": "0x7EF468",
+          "value": "0x01",
+          "name": "FierceDeityMaskOwned",
+          "evidence": "Core/sram.asm:1140"
+        },
+        {
+          "addr": "0x7EF469",
+          "value": "0x07",
+          "name": "FOUNDRINGS_EX",
+          "evidence": "Core/sram.asm:1141 (!RingEx_AllMask)"
+        },
+        {
+          "addr": "0x7EF46A",
+          "value": "0x07",
+          "name": "MAGICRINGS_EX",
+          "evidence": "Core/sram.asm:1142 (!RingEx_AllMask)"
+        },
+        {
+          "addr": "0x7EF46B",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys20",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF46C",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys22",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF46D",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys24",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF46E",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys26",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF46F",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys28",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF470",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys2A",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF471",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys2C",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF472",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys2E",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF473",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys30",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF474",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys32",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF475",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys34",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF476",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys36",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF477",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys38",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF478",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys3A",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF479",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys3C",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF47A",
+          "value": "0x03",
+          "name": "ExtendedDungeonKeys3E",
+          "evidence": "Core/sram.asm:1155",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF47B",
+          "value": "0xFF",
+          "name": "ExtendedDungeonCompassL",
+          "evidence": "Core/sram.asm:1156"
+        },
+        {
+          "addr": "0x7EF47C",
+          "value": "0xFF",
+          "name": "ExtendedDungeonCompassH",
+          "evidence": "Core/sram.asm:1156"
+        },
+        {
+          "addr": "0x7EF47D",
+          "value": "0xFF",
+          "name": "ExtendedDungeonBigKeyL",
+          "evidence": "Core/sram.asm:1157"
+        },
+        {
+          "addr": "0x7EF47E",
+          "value": "0xFF",
+          "name": "ExtendedDungeonBigKeyH",
+          "evidence": "Core/sram.asm:1157"
+        },
+        {
+          "addr": "0x7EF47F",
+          "value": "0xFF",
+          "name": "ExtendedDungeonMapL",
+          "evidence": "Core/sram.asm:1158"
+        },
+        {
+          "addr": "0x7EF480",
+          "value": "0xFF",
+          "name": "ExtendedDungeonMapH",
+          "evidence": "Core/sram.asm:1158"
+        },
+        {
+          "addr": "0x7EF481",
+          "value": "0xA4",
+          "name": "EonJabuQuest",
+          "evidence": "Core/sram.asm:1174,1185 (!JabuMawOpen)"
+        }
+      ]
+    },
+    {
+      "id": "post-intro",
+      "name": "POST_INTRO",
+      "label": "Post-Intro — Kalyxo return (Hall of Secrets)",
+      "beat": 8,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "kalyxo-return",
+      "location": {
+        "area": "0x0E"
+      },
+      "notes": "Post-Abyss return before D1. Grounded chain from checkpoints.json kalyxo-return. Proposed supply kit: 10 bombs, 20 arrows, 100 rupees, 1 fairy.",
+      "writes": [
+        {
+          "addr": "0x7EF343",
+          "value": "0x0A",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x14",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0x64",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (100)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x00",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0x64",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x00",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d1",
+      "name": "D1",
+      "label": "D1 — Mushroom Grotto entrance",
+      "beat": 9,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d1-entrance",
+      "location": {
+        "entrance": "0x26"
+      },
+      "notes": "After Maku Tree briefing. Grounded chain from checkpoints.json d1-entrance. Proposed supply kit: 15 bombs, 20 arrows, 150 rupees, 5 Deku sticks, 1 fairy.",
+      "writes": [
+        {
+          "addr": "0x7EF343",
+          "value": "0x0F",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x14",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF395",
+          "value": "0x05",
+          "name": "DekuSticks",
+          "evidence": "Core/sram.asm:454",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0x96",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (150)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x00",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0x96",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x00",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "name": "D2",
+      "label": "D2 — Tail Palace entrance (Ocarina + Deku + Epona)",
+      "beat": 11,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d2-entrance",
+      "location": {
+        "entrance": "0x15"
+      },
+      "notes": "After D1 and Ocarina chain. Includes Ranch Girl cure + Epona's Song (beat 10 ruling, beat_sheet:168-174). Proposed supply kit: 20 bombs, 30 arrows, 250 rupees, 2 bottles, full magic.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148; beat_sheet:168-174 (RanchGirl + EponaSong)"
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x14",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x1E",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF395",
+          "value": "0x05",
+          "name": "DekuSticks",
+          "evidence": "Core/sram.asm:454",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xFA",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (250)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x00",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xFA",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x00",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x03",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Red potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "name": "D3",
+      "label": "D3 — Kalyxo Castle entrance (Book + Boots)",
+      "beat": 13,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d3-entrance",
+      "location": {
+        "entrance": "0x2B"
+      },
+      "notes": "After D2 + Book of Secrets + Boots. Proposed supply kit: 25 bombs, 35 arrows, 350 rupees, 2 bottles, full magic.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148; beat_sheet:168-174"
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x19",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x23",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0x5E",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (350)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x01",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0x5E",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x01",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x03",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Red potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "zora",
+      "name": "ZORA",
+      "label": "ZORA — D4 Zora Temple (Meadow Blade + Flippers + Wisdom)",
+      "beat": 15,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d4-entrance",
+      "location": {
+        "entrance": "0x25"
+      },
+      "notes": "Requested ZORA milestone (beat 15): D3 done, Shrine of Wisdom Pendant, Flippers, Meadow Blade L2. Proposed kit: Dream 1 bit, SwordStoryBlade=2, Bomb/Arrow capacity +2 (30 bombs, 40 arrows), 400 rupees, 3 bottles, full magic, early travel spots.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148; beat_sheet:168-174"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x06",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393 (Run + Swim)"
+        },
+        {
+          "addr": "0x7EF410",
+          "set_bits": "0x01",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165 (!Dream_Wisdom)"
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x02",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853 (Meadow Blade L2)"
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x02",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x02",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x1E",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312 (30)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x28",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375 (40)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0x90",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (400)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x01",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0x90",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x01",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x05",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x03",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (Red potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF412",
+          "set_bits": "0x1F",
+          "name": "TravelSpotsVisited",
+          "evidence": "Core/sram.asm:893",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d5",
+      "name": "D5",
+      "label": "D5 — Glacia Estate (Zora Mask + Storms + Hookshot)",
+      "beat": 17,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d5-entrance",
+      "location": {
+        "entrance": "0x34"
+      },
+      "notes": "After D4 Zora Temple: Zora Mask, Song of Storms, Hookshot (D4 chest, goldstar.asm:1060). Proposed kit: Blue Mail, Bombchus x10, 35 bombs, 50 arrows, 500 rupees, 3 bottles.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x06",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393"
+        },
+        {
+          "addr": "0x7EF410",
+          "set_bits": "0x01",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165"
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x02",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853"
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x01",
+          "name": "Hookshot",
+          "evidence": "Core/sram.asm:311; Items/goldstar.asm:1060"
+        },
+        {
+          "addr": "0x7EF411",
+          "set_bits": "0x03",
+          "name": "WaterGateStates",
+          "evidence": "Core/sram.asm:550",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x01",
+          "name": "Armor",
+          "evidence": "Core/sram.asm:340 (1=Blue)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AD",
+          "value": "0x01",
+          "name": "BombchuOwned",
+          "evidence": "Core/sram.asm:814",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3B0",
+          "value": "0x0A",
+          "name": "BombchuAmmo",
+          "evidence": "Core/sram.asm:820",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x03",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x03",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x23",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312 (35)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x32",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375 (50)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xF4",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (500)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x01",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xF4",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x01",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x06",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x05",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "goron",
+      "name": "GORON",
+      "label": "GORON — D6 Goron Mines (Power Glove + Meat + Rods)",
+      "beat": 20,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d6-entrance",
+      "location": {
+        "entrance": "0x27"
+      },
+      "notes": "Requested GORON milestone (beat 20): D5 done, Shrine of Power (Gloves=1, Pendant Power), 5 Rock Meat. Proposed kit: Fire/Ice Rods, Red Boomerang, Half Magic, Bomb/Arrow capacity +4 (40 bombs, 50 arrows), Bombchus x15, 650 rupees, 4 bottles, Garo Mask.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x86",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393 (Lift + Run + Swim)"
+        },
+        {
+          "addr": "0x7EF410",
+          "set_bits": "0x03",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165-166 (Wisdom + Power)"
+        },
+        {
+          "addr": "0x7EF354",
+          "value": "0x01",
+          "name": "Gloves",
+          "evidence": "Core/sram.asm:333; story_canon_beat_sheet.md:127-128 (Power Glove from Shrine of Power)"
+        },
+        {
+          "addr": "0x7EF38F",
+          "value": "0x05",
+          "name": "RockMeatCount",
+          "evidence": "Core/sram.asm:451; story_canon_beat_sheet.md:227 (5-Meat opening)"
+        },
+        {
+          "addr": "0x7EF3D7",
+          "set_bits": "0x20",
+          "name": "SideQuestProgress",
+          "evidence": "Core/sram.asm:141 (!SideQuest_GoronQuest)"
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x02",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853"
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x01",
+          "name": "Hookshot",
+          "evidence": "Core/sram.asm:311"
+        },
+        {
+          "addr": "0x7EF345",
+          "value": "0x01",
+          "name": "FireRod",
+          "evidence": "Core/sram.asm:314",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF346",
+          "value": "0x01",
+          "name": "IceRod",
+          "evidence": "Core/sram.asm:315",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF341",
+          "value": "0x02",
+          "name": "Boomerang",
+          "evidence": "Core/sram.asm:310",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34D",
+          "value": "0x01",
+          "name": "RocsFeather",
+          "evidence": "Core/sram.asm:322",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AF",
+          "value": "0x01",
+          "name": "GaroMaskOwned",
+          "evidence": "Core/sram.asm:816",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x01",
+          "name": "Armor",
+          "evidence": "Core/sram.asm:340",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AD",
+          "value": "0x01",
+          "name": "BombchuOwned",
+          "evidence": "Core/sram.asm:814",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3B0",
+          "value": "0x0F",
+          "name": "BombchuAmmo",
+          "evidence": "Core/sram.asm:820 (15)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x04",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x04",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x28",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312 (40)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x32",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375 (50)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37B",
+          "value": "0x01",
+          "name": "MagicUsage",
+          "evidence": "Core/sram.asm:368 (1=Half)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0x8A",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (650)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x02",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0x8A",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x02",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x06",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x05",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35F",
+          "value": "0x05",
+          "name": "Bottle4",
+          "evidence": "Core/sram.asm:349 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d7",
+      "name": "D7",
+      "label": "D7 — Dragon Ship (Hammer + Titan's Mitt + Soaring)",
+      "beat": 23,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "d7-entrance",
+      "location": {
+        "entrance": "0x35"
+      },
+      "notes": "After D6: Hammer, Titan's Mitt, Song of Soaring. Proposed kit: Switch Hook, Goldstar, Byrna, all masks, Red Mail, full bombs/arrows/chu/rupees.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x86",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393"
+        },
+        {
+          "addr": "0x7EF410",
+          "set_bits": "0x03",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165-166"
+        },
+        {
+          "addr": "0x7EF412",
+          "value": "0xFF",
+          "name": "TravelSpotsVisited",
+          "evidence": "Core/sram.asm:893",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x02",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853"
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x01",
+          "name": "Hookshot",
+          "evidence": "Core/sram.asm:311"
+        },
+        {
+          "addr": "0x7EF3AE",
+          "value": "0x01",
+          "name": "SwitchHookOwned",
+          "evidence": "Core/sram.asm:815",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A9",
+          "value": "0x01",
+          "name": "GoldstarOwned",
+          "evidence": "Core/sram.asm:793",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AA",
+          "value": "0xA5",
+          "name": "GoldstarInventoryVersion",
+          "evidence": "Core/sram.asm:794",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AC",
+          "value": "0x01",
+          "name": "ByrnaOwned",
+          "evidence": "Core/sram.asm:812",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF345",
+          "value": "0x01",
+          "name": "FireRod",
+          "evidence": "Core/sram.asm:314",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF346",
+          "value": "0x01",
+          "name": "IceRod",
+          "evidence": "Core/sram.asm:315",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF341",
+          "value": "0x02",
+          "name": "Boomerang",
+          "evidence": "Core/sram.asm:310",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34D",
+          "value": "0x01",
+          "name": "RocsFeather",
+          "evidence": "Core/sram.asm:322",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF348",
+          "value": "0x01",
+          "name": "BunnyHood",
+          "evidence": "Core/sram.asm:317",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF352",
+          "value": "0x01",
+          "name": "StoneMask",
+          "evidence": "Core/sram.asm:327",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF358",
+          "value": "0x01",
+          "name": "WolfMask",
+          "evidence": "Core/sram.asm:337",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AF",
+          "value": "0x01",
+          "name": "GaroMaskOwned",
+          "evidence": "Core/sram.asm:816",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35A",
+          "value": "0x02",
+          "name": "Shield",
+          "evidence": "Core/sram.asm:339",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x02",
+          "name": "Armor",
+          "evidence": "Core/sram.asm:340",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AD",
+          "value": "0x01",
+          "name": "BombchuOwned",
+          "evidence": "Core/sram.asm:814",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3B0",
+          "value": "0x14",
+          "name": "BombchuAmmo",
+          "evidence": "Core/sram.asm:820 (20)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x07",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x07",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x32",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312 (50)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x46",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375 (70)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37B",
+          "value": "0x01",
+          "name": "MagicUsage",
+          "evidence": "Core/sram.asm:368",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xE7",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (999)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x03",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xE7",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x03",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x06",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x05",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35F",
+          "value": "0x05",
+          "name": "Bottle4",
+          "evidence": "Core/sram.asm:349 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "d8",
+      "name": "D8",
+      "label": "D8 — Fortress of Secrets (8 essences + L4 Sword + Maku Seed)",
+      "beat": 27,
+      "in_place": false,
+      "proposed": true,
+      "base_checkpoint": "fortress-open",
+      "location": {
+        "entrance": "0x37"
+      },
+      "notes": "Endgame at Fortress entrance $37 with Maku Seed, all 8 essences, 3 pendants, L4 Master Sword. Proposed kit: all Y-items, rods, rings, songs, heavy sword reforged, Mirror Shield, Red Mail, max ammo/bottles.",
+      "writes": [
+        {
+          "addr": "0x7EF3D8",
+          "set_bits": "0x03",
+          "name": "SideQuestProgress2",
+          "evidence": "Core/sram.asm:147-148"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x86",
+          "name": "AbilityFlags",
+          "evidence": "Core/sram.asm:393"
+        },
+        {
+          "addr": "0x7EF410",
+          "value": "0x07",
+          "name": "Dreams",
+          "evidence": "Core/sram.asm:165-167"
+        },
+        {
+          "addr": "0x7EF412",
+          "value": "0xFF",
+          "name": "TravelSpotsVisited",
+          "evidence": "Core/sram.asm:893"
+        },
+        {
+          "addr": "0x7EF34C",
+          "value": "0x07",
+          "name": "Flute",
+          "evidence": "Core/sram.asm:321",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF353",
+          "value": "0x02",
+          "name": "Mirror",
+          "evidence": "Core/sram.asm:328",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF351",
+          "value": "0x02",
+          "name": "CustomRods",
+          "evidence": "Core/sram.asm:326",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A6",
+          "value": "0x01",
+          "name": "PortalRodOwned",
+          "evidence": "Core/sram.asm:527",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF38A",
+          "value": "0x01",
+          "name": "FishingRod",
+          "evidence": "Core/sram.asm:447",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3BC",
+          "value": "0x04",
+          "name": "SwordStoryBlade",
+          "evidence": "Core/sram.asm:853"
+        },
+        {
+          "addr": "0x7EF3BD",
+          "value": "0x85",
+          "name": "SwordSlotFlags",
+          "evidence": "Core/sram.asm:854-862",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x01",
+          "name": "Hookshot",
+          "evidence": "Core/sram.asm:311"
+        },
+        {
+          "addr": "0x7EF3AE",
+          "value": "0x01",
+          "name": "SwitchHookOwned",
+          "evidence": "Core/sram.asm:815",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A9",
+          "value": "0x01",
+          "name": "GoldstarOwned",
+          "evidence": "Core/sram.asm:793",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AA",
+          "value": "0xA5",
+          "name": "GoldstarInventoryVersion",
+          "evidence": "Core/sram.asm:794",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AC",
+          "value": "0x01",
+          "name": "ByrnaOwned",
+          "evidence": "Core/sram.asm:812",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF345",
+          "value": "0x01",
+          "name": "FireRod",
+          "evidence": "Core/sram.asm:314",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF346",
+          "value": "0x01",
+          "name": "IceRod",
+          "evidence": "Core/sram.asm:315",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF341",
+          "value": "0x02",
+          "name": "Boomerang",
+          "evidence": "Core/sram.asm:310",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34D",
+          "value": "0x01",
+          "name": "RocsFeather",
+          "evidence": "Core/sram.asm:322",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF348",
+          "value": "0x01",
+          "name": "BunnyHood",
+          "evidence": "Core/sram.asm:317",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF352",
+          "value": "0x01",
+          "name": "StoneMask",
+          "evidence": "Core/sram.asm:327",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF358",
+          "value": "0x01",
+          "name": "WolfMask",
+          "evidence": "Core/sram.asm:337",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AF",
+          "value": "0x01",
+          "name": "GaroMaskOwned",
+          "evidence": "Core/sram.asm:816",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3A2",
+          "value": "0x3F",
+          "name": "MAGICRINGS",
+          "evidence": "Core/sram.asm:503",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35A",
+          "value": "0x03",
+          "name": "Shield",
+          "evidence": "Core/sram.asm:339 (3=Mirror)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x02",
+          "name": "Armor",
+          "evidence": "Core/sram.asm:340",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AD",
+          "value": "0x01",
+          "name": "BombchuOwned",
+          "evidence": "Core/sram.asm:814",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3B0",
+          "value": "0x14",
+          "name": "BombchuAmmo",
+          "evidence": "Core/sram.asm:820",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF370",
+          "value": "0x07",
+          "name": "BombCapacity",
+          "evidence": "Core/sram.asm:376",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF371",
+          "value": "0x07",
+          "name": "ArrowCapacity",
+          "evidence": "Core/sram.asm:377",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x32",
+          "name": "Bombs",
+          "evidence": "Core/sram.asm:312",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x46",
+          "name": "Arrows",
+          "evidence": "Core/sram.asm:375",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "Core/sram.asm:367",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF37B",
+          "value": "0x02",
+          "name": "MagicUsage",
+          "evidence": "Core/sram.asm:368",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xE7",
+          "name": "RupeesL",
+          "evidence": "Core/sram.asm:358 (999)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x03",
+          "name": "RupeesH",
+          "evidence": "Core/sram.asm:358",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xE7",
+          "name": "RupeesDisplayL",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x03",
+          "name": "RupeesDisplayH",
+          "evidence": "Core/sram.asm:360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35C",
+          "value": "0x06",
+          "name": "Bottle1",
+          "evidence": "Core/sram.asm:345 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35D",
+          "value": "0x06",
+          "name": "Bottle2",
+          "evidence": "Core/sram.asm:347 (Fairy)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35E",
+          "value": "0x05",
+          "name": "Bottle3",
+          "evidence": "Core/sram.asm:348 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF35F",
+          "value": "0x05",
+          "name": "Bottle4",
+          "evidence": "Core/sram.asm:349 (Blue potion)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF34F",
+          "value": "0x01",
+          "name": "BottleIndex",
+          "evidence": "Core/sram.asm:324",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "all_items_no_progress",
+      "name": "ALL_ITEMS_NO_PROGRESS",
+      "label": "All items (no progress flags)",
+      "in_place": true,
+      "proposed": false,
+      "notes": "Full gameplay inventory/equipment without touching story, dungeon or quest flags. Restored from the archived save-data profile.",
+      "writes": [
+        {
+          "addr": "0x7EF340",
+          "value": "0x04",
+          "name": "Bow",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF341",
+          "value": "0x02",
+          "name": "Boomerang",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF342",
+          "value": "0x02",
+          "name": "Hookshot",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF343",
+          "value": "0x32",
+          "name": "Bombs",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF344",
+          "value": "0x02",
+          "name": "MagicPowder",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF345",
+          "value": "0x01",
+          "name": "FireRod",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF346",
+          "value": "0x01",
+          "name": "IceRod",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF34A",
+          "value": "0x01",
+          "name": "Lamp",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF34B",
+          "value": "0x01",
+          "name": "Hammer",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF34C",
+          "value": "0x05",
+          "name": "Flute",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF34D",
+          "value": "0x01",
+          "name": "RocsFeather",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF34E",
+          "value": "0x01",
+          "name": "Book",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF350",
+          "value": "0x01",
+          "name": "Somaria",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF353",
+          "value": "0x02",
+          "name": "Mirror",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF347",
+          "value": "0x01",
+          "name": "ZoraMask",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF349",
+          "value": "0x01",
+          "name": "DekuMask",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF348",
+          "value": "0x01",
+          "name": "BunnyHood",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF352",
+          "value": "0x01",
+          "name": "StoneMask",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF358",
+          "value": "0x01",
+          "name": "WolfMask",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF359",
+          "value": "0x04",
+          "name": "Sword",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF35A",
+          "value": "0x03",
+          "name": "Shield",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF35B",
+          "value": "0x02",
+          "name": "Armor",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF354",
+          "value": "0x02",
+          "name": "Gloves",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF355",
+          "value": "0x01",
+          "name": "Boots",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF356",
+          "value": "0x01",
+          "name": "Flippers",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF357",
+          "value": "0x01",
+          "name": "MoonPearl",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF36D",
+          "value": "0xA0",
+          "name": "CurrentHealth",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF36C",
+          "value": "0xA0",
+          "name": "MaxHealth",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF36E",
+          "value": "0x80",
+          "name": "MagicPower",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF377",
+          "value": "0x46",
+          "name": "Arrows",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF36F",
+          "value": "0x09",
+          "name": "CurrentKeys",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json"
+        },
+        {
+          "addr": "0x7EF379",
+          "name": "AbilityFlags",
+          "evidence": "Boots/Flippers companions (Run $04, Swim $02); save_fields.json 'also'",
+          "set_bits": "0x06"
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xE7",
+          "name": "Rupees (lo)",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/all_items_no_progress.json; profile said 9999, clamped to the 999 HUD maximum",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x03",
+          "name": "Rupees (hi)",
+          "evidence": "word with 0x7EF360",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xE7",
+          "name": "RupeesDisplay (lo)",
+          "evidence": "display word mirrors 0x7EF360"
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x03",
+          "name": "RupeesDisplay (hi)",
+          "evidence": "display word mirrors 0x7EF360"
+        }
+      ]
+    },
+    {
+      "id": "soaring_debug",
+      "name": "SOARING_DEBUG",
+      "label": "Soaring debug (unlock + select)",
+      "in_place": true,
+      "proposed": true,
+      "notes": "Unlock songs through Song of Soaring and select it. Entries marked proposed were added because SongBits is authoritative once its Active bit is set.",
+      "writes": [
+        {
+          "addr": "0x7EF34C",
+          "value": "0x04",
+          "name": "Flute",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/soaring_debug.json (flute 4 = through Soaring)"
+        },
+        {
+          "addr": "0x7E030F",
+          "value": "0x03",
+          "name": "CurrentSong",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/soaring_debug.json (ocarina_song 3)"
+        },
+        {
+          "addr": "0x7EF3B1",
+          "set_bits": "0x87",
+          "name": "SongBits",
+          "evidence": "Core/sram.asm:880-887 (Healing|Storms|Soaring + Active); needed because Flute is ignored once SongBits $80 is set",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3AB",
+          "value": "0x03",
+          "name": "SavedOcarinaSong",
+          "evidence": "Core/sram.asm:848 (1-6 song id)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF3B2",
+          "value": "0xA5",
+          "name": "SkySoaringLearned",
+          "evidence": "Core/sram.asm:894-895 ($A5 = learned)",
+          "proposed": true
+        },
+        {
+          "addr": "0x7EF412",
+          "set_bits": "0x01",
+          "name": "TravelSpotsVisited",
+          "evidence": "Overworld/travel_destinations.asm:94-116 (picker refuses an empty mask)",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "id": "zora_temple_debug",
+      "name": "ZORA_TEMPLE_DEBUG",
+      "label": "Zora Temple debug loadout",
+      "in_place": true,
+      "proposed": false,
+      "notes": "Loadout for returning to Zora Temple and testing water/dungeon transitions. Restored from the archived save-data profile.",
+      "writes": [
+        {
+          "addr": "0x7EF356",
+          "value": "0x01",
+          "name": "Flippers",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json"
+        },
+        {
+          "addr": "0x7EF379",
+          "set_bits": "0x02",
+          "name": "AbilityFlags",
+          "evidence": "Swim companion of Flippers"
+        },
+        {
+          "addr": "0x7EF347",
+          "value": "0x01",
+          "name": "ZoraMask",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json"
+        },
+        {
+          "addr": "0x7EF34A",
+          "value": "0x01",
+          "name": "Lamp",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json"
+        },
+        {
+          "addr": "0x7EF34C",
+          "value": "0x04",
+          "name": "Flute",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json"
+        },
+        {
+          "addr": "0x7E030F",
+          "value": "0x03",
+          "name": "CurrentSong",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json"
+        },
+        {
+          "addr": "0x7EF360",
+          "value": "0xE7",
+          "name": "Rupees (lo)",
+          "evidence": "AFS archive repo-slim-2026-10-06 save_data_profiles/zora_temple_debug.json (999)"
+        },
+        {
+          "addr": "0x7EF361",
+          "value": "0x03",
+          "name": "Rupees (hi)",
+          "evidence": "word with 0x7EF360"
+        },
+        {
+          "addr": "0x7EF362",
+          "value": "0xE7",
+          "name": "RupeesDisplay (lo)",
+          "evidence": "display word"
+        },
+        {
+          "addr": "0x7EF363",
+          "value": "0x03",
+          "name": "RupeesDisplay (hi)",
+          "evidence": "display word"
+        }
+      ]
+    }
+  ]
+}
