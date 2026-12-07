@@ -137,7 +137,8 @@ class TestStateLibrary(unittest.TestCase):
             self.assertIsNone(lib.lookup(0x25, rom_bytes=rom2))
             # 0x5F's room key still matches, but the state came from another build.
             self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2))
-            self.assertIsNotNone(lib.lookup(0x5F, rom_bytes=rom2, allow_other_build=True))
+            with self.assertRaises(ValueError):
+                lib.lookup(0x5F, rom_bytes=rom2, allow_other_build=True)
 
             # Now test invalidate_from_room_diff using mocked z3ed output
             lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom2, provenance="natural")
@@ -153,7 +154,7 @@ class TestStateLibrary(unittest.TestCase):
                 report = lib.invalidate_from_room_diff(Path("/a.sfc"), Path("/b.sfc"))
             self.assertEqual(report["changed_rooms"], [0x5F])
             self.assertEqual(report["dropped_count"], 1)
-            self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2, allow_other_build=True))
+            self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2))
             self.assertIsNotNone(lib.lookup(0x25, rom_bytes=rom2))
 
 

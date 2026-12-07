@@ -1625,6 +1625,8 @@ def _run_single_target(
         raise RuntimeError("Mesen debugger input unavailable")
 
     if checkpoint_path:
+        import savestate_guard as _sg
+        _sg.require_matching_savestate(checkpoint_path, rom_path=rom_path, rom_sha1=expected_sha1)
         if not bridge.load_state(path=str(checkpoint_path), allow_external=True):
             raise RuntimeError(f"Mesen rejected checkpoint {checkpoint_path}")
         _pause_wait(bridge)

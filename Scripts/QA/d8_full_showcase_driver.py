@@ -3849,6 +3849,8 @@ def main(argv: list[str] | None = None) -> int:
         session.check_owner()
 
         if args.load_state is not None and args.load_state.is_file():
+            import savestate_guard as _sg
+            _sg.require_matching_savestate(args.load_state, rom_sha1=sha1)
             log(f"Loading pre-recording checkpoint: {args.load_state}")
             sd_runner.require(bridge.load_state(path=str(args.load_state.resolve())), f"load_state failed: {args.load_state}")
             sd_runner._pause_settled(bridge)

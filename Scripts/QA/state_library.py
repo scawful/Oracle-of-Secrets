@@ -481,6 +481,11 @@ class StateLibrary:
         could resume at a PC that now points into different code. Pass
         `allow_other_build=True` to reuse states across builds by room key only.
         """
+        if allow_other_build:
+            raise ValueError(
+                "StateLibrary.lookup: allow_other_build=True is prohibited (scawful 2026-12-07); "
+                "cross-build savestates bake stale VRAM/WRAM."
+            )
         if rom_bytes is None:
             raise ValueError("StateLibrary.lookup requires rom_bytes (the ROM the state will resume on)")
         rom_sha = hashlib.sha256(rom_bytes).hexdigest()
