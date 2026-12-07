@@ -37,6 +37,7 @@ MinishTutorialPointers:
   LDA.w #FaroreMeadowBlade_070 : STA.l $7F71C0+($070*3) ; Core/farore_meadow_blade_070.asm
   LDA.w #FaroreCrystalRescue_138 : STA.l $7F71C0+($138*3) ; Core/farore_crystal_rescue_138.asm (bank $6A)
   LDA.w #QuarterMagic_29A : STA.l $7F71C0+($29A*3) ; Abyss Volcanic $2A Quarter Magic receipt (bank $6A)
+  LDA.w #AbyssConnectorSign_0C2 : STA.l $7F71C0+($0C2*3) ; OW $51 Crossroads + Minish Stump sign (bank $6A)
   SEP #$20
   LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
@@ -50,6 +51,7 @@ MinishTutorialPointers:
   LDA.b #FaroreMeadowBlade_070>>16 : STA.l $7F71C2+($070*3)
   LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
   LDA.b #QuarterMagic_29A>>16 : STA.l $7F71C2+($29A*3)
+  LDA.b #AbyssConnectorSign_0C2>>16 : STA.l $7F71C2+($0C2*3)
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
   JSL Act3Dialogue_InstallMessagePointers
@@ -175,6 +177,21 @@ MasterSword_06F:
 assert pc() <= $6A9F00, "Minish tutorials crossed Bank $6A slice ($6A9800-$6A9EFF)"
 
 ; Tail of Bank $6A OcarinaEngine slice ($6AA000-$6AAFFF; engine ends ~$6AA37F).
+org $6AAD00 ; @manifest-org-bank=$6A
+AbyssConnectorSign_0C2:
+; Approved OW $51 Crossroads + SW Minish secret sign (scawful 2026-12-07).
+; North - Temporal Pyramid[2]East - Lupo Foothills[3]South - Forest of Dreams[K][V]Shrink at the stump to[V]slip between the west[V]twin stones.
+  db $0D, $28, $2B, $2D, $21, $59, $40, $59, $13, $1E, $26, $29, $28, $2B, $1A, $25
+  db $59, $0F, $32, $2B, $1A, $26, $22, $1D, $75, $04, $1A, $2C, $2D, $59, $40, $59
+  db $0B, $2E, $29, $28, $59, $05, $28, $28, $2D, $21, $22, $25, $25, $2C, $76, $12
+  db $28, $2E, $2D, $21, $59, $40, $59, $05, $28, $2B, $1E, $2C, $2D, $59, $28, $1F
+  db $59, $03, $2B, $1E, $1A, $26, $2C, $7E, $73, $12, $21, $2B, $22, $27, $24, $59
+  db $1A, $2D, $59, $2D, $21, $1E, $59, $2C, $2D, $2E, $26, $29, $59, $2D, $28, $73
+  db $2C, $25, $22, $29, $59, $1B, $1E, $2D, $30, $1E, $1E, $27, $59, $2D, $21, $1E
+  db $59, $30, $1E, $2C, $2D, $73, $2D, $30, $22, $27, $59, $2C, $2D, $28, $27, $1E
+  db $2C, $41, $7F
+assert pc() <= $6AAE00, "AbyssConnectorSign_0C2 crossed $6AAE00"
+
 org $6AAE00 ; @manifest-org-bank=$6A
 ImpaTelepathy_036:
 ; Source-owned override for vanilla $0036 (Impa Telepathic Abyss on Module $15 landing).
