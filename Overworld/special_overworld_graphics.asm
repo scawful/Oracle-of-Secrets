@@ -40,7 +40,7 @@ assert !LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY >= $008000 && !LYRA_CURRENT_RE
 assert (!LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY>>16) != $7E && (!LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY>>16) != $7F
 assert (!LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY&$FFFF)+((!SPECIAL_OVERWORLD_RESIDENT_END-!SPECIAL_OVERWORLD_RESIDENT_FIRST)*11) <= $10000
 assert Oracle_SpecialOverworldMainCache == $7E1E88
-!SpecialGraphicsDataBank = (!GfxRT_Bank<<16)
+!SpecialGraphicsDataBank = (!GfxRT_Bank)*$10000 ; no outer (...) -> avoids W65816_yy_x_does_not_exist
 
 namespace Oracle
 pushpc

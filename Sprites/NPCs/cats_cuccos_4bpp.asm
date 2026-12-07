@@ -9,15 +9,17 @@
 ;           - OW $00 (Toto Ranch, coexisting w/ RunningMan Slot 3) &
 ;             OW $23 (Wayward Village, coexisting w/ OldSnitch/RichardLady $3D Slot 3):
 ;             1,024 B (4x256 B/f, Row 0+1) -> VRAM $5200..$53FF (CHR $20..$3F)
-;           - OW $22, Room $0108, Room $0119:
+;           - OW $22, OW $23, Room $0108:
 ;             2,048 B (8x256 B/f) -> VRAM $5C00..$5FFF (CHR $C0..$FF), or
 ;             1,024 B -> $5C00..$5DFF (CHR $C0..$DF) if co-located w/ Cat $28
+;           - Room $0119 (Town Hall, coexisting w/ Blind's Hut Guy $29 $CA/$DA):
+;             1,024 B (4x256 B/f, Row 0+1) -> VRAM $5E00..$5FFF (CHR $E0..$FF)
 ;       * Village Cats ($28 Action 3, Data/graphics/npcs/village_cats_4bpp.4bpp, 8,192 B):
 ;           - Active coat slice (Grey/White/Brown/Orange) streamed WITHOUT Slot 1
 ;             ($5400..$57FF), so HylianGuard / WaywardNpc DMA NEVER overwrites Cats!
-;           - Cat-only scenes ($00F2/$0102/$0103/$0104/$0106/$0107/$010E/$0112/$0114/$011F):
+;           - Cat-only scenes ($00F2/$0102/$0104/$0106/$0107/$010E/$0112/$0114/$011F):
 ;             1,536 B (6x256 B/f, coat Rows 1..3) -> VRAM $5D00..$5FFF (CHR $D0..$FF)
-;           - Co-located w/ Cucco $0B (OW $23 / Room $0119):
+;           - Co-located w/ Cucco $0B or Slot-3-low NPCs (OW $23 / Room $0103 / Room $0119):
 ;             1,024 B (4x256 B/f, coat Rows 2..3) -> VRAM $5E00..$5FFF (CHR $E0..$FF)
 ;   - Safely preserves Abyss GBC ($7EF3CA == #$40) and non-village/credits scenes.
 ; =============================================================================
@@ -121,6 +123,7 @@ CatCucco_HasLiveCucco:
 ;      0 = Slot 3 full ($5C00..$5FFF, 8 stages)
 ;      1 = OW $00 Slot 0 high ($5200..$53FF, 4 stages, disjoint from RunningMan Slot 3)
 ;      2 = Slot 3 low ($5C00..$5DFF, 4 stages, co-located w/ Cat $28)
+;      3 = Slot 3 high ($5E00..$5FFF, 4 stages, preserves Slot-3-low NPCs in Room $0119)
 Cucco_IsActiveContext:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
@@ -142,9 +145,16 @@ Cucco_IsActiveContext:
   REP #$20
   LDA.l $7E00A0
   CMP.w #$0108 : BEQ .uw_ok
-  CMP.w #$0119 : BEQ .uw_ok
+  CMP.w #$0119 : BEQ .uw_119
   SEP #$20
   CLC
+  RTS
+.uw_119
+  SEP #$20
+  ; Room $0119 (Town Hall) hosts Blind's Hut Guy ($29, body $CA/$DA in $5C00..$5DFF);
+  ; place 4BPP Cuccos in Slot 3 high ($5E00..$5FFF) so $29 is never overwritten.
+  LDA.b #$03
+  SEC
   RTS
 .uw_ok
   SEP #$20
@@ -161,7 +171,7 @@ Cucco_IsActiveContext:
 
 ; Out: C=1 if current scene supports 4BPP Village Cats ($28), with A = desired Cat_StageMask:
 ;      0 = Rows 1..3 -> $5D00..$5FFF (6 stages)
-;      1 = Rows 2..3 -> $5E00..$5FFF (4 stages, co-located w/ Cucco $0B)
+;      1 = Rows 2..3 -> $5E00..$5FFF (4 stages, co-located w/ Cucco $0B or Slot-3-low NPCs)
 Cat_IsActiveContext:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
@@ -176,7 +186,7 @@ Cat_IsActiveContext:
   LDA.l $7E00A0
   CMP.w #$00F2 : BEQ .uw_ok
   CMP.w #$0102 : BEQ .uw_ok
-  CMP.w #$0103 : BEQ .uw_ok
+  CMP.w #$0103 : BEQ .uw_high_only ; Tavern hosts Innkeeper ($35: $C4/$D4,$CA/$DA) & $29 ($CA/$DA) in $5C00..$5DFF
   CMP.w #$0104 : BEQ .uw_ok
   CMP.w #$0106 : BEQ .uw_ok
   CMP.w #$0107 : BEQ .uw_ok
@@ -188,6 +198,9 @@ Cat_IsActiveContext:
   SEP #$20
   CLC
   RTS
+.uw_high_only
+  SEP #$20
+  BRA .shared_w_cucco
 .uw_ok
   SEP #$20
 .check_cucco
@@ -362,6 +375,7 @@ Cucco_NmiUpload:
   ; Mode 0: VRAM = $5C00 + s*$80 (8 stages -> 2,048 B)
   ; Mode 1: VRAM = $5200 + s*$80 (4 stages -> 1,024 B)
   ; Mode 2: VRAM = $5C00 + s*$80 (4 stages -> 1,024 B)
+  ; Mode 3: VRAM = $5E00 + s*$80 (4 stages -> 1,024 B)
   REP #$20
   LDA.l Cucco_VramState : AND.w #$0007
   PHA
@@ -371,10 +385,14 @@ Cucco_NmiUpload:
   ASL #7
   PHA
   SEP #$20
-  LDA.l Cucco_LayoutMode : CMP.b #$01 : BEQ .base_5200
+  LDA.l Cucco_LayoutMode
+  CMP.b #$01 : BEQ .base_5200
+  CMP.b #$03 : BEQ .base_5e00
     REP #$20 : PLA : CLC : ADC.w #$5C00 : BRA .set_vram
 .base_5200
-  REP #$20 : PLA : CLC : ADC.w #$5200
+  REP #$20 : PLA : CLC : ADC.w #$5200 : BRA .set_vram
+.base_5e00
+  REP #$20 : PLA : CLC : ADC.w #$5E00
 .set_vram
   STA.w $2116
   SEP #$20
@@ -543,13 +561,17 @@ Cucco_Draw4BppHook:
   TXA : AND.b #$03 : ASL #2 : ORA.b $06
   TAX
   LDA.l Cucco_LayoutMode : BEQ .tbl_full
-    ; Modes 1 & 2 carry Row 0+1 only (White 0..2, Gold 3)
+    ; Modes 1 ($20), 2 ($C0), & 3 ($E0) carry Row 0+1 only (White 0..2, Gold 3)
     LDA.l .chr_row0_only, X
     PHA
-    LDA.l Cucco_LayoutMode : CMP.b #$01 : BEQ .base_20
+    LDA.l Cucco_LayoutMode
+    CMP.b #$01 : BEQ .base_20
+    CMP.b #$03 : BEQ .base_e0
       PLA : CLC : ADC.b #$C0 : BRA .have_chr
   .base_20
     PLA : CLC : ADC.b #$20 : BRA .have_chr
+  .base_e0
+    PLA : CLC : ADC.b #$E0 : BRA .have_chr
 .tbl_full
   LDA.l .chr_full, X
 .have_chr

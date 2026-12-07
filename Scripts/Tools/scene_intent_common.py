@@ -540,6 +540,83 @@ def decode_tile16_table(rom: bytes) -> list[tuple[int, int, int, int]]:
     return out
 
 
+PC_OOST_HEADER = 0x07FF10
+OOST_FLAG_WORLD1_ACTIVE = 0x0001
+OOST_FLAG_WORLD2_ACTIVE = 0x0002
+OOST_FLAG_WORLD1_SPLIT_16K = 0x0004
+OOST_FLAG_WORLD2_SPLIT_16K = 0x0008
+
+
+def _lorom_snes_to_pc(snes: int) -> int:
+    """Convert a 24-bit LoROM SNES address to a ROM PC offset."""
+    bank = (snes >> 16) & 0x7F
+    addr = snes & 0xFFFF
+    return bank * 0x8000 + (addr - 0x8000 if addr >= 0x8000 else addr)
+
+
+def _decode_tile16_slice(rom: bytes, base_pc: int, count: int) -> list[tuple[int, int, int, int]]:
+    out: list[tuple[int, int, int, int]] = []
+    for i in range(count):
+        off = base_pc + i * 8
+        if off + 8 > len(rom):
+            break
+        out.append((
+            read_u16(rom, off),
+            read_u16(rom, off + 2),
+            read_u16(rom, off + 4),
+            read_u16(rom, off + 6),
+        ))
+    return out
+
+
+def decode_oost_world_tile16_tables(rom: bytes) -> dict[int, list[tuple[int, int, int, int]]]:
+    """Decode active OOST v1 per-world Tile16 tables (PC 0x07FF10, matches yaze oost_tile16_layout.h).
+
+    Returns a dict keyed by world index (1=DW/Abyss $40..$7F, 2=SW $80..$BF).
+    Empty dict on vanilla/legacy ROMs without a valid OOST v1 header.
+    """
+    if len(rom) < PC_OOST_HEADER + 32 or rom[PC_OOST_HEADER:PC_OOST_HEADER + 4] != b"OOST":
+        return {}
+    version = read_u16(rom, PC_OOST_HEADER + 4)
+    if version != 1:
+        return {}
+    flags = read_u16(rom, PC_OOST_HEADER + 6)
+    count = read_u16(rom, PC_OOST_HEADER + 8) or EXPANDED_TILE16_COUNT
+    w1_snes = int.from_bytes(rom[PC_OOST_HEADER + 0x10:PC_OOST_HEADER + 0x14], "little") & 0xFFFFFF
+    w2_snes = int.from_bytes(rom[PC_OOST_HEADER + 0x14:PC_OOST_HEADER + 0x18], "little") & 0xFFFFFF
+    w1_hi_snes = int.from_bytes(rom[PC_OOST_HEADER + 0x18:PC_OOST_HEADER + 0x1C], "little") & 0xFFFFFF
+    w2_hi_snes = int.from_bytes(rom[PC_OOST_HEADER + 0x1C:PC_OOST_HEADER + 0x20], "little") & 0xFFFFFF
+
+    def _decode_world(lo_snes: int, hi_snes: int, is_split: bool) -> list[tuple[int, int, int, int]] | None:
+        if not lo_snes:
+            return None
+        if is_split:
+            if not hi_snes:
+                return None
+            lo_count = min(count, 0x800)
+            hi_count = max(0, count - 0x800)
+            lo_pc = _lorom_snes_to_pc(lo_snes)
+            hi_pc = _lorom_snes_to_pc(hi_snes)
+            if lo_pc + lo_count * 8 <= len(rom) and hi_pc + hi_count * 8 <= len(rom):
+                return _decode_tile16_slice(rom, lo_pc, lo_count) + _decode_tile16_slice(rom, hi_pc, hi_count)
+            return None
+        base_pc = _lorom_snes_to_pc(lo_snes)
+        if base_pc + count * 8 <= len(rom):
+            return _decode_tile16_slice(rom, base_pc, count)
+        return None
+
+    tables: dict[int, list[tuple[int, int, int, int]]] = {}
+    if flags & OOST_FLAG_WORLD1_ACTIVE:
+        w1_table = _decode_world(w1_snes, w1_hi_snes, bool(flags & OOST_FLAG_WORLD1_SPLIT_16K))
+        if w1_table is not None:
+            tables[1] = w1_table
+    if flags & OOST_FLAG_WORLD2_ACTIVE:
+        w2_table = _decode_world(w2_snes, w2_hi_snes, bool(flags & OOST_FLAG_WORLD2_SPLIT_16K))
+        if w2_table is not None:
+            tables[2] = w2_table
+    return tables
+
+
 def decode_map32_table(rom: bytes) -> list[tuple[int, int, int, int]]:
     """Return list of (tl, tr, bl, br) Tile16 IDs for all Map32 definitions."""
     _, exp32 = ow_layout_flags(rom)

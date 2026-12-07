@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Fast (~5s), color-free, CI-friendly verification suite for Oracle of Secrets.
+# Strictly read-only against ROMs and live .yazeproj files.
+set -uo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: run_fast_tests.sh [--rom <path>] [--verbose] [--help]
+
+Runs fast static guardrails and LakeSNES/unit regression suites (~5-10s):
+  1. Scripts/Build/check_asm_hygiene.py
+  2. Scripts/Build/check_python_rom_writers.py
+  3. Scripts/Build/check_allocation_ownership.py
+  4. Scripts/Build/check_overworld_overlay_and_doors.py --rom <resolved_rom>
+  5. Scripts/Build/check_sprite_vram_collisions.py --rom <resolved_rom>
+  6. Fast unittest suites (guardrails, allocation ownership, Sprite-VRAM, LakeSNES)
+
+ROM resolution order (read-only):
+  1. --rom <path>
+  2. $OOS_LIVE_PROJECT_ROM (default: $HOME/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom)
+  3. <repo>/Roms/oos168.sfc
+EOF
+}
+
+script_dir="$(cd "$(dirname "$0")" && pwd -P)"
+repo_root="$(cd "$script_dir/../.." && pwd -P)"
+
+explicit_rom=""
+verbose=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --rom)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "ERROR: --rom requires a file path" >&2
+        exit 2
+      fi
+      explicit_rom="$2"
+      shift 2
+      ;;
+    --rom=*)
+      explicit_rom="${1#--rom=}"
+      if [[ -z "$explicit_rom" ]]; then
+        echo "ERROR: --rom requires a file path" >&2
+        exit 2
+      fi
+      shift
+      ;;
+    -v|--verbose)
+      verbose=1
+      shift
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+live_rom_default="${OOS_LIVE_PROJECT_ROM:-$HOME/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom}"
+fallback_rom="$repo_root/Roms/oos168.sfc"
+
+resolved_rom=""
+if [[ -n "$explicit_rom" ]]; then
+  if [[ ! -f "$explicit_rom" ]]; then
+    echo "ERROR: ROM not found: $explicit_rom" >&2
+    exit 2
+  fi
+  resolved_rom="$explicit_rom"
+elif [[ -f "$live_rom_default" ]]; then
+  resolved_rom="$live_rom_default"
+elif [[ -f "$fallback_rom" ]]; then
+  resolved_rom="$fallback_rom"
+else
+  echo "ERROR: No ROM found (checked $live_rom_default and $fallback_rom). Pass --rom <path>." >&2
+  exit 2
+fi
+
+if [[ "$resolved_rom" != /* ]]; then
+  resolved_rom="$(cd "$(dirname "$resolved_rom")" && pwd -P)/$(basename "$resolved_rom")"
+fi
+
+now_ms() {
+  python3 -c 'import time; print(int(time.monotonic() * 1000))'
+}
+
+format_elapsed() {
+  local elapsed_ms="$1"
+  python3 - "$elapsed_ms" <<'PY'
+import sys
+ms = int(sys.argv[1])
+print(f"{ms / 1000.0:.2f}s")
+PY
+}
+
+step_names=()
+step_statuses=()
+step_elapsed=()
+step_codes=()
+passed_count=0
+failed_count=0
+
+total_plan=6
+run_step() {
+  local name="$1"
+  shift
+  local start_ms end_ms elapsed_ms rc
+  echo "==> [$((passed_count + failed_count + 1))/$total_plan] $name"
+  start_ms="$(now_ms)"
+  (
+    cd "$repo_root" && "$@"
+  )
+  rc=$?
+  end_ms="$(now_ms)"
+  elapsed_ms=$((end_ms - start_ms))
+  step_names+=("$name")
+  step_elapsed+=("$(format_elapsed "$elapsed_ms")")
+  step_codes+=("$rc")
+  if [[ $rc -eq 0 ]]; then
+    step_statuses+=("PASS")
+    passed_count=$((passed_count + 1))
+  else
+    step_statuses+=("FAIL")
+    failed_count=$((failed_count + 1))
+    echo "[FAIL] $name exited with status $rc" >&2
+  fi
+  echo ""
+}
+
+suite_start_ms="$(now_ms)"
+
+echo "Oracle of Secrets Fast Verification"
+echo "Repo: $repo_root"
+echo "ROM:  $resolved_rom (read-only)"
+echo ""
+
+run_step "asm_hygiene" \
+  python3 "$repo_root/Scripts/Build/check_asm_hygiene.py" --root "$repo_root"
+
+run_step "python_rom_writers" \
+  python3 "$repo_root/Scripts/Build/check_python_rom_writers.py"
+
+run_step "allocation_ownership" \
+  python3 "$repo_root/Scripts/Build/check_allocation_ownership.py" --root "$repo_root"
+
+ow_args=(--root "$repo_root" --rom "$resolved_rom")
+vram_args=(--root "$repo_root" --rom "$resolved_rom")
+unittest_args=(-m unittest)
+if [[ $verbose -eq 1 ]]; then
+  ow_args+=(--verbose)
+  vram_args+=(--verbose)
+  unittest_args+=(-v)
+fi
+
+run_step "overworld_overlay_and_doors" \
+  python3 "$repo_root/Scripts/Build/check_overworld_overlay_and_doors.py" "${ow_args[@]}"
+
+run_step "sprite_vram_collisions" \
+  python3 "$repo_root/Scripts/Build/check_sprite_vram_collisions.py" "${vram_args[@]}"
+
+run_step "fast_unit_tests" \
+  python3 "${unittest_args[@]}" \
+    Tests/test_build_guardrails.py \
+    Tests/test_allocation_ownership.py \
+    Tests/test_sprite_vram_collisions.py \
+    Tests/test_time_system_vram_stability.py \
+    Tests/test_town_sprite_thinning_guard.py \
+    Tests/test_cats_cuccos_minecarts_4bpp.py \
+    Tests/test_ranch_npcs_and_powder_malon.py \
+    Scripts/Build/tests/test_special_overworld_graphics.py
+
+suite_end_ms="$(now_ms)"
+suite_elapsed="$(format_elapsed $((suite_end_ms - suite_start_ms)))"
+
+echo "Fast Verification Summary"
+echo "------------------------------------------------------------------------"
+idx=0
+total_steps="${#step_names[@]}"
+while [[ $idx -lt $total_steps ]]; do
+  printf "[%-4s] %-32s (%s, exit %s)\n" \
+    "${step_statuses[$idx]}" \
+    "${step_names[$idx]}" \
+    "${step_elapsed[$idx]}" \
+    "${step_codes[$idx]}"
+  idx=$((idx + 1))
+done
+echo "------------------------------------------------------------------------"
+if [[ $failed_count -eq 0 ]]; then
+  echo "RESULT: PASS ($passed_count/$total_steps passed, 0 failed in $suite_elapsed)"
+  exit 0
+else
+  echo "RESULT: FAIL ($passed_count/$total_steps passed, $failed_count failed in $suite_elapsed)"
+  exit 1
+fi

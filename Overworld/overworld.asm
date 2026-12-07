@@ -3,9 +3,20 @@
 incsrc "Overworld/music_cache.asm"
 incsrc "Overworld/aux_palette_extension.asm"
 
-; Random chance of hearts from bush instead of guards
+; Random chance of hearts and small magic jars from bushes instead of guards/excess rupees
+; Table: Overworld_SubstituteAlternateSecret.secret_index ($1AFBBB-$1AFBC2 LW, $1AFBC3-$1AFBCA DW)
+; Prize masks for slots 2, 6 (LW) and 10, 14 (DW) are $00, so small magic ($0C -> Sprite $DF)
+; drops on all overworld screens (2/8 of alternate drops = 6.25% per unseeded bush).
+assert read1($1AFBBD) == $01 && read1($1AFBC1) == $01, "LW bush drop table moved"
+assert read1($1AFBC5) == $01 && read1($1AFBC9) == $01, "DW bush drop table moved"
+assert read1($1AFBCD) == $00 && read1($1AFBD1) == $00, "LW bush drop mask moved"
+assert read1($1AFBD5) == $00 && read1($1AFBD9) == $00, "DW bush drop mask moved"
+org $1AFBBD : db $0C ; Small Magic (LW slot 2) ; @hook module=Overworld kind=data protected_size=1 name=BushDropSmallMagicLW2
 org $1AFBBF : db $0B ; Heart Index
+org $1AFBC1 : db $0C ; Small Magic (LW slot 6) ; @hook module=Overworld kind=data protected_size=1 name=BushDropSmallMagicLW6
+org $1AFBC5 : db $0C ; Small Magic (DW slot 10) ; @hook module=Overworld kind=data protected_size=1 name=BushDropSmallMagicDW10
 org $1AFBC7 : db $0B ; Heart Index
+org $1AFBC9 : db $0C ; Small Magic (DW slot 14) ; @hook module=Overworld kind=data protected_size=1 name=BushDropSmallMagicDW14
 org $1AFBD7 : db $00
 
 ; Boat rooms ($00AB/$00E9) play muffled indoor rain SFX during the Part 0

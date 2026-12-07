@@ -718,6 +718,58 @@
     "shared:Overworld/lyra_sea_quests.asm": {
       "source_set": "shared",
       "path": "Overworld/lyra_sea_quests.asm"
+    },
+    "shared:Core/nmi_arbiter.asm": {
+      "source_set": "shared",
+      "path": "Core/nmi_arbiter.asm"
+    },
+    "shared:Sprites/Objects/minecart_4bpp.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Objects/minecart_4bpp.asm"
+    },
+    "shared:Sprites/NPCs/cats_cuccos_4bpp.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/cats_cuccos_4bpp.asm"
+    },
+    "shared:Sprites/NPCs/running_man_4bpp.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/running_man_4bpp.asm"
+    },
+    "shared:Sprites/NPCs/wayward_villager.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/wayward_villager.asm"
+    },
+    "shared:Sprites/Enemies/hylian_guard.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/hylian_guard.asm"
+    },
+    "shared:Sprites/Bosses/wolfos.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/wolfos.asm"
+    },
+    "shared:Sprites/Bosses/king_dodongo_4bpp.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/king_dodongo_4bpp.asm"
+    },
+    "shared:Sprites/Bosses/kydrog_4bpp.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/kydrog_4bpp.asm"
+    },
+    "shared:Sprites/NPCs/mask_salesman.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/mask_salesman.asm"
+    },
+    "shared:Sprites/NPCs/mm_deku_cast.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/mm_deku_cast.asm"
+    },
+    "shared:Sprites/NPCs/sky_loomi.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/sky_loomi.asm"
+    },
+    "shared:Sprites/NPCs/maple_event.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/maple_event.asm"
     }
   },
   "claims": [
@@ -6562,7 +6614,7 @@
       "aliases": [],
       "anchors": [
         "SkyD8_LyraDropPending    = $7F5F36",
-        "MidframeGuards_WramEnd   = $7F5F37"
+        "MidframeGuards_WramEnd   = $7F5F38"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
@@ -7506,6 +7558,933 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "FrogChoir_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "night_poe_nmi_wram_7f540a",
+      "owner": "Night Poe Slot-3 NMI VRAM cache ($7F540A-$7F540C)",
+      "space": "wram",
+      "base": 8344586,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F540A..$7F540C).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "NightPoe_VramState      = $7F540A",
+        "NightPoe_LastInd        = $7F540C"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "NightPoe_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "lyra_sea_nmi_wram_7f540d",
+      "owner": "Lyra Sea Cheep/Blooper NMI VRAM cache ($7F540D-$7F540F)",
+      "space": "wram",
+      "base": 8344589,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F540D..$7F540F).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "LyraSea_VramState       = $7F540D",
+        "LyraSea_LastInd         = $7F540F"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "LyraSea_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "goron_cast_nmi_wram_7f57b1",
+      "owner": "Goron Cast Slot-1 NMI VRAM & SP-6 cache ($7F57B1-$7F57B6)",
+      "space": "wram",
+      "base": 8345521,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F57B1..$7F57B6).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "GoronCast_VramState        = $7F57B1",
+        "GoronCast_PalHour          = $7F57B6"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "GoronCast_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mm_deku_nmi_wram_7f57b7",
+      "owner": "MM Deku Cast Slot-1 NMI VRAM & SP-6 cache ($7F57B7-$7F57BD)",
+      "space": "wram",
+      "base": 8345527,
+      "size": 7,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 7-byte dynamic NMI uploader WRAM slice ($7F57B7..$7F57BD).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/mm_deku_cast.asm"
+      ],
+      "anchors": [
+        "MmDeku_VramState           = $7F57B7",
+        "MmDeku_PalPreset           = $7F57BD"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MmDeku_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sea_zora_cast_nmi_wram_7f57be",
+      "owner": "Sea Zora Cast Slot-1 NMI VRAM & palette cache ($7F57BE-$7F57C3)",
+      "space": "wram",
+      "base": 8345534,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F57BE..$7F57C3).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "SeaZoraCast_VramState      = $7F57BE",
+        "SeaZoraCast_PalHour        = $7F57C3"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SeaZoraCast_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mm_hms_nmi_wram_7f57c4",
+      "owner": "Happy Mask Salesman Slot-1 NMI VRAM & SP-6 cache ($7F57C4-$7F57C7)",
+      "space": "wram",
+      "base": 8345540,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte dynamic NMI uploader WRAM slice ($7F57C4..$7F57C7).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/mask_salesman.asm"
+      ],
+      "anchors": [
+        "MmHms_VramState            = $7F57C4",
+        "MmHms_PalSynced            = $7F57C7"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MmHms_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "nmi_custom_dma_wram_7f57d1",
+      "owner": "NMI custom Slot-1 DMA per-VBlank mutex flag ($7F57D1)",
+      "space": "wram",
+      "base": 8345553,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte dynamic NMI uploader WRAM slice ($7F57D1..$7F57D1).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Core/nmi_arbiter.asm"
+      ],
+      "anchors": [
+        "Nmi_CustomDmaUsed          = $7F57D1"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Nmi_CustomDmaUsed",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "korok_nmi_wram_7f57d2",
+      "owner": "Korok 24-stage NMI VRAM streamer state ($7F57D2)",
+      "space": "wram",
+      "base": 8345554,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte dynamic NMI uploader WRAM slice ($7F57D2..$7F57D2).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "Korok_VramState            = $7F57D2"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Korok_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "hylian_guard_nmi_wram_7f57d8",
+      "owner": "Hylian Guard Slot-1 NMI VRAM & palette cache ($7F57D8-$7F57DF)",
+      "space": "wram",
+      "base": 8345560,
+      "size": 8,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 8-byte dynamic NMI uploader WRAM slice ($7F57D8..$7F57DF).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Enemies/hylian_guard.asm"
+      ],
+      "anchors": [
+        "HylianGuard_VramState      = $7F57D8",
+        "HylianGuard_CacheVal       = $7F57DF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "HylianGuard_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "hylian_guard_palc7_wram_7f57e4",
+      "owner": "Hylian Guard tinted SP-5 C7 shadow word ($7F57E4-$7F57E5)",
+      "space": "wram",
+      "base": 8345572,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte dynamic NMI uploader WRAM slice ($7F57E4..$7F57E5).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Enemies/hylian_guard.asm"
+      ],
+      "anchors": [
+        "HylianGuard_PalC7          = $7F57E4"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "HylianGuard_PalC7",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "wayward_npc_nmi_wram_7f57ea",
+      "owner": "Wayward Village NPCs & Traveler Slot-1 NMI VRAM cache ($7F57EA-$7F57F1)",
+      "space": "wram",
+      "base": 8345578,
+      "size": 8,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 8-byte dynamic NMI uploader WRAM slice ($7F57EA..$7F57F1).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/wayward_villager.asm"
+      ],
+      "anchors": [
+        "WaywardNpc_VramState       = $7F57EA",
+        "WaywardNpc_VramPack        = $7F57F1"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "WaywardNpc_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "deku_baba_nmi_wram_7f57f2",
+      "owner": "Deku Baba NMI VRAM streamer cache ($7F57F2-$7F57F4)",
+      "space": "wram",
+      "base": 8345586,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F57F2..$7F57F4).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "DekuBaba_VramState         = $7F57F2",
+        "DekuBaba_LastInd           = $7F57F4"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "DekuBaba_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "deku_leaf_nmi_wram_7f57f5",
+      "owner": "Deku Leaf NMI VRAM streamer cache ($7F57F5-$7F57F7)",
+      "space": "wram",
+      "base": 8345589,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F57F5..$7F57F7).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Overworld/custom_gfx.asm"
+      ],
+      "anchors": [
+        "DekuLeaf_VramState         = $7F57F5",
+        "DekuLeaf_LastInd           = $7F57F7"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "DekuLeaf_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "pig_moblin_nmi_wram_7f57fc",
+      "owner": "Pig Moblin NMI VRAM streamer cache ($7F57FC-$7F57FE)",
+      "space": "wram",
+      "base": 8345596,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F57FC..$7F57FE).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Enemies/pig_moblin.asm"
+      ],
+      "anchors": [
+        "PigMoblin_VramState        = $7F57FC",
+        "PigMoblin_LastInd          = $7F57FE"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "PigMoblin_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "maple_event_nmi_wram_7f5a58",
+      "owner": "Overworld Maple Event Slot-1 NMI VRAM & runtime slice ($7F5A58-$7F5A88)",
+      "space": "wram",
+      "base": 8346200,
+      "size": 49,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 49-byte dynamic NMI uploader WRAM slice ($7F5A58..$7F5A88).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/maple_event.asm"
+      ],
+      "anchors": [
+        "MapleEvent_VramState     = $7F5A58",
+        "MapleEvent_WramEnd       = $7F5A89"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MapleEvent_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_gbc_enemies_nmi_wram_7f5aa0",
+      "owner": "Eon Abyss GBC Enemies Slot-1 NMI VRAM cache ($7F5AA0-$7F5AA3)",
+      "space": "wram",
+      "base": 8346272,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte dynamic NMI uploader WRAM slice ($7F5AA0..$7F5AA3).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "AbyssGbcEnm_VariantsVramState = $7F5AA0",
+        "AbyssGbcEnm_PoesStage         = $7F5AA3"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "AbyssGbcEnm_VariantsVramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_npc_nmi_wram_7f5ab0",
+      "owner": "Eon Abyss GBC NPCs Slot-3 NMI VRAM & palette cache ($7F5AB0-$7F5AB6)",
+      "space": "wram",
+      "base": 8346288,
+      "size": 7,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 7-byte dynamic NMI uploader WRAM slice ($7F5AB0..$7F5AB6).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "AbyssNpc_LoadedPack  = $7F5AB0",
+        "AbyssNpc_AnimTick    = $7F5AB6"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "AbyssNpc_LoadedPack",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "stretch_mushroom_nmi_wram_7f5ab7",
+      "owner": "MC Stretch-Mushroom Slot-2 NMI VRAM cache ($7F5AB7-$7F5AB9)",
+      "space": "wram",
+      "base": 8346295,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5AB7..$7F5AB9).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "StretchMushroom_VramState = $7F5AB7",
+        "StretchMushroom_LastInd   = $7F5AB9"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "StretchMushroom_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "puffstool_nmi_wram_7f5aba",
+      "owner": "Puffstool Slot-3 NMI VRAM cache ($7F5ABA-$7F5ABC)",
+      "space": "wram",
+      "base": 8346298,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5ABA..$7F5ABC).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "Puffstool_VramState = $7F5ABA",
+        "Puffstool_LastInd   = $7F5ABC"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Puffstool_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "slot1_lane_ind_cache_wram_7f5ac0",
+      "owner": "NMI Arbiter 12-owner Slot-1 indoor cache ($7F5AC0-$7F5ACB)",
+      "space": "wram",
+      "base": 8346304,
+      "size": 12,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 12-byte dynamic NMI uploader WRAM slice ($7F5AC0..$7F5ACB).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Core/nmi_arbiter.asm"
+      ],
+      "anchors": [
+        "Slot1_LaneIndCache   = $7F5AC0"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Slot1_LaneIndCache",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "glacia_witches_nmi_wram_7f5acc",
+      "owner": "Glacia Koume & Kotake Slot-2 NMI VRAM cache ($7F5ACC-$7F5ACF)",
+      "space": "wram",
+      "base": 8346316,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte dynamic NMI uploader WRAM slice ($7F5ACC..$7F5ACF).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "GlaciaWitches_VramState = $7F5ACC",
+        "GlaciaWitches_FlashStep = $7F5ACF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "GlaciaWitches_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "wind_tribe_nmi_wram_7f5ad5",
+      "owner": "Wind Tribe Slot-2 NMI VRAM cache ($7F5AD5-$7F5AD7)",
+      "space": "wram",
+      "base": 8346325,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5AD5..$7F5AD7).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "WindTribe_VramState = $7F5AD5",
+        "WindTribe_LastInd   = $7F5AD7"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "WindTribe_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_loomi_nmi_wram_7f5ad8",
+      "owner": "Sky Loomi Slot-1 NMI VRAM cache ($7F5AD8-$7F5ADA)",
+      "space": "wram",
+      "base": 8346328,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5AD8..$7F5ADA).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/sky_loomi.asm"
+      ],
+      "anchors": [
+        "SkyLoomi_VramState  = $7F5AD8",
+        "SkyLoomi_LastInd    = $7F5ADA"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyLoomi_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "running_man_nmi_wram_7f5adb",
+      "owner": "Running Man Slot-3 NMI VRAM cache ($7F5ADB-$7F5ADD)",
+      "space": "wram",
+      "base": 8346331,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5ADB..$7F5ADD).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/running_man_4bpp.asm"
+      ],
+      "anchors": [
+        "RunningMan_VramState = $7F5ADB",
+        "RunningMan_LastInd   = $7F5ADD"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "RunningMan_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "minecart_nmi_wram_7f5ae0",
+      "owner": "Minecart/SwitchTrack Slot-1 4BPP NMI VRAM cache ($7F5AE0-$7F5AE5)",
+      "space": "wram",
+      "base": 8346336,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F5AE0..$7F5AE5).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Objects/minecart_4bpp.asm"
+      ],
+      "anchors": [
+        "Minecart_VramState   = $7F5AE0",
+        "Minecart_LastWorld   = $7F5AE5"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Minecart_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "cat_nmi_wram_7f5ae6",
+      "owner": "Village Cats 4BPP Slot-3 NMI VRAM cache ($7F5AE6-$7F5AEB)",
+      "space": "wram",
+      "base": 8346342,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F5AE6..$7F5AEB).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/cats_cuccos_4bpp.asm"
+      ],
+      "anchors": [
+        "Cat_VramState        = $7F5AE6",
+        "Cat_StageMask        = $7F5AEB"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Cat_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "cucco_nmi_wram_7f5aec",
+      "owner": "Village Cuccos 4BPP Slot-3/Slot-0hi NMI VRAM cache ($7F5AEC-$7F5AEF)",
+      "space": "wram",
+      "base": 8346348,
+      "size": 4,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 4-byte dynamic NMI uploader WRAM slice ($7F5AEC..$7F5AEF).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/cats_cuccos_4bpp.asm"
+      ],
+      "anchors": [
+        "Cucco_VramState      = $7F5AEC",
+        "Cucco_LayoutMode     = $7F5AEF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Cucco_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "king_dodongo_nmi_wram_7f5af0",
+      "owner": "King Dodongo 4BPP NMI VRAM & SP-5 guard ($7F5AF0-$7F5AF4)",
+      "space": "wram",
+      "base": 8346352,
+      "size": 5,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 5-byte dynamic NMI uploader WRAM slice ($7F5AF0..$7F5AF4).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/king_dodongo_4bpp.asm"
+      ],
+      "anchors": [
+        "KingDodongo_VramState  = $7F5AF0",
+        "KingDodongo_DmaCtrl    = $7F5AF4"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "KingDodongo_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "kydrog_4bpp_nmi_wram_7f5af5",
+      "owner": "Captain Kydrog 4BPP NMI VRAM & SP-4 guard ($7F5AF5-$7F5AFA)",
+      "space": "wram",
+      "base": 8346357,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F5AF5..$7F5AFA).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/kydrog_4bpp.asm"
+      ],
+      "anchors": [
+        "Kydrog4bpp_VramState   = $7F5AF5",
+        "Kydrog4bpp_StageEnd    = $7F5AFA"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Kydrog4bpp_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "d1_boss_gfx_nmi_wram_7f5afb",
+      "owner": "D1 Boss/Miniboss NMI VRAM streamer cache ($7F5AFB-$7F5AFC)",
+      "space": "wram",
+      "base": 8346363,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte dynamic NMI uploader WRAM slice ($7F5AFB..$7F5AFC).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/manhandla.asm"
+      ],
+      "anchors": [
+        "D1BossGfx_VramState    = $7F5AFB",
+        "D1BossGfx_LoadedRoom   = $7F5AFC"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "D1BossGfx_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "grotto_manhandla_nmi_wram_7f5afd",
+      "owner": "Grotto Manhandla NMI VRAM streamer state ($7F5AFD)",
+      "space": "wram",
+      "base": 8346365,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte dynamic NMI uploader WRAM slice ($7F5AFD..$7F5AFD).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/manhandla_grotto.asm"
+      ],
+      "anchors": [
+        "GrottoManhandla_VramState = $7F5AFD"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "GrottoManhandla_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "nmi_arbiter_slot1_wram_7f5f02",
+      "owner": "NMI Arbiter Slot-1 mirror/area cache & counters ($7F5F02-$7F5F21)",
+      "space": "wram",
+      "base": 8347394,
+      "size": 32,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 32-byte dynamic NMI uploader WRAM slice ($7F5F02..$7F5F21).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Core/nmi_arbiter.asm"
+      ],
+      "anchors": [
+        "Slot1_LaneVramMirror      = $7F5F02",
+        "NmiArbiter_DiagFlags      = $7F5F20"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Slot1_LaneVramMirror",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "wolfos_nmi_wram_7f5f22",
+      "owner": "Wolfos 16-stage NMI VRAM streamer cache ($7F5F22-$7F5F24)",
+      "space": "wram",
+      "base": 8347426,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte dynamic NMI uploader WRAM slice ($7F5F22..$7F5F24).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/wolfos.asm"
+      ],
+      "anchors": [
+        "Wolfos_VramState         = $7F5F22",
+        "Wolfos_LastInd           = $7F5F24"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Wolfos_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "garo_nmi_wram_7f5f7c",
+      "owner": "Desert Garo 4-stage NMI VRAM & duel state ($7F5F7C-$7F5F81)",
+      "space": "wram",
+      "base": 8347516,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte dynamic NMI uploader WRAM slice ($7F5F7C..$7F5F81).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "Garo_VramState          = $7F5F7C",
+        "GaroDuel_Facing         = $7F5F81"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Garo_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_boss_nmi_wram_7f5f86",
+      "owner": "Eon Abyss GBC Mini-Boss 16-stage NMI VRAM & shockwave slice ($7F5F86-$7F5F91)",
+      "space": "wram",
+      "base": 8347526,
+      "size": 12,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 12-byte dynamic NMI uploader WRAM slice ($7F5F86..$7F5F91).",
+      "reset": "Cleared on room/area transition or scene VRAM epoch reset.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "AbyssBoss_NmiState   = $7F5F86",
+        "AbyssBoss_ActiveSlot = $7F5F91"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "AbyssBoss_NmiState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "d8_boss_nmi_wram_7f5f25",
+      "owner": "D8 Boss GFX NMI sync state ($7F5F25)",
+      "space": "wram",
+      "base": 8347429,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte dynamic NMI uploader WRAM slice ($7F5F25).",
+      "reset": "Cleared on room/area transition.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "D8Boss_NmiState          = $7F5F25"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "D8Boss_NmiState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "goldstar_nmi_wram_7f5f26",
+      "owner": "Goldstar directional handle/link NMI DMA queue ($7F5F26-$7F5F28)",
+      "space": "wram",
+      "base": 8347430,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 3-byte NMI DMA queue state ($7F5F26..$7F5F28) between D8Boss_NmiState and Slingshot_NmiPending.",
+      "reset": "Cleared after VBlank DMA completion or room/area transition.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "Goldstar_NmiPending      = $7F5F26",
+        "Goldstar_HandleSrc       = $7F5F27"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Goldstar_NmiPending",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_arrive_area_wram_7f5f37",
+      "owner": "Sky D8/D7 KORL Arrival Target OW Area ($7F5F37)",
+      "space": "wram",
+      "base": 8347447,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte OW arrival target area ($A4 or $B7) immediately after SkyD8_LyraDropPending ($7F5F36).",
+      "reset": "Cleared on arrival choreography completion.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "SkyD8_ArriveArea         = $7F5F37",
+        "MidframeGuards_WramEnd   = $7F5F38"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8_ArriveArea",
         "bank00_mirror": false
       }
     }

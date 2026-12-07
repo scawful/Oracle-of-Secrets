@@ -289,6 +289,7 @@ class OverworldContext:
         self.tail_bank = self.native_tables.get("_tail_actor_bank", 0x4C)
         self.map32_table = ctp.decode_map32_table(rom)
         self.tile16_table = sic.decode_tile16_table(rom)
+        self.world_tile16_tables = sic.decode_oost_world_tile16_tables(rom)
         self.ow_tt = list(rom[sic.PC_TILETYPE:sic.PC_TILETYPE + 0x200])
         self.page_tile16 = load_page_tile16_overrides(rom, self.capacity)
         self.edge_perms = load_lyra_edge_permissions(root)
@@ -354,12 +355,14 @@ class OverworldContext:
         return parent, sz, g
 
     def tile16_words(self, map_id: int, tid: int) -> tuple[int, int, int, int]:
-        """Resolve (tl, tr, bl, br) Tile8 words honoring rev5 Record 413 page overrides."""
+        """Resolve (tl, tr, bl, br) Tile8 words honoring rev5 Record 413 page overrides and OOST v1 world banks."""
         override = self.page_tile16.get((map_id, tid))
         if override is not None:
             return override
-        if 0 <= tid < len(self.tile16_table):
-            return self.tile16_table[tid]
+        world = map_id // 0x40
+        table = self.world_tile16_tables.get(world, self.tile16_table)
+        if 0 <= tid < len(table):
+            return table[tid]
         return (0, 0, 0, 0)
 
     def tile16_quadrant_types(self, map_id: int, tid: int) -> tuple[int, int, int, int]:

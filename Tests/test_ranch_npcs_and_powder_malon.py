@@ -552,6 +552,26 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         self.assertEqual(h.get(wt.SPR_STATE + 2), 0x09, "OW $00 Ranch Cucco must NEVER be thinned!")
         self.assertEqual(h.get(wt.SPR_STATE + 3), 0x00, "Hostile enemy beside Talon must still be thinned!")
 
+        # OW $23 (Wayward Village) daytime (13:00, Anju off-duty): Cuccos ($0B) MUST survive right beside live $30 villagers!
+        hv = self.new_harness()
+        hv.put(0x10, 0x09)
+        hv.put(0x8A, 0x23)  # Wayward Village
+        hv.put(wt.TIME_HOURS, 13)
+        hv.put(wt.SPR_STATE + 1, 0x09)
+        hv.put(wt.SPR_TYPE + 1, 0x30)  # Live Wayward villager (not Anju)
+        hv.put(wt.SPR_SUBTYPE + 1, 0x01)
+        hv.set_spr_pos(0x0D40, 0x0900, 1)
+        hv.put(wt.SPR_STATE + 2, 0x09)
+        hv.put(wt.SPR_TYPE + 2, 0x0B)  # Wayward Village Cucco right beside villager
+        hv.set_spr_pos(0x0D48, 0x0904, 2)
+        hv.put(wt.SPR_STATE + 3, 0x09)
+        hv.put(wt.SPR_TYPE + 3, 0x08)  # Hostile Octorok right beside villager
+        hv.set_spr_pos(0x0D48, 0x0904, 3)
+
+        hv.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(hv.get(wt.SPR_STATE + 2), 0x09, "OW $23 Wayward Village Cucco must NEVER be thinned!")
+        self.assertEqual(hv.get(wt.SPR_STATE + 3), 0x00, "Hostile enemy beside Wayward villager must still be thinned!")
+
     def test_08_stager_guardrails_and_cas_revert_roundtrip(self) -> None:
         # 1. Protected path refusals
         for bad in (

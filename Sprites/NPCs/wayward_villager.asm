@@ -1573,9 +1573,9 @@ assert WaywardTravel_AreaLut_End-WaywardTravel_AreaLut == 64
 
 ; 256-byte SprType LUT for WaywardTravel_ThinRoadEnemies:
 ;   $00 = clearable road enemy, $01 = Slot-1 $BC guard, $02 = protected ID,
-;   $04 = conditional Cucco ($0B: cleared unless Anju $06 live), $80 = $30 traveler
+;   $04 = conditional Cucco (unused; $0B Cuccos are now $02 protected village wildlife), $80 = $30 traveler
 WaywardTravel_ThinClassLut:
-  db $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $04, $00, $00, $00, $00 ; $00-$0F ($07,$0B)
+  db $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $02, $00, $00, $00, $00 ; $00-$0F ($07,$0B)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $10-$1F
   db $00, $00, $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $02, $00, $02 ; $20-$2F ($25,$2D,$2F)
   db $80, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $02, $00, $00 ; $30-$3F ($30,$3C,$3D)

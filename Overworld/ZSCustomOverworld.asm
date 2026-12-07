@@ -6793,6 +6793,15 @@ Sprite_LoadGfxProperties_Interupt:
     SEP #$30
     ; Reset all dynamic NMI VRAM & palette caches when sprite VRAM ($5000-$5FFF)
     ; reloads so leaving a house/dungeon back onto the same $8A area re-streams.
+    ; Skip wiping live caches on an in-place OW table refresh ($10==$09, $11==$00,
+    ; GfxLastMode==$09, same GfxLastArea==$8A) where sprite VRAM was not reloaded
+    ; (e.g., hourly palette rollover or song tint), avoiding 4-8f NPC blink-outs.
+    LDA.b $10 : CMP.b #$09 : BNE .reset_vram_caches
+    LDA.b $11 : BNE .reset_vram_caches
+    LDA.l TimeState.GfxLastMode : CMP.b #$09 : BNE .reset_vram_caches
+    LDA.b $8A : CMP.l TimeState.GfxLastArea : BNE .reset_vram_caches
+      BRL .skip_vram_cache_reset
+    .reset_vram_caches
     if defined("DYNAMIC_VRAM_WRAM_DEFINED")
       LDA.b #$00
       STA.l Oracle_NightPoe_VramState
@@ -6892,6 +6901,7 @@ Sprite_LoadGfxProperties_Interupt:
     if defined("MIDFRAME_NMI_WRAM_DEFINED") && not(defined("DYNAMIC_VRAM_WRAM_DEFINED"))
       LDA.b #$00 : STA.l Oracle_Wolfos_VramState
     endif
+    .skip_vram_cache_reset
     JSL Oracle_CheckIfNight
     REP #$30
     AND.w #$00FF

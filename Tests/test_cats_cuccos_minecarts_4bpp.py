@@ -638,6 +638,48 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual(h3.tabulated_calls, [])
         self.assertEqual(h3.cpu.a & 0xFF, 0x06)
 
+        # 4) Room $0103 (Tavern): Cat ($28) forces StageMask=1 ($5E00..$5FFF) even without Cuccos,
+        # preserving Innkeeper ($35: $C4/$D4,$CA/$DA) & Blind's Hut Guy ($29: $CA/$DA) in $5C00..$5DFF.
+        h4 = self._new()
+        h4.put(0x1B, 0x01)
+        h4.put16(0xA0, 0x0103)
+        h4.put(SPR_STATE + 3, 0x09)
+        h4.put(SPR_TYPE + 3, 0x28)
+        h4.put(SPR_DELAY + 3, 0x03)
+        h4.put16(0x0ADC, 0x1E00)
+        h4.call_jsl(h4.addr("Cat_EnsureVramLoaded"), x=3, dbr=0x06)
+        self.assertEqual(h4.get(CAT_STAGE_MASK), 0x01)
+        self.assertEqual(h4.get(CAT_COAT_PAGE), 0x03)  # Orange Ginger
+        for _ in range(4):
+            h4.call_jsl(cat_nmi, mf=True, xf=False)
+            self.assertTrue(h4.cpu.c)
+        self.assertEqual(h4.get(CAT_VRAM_STATE), 0x01)
+        self.assertEqual([(vm, sz) for vm, _, sz in h4.dmas], [(0x5E00 + s * 0x80, 256) for s in range(4)])
+
+        # 5) Room $0119 (Town Hall): Cucco ($0B) uses LayoutMode=3 ($5E00..$5FFF, CHR $E0..$EC),
+        # preserving Blind's Hut Guy ($29: $CA/$DA) in $5C00..$5DFF.
+        cucco_draw = self._new().addr("Test_CuccoDrawCall")
+        cuccos_raw = (ROOT / "Data/graphics/npcs/village_cuccos_4bpp.4bpp").read_bytes()
+        h5 = self._new()
+        h5.put(0x1B, 0x01)
+        h5.put16(0xA0, 0x0119)
+        h5.put(SPR_STATE + 0, 0x09)
+        h5.put(SPR_TYPE + 0, 0x0B)
+        h5.put16(0x0ADC, 0x1E00)
+        h5.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual(h5.get(CUCCO_LAYOUT_MODE), 0x03)
+        for _ in range(4):
+            h5.call_jsl(cucco_nmi, mf=True, xf=False)
+            self.assertTrue(h5.cpu.c)
+        self.assertEqual(h5.get(CUCCO_VRAM_STATE), 0x01)
+        self.assertEqual([(vm, sz) for vm, _, sz in h5.dmas], [(0x5E00 + s * 0x80, 256) for s in range(4)])
+        self.assertEqual(b"".join(h5.vram_slots[0x5E00 + s * 0x80] for s in range(4)), cuccos_raw[:1024])
+        h5.screen = (0x0060, 0x0070)
+        h5.put(SPR_GFX + 0, 0x00)
+        h5.put(SPR_PROPS + 0, 0x00)
+        h5.call_jsl(cucco_draw, x=0, dbr=0x06)
+        self.assertEqual((h5.get(OAM + 2), h5.get(OAM + 3)), (0xE0, 0x29))
+
 
 if __name__ == "__main__":
     unittest.main()

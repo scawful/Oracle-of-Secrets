@@ -370,6 +370,12 @@ echo "[*] Validating expanded message source contract..."
 run_check message_source 1 python3 "$repo_root/Scripts/Generate/validate_expanded_message_source.py" \
   --root "$repo_root"
 
+# Reject 8-bit relative branch instructions with 4-6 hex digit literal targets
+# (Asar silently truncates e.g. `BNE $06ED9F` into signed 8-bit `D0 9F`).
+echo "[*] Validating ASM hygiene..."
+run_check asm_hygiene 1 python3 "$repo_root/Scripts/Build/check_asm_hygiene.py" \
+  --root "$repo_root"
+
 # Overlays and engine/ASM consumers draw or match Tile16 IDs by number.
 echo "[*] Validating overlay and engine Tile16 pins..."
 run_check overlay_tile16 "$(check_required overlay_tile16 1)" python3 "$repo_root/Scripts/Build/check_overlay_tile16.py" \
@@ -377,9 +383,20 @@ run_check overlay_tile16 "$(check_required overlay_tile16 1)" python3 "$repo_roo
 run_check tile16_pins "$(check_required tile16_pins 1)" python3 "$repo_root/Scripts/Build/check_tile16_pins.py" \
   --rom "$base_rom"
 
+# Subscreen/weather overlay Tile8 slot invariance (0x9F Rain Slot 7 0x5B, etc.)
+# and OW building entrance dy=0 hood priority (P!=0000).
+echo "[*] Validating overworld overlays and entrance door hoods..."
+run_check overworld_overlay_and_doors 1 python3 "$repo_root/Scripts/Build/check_overworld_overlay_and_doors.py" \
+  --root "$repo_root" --rom "$base_rom"
+
 # Validate ROM-free graphics manifest, 3BPP/4BPP indices, wall-kit slots, OOSG layouts, and protected shared global sheets.
 echo "[*] Validating VRAM and graphics layout..."
 run_check vram_layout "$(check_required vram_layout 1)" python3 "$repo_root/Scripts/Build/check_vram_layout.py" \
+  --root "$repo_root" --rom "$base_rom"
+
+# Static Sprite-VRAM collision audit (indoor rooms + OW areas vs 4BPP NMI uploaders).
+echo "[*] Validating Sprite-VRAM allocations..."
+run_check sprite_vram_collisions 1 python3 "$repo_root/Scripts/Build/check_sprite_vram_collisions.py" \
   --root "$repo_root" --rom "$base_rom"
 
 current_stage="output_snapshot"
@@ -846,13 +863,24 @@ elif [[ "$emit_symbols" != "1" || ! -f "$symbols_path" ]]; then
   omit_check analysis unavailable "$analysis_required" "Fresh symbols required; --no-symbols cannot use another build's symbols"
 else
   receipt tool --name analyzer --path "$analyzer_script"
+  if [[ "$analyzer_script" != /* ]]; then
+    analyzer_script="$(cd "$(dirname "$analyzer_script")" && pwd -P)/$(basename "$analyzer_script")"
+  fi
   lint_args=("$patched_rom" --hooks "$hooks_json")
   if [[ "$analyzer_script" == *"oracle_analyzer"* ]]; then
     lint_args+=(--sym "$symbols_path" --check-hooks --find-mx --find-width-imbalance --check-abi --check-sprite-tables --check-phb-plb --check-jsl-targets --check-rtl-rts)
+    analyzer_help="$(python3 "$analyzer_script" --help 2>&1 || true)"
+    if [[ -f "$sourcemap_path" ]] && printf '%s\n' "$analyzer_help" | grep -q -- '--sourcemap'; then
+      lint_args+=(--sourcemap "$sourcemap_path")
+    fi
+    analysis_baseline="${OOS_ANALYSIS_BASELINE:-}"
+    if [[ -z "$analysis_baseline" && -f "$repo_root/Config/analysis_baseline.json" ]]; then
+      analysis_baseline="$repo_root/Config/analysis_baseline.json"
+    fi
+    if [[ -n "$analysis_baseline" && -f "$analysis_baseline" ]] && printf '%s\n' "$analyzer_help" | grep -q -- '--write-baseline'; then
+      lint_args+=(--baseline "$analysis_baseline")
+    fi
     if [[ "${OOS_LINT_STRICT:-0}" == "1" ]]; then lint_args+=(--strict); fi
-  fi
-  if [[ "$analyzer_script" != /* ]]; then
-    analyzer_script="$(cd "$(dirname "$analyzer_script")" && pwd -P)/$(basename "$analyzer_script")"
   fi
   run_analyzer() {
     (

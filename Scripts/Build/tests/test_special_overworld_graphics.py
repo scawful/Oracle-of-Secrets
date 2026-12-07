@@ -69,6 +69,8 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
             with self.subTest(capacity=capacity), tempfile.TemporaryDirectory() as directory:
                 result, original, image, labels = assemble(directory, constants(capacity))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn('W65816_yy_x_does_not_exist', result.stderr)
+                self.assertEqual(result.stderr.strip(), '')
                 first = labels['Oracle_SpecialOverworldGraphicsCodeStart']
                 end = labels['Oracle_SpecialOverworldGraphicsCodeEnd']
                 self.assertEqual(first, N.RESIDENT_RESOURCE_CODE_BASE)

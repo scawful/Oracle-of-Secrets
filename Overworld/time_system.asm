@@ -507,9 +507,12 @@ TimeSystem_CheckCanRun:
     BRA .counter_increasing
 
     .dialog
-    STA.l TimeState.GfxLastMode
-    ; check submodule to prevent the counter from increasing if save/menu open
+    ; Keep TimeState.GfxLastMode intact during NPC/sign text boxes ($11 == #$02)
+    ; so closing dialogue does not trigger a spurious $00FC62 reload and blank
+    ; live NMI-streamed sprites (Wayward villagers, Cuccos, Cats). Menus/maps
+    ; ($11 != #$02) still record $0E so returning to the overworld reloads.
     LDA $11 : CMP #$02 : BEQ .counter_increasing ; NPC/signs speech
+      LDA #$0E : STA.l TimeState.GfxLastMode
       CLC : RTS
 
   .counter_increasing
