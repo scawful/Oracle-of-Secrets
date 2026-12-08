@@ -1001,6 +1001,18 @@ SeaZora_GuitarFx:
   RTL
 }
 
+SeaZora_TalkFx:
+{
+  BCC .done
+  LDA.w SprSubtype, X
+  CMP.b #$0C : BEQ SeaZora_ElderFx   ; !Sub_SeaZora_Elder
+  CMP.b #$0A : BEQ SeaZora_ElderFx   ; !Sub_SeaZora_Sentinel
+  CMP.b #$08 : BEQ SeaZora_GuitarFx  ; !Sub_SeaZora_Guitarist
+  CMP.b #$0B : BEQ SeaZora_GuitarFx  ; !Sub_SeaZora_Docker
+.done
+  RTL
+}
+
 CsScripts_SkyEnd:
 print "Sky Cutscene Scripts Bank $66 end PC: ", pc, " (", dec(CsScripts_SkyEnd-CsScripts_SkyStart), " B, ", dec($670000-CsScripts_SkyEnd), " B free)"
 assert pc() <= $670000, "Sky Cutscene Director scripts exceeded Bank $66 tail ($66FB00..$66FFFF)"
