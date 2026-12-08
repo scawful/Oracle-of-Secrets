@@ -389,4 +389,9 @@ org $00E78F ; @hook module=Core name=GfxSheet_DecompressBackground kind=jsl targ
   JSL GfxSheet_GetPtr_BgCA|$800000
   pad $00E79E
 
+; Minish Village (Lake) ($95) extra 3bpp-LZ2 BG sheet ($58; 0 live refs elsewhere)
+org $23FD58 : db bank(MinishVillage_Sheet58)
+org $23FE58 : db MinishVillage_Sheet58>>8
+org $23FF58 : db MinishVillage_Sheet58
+
 pullpc

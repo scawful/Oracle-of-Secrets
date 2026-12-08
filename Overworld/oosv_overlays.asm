@@ -81,7 +81,7 @@ assert pc() == $5DE020
 ; ($000000 = unpopulated spare slot -> Lyra_SubHigh falls back to legacy/native)
 OOSV_Map32HighPtrs:
   dl $000000                      ; $90 (spare)
-  dl $000000                      ; $91 (spare)
+  dl OOSV_Stream_9E_High          ; $91 Minish outdoor sunbeams (reuses canopy light-shaft stream)
   dl $000000                      ; $92 (spare)
   dl OOSV_Stream_93_High          ; $93 Triforce curtain
   dl OOSV_Stream_94_High          ; $94 Sky clouds (!SKY_CLOUD_OVERLAY)
@@ -101,7 +101,7 @@ assert pc() == $5DE050
 ; 16 x 3-byte 24-bit LoROM pointers to LC-LZ2 compressed Map32 Low streams
 OOSV_Map32LowPtrs:
   dl $000000                      ; $90 (spare)
-  dl $000000                      ; $91 (spare)
+  dl OOSV_Stream_9E_Low           ; $91 Minish outdoor sunbeams (reuses canopy light-shaft stream)
   dl $000000                      ; $92 (spare)
   dl OOSV_Stream_93_Low           ; $93 Triforce curtain
   dl OOSV_Stream_94_Low           ; $94 Sky clouds (!SKY_CLOUD_OVERLAY)
@@ -123,8 +123,8 @@ assert pc() == $5DE080
 ; OverlayDrift_FogOrSnow, and OverlayHdma_Update).
 ; Columns: cgadsub, cgwsel, scroll_mode, drift_vx, drift_vy, hdma_preset, coldata_preset, flags
 OOSV_Profiles:
-  db $00, $00, $00, $00, $00, $00, $00, $00 ; $90 (spare — ready for sunbeams $32 / shadows $B2)
-  db $00, $00, $00, $00, $00, $00, $00, $00 ; $91 (spare)
+  db $00, $00, $00, $00, $00, $00, $00, $00 ; $90 (spare)
+  db $32, $82, $01, $00, $00, $01, $00, $01 ; $91 Minish outdoor sunbeams ($32 add + Ch2 BG1HOFS parallax)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $92 (spare)
   db $72, $82, $00, $00, $00, $00, $00, $01 ; $93 Triforce curtain
 if !ENABLE_SKY_OVERLAY_SOURCE_PROFILE == 1
@@ -370,5 +370,5 @@ OOSV_ApplyOverlayDrift:
 incsrc "overlay_hdma.asm"
 
 OOSV_Bank5DEnd:
-assert pc() <= $5DFC00, "OOSV v1 overlay table exceeded Bank $5D slice ($5D:E000..$5D:FBFF)"
+assert pc() <= $5DEC00, "OOSV v1 overlay table exceeded Bank $5D slice ($5D:E000..$5D:EBFF; $5D:EC00..$5D:FBFF is sheet_overrides spill)"
 pullpc

@@ -36,11 +36,12 @@ GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
 GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x448000, 0x6000
 # The menu icon generator owns $43:8000-$43:9FFF directly below this range.
 MENU_BANK_SPILL_START, MENU_BANK_SPILL_CAPACITY = 0x43A000, 0x4000
-# Audited zero-preimage overflow gaps in Banks $69/$6A ($69B000..BFFF, $6AB400..BFFF, $6AC400..CFFF).
+# Audited zero-preimage overflow gaps in Banks $69/$6A/$5D ($69B000..BFFF, $6AB400..BFFF, $6AC400..CFFF, $5DF000..FBFF).
 EXTRA_SPILL_SLOTS = (
     (0x69B000, 0x1000),
     (0x6AB400, 0x0C00),
     (0x6AC400, 0x0C00),
+    (0x5DF100, 0x0B00),
 )
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
@@ -258,7 +259,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
         if new_global:
             if (address >> 16) == (GLOBAL_START >> 16) and address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
                 address = D4_FRAME_END
-            if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
+            if address >= GLOBAL_START and address + len(stream) > GLOBAL_START + GLOBAL_CAPACITY:
                 address = GLOBAL_OVERFLOW_START
             bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
                         else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)

@@ -202,7 +202,7 @@ SpecialOverworldEdgeGuard:
   db !EG_L|!EG_U                          ; $92: Shrine of Wisdom E / North Reef <-> $91 (Wide W), $8A N channel ($9A S / $93 E blocked)
   db !EG_NONE                             ; $93: Overlay (triforce curtain)
   db !EG_NONE                             ; $94: Overlay (under bridge)
-  db !EG_NONE                             ; $95: Overlay (sky bg)
+  db !EG_NONE                             ; $95: Minish Village (Lake) (Minish warp-only entry/exit)
   db !EG_NONE                             ; $96: Overlay (pyramid bg)
   db !EG_NONE                             ; $97: Overlay (fog 1)
 
