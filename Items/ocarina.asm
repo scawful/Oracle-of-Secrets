@@ -879,6 +879,11 @@ TimeSystem_GfxGate:
   PHP : REP #$30 ; vanilla routine expects M=16, X=16
   JSL $00FC62 ; Sprite_LoadGraphicsProperties
   PLP
+  ; Keep OW $1E ph1/ph2 spriteset runtime override ($0E -> $2F) in sync with
+  ; Overworld_SyncSpriteGfxPhase whenever TimeSystem_GfxGate reloads $7EFCC0.
+  LDA.l $7EFCC0+$1E : CMP.b #$0E : BNE .not_1e_0e
+    LDA.b #$2F : STA.l $7EFCC0+$1E
+  .not_1e_0e
   LDA.b $10 : STA.l TimeState.GfxLastMode
   LDA.b $8A : STA.l TimeState.GfxLastArea
   JSR .tint : STA.l TimeState.GfxLastTint

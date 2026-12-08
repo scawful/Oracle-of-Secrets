@@ -331,7 +331,7 @@ endif
   ; and Docker ($0B, $99 Quay) give the Flippers hint ($01A5) only while Link
   ; lacks Flippers; otherwise show pre-D4 plea ($01A4) instead of spoiling $01A6.
   TAY
-  LDA.l Crystals : AND.b #$20 : BNE .msg_1a6
+  LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BNE .msg_1a6
   CPY.b #!Sub_SeaZora_Elder    : BEQ .msg_1a4
   CPY.b #!Sub_SeaZora_Sentinel : BEQ .msg_1a4
   LDA.l Flippers : BEQ .msg_1a5
@@ -397,7 +397,7 @@ SeaZoraCast_EmitOam:
 ; ------------------------------------------------------------------------------
 ; Select pose index (0..9) and H-flip mask ($00 or $40) for Subtype/Facing/Frame.
 ; In : X = sprite slot, DBR=$00, M=8, X=8.
-; Out: A = pose index (0..9), $04 = H-flip mask ($00 or $40).
+; Out: A = pose index (0..9), $04 = H-flip mask ($00 or $40). Clobbers Y.
 ; ------------------------------------------------------------------------------
 SeaZoraCast_SelectPoseAndFlip:
 {
