@@ -746,7 +746,17 @@ class OverworldTileIntegrityAuditor:
         catalog_role_errs: list[dict[str, Any]] = []
         cgram0_leaks: list[dict[str, Any]] = []
 
+        out_of_range_hits: list[dict[str, Any]] = []
+        world_table = self.ctx.world_tile16_tables.get(map_id // 0x40, self.ctx.tile16_table)
         for tid, coords in sorted(tile_coords.items()):
+            if (map_id, tid) not in self.ctx.page_tile16 and not (0 <= tid < len(world_table)):
+                out_of_range_hits.append({
+                    "tile16": f"0x{tid:03X}",
+                    "table_len": len(world_table),
+                    "count": len(coords),
+                    "sample": [f"({x},{y})" for x, y in coords[:4]],
+                })
+                continue
             ws = self.ctx.tile16_words(map_id, tid)
             tts = [self.map_tile_type(map_id, w) for w in ws]
             blank_quads: list[tuple[int, int, int, int]] = []  # (q, ch, sid, tt)
@@ -956,6 +966,12 @@ class OverworldTileIntegrityAuditor:
             findings.append(Finding(
                 "ERROR", "PAL_HUD_ROW_FORBIDDEN", map_id,
                 f"Tile16 {hit['tile16']} quad {hit['quad']} targets forbidden HUD palette row {hit['pal_row']}",
+                hit,
+            ))
+        for hit in out_of_range_hits:
+            findings.append(Finding(
+                "ERROR", "T16_ID_OUT_OF_RANGE", map_id,
+                f"Placed Tile16 {hit['tile16']} (x{hit['count']}) exceeds table length {hit['table_len']}",
                 hit,
             ))
         for (st_name, pal, half), tids in sorted(zero_halfrow_hits.items()):
@@ -1275,7 +1291,40 @@ def parse_map_list(region: str, maps_arg: str | None) -> list[int]:
         return list(SKY_MAPS)
     if region == "neighbors":
         return list(NEIGHBOR_MAPS)
+    if region == "all-maps":
+        return list(range(0x00, 0xC0))
     return list(ALL_TARGET_MAPS)
+
+
+def _finding_key(f: dict[str, Any]) -> str:
+    return f"{f.get('map')}|{f.get('severity')}|{f.get('code')}"
+
+
+def apply_baseline_ratchet(
+    report: dict[str, Any], baseline_path: Path | None, write_baseline: bool = False
+) -> dict[str, Any]:
+    findings = list(report.get("findings", []))
+    current_keys = sorted({_finding_key(f) for f in findings})
+    if write_baseline and baseline_path is not None:
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        baseline_path.write_text(
+            json.dumps({"schema": "oracle.ow_tile_integrity_baseline.v1", "keys": current_keys}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    if baseline_path is not None and baseline_path.is_file():
+        base_doc = json.loads(baseline_path.read_text(encoding="utf-8"))
+        base_keys = set(base_doc.get("keys", []))
+        new_findings = [f for f in findings if _finding_key(f) not in base_keys]
+        resolved_keys = sorted(base_keys - set(current_keys))
+        report["ratchet"] = {
+            "baseline": str(baseline_path),
+            "baselined_count": len(findings) - len(new_findings),
+            "new_count": len(new_findings),
+            "new_error_count": sum(1 for f in new_findings if f.get("severity") == "ERROR"),
+            "resolved_count": len(resolved_keys),
+            "new_findings": new_findings,
+        }
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1283,7 +1332,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Deterministic, fail-closed Overworld Tile16/Tile8/Collision/OOSG integrity gate."
     )
     ap.add_argument("--rom", type=Path, required=True, help="Path to compiled or staged SFC ROM")
-    ap.add_argument("--region", choices=("sky", "neighbors", "all"), default="sky", help="Target map region (default: sky)")
+    ap.add_argument("--region", choices=("sky", "neighbors", "all", "all-maps"), default="sky", help="Target map region (default: sky; all-maps = all 192 maps 0x00..0xBF)")
+    ap.add_argument("--baseline", type=Path, default=None, help="Optional ratchet baseline JSON (only new findings fail)")
+    ap.add_argument("--write-baseline", action="store_true", help="Write current findings to --baseline path")
     ap.add_argument("--maps", type=str, default=None, help="Explicit comma-separated map IDs (e.g. 0x84,0x85,0x87)")
     ap.add_argument("--catalog", type=Path, default=None, help="Optional sky_cloud_cliffs_catalog.json override")
     ap.add_argument("--source-sheets", type=Path, default=None, help="Optional source_sprite_sheets.json override")
@@ -1310,6 +1361,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     map_ids = parse_map_list(args.region, args.maps)
     report = auditor.audit_maps(map_ids)
+    if args.baseline is not None:
+        report = apply_baseline_ratchet(report, args.baseline, write_baseline=args.write_baseline)
 
     if args.render_collision_overlay is not None:
         render_collision_overlay_sheet(
@@ -1346,6 +1399,12 @@ def main(argv: list[str] | None = None) -> int:
         for f in report["findings"]:
             print(f"    [{f['severity']}] {f['map']} {f['code']}: {f['message']}")
 
+    if "ratchet" in report:
+        if report["ratchet"]["new_error_count"] > 0:
+            return 1
+        if args.strict_warnings and report["ratchet"]["new_count"] > 0:
+            return 2
+        return 0
     if report["error_count"] > 0:
         return 1
     if args.strict_warnings and report["warning_count"] > 0:
