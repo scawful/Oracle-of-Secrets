@@ -90,11 +90,11 @@ BossFinalBattle:
 
   .Intro3_Strings
     %Strings()
-    %SetChannelVolume($96)
+    %SetChannelVolume($9E)
     %SetPan($0C)
     %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 2)
-    %SetDurationN(!16th, $62)
+    %SetDurationN(!16th, $68)
     %CallSubroutine(.arp_cm+!ARAMC, 4)
     %CallSubroutine(.arp_g+!ARAMC, 4)
     db $00
@@ -173,7 +173,7 @@ BossFinalBattle:
     %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 8)
     ; B (8 bars: Fm-Gm-Ab-Bb | Cm-Bb-Ab-G in driving 16ths)
-    %SetDurationN(!16th, $64)
+    %SetDurationN(!16th, $68)
     %ChannelTranspose($05) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($07) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($FC) : %CallSubroutine(.arp_maj+!ARAMC, 4)
