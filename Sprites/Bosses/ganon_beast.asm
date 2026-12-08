@@ -1265,11 +1265,11 @@ Beast_DrawPieces:
   LDA.b $0C : ASL A : ASL A : TAY
   .piece
     PHX
-    TXA : ASL A : TAX
-    REP #$20
+    REP #$30
+    TXA : AND.w #$00FF : ASL A : TAX
     LDA.w BeastFrames_x_offsets, X : STA.b $06
     LDA.w BeastFrames_y_offsets, X : STA.b $08
-    SEP #$20
+    SEP #$30
     BIT.b $0D : BVC .no_h
       REP #$20 : LDA.b $06 : EOR.w #$FFFF : INC A : STA.b $06 : SEP #$20
     .no_h
