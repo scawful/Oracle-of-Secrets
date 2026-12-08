@@ -77,7 +77,8 @@ PAL05_ROWS: dict[int, list[int]] = {
 #   col_mode: "solid", "walkable", "underlay", "none"
 PROP_SPECS = [
     # Slot 5 (remap $23, chars $140..$17F)
-    ("giant_floor_planks", 0x027, 5, [2],       "walkable", False),  # 14x6 MC golden floorboards
+    ("giant_floor_planks", 0x027, 5, [2],       "walkable", False),  # 12x8 MC golden floorboards (param 0: main floor)
+    ("giant_floor_alcove", 0x027, 5, [2],       "walkable", False),  # 10x2 MC golden floorboards (param 1: N/S alcove)
     ("giant_rafter_beam",  0x028, 5, [4, 5],    "none",     False),  # 8x4 MC blue curtains + green glass window (param 0)
     ("giant_south_door",   0x028, 5, [2],       "none",     False),  # 4x4 MC glowing south doorway + wooden jambs (param 1)
     ("giant_barrel_wall",  0x025, 5, [4],       "walkable", False),  # 6x6 MC rich blue swirl carpet
@@ -182,13 +183,21 @@ def extract_literal_mc_donors() -> None:
         r, g, b = c
         return (r > 170 and g > 150 and 95 < b < 175) or (g > 175 and b > 100 and r < 145)
 
-    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 7x3 -> 14x6 = 112x48, same 4 unique tiles!)
+    # 1. Floorboards:
+    #   param 0: 12x8 (96x64) main octagonal interior floor (x=10..21, y=44..51)
+    #   param 1: 10x2 (80x16) north/south alcove strip (x=11..20, y=43 & y=52..53)
+    #   Both tile the exact same 2x2 literal MC Barrel House woodgrain (4 unique tiles total!).
     plank_tile = src.crop((48, 96, 64, 112))
-    planks = Image.new("RGBA", (112, 48), (0, 0, 0, 0))
-    for ty in range(3):
-        for tx in range(7):
+    planks = Image.new("RGBA", (96, 64), (0, 0, 0, 0))
+    for ty in range(4):
+        for tx in range(6):
             planks.paste(plank_tile, (tx * 16, ty * 16))
     planks.save(SRC_DIR / "giant_floor_planks.png")
+
+    alcove = Image.new("RGBA", (80, 16), (0, 0, 0, 0))
+    for tx in range(5):
+        alcove.paste(plank_tile, (tx * 16, 0))
+    alcove.save(SRC_DIR / "giant_floor_alcove.png")
 
     # 2. Curtained arched north window (8x4 = 64x32, symmetric L/R; clear dark ceiling strip above golden valence)
     window = mirror_lr(src.crop((88, 0, 152, 32)))

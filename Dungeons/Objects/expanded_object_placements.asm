@@ -82,25 +82,26 @@ ExpandedObjPlacement_Room05B:
 
 ExpandedObjPlacement_Room14D:
   ; Canopy Minish House ($014D) Literal GBA Minish Cap Barrel House PoC layout.
-  ; Fits strictly inside $014D SW interior bounds (x=9..22, y=39..56, symmetrical W/E wall trim):
-  ; - 2x (14x6) golden floorboards cover x=9..22, y=43..52 edge-to-edge + (11,48) covers y=53 baseboard
-  ; - Centered MC rich blue swirl carpet (12,43)/(12,48) flowing cleanly to the south doorway
-  ; - NW north wall: MC wooden button shelf (9,39) right above golden nut bed (9,43) (1:1 MC Barrel House!)
-  ; - NE north wall: MC curtained arched window (14,39, param 0) covering 100% of vanilla painting & fireplace
-  ; - South exit: MC glowing south doorway (14,53, param 1) with wooden jambs & warm backlit exit threshold!
-  ; - SW: MC blue button plates counter (9,49); East: MC giant teacup (16,42) + MC lush green leaf table (18,49)
+  ; Fits strictly inside $014D's octagonal lw_houses_timber 4-tile wall bevels (0 wall overlap):
+  ; - Main floor (10,44, 12x8) covers x=10..21, y=44..51 (leaving W x=9 & E x=22 wall bevels 100% uncovered)
+  ; - N/S alcove strips (11,43 & 11,52, 10x2) cover x=11..20, y=43 & y=52..53 (leaving all 4 corner bevels uncovered!)
+  ; - Centered MC rich blue swirl carpet (13,43)/(13,48) aligned directly on south doorway (15..16)
+  ; - North wall: MC button shelf (10,40) + MC curtained arched window (14,40, param 0) flush on wall face
+  ; - South exit: MC glowing south doorway (14,53, param 1) seated cleanly into south timber wall
+  ; - Interior furniture strictly inside floor: nut bed (10,44), button plates (10,48), teacup (15,43), leaf table (17,48)
   ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% unobstructed.
-  %ExpandedObjPlace( 9, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace( 9, 48, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(12, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
-  %ExpandedObjPlace(12, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
-  %ExpandedObjPlace( 9, 39, !EOP_GIANT_BOOK_STACK,   0, 0)
-  %ExpandedObjPlace(14, 39, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace(10, 44, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(11, 43, !EOP_GIANT_FLOOR_PLANKS, 1, 0)
+  %ExpandedObjPlace(11, 52, !EOP_GIANT_FLOOR_PLANKS, 1, 0)
+  %ExpandedObjPlace(13, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(13, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(10, 40, !EOP_GIANT_BOOK_STACK,   0, 0)
+  %ExpandedObjPlace(14, 40, !EOP_GIANT_RAFTER_BEAM,  0, 0)
   %ExpandedObjPlace(14, 53, !EOP_GIANT_RAFTER_BEAM,  1, 0)
-  %ExpandedObjPlace( 9, 43, !EOP_GIANT_SPOOL_TABLE,  0, 0)
-  %ExpandedObjPlace( 8, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
-  %ExpandedObjPlace(16, 42, !EOP_GIANT_TEACUP,       0, 0)
-  %ExpandedObjPlace(18, 49, !EOP_GIANT_TABLE,        0, 0)
+  %ExpandedObjPlace(10, 44, !EOP_GIANT_SPOOL_TABLE,  0, 0)
+  %ExpandedObjPlace(10, 48, !EOP_GIANT_THIMBLE_POT,  0, 0)
+  %ExpandedObjPlace(15, 43, !EOP_GIANT_TEACUP,       0, 0)
+  %ExpandedObjPlace(17, 48, !EOP_GIANT_TABLE,        0, 0)
   dw $FFFF
 
 ; Returns C set and X = table offset when room $A0 has a list. M16/X16, any DBR.

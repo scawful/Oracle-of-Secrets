@@ -1947,17 +1947,18 @@
       "slug": "minish.giant_floor_planks",
       "display_name": "Minish Wooden Floorboards (MC Barrel House)",
       "category": "minish",
-      "draw_kind": "bytecode_tilemap",
-      "width_tiles": 14,
-      "height_tiles": 6,
+      "draw_kind": "oriented_variants",
+      "width_tiles": 12,
+      "height_tiles": 8,
       "default_param": 0,
       "assets": {
         "default": "Dungeons/Objects/Data/minish_giant_floor_planks.bin",
         "variants": {
-          "default": { "file": "Dungeons/Objects/Data/minish_giant_floor_planks.bin", "h_flip": false, "v_flip": false }
+          "main_floor": { "file": "Dungeons/Objects/Data/minish_giant_floor_planks.bin", "h_flip": false, "v_flip": false },
+          "alcove_strip": { "file": "Dungeons/Objects/Data/minish_giant_floor_alcove.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [14, 6], "preserve_sentinel": "0xFF" },
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [12, 8], "preserve_sentinel": "0xFF" },
       "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
       "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "floor", "room_14D"]
     },

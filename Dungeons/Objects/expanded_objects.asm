@@ -367,13 +367,15 @@ OOSO_Entries:
   dl Minish_GiantThimblePot_PatternGrid
   dw $FFFF
 
-  ; Entry $027: minish.giant_floor_planks (14x6, Slot 5, MC Barrel House floorboards, walkable $00)
-  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  ; Entry $027: minish.giant_floor_planks (OrientedVariants: 0=12x8 main floor, 1=10x2 N/S alcove, walkable $00)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $0E, $06                   ; width_tiles = 14, height_tiles = 6
+  db $0C, $08                   ; width_tiles = 12, height_tiles = 8
   db $05                        ; collision_kind = 5 (PatternGrid)
-  db $00, $00, $00
-  dl Minish_GiantFloorPlanks_Bin
+  db $00
+  db $02                        ; variant_count = 2 (0=main_12x8, 1=alcove_10x2)
+  db $00
+  dl Minish_GiantFloorPlanks_VariantTable
   dl Minish_GiantFloorPlanks_PatternGrid
   dw $FFFF
 
@@ -502,8 +504,13 @@ Minish_GiantBarrelWall_Bin:
   incbin Data/minish_giant_barrel_wall.bin
 Minish_GiantThimblePot_Bin:
   incbin Data/minish_giant_thimble_pot.bin
+Minish_GiantFloorPlanks_VariantTable:
+  dl Minish_GiantFloorPlanks_Bin : db $00 ; param 0: 12x8 main floor
+  dl Minish_GiantFloorAlcove_Bin : db $00 ; param 1: 10x2 N/S alcove strip
 Minish_GiantFloorPlanks_Bin:
   incbin Data/minish_giant_floor_planks.bin
+Minish_GiantFloorAlcove_Bin:
+  incbin Data/minish_giant_floor_alcove.bin
 Minish_GiantRafterBeam_VariantTable:
   dl Minish_GiantRafterBeam_Bin : db $00 ; param 0: north curtained window (8x4)
   dl Minish_GiantSouthDoor_Bin  : db $00 ; param 1: glowing south doorway (4x4)
