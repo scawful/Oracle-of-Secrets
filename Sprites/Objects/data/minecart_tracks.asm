@@ -26,7 +26,7 @@
   ;
   .TrackStartingRooms
   dw $0098, $0000, $0000, $0088  ; Tracks 0-3  (0: $98<->$97, 1/2 retired, 3: $88/$87/$77/$97N)
-  dw $0077, $00A8, $00B8, $00B8  ; Tracks 4-7  (planned: NW Hall, B1 NW, B1 SW x2)
+  dw $0000, $00A8, $0000, $0000  ; Tracks 4-7  (4/6/7 retired: no $A3 sprite placed; 5: B1 NW $A8->$B8)
   dw $00B9, $0078, $0089, $00DA  ; Tracks 8-11 (planned: B1 SE, Miniboss, E Hall, B2 E)
   dw $00D9, $00D8, $0079, $0000  ; Tracks 12-15(B2 Mid, B2 West, NE Hall, 15 retired)
   dw $00D8, $0000, $00D7, $0099  ; Tracks 16-19(D8 Pre-Boss, 17 retired, 0xD7 South Chasm, 19 ore wagon)
@@ -73,7 +73,7 @@
 
   .TrackStartingX
   dw $1160, $0000, $0000, $1160  ; Tracks 0-3  (T0: 0x98 t44, T1/T2 retired -> $0000)
-  dw $0E80, $1070, $1070, $1070  ; Tracks 4-7  (0x77 t16, 0xA8 t14, 0xB8 t14 x2)
+  dw $0000, $1070, $0000, $0000  ; Tracks 4-7  (T4/T6/T7 retired -> $0000; T5: 0xA8 t14)
   dw $1260, $1090, $1270, $15A0  ; Tracks 8-11 (0xB9 t12, 0x78 t18, 0x89 t14, 0xDA t52)
   dw $1260, $11C0, $1270, $0000  ; Tracks 12-15(0xD9 t12, D8 SE t56, 0x79 t14, T15 retired)
   dw $1070, $0000, $0F00, $1320  ; Tracks 16-19(0xD8 t14, 17 retired, 0xD7 t32, 19 ore wagon)
@@ -86,7 +86,7 @@
 
   .TrackStartingY
   dw $1380, $0000, $0000, $10D0  ; Tracks 0-3  (T1/T2 retired -> $0000)
-  dw $0EA8, $1560, $1610, $1790  ; Tracks 4-7  (0x77 t21, 0xA8 t44, 0xB8 t2, 0xB8 t50)
+  dw $0000, $1560, $0000, $0000  ; Tracks 4-7  (T4/T6/T7 retired -> $0000; T5: 0xA8 t44)
   dw $1790, $0F70, $1110, $1A50  ; Tracks 8-11 (0xB9 t50, 0x78 t46, 0x89 t34, 0xDA t10)
   dw $1A80, $1BB0, $0E70, $0000  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 t14, T15 retired)
   dw $1A70, $0000, $1BB0, $1380  ; Tracks 16-19(0xD8 t14, 17 retired, 0xD7 t54, 19 ore wagon)
