@@ -1,0 +1,29 @@
+{
+  "tiles": [
+    {
+      "id": "0x668",
+      "name": "minish_giant_grass_cliff_wall",
+      "words": ["0x1940", "0x1941", "0x1950", "0x1951"]
+    },
+    {
+      "id": "0x669",
+      "name": "minish_giant_grass_cliff_rim",
+      "words": ["0x1942", "0x1943", "0x1952", "0x1953"]
+    },
+    {
+      "id": "0x7FC",
+      "name": "minish_giant_pebble_moss_ground",
+      "words": ["0x1944", "0x1945", "0x1954", "0x1955"]
+    },
+    {
+      "id": "0xEEC",
+      "name": "minish_giant_mushroom_cap",
+      "words": ["0x0980", "0x0981", "0x0990", "0x0991"]
+    },
+    {
+      "id": "0xF10",
+      "name": "minish_giant_twig_bridge_log",
+      "words": ["0x0D82", "0x0D83", "0x0D92", "0x0D93"]
+    }
+  ]
+}

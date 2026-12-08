@@ -5899,16 +5899,16 @@
     },
     {
       "id": "oosv_relocated_overlays_bank5d",
-      "owner": "OOSV v1 relocated subscreen overlay Map32 streams & Unified Overlay Profile Table (Bank $5D $5DE000-$5DFBFF)",
+      "owner": "OOSV v1 relocated subscreen overlay Map32 streams & Unified Overlay Profile Table (Bank $5D $5DE000-$5DEFFF)",
       "space": "snes_rom",
       "base": 6152192,
-      "size": 7168,
+      "size": 4096,
       "status": "shared",
       "condition": {
         "DISABLE_OVERWORLD": 0
       },
-      "lifetime": "Compiled Bank $5D slice ($5D:E000..$5D:FBFF, 7 KiB) via Overworld/oosv_overlays.asm; strictly between editor-owned Graveyard/OW 3BPP sheets ($5D:C000..$5D:DFFF) and GfxSheet_WindowBank ($5D:FC00).",
-      "reset": "Immutable ROM; bounded by assert pc() <= $5DFC00.",
+      "lifetime": "Compiled Bank $5D slice ($5D:E000..$5D:EFFF, 4 KiB) via Overworld/oosv_overlays.asm; strictly between editor-owned Graveyard/OW 3BPP sheets ($5D:C000..$5D:DFFF) and sheet_overrides spill ($5D:F000..$5D:FBFF).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $5DF000.",
       "save": "Not persisted.",
       "provenance": [
         "shared:Overworld/oosv_overlays.asm",
@@ -5918,7 +5918,7 @@
       "aliases": [],
       "anchors": [
         "org $5DE000",
-        "assert pc() <= $5DFC00",
+        "assert pc() <= $5DF000",
         "OOSV_Header:",
         "OOSV_Map32HighPtrs:",
         "OOSV_Map32LowPtrs:",
