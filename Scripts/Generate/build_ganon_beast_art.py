@@ -23,7 +23,7 @@ OUT_PAL = ROOT / 'Sprites/Bosses/ganon_beast.pal'
 OUT_ASM = ROOT / 'Sprites/Bosses/ganon_beast_frames.asm'
 GANONDORF_BIN = ROOT / 'Sprites/Bosses/ganondorf.bin'
 SHEET_W, SHEET_H, CELLS = 128, 128, 64
-BASE_PROPERTIES = 0x3D  # OBJ palette 6, priority 3, second name table
+BASE_PROPERTIES = 0x2D  # OBJ palette 6, priority 2 (standard sprite layer), second name table
 BODY = (
     'idle',
     'walk_l',
