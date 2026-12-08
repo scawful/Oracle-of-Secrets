@@ -100,8 +100,8 @@ Tier3_SyncZoraDiveReverb_Long:
 }
 assert pc() <= $6C8700, "LoadTier2SpcPatch_Long overruns Weather_UpdateBiomeAmbiance at $6C8700"
 
-; Upload chain placed in verified Bank $6C gap $6CF410..$6CF7FF (1,008 B free)
-org $6CF410 ; @manifest-org-bank=$6C
+; Upload chain placed in verified Bank $6C gap $6CF408..$6CF7FF (1,016 B free)
+org $6CF408 ; @manifest-org-bank=$6C
 Tier2SpcPatchChain:
   ; --- Block A: ARAM $040F..$049B (Tier2_SfxEchoMask + SPC700 routines) ---
   dw Tier2SpcCodeEnd-Tier2SpcCodeStart, $040F

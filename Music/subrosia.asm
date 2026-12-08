@@ -66,7 +66,6 @@ SubrosiaTheme:
     %ChannelTranspose(0)  : %CallSubroutine(.chk_min+!ARAMC, 1)
     %ChannelTranspose(-4) : %CallSubroutine(.chk_maj+!ARAMC, 1)
     %ChannelTranspose(-5) : %CallSubroutine(.chk_maj+!ARAMC, 1)
-    %ChannelTranspose(0)
     db $00
 
   .Ch3_Drums
