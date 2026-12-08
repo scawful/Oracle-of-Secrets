@@ -107,6 +107,7 @@ NMI_GreatSeaSongRemap:
   .tarm_ruins
     PHX
     LDX.b $1B : BNE .plain_tarm
+    LDX.w $0136 : BNE .plain_tarm          ; OW song bank only ($0136 == 0)
     LDX.b $8A
     CPX.b #$40 : BCC .plain_tarm
     CPX.b #$80 : BCS .plain_tarm
@@ -124,6 +125,7 @@ NMI_GreatSeaSongRemap:
   .village
     PHX
     LDX.b $1B : BNE .plain_village
+    LDX.w $0136 : BNE .plain_village       ; OW song bank only ($0136 == 0)
     LDX.b $10
     CPX.b #$08 : BCC .plain_village
     CPX.b #$11 : BCS .plain_village
@@ -143,6 +145,7 @@ NMI_GreatSeaSongRemap:
   .dw_cave
     PHX
     LDX.b $1B : BEQ .plain_dw_cave         ; outdoors: plain $12 (Deku)
+    LDX.w $0136 : BEQ .plain_dw_cave       ; UW song bank only ($0136 != 0)
     LDX.b $8A
     CPX.b #$40 : BCC .plain_dw_cave        ; LW caves keep vanilla $12
     CPX.b #$80 : BCS .plain_dw_cave
@@ -158,6 +161,7 @@ NMI_GreatSeaSongRemap:
   .zora_dungeon
     PHA
     LDA.b $1B : BEQ .plain_zora            ; outdoors: unchanged
+    LDA.w $0136 : BEQ .plain_zora          ; UW song bank only ($0136 != 0)
     LDA.w $040C : CMP.b #$16 : BNE .plain_zora ; D4 Zora Temple only
       LDA.b #!MermaidsCaveSongId : STA.w $2140
       PLA : STA.w $0133

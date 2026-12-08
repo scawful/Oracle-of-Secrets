@@ -104,6 +104,8 @@ class TestTier2SpcAudio(unittest.TestCase):
         gsm = (REPO_ROOT / "Overworld" / "great_sea_music.asm").read_text(encoding="utf-8")
         for sym in ("!TarmRuinsSongId", "!VillageSongId", "!SubrosiaSongId", "!MermaidsCaveSongId"):
             self.assertIn(sym, gsm)
+        # All 4 remaps must guard against cross-bank ($0136) song mismatches
+        self.assertGreaterEqual(gsm.count("$0136"), 4)
 
 
 if __name__ == "__main__":
