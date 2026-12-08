@@ -17,6 +17,10 @@ $00-$9F) plus the native tail-map directory ($A0-$BF), both via
 Scripts/Build/gfx_ledger.py. The inventory needs a built ROM (it reads the
 OOSG window header the build writes).
 
+A row with "flag": "ENABLE_X" is checked only when !ENABLE_X is 1 in
+Config/feature_flags.asm (the build's values), matching
+`sheet_overrides.py --respect-flags`; flag-off rows are noted and skipped.
+
 Usage:
   python3 Scripts/Validate/check_window_sheet_claims.py --rom Roms/oos168x.sfc
   python3 Scripts/Validate/check_window_sheet_claims.py --rom <rom> --seed   # print current users
@@ -55,11 +59,17 @@ def area_loads(inv: dict) -> dict[int, set[int]]:
     return loads
 
 
-def window_rows(spec: dict) -> dict[tuple[int, int], list[str]]:
+def disabled_flags(spec: dict, defines: dict[str, int]) -> frozenset[str]:
+    """Row flags whose !define is 0 or missing in this build."""
+    flags = {e["flag"] for e in spec["sheets"] if "global_sheet" in e and e.get("flag")}
+    return frozenset(f for f in flags if defines.get(f, 0) != 1)
+
+
+def window_rows(spec: dict, disabled: frozenset[str] = frozenset()) -> dict[tuple[int, int], list[str]]:
     """(world, sheet) -> sources of the json entries that own that window row."""
     rows: dict[tuple[int, int], list[str]] = {}
     for entry in spec["sheets"]:
-        if "global_sheet" not in entry:
+        if "global_sheet" not in entry or entry.get("flag") in disabled:
             continue
         sheet = int(entry["global_sheet"], 16)
         for world in entry["worlds"]:
@@ -71,11 +81,15 @@ def users(loads: dict[int, set[int]], world: int, sheet: int) -> list[int]:
     return sorted(m for m, s in loads.items() if m >> 6 == world and sheet in s)
 
 
-def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]]):
+def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
+          disabled: frozenset[str] = frozenset()):
     errors, notes = [], []
     if len(loads) < 0xC0:
         errors.append(f"area data covers {len(loads)} of 192 maps; refusing a partial check")
-    for (world, sheet), sources in sorted(window_rows(spec).items()):
+    for flag in sorted(disabled):
+        off = [e["global_sheet"] for e in spec["sheets"] if e.get("flag") == flag]
+        notes.append(f"!{flag} is off: skipped rows {' '.join(off)}")
+    for (world, sheet), sources in sorted(window_rows(spec, disabled).items()):
         key = claim_key(world, sheet)
         if world not in OVERWORLD_WORLDS:
             notes.append(f"{key}: dungeon rooms, skipped")
@@ -133,12 +147,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"claims": seed(spec, loads)}, indent=2))
         return 0
     claims = json.loads(args.claims.read_text())["claims"]
-    errors, notes = check(spec, claims, loads)
+    sys.path.insert(0, str(ROOT / "Scripts/Generate"))
+    from asm_source import _load_global_defines  # noqa: E402
+    disabled = disabled_flags(spec, _load_global_defines(ROOT))
+    errors, notes = check(spec, claims, loads, disabled)
     for line in notes:
         print(f"note: {line}")
     for line in errors:
         print(f"FAIL: {line}")
-    print(f"window sheet claims: {len(errors)} failure(s), {len(window_rows(spec))} rows checked")
+    print(f"window sheet claims: {len(errors)} failure(s), {len(window_rows(spec, disabled))} rows checked")
     return 1 if errors else 0
 
 

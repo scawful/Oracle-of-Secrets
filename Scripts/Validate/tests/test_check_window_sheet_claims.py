@@ -74,6 +74,19 @@ class WindowSheetClaims(unittest.TestCase):
         keys = {cw.claim_key(w, s) for w, s in cw.window_rows(spec)}
         self.assertEqual(set(claims) - keys, set())
 
+    def test_flag_off_row_is_skipped_and_flag_on_row_is_checked(self):
+        spec = {"sheets": [{"global_sheet": "0xFA", "source": "minish.txt", "worlds": [2],
+                            "flag": "ENABLE_MINISH_WORLD_CONTENT"}]}
+        inv = inventory(mAD=([0, 0xFA] + [0] * 14, [0, 0, 0]))
+        loads = cw.area_loads(inv)
+        off = cw.disabled_flags(spec, {"ENABLE_MINISH_WORLD_CONTENT": 0})
+        errors, notes = cw.check(spec, {}, loads, off)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("ENABLE_MINISH_WORLD_CONTENT is off" in n for n in notes))
+        on = cw.disabled_flags(spec, {"ENABLE_MINISH_WORLD_CONTENT": 1})
+        errors, _ = cw.check(spec, {}, loads, on)
+        self.assertTrue(any("W2 $FA" in e and "$AD" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
