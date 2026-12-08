@@ -36,9 +36,9 @@ pushpc
 org $1A9A52
 
 ; SFX1.$1A — Coastal Ocean Surf (32 B, 1-voice V7)
-; Slow rhythmic tide swells using Whooo ($18) with gentle pitch crest & L/R drift.
+; Slow rhythmic tide swells using Tier 2 DSP Noise ($19: NCK $09 + Echo).
 AmbientSfx_OceanSurf:
-  db $E0, $18
+  db $E0, $19
   db $60, $14, $10, $F9, $8E, $00, $60, $94 ; incoming swell
   db $60, $2C, $24, $F1, $00, $60, $95      ; crest (slightly left)
   db $60, $34, $38, $F1, $00, $60, $91      ; wash across shore (right)
@@ -47,9 +47,9 @@ AmbientSfx_OceanSurf:
   db $FF
 
 ; SFX1.$1C — Night Crickets (33 B, 1-voice V7)
-; Sparse high-pitched 3-chirp bursts using Tweet ($08) separated by quiet rests.
+; Sparse high-pitched 3-chirp bursts using Tier 2 Echo Tweet ($1F) separated by quiet rests.
 AmbientSfx_NightCrickets:
-  db $E0, $08
+  db $E0, $1F
   db $58, $00, $00, $C9                     ; quiet night gap
   db $03, $14, $1C, $C4, $C6, $C4           ; 3-chirp burst (right)
   db $06, $00, $00, $C9
@@ -60,9 +60,9 @@ AmbientSfx_NightCrickets:
   db $FF
 
 ; SFX1.$1D — Alpine / Sky Wind (32 B, 1-voice V7)
-; Airy high-altitude breeze using Whooo ($18) with drifting stereo pan.
+; Airy high-altitude breeze using Tier 2 DSP Noise ($1A: NCK $0F + Echo) with drifting pan.
 AmbientSfx_AlpineWind:
-  db $E0, $18
+  db $E0, $1A
   db $60, $22, $14, $F9, $9A, $00, $60, $A0 ; rising gust (left)
   db $60, $1C, $24, $F1, $00, $60, $A2      ; high whistle (right)
   db $60, $16, $22, $F1, $00, $60, $9D      ; easing
@@ -71,9 +71,9 @@ AmbientSfx_AlpineWind:
   db $FF
 
 ; SFX1.$1E — Dungeon Water Drips (28 B, 1-voice V7)
-; Occasional resonant water drops using Splash ($10) with upward pitch plink.
+; Occasional resonant water drops using Tier 2 Echo Splash ($1D) with upward pitch plink.
 AmbientSfx_DungeonDrips:
-  db $E0, $10
+  db $E0, $1D
   db $78, $00, $00, $C9                     ; cavern silence
   db $06, $1E, $18, $F9, $B2, $00, $04, $BC ; crisp drop (left)
   db $68, $00, $00, $C9
@@ -89,9 +89,9 @@ assert pc() <= $1A9AE6, "AmbientSfx Block A ($1A9A52..$1A9AE5) overflowed into S
 org $1A9BA6
 
 ; SFX1.$1F — Cavern / Abyss Hum (25 B, 1-voice V7)
-; Low subtle resonant drone using Ocarina ($0D) with slow breathing pan.
+; Low subtle resonant drone using Tier 2 Echo Ocarina ($1E) with slow breathing pan.
 AmbientSfx_CavernHum:
-  db $E0, $0D
+  db $E0, $1E
   db $60, $12, $18, $F9, $82, $00, $60, $83 ; subtle low swell
   db $60, $18, $12, $F1, $00, $60, $82      ; slow breath back
   db $60, $14, $16, $F1, $00, $60, $81      ; gentle dip

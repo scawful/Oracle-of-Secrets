@@ -123,6 +123,7 @@ LoadIntroSongBankExpanded:
   SEP #$20
 
   JSL $008913
+  JSL LoadTier2SpcPatch_Long
   RTL
 }
 

@@ -1,0 +1,63 @@
+"""Static regression checks for Tier 1+2 SPC700 ambient audio & engine patch."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestTier2SpcAudio(unittest.TestCase):
+    def test_spc_tier2_patch_hooks_and_blocks(self) -> None:
+        src = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
+        # Must assert original Block 0 bytes before patching
+        self.assertIn("assert read1($1A89CA) == $3F && read2($1A89CB) == $12C3", src)
+        self.assertIn("assert read1($1A897E) == $3F && read2($1A897F) == $0C66", src)
+        self.assertIn("assert read1($1A8B18) == $CD && read1($1A8B19) == $00", src)
+        # Must patch all 3 hooks cleanly
+        self.assertIn("org $1A89CA\n  db $3F : dw Tier2_SfxEchoGuard", src)
+        self.assertIn("org $1A897E\n  db $3F : dw Tier2_ResumeCleanup", src)
+        self.assertIn("org $1A8B18\n  db $5F : dw Tier2_ChangeSfxInstrument", src)
+        # Must upload into verified free ARAM regions and terminate cleanly
+        self.assertIn("dw Tier2SpcCodeEnd-Tier2SpcCodeStart, $040F", src)
+        self.assertIn("dw Tier2SfxInstEnd-Tier2SfxInstStart, $3EE1", src)
+        self.assertIn("dw Tier2BgmInstEnd-Tier2BgmInstStart, $3DAE", src)
+        self.assertIn("dw $0000, $0800", src)
+        # Must guard Bank $6C boundary before Weather_UpdateBiomeAmbiance_Long ($6C8700)
+        self.assertIn("assert pc() <= $6C8700", src)
+        # Must restore arch 65816 and base off
+        self.assertIn("arch spc700", src)
+        self.assertIn("base off", src)
+        self.assertIn("arch 65816", src)
+
+    def test_cold_boot_uploader_invokes_tier2_patch(self) -> None:
+        banks = (REPO_ROOT / "Music" / "song_banks.asm").read_text(encoding="utf-8")
+        self.assertIn("JSL LoadTier2SpcPatch_Long", banks)
+        all_music = (REPO_ROOT / "Music" / "all_music.asm").read_text(encoding="utf-8")
+        self.assertIn('incsrc "Music/spc_tier2_patch.asm"', all_music)
+        self.assertIn('incsrc "Music/ambient_sfx1.asm"', all_music)
+
+    def test_ambient_sfx1_uses_tier2_instruments_and_preserves_ocarina(self) -> None:
+        amb = (REPO_ROOT / "Music" / "ambient_sfx1.asm").read_text(encoding="utf-8")
+        # Uses Tier 2 noise/echo SFX instruments $19, $1A, $1D, $1E, $1F
+        for inst in ("$19", "$1A", "$1D", "$1E", "$1F"):
+            self.assertIn(f"db $E0, {inst}", amb, f"Expected Tier 2 SFX inst {inst}")
+        # Never touches Ocarina SFX1.$19 ($1A8BA0/$1A8BC8) or SFX1.$1B ($1A8BA4/$1A8BCA)
+        for forbidden in ("$1A8BA0", "$1A8BA4", "$1A8BC8", "$1A8BCA"):
+            self.assertNotIn(f"org {forbidden}", amb)
+        # All 5 ambient loops are 1-voice (SFX1_Accomp = $00)
+        for acc in ("$1A8BC9", "$1A8BCB", "$1A8BCC", "$1A8BCD", "$1A8BCE"):
+            self.assertRegex(amb, rf"org {re.escape(acc)}\s*:\s*db \$00")
+
+    def test_shadow_duel_wired_for_dark_link_and_twinrova(self) -> None:
+        dark_link = (REPO_ROOT / "Sprites" / "Bosses" / "dark_link.asm").read_text(encoding="utf-8")
+        twinrova = (REPO_ROOT / "Sprites" / "Bosses" / "twinrova.asm").read_text(encoding="utf-8")
+        self.assertRegex(dark_link, r"LDA\.b #\$07\s*:\s*STA(?:\.w)? \$012C")
+        self.assertRegex(twinrova, r"LDA\.b #\$07\s*:\s*STA(?:\.w)? \$012C")
+
+
+if __name__ == "__main__":
+    unittest.main()

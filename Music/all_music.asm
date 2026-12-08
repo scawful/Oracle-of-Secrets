@@ -121,7 +121,10 @@ org $1B8004+$1C : dw uwaux_aram(StoneTowerTempleTheme)    ; UW $0F
 ; D8 Sky (entrance $29, room $90): vanilla dungeon $11 -> Stone Tower $0F.
 assert read1($0F9F00+$29) == $0F, "entrance $29 song is no longer Stone Tower $0F"
 
-; Single-voice (Voice 7) Tier 1 ambient soundscapes (SFX1.$1A, $1C..$1F)
+; Tier 2 SPC700 patch (DSP hardware noise + SFX echo + expanded instruments)
+incsrc "Music/spc_tier2_patch.asm"
+
+; Single-voice (Voice 7) Tier 1+2 ambient soundscapes (SFX1.$1A, $1C..$1F)
 incsrc "Music/ambient_sfx1.asm"
 
 ; Fortress of Secrets (entrance $37, room $00C): Color Dungeon $16 -> Z1
