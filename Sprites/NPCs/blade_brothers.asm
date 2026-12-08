@@ -111,11 +111,11 @@ Blade_Main:
   LDA.w SprAction,X : CMP.b #2 : BEQ .demo
   DEC A : BEQ .watch
   LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame,X
-  JSR Blade_Talk : BRA .draw
+  JSR Blade_Talk : BRL .draw
 .watch
   ; The greeting has closed and active overworld gameplay has resumed.
-  LDA.b $10 : CMP.b #$09 : BNE .draw
-  LDA.b $11 : BNE .draw
+  LDA.b $10 : CMP.b #$09 : BEQ + : BRL .draw : +
+  LDA.b $11 : BEQ + : BRL .draw : +
   JSR Blade_StartWatch
 .demo
   LDA.w SprTimerD,X : BEQ .abort
@@ -128,8 +128,21 @@ Blade_Main:
   LDA.w SprSubtype,X : BEQ .finish
   TYA : CMP.b #$10 : BCS .finish
 .pose
+  LDA.b #$FF : STA.w SprTimerD,X        ; refresh demo watchdog per pose
   TYA : AND.b #$07 : CLC : ADC.b #$02 : STA.w SprFrame,X
-  LDA.b #$06 : STA.w SprTimerA,X
+  TYA : AND.b #$07 : BNE .spin_step
+    LDA.b #$04 : STA.w $012E            ; sword ready/swing SFX1
+    LDA.b #$0A : BRA .set_pose_timer    ; brief wind-up hold
+  .spin_step
+  CMP.b #$02 : BNE .mid_step
+    LDA.b #$08 : STA.w $012E            ; spin attack SFX1
+  .mid_step
+  CMP.b #$07 : BNE .fast_step
+    LDA.b #$0A : BRA .set_pose_timer    ; hold follow-through stance
+  .fast_step
+    LDA.b #$05
+  .set_pose_timer
+  STA.w SprTimerA,X
   INC.w SprMiscB,X
   BRA .draw
 .finish
@@ -233,12 +246,7 @@ Blade_NmiUpload:
   LDA.b $8A : CMP.b #$A0 : BNE .cancel
   REP #$20 : LDA.w #Blade_WaveChr&$FFFF
 .source
-  PHA : LDA.l Blade_Resident : AND.w #$00FF : BEQ .granted
-  ; At most 20 changed characters, 32 bytes plus four units for setup each.
-  LDA.w #720 : JSL NmiArbiter_TrySpend|$800000 : BCC .granted
-  PLA : SEP #$20 : CLC : RTL
-.granted
-  PLA : PHX : TAX : LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA : STX.b $04 : SEP #$20
+  PHX : TAX : LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA : STX.b $04 : SEP #$20
   BRA .upload
 .cancel
   LDA.l Blade_Cursor : BEQ .clear_pending
@@ -280,10 +288,9 @@ Blade_NmiUpload:
   + PLX
 .write
   REP #$20
-  ; Reserve each changed tile individually, including margin for DMA setup.
-  LDA.l Blade_Resident : AND.w #$00FF : BNE +
-  LDA.w #64 : JSL NmiArbiter_TrySpend|$800000 : BCS .partial
-  +
+  ; Reserve each changed tile individually (32 B DMA + loop/setup margin) for both
+  ; initial load and pose transitions so 16-22 tile spin frames never overrun VBlank.
+  LDA.w #80 : JSL NmiArbiter_TrySpend|$800000 : BCS .partial
   LDA.b $08 : AND.w #$00FF : ASL #5 : CLC : ADC.b $04 : STA.w $4302
   PHX : LDX.b $06 : LDA.l .dest,X : PLX : STA.w $2116
   LDA.w #32 : STA.w $4305
@@ -328,12 +335,15 @@ Blade_Talk:
   ; Leave a tile of grass between Link and the demonstrated sword.
   JSL WaywardNpc_CalcScreenXY_Long
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : SEC : SBC.b $00 : CLC : ADC.w #24 : CMP.w #49 : BCS .far
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $02 : CLC : ADC.w #32 : CMP.w #65 : BCS .far
+  LDA.b $22 : SEC : SBC.b $E2 : SEC : SBC.b $00 : CLC : ADC.w #28 : CMP.w #57 : BCS .far
+  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $02 : CLC : ADC.w #32 : CMP.w #69 : BCS .far
   SEP #$20
+  ; Allow facing Up when standing anywhere in front of the trainer, or exact facing from sides/back.
+  LDA.b $2F : BEQ .facing_ok
   JSL Sprite_DirectionToFacePlayer
   PHX : TYX : LDA.l .player_facing,X : PLX
   CMP.b $2F : BNE .done
+.facing_ok
   LDA.b #$6C : LDY.w SprSubtype,X : BEQ +
   LDA.b #$6F
   +

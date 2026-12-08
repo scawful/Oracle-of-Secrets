@@ -63,7 +63,7 @@ OverworldDoorStyles:
   ;  closed L, closed R, open L, open R
   dw $00FB, $00FC, $0126, $01A9 ; house door
   dw $075D, $075E, $0126, $01A9 ; house door, palette 6 panel ($06, $4B)
-  dw $05D8, $05D9, $0126, $01A9 ; house door, palette 7 ($23 entrance $42)
+  dw $05D8, $05D9, $03F6, $05F5 ; house door, palette 7 frame ($23 houses)
   dw $0B82, $0B83, $01BB, $0476 ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
 OverworldDoorStyles_end:
 

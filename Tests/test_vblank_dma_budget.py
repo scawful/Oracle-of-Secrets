@@ -387,6 +387,26 @@ class VBlankDmaBudgetTest(unittest.TestCase):
         self.assertEqual(h.u16(h.addr("VBlank_MandatoryBytes")), 544)
         self.assertEqual(h.u16(h.addr("VBlank_FrameSpent")), 544 + 256)
 
+    def test_09_begin_vblank_never_skips_link_on_file_select(self) -> None:
+        # File Select ($10=$01..$04) sets $14=1 every frame and relies on
+        # NMI_UpdateChr_Link to upload Link's standing tiles into VRAM $4000.
+        for mod in (0x01, 0x02, 0x03, 0x04):
+            h = ArbiterHarness(self.lib, self.rom, self.labels)
+            h.w8(0x10, mod)
+            h.w8(0x14, 0x01)
+            h.w8(0x0710, 0x00)
+            h.call_jsl(h.addr("NmiArbiter_BeginVBlank"), mf=True, xf=True)
+            self.assertFalse(h.cpu.c, f"Module ${mod:02X} must NOT skip Link DMA when $14=1")
+            self.assertEqual(h.u8(h.addr("VBlank_LinkAdjusted")) & 0x80, 0)
+
+        # Gameplay ($10=$09) still skips Link DMA on crowded $14=1 frames.
+        h = ArbiterHarness(self.lib, self.rom, self.labels)
+        h.w8(0x10, 0x09)
+        h.w8(0x14, 0x01)
+        h.w8(0x0710, 0x00)
+        h.call_jsl(h.addr("NmiArbiter_BeginVBlank"), mf=True, xf=True)
+        self.assertTrue(h.cpu.c, "Gameplay module $09 must still skip Link DMA when $14=1")
+
 
 if __name__ == "__main__":
     unittest.main()

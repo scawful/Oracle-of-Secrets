@@ -147,6 +147,10 @@ NmiArbiter_BeginVBlank:
   ; dialogue open, menu close HUD bursts, and OW scroll strips.
   ; Pure $15 CGRAM-only frames (hourly palette rollover) keep Link running and
   ; fit cleanly <= 261 vpos.
+  ; Never skip Link DMA on Title/FileSelect/Copy/Erase/NameEntry ($10 < $05):
+  ; FileSelect sets $14=1 every frame and relies on NMI_UpdateChr_Link ($008A0C)
+  ; to upload Link's standing tiles into VRAM $4000.
+  LDA.b $10 : CMP.b #$05 : BCC .calc_budget
   LDA.w $0710 : BNE .calc_budget
   LDA.b $14 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BEQ .calc_budget
   LDA.b #$80 : STA.w VBlank_LinkAdjusted&$FFFF

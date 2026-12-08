@@ -183,17 +183,11 @@ EnemyBalance_LoadHealth:
   RTL
 }
 
-; Standard Stock prep: Red Potion, then Heart or Banana, then Bombs.
+; Standard Stock prep: Red Potion, Banana (10R, +2 hearts & Kiki), Bombs.
 ShopBalance_StandardStock:
 {
   LDA.b #$00 : LDY.b #$07 : JSL $1EF1B3    ; ShopKeeper_SpawnShopItem: Red Potion
-  LDY.b #$0A                               ; Heart
-  REP #$20
-  LDA.b $A0 : CMP.w #!ShopBananaRoom
-  SEP #$20
-  BNE +
-    LDY.b #!ShopItemBanana
-  +
+  LDY.b #!ShopItemBanana                   ; Banana (sold in Wayward $011F, Abyss $0112, $00FF)
   JML $068C7C                              ; SpritePrep_Shopkeeper_SpawnItemAndBombs
 }
 

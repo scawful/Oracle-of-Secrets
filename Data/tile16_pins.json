@@ -1368,6 +1368,26 @@
         "Overworld/entrances.asm:OverworldDoorStyles"
       ]
     },
+    "3F6": {
+      "def": "e81cfe08f81cff08",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/door_pattern_lookup.asm:OverworldDoorStyles"
+      ]
+    },
+    "5F5": {
+      "def": "fe08e85cff08f85c",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Overworld/door_pattern_lookup.asm:OverworldDoorStyles"
+      ]
+    },
     "603": {
       "def": "235d645d425d401d",
       "categories": [

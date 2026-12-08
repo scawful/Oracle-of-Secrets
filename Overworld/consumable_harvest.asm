@@ -182,6 +182,11 @@ ConsumableHarvest_FrameTick:
   LDA.l Bananas, X
   CMP.b #!ConsumableHarvest_Cap : BCS .inventory_full
     INC A
+    ; Palm tree banana harvests (SRAM offset 0) yield 2 Bananas (clamped to cap).
+    CPX.b #$00 : BNE .store_harvest
+    CMP.b #!ConsumableHarvest_Cap : BCS .store_harvest
+      INC A
+    .store_harvest
     STA.l Bananas, X
 
     ; Latch pin Y so it yields once per area visit.

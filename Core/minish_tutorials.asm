@@ -38,6 +38,9 @@ MinishTutorialPointers:
   LDA.w #FaroreCrystalRescue_138 : STA.l $7F71C0+($138*3) ; Core/farore_crystal_rescue_138.asm (bank $6A)
   LDA.w #QuarterMagic_29A : STA.l $7F71C0+($29A*3) ; Abyss Volcanic $2A Quarter Magic receipt (bank $6A)
   LDA.w #AbyssConnectorSign_0C2 : STA.l $7F71C0+($0C2*3) ; OW $51 Crossroads + Minish Stump sign (bank $6A)
+  LDA.w #KikiBanana_11B : STA.l $7F71C0+($11B*3) ; Kiki Tail Palace 5-Banana offer (bank $2E)
+  LDA.w #KikiBanana_11D : STA.l $7F71C0+($11D*3) ; Kiki Tail Palace 5-Banana thanks (bank $2E)
+  LDA.w #KikiBanana_11E : STA.l $7F71C0+($11E*3) ; Kiki 1-Banana follow offer (bank $2E)
   SEP #$20
   LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
@@ -52,6 +55,9 @@ MinishTutorialPointers:
   LDA.b #FaroreCrystalRescue_138>>16 : STA.l $7F71C2+($138*3)
   LDA.b #QuarterMagic_29A>>16 : STA.l $7F71C2+($29A*3)
   LDA.b #AbyssConnectorSign_0C2>>16 : STA.l $7F71C2+($0C2*3)
+  LDA.b #KikiBanana_11B>>16 : STA.l $7F71C2+($11B*3)
+  LDA.b #KikiBanana_11D>>16 : STA.l $7F71C2+($11D*3)
+  LDA.b #KikiBanana_11E>>16 : STA.l $7F71C2+($11E*3)
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
   JSL Act3Dialogue_InstallMessagePointers
@@ -228,6 +234,46 @@ QuarterMagic_29A:
   db $28, $27, $59, $22, $2C, $76, $1C, $2E, $2D, $59, $2D, $28, $59, $1A, $59, $2A
   db $2E, $1A, $2B, $2D, $1E, $2B, $3E, $7F
 assert pc() <= $6AB000, "ImpaTelepathy_036 + QuarterMagic_29A crossed Bank $6A tail ($6AAE00-$6AAFFF)"
+
+; Kiki Banana dialogue overrides ($011B/$011D/$011E) in Bank $6C gap ($6CC800..$6CCFFF,
+; strictly after Menu/menu_wardrobe.asm ~$6CC710 and before Masks/extra_masks.asm $6CD000).
+org $6CC800 ; @manifest-org-bank=$6C
+KikiBanana_11E:
+; $011E Kiki follow offer (1 Banana, scawful 2026-12-07)
+; I'm Kiki the monkey, ki ki![2]I love Bananas more than[3]anything! Spare 1 Banana?[K][V]  What will you do?[V]    > Give him 1 Banana[V]      Never give him any[CH2I]
+  db $08, $51, $26, $59, $0A, $22, $24, $22, $59, $2D, $21, $1E, $59, $26, $28, $27
+  db $24, $1E, $32, $42, $59, $24, $22, $59, $24, $22, $3E, $75, $08, $59, $25, $28
+  db $2F, $1E, $59, $01, $1A, $27, $1A, $27, $1A, $2C, $59, $26, $28, $2B, $1E, $59
+  db $2D, $21, $1A, $27, $76, $1A, $27, $32, $2D, $21, $22, $27, $20, $3E, $59, $12
+  db $29, $1A, $2B, $1E, $59, $35, $59, $01, $1A, $27, $1A, $27, $1A, $3F, $7E, $73
+  db $59, $59, $16, $21, $1A, $2D, $59, $30, $22, $25, $25, $59, $32, $28, $2E, $59
+  db $1D, $28, $3F, $73, $59, $59, $59, $59, $44, $59, $06, $22, $2F, $1E, $59, $21
+  db $22, $26, $59, $35, $59, $01, $1A, $27, $1A, $27, $1A, $73, $59, $59, $59, $59
+  db $59, $59, $0D, $1E, $2F, $1E, $2B, $59, $20, $22, $2F, $1E, $59, $21, $22, $26
+  db $59, $1A, $27, $32, $68, $7F
+
+KikiBanana_11B:
+; $011B Kiki Tail Palace open offer (5 Bananas, scawful 2026-12-07)
+; Ki ki! Give me 5 Bananas[2]and I will open Tail Palace[3]for you! Try shops or palms![K][V]  What will you do?[V]    > Give him 5 Bananas[V]      Try to open it yourself[CH2I]
+  db $0A, $22, $59, $24, $22, $3E, $59, $06, $22, $2F, $1E, $59, $26, $1E, $59, $39
+  db $59, $01, $1A, $27, $1A, $27, $1A, $2C, $75, $1A, $27, $1D, $59, $08, $59, $30
+  db $22, $25, $25, $59, $28, $29, $1E, $27, $59, $13, $1A, $22, $25, $59, $0F, $1A
+  db $25, $1A, $1C, $1E, $76, $1F, $28, $2B, $59, $32, $28, $2E, $3E, $59, $13, $2B
+  db $32, $59, $2C, $21, $28, $29, $2C, $59, $28, $2B, $59, $29, $1A, $25, $26, $2C
+  db $3E, $7E, $73, $59, $59, $16, $21, $1A, $2D, $59, $30, $22, $25, $25, $59, $32
+  db $28, $2E, $59, $1D, $28, $3F, $73, $59, $59, $59, $59, $44, $59, $06, $22, $2F
+  db $1E, $59, $21, $22, $26, $59, $39, $59, $01, $1A, $27, $1A, $27, $1A, $2C, $73
+  db $59, $59, $59, $59, $59, $59, $13, $2B, $32, $59, $2D, $28, $59, $28, $29, $1E
+  db $27, $59, $22, $2D, $59, $32, $28, $2E, $2B, $2C, $1E, $25, $1F, $68, $7F
+
+KikiBanana_11D:
+; $011D Kiki Tail Palace paid thanks (5 Bananas, scawful 2026-12-07)
+; Ki ki! Good choice! Thanks[2]for the 5 Bananas! Kik ki ki!
+  db $0A, $22, $59, $24, $22, $3E, $59, $06, $28, $28, $1D, $59, $1C, $21, $28, $22
+  db $1C, $1E, $3E, $59, $13, $21, $1A, $27, $24, $2C, $75, $1F, $28, $2B, $59, $2D
+  db $21, $1E, $59, $39, $59, $01, $1A, $27, $1A, $27, $1A, $2C, $3E, $59, $0A, $22
+  db $24, $59, $24, $22, $59, $24, $22, $3E, $7F
+assert pc() <= $6CD000, "KikiBanana dialogue crossed Bank $6C slice ($6CC800-$6CCFFF)"
 pullpc
 
 incsrc "Core/act3_dialogue_pack.asm"
