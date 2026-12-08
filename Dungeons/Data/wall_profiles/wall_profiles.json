@@ -302,6 +302,12 @@
    "name": "glacia_estate_first_floor",
    "words": "glacia_estate_first_floor.words.json",
    "kit": "glacia_estate_first_floor"
+  },
+  {
+   "id": 46,
+   "name": "minish_canopy_house",
+   "words": "lw_houses_timber.words.json",
+   "kit": "minish_canopy_house"
   }
  ],
  "groups": [
@@ -977,6 +983,14 @@
     "0BD",
     "0AD",
     "0CC"
+   ]
+  },
+  {
+   "name": "minish_canopy_house",
+   "kind": "room_group",
+   "profile": "minish_canopy_house",
+   "rooms": [
+    "14D"
    ]
   }
  ]

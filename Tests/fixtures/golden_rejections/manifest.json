@@ -1,0 +1,1280 @@
+{
+  "schema": "oos.golden_rejections.v1",
+  "version": 2,
+  "created_date": "2026-12-07",
+  "base_commit": "9c9f8fbed917d390fac61f9eb0f9c0a805c45209",
+  "notes": "Curated golden benchmark of real recorded scawful rejections and accepted negative controls. Images are referenced in-place by absolute path and SHA-256 (not copied). Every verbatim_quote is verified as an exact substring of source_path. defect_box is populated only where exact pixel/tile coordinates exist in source_path. baked_text and whole_sheet_label were verified by directly inspecting every image; reviewer_eval reports headline metrics on baked_text==false cases only. accept_scope (2026-12-07): 'whole_render' accepts were approved as shown with no known visible defect; 'aspect' accepts were approved for one aspect only and list known_unrelated_defects, so reviewer_eval also reports false-positive rate on whole-render accepts alone.",
+  "defect_classes": {
+    "door_readability": {
+      "title": "Portal and exit readability",
+      "description": "Exits, portals, or interactive barriers lack clear silhouettes, readable framing, or unmistakable open/closed states.",
+      "rubric_cues": [
+        "Verify exits, portals, and interactive barriers have crisp silhouettes, clear framing, and unambiguous open versus closed states."
+      ],
+      "match_keywords": [
+        "shutter",
+        "door",
+        "doorway",
+        "jamb",
+        "muddy",
+        "frame",
+        "gate"
+      ]
+    },
+    "bg2_wall_palette": {
+      "title": "Multi-tier architectural depth hierarchy",
+      "description": "Recessed or lower architectural tiers fail to maintain a consistent tonal step relative to primary surfaces, flattening depth or clashing.",
+      "rubric_cues": [
+        "Verify recessed or lower architectural tiers maintain a consistent tonal step relative to primary surfaces instead of clashing or flattening depth."
+      ],
+      "match_keywords": [
+        "bg2",
+        "darker",
+        "lower wall",
+        "lower floor",
+        "wall color",
+        "palette",
+        "same color",
+        "contrast"
+      ]
+    },
+    "stray_object_placement": {
+      "title": "Unanchored or stray object placement",
+      "description": "A detached or unanchored element sits awkwardly inside an open walkable interior or navigation corridor.",
+      "rubric_cues": [
+        "Inspect walkable interiors and navigation corridors for detached or unanchored elements left awkwardly in open space."
+      ],
+      "match_keywords": [
+        "stray",
+        "stair",
+        "staircase",
+        "middle of the floor",
+        "orphan",
+        "floating",
+        "detached",
+        "leftover"
+      ]
+    },
+    "water_edge_readability": {
+      "title": "Fluid boundary clarity and traversal cues",
+      "description": "Transitions between walkable ground and water or hazards lack clear traversal boundaries or overwrite intact surface styling.",
+      "rubric_cues": [
+        "Inspect transitions between walkable ground and water or hazards for unambiguous traversal boundaries and intact surface styling."
+      ],
+      "match_keywords": [
+        "water",
+        "shallow",
+        "rail",
+        "rim",
+        "edge",
+        "wave",
+        "animated",
+        "jump",
+        "wade",
+        "foam"
+      ]
+    },
+    "room_layout_design": {
+      "title": "Spatial composition and navigation flow",
+      "description": "Overall room or area composition suffers from unbalanced negative space, weak focal structure, or unmotivated route pacing.",
+      "rubric_cues": [
+        "Evaluate overall room or area composition for balanced negative space, clear focal structure, and purposeful route pacing."
+      ],
+      "match_keywords": [
+        "layout",
+        "sparse",
+        "empty",
+        "skip",
+        "bypass",
+        "landmark",
+        "obstacle",
+        "maze",
+        "interior",
+        "flow",
+        "design"
+      ]
+    },
+    "donor_art_alignment": {
+      "title": "Reference graphic alignment and proportion",
+      "description": "Candidate artwork deviates from an attached visual reference in pixel registration, proportion, or edge joins.",
+      "rubric_cues": [
+        "When a visual reference is attached, verify that pixel registration, proportions, and edge joins match the reference cleanly."
+      ],
+      "match_keywords": [
+        "align",
+        "alignment",
+        "ladder",
+        "minish cap",
+        "donor",
+        "redraw",
+        "redrawn",
+        "stretched",
+        "misaligned",
+        "pixel"
+      ]
+    },
+    "terrain_seam_and_entrance": {
+      "title": "Elevation seams and transition edges",
+      "description": "Elevation edges, walkways, or structural entry points exhibit abrupt truncation, open gaps, or broken tile joins.",
+      "rubric_cues": [
+        "Inspect elevation edges, walkways, and structural entry points for abrupt truncation, open gaps, or broken tile joins."
+      ],
+      "match_keywords": [
+        "entrance",
+        "mine",
+        "cliff",
+        "seam",
+        "cut off",
+        "cutoff",
+        "frontage",
+        "ridge",
+        "join",
+        "unfinished"
+      ]
+    },
+    "repetitive_prop_clutter": {
+      "title": "Environmental prop variety and spacing",
+      "description": "Environmental dressing exhibits unnatural repetition, mechanical grid spacing, or visual overcrowding.",
+      "rubric_cues": [
+        "Inspect environmental dressing for unnatural repetition, mechanical grid spacing, or visual overcrowding."
+      ],
+      "match_keywords": [
+        "duplicate",
+        "repeat",
+        "repetitive",
+        "copy-paste",
+        "clutter",
+        "statue",
+        "stamped",
+        "artificial",
+        "cluster",
+        "box"
+      ]
+    },
+    "tile16_construction": {
+      "title": "Composite tile geometry and integrity",
+      "description": "Composite structures or repeated architectural surfaces show warped proportions, scrambled sub-tiles, or irregular seams.",
+      "rubric_cues": [
+        "Inspect composite structures and repeated architectural surfaces for warped proportions, scrambled sub-tiles, or irregular seams."
+      ],
+      "match_keywords": [
+        "mangled",
+        "tile16",
+        "distort",
+        "elongat",
+        "roof",
+        "building",
+        "wavy",
+        "scrambled",
+        "broken tile",
+        "pattern"
+      ]
+    },
+    "style_biome_mismatch": {
+      "title": "Visual style and regional cohesion",
+      "description": "Regional motifs, architectural style, or ground materials clash with the surrounding scene or introduce unmotivated aesthetic shifts.",
+      "rubric_cues": [
+        "Verify regional motifs, architectural style, and ground materials remain cohesive across the scene without jarring foreign elements or unmotivated aesthetic shifts."
+      ],
+      "match_keywords": [
+        "biome",
+        "ice",
+        "glacier",
+        "temple",
+        "sand",
+        "texture",
+        "style",
+        "mismatch",
+        "replace",
+        "parapet",
+        "paving",
+        "cliffs"
+      ]
+    },
+    "layer_priority_and_scale": {
+      "title": "Relative scale and draw-order layering",
+      "description": "Prop proportions clash with character scale, or foreground-versus-background draw priority causes sprites to clip incorrectly.",
+      "rubric_cues": [
+        "Verify prop proportions against character scale and check foreground-versus-background draw priority so sprites do not clip incorrectly."
+      ],
+      "match_keywords": [
+        "priority",
+        "underneath",
+        "layer",
+        "scale",
+        "big",
+        "oversized",
+        "pot",
+        "darkness",
+        "clip",
+        "pattern"
+      ]
+    },
+    "palette_and_detail_fidelity": {
+      "title": "Surface fidelity and palette harmony",
+      "description": "Detailed surfaces suffer degraded visual clarity or abrupt clipping, or sprite and effect hues clash with the surrounding environment.",
+      "rubric_cues": [
+        "Inspect detailed surfaces for degraded visual clarity or abrupt clipping, and verify sprite and effect hues harmonize cleanly with the environment."
+      ],
+      "match_keywords": [
+        "palette",
+        "detail",
+        "fidelity",
+        "cut off",
+        "texture",
+        "statue",
+        "color",
+        "clash",
+        "3bpp"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "rej_d7_shutter_options",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D7 Dread Galleon ($B6 hold shutter)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/08_D7_shutter_options.png",
+        "sha256": "adc3f480ddf0256baacc694c7db2f4a47aef486369c546f4a2207565f7ea5d5d",
+        "width": 1942,
+        "height": 910,
+        "bytes": 92717
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/07_B6_native_open.png",
+        "sha256": "32cbbb4fc818a2f2f234cd7c73187f40502481a3ff202206d9ca594a234d398f",
+        "width": 512,
+        "height": 448,
+        "bytes": 13615
+      },
+      "defect_class": "door_readability",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "doesnt look like the shutter door lol no",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/NEXT_shutter_integration.md",
+      "date": "2026-12-05",
+      "expected_signals": [
+        "shutter",
+        "door",
+        "readability",
+        "plate",
+        "frame"
+      ],
+      "notes": "Options A/B/C for D7 hold shutter rejected by scawful; later replaced by MC teal shutter plate."
+    },
+    {
+      "id": "rej_kalyxo_bg2_lower_walls",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D3 Kalyxo main lower-floor BG2 walls ($51/$57/$58)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_gfx_style_audit_2026-12-06/kalyxo_main/kalyxo_lower_A_vs_B.png",
+        "sha256": "94ac435cb4733fa897af4eac1c459364b4a41462e00798bfa9204c4433e858d5",
+        "width": 2036,
+        "height": 1488,
+        "bytes": 104574
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_gfx_style_audit_2026-12-06/kalyxo_main/before_051_q01.png",
+        "sha256": "fce58db97955c0186a6779b418510af41375fe0e11058101e8e430fbc1d4d365",
+        "width": 256,
+        "height": 224,
+        "bytes": 6817
+      },
+      "defect_class": "bg2_wall_palette",
+      "secondary_classes": [
+        "palette_and_detail_fidelity"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "usually the BG2 is a darker variant of the BG1 walls not the same or a different color",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/memory/design_taste.md",
+      "date": "2026-12-06",
+      "expected_signals": [
+        "bg2",
+        "darker",
+        "bg1",
+        "wall",
+        "palette",
+        "lower"
+      ],
+      "notes": "Rejected both Option A (same pink as BG1) and Option B (tan different color)."
+    },
+    {
+      "id": "rej_d4_26_stray_water_stair",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D4 Zora Temple Room $026 HIGH state",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d4_1f_proposal_2026-12-06/captures/cap_26_both_states_3x.png",
+        "sha256": "728806cd5dd8c2081a2f6ae566fb976f76827aa405770d70ba87c97137b4fd3b",
+        "width": 1548,
+        "height": 1494,
+        "bytes": 132744
+      },
+      "donor": null,
+      "defect_class": "stray_object_placement",
+      "secondary_classes": [],
+      "defect_box": {
+        "units": "room_tile_8px",
+        "x0": 40,
+        "y0": 41,
+        "x1": 43,
+        "y1": 44,
+        "note": "Orphaned C9 water tile + 0x133 water stair at (40,41) in HIGH state; source RESULT_v2.md:27 tiles x40..43, y41..44"
+      },
+      "verbatim_quote": "staircase sitting in the middle of the floor",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d4_1f_proposal_2026-12-06/RESULT_v2.md",
+      "date": "2026-12-06",
+      "expected_signals": [
+        "stair",
+        "staircase",
+        "middle",
+        "floor",
+        "stray",
+        "orphan"
+      ],
+      "notes": "Stray 0x133 water stair left in open floor after rim walls were removed; scawful ordered 'Pull it now'."
+    },
+    {
+      "id": "rej_d4_26_unrailed_water_edge",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D4 Zora Temple Room $026 water rim",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d4_1f_proposal_2026-12-06/d4_26_pilot_sheet_2x.png",
+        "sha256": "6fea7a908a66eb4e34073506bb8d015219a14d1fd127c49220d8e7cb4f11015f",
+        "width": 1966,
+        "height": 3152,
+        "bytes": 464896
+      },
+      "donor": null,
+      "defect_class": "water_edge_readability",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "perhaps we need a rule to line the edges of water areas with the rails ? unless it's a ladder/water ladder",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/memory/design_taste.md",
+      "date": "2026-12-06",
+      "expected_signals": [
+        "water",
+        "rail",
+        "edge",
+        "rim",
+        "ladder",
+        "jump"
+      ],
+      "notes": "Bare unrailed water edge looked jumpable even though Link could not jump into it."
+    },
+    {
+      "id": "rej_d3_64_r1_layouts",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D3 Kalyxo Prison Hall $064 (round 1)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/beta2_d3_kalyxo_2026-12-02/ask_64_layouts.png",
+        "sha256": "2be7d5c09346e5912c75988712256c07558e00d7e71a98487c635ce04eb7607f",
+        "width": 1462,
+        "height": 1602,
+        "bytes": 148664
+      },
+      "donor": null,
+      "defect_class": "room_layout_design",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "good start but look at other rooms pls for better layout ideas",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/memory/design_taste.md",
+      "date": "2026-12-02",
+      "expected_signals": [
+        "layout",
+        "room",
+        "design",
+        "empty",
+        "ideas"
+      ],
+      "notes": "Round 1 layouts for Prison Hall $064 sent back for stronger room composition."
+    },
+    {
+      "id": "rej_goron_pass3b_mc_ladders",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Goron Coast $B0 (Pass-3b MC ladders)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/goron-coast/pass3b-b0.png",
+        "sha256": "10adf971e6168b6573ec47ba07d35c696e4b564410b1c98a8492c4a2ea5974b2",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 239606
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/goron-coast/donor/complete/mc-ladder-complete-source_4x.png",
+        "sha256": "00559a194a2984950e24d7f7a7bd41960032aa58ede7900044663ebcba0ffc03",
+        "width": 192,
+        "height": 320,
+        "bytes": 3495
+      },
+      "defect_class": "donor_art_alignment",
+      "secondary_classes": [
+        "terrain_seam_and_entrance"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "not properly aligned can i have the actual ones from minish cap please holy shit",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/rejection-transcript.json",
+      "date": "2026-12-04",
+      "expected_signals": [
+        "ladder",
+        "align",
+        "alignment",
+        "minish cap",
+        "donor",
+        "rail"
+      ],
+      "notes": "Redrawn/stretched ladders misaligned against literal MountCrenel Minish Cap ladder donor."
+    },
+    {
+      "id": "rej_redrock_pass3b_mines_entrance",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Red Rock Desert $36-$3F (Pass-3b Mines entrance)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/pass3-redrock.png",
+        "sha256": "ee97b5d4c25503773a2227ebe1c01bbba33c0354e1ff9a88f5b8aafed098a145",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 203176
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/live-redrock.png",
+        "sha256": "f1eeabc8c58c369dac0ac2cd42afb523d72e8a6a7442fb9511c5aaeb7746fd31",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 203012
+      },
+      "defect_class": "terrain_seam_and_entrance",
+      "secondary_classes": [
+        "donor_art_alignment"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "u made the mines entrance worse here and didnt fix the issues i had",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/rejection-transcript.json",
+      "date": "2026-12-04",
+      "expected_signals": [
+        "mine",
+        "entrance",
+        "cliff",
+        "seam",
+        "cut off",
+        "ridge"
+      ],
+      "notes": "Mines entrance and shed awkwardly cut off against cliff ridge; unfinished cliff seams."
+    },
+    {
+      "id": "rej_zora_sanctuary_pass3b_clutter",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Sea Zora Domain Sanctuary $90 (Pass-3b)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/sea-zora/p3b-90.png",
+        "sha256": "1ff306b866fc2661829c825593e1e5f98ca4ba25cb2f0414f6b7d28513b85025",
+        "width": 512,
+        "height": 1024,
+        "bytes": 112669
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/sea-zora/live-90.png",
+        "sha256": "bfdaf504ce42cf311a55e9d93c0c06f18259e9fe7e530785750b3deca0b48ebd",
+        "width": 512,
+        "height": 1024,
+        "bytes": 70197
+      },
+      "defect_class": "repetitive_prop_clutter",
+      "secondary_classes": [
+        "style_biome_mismatch"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "what the fuck is this dude",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/rejection-transcript.json",
+      "date": "2026-12-04",
+      "expected_signals": [
+        "duplicate",
+        "statue",
+        "clutter",
+        "repetitive",
+        "stamped",
+        "boulder",
+        "box"
+      ],
+      "notes": "Duplicate palace statues placed on flat brown boxes plus repetitive stamped boulder+bush clusters."
+    },
+    {
+      "id": "rej_wayward_pass3b_open_doors",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Wayward Village $24 open doors (Pass-3b)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/beta3_week_plan_2026-12-05/cleanup/source/07_wayward__door_and_plaza_preview_6x.png",
+        "sha256": "77790de3d2bbbe4a49cc796ab9aa499c40c51b9a5f6b688d65441e5212791de5",
+        "width": 860,
+        "height": 480,
+        "bytes": 15942
+      },
+      "donor": null,
+      "defect_class": "door_readability",
+      "secondary_classes": [
+        "palette_and_detail_fidelity"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "these doors dont look that great here idk dude this is stressing me out",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/gemini_beta2_region_review_2026-12-04/redrock-biggoron/rejection-transcript.json",
+      "date": "2026-12-04",
+      "expected_signals": [
+        "door",
+        "doorway",
+        "muddy",
+        "redraw",
+        "frame"
+      ],
+      "notes": "Custom redrawn open doors looked muddy/off against village house facades."
+    },
+    {
+      "id": "rej_fishing_r3_mangled_buildings",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Act II Fishing Village R3 reshaped homes",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/r3/homes.png",
+        "sha256": "dc30b9f3d74d7ec778b6327b23bac8f89403de5cbfcdcf11eb3a6002deb8b66f",
+        "width": 1572,
+        "height": 751,
+        "bytes": 57866
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/r3/source-roofs.png",
+        "sha256": "26dc441ea3b636e0dedf9b52cdb67c09d9fcc99f516fa6bd9794dd92664783bc",
+        "width": 900,
+        "height": 400,
+        "bytes": 34382
+      },
+      "defect_class": "tile16_construction",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "they look mangled here, i'd rather you leave the more subtle elongation or shortening tile16 to me",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/transfer/HANDOFF.md",
+      "date": "2026-12-02",
+      "expected_signals": [
+        "mangled",
+        "tile16",
+        "roof",
+        "house",
+        "building",
+        "distort"
+      ],
+      "notes": "Agent-reshaped fishing village house Tile16s distorted roof/wall proportions."
+    },
+    {
+      "id": "rej_seazora_north_spillway_temple_art",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Sea Zora northern spillway landing",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/north-landing-study/offer-north.png",
+        "sha256": "f1222042a98bb06e99a487ab362d68b8abc4a6b797b44cab8c85c904f8328642",
+        "width": 512,
+        "height": 512,
+        "bytes": 40068
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/north-landing-study/r7-north.png",
+        "sha256": "d1293984788e44d6163392282f2a96d221543cbfeb8222de5c1a911416c241e0",
+        "width": 512,
+        "height": 512,
+        "bytes": 36074
+      },
+      "defect_class": "style_biome_mismatch",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "The Zora Temple paving and parapets carry too much of that map into the Domain.",
+      "quote_kind": "recorded_rejection_summary",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/north-landing-study/REVIEW.md",
+      "date": "2026-12-03",
+      "expected_signals": [
+        "temple",
+        "paving",
+        "parapet",
+        "biome",
+        "style",
+        "mismatch"
+      ],
+      "notes": "Borrowed Zora Temple stone paving and parapets clashed with Sea Zora Domain shoreline."
+    },
+    {
+      "id": "rej_sandy_shrine_full_sand_repaint",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Act II Sandy Shrine Coast ($91/$99)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/coast.png",
+        "sha256": "75b4e785bf04a1b910824c17580b3fd44ed0e7dff9e790acecbb1981342659c3",
+        "width": 512,
+        "height": 1024,
+        "bytes": 766884
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/accepted-quay-r7-coast.png",
+        "sha256": "f87f9c5b80ee8af4074c2578456cf3d1d2b2b4c9027eb3797b21c5f12a104ef2",
+        "width": 512,
+        "height": 1024,
+        "bytes": 61197
+      },
+      "defect_class": "style_biome_mismatch",
+      "secondary_classes": [
+        "tile16_construction"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "i didnt want to change the entire sand texture and tile16 style of the area",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/native-sand/HANDOFF.md",
+      "date": "2026-12-03",
+      "expected_signals": [
+        "sand",
+        "texture",
+        "tile16",
+        "style",
+        "replace",
+        "repaint"
+      ],
+      "notes": "Repainted entire R7 coastal sand texture instead of preserving native sand Tile16 style."
+    },
+    {
+      "id": "rej_sand_point_oversized_pots_layer",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Act II Shrine of Wisdom threshold (sand-point)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/native-sand/temple-beach-village/sand-point/stair-sequence.png",
+        "sha256": "3b66ed0955fe349172a91fd40b267ada5b05b70f5436bc6e489af551e5aee5ff",
+        "width": 954,
+        "height": 364,
+        "bytes": 24140
+      },
+      "donor": null,
+      "defect_class": "layer_priority_and_scale",
+      "secondary_classes": [
+        "tile16_construction"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "thats rly big  and not what i meant. he walks underneath the darkness which he should walk on plus u moved it and merssed up the pattern/picture.",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/native-sand/temple-beach-village/sand-point/minish-secret/HANDOFF.md",
+      "date": "2026-12-03",
+      "expected_signals": [
+        "underneath",
+        "layer",
+        "priority",
+        "darkness",
+        "pattern",
+        "scale",
+        "big"
+      ],
+      "notes": "Link walked underneath foreground darkness tile instead of on top, and pattern/pots scale was broken."
+    },
+    {
+      "id": "rej_seazora_glacier_ice_cliffs",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Sea Zora Domain $90/$98 cliff options",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/beta3_seazora_wisdom_2026-12-02/sheets/04_90_98_zora_domain_cliff_options.png",
+        "sha256": "6bf678b46344036015421de429069baeb46a7aa8a45df6f0b2c3354e7227e020",
+        "width": 1864,
+        "height": 2012,
+        "bytes": 538174
+      },
+      "donor": null,
+      "defect_class": "style_biome_mismatch",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "the ice thing should be used for the glacier area",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/memory/design_taste.md",
+      "date": "2026-12-02",
+      "expected_signals": [
+        "ice",
+        "glacier",
+        "biome",
+        "cliff",
+        "mismatch"
+      ],
+      "notes": "Rejected MC Lake Hylia ice crater/cliffs on warm Sea Zora coast; belongs in Glacier region."
+    },
+    {
+      "id": "rej_lyra_water_edge_clobbers_shallow",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Lyra Sea water-edge audition (Q245)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": true,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/argon-q245-lyra-water-edge-audition/media/Q245_WATER_EDGE_AUDITION_BOARD.png",
+        "sha256": "22a626f4db64987483b0fea89a4d213e88a13a24d6652a8cf284f3fbf3e9aba0",
+        "width": 2312,
+        "height": 2018,
+        "bytes": 572938
+      },
+      "donor": null,
+      "defect_class": "water_edge_readability",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "we want to support shallow water still the LOH replaces the animated waves should be staged somewhere else though i want that merged in",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/memory/design_taste.md",
+      "date": "2026-11-24",
+      "expected_signals": [
+        "shallow",
+        "water",
+        "wave",
+        "animated",
+        "foam",
+        "edge"
+      ],
+      "notes": "Water-edge swap clobbered animated waves / dropped shallow-water wading support."
+    },
+    {
+      "id": "rej_glacia_citadel_3bpp_detail_loss",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "D5 Glacia Citadel exterior ($06 rev 3)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/glacia-citadel-3bpp-and-upper-walls-v1/media/glacia_citadel_3bpp_proof.png",
+        "sha256": "9fbfd6f2782c43af0c24150891de470dbfd4cbd2aea11ca48284fc5935525ab1",
+        "width": 1440,
+        "height": 1130,
+        "bytes": 465920
+      },
+      "donor": null,
+      "defect_class": "palette_and_detail_fidelity",
+      "secondary_classes": [
+        "donor_art_alignment"
+      ],
+      "defect_box": null,
+      "verbatim_quote": "looks good but lost some of the detail added the statue in the front can we restore the full fidelity of sephs image ? parts of the texture look cut off bc of it",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/glacia-citadel-3bpp-and-upper-walls-v1/feedback-glacia-citadel-3bpp-and-upper-walls-v1.json",
+      "date": "2026-11-24",
+      "expected_signals": [
+        "detail",
+        "fidelity",
+        "statue",
+        "texture",
+        "cut off",
+        "seph"
+      ],
+      "notes": "3bpp exterior conversion lost donor detail and cut off facade texture behind added statue."
+    },
+    {
+      "id": "rej_courage_island_sparse_layout",
+      "label": "reject",
+      "domain": "overworld",
+      "area": "Shrine of Courage Island ($A6-$AF)",
+      "image_kind": "single_render",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/lyra-currents-korl-courage-v1/media/panel_05_courage_island_v2.png",
+        "sha256": "62e3c45dde7dd7a2dd7a195b2741de5895a38787c3ab0527597a00f2c911ba63",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 207921
+      },
+      "donor": null,
+      "defect_class": "room_layout_design",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "can we put more effort into the interior layout of the island, the wooden path things and added some landmarks and meaningful obstances in the middle for the player, make it so they cant skip to the shrien from the sides, more refined graphics and mazelike, spaces for the gust jar to be used and where sprites like spider webs will go",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/lyra-currents-korl-courage-v1/feedback-lyra-currents-korl-courage-v1.json",
+      "date": "2026-11-24",
+      "expected_signals": [
+        "layout",
+        "interior",
+        "skip",
+        "side",
+        "landmark",
+        "obstacle",
+        "maze"
+      ],
+      "notes": "Island interior too open/skippable from the sides; lacks central obstacles and landmarks."
+    },
+    {
+      "id": "rej_d8_spire_palette_issues",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D8 Fractured Spire (8th Essence ceremony)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/d8-fractured-spire-20261124/media/d8_t2_t3_mesen2_proof.png",
+        "sha256": "6c35c075d88294eabd4dbdae3a0cf5a9fc8e04db8cd1670764b06a01848a75dc",
+        "width": 1074,
+        "height": 526,
+        "bytes": 60944
+      },
+      "donor": null,
+      "defect_class": "palette_and_detail_fidelity",
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "unused is fine for now but we need to fix palette issues with it",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/d8-fractured-spire-20261124/feedback-d8-fractured-spire-20261124.json",
+      "date": "2026-11-24",
+      "expected_signals": [
+        "palette",
+        "color",
+        "essence",
+        "sprite",
+        "clash"
+      ],
+      "notes": "Initial 8th Essence ceremony sprite had palette issues; later approved in v3."
+    },
+    {
+      "id": "rej_d1_grotto_01B_pinned_wavy_defect",
+      "label": "reject",
+      "domain": "dungeon",
+      "area": "D1 Grotto Room $01B (GFX style audit pins)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_gfx_style_audit_2026-12-06/flag_triage/pairs/p_01B_10.png",
+        "sha256": "d7855086301b50920421828fc072671a43ab095a8e8846bd01a808a4924a39ee",
+        "width": 1056,
+        "height": 532,
+        "bytes": 33919
+      },
+      "donor": null,
+      "defect_class": "tile16_construction",
+      "secondary_classes": [],
+      "defect_box": {
+        "units": "atlas_pixel",
+        "x0": 325,
+        "y0": 118,
+        "x1": 350,
+        "y1": 139,
+        "note": "Exact scawful audit pins in flags.json: d1_grotto_v6:pin:01B-325-118 and d1_grotto_v6:pin:01B-350-139 (verdict=wrong, TRIAGE.md=REAL)"
+      },
+      "verbatim_quote": "pins $01B (325,118), (350,139) (same wavy pattern).",
+      "quote_kind": "gfx_audit_triage_real",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_gfx_style_audit_2026-12-06/flag_triage/TRIAGE.md",
+      "date": "2026-12-06",
+      "expected_signals": [
+        "wavy",
+        "pattern",
+        "tile",
+        "seam",
+        "distortion"
+      ],
+      "notes": "Two exact pixel pins marked verdict=wrong by scawful in flags.json and confirmed REAL in native LakeSnes capture."
+    },
+    {
+      "id": "acc_d7_shutter_mc_landed",
+      "label": "accept",
+      "domain": "dungeon",
+      "area": "D7 Dread Galleon ($B6 MC teal shutter plate, landed)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/11_D7_shutter_MC_landed_4x.png",
+        "sha256": "9a77dacebda6def12dcf64a6d5dd7e5fdbe707c2904e1bdfa9b0efbd7f708664",
+        "width": 1024,
+        "height": 956,
+        "bytes": 51067
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/07_B6_native_open.png",
+        "sha256": "32cbbb4fc818a2f2f234cd7c73187f40502481a3ff202206d9ca594a234d398f",
+        "width": 512,
+        "height": 448,
+        "bytes": 13615
+      },
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "LANDED on integration",
+      "quote_kind": "recorded_acceptance_summary",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/d7_dread_galleon_2026-12-05/hold_doors/LANDED_shutter_MC.md",
+      "date": "2026-12-05",
+      "expected_signals": [],
+      "notes": "Matched accepted control for rej_d7_shutter_options: approved MC teal shutter plate.",
+      "accept_scope": "whole_render"
+    },
+    {
+      "id": "acc_zora_fishing_pass2_layout",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Sea Zora Fishing Village $90/$91/$98/$99 (Pass-2)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/beta3_week_plan_2026-12-05/cleanup/source/03_pass2_zora_fishing__p2_quad_90_91_98_99.png",
+        "sha256": "a3085874b075bc228a3c334764350046cb49ca7c467cc3c5bd03ae5c852dea4b",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 148157
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "i liked these fishing village layouts",
+      "quote_kind": "direct_user_quote",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/beta3_week_plan_2026-12-05/cleanup/RESULT.md",
+      "date": "2026-12-05",
+      "expected_signals": [],
+      "notes": "Matched accepted control in Sea Zora region.",
+      "accept_scope": "aspect",
+      "known_unrelated_defects": "Quote approves the village layouts only. Render still shows scrambled tile clusters on the upper-right island and a scrambled cliff band."
+    },
+    {
+      "id": "acc_sandy_shrine_native_sand",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Act II Sandy Shrine Coast ($91/$99 native R7 sand)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/native-sand/compiled-coast.png",
+        "sha256": "86d9f0b4634579238a0261ba8142ea6051e87af86247ea0c3722b623b934bf57",
+        "width": 512,
+        "height": 1024,
+        "bytes": 74223
+      },
+      "donor": {
+        "path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/accepted-quay-r7-coast.png",
+        "sha256": "f87f9c5b80ee8af4074c2578456cf3d1d2b2b4c9027eb3797b21c5f12a104ef2",
+        "width": 512,
+        "height": 1024,
+        "bytes": 61197
+      },
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "Original R7 sand",
+      "quote_kind": "recorded_acceptance_summary",
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/act2_fishing_village_layout_2026-12-02/sandy-shrine-coast/native-sand/RESULT.md",
+      "date": "2026-12-03",
+      "expected_signals": [],
+      "notes": "Matched accepted control for rej_sandy_shrine_full_sand_repaint.",
+      "accept_scope": "aspect",
+      "known_unrelated_defects": "Acceptance covers the sand treatment only. Render shows stray glyph-like tiles along the left and right map edges."
+    },
+    {
+      "id": "acc_d8_spire_v3_ceremony",
+      "label": "accept",
+      "domain": "dungeon",
+      "area": "D8 Fractured Spire v3 (faceted 8th Essence ceremony)",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/d8-fractured-spire-20261124-v3/media/05_t3_eighth_essence_ceremony_grid.png",
+        "sha256": "6234989c3d4965ee65d36607d0e2f266d9f0aee1c8eda63ff3ad786f8144924d",
+        "width": 958,
+        "height": 914,
+        "bytes": 32394
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "approve_ceremony",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/d8-fractured-spire-20261124-v3/feedback-d8-fractured-spire-20261124-v3.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "notes": "Matched accepted control for rej_d8_spire_palette_issues.",
+      "accept_scope": "whole_render"
+    },
+    {
+      "id": "acc_lost_woods_squirrel_idle",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Lost Woods $29 Squirrel NPC",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/media/01_ow29_squirrel_idle.png",
+        "sha256": "c5e8b0bbb385e0e3147b142001b43b213ddbc07529fdbb6d41e43b9862a583d2",
+        "width": 512,
+        "height": 448,
+        "bytes": 27389
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "approve_playtest",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/feedback-agy-lost-woods-squirrel-20261124.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "notes": "Clean approved in-game overworld NPC render.",
+      "accept_scope": "whole_render"
+    },
+    {
+      "id": "acc_zora_coast_seam_variant_a",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Zora Coast $98/$99 <-> $A0/$A1 seam (Variant A)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/argon-zora-coast-98-99-a0-a1-seam/media/variant_A_diagonal_cove_full.png",
+        "sha256": "33d587b776522d0f1804c3e1e9b06cd11e18df62b28286f36a9ee37df8f617c1",
+        "width": 1024,
+        "height": 1536,
+        "bytes": 189807
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "variant_a_diagonal_cove",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/argon-zora-coast-98-99-a0-a1-seam/feedback-argon-zora-coast-98-99-a0-a1-seam.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "notes": "Scawful selected Variant A diagonal cove for Zora Coast seam.",
+      "accept_scope": "aspect",
+      "known_unrelated_defects": "Picked as the best of three seam variants, not approved as finished. Render shows stray tiles on the bottom edge, an isolated grass patch and a standalone cliff-cave block."
+    },
+    {
+      "id": "acc_sky_islands_south_route_v2",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Sky Islands $8C-$8F south route v2",
+      "image_kind": "comparison_sheet",
+      "baked_text": true,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/sky-islands-cloud-purge-and-synthesis-v1/media/03_sky_south_route_8c_8d_8e_8f_2x.png",
+        "sha256": "aaf95c1aabd22694e4bd4de3a826d8320e12c8a96cb6bb966d3e7ec05f336d6a",
+        "width": 2116,
+        "height": 2294,
+        "bytes": 256262
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "promote_synthesized_v2",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/sky-islands-cloud-purge-and-synthesis-v1/feedback-sky-islands-cloud-purge-and-synthesis-v1.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "notes": "Approved Sky Islands synthesized v2 overworld render.",
+      "accept_scope": "whole_render"
+    },
+    {
+      "id": "acc_lost_woods_squirrel_hop_greet",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Lost Woods $29 Squirrel NPC (hop/greet frame)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/media/02_ow29_squirrel_hop_greet.png",
+        "sha256": "c6b4d2ead1061444197cf7324d95d66cf959018b56f044e7964442c7194d7d3f",
+        "width": 512,
+        "height": 448,
+        "bytes": 27392
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "approve_playtest",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/feedback-agy-lost-woods-squirrel-20261124.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "accept_scope": "whole_render",
+      "notes": "Added 2026-12-07 (row 338): caption-free single render from a board scawful marked looks_good; inspected at 2x, no visible defect."
+    },
+    {
+      "id": "acc_lost_woods_lens_no_wisp",
+      "label": "accept",
+      "domain": "overworld",
+      "area": "Lost Woods $29 under Lens (no wisp)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/media/04_ow29_lens_no_wisp.png",
+        "sha256": "2ccda5be7988369cbe839dbf2ced5181dd0b0d077eecdf18f35ee9e3541e6662",
+        "width": 512,
+        "height": 448,
+        "bytes": 27809
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "approve_playtest",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/agy-lost-woods-squirrel-20261124/feedback-agy-lost-woods-squirrel-20261124.json",
+      "date": "2026-11-24",
+      "expected_signals": [],
+      "accept_scope": "whole_render",
+      "notes": "Added 2026-12-07 (row 338): caption-free single render from a board scawful marked looks_good; inspected at 2x, no visible defect."
+    },
+    {
+      "id": "acc_prison_room64_primary_walls",
+      "label": "accept",
+      "domain": "dungeon",
+      "area": "Prison room $64 primary walls (fixed02)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/prison-primary-walls-fixed02-20261115/media/1-dashboard-packet--room64.png",
+        "sha256": "e78cbe5a2f59347155871262d9a4828c51e2b735dd7f07654246689aa1358031",
+        "width": 512,
+        "height": 512,
+        "bytes": 23243
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "looks_good",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/prison-primary-walls-fixed02-20261115/feedback-prison-primary-walls-fixed02-20261115.json",
+      "date": "2026-11-17",
+      "expected_signals": [],
+      "accept_scope": "whole_render",
+      "notes": "Added 2026-12-07 (row 338): caption-free single render from a board scawful marked looks_good; inspected at 2x, no visible defect."
+    },
+    {
+      "id": "acc_zora_team_valves_gameplay",
+      "label": "accept",
+      "domain": "dungeon",
+      "area": "Zora Temple team valves (qualified gameplay frame)",
+      "image_kind": "single_render",
+      "baked_text": false,
+      "whole_sheet_label": false,
+      "image": {
+        "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/zora-team-valves-qualified-20261114/media/1-zora-qualified-gameplay-review-20261114--zora-te.png",
+        "sha256": "6149ac6a4728f46ed86645e7224ebbc36593a77b2968aa66690bd4cfae4666c8",
+        "width": 256,
+        "height": 224,
+        "bytes": 7302
+      },
+      "donor": null,
+      "defect_class": null,
+      "secondary_classes": [],
+      "defect_box": null,
+      "verbatim_quote": "looks_good",
+      "quote_kind": "board_feedback_decision",
+      "source_path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/.workspace/yaze/review_boards/zora-team-valves-qualified-20261114/feedback-zora-team-valves-qualified-20261114.json",
+      "date": "2026-11-17",
+      "expected_signals": [],
+      "accept_scope": "whole_render",
+      "notes": "Added 2026-12-07 (row 338): caption-free single render from a board scawful marked looks_good; inspected at 2x, no visible defect."
+    }
+  ],
+  "excluded_missing_renders": [
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/unified_project_2026-10-26/HUMAN_REJECTION.md",
+      "date": "2026-10-26",
+      "reason": "0 surviving PNG renders in folder (pruned after Oct archival)."
+    },
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/ganondorf_finale_2026-10-20/art_custom/runtime_compact/REJECTED.md",
+      "date": "2026-10-20",
+      "reason": "0 surviving PNG renders in folder."
+    },
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/sky_d8_rooms_2026-10-24/REJECTED.md",
+      "date": "2026-10-24",
+      "reason": "0 surviving PNG renders in subfolders."
+    },
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/promo_capture_2026-10-26/rejected-garo-v1/REJECTED.md",
+      "date": "2026-10-26",
+      "reason": "0 surviving PNG renders in folder."
+    },
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/progress_review_2026-11-12/FAIRY_REEF_REJECTED_20261113.md",
+      "date": "2026-11-13",
+      "reason": "0 surviving PNG renders in folder."
+    },
+    {
+      "source_path": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_gfx_style_audit_2026-12-06/flag_triage/TRIAGE.md",
+      "date": "2026-12-06",
+      "reason": "~60 flags triaged PAGE (z3ed renderer did not match game) and 3 CARD (hidden/neighbor crop) excluded so golden set only scores real defects."
+    }
+  ]
+}
