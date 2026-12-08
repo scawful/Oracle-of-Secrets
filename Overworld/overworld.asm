@@ -59,6 +59,13 @@ org $02C32F : db (read1($02C32F)&$0F)|$50 ; Area $2C: Wayward Village ; @hook mo
 ; Replace SprState == 04 -> .exit
 org $01C769 : LDA.w SprState, X : CMP.b #$02
 
+; OW $4D (DW Lava Lands / Lupo north) sprite graphics set ($00:FA41 + $80 + $4D = $00:FB0E, PC $007B0E):
+; Switch $19 (slots $89/$80/$8B/$83) -> $04 (slots $BB/$BC/$7F/$84) so Phase 1 Octorok $08
+; gets Slot 2 sheet $7F AND Phase 2 Collectible $52 at (27,5) gets Slot 3 sheet $84
+; ($00:FB0E is shared across DW phases 1 & 2, so $24's Slot 2 $BF would break Phase 1 Octorok).
+assert read1($00FB0E) == $19 || read1($00FB0E) == $04, "OW $4D spr_gfx byte at $00FB0E drifted"
+org $00FB0E : db $04 ; @hook module=Overworld kind=data protected_size=1 name=Lupo4DSprGfx00FB0E
+
 ; Credits_LoadNextScene_Overworld: Oracle scenes (Overworld/credits_scenes.asm)
 
 ; =========================================================
