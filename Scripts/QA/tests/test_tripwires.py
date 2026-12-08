@@ -215,6 +215,40 @@ class TestTripwireRules(unittest.TestCase):
         assert hit_post is not None
         self.assertEqual(hit_post.name, tw.TRIPWIRE_OAM_OVERFLOW)
 
+    def test_oam_alloc_overrun_and_overlap_after_title(self) -> None:
+        # Overrun is opt-in; off by default it never trips.
+        quiet = tw.TripwireMonitor()
+        self.assertIsNone(quiet.check_frame(tw.FrameSnapshot(frame=1, module=0x09)))
+        self.assertIsNone(quiet.check_frame(tw.FrameSnapshot(
+            frame=2, module=0x09, oam_alloc_overrun_pc=0x6C89BD, oam_alloc_overrun_size=32)))
+        # Before leaving the title nothing trips (boot code is not sprite-engine).
+        mon = tw.TripwireMonitor(tw.TripwireConfig(enable_oam_alloc_overrun=True))
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(
+            frame=1, module=0x00, oam_alloc_overrun_pc=0x06DCA5, oam_alloc_overrun_size=28)))
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=2, module=0x09)))
+        hit = mon.check_frame(tw.FrameSnapshot(
+            frame=3, module=0x09, area=0x23, oam_alloc_overrun_pc=0x6C89BD, oam_alloc_overrun_addr=0x0A00,
+            oam_alloc_overrun_base=0x09E4, oam_alloc_overrun_size=32,
+            oam_alloc_overrun_sprite=0x2D0A, oam_alloc_overrun_e40=0x87))
+        assert hit is not None
+        self.assertEqual(hit.name, tw.TRIPWIRE_OAM_ALLOC_OVERRUN)
+        self.assertEqual(hit.details["sprite_type"], 0x2D)
+        self.assertEqual(hit.details["base"], "$09E4")
+
+        mon2 = tw.TripwireMonitor()
+        self.assertIsNone(mon2.check_frame(tw.FrameSnapshot(frame=1, module=0x09)))
+        hit2 = mon2.check_frame(tw.FrameSnapshot(
+            frame=2, module=0x09, oam_alloc_overlap_base=0x1D0, oam_alloc_overlap_size=32,
+            oam_alloc_overlap_with=0x1D0, oam_alloc_overlap_with_size=36, oam_alloc_overlap_sprite=0x2D0A))
+        assert hit2 is not None
+        self.assertEqual(hit2.name, tw.TRIPWIRE_OAM_ALLOC_OVERLAP)
+        self.assertEqual(hit2.details["sprite_slot"], 10)
+
+        off = tw.TripwireMonitor(tw.TripwireConfig(enable_oam_alloc=False))
+        self.assertIsNone(off.check_frame(tw.FrameSnapshot(frame=1, module=0x09)))
+        self.assertIsNone(off.check_frame(tw.FrameSnapshot(
+            frame=2, module=0x09, oam_alloc_overlap_base=0x1D0, oam_alloc_overlap_size=32)))
+
     def test_ee_change_requires_stair_or_door_event(self) -> None:
         mon = tw.TripwireMonitor()
         self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07, sub=0, room=0xCE, ee=0)))

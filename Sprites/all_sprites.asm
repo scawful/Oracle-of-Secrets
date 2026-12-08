@@ -279,6 +279,7 @@ org    $318000
 %log_start("Bank 31", !LOG_SPRITES)
 
 incsrc Core/sprite_functions.asm
+incsrc Core/oam_alloc_guard.asm
 
 %log_start("kydrog_boss", !LOG_SPRITES)
 incsrc "Sprites/Bosses/kydrog_boss.asm"

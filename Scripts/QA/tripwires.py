@@ -13,6 +13,7 @@ tripwire.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,8 @@ TRIPWIRE_PC_OUT_OF_RANGE = "pc_out_of_range"
 TRIPWIRE_SPC_HANDSHAKE_HANG = "spc_handshake_hang"
 TRIPWIRE_AA1_CHANGED = "aa1_changed"
 TRIPWIRE_OAM_OVERFLOW = "oam_overflow"
+TRIPWIRE_OAM_ALLOC_OVERRUN = "oam_alloc_overrun"
+TRIPWIRE_OAM_ALLOC_OVERLAP = "oam_alloc_overlap"
 TRIPWIRE_EE_UNEXPECTED_CHANGE = "ee_unexpected_change"
 TRIPWIRE_HP_DROP = "hp_drop"
 TRIPWIRE_STUCK = "stuck"
@@ -109,6 +112,16 @@ class TripwireConfig:
     enable_aa1_change: bool = True
     allow_aa1_change_on_transition: bool = True
     enable_oam_overflow: bool = True
+    # Sprite OAM allocator windows (gauntlet shim): two allocations in one
+    # sprite frame overlapping (vanilla's full-region backup offsets), and,
+    # opt-in, a STA ($90/$92),Y past the bytes $0DBB0A handed out at that base.
+    # Overrun stays opt-in (OOS_TRIPWIRE_OAM_OVERRUN=1; oam_alloc_sweep.py
+    # always enables it) until the known per-sprite overruns are fixed:
+    # HylianGuard $41 / IntroPatrol / soldier $42 change $0E40 after
+    # Sprite_TimersAndOAM allocated (handoffs/horse_oam_20261208/HANDOFF.md).
+    enable_oam_alloc: bool = True
+    enable_oam_alloc_overrun: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_OVERRUN") == "1")
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)
@@ -149,6 +162,20 @@ class FrameSnapshot:
     oam_overflow_pc: int = 0
     oam_overflow_addr: int = 0
     oam_index_written: int | None = None
+    oam_alloc_overrun_pc: int = 0
+    oam_alloc_overrun_addr: int = 0
+    oam_alloc_overrun_base: int = 0
+    oam_alloc_overrun_size: int = 0
+    oam_alloc_overlap_base: int = 0
+    oam_alloc_overlap_size: int = 0
+    oam_alloc_overlap_with: int = 0
+    oam_alloc_overlap_with_size: int = 0
+    oam_alloc_overlap_sprite: int = 0
+    oam_alloc_overrun_sprite: int = 0
+    oam_alloc_overrun_e40: int = 0
+    oam_alloc_overlap_caller: int = 0
+    oam_alloc_overlap_with_caller: int = 0
+    oam_alloc_overrun_caller: int = 0
     ee: int = 0
     tact_stair: int = 0
     tact_auto_stair: int = 0
@@ -486,6 +513,59 @@ class TripwireMonitor:
                     },
                 )
 
+        # 4b. Sprite OAM allocation windows (shim-only; zero when not reported)
+        if hit is None and cfg.enable_oam_alloc and self._has_left_title:
+            if cur.oam_alloc_overrun_pc != 0 and cfg.enable_oam_alloc_overrun:
+                hit = TripwireHit(
+                    name=TRIPWIRE_OAM_ALLOC_OVERRUN,
+                    frame=cur.frame,
+                    reason=(
+                        f"OAM write past its allocation at PC ${cur.oam_alloc_overrun_pc:06X} -> "
+                        f"${cur.oam_alloc_overrun_addr:04X} (window ${cur.oam_alloc_overrun_base:04X}"
+                        f"+{cur.oam_alloc_overrun_size} B; sprite ${cur.oam_alloc_overrun_sprite >> 8:02X}"
+                        f" slot {cur.oam_alloc_overrun_sprite & 0xFF}, $0E40=${cur.oam_alloc_overrun_e40:02X},"
+                        f" window from ${cur.oam_alloc_overrun_caller:06X})"
+                    ),
+                    details={
+                        "pc": f"${cur.oam_alloc_overrun_pc:06X}",
+                        "addr": f"${cur.oam_alloc_overrun_addr:04X}",
+                        "base": f"${cur.oam_alloc_overrun_base:04X}",
+                        "size": cur.oam_alloc_overrun_size,
+                        "sprite_type": cur.oam_alloc_overrun_sprite >> 8,
+                        "sprite_slot": cur.oam_alloc_overrun_sprite & 0xFF,
+                        "e40": cur.oam_alloc_overrun_e40,
+                        "window_caller": f"${cur.oam_alloc_overrun_caller:06X}",
+                        "module": cur.module,
+                        "room": cur.room,
+                        "area": cur.area,
+                    },
+                )
+            elif cur.oam_alloc_overlap_size != 0:
+                spr = cur.oam_alloc_overlap_sprite
+                hit = TripwireHit(
+                    name=TRIPWIRE_OAM_ALLOC_OVERLAP,
+                    frame=cur.frame,
+                    reason=(
+                        f"OAM allocation ${cur.oam_alloc_overlap_base:03X}+{cur.oam_alloc_overlap_size} "
+                        f"overlaps ${cur.oam_alloc_overlap_with:03X}+{cur.oam_alloc_overlap_with_size} "
+                        f"(sprite ${spr >> 8:02X} slot {spr & 0xFF}; callers ${cur.oam_alloc_overlap_caller:06X}"
+                        f" vs ${cur.oam_alloc_overlap_with_caller:06X})"
+                    ),
+                    details={
+                        "base": cur.oam_alloc_overlap_base,
+                        "size": cur.oam_alloc_overlap_size,
+                        "with": cur.oam_alloc_overlap_with,
+                        "with_size": cur.oam_alloc_overlap_with_size,
+                        "sprite_type": spr >> 8,
+                        "sprite_slot": spr & 0xFF,
+                        "caller": f"${cur.oam_alloc_overlap_caller:06X}",
+                        "with_caller": f"${cur.oam_alloc_overlap_with_caller:06X}",
+                        "module": cur.module,
+                        "room": cur.room,
+                        "area": cur.area,
+                    },
+                )
+
         # 5. $EE change without a stair/door event
         if hit is None and cfg.enable_ee_change and prev is not None:
             if cur.ee != prev.ee and not self._has_stair_or_door_event(prev, cur):
@@ -645,6 +725,16 @@ class TripwireMonitor:
             oam_overflow_addr = 0
             forced_blank = None
             brightness = None
+        alloc = {
+            name: int(getattr(stats, name, 0) or 0)
+            for name in (
+                "oam_alloc_overrun_pc", "oam_alloc_overrun_addr", "oam_alloc_overrun_base",
+                "oam_alloc_overrun_size", "oam_alloc_overlap_base", "oam_alloc_overlap_size",
+                "oam_alloc_overlap_with", "oam_alloc_overlap_with_size", "oam_alloc_overlap_sprite",
+                "oam_alloc_overrun_sprite", "oam_alloc_overrun_e40", "oam_alloc_overlap_caller",
+                "oam_alloc_overlap_with_caller", "oam_alloc_overrun_caller",
+            )
+        } if stats is not None else {}
 
         input_mask = getattr(rt, "current_input_mask", None)
         snap = FrameSnapshot(
@@ -660,6 +750,7 @@ class TripwireMonitor:
             aa1=rt.u8(WRAM_BGSET1),
             oam_overflow_pc=oam_overflow_pc,
             oam_overflow_addr=oam_overflow_addr,
+            **alloc,
             ee=rt.u8(WRAM_LAYER_EE),
             tact_stair=rt.u8(WRAM_TACT_STAIR),
             tact_auto_stair=rt.u8(WRAM_TACT_AUTO_STAIR),

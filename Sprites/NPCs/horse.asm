@@ -336,19 +336,12 @@ HorseNpc_DrawFast6C:
   LDA.b $02 : CLC : ADC.w #$0030 : CMP.w #$0130 : BCC + : BRL .offscreen_m16 : +
   SEP #$20
 
-  JSL Sprite_OAM_AllocateDeferToPlayer
-  ; Full region B falls back to vanilla backup offsets $01E4..$01F8 ($0DBACA);
-  ; our 8 slots (32 B) from there run past slot 127 into $0A00. Clamp to the
-  ; last 8 slots (backup slots overlap by design anyway).
-  REP #$20
-  LDA.b $90 : CMP.w #$09E1 : BCC +
-    LDA.w #$0A98 : STA.b $92
-    LDA.w #$09E0 : STA.b $90
-  +
+  JSL Sprite_OAM_AllocateDeferToPlayer ; full region B keeps our own slots (Core/oam_alloc_guard.asm)
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
-  STA.l Horse_OffOam
-endif
+  REP #$20
+  LDA.b $90 : STA.l Horse_OffOam
   SEP #$20
+endif
 
   STZ.b $06 : STZ.b $07
   STZ.b $08 : STZ.b $09
