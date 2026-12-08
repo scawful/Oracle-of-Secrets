@@ -35,9 +35,9 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 !Ganon_BallSpeedMid = $10
 !Ganon_BallSpeedEnd = $12
 !Ganon_BallSpeedMax = $24
-!Ganon_GlideSpeed   = $04
-!Ganon_GlideSpeedP2 = $06
-!Ganon_GlideSpeedP3 = $08
+!Ganon_GlideSpeed   = $08
+!Ganon_GlideSpeedP2 = $0A
+!Ganon_GlideSpeedP3 = $0C
 !Ganon_BatSpeed     = $18
 !Ganon_BatLifetime  = $60
 
@@ -310,8 +310,8 @@ Ganondorf_Main:
   {
     JSR Ganondorf_Bob
     LDA.w SprTimerA, X : BEQ .hover
-    CMP.b #$15 : BCS .hover
-      ; Final 20 frames before cast: halt in regal front-facing idle poise.
+    CMP.b #$09 : BCS .hover
+      ; Brief 8-frame raise-hand poise right before casting (keeps movement lively).
       STZ.w SprXSpeed, X
       STZ.w SprYSpeed, X
       LDA.b #!Ganon_FrameIdle : STA.w SprFrame, X
@@ -662,37 +662,45 @@ Ganondorf_HasActiveHazards:
   RTS
 }
 
-; Stately figure-8 hover gliding across the central arena (clear of Keep pits).
-; Recedes smoothly only if Link enters <$44 px standoff; never crowds Link.
+; Autonomous 8-waypoint arena patrol table (spans central/upper Eye carpet &
+; walkways, clear of Keep $012C's 4 corner pit pockets). SprMiscA bits 0-2 hold
+; the active waypoint (0..7) and bit 7 flips CW/CCW direction.
 Ganondorf_Chase:
 {
+  ; If Link steps inside $38 px standoff, skip +2 waypoints away so Ganondorf
+  ; sweeps cleanly around Link instead of stopping or bulldozing.
   JSR Ganondorf_GetLaunchGap
   REP #$20
-  LDA.b $0C : CMP.w #$0044
+  LDA.b $0C : CMP.w #$0038
   SEP #$20
-  BCS .figure8
-    ; Smoothly recede away from Link when Link steps inside standoff range.
-    LDA.b #$06 : STA.b $0E
-    JSR Ganondorf_ApplyFloatVelocity
-    LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
-    LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
-    BRA .move
-  .figure8
-  ; Advance smooth 16-phase figure-8 hover every 2 frames (256f full loop).
-  LDA.b $1A : AND.b #$01 : BNE .use_phase
-    LDA.w SprMiscA, X : INC A : AND.b #$7F : STA.w SprMiscA, X
-  .use_phase
-  LDA.w SprMiscA, X : LSR #3 : AND.b #$0F : TAY
-  LDA.w .fig8_vx, Y : STA.w SprXSpeed, X
-  LDA.w .fig8_vy, Y : STA.w SprYSpeed, X
-  ; Keep Ganondorf gently biased inside central Eye-carpet Y ($6C..$9C) clear of pits.
-  LDA.w SprY, X : CMP.b #$9C : BCC .check_top
-    LDA.b #$FC : STA.w SprYSpeed, X
-    BRA .move
-  .check_top
-  CMP.b #$6C : BCS .move
-    LDA.b #$04 : STA.w SprYSpeed, X
-  .move
+  BCS .steer
+    LDA.w SprMiscA, X : AND.b #$80 : STA.b $00
+    LDA.w SprMiscA, X : CLC : ADC.b #$02 : AND.b #$07 : ORA.b $00 : STA.w SprMiscA, X
+  .steer
+  LDA.w SprMiscA, X : AND.b #$07 : TAY
+  LDA.w .wp_x, Y : SEC : SBC.w SprX, X : STA.b $04
+  LDA.b #$00 : BCS .dx_ok : DEC A : .dx_ok : STA.b $05
+  LDA.w .wp_y, Y : SEC : SBC.w SprY, X : STA.b $06
+  LDA.b #$00 : BCS .dy_ok : DEC A : .dy_ok : STA.b $07
+  ; Arrived within 10 px of waypoint? Advance to next CW/CCW table waypoint.
+  LDA.b $04 : BPL .abs_dx : EOR.b #$FF : INC A : .abs_dx
+  CMP.b #$0A : BCS .apply_vel
+  LDA.b $06 : BPL .abs_dy : EOR.b #$FF : INC A : .abs_dy
+  CMP.b #$0A : BCS .apply_vel
+    LDA.w SprMiscA, X : BMI .ccw
+      INC A : AND.b #$07 : STA.w SprMiscA, X
+      BRA .apply_vel
+    .ccw
+      DEC A : AND.b #$07 : ORA.b #$80 : STA.w SprMiscA, X
+  .apply_vel
+  LDA.b #$0A
+  LDY.w SprMiscF, X : CPY.b #$07 : BCS .spd_ok
+    LDA.b #$0C
+    CPY.b #$04 : BCS .spd_ok
+      LDA.b #$0E
+  .spd_ok
+  STA.b $0E
+  JSR Ganondorf_ApplyFloatVelocity
   JSR Ganondorf_MoveClamped
   JSR Ganondorf_CompareLinkY : BCC .back
     STZ.w SprFrame, X
@@ -702,8 +710,9 @@ Ganondorf_Chase:
     CLC : ADC.b #!Ganon_FrameBackA : STA.w SprFrame, X
     RTS
 
-  .fig8_vx : db $04, $06, $06, $04, $00, $FC, $FA, $FA, $FC, $00, $04, $06, $06, $04, $00, $FC
-  .fig8_vy : db $03, $02, $00, $FE, $FD, $FE, $00, $02, $03, $02, $00, $FE, $FD, $FE, $00, $02
+  ; 8 pit-safe arena waypoints (N -> NE-mid -> E -> SE-mid -> S -> SW-mid -> W -> NW-mid)
+  .wp_x : db $74, $94, $98, $88, $74, $60, $50, $54
+  .wp_y : db $68, $74, $84, $98, $9C, $98, $84, $74
 }
 
 ; Launch position matches SpawnBall exactly, including the hovering height.
@@ -1078,18 +1087,24 @@ Ganondorf_VolleyMove:
 {
   STZ.w SprTimerD, X
   LDA.w SprTimerC, X : BNE .done
-  ; Hold standoff distance during a live rally so Ganondorf doesn't crowd Link.
-  JSR Ganondorf_GetLaunchGap
-  REP #$20
-  LDA.b $0C : CMP.w #$0048
-  SEP #$20
-  BCC .done
   LDA.b #!Ganon_GlideSpeed
   LDY.w SprMiscF, X : CPY.b #$07 : BCS .speed_ok
     LDA.b #!Ganon_GlideSpeedP2
     CPY.b #$04 : BCS .speed_ok
       LDA.b #!Ganon_GlideSpeedP3
   .speed_ok
+  PHA
+  ; Within $44 px standoff: glide laterally (Weave) instead of parking or crowding Link.
+  JSR Ganondorf_GetLaunchGap
+  REP #$20
+  LDA.b $0C : CMP.w #$0044
+  SEP #$20
+  PLA
+  BCS .full_orbit
+    STZ.w SprYSpeed, X
+    JSR Ganondorf_Weave
+    BRA .move
+  .full_orbit
   JSL Sprite_ApplySpeedTowardsPlayer
   LDA.w SprCustom, X : AND.b #$03 : BEQ .clockwise
     CMP.b #$01 : BEQ .counterclockwise
@@ -1143,7 +1158,6 @@ Ganondorf_Relocate:
     .skip
     DEY : BPL .next
   LDY.w SprMiscA, X
-  STZ.w SprMiscA, X
   LDA.w .x, Y : STA.w SprX, X
   LDA.b $23 : STA.w SprXH, X
   LDA.w .y, Y : STA.w SprY, X
@@ -1151,6 +1165,8 @@ Ganondorf_Relocate:
   STZ.w $0D70, X ; X subpixel
   STZ.w $0D60, X ; Y subpixel
   LDA.b #$18 : STA.w SprTimerD, X ; brief post-teleport contact grace
+  ; Seed next autonomous patrol waypoint & CW/CCW direction after relocation.
+  JSL GetRandomInt : AND.b #$87 : STA.w SprMiscA, X
   RTS
 
   ; Pit-safe central Eye-carpet vantage perches (clear of all 4 Keep $012C pits).
