@@ -721,13 +721,15 @@ Menu_Page3_ScrollFrom:
 }
 
 ; ---------------------------------------------------------
-; Menu open (Menu_InitGraphics): PortalRodOwned follows Maple's upgrade
-; (CustomRods $7EF351 1 -> 2), so saves from before the cell show it.
-; 8-bit A. Keeps X, Y.
+; Menu open (Menu_InitGraphics): one-time save migration from pre-decouple
+; saves where Maple wrote CustomRods ($7EF351) = 2 for Portal Rod.
+; Preserves both rods (PortalRodOwned = 1, CustomRods = 1). 8-bit A. Keeps X, Y.
 Menu_PortalRod_SyncOwned:
 {
   LDA.l $7EF351 : CMP.b #$02 : BCC .done
-    LDA.b #$01 : STA.l PortalRodOwned
+    LDA.b #$01
+    STA.l PortalRodOwned
+    STA.l $7EF351
   .done
   RTS
 }

@@ -65,20 +65,16 @@ if defined("OCARINA_SONGS_ENGINE_INCLUDED")
     ; has completed at least 1 Pendant Dream (Dreams != 0), talking to Maple
     ; teaches Song of Time cleanly without blocking future Pendant Dreams.
     JSL Maple_CanTeachSongOfTime_Long : BCC .normal_talk
-      %ShowSolicitedMessage(!MapleMsg_TeachSongOfTime) : BCC .rod_upgrade
+      %ShowSolicitedMessage(!MapleMsg_TeachSongOfTime) : BCC .done
         LDA.b #$0A : STA.w SprAction, X
         RTS
     .normal_talk
 endif
-    %ShowSolicitedMessage($01B3) : BCC .rod_upgrade
+    %ShowSolicitedMessage($01B3) : BCC .done
       INC.w SprAction, X
-    .rod_upgrade
-    ; Fishing Rod (1) -> Portal Rod (2), once. It used to queue SFX $1B on
-    ; every idle frame while Link had either rod.
-    LDA.l $7EF351 : CMP.b #$01 : BNE +
-      LDA.b #$02 : STA.l $7EF351
-      LDA.b #$1B : STA.w $012F
-    +
+    .done
+    ; Fishing Rod ($7EF351) and Portal Rod (PortalRodOwned $7EF3A6) are separate
+    ; items (decisions.org 2026-11-05); Maple no longer upgrades $7EF351 1 -> 2.
     RTS
   }
 

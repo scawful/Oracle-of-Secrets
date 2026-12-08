@@ -339,7 +339,7 @@ RocsFeather             = $7EF34D   ; 1=Have
 Book                    = $7EF34E   ; 1=Have (Book of Secrets)
 BottleIndex             = $7EF34F   ; Currently selected bottle (1-4)
 Somaria                 = $7EF350   ; 1=Have
-CustomRods              = $7EF351   ; 1=Fishing Rod, 2=Portal Rod
+CustomRods              = $7EF351   ; 0=none, 1=Fishing Rod (Portal Rod is PortalRodOwned $7EF3A6)
 StoneMask               = $7EF352   ; 1=Have
 Mirror                  = $7EF353   ; 1=Letter, 2=Mirror
 
@@ -542,9 +542,8 @@ RingSaveBlock           = $7EF3A1   ; 6 bytes ($7EF3A1-3A6)
 ; ---------------------------------------------------------
 ; Allocated 2026-09-28 (M2 pause menu). Read/written only when
 ; !ENABLE_PORTAL_ROD_CELL = 1: it is the Items-grid ownership byte of the
-; Portal Rod cell ($0202 = $19, Menu_AddressLong). Menu open sets it to 1
-; when CustomRods $7EF351 >= 2 (Maple's upgrade), so older saves show the
-; cell too. Free before: no reader or writer in the repo, its git history or
+; Portal Rod cell ($0202 = $19, Menu_AddressLong). Menu open migrates legacy
+; saves with CustomRods $7EF351 >= 2 to PortalRodOwned = 1 and $7EF351 = 1. Free before: no reader or writer in the repo, its git history or
 ; usdasm; not indexed by any $7EF3xx,X write; zero on the SNES Classic saves
 ; checked 2026-09-26 (Docs/oracle.org). Inside the saved, checksummed range.
 PortalRodOwned          = $7EF3A6   ; 0 = no, 1 = owned
@@ -854,7 +853,7 @@ GoldstarInventoryVersion = $7EF3AA ; $A5 = legacy upgrade migrated
 ; 76 item-receipt destinations ($0984E8) is in $7EF3A0-3C4; vanilla new-file
 ; init clears it ($0CC315-$0CC325); 00 in every stored save checked.
 SavedOcarinaSong   = $7EF3AB
-; Independent Cane of Byrna ownership. $7EF351 remains Fishing/Portal level.
+; Independent Cane of Byrna ownership. $7EF351 is Fishing Rod only (PortalRodOwned=$7EF3A6).
 ; Allocated 2026-10-18 from FreeBlock_Large: unused in Oracle/usdasm, absent
 ; from all 76 receipt destinations, zero in 12 initialized retained save slots.
 ; New-file initialization clears this saved/checksummed byte. Only 1 is owned;
