@@ -76,10 +76,9 @@ GreatFairy_Long:
     RTL
 
 .vanilla
-  ; Run vanilla BigFairy ($1DC21A) first, then check if the healing ceremony
-  ; just released Link ($02E4 == 0, SprAction != 0) — vanilla BigFairy clears
-  ; $02E4 and despawns ($0DD0,X = 0) in the same frame inside !GreatFairy_VanillaMain,
-  ; so checking after JSL !GreatFairy_VanillaMain catches the exact completion frame.
+  ; Run vanilla BigFairy ($1DC21A) first, then check if the spawned FairyCloud
+  ; ($0EB0,X != 0) just completed FairyCloud_Dissipate ($1D:C4B8), which clears
+  ; $02E4 and despawns ($0DD0,X = 0, $0D90,X = $FF) on the exact heal-finish frame.
   PLB
   JSL !GreatFairy_VanillaMain
   PHB : PHK : PLB
@@ -167,8 +166,9 @@ GreatFairy_Sub2_CustomEvent:
 }
 
 ; ------------------------------------------------------------------------------
-; Check if a vanilla Fairy Fountain Great Fairy ($0008, $002C, $0115) has just
-; finished healing Link and should bestow Quarter Magic (OOSI_Receipt_QuarterMagic).
+; Check if a vanilla Fairy Fountain FairyCloud ($0EB0,X != 0 in rooms $0008,
+; $002C, $0115) just finished FairyCloud_Dissipate ($1D:C4B8: $0D90,X -> $FF,
+; $02E4 -> 0, $0DD0,X -> 0) and should bestow Quarter Magic ($5B).
 ; Called with M=8, X=8, DBR=Bank $32 (WRAM-mirrored). Preserves X.
 ; ------------------------------------------------------------------------------
 GreatFairy_TryQuarterMagicFountain:
@@ -177,14 +177,12 @@ GreatFairy_TryQuarterMagicFountain:
   LDA.b $10 : CMP.b #$07 : BNE .skip
   LDA.b $11 : BNE .skip
 
-  ; Only the main Great Fairy (not the spawned sparkle helper with $0EB0,X != 0)
-  LDA.w $0EB0, X : BNE .skip
-
-  ; Wait until the healing ceremony has started (SprAction != 0) and finished
-  ; releasing Link ($02E4 == 0, not busy)
-  LDA.w SprAction, X : BEQ .skip
+  ; FairyCloud ($0EB0,X != 0) is the sprite that ends the healing ceremony at
+  ; $1D:C4B8 (DEC $0D90,X -> $FF, STZ $02E4, STZ $0DD0,X).
+  LDA.w $0EB0, X : BEQ .skip
+  LDA.w $0DD0, X : BNE .skip
+  LDA.w $0D90, X : CMP.b #$FF : BNE .skip
   LDA.w $02E4 : BNE .skip
-  JSL CheckIfLinkIsBusy : BCS .skip
 
   ; Restrict to the 3 Great Fairy Fountain rooms: $0008, $002C, $0115
   LDA.b $A1 : BEQ .bank0_room
