@@ -87,6 +87,21 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("LDA.b #$F9 : STA.l $7E012C", spc)
         self.assertIn("LDA.b #$F6 : STA.l $7E012C", spc)
 
+    def test_oracle_classic_songs_and_ow_extension_chain(self) -> None:
+        banks = (REPO_ROOT / "Music" / "song_banks.asm").read_text(encoding="utf-8")
+        all_music = (REPO_ROOT / "Music" / "all_music.asm").read_text(encoding="utf-8")
+        spc = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
+        self.assertIn("JML LoadOverworldSongsExpanded", banks)
+        self.assertIn("OWExtSongChain:", all_music)
+        self.assertIn('incsrc "Music/tarm_ruins.asm"', all_music)
+        self.assertIn('incsrc "Music/lynna_village.asm"', all_music)
+        self.assertIn('incsrc "Music/mermaids_cave.asm"', spc)
+        self.assertIn('incsrc "Music/subrosia.asm"', spc)
+        self.assertIn("dw owextmain_aram(TarmRuins)", all_music)
+        self.assertIn("dw owextaux_aram(LynnaVillage)", all_music)
+        self.assertIn("dw uwperm_aram(SubrosiaTheme)", all_music)
+        self.assertIn("dw uwperm_aram(MermaidsCave)", all_music)
+
 
 if __name__ == "__main__":
     unittest.main()

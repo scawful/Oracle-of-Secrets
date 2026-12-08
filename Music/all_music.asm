@@ -46,6 +46,34 @@ org $20B026 : assert pc() == owrom($1A9EF9+$22)
   dw owaux_aram(GreatDekuTreeTheme) ; OW $12
 
 ; ---------------------------------------------------------
+; Overworld extension chain (Bank $6C $6C8C90..$6C8FFF, uploaded by
+; LoadOverworldSongsExpanded): Tarm Ruins (OW $13) + Lynna Village (OW $14).
+pushpc
+org $6C8C90 ; @manifest-org-bank=$6C
+OWExtSongChain:
+  dw OWExtMainEnd-OWExtMainData, !OWExtMainAram
+OWExtMainData:
+  incsrc "Music/tarm_ruins.asm"
+OWExtMainEnd:
+assert owextmain_aram(OWExtMainEnd) <= !OWExtMainLimit, "OWExtMain overruns ARAM $FFC0"
+
+  dw OWExtAuxEnd-OWExtAuxData, !OWExtAuxAram
+OWExtAuxData:
+  incsrc "Music/lynna_village.asm"
+OWExtAuxEnd:
+assert owextaux_aram(OWExtAuxEnd) <= !OWExtAuxLimit, "OWExtAux overruns ARAM $3C00"
+
+  dw $0000, $0800
+assert pc() <= $6C9000, "OWExtSongChain overruns Bank $6C gap ($6C8C20..$6C8FFF)"
+pullpc
+
+org $20B028 : assert pc() == owrom($1A9EF9+$24)
+  dw owextmain_aram(TarmRuins)      ; OW $13
+
+org $20B02A : assert pc() == owrom($1A9EF9+$26)
+  dw owextaux_aram(LynnaVillage)    ; OW $14
+
+; ---------------------------------------------------------
 ; Underworld main block (ROM $1B8004+, ARAM $D000+)
 
 incsrc "Music/color_dungeon_theme.asm"
@@ -106,6 +134,8 @@ UWExtSongChainEnd:
   dw $0000, $0800
 assert pc() <= $208900, "UW extension chain overlaps Mirror Shield lighting"
 
+org $1B8004+$08 : dw uwperm_aram(SubrosiaTheme)            ; UW $05
+org $1B8004+$0A : dw uwperm_aram(MermaidsCave)             ; UW $06
 org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
 org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09
 org $1B8004+$0E : dw uwextmain_aram(BossFinalBattle)      ; UW $08

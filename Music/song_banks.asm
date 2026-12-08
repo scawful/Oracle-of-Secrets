@@ -50,13 +50,22 @@
 function owrom(a) = a-$1A9EF5+$20B000
 function owmain_aram(x) = x-owrom($1A9EF9)+$D000
 function owaux_aram(x) = x-owrom($1ACCAB)+$2B00
+function owextmain_aram(x) = x-OWExtMainData+$FDB0
+function owextaux_aram(x) = x-OWExtAuxData+$3B00
+function uwperm_aram(x) = x-UWPermSongData+$0560
 function uwmain_aram(x) = x-$1B8004+$D000
 function uwaux_aram(x) = x-$1BACC7+$2B00
 function uwextaux_aram(x) = x-$208004+$35A0
 function uwextmain_aram(x) = x-$208668+$FCC0
 
 !SongAuxAramLimit = $3938
-!SongAuxAramOWLimit = $3C00
+!SongAuxAramOWLimit = $3B00
+!OWExtMainAram = $FDB0
+!OWExtMainLimit = $FFC0
+!OWExtAuxAram = $3B00
+!OWExtAuxLimit = $3C00
+!UWPermAram = $0560
+!UWPermLimit = $0800
 !UWExtAuxAram = $35A0
 !UWExtAuxSize = $0660
 !UWExtMainAram = $FCC0
@@ -78,12 +87,13 @@ org $008901
   NOP #13
 assert pc() == $008913, "Cold intro hook must end immediately before LoadOverworldSongs"
 
-; LoadOverworldSongs: LDA.b #lo : STA $00 : LDA.b #hi : STA $01 : LDA.b #bank : STA $02
+; LoadOverworldSongs ($008913..$00891C): hook to upload OWSongChain + OWExtSongChain
 assert read1($008913) == $A9 && read1($008914) == $F5, "LoadOverworldSongs moved"
 assert read1($008918) == $9E && read1($00891C) == $1A, "LoadOverworldSongs moved"
-org $008914 : db owrom($1A9EF5)
-org $008918 : db owrom($1A9EF5)>>8
-org $00891C : db owrom($1A9EF5)>>16
+org $008913
+  JML LoadOverworldSongsExpanded
+  NOP #6
+assert pc() == $00891D, "LoadOverworldSongs hook must end at PrepareAPUTransfer"
 
 ; Old chain, header through last aux byte. The old terminator is rewritten
 ; after the new aux songs (Music/all_music.asm).
@@ -175,5 +185,42 @@ org $008925
   JML LoadUnderworldSongsExpanded
   NOP #8
 assert pc() == $008931, "LoadUnderworldSongs hook must end at LoadCreditsSongs"
+
+; Overworld extension loader (Bank $6C, verified empty gap $6C8C30..$6C8FFF)
+org $6C8C30 ; @manifest-org-bank=$6C
+LoadOverworldSongsExpanded:
+{
+  ; JML from $008913. Uploads relocated OWSongChain ($20B000), then warm-uploads
+  ; OWExtSongChain (Tarm Ruins OW $13 in $FDB0+, Lynna Village OW $14 in $3B00+).
+  LDA.b #OWSongChain>>0 : STA.b $00
+  LDA.b #OWSongChain>>8 : STA.b $01
+  LDA.b #OWSongChain>>16
+  JSL $00891D
+
+  PHP
+  SEP #$20
+  REP #$10
+.restart
+  STZ.w $2140
+  LDX.w #$2000
+.hold_zero
+  DEX : BNE .hold_zero
+  LDA.b #$FF : STA.w $2140
+  LDX.w #$0000
+.restart_wait
+  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
+  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
+.not_ready
+  DEX : BNE .restart_wait
+  BRA .restart
+.restart_ready
+  PLP
+
+  LDA.b #OWExtSongChain>>0 : STA.b $00
+  LDA.b #OWExtSongChain>>8 : STA.b $01
+  LDA.b #OWExtSongChain>>16
+  JSL $00891D
+  RTL
+}
 
 pullpc

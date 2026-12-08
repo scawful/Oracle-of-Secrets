@@ -80,6 +80,28 @@ LoadTier2SpcPatch_Long:
   RTL
 }
 
+; Edge-triggered live Tier 3 FIR reverb for Zora diving (!ZoraDiving = $7E0AAB).
+; Uses $7E0133 (last port-0 command) as zero-WRAM state:
+;   diving (!ZoraDiving != 0) & $0133 != $F9 -> queue $F9 (Muffled Underwater)
+;   surface (!ZoraDiving == 0) & $0133 == $F9 -> queue $F6 (Warm Low-pass)
+; Entry/exit: M=8, X/Y/DBR preserved.
+Tier3_SyncZoraDiveReverb_Long:
+{
+  LDA.l $7E012C : BNE .done
+  LDA.l $7E0AAB : BEQ .surface
+    LDA.l $7E0133 : CMP.b #$F9 : BEQ .done
+    LDA.b #$F9 : STA.l $7E012C
+    RTL
+.surface
+  LDA.l $7E0133 : CMP.b #$F9 : BNE .done
+    LDA.b #$F6 : STA.l $7E012C
+.done
+  RTL
+}
+assert pc() <= $6C8700, "LoadTier2SpcPatch_Long overruns Weather_UpdateBiomeAmbiance at $6C8700"
+
+; Upload chain placed in verified Bank $6C gap $6CF410..$6CF7FF (1,008 B free)
+org $6CF410 ; @manifest-org-bank=$6C
 Tier2SpcPatchChain:
   ; --- Block A: ARAM $040F..$049B (Tier2_SfxEchoMask + SPC700 routines) ---
   dw Tier2SpcCodeEnd-Tier2SpcCodeStart, $040F
@@ -318,29 +340,18 @@ Tier2BgmInstStart:
   db $86, $8B, $68, $B8, $04, $00
 Tier2BgmInstEnd:
 
+  ; --- Block D: Permanent ARAM $0560..$07FF (Mermaid's Cave UW $06 + Subrosia UW $05) ---
+  dw UWPermSongEnd-UWPermSongData, !UWPermAram
+UWPermSongData:
+  incsrc "Music/mermaids_cave.asm"
+  incsrc "Music/subrosia.asm"
+UWPermSongEnd:
+assert uwperm_aram(UWPermSongEnd) <= !UWPermLimit, "UWPermSongData overruns ARAM $0800"
+
   ; End of warm upload chain
   dw $0000, $0800
 
-; Edge-triggered live Tier 3 FIR reverb for Zora diving (!ZoraDiving = $7E0AAB).
-; Uses $7E0133 (last port-0 command) as zero-WRAM state:
-;   diving (!ZoraDiving != 0) & $0133 != $F9 -> queue $F9 (Muffled Underwater)
-;   surface (!ZoraDiving == 0) & $0133 == $F9 -> queue $F6 (Warm Low-pass)
-; Entry/exit: M=8, X/Y/DBR preserved.
-Tier3_SyncZoraDiveReverb_Long:
-{
-  LDA.l $7E012C : BNE .done
-  LDA.l $7E0AAB : BEQ .surface
-    LDA.l $7E0133 : CMP.b #$F9 : BEQ .done
-    LDA.b #$F9 : STA.l $7E012C
-    RTL
-.surface
-  LDA.l $7E0133 : CMP.b #$F9 : BNE .done
-    LDA.b #$F6 : STA.l $7E012C
-.done
-  RTL
-}
-
-assert pc() <= $6C8700, "Tier2SpcPatchChain overruns Weather_UpdateBiomeAmbiance at $6C8700"
+assert pc() <= $6CF800, "Tier2SpcPatchChain overruns Bank $6C gap ($6CF410..$6CF7FF)"
 
 ; -----------------------------------------------------------------------------
 ; 3. Patch the Block 0 ($19FBCA) engine hooks
