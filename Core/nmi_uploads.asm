@@ -322,6 +322,12 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
         LDA.b $A1 : AND.b #$01 : ORA.b #$80
         CMP.l Wolfos_LastInd : BNE .abort
       .key_ok
+      if defined("NMI_ARBITER_DEFINED")
+        REP #$20 : LDA.w #256 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+        BCC +
+          CLC : RTS
+        +
+      endif
 
       REP #$20
       LDA.l Wolfos_VramState : AND.w #$000F
@@ -335,9 +341,6 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
       LDA.b #$80 : STA.w $2115
       LDA.b #Wolfos_Art4bpp>>16 : STA.w $4304
       LDA.b #$01 : STA.w $420B
-      if defined("NMI_ARBITER_DEFINED")
-        REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
-      endif
 
       LDA.l Wolfos_VramState : INC A
       CMP.b #$90 : BCC .more
@@ -368,6 +371,12 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
       RTS
 
     .in_room
+      if defined("NMI_ARBITER_DEFINED")
+        REP #$20 : LDA.w #256 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+        BCC +
+          CLC : RTS
+        +
+      endif
       LDA.l D8Boss_NmiState : BIT.b #$40 : BNE .death
 
       ; Break2 + Stage 3 (5,120 B = 20 x 256 B)
@@ -383,9 +392,6 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
       LDA.b #$80 : STA.w $2115
       LDA.b #D8Boss_Break2Gfx>>16 : STA.w $4304
       LDA.b #$01 : STA.w $420B
-      if defined("NMI_ARBITER_DEFINED")
-        REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
-      endif
 
       LDA.l D8Boss_NmiState : INC A
       CMP.b #$94 : BCC .stage3_more
@@ -411,16 +417,10 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
         LDA.w #$0100
       .set_death_size
       STA.w $4305
-      if defined("NMI_ARBITER_DEFINED")
-        PHA
-      endif
       SEP #$20
       LDA.b #$80 : STA.w $2115
       LDA.b #D8Boss_DeathGfx>>16 : STA.w $4304
       LDA.b #$01 : STA.w $420B
-      if defined("NMI_ARBITER_DEFINED")
-        REP #$20 : PLA : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
-      endif
 
       LDA.l D8Boss_NmiState : INC A
       CMP.b #$C9 : BCC .death_more

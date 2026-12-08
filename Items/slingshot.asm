@@ -344,6 +344,15 @@ Slingshot_NmiUpload:
   LDA.l Slingshot_NmiPending : BNE +
     BRL .abort
   +
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #352 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+    BCC +
+      PLY : PLX
+      CLC
+      RTL
+    +
+  endif
+  LDA.l Slingshot_NmiPending
   PHA
   LDA.b #$80 : STA.w $2115
   REP #$20
@@ -372,12 +381,6 @@ Slingshot_NmiUpload:
 
 .finish
   LDA.b #$00 : STA.l Slingshot_NmiPending
-  if defined("NMI_ARBITER_DEFINED")
-    REP #$20
-    LDA.w #320
-    JSL NmiArbiter_ForceSpend|$800000
-    SEP #$20
-  endif
   LDA.b #$80 : STA.w $2115
   REP #$20
   LDA.w #$1801 : STA.w $4300

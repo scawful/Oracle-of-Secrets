@@ -225,7 +225,7 @@ AbyssBoss_NmiUpload:
     CLC
     RTL
   .abyss_ok
-  LDA.l AbyssBoss_NmiState : BPL .none
+  LDA.l AbyssBoss_NmiState : BMI + : BRL .none : +
   AND.b #$7F
   PHA ; stage (0..15)
   LDA.l AbyssBoss_LoadedKind : BEQ .abort
@@ -238,6 +238,14 @@ AbyssBoss_NmiUpload:
   PLA : PHA ; reload stage (0..31)
   CMP.b $00 : BCS .finish_stream
 
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #$0100 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+    BCC +
+      PLA : CLC : RTL
+    +
+    PLA : PHA ; restore stage in A after TrySpend
+  endif
+
   ; Compute VRAM dest = VramDestWord[kind] + stage * $0080 (words)
   ; Compute ROM src  = VramSrcLo[kind] + stage * $0100 (bytes)
   REP #$20
@@ -248,10 +256,6 @@ AbyssBoss_NmiUpload:
   SEP #$20
   LDA.l AbyssBoss_VramSrcBank, X : STA.w $4304
   LDA.b #$01 : STA.w $420B
-
-  if defined("NMI_ARBITER_DEFINED")
-    REP #$20 : LDA.w #$0100 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
-  endif
 
   PLA : INC A
   CMP.b $00 : BCS .done_all

@@ -1684,6 +1684,12 @@ Ganondorf_NmiUpload:
   LDA.b $11 : ORA.b $14 : ORA.b $15 : ORA.b $19 : BEQ +
     CLC : RTL
   +
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #$0100 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+    BCC +
+      CLC : RTL
+    +
+  endif
   LDA.w BossReinject : BIT.b #$40 : BNE .beast
 
   ; --- Human Ganondorf ($80..$9F: 32 x $0100 B = 8,192 B) ---
