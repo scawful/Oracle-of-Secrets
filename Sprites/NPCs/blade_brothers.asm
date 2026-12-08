@@ -131,11 +131,11 @@ Blade_Main:
   LDA.b #$FF : STA.w SprTimerD,X        ; refresh demo watchdog per pose
   TYA : AND.b #$07 : CLC : ADC.b #$02 : STA.w SprFrame,X
   TYA : AND.b #$07 : BNE .spin_step
-    LDA.b #$04 : STA.w $012E            ; sword ready/swing SFX1
+    LDA.b #$37 : STA.w $012E            ; spin charged SFX2
     LDA.b #$0A : BRA .set_pose_timer    ; brief wind-up hold
   .spin_step
   CMP.b #$02 : BNE .mid_step
-    LDA.b #$08 : STA.w $012E            ; spin attack SFX1
+    LDA.b #$23 : STA.w $012F            ; spin attack swoosh SFX3
   .mid_step
   CMP.b #$07 : BNE .fast_step
     LDA.b #$0A : BRA .set_pose_timer    ; hold follow-through stance

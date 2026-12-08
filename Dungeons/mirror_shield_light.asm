@@ -1071,6 +1071,10 @@ MirrorLight_NmiUpload:
   SEP #$20
   LDA.b #$00 : PHA : PLB        ; DBR=$00 for fast PPU/DMA0 writes
   if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #512 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+    BCC +
+      BRL .yield_exit
+    +
     LDA.b #$01 : STA.l Nmi_CustomDmaUsed
   endif
   LDA.b #$80 : STA.w $2115      ; VMAIN increment by 1 word after high byte
@@ -1195,6 +1199,7 @@ MirrorLight_NmiUpload:
   LDA.b #$7E : STA.w $4304
   LDX.w $0ADC : STX.w $4302
 
+.yield_exit
   REP #$10 : PLY : PLX
   SEP #$20 : PLA : PLB : PLP
   RTL

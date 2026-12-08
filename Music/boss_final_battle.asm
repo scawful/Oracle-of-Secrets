@@ -78,10 +78,10 @@ BossFinalBattle:
 
   .Intro2_Choir
     %Choir()
-    %SetChannelVolume($44)
+    %SetChannelVolume($3C)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $64) ; Subtle eerie gothic swell
-    %SetDurationN(!4th, $66)
+    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo on bars 1-2
+    %SetDurationN(!4th, $64)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
     %Horn()
     %SetChannelVolume($82) ; Warm brass enters for bars 3-4 fanfare!
@@ -90,20 +90,20 @@ BossFinalBattle:
 
   .Intro3_Strings
     %Strings()
-    %SetChannelVolume($A4) ; Smooth, balanced strings (never hot on intro entry)
+    %SetChannelVolume($96)
     %SetPan($0C)
-    %SetDurationN(!4th, $64)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 2)
-    %SetDurationN(!16th, $64)
+    %SetDurationN(!16th, $62)
     %CallSubroutine(.arp_cm+!ARAMC, 4)
     %CallSubroutine(.arp_g+!ARAMC, 4)
     db $00
 
   .Intro4_Timpani
     %Tympani()
-    %SetChannelVolume($66)
+    %SetChannelVolume($58)
     %SetPan($09)
-    %ChannelVolumeFade($C0, $94)
+    %ChannelVolumeFade($C0, $90)
     %SetDurationN(!16th, $6E)
     %CallSubroutine(.roll_c+!ARAMC, 12)
     %ChannelTranspose($FB) : %CallSubroutine(.roll_c+!ARAMC, 4)
@@ -155,8 +155,8 @@ BossFinalBattle:
 
   .Main2_Choir
     %Choir()
-    %SetChannelVolume($62) ; A1 (4 bars): subtle choir lets bass & strings shine
-    %SetDurationN(!4th, $66)
+    %SetChannelVolume($5C) ; A1 (4 bars): subtle choir lets bass & lead shine
+    %SetDurationN(!4th, $68)
     %CallSubroutine(.choir_a+!ARAMC, 1)
     %Horn()
     %SetChannelVolume($86) ; A2 + B (12 bars): warm brass swells in for the big moments!
@@ -173,7 +173,7 @@ BossFinalBattle:
     %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 8)
     ; B (8 bars: Fm-Gm-Ab-Bb | Cm-Bb-Ab-G in driving 16ths)
-    %SetDurationN(!16th, $6E)
+    %SetDurationN(!16th, $64)
     %ChannelTranspose($05) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($07) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($FC) : %CallSubroutine(.arp_maj+!ARAMC, 4)

@@ -2666,7 +2666,7 @@ WaywardSub_MilkCart_Main:
 
 .check_pet
   LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
-  LDA.b $5D : BNE .done
+  LDA.w $02E4 : ORA.b $5D : BNE .done
   LDA.b $F6 : BPL .done
 
   LDA.w SprXH, X : XBA : LDA.w SprX, X
