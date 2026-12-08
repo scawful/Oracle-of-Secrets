@@ -31,8 +31,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'Scripts' / 'Mesen2'))
+sys.path.insert(0, str(REPO / 'Scripts' / 'Agents'))
 from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 from mesen2_client_lib.oracle_cheats import OracleCheats  # noqa: E402
+from scene_director import ow_pathfind  # noqa: E402
 
 LAUNCHER = REPO / 'Scripts' / 'Mesen2' / 'mesen2_launch_instance.sh'
 
@@ -62,7 +64,8 @@ def identity(pid: int) -> str:
 
 
 class TileRoute:
-    """4 px BFS route for Link's body over a tile-attribute grid (subclasses define attr)."""
+    """4 px BFS route for Link's body over a tile-attribute grid (subclasses define attr).
+    Underworld only (DungeonTiles, portal_shot.py); the overworld uses ow_pathfind."""
     WALK = (0x00, 0x48)
 
     def attr(self, px, py):
@@ -106,34 +109,18 @@ class TileRoute:
         return path_to(best) if nearest and best != start else None
 
 
-class OverworldTiles(TileRoute):
-    """Tile attribute of any pixel in the loaded overworld area: WRAM map16 ($7E2000) ->
-    ROM map16 -> tile table -> attribute. Ported from the AFS route harness (p00nav.OWGrid)."""
+class _OverworldTiles(ow_pathfind.OverworldTiles):
+    walk_attrs = frozenset(TileRoute.WALK)  # this scenario's walk set, narrower than ow_pathfind's
 
-    def __init__(self, run, rom: Path):
-        self.r = run
-        data = rom.read_bytes()
 
-        def pc(snes):
-            return ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
-
-        def long_at(snes):
-            o = pc(snes)
-            return data[o + 1] | data[o + 2] << 8 | data[o + 3] << 16
-        self.data, self.pc = data, pc
-        self.map16, self.tiles = pc(long_at(0x008864)), pc(long_at(0x00886E))
-        self.v0708, self.v070A = run.r16(0x7E0708), run.r16(0x7E070A)
-        self.v070C, self.v070E = run.r16(0x7E070C), run.r16(0x7E070E)
-        self.buf = run.b.read_block(0x7E2000, 0x2000)
-
-    def attr(self, px, py):
-        x8 = px >> 3
-        off = ((((py - self.v0708) & self.v070A) << 3) | ((x8 - self.v070C) & self.v070E)) & 0x1FFF
-        m = self.buf[off] | self.buf[off + 1] << 8
-        o = self.map16 + ((m << 2) | ((py & 8) >> 2) | (x8 & 1)) * 2
-        if o + 1 >= len(self.data):
-            return 0x01
-        return self.data[self.tiles + ((self.data[o] | self.data[o + 1] << 8) & 0x1FF)]
+def OverworldTiles(run: 'Run', rom: Path) -> ow_pathfind.OverworldTiles:
+    """The shared overworld router (Scripts/Agents/scene_director/ow_pathfind.py) over
+    live WRAM. Tile tables come from the .sym the build wrote beside --rom (the private
+    copy in the run directory has none); `rom` is that copy, byte-identical to --rom."""
+    cache = getattr(run, 'ow_cache', None)
+    if cache is None:
+        cache = run.ow_cache = (rom.read_bytes(), ow_pathfind.TileTables.for_rom(Path(run.args.rom)))
+    return _OverworldTiles.from_reader(cache[0], cache[1], run.r16, run.b.read_block)
 
 
 class DungeonTiles(TileRoute):
@@ -585,6 +572,8 @@ class Run:
             tiles = grid() if grid else OverworldTiles(self, self.rom)
             here = (self.r16(LINK_X), self.r16(LINK_Y))
             path = tiles.route(here, goal, bounds, nearest=nearest, blocked=blocked)
+            if path and len(path) == 1 and path[0] != (goal[0] // 4 * 4, goal[1] // 4 * 4):
+                path = None  # nearest found no cell closer than Link's own
             if not path:
                 raise RuntimeError(f'no route from {here} to {goal} (blocked {blocked})')
             self.event('route', goal=list(goal), waypoints=path, blocked=[list(b) for b in blocked])
