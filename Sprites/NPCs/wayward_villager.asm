@@ -1207,6 +1207,10 @@ WaywardTravel_Tick:
   JMP .mark_indoors_light
 
 .resync
+  ; LastHour $FF: a spawn is waiting for Link to step off its point; retry every 8 frames.
+  LDA.l WaywardTravel_LastHour : INC A : BNE +
+    LDA.b $1A : AND.b #$07 : BNE .exit_early
+  +
   LDA.b $8A : STA.l WaywardTravel_LastArea
   LDA.b #$80 : STA.l WaywardTravel_LastInd
   LDA.b $0F : STA.l WaywardTravel_LastHour
@@ -1261,7 +1265,32 @@ WaywardTravel_Tick:
 
   ; Deduplicate: skip spawn if Sprite_WaywardVillager ($30) with this subtype is live
   LDA.w WaywardTravel_ScheduleTable+0, X : STA.b $00
-  JSR WaywardTravel_HasSubtype : BCS .next_entry
+  JSR WaywardTravel_HasSubtype : BCS .skip_spawn
+
+  ; Never spawn on Link: while he would stand in the new villager's body
+  ; (|dx| < 12 + body half-width, LinkY - SprY in [-24, 7]), wait and retry every 8 frames
+  ; (.resync). Standing beside a spawn point (e.g. at Malon's stand) still spawns.
+  PHX
+  LDA.w WaywardTravel_ScheduleTable+0, X : TAX
+  LDA.l WaywardRoster_BodyHalfLut, X
+  PLX
+  CLC : ADC.b #12 : STA.b $02 : STZ.b $03
+  LDA.w WaywardTravel_ScheduleTable+7, X : XBA : LDA.w WaywardTravel_ScheduleTable+6, X
+  REP #$20
+  SEC : SBC.b $22
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.b $02 : BCS .clear_of_link
+  SEP #$20
+  LDA.w WaywardTravel_ScheduleTable+9, X : XBA : LDA.w WaywardTravel_ScheduleTable+8, X
+  REP #$20
+  SEC : SBC.b $20 : CLC : ADC.w #7    ; LinkY - SprY in [-24, 7] (barrier rows + cart top)
+  CMP.w #32 : BCS .clear_of_link
+  SEP #$20
+  LDA.b #$FF : STA.l WaywardTravel_LastHour
+.skip_spawn
+  JMP .next_entry
+.clear_of_link
+  SEP #$20
 
   ; Spawn traveler dynamically (note: Sprite_SpawnDynamically clobbers $00-$08!)
   LDA.b #Sprite_WaywardVillager
