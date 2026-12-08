@@ -106,10 +106,17 @@ assert (.TailMusicDefaults&$FFFF) >= $80A0, "TailMusicDefaults-$A0 crosses bank 
 ; Bounds-guard overworld sprite_gfx against SpriteBlockset ($00DB57, 144 entries $00-$8F).
 ; Preserves intentional custom spritesets $8E (LyraTempleZora, sheet $E7) and $8F (D4 Warden,
 ; sheets $DF-$E2) while clamping any uninitialized >= $90 byte to $01.
-; Entry/Exit: M=8, X=8, A = clamped spriteset ID (N/Z from A), X/Y/DB preserved.
+; Also applies runtime override for OW $B6 ph1 ($1B -> $32, loading [$BE,$BC,$7F,$84] so
+; Collectible_Pineapple $52 at (19,15) gets slot 3 $84; no-op once ROM table 36 is updated).
+; Entry/Exit: M=8, X=8, A = resolved spriteset ID (N/Z from A), X/Y/DB preserved.
 SpecialOverworld_ReadSpriteGfxByArea:
 {
   JSL Lyra_ReadSpriteGfxByArea
+  CPX.b #$B6 : BNE .check_bounds
+  CMP.b #$1B : BNE .check_bounds
+    LDA.b #$32
+    RTL
+  .check_bounds:
   CMP.b #$90 : BCC .done
     LDA.b #$01
   .done:
@@ -119,6 +126,11 @@ SpecialOverworld_ReadSpriteGfxByArea:
 SpecialOverworld_ReadSpecialSpriteGfx:
 {
   JSL Lyra_ReadSpecialSpriteGfx
+  CPX.b #$36 : BNE .check_bounds
+  CMP.b #$1B : BNE .check_bounds
+    LDA.b #$32
+    RTL
+  .check_bounds:
   CMP.b #$90 : BCC .done
     LDA.b #$01
   .done:

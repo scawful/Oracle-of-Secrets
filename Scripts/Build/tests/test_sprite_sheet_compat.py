@@ -875,6 +875,36 @@ class TestRegistryConsistency(unittest.TestCase):
         keys = [d["disagreement_key"] for d in res["disagreements"]]
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_unreachable_child_screen_sprite_stream_skipped(self):
+        b = SyntheticRomBuilder()
+        # Make 0x10 (parent) + 0x18 (child) a Tall pair; both default to dry land tile16 0x000.
+        b.rom[sic.PC_ZS_PARENT_EXPANDED + 0x18] = 0x10
+        b.set_ow_meta(0x10, 2, spr_gfx=0x04, spr_pal=0x01)
+        b.set_ow_sprites(0x10, 2, [])
+        b.set_ow_meta(0x18, 2, spr_gfx=0x04, spr_pal=0x01)
+        b.set_ow_sprites(0x18, 2, [(4, 4, 0x55)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertEqual(
+            [f for f in rep["ow_water_terrain"] if f["map_id"] == "0x18"],
+            [],
+            "Unreachable child screen (m != parent) must not emit ow_water_terrain false positives",
+        )
+        self.assertEqual(
+            [f for f in rep["ow_sheet_mismatches"] if f["map_id"] == "0x18"],
+            [],
+        )
+
+        # Parent screen (m == parent) must still strictly catch water enemies on dry land.
+        b.set_ow_sprites(0x10, 2, [(4, 4, 0x55)])
+        rep2 = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        parent_errs = [
+            f for f in rep2["ow_water_terrain"]
+            if f["map_id"] == "0x10" and f["severity"] == "error"
+        ]
+        self.assertEqual(len(parent_errs), 1)
+        self.assertEqual(parent_errs[0]["sprite_id"], "0x55")
+
 
 if __name__ == "__main__":
     unittest.main()
