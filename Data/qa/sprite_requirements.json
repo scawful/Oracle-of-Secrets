@@ -242,6 +242,26 @@
           ],
           "alt_slot": null,
           "note": "EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5) when Area $40 loads SS $18."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x83",
+              "0x8B"
+            ],
+            "spr_gfx": [
+              "0x0E"
+            ]
+          },
+          "name": "EonOwl_GarrisonSheet",
+          "slot": 3,
+          "allowed_sheets": [
+            "0xB5",
+            "0xB7"
+          ],
+          "alt_slot": null,
+          "note": "EonOwl_GarrisonSheet (Sprites/NPCs/eon_owl.asm) swaps SS $0E Slot 3 sheet $44 (0xB7) -> $42 (0xB5) on OW $83/$8B."
         }
       ],
       "palette_row": null,
@@ -1070,7 +1090,18 @@
       ],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x22"
+            ]
+          },
+          "exempt": true,
+          "note": "Syrup_Entry (Sprites/NPCs/syrup_hut.asm) intercepts OW $22 and loads Syrup_Characters via Puffstool_EnsureVramLoaded."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -1699,7 +1730,19 @@
       ],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x36",
+              "0xB2"
+            ]
+          },
+          "exempt": true,
+          "note": "Garo_IsMinesNPC (Sprites/NPCs/garo.asm, !GARO_NMI_UPLOAD = 1) streams 1,024 B 4BPP Garo art into Slot 0 bottom ($5200-$53FF) via NMI on OW $36 and $B2 ($BA Garo valley)."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -1752,7 +1795,18 @@
       ],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x29"
+            ]
+          },
+          "exempt": true,
+          "note": "LostWoodsSquirrel (Sprites/NPCs/lost_woods_squirrel.asm) dynamically loads Sheet $42 (0xB5) into Slot 0 ($5000) on OW $29 without touching Slots 1..3."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -2638,7 +2692,19 @@
       ],
       "alt_slot": null,
       "scope": "dungeon",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x23",
+              "0xA0"
+            ]
+          },
+          "exempt": true,
+          "note": "Sprite_BladeBrother (Sprites/NPCs/blade_brothers.asm) replaces $87 on OW $23 (Swiftblade) and $A0 (Waveblade), streaming 4BPP tiles into Slot 2 ($80-$AE) via Blade_NmiUpload."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": 8,
       "provenance": {
@@ -3706,6 +3772,35 @@
           ],
           "alt_slot": null,
           "note": "SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81)."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0xA0",
+              "0xA1"
+            ]
+          },
+          "name": "LyraTalker_Villager",
+          "slot": 0,
+          "allowed_sheets": [
+            "0xBE"
+          ],
+          "alt_slot": null,
+          "note": "LyraTalker_DrawVillager (Sprites/NPCs/lyra_talker.asm) draws fishing-village talkers on OW $A0/$A1 from Slot 0 sheet $4B (0xBE)."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0xB3",
+              "0xB4",
+              "0xBB",
+              "0xBC"
+            ]
+          },
+          "exempt": true,
+          "note": "LyraTalker_DrawThief (Sprites/NPCs/lyra_talker.asm) streams 2,048 B 4BPP Crescent Island Thieves into Slot 1 ($40..$7F) via CrescentThieves_EnsureVram on OW $B3/$B4/$BB/$BC."
         }
       ],
       "palette_row": null,
@@ -4606,13 +4701,9 @@
               ]
             }
           },
-          "name": "GoronCast_NmiSlot1",
+          "exempt": true,
           "slot": 1,
-          "allowed_sheets": [
-            "0x00"
-          ],
-          "alt_slot": null,
-          "note": "Subtypes $03-$07 (Goron Villager Cast, Sprites/NPCs/goron_villager_cast.asm) stream Bank $64 4BPP tiles into Slot 1 ($5400-$57FF) via NmiArbiter."
+          "note": "GoronCast_NmiSlot1: Subtypes $03-$07 (Goron Villager Cast / Biggoron voice, Sprites/NPCs/goron_villager_cast.asm) stream Bank $64 4BPP tiles into Slot 1 ($5400-$57FF) via NmiArbiter."
         }
       ],
       "palette_row": null,
