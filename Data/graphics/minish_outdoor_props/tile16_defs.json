@@ -42,6 +42,46 @@
     },
     {
       "id": "0x9B1",
+      "name": "mc_clover_hf_0_0",
+      "words": [
+        "0x4D43",
+        "0x4D42",
+        "0x4D53",
+        "0x4D52"
+      ]
+    },
+    {
+      "id": "0x9BB",
+      "name": "mc_clover_hf_0_1",
+      "words": [
+        "0x4D41",
+        "0x4D40",
+        "0x4D51",
+        "0x4D50"
+      ]
+    },
+    {
+      "id": "0x9BE",
+      "name": "mc_clover_hf_1_0",
+      "words": [
+        "0x4D63",
+        "0x4D62",
+        "0x4D73",
+        "0x4D72"
+      ]
+    },
+    {
+      "id": "0x9C4",
+      "name": "mc_clover_hf_1_1",
+      "words": [
+        "0x4D61",
+        "0x4D60",
+        "0x4D71",
+        "0x4D70"
+      ]
+    },
+    {
+      "id": "0x9C5",
       "name": "mc_clover_edge_s",
       "words": [
         "0x0D6C",
@@ -51,7 +91,7 @@
       ]
     },
     {
-      "id": "0x9BB",
+      "id": "0x9C6",
       "name": "mc_clover_edge_n",
       "words": [
         "0x8D7C",
@@ -61,7 +101,7 @@
       ]
     },
     {
-      "id": "0x9BE",
+      "id": "0x9C7",
       "name": "mc_path_clean",
       "words": [
         "0x0944",
@@ -71,8 +111,8 @@
       ]
     },
     {
-      "id": "0x9C4",
-      "name": "mc_path_pebble",
+      "id": "0x9C9",
+      "name": "mc_path_edge_n",
       "words": [
         "0x0946",
         "0x0947",
@@ -81,27 +121,57 @@
       ]
     },
     {
-      "id": "0x9C5",
-      "name": "mc_path_edge_n",
-      "words": [
-        "0x0964",
-        "0x0965",
-        "0x0974",
-        "0x0975"
-      ]
-    },
-    {
-      "id": "0x9C6",
+      "id": "0x9CB",
       "name": "mc_path_edge_s",
       "words": [
-        "0x8974",
-        "0x8975",
-        "0x8964",
-        "0x8965"
+        "0x8956",
+        "0x8957",
+        "0x8946",
+        "0x8947"
       ]
     },
     {
-      "id": "0x9C7",
+      "id": "0x9CC",
+      "name": "mc_flower_pink_0_0",
+      "words": [
+        "0x1148",
+        "0x1149",
+        "0x1158",
+        "0x1159"
+      ]
+    },
+    {
+      "id": "0x9CD",
+      "name": "mc_flower_pink_0_1",
+      "words": [
+        "0x114A",
+        "0x114B",
+        "0x115A",
+        "0x115B"
+      ]
+    },
+    {
+      "id": "0x9D2",
+      "name": "mc_flower_pink_1_0",
+      "words": [
+        "0x1168",
+        "0x1169",
+        "0x1178",
+        "0x1179"
+      ]
+    },
+    {
+      "id": "0x9D3",
+      "name": "mc_flower_pink_1_1",
+      "words": [
+        "0x116A",
+        "0x116B",
+        "0x117A",
+        "0x117B"
+      ]
+    },
+    {
+      "id": "0x9D4",
       "name": "mc_flower_white_0_0",
       "words": [
         "0x0D48",
@@ -111,7 +181,7 @@
       ]
     },
     {
-      "id": "0x9C9",
+      "id": "0x9D8",
       "name": "mc_flower_white_0_1",
       "words": [
         "0x0D4A",
@@ -121,7 +191,7 @@
       ]
     },
     {
-      "id": "0x9CB",
+      "id": "0x9E6",
       "name": "mc_flower_white_1_0",
       "words": [
         "0x0D68",
@@ -131,7 +201,7 @@
       ]
     },
     {
-      "id": "0x9CC",
+      "id": "0x9E9",
       "name": "mc_flower_white_1_1",
       "words": [
         "0x0D6A",
@@ -141,7 +211,7 @@
       ]
     },
     {
-      "id": "0x9CD",
+      "id": "0x9EA",
       "name": "mc_dock_deck",
       "words": [
         "0x094C",
@@ -151,7 +221,7 @@
       ]
     },
     {
-      "id": "0x9D2",
+      "id": "0x9EB",
       "name": "mc_dock_srail",
       "words": [
         "0x094E",
@@ -161,7 +231,7 @@
       ]
     },
     {
-      "id": "0x9D3",
+      "id": "0x9EF",
       "name": "mc_dock_nrail",
       "words": [
         "0x895E",
@@ -171,7 +241,7 @@
       ]
     },
     {
-      "id": "0x9D4",
+      "id": "0x9F0",
       "name": "mc_dock_wrail",
       "words": [
         "0x096E",
@@ -181,7 +251,7 @@
       ]
     },
     {
-      "id": "0x9D8",
+      "id": "0x9F1",
       "name": "mc_dock_erail",
       "words": [
         "0x496F",
@@ -191,58 +261,68 @@
       ]
     },
     {
-      "id": "0x9E6",
+      "id": "0x9F2",
       "name": "mc_mush_trim_w",
       "words": [
-        "0x0966",
-        "0x0967",
-        "0x0976",
-        "0x0977"
+        "0x0980",
+        "0x0987",
+        "0x0990",
+        "0x0997"
       ]
     },
     {
-      "id": "0x9E9",
+      "id": "0x9F3",
       "name": "mc_mush_trim_e",
       "words": [
-        "0x4967",
-        "0x4966",
-        "0x4977",
-        "0x4976"
+        "0x4987",
+        "0x4980",
+        "0x4997",
+        "0x4990"
       ]
     },
     {
-      "id": "0x9EA",
-      "name": "mc_dock_piling_blue",
+      "id": "0x9F4",
+      "name": "mc_dock_piling_cobalt",
       "words": [
-        "0x1D80",
-        "0x1D87",
-        "0x1D90",
-        "0x1D97"
+        "0x1564",
+        "0x1565",
+        "0x1574",
+        "0x1575"
       ]
     },
     {
-      "id": "0x9EB",
-      "name": "mc_water_sparkle",
+      "id": "0x9F5",
+      "name": "mc_water_cobalt_1",
       "words": [
-        "0x1DA8",
-        "0x1DAF",
-        "0x1DB8",
-        "0x1DBF"
+        "0x1566",
+        "0x1567",
+        "0x1576",
+        "0x1577"
       ]
     },
     {
-      "id": "0x9EF",
-      "name": "mc_water_sparkle_hf",
+      "id": "0x9F6",
+      "name": "mc_water_cobalt_2",
       "words": [
-        "0x5DAF",
-        "0x5DA8",
-        "0x5DBF",
-        "0x5DB8"
+        "0x5567",
+        "0x5566",
+        "0x5577",
+        "0x5576"
       ]
     },
     {
-      "id": "0x9F0",
-      "name": "mc_mush_blue_0_0",
+      "id": "0x9F7",
+      "name": "mc_water_cobalt_calm",
+      "words": [
+        "0x1566",
+        "0x1566",
+        "0x1566",
+        "0x1566"
+      ]
+    },
+    {
+      "id": "0x9F8",
+      "name": "mc_mush_pink_0_0",
       "words": [
         "0x094C",
         "0x1D81",
@@ -251,8 +331,8 @@
       ]
     },
     {
-      "id": "0x9F1",
-      "name": "mc_mush_blue_0_1",
+      "id": "0x9F9",
+      "name": "mc_mush_pink_0_1",
       "words": [
         "0x1D82",
         "0x1D83",
@@ -261,8 +341,8 @@
       ]
     },
     {
-      "id": "0x9F2",
-      "name": "mc_mush_blue_0_2",
+      "id": "0x9FB",
+      "name": "mc_mush_pink_0_2",
       "words": [
         "0x1D84",
         "0x1D85",
@@ -271,8 +351,8 @@
       ]
     },
     {
-      "id": "0x9F3",
-      "name": "mc_mush_blue_0_3",
+      "id": "0x9FC",
+      "name": "mc_mush_pink_0_3",
       "words": [
         "0x1D86",
         "0x094D",
@@ -281,8 +361,8 @@
       ]
     },
     {
-      "id": "0x9F4",
-      "name": "mc_mush_blue_1_0",
+      "id": "0x9FE",
+      "name": "mc_mush_pink_1_0",
       "words": [
         "0x1DA0",
         "0x1DA1",
@@ -291,8 +371,8 @@
       ]
     },
     {
-      "id": "0x9F5",
-      "name": "mc_mush_blue_1_1",
+      "id": "0xA01",
+      "name": "mc_mush_pink_1_1",
       "words": [
         "0x1DA2",
         "0x1DA3",
@@ -301,8 +381,8 @@
       ]
     },
     {
-      "id": "0x9F6",
-      "name": "mc_mush_blue_1_2",
+      "id": "0xA02",
+      "name": "mc_mush_pink_1_2",
       "words": [
         "0x1DA4",
         "0x1DA5",
@@ -311,8 +391,8 @@
       ]
     },
     {
-      "id": "0x9F7",
-      "name": "mc_mush_blue_1_3",
+      "id": "0xA03",
+      "name": "mc_mush_pink_1_3",
       "words": [
         "0x1DA6",
         "0x1DA7",
@@ -321,58 +401,58 @@
       ]
     },
     {
-      "id": "0x9F8",
-      "name": "mc_mush_blue_2_0",
+      "id": "0xA04",
+      "name": "mc_mush_pink_2_0",
       "words": [
         "0x1D88",
         "0x1D89",
-        "0x0998",
-        "0x0999"
+        "0x1D98",
+        "0x1D99"
       ]
     },
     {
-      "id": "0x9F9",
-      "name": "mc_mush_blue_2_1",
+      "id": "0xA05",
+      "name": "mc_mush_pink_2_1",
       "words": [
         "0x1D8A",
         "0x1D8B",
-        "0x099A",
-        "0x099B"
+        "0x1D9A",
+        "0x1D9B"
       ]
     },
     {
-      "id": "0x9FB",
-      "name": "mc_mush_blue_2_2",
+      "id": "0xA06",
+      "name": "mc_mush_pink_2_2",
       "words": [
         "0x1D8C",
         "0x1D8D",
-        "0x099C",
-        "0x099D"
+        "0x1D9C",
+        "0x1D9D"
       ]
     },
     {
-      "id": "0x9FC",
-      "name": "mc_mush_blue_2_3",
+      "id": "0xA07",
+      "name": "mc_mush_pink_2_3",
       "words": [
         "0x1D8E",
         "0x1D8F",
-        "0x099E",
-        "0x099F"
+        "0x1D9E",
+        "0x1D9F"
       ]
     },
     {
-      "id": "0x9FE",
-      "name": "mc_mush_blue_3_0",
+      "id": "0xA09",
+      "name": "mc_mush_pink_3_0",
       "words": [
-        "0x094C",
+        "0x09A8",
         "0x09A9",
-        "0x095C",
+        "0x09B8",
         "0x09B9"
       ]
     },
     {
-      "id": "0xA01",
-      "name": "mc_mush_blue_3_1",
+      "id": "0xA0A",
+      "name": "mc_mush_pink_3_1",
       "words": [
         "0x09AA",
         "0x09AB",
@@ -381,8 +461,8 @@
       ]
     },
     {
-      "id": "0xA02",
-      "name": "mc_mush_blue_3_2",
+      "id": "0xA0B",
+      "name": "mc_mush_pink_3_2",
       "words": [
         "0x09AC",
         "0x09AD",
@@ -391,13 +471,13 @@
       ]
     },
     {
-      "id": "0xA03",
-      "name": "mc_mush_blue_3_3",
+      "id": "0xA0D",
+      "name": "mc_mush_pink_3_3",
       "words": [
         "0x09AE",
-        "0x094D",
+        "0x09AF",
         "0x09BE",
-        "0x095D"
+        "0x09BF"
       ]
     }
   ]

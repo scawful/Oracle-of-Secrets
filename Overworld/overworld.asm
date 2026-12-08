@@ -3,6 +3,7 @@
 incsrc "Overworld/music_cache.asm"
 incsrc "Overworld/aux_palette_extension.asm"
 incsrc "Overworld/oosv_overlays.asm"
+incsrc "Overworld/minish_village_palette.asm"
 
 ; Random chance of hearts, small magic jars, and bombs from bushes instead of guards/excess rupees/retired bush stal
 ; Table: Overworld_SubstituteAlternateSecret.secret_index ($1AFBBB-$1AFBC2 LW, $1AFBC3-$1AFBCA DW)
