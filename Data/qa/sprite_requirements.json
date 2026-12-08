@@ -247,6 +247,25 @@
           "when": {
             "scope": "ow",
             "context_ids": [
+              "0x63"
+            ],
+            "spr_gfx": [
+              "0x16"
+            ]
+          },
+          "name": "EonOwl_SwampSheet",
+          "slot": 0,
+          "allowed_sheets": [
+            "0x89",
+            "0xB5"
+          ],
+          "alt_slot": null,
+          "note": "EonOwl_GarrisonSheet overrides Slot 0 (0x89 -> 0xB5) when Area $63 loads SS $16."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
               "0x83",
               "0x8B"
             ],

@@ -89,7 +89,7 @@ Sprite_EonOwl_Long:
 EonOwl_ArrivalSheet:
 {
   TYA : CMP.b #$16 : BNE .check_garrison
-  LDA.w $0AA3 : CMP.b #$18 : BNE .original
+  LDA.w $0AA3 : CMP.b #$18 : BNE .check_ow63
   LDA.b $8A : CMP.b #$40 : BNE .original
   LDA.b $00 : BNE .original
   LDA.b $02 : CMP.b #$7E : BEQ .area_buffer
@@ -107,8 +107,9 @@ EonOwl_ArrivalSheet:
   RTL
   .check_garrison
   JML EonOwl_GarrisonSheet
-  ; Keeps later sprite code at its exact old address ($37:F283).
-  padbyte $EA : fill 4
+  .check_ow63
+  ; Uses the 4 former pad bytes to keep later sprite code at exact $37:F283.
+  JML EonOwl_SwampSheet
 }
 
 ; =========================================================
@@ -427,9 +428,14 @@ Sprite_EonOwl_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA.w AreaIndex : CMP.b #$40 : BNE .usual_sheet
+  LDA.w AreaIndex : CMP.b #$40 : BEQ .check_slot0_18
+  CMP.b #$63 : BNE .usual_sheet
+  LDA.w $0AA3 : CMP.b #$16 : BEQ .use_slot0
+  BRA .usual_sheet
+  .check_slot0_18
   LDA.w $0AA3 : CMP.b #$18 : BNE .usual_sheet
-    LDA .chr, X : AND.b #$3F ; arrival sheet $42 is in slot 0, not slot 3
+  .use_slot0
+    LDA .chr, X : AND.b #$3F ; arrival/$63 sheet $42 is in slot 0, not slot 3
     BRA .store_chr
   .usual_sheet
   LDA .chr, X
@@ -648,3 +654,24 @@ EonOwl_GarrisonSheet:
 }
 assert pc() <= $6A9160, "EonOwl Bank $6A slice exceeded $6A9100-$6A915F"
 pullpc
+
+; OW $63 Swamp Windmill Owl sheet override (M=8, X=8, DB=$00, A=Y=sheet=$16):
+; Swaps spriteset $16 Slot 0 sheet $16 -> $42 (Eon Owl) ONLY on OW $63,
+; preserving Slot 3 ($8C) for SeaUrchin/Raven.
+EonOwl_SwampSheet:
+{
+  LDA.w $0AA3 : CMP.b #$16 : BNE .original
+  LDA.b $8A : CMP.b #$63 : BNE .original
+  LDA.b $00 : BNE .original
+  LDA.b $02 : CMP.b #$7E : BEQ .area_buffer
+  CMP.b #$7F : BNE .original
+  LDA.b $01 : CMP.b #$40 : BNE .original
+  BRA .replace
+.area_buffer
+  LDA.b $01 : CMP.b #$78 : BNE .original
+.replace
+  LDY.b #$42
+  LDA.b #$42 : STA.l $7EC2FC
+.original
+  RTL
+}
