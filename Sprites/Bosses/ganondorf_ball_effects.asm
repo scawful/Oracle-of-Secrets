@@ -107,9 +107,14 @@ GanonBall_ShardMain:
 
 GanonBall_DissipateMain:
 {
-  LDA.w SprTimerA, X : BNE .exit
-    STZ.w SprState, X
-  .exit
+  LDA.w SprTimerA, X : BEQ .kill
+    ; Expanding ground-smash plumes (SprMiscE == $02) drift outward as they fade.
+    LDA.w SprMiscE, X : CMP.b #$02 : BNE .exit
+      JSL Sprite_Move
+    .exit
+    RTS
+  .kill
+  STZ.w SprState, X
   RTS
 }
 
@@ -457,34 +462,49 @@ GanonBall_Draw:
   RTS
 }
 
+; Draw a full 16x16 centered dark-magic spark (GanonSpark_TileA/B) or, when
+; SprAction == 2 && SprMiscE == 2, a 16x16 expanding ground-smash shockwave plume
+; (GanonSmash_Tile, H-flipped when SprSubtype != 0).
 GanonBall_DrawSmall:
 {
   JSL Sprite_PrepOamCoord
   JSR Ganon_AllocateOam
   LDY.b #$00
   REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004 : STA.b ($90), Y
+  LDA.b $00 : STA.b ($90), Y
   PHA
   AND.w #$0100 : STA.b $0E
-  PLA : CLC : ADC.w #$0008 : CMP.w #$0108 : BCS .hide
-  LDA.b $02 : CLC : ADC.w #$0004
+  PLA : CLC : ADC.w #$0010 : CMP.w #$0110 : BCS .hide
+  LDA.b $02
   PHA
-  CLC : ADC.w #$0008 : CMP.w #$0100 : BCS .hide_y
+  CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .hide_y
   PLA
   SEP #$20
   INY : STA.b ($90), Y
   INY
-  LDA.b $1A : AND.b #$08 : BEQ .tile_a
-    LDA.b #GanonBall_TileB
+  LDA.w SprAction, X : CMP.b #$02 : BNE .spark
+  LDA.w SprMiscE, X : CMP.b #$02 : BNE .spark
+    LDA.b #GanonSmash_Tile : STA.b ($90), Y
+    INY
+    LDA.w SprSubtype, X : BNE .smash_right
+      LDA.b #$3D : BRA .write_prop
+    .smash_right
+    LDA.b #$7D ; H-flip right-side shockwave plume
+    BRA .write_prop
+  .spark
+  LDA.b $1A : AND.b #$04 : BEQ .tile_a
+    LDA.b #GanonSpark_TileB
     BRA .tile_ready
   .tile_a
-    LDA.b #GanonBall_TileA
+    LDA.b #GanonSpark_TileA
   .tile_ready
   STA.b ($90), Y
   INY
-  LDA.b #$3D : STA.b ($90), Y
+  LDA.b #$3D
+  .write_prop
+  STA.b ($90), Y
   LDY.b #$00
-  LDA.b $0F : STA.b ($92), Y ; x-high only; 8px size bit stays clear
+  LDA.b $0F : ORA.b #$02 : STA.b ($92), Y ; 16x16 size bit set
   RTS
   .hide_y
   PLA

@@ -23,14 +23,16 @@ DEFAULT_PROJECT = ROOT / 'Data/graphics/ganondorf/project.json'
 BODY_IDS = ('idle', 'cast', 'hurt', 'release', 'side', 'back_a', 'back_b',
             'cast_ready', 'cast_half', 'cast_a', 'cast_second', 'cast_b',
             'throw_windup', 'throw', 'throw_follow', 'recover_half')
-SOURCE_IDS = BODY_IDS + ('ball_a', 'ball_b', 'bat_up', 'bat_mid', 'bat_down')
+SOURCE_IDS = BODY_IDS + ('ball_a', 'ball_b', 'bat_up', 'bat_mid', 'bat_down',
+                         'spark_a', 'spark_b', 'smash_a')
 # Keep superseded art in the editable source without spending resident VRAM on it.
 PACKED_IDS = tuple(name for name in SOURCE_IDS if name not in ('cast', 'release', 'side'))
 RUNTIME_IDS = ('idle', 'cast', 'hurt', 'ball_a', 'ball_b', 'release',
                'right', 'left', 'back_a', 'back_b', 'charge_a', 'charge_b',
                'cast_ready', 'cast_half', 'cast_a', 'cast_second',
                'throw_windup', 'throw_follow', 'recover_half',
-               'bat_up', 'bat_mid', 'bat_down')
+               'bat_up', 'bat_mid', 'bat_down',
+               'spark_a', 'spark_b', 'smash_a')
 BODY_ALIASES = {'cast': 'cast_b', 'release': 'throw', 'right': 'idle', 'left': 'idle'}
 HELD_BALL_FRAMES = ('charge_a', 'charge_b', 'cast_a', 'cast_second')
 TABLE_NAMES = ('start_index', 'nbr_of_tiles', 'x_offsets', 'y_offsets',
@@ -79,7 +81,7 @@ def load_source(path):
         name = frame['id']; col, row = frame['cell']; width, height = frame['size']
         if name not in SOURCE_IDS or name in images:
             raise ValueError(f'unknown/duplicate frame:{name}')
-        expected_size = (16, 16) if name.startswith(('ball_', 'bat_')) else (32, 40)
+        expected_size = (16, 16) if name.startswith(('ball_', 'bat_', 'spark_', 'smash_')) else (32, 40)
         if (width, height) != expected_size:
             raise ValueError(f'{name}: expected{expected_size}')
         if (col, row) in occupied or not 0 <= col < 8 or not 0 <= row < image.height // 48:
@@ -167,7 +169,7 @@ def pack_layout(images, palette, align_body_top):
     cells = []; lookup = {}; maps = {}
     for name in PACKED_IDS:
         image = images[name]
-        effect = name.startswith(('ball_', 'bat_'))
+        effect = name.startswith(('ball_', 'bat_', 'spark_', 'smash_'))
         ink = image.getbbox()
         top = ink[1] if ink and align_body_top and not effect else 0
         bottom = 16 if effect else 40
@@ -219,7 +221,7 @@ def runtime_maps(maps):
         return [dict(p, x=8-p['x'] if mirror else p['x']-8,
                      y=p['y']-16, hflip=p['hflip'] ^ mirror) for p in maps[name]]
     for name in RUNTIME_IDS:
-        if name.startswith(('ball_', 'charge_', 'bat_')):continue
+        if name.startswith(('ball_', 'charge_', 'bat_', 'spark_', 'smash_')):continue
         frames[name]=body(BODY_ALIASES.get(name,name))
     for name in ('ball_a','ball_b'):
         if len(maps[name])!=1 or (maps[name][0]['x'],maps[name][0]['y'])!=(0,0):
@@ -229,7 +231,7 @@ def runtime_maps(maps):
         frames['charge_'+letter]=body('cast_b')+[dict(maps['ball_'+letter][0],x=0,y=-32)]
     for name in ('cast_a', 'cast_second'):
         frames[name].append(dict(maps['ball_a'][0],x=0,y=-32))
-    for name in ('bat_up', 'bat_mid', 'bat_down'):
+    for name in ('bat_up', 'bat_mid', 'bat_down', 'spark_a', 'spark_b', 'smash_a'):
         frames[name]=[dict(maps[name][0],x=0,y=0)]
     if any(len(frames[name])>6 for name in RUNTIME_IDS if name not in HELD_BALL_FRAMES):
         raise ValueError('ordinary frame exceeds6 pieces')
@@ -268,7 +270,10 @@ def make_asm(frames, hashes, selected):
         for start in range(0,len(values),16):
             lines.append('  '+directive+' '+', '.join(f'${v:0{digits}X}' for v in values[start:start+16]))
     lines += ['', f'GanonBall_TileA = ${frames["ball_a"][0]["tile"]:02X}',
-              f'GanonBall_TileB = ${frames["ball_b"][0]["tile"]:02X}']
+              f'GanonBall_TileB = ${frames["ball_b"][0]["tile"]:02X}',
+              f'GanonSpark_TileA = ${frames["spark_a"][0]["tile"]:02X}',
+              f'GanonSpark_TileB = ${frames["spark_b"][0]["tile"]:02X}',
+              f'GanonSmash_Tile  = ${frames["smash_a"][0]["tile"]:02X}']
     return '\n'.join(lines)+'\n',tables
 
 
@@ -318,7 +323,7 @@ def expected_runtime(name,images,palette):
         paste_visible(canvas,images[name],VIEW_ORIGIN)
     else:
         source='cast_b' if name.startswith('charge_') else BODY_ALIASES.get(name,name)
-        offset=(0,0) if name.startswith('bat_') else (-8,-16)
+        offset=(0,0) if name.startswith(('bat_', 'spark_', 'smash_')) else (-8,-16)
         paste_visible(canvas,images[source],(VIEW_ORIGIN[0]+offset[0],VIEW_ORIGIN[1]+offset[1]))
         if name in HELD_BALL_FRAMES:
             ball='ball_'+name[-1] if name.startswith('charge_') else 'ball_a'
