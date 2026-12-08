@@ -548,12 +548,12 @@ class TestGoronD6Integration(unittest.TestCase):
         h.run_jsl(self.cast_labels["GoronCast_D6CrewMainHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log[-1], 0x01E1)
 
-        # The outdoor foreman explains cart controls in Goron form as well.
+        # The outdoor foreman reacts to Goron Mask ($0B -> !GoronMsg_OutsideMinesGoronMask = $01B2).
         setup_common(0x00D8, mask=0x0B)
         h.put(0x1B, 0x00)
         h.put(0x8A, 0x36)
         h.run_jsl(self.cast_labels["GoronCast_OutsideMinesTalk"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log[-1], 0x0032)
+        self.assertEqual(h.msg_log[-1], 0x01B2)
 
         # 4) Village Elder role in GoronCast_LongHook: $0B shows $01E2
         setup_common(0x00D8, mask=0x0B)

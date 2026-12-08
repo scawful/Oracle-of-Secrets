@@ -369,7 +369,7 @@ class LocalCartShutter(unittest.TestCase):
         for direction in ("North", "South"):
             self.assertRegex(text, flag + r"\s+CartShutter97_Drag" + direction + r"Call:\s+"
                              r"JSL CartShutter97_DragPlayer\s+CartShutter97_Drag" + direction +
-                             r"Call_End:\s+else\s+JSL DragPlayer\s+endif")
+                             r"Call_End:\s+else\s+JSL Minecart_DragPlayerVert\s+endif")
         self.assertEqual(text.count("JSL CartShutter97_DragPlayer"), 2)
         flags = (ROOT / "Util/macros.asm").read_text() + (ROOT / "Config/feature_flags.asm").read_text()
         self.assertNotRegex(flags, r"!ENABLE_MINECART_CART_SHUTTERS\s*(?:\?=|=)\s*1\b")

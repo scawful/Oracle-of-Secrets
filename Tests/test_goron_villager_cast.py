@@ -246,6 +246,7 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf = bytearray(0x400000)
         buf[lorom_pc(0x00805D):lorom_pc(0x008061)] = bytes([0x64, 0x12, 0x80, 0xD3])
         buf[lorom_pc(0x0089E0):lorom_pc(0x0089E7)] = bytes([0xC2, 0x10, 0xA9, 0x80, 0x8D, 0x15, 0x21])
+        buf[lorom_pc(0x0089EC):lorom_pc(0x0089EF)] = bytes([0x4C, 0x67, 0x8B])
         buf[lorom_pc(0x00FA06):lorom_pc(0x00FA0B)] = bytes([0x64, 0x16, 0x9C, 0x10, 0x07])
         buf[lorom_pc(0x00E33A)] = 0x6B
         buf[lorom_pc(0x00E772)] = 0x22
@@ -264,11 +265,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         # Data/overworld/sprite_sets_night_p2_vram.asm (base_oos168 anchor preimages via hylian_guard.asm)
         for snes_a, val16 in (
-            (0x2896EC, 0xCF31), (0x2896EE, 0xCF41), (0x2896F0, 0xCF48),
-            (0x28971C, 0xD00E), (0x289722, 0xD03A),
+            (0x2896EC, 0xCF35), (0x2896EE, 0xCF42), (0x2896F0, 0xCF49),
+            (0x28971C, 0xD012), (0x289722, 0xD03E),
         ):
             buf[lorom_pc(snes_a):lorom_pc(snes_a) + 2] = bytes([val16 & 0xFF, val16 >> 8])
-        for snes_term in (0x09CF40, 0x09CF47, 0x09CF57, 0x09D020, 0x09D049):
+        for snes_term in (0x09CF41, 0x09CF48, 0x09CF58, 0x09D024, 0x09D04D):
             buf[lorom_pc(snes_term)] = 0xFF
         rom.write_bytes(buf)
         res = subprocess.run(
