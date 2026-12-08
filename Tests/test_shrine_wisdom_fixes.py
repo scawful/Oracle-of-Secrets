@@ -437,7 +437,7 @@ class ShrineBuiltRomTests(unittest.TestCase):
         )
         self.assertEqual(len([s for s in aa_sprs if s["sprite_id"].lower() in ("0x23", "0x24")]), 4)
 
-        # 8) 0x008A alternating peg puzzle fixed: PegSwitch relocated to Middle Island (15,14) and y=21 pegs Orange (0x0FD3).
+        # 8) 0x008A alternating peg puzzle fixed: PegSwitch kept at (24,14) (projectile-hittable from Middle Island) and y=21 pegs Orange (0x0FD3).
         spr8a_out = subprocess.run(
             [z3ed, "dungeon-list-sprites", "--room=0x008A", f"--rom={rom_path}", "--format=json"],
             capture_output=True,
@@ -447,8 +447,7 @@ class ShrineBuiltRomTests(unittest.TestCase):
         spr8a = json.loads(spr8a_out.stdout[spr8a_out.stdout.find("{"):])["Dungeon Room Sprites"]["sprites"]
         peg_coords = {(s["x"], s["y"]) for s in spr8a if s["sprite_id"].lower() == "0x1e"}
         self.assertIn((3, 11), peg_coords)
-        self.assertIn((15, 14), peg_coords)
-        self.assertNotIn((24, 14), peg_coords)
+        self.assertIn((24, 14), peg_coords)
 
         obj8a_out = subprocess.run(
             [z3ed, "dungeon-list-objects", "--room=0x008A", f"--rom={rom_path}", "--format=json"],

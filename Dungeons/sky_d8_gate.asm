@@ -1013,6 +1013,36 @@ SeaZora_TalkFx:
   RTL
 }
 
+Kydreeok_HealFx:
+{
+  LDA.b #$00 : STA.l BossKit_Quake
+  REP #$20
+  STZ.w $011A : STZ.w $011C
+  SEP #$20
+  PHX : PHY
+  LDA.b #$00 : LDX.b #$10 : LDY.b #$9F ; cyan-white Song of Healing wash
+  JSL CsDir_TriggerFx|$800000
+  LDA.b #!CsEmote_Sparkle : LDY.b #$30 : LDX.b #!CsSlot_Link
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
+Kydreeok_FarewellFx:
+{
+  REP #$20
+  STZ.w $0422
+  STZ.w $0424
+  SEP #$20
+  PHX : PHY
+  LDA.b #$0C : LDX.b #$14 : LDY.b #$7F ; warm gold farewell pulse + subtle tremor
+  JSL CsDir_TriggerFx|$800000
+  LDA.b #!CsEmote_Note : LDY.b #$28 : LDX.b #!CsSlot_Link
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
 CsScripts_SkyEnd:
 print "Sky Cutscene Scripts Bank $66 end PC: ", pc, " (", dec(CsScripts_SkyEnd-CsScripts_SkyStart), " B, ", dec($670000-CsScripts_SkyEnd), " B free)"
 assert pc() <= $670000, "Sky Cutscene Director scripts exceeded Bank $66 tail ($66FB00..$66FFFF)"

@@ -188,13 +188,13 @@ Zora_TrackHeadToPlayer:
 {
   JSL Sprite_IsBelowPlayer : TYA : BEQ .forward
     JSL Sprite_IsToRightOfPlayer : TYA : BNE .left
-      LDA.b #$01 : STA.w SprAction, X
-      RTS
+      LDA.b #$01 : BRA .store
     .left
-    LDA.b #$02 : STA.w SprAction, X
-    RTS
+    LDA.b #$02 : BRA .store
   .forward
-  LDA.b #$00 : STA.w SprAction, X
+  LDA.b #$00
+  .store
+  STA.w SprAction, X
   RTS
 }
 
@@ -213,25 +213,27 @@ Zora_HandleDialogue:
     PHX : JSL Link_ReceiveItem : PLX
     RTS
   .no_pending
-  LDA.l INDOORS : BEQ .no_gift
+  LDA.b $1B : BEQ .no_gift              ; INDOORS ($7E001B)
   REP #$20
-  LDA.l ROOM : CMP.w #$009A
+  LDA.b $A0 : CMP.w #$009A              ; ROOM ($7E00A0)
   SEP #$20
   BNE .no_gift
   LDA.l Flippers : BNE .keeper_after_gift
     %ShowSolicitedMessage($022E)
     BCC +
-      LDA.b #$01 : STA.w SprMiscE, X
+      INC.w SprMiscE, X
     +
     RTS
   .keeper_after_gift
     ; Once the Shrine of Wisdom Keeper has given Link the Flippers, never
     ; fall through to the side-facing $01A5 ("You can't swim, can you?").
-    LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BEQ .keeper_pre_d4
-      %ShowSolicitedMessage($01A6)
-      RTS
-    .keeper_pre_d4
-    %ShowSolicitedMessage($01A4)
+    LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BNE .keeper_post_d4
+      LDA.b #$A4 : BRA .keeper_show
+    .keeper_post_d4
+    LDA.b #$A6
+    .keeper_show
+    LDY.b #$01
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     RTS
   .no_gift
   if defined("D4_LIVING_WATER_DEFINED")
