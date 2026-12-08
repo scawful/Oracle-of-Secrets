@@ -1568,7 +1568,7 @@
           "display_label": "Farore (Oracle of Secrets)",
           "subtype_const": "!Sub_Farore_Default",
           "notes": "Oracle of Secrets outdoors",
-          "placement_notes": "Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0"
+          "placement_notes": "Outdoors intro/Hall of Secrets; Slot 2 $C8; despawns when $7EF300 != 0"
         },
         {
           "name": "Sprite_Farore",
@@ -1788,7 +1788,7 @@
           "display_label": "Kydrog (Cutscene NPC)",
           "subtype_const": "!Sub_KydrogNPC_Default",
           "notes": "Cutscene Kydrog NPC",
-          "placement_notes": "Slot 0 $C4/$B3; despawns when $7EF300 != 0"
+          "placement_notes": "Slot 3 $B5; despawns when $7EF300 != 0"
         },
         {
           "name": "Sprite_KydrogNPC",
@@ -3791,7 +3791,7 @@
           "display_label": "Korok (Makar)",
           "subtype_const": "!Sub_Korok_Makar",
           "notes": "Makar forest spirit (Prep hashes placement coords to 0..2)",
-          "placement_notes": "Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1)"
+          "placement_notes": "Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1)"
         },
         {
           "name": "Sprite_Korok",
@@ -3802,7 +3802,7 @@
           "display_label": "Korok (Hollo)",
           "subtype_const": "!Sub_Korok_Hollo",
           "notes": "Hollo forest spirit (Prep hashes placement coords to 0..2)",
-          "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords"
+          "placement_notes": "Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep overwrites SprSubtype from placement coords"
         },
         {
           "name": "Sprite_Korok",
@@ -3813,7 +3813,7 @@
           "display_label": "Korok (Rown)",
           "subtype_const": "!Sub_Korok_Rown",
           "notes": "Rown forest spirit (Prep hashes placement coords to 0..2)",
-          "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords"
+          "placement_notes": "Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep overwrites SprSubtype from placement coords"
         }
       ]
     },

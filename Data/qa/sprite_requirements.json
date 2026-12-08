@@ -1031,19 +1031,20 @@
     {
       "id": "0x34",
       "name": "RiverZora",
-      "kind": "static_sheet",
-      "slot": 3,
-      "allowed_sheets": [
-        "0x84",
-        "0x8C",
-        "0xB7",
-        "0xC9"
-      ],
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
       "alt_slot": null,
       "scope": "both",
       "overrides": [],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      }
     },
     {
       "id": "0x35",
@@ -3089,9 +3090,64 @@
       ],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0xA8",
+              "0xA9"
+            ]
+          },
+          "name": "DekuVillageCast",
+          "slot": 2,
+          "allowed_sheets": [
+            "0xB8"
+          ],
+          "alt_slot": {
+            "slot": 0,
+            "allowed_sheets": [
+              "0xA6"
+            ]
+          },
+          "note": "SW $A8/$A9 Deku Village cast (Sprites/NPCs/mm_deku_cast.asm): Sub $04-$05 use Slot 0 ($A6), Sub $06-$08 use Slot 2 ($B8)."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0xA8",
+              "0xA9"
+            ],
+            "loaded_slot_not_in": {
+              "slot": 0,
+              "sheets": [
+                "0xA6"
+              ]
+            }
+          },
+          "name": "DekuKing_NmiSlot1",
+          "slot": 1,
+          "allowed_sheets": [
+            "0x00"
+          ],
+          "alt_slot": null,
+          "note": "Sub $03 MM Deku King (Sprites/NPCs/mm_deku_cast.asm) streams Bank $65 4BPP tiles into Slot 1 ($5400-$57FF) via NmiArbiter."
+        }
+      ],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "specific_tiles": [
+        {
+          "slot": 2,
+          "tiles": [
+            "0x84", "0x85", "0x86", "0x87", "0x88", "0x89", "0x8A", "0x8B", "0x8C", "0x8D", "0x8E", "0x8F",
+            "0x94", "0x95", "0x96", "0x97", "0x98", "0x99", "0x9A", "0x9B", "0x9C", "0x9D", "0x9E", "0x9F",
+            "0xA4", "0xA5", "0xA6", "0xA7", "0xA8", "0xA9", "0xAA", "0xAB", "0xAC", "0xAD", "0xAE", "0xAF",
+            "0xB4", "0xB5", "0xB6", "0xB7", "0xB8", "0xB9", "0xBA", "0xBB", "0xBC", "0xBD", "0xBE", "0xBF"
+          ]
+        }
+      ]
     },
     {
       "id": "0xA1",
@@ -3511,7 +3567,20 @@
       "allowed_sheets": [],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon"
+          },
+          "name": "MinecartGate",
+          "slot": 1,
+          "allowed_sheets": [
+            "0x82"
+          ],
+          "alt_slot": null,
+          "note": "Subtypes $05-$06 (MinecartGate, Sprites/Objects/minecart_gate.asm) draw Page 1 Slot 1 tiles $4D/$4E/$4F/$5D from Spr $0F (global sheet $82); Subtypes $00-$02 (DungeonWeb) use Page 0 GFX_7D."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -3677,17 +3746,32 @@
     },
     {
       "id": "0xBE",
-      "name": "VitreousEye",
-      "kind": "static_sheet",
-      "slot": 3,
-      "allowed_sheets": [
-        "0xAF"
-      ],
+      "name": "VitreousEye_BigTektite",
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
       "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          2,
+          3
+        ],
+        "boss_dma": true
+      },
+      "shadowed_static_rule": {
+        "name": "VitreousEye",
+        "slot": 3,
+        "allowed_sheets": [
+          "0xAF"
+        ],
+        "alt_slot": null,
+        "scope": "dungeon"
+      }
     },
     {
       "id": "0xBF",
@@ -4317,15 +4401,21 @@
     },
     {
       "id": "0xEA",
-      "name": "HeartContainer",
-      "kind": "page0",
+      "name": "MapleEvent",
+      "kind": "dynamic_vram",
       "slot": null,
       "allowed_sheets": [],
       "alt_slot": null,
-      "scope": "both",
+      "scope": "ow",
       "overrides": [],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          1
+        ]
+      }
     },
     {
       "id": "0xEB",
@@ -4498,6 +4588,31 @@
           ],
           "alt_slot": null,
           "note": "Eon Gorons include GoronCast / PunchingGoron subtypes as well as Slot 2 Goron."
+        },
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x36",
+              "0xB0",
+              "0xB2"
+            ],
+            "loaded_slot_not_in": {
+              "slot": 2,
+              "sheets": [
+                "0x85",
+                "0x8A",
+                "0x8B"
+              ]
+            }
+          },
+          "name": "GoronCast_NmiSlot1",
+          "slot": 1,
+          "allowed_sheets": [
+            "0x00"
+          ],
+          "alt_slot": null,
+          "note": "Subtypes $03-$07 (Goron Villager Cast, Sprites/NPCs/goron_villager_cast.asm) stream Bank $64 4BPP tiles into Slot 1 ($5400-$57FF) via NmiArbiter."
         }
       ],
       "palette_row": null,

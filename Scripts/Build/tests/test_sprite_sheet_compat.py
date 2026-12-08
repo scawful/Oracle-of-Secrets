@@ -811,7 +811,7 @@ class TestRegistryConsistency(unittest.TestCase):
             "$14,Sprite_BusinessScrub,$00,Kalyxo OW Slot 2 sheet $B8,LW Slot 2\n"
             "$14,Sprite_BusinessScrub,$00,Requires Slot 0 sheet $89,Eon Scrub\n"
             "$73,Sprite_Farore,$00,Slot 3 $B5/$C3,Stale hint vs JSON Slot 2\n"
-            "$EA,Sprite_MapleEvent,$00,Slot 1 Owner 7,Conflicts with Page 0 HeartContainer\n"
+            "$EB,Sprite_HeartPiece,$00,Slot 1 fake,Conflicts with Page 0 HeartPiece\n"
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             csv_p = Path(tmpdir) / "registry.csv"
@@ -842,7 +842,7 @@ class TestRegistryConsistency(unittest.TestCase):
             self.assertEqual(rep["rows_scanned"], 4)
             self.assertEqual(rep["rows_with_slot_hints"], 4)
             self.assertEqual(rep["disagreement_count"], 2)
-            self.assertEqual([d["id"] for d in rep["disagreements"]], ["0x73", "0xEA"])
+            self.assertEqual([d["id"] for d in rep["disagreements"]], ["0x73", "0xEB"])
 
             # Verify neither file was auto-resolved or touched
             self.assertEqual(hashlib.sha256(csv_p.read_bytes()).hexdigest(), csv_sha_before)

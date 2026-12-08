@@ -164,7 +164,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$66` | 102 | `Sprite_StretchMushroom` | `$08` | `!Sub_StretchMushroom_BlueRight` | `Any` | Any | Stretch-Mushroom (Blue Right) | Direction-locked Right pull / West launch; LW SP2 Blue/Gold heavy tier (skips $07 Overlord hazard) |
 | `$66` | 102 | `Sprite_StretchMushroom` | `$09` | `!Sub_StretchMushroom_RedDown` | `Any` | Any | Stretch-Mushroom (Red Down) | Direction-locked Down pull / North launch; LW SP4 Red/Orange tier |
 | `$66` | 102 | `Sprite_StretchMushroom` | `$0A` | `!Sub_StretchMushroom_BlueDown` | `Any` | Any | Stretch-Mushroom (Blue Down) | Direction-locked Down pull / North launch; LW SP2 Blue/Gold heavy tier |
-| `$73` | 115 | `Sprite_Farore` | `$00` | `!Sub_Farore_Default` | `LW` | Overworld | Farore (Oracle of Secrets) | Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0 |
+| `$73` | 115 | `Sprite_Farore` | `$00` | `!Sub_Farore_Default` | `LW` | Overworld | Farore (Oracle of Secrets) | Outdoors intro/Hall of Secrets; Slot 2 $C8; despawns when $7EF300 != 0 |
 | `$73` | 115 | `Sprite_Farore` | `$00` | — | `Any` | Indoors | Hyrule Dream Actors (By Room) | Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda) |
 | `$73` | 115 | `Sprite_Farore` | `$D1` | `!Sub_Farore_DreamWisdomCaptain` | `UW` | Room $0051 | Dream Actor (Wisdom Captain) | Staged by DreamWisdom_Stage in Room $0051; do not hand-place |
 | `$73` | 115 | `Sprite_Farore` | `$D2` | `!Sub_Farore_DreamWisdomFarore` | `UW` | Room $0051 | Dream Actor (Wisdom Farore Director) | Staged by DreamWisdom_Stage in Room $0051; drives Wisdom dream script |
@@ -177,7 +177,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$77` | 119 | `Sprite_DekuLeaf` | `$00` | — | `Any` | Default | Deku Flower | NMI VRAM streamed ($80/$82/$A0/$A2); burrow/launch in Deku Mask form |
 | `$77` | 119 | `Sprite_DekuLeaf` | `$00` | — | `LW` | OW $3D | Beach Whirlpool (OW $3D) | Auto-selected when outdoors ($1B=0) on Area $3D; uses Whirlpool tiles ($C4/$C6/$E4/$E6) |
 | `$7A` | 122 | `Sprite_Kydreeok` | `$00` | — | `UW` | Room $00A4 | Kydreeok (Body) | Spawns Left ($00) and Right ($01) $CF KydreeokHead children |
-| `$7B` | 123 | `Sprite_KydrogNPC` | `$00` | `!Sub_KydrogNPC_Default` | `Any` | Any | Kydrog (Cutscene NPC) | Slot 0 $C4/$B3; despawns when $7EF300 != 0 |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$00` | `!Sub_KydrogNPC_Default` | `Any` | Any | Kydrog (Cutscene NPC) | Slot 3 $B5; despawns when $7EF300 != 0 |
 | `$7B` | 123 | `Sprite_KydrogNPC` | `$01` | `!Sub_KydrogNPC_GladeStalfos` | `SpecialOW` | OW $80 | Kydrog Glade Ambush Stalfos | Code-spawned by Kydrog in Forest Glade ($80) |
 | `$7B` | 123 | `Sprite_KydrogNPC` | `$02` | `!Sub_KydrogNPC_GladePatrol` | `SpecialOW` | OW $80 | Kydrog Glade Patrol Stalfos | Code-spawned patrol Stalfos in Forest Glade ($80) |
 | `$86` | 134 | `Sprite_DekuBaba` | `$00` | `!Sub_DekuBaba_Enemy` | `Any` | Any | Deku Baba (Kalyxo Bush) | 6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes |
@@ -289,9 +289,9 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$F0` | 240 | `Sprite_Mermaid` | `$00` | `!Sub_Mermaid_Default` | `Any` | Any | Mermaid | Fallback for unknown $F0 subtypes; Yaze SpriteCatalog v1 family oracle.mermaid_family |
 | `$F0` | 240 | `Sprite_Maple` | `$01` | `!Sub_Mermaid_Maple` | `Any` | Any | Maple | Maple Dream Hut NPC (Room $000F); uses oracle_maple_v1 draw driver in Yaze |
 | `$F0` | 240 | `Sprite_Librarian` | `$02` | `!Sub_Mermaid_Librarian` | `Any` | Any | Librarian | Village Library NPC (Room $0107); scroll translation system |
-| `$F1` | 241 | `Sprite_Korok` | `$00` | `!Sub_Korok_Makar` | `Any` | Any | Korok (Makar) | Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1) |
-| `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
-| `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
+| `$F1` | 241 | `Sprite_Korok` | `$00` | `!Sub_Korok_Makar` | `Any` | Any | Korok (Makar) | Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1) |
+| `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep overwrites SprSubtype from placement coords |
+| `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slots 0-2 ($5000-$5BFF loaded via ApplyKorokSpriteSheets); Prep overwrites SprSubtype from placement coords |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Foreman) | OW $36 beside the open mine entrance; Slot 2 Kalyxo Goron sheet |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); Lupo $5E north peak always runs Greatblade hook; random idle/punch elsewhere ($01B0/$01B1) |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
