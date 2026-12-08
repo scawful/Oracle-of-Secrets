@@ -95,7 +95,7 @@
    "copy_of": "0x1C",
    "stream_bank": "0x44",
    "source": "../../../Data/graphics/minish_canopy_props/sheet_slot6.txt",
-   "decoded_sha256": "8e0def42ea75364b60439db22e0587ebe27a214e9fdfb710953f2fad177908a3",
+   "decoded_sha256": "e6d746375700bd494b7de9988fc34fba0ee7b35d9d0447e6822d322fe67dc4ad",
    "keep_tiles": []
   }
  ]

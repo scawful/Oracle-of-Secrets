@@ -181,11 +181,11 @@ def extract_literal_mc_donors() -> None:
         r, g, b = c
         return (r > 170 and g > 150 and 95 < b < 175) or (g > 175 and b > 100 and r < 145)
 
-    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 4x3 -> 8x6 = 64x48, same 4 unique tiles!)
+    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 5x3 -> 10x6 = 80x48, same 4 unique tiles!)
     plank_tile = src.crop((48, 96, 64, 112))
-    planks = Image.new("RGBA", (64, 48), (0, 0, 0, 0))
+    planks = Image.new("RGBA", (80, 48), (0, 0, 0, 0))
     for ty in range(3):
-        for tx in range(4):
+        for tx in range(5):
             planks.paste(plank_tile, (tx * 16, ty * 16))
     planks.save(SRC_DIR / "giant_floor_planks.png")
 
@@ -225,6 +225,34 @@ def extract_literal_mc_donors() -> None:
     bed = mirror_lr(mask_border_bg(src.crop((44, 44, 76, 76)), is_wood_or_lamp_bg))
     bed.save(SRC_DIR / "giant_spool_table.png")
 
+    def keep_largest_component(im: Image.Image) -> Image.Image:
+        """Drop any disconnected 1-4px stray floating pixels outside the main prop silhouette."""
+        w, h = im.size
+        vis: set[tuple[int, int]] = set()
+        comps: list[list[tuple[int, int]]] = []
+        for y in range(h):
+            for x in range(w):
+                if im.getpixel((x, y))[3] >= 128 and (x, y) not in vis:
+                    comp = []
+                    q = deque([(x, y)])
+                    vis.add((x, y))
+                    while q:
+                        cx, cy = q.popleft()
+                        comp.append((cx, cy))
+                        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                            nx, ny = cx + dx, cy + dy
+                            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in vis and im.getpixel((nx, ny))[3] >= 128:
+                                vis.add((nx, ny))
+                                q.append((nx, ny))
+                    comps.append(comp)
+        if not comps:
+            return im
+        keep = set(max(comps, key=len))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        for x, y in keep:
+            out.putpixel((x, y), im.getpixel((x, y)))
+        return out
+
     # 7. Giant porcelain teacup with melting candle (7x6 = 56x48, full handle & saucer; clean outer alpha mask)
     teacup = src.crop((148, 25, 204, 73))
     # Flood-fill transparent from borders stopping strictly at the teacup/saucer dark outline (luma < 115)
@@ -236,11 +264,11 @@ def extract_literal_mc_donors() -> None:
             r, g, b, a = teacup.getpixel((x, y))
             if a == 0:
                 continue
-            # Drop bottom-right green mushroom-lamp glow or stray corner specs outside saucer/handle
             if (x < 7 and y < 12) or (x < 10 and y > 38) or (x > 42 and y > 36) or (x > 46 and y < 12):
                 teacup.putpixel((x, y), (0, 0, 0, 0))
             elif g > r + 25 and g > b + 15:
                 teacup.putpixel((x, y), (0, 0, 0, 0))
+    teacup = keep_largest_component(teacup)
     teacup.save(SRC_DIR / "giant_teacup.png")
 
     # 8. Giant leaf table with cup (5x4 = 40x32; clear top-right mushroom-lamp corner sliver & carpet corners)
@@ -249,6 +277,7 @@ def extract_literal_mc_donors() -> None:
         for x in range(table.width):
             if (x >= 31 and y < 8) or (x >= 35 and y >= 25) or (x < 6 and y >= 24):
                 table.putpixel((x, y), (0, 0, 0, 0))
+    table = keep_largest_component(table)
     table.save(SRC_DIR / "giant_table.png")
 
 

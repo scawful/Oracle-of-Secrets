@@ -11,11 +11,11 @@
    "slot": 5,
    "char_base": 320,
    "source": "src/giant_floor_planks.png",
-   "source_sha256": "62f2f4b8073b9c1068d8aaf29aea5ca7626a38020eb2dc60a6bf73244deaeb84",
+   "source_sha256": "072514b0be9218eae245fd9aad2d8f387d7ef47174539c71b29a0ce72a92ae5f",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
-   "width": 64,
+   "width": 80,
    "height": 48,
-   "width_tiles": 8,
+   "width_tiles": 10,
    "height_tiles": 6,
    "collision": "walkable",
    "cells": [
@@ -67,94 +67,6 @@
       "palette_row": 2,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 2,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 3,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 2,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 3,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 2,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 3,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 2,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 3,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 0,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 1,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 0,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 1,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 0,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 1,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
      },
      {
       "tile": 0,
@@ -170,6 +82,18 @@
      }
     ],
     [
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
      {
       "tile": 2,
       "palette_row": 2,
@@ -267,9 +191,157 @@
       "palette_row": 2,
       "hflip": false,
       "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
      }
     ],
     [
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
      {
       "tile": 2,
       "palette_row": 2,
@@ -1161,7 +1233,7 @@
    "slot": 6,
    "char_base": 384,
    "source": "src/giant_teacup.png",
-   "source_sha256": "455487f6ec8a9e40d15361f6efd51edf5e8bfd27274b09ea9a272dfea22e7a95",
+   "source_sha256": "f1b7d5fd29121ae56ab280a0d182d6e503a0c8c2efc2fd6ae907806383645e6f",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 56,
    "height": 48,

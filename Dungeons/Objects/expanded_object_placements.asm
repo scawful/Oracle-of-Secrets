@@ -82,20 +82,21 @@ ExpandedObjPlacement_Room05B:
 
 ExpandedObjPlacement_Room14D:
   ; Canopy Minish House ($014D) Literal GBA Minish Cap Barrel House PoC layout.
-  ; Fits strictly inside $014D SW interior bounds (x=9..22, y=40..52, symmetrical W/E wall trim):
-  ; - 4x (8x6) golden floorboards cover x=9..22, y=43..52 edge-to-edge (closing both W/E shadow recesses)
-  ; - Centered MC rich blue swirl carpet (x=13..18, y=43..52) aligned directly to south doorway (15..16)
-  ; - MC curtained arched north window (13,40) seated flush on north wall covering vanilla painting/fireplace
-  ; - West: MC golden nut bed (9,43) + MC blue button plates counter (9,49)
-  ; - East: MC giant porcelain teacup w/ candle (16,42) + MC lush green leaf table (18,49) w/ 8px gap
+  ; Fits strictly inside $014D SW interior bounds (x=9..22, y=39..53, symmetrical W/E wall trim):
+  ; - 4x (10x6) golden floorboards cover x=9..22, y=43..52 + south baseboard x=11..20, y=53 (preserving SW/SE corner walls)
+  ; - Centered MC rich blue swirl carpet (12,43)/(12,48) flowing cleanly to the south doorway threshold
+  ; - NW north wall: MC wooden button shelf (9,39) right above golden nut bed (9,43) (1:1 MC Barrel House!)
+  ; - NE north wall: MC curtained arched window (14,39) covering 100% of vanilla painting & fireplace (0 void overhang)
+  ; - SW: MC blue button plates counter (9,49); East: MC giant teacup (16,42) + MC lush green leaf table (18,49)
   ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% unobstructed.
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(15, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace( 9, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(15, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(13, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
-  %ExpandedObjPlace(13, 47, !EOP_GIANT_BARREL_WALL,  0, 0)
-  %ExpandedObjPlace(13, 40, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace(13, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(13, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(11, 48, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(12, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(12, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace( 9, 39, !EOP_GIANT_BOOK_STACK,   0, 0)
+  %ExpandedObjPlace(14, 39, !EOP_GIANT_RAFTER_BEAM,  0, 0)
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_SPOOL_TABLE,  0, 0)
   %ExpandedObjPlace( 9, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
   %ExpandedObjPlace(16, 42, !EOP_GIANT_TEACUP,       0, 0)
