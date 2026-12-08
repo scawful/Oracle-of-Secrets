@@ -540,6 +540,14 @@ KydrogBoss_FaroreInterventionLong:
 
   LDA.w SprMiscD, X : BNE .beat_running
     LDA.b #$01 : STA.w SprMiscD, X
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    PHX : PHY
+    LDA.b #$14 : LDX.b #$10 : LDY.b #$5F ; 20f tremor + 16f emerald Farore pulse
+    JSL CsDir_TriggerFx|$800000
+    LDA.b #!CsEmote_Sparkle : LDY.b #$38 : LDX.b #!CsSlot_Link
+    JSL CsDir_SpawnEmote|$800000
+    PLY : PLX
+endif
     if !Kydrog_InterventionMsg != $FFFF
       PHX
       LDA.b #!Kydrog_InterventionMsg : LDY.b #!Kydrog_InterventionMsg>>8

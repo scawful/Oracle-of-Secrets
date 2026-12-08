@@ -329,9 +329,15 @@ endif
   RTS
 .msg_1a4
   %ShowSolicitedMessage($01A4) ; $0C Elder / $0A Deep-Sea Sentinel
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL SeaZora_ElderFx|$800000
+endif
   RTS
 .msg_1a5
   %ShowSolicitedMessage($01A5) ; $08 Guitarist / $0B Docker
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL SeaZora_GuitarFx|$800000
+endif
   RTS
 }
 

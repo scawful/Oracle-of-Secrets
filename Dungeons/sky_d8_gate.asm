@@ -200,6 +200,9 @@ SkyLoomi_ResolveIndoorPrep:
 SkyLoomi_Interact:
 {
   PHB : PEA $0000 : PLB : PLB
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL SkyLoomi_AmbientTick|$800000
+endif
 
   ; If 4F $013F rescue already happened this room visit, wait for dialog/sparkle end then despawn.
   LDA.w SprMiscD, X : CMP.b #$01 : BNE .check_talk
@@ -212,13 +215,31 @@ SkyLoomi_Interact:
   LDA.b INDOORS : BNE + : BRL .villager : +
   REP #$20
   LDA.b $A0
-  CMP.w #$013F : BEQ .is_4f_rescue
+  CMP.w #$013F : BNE + : JMP .is_4f_rescue : +
   CMP.w #$0129 : BEQ + : BRL .villager16 : +
   SEP #$20
   LDA.w SprSubtype, X : CMP.b #$07 : BEQ + : BRL .villager : +
 
   ; Loomi Temple ($0129) Elder Gentari ($07) progression table (stages 0..4)
   JSL SkyQuest_GetStage
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  CMP.b #$01 : BNE .elder_normal
+    ; Stage 1 Tempest Harp Ceremony: launch choreographed Cutscene Director sequence on [A] near Gentari
+    LDA.l CsDir_Active : BNE .elder_busy
+    LDA.b $F6 : BPL .elder_busy
+    LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$22 : BCS .elder_busy
+    LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$22 : BCS .elder_busy
+      LDA.b #(CsScript_Sky129_TempestHarp&$FF)      : STA.b $00
+      LDA.b #((CsScript_Sky129_TempestHarp>>8)&$FF) : STA.b $01
+      LDA.b #(CsScript_Sky129_TempestHarp>>16)      : STA.b $02
+      JSL CsDir_StartScript|$800000
+      LDA.b #!SkyGate_CeremonyLen : STA.l SkyD8Gate_CeremonyTmr
+  .elder_busy
+    PLB : RTL
+.elder_normal
+endif
   PHA
   PHX : TAX
   LDA.l SkyLoomi_ElderMsgHi, X : TAY
@@ -229,8 +250,8 @@ SkyLoomi_Interact:
     PLA : PLB : RTL
 .elder_spoke
   PLA
-  CMP.b #$01 : BNE .done
-    ; Ceremony: grant Tempest Harp ($7EF45D = $01) + fanfare + halo!
+  CMP.b #$01 : BEQ + : JMP .done : +
+    ; Fallback ceremony when Cutscene Director is disabled
     LDA.b #$01 : STA.l TempestHarpOwned
     LDA.l SkyQuestFlags : ORA.b #!SkyQuest_HarpGifted : STA.l SkyQuestFlags
     LDA.b #!SkySfx_ItemFanfare : STA.w $012F
@@ -241,6 +262,20 @@ SkyLoomi_Interact:
 .is_4f_rescue
   SEP #$20
   LDA.l SkyQuestFlags : BIT.b #!SkyQuest_Rescued4F : BNE .villager
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  LDA.l CsDir_Active : BNE .done
+  LDA.b $F6 : BPL .done
+  LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
+  CMP.b #$22 : BCS .done
+  LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
+  CMP.b #$22 : BCS .done
+    LDA.b #(CsScript_Sky4F_LoomiRescue&$FF)      : STA.b $00
+    LDA.b #((CsScript_Sky4F_LoomiRescue>>8)&$FF) : STA.b $01
+    LDA.b #(CsScript_Sky4F_LoomiRescue>>16)      : STA.b $02
+    JSL CsDir_StartScript|$800000
+    LDA.b #!SkyGate_CeremonyLen : STA.l SkyD8Gate_CeremonyTmr
+    PLB : RTL
+else
   LDY.b #(!SkyMsg_Rescue4F>>8)
   LDA.b #(!SkyMsg_Rescue4F&$FF)
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
@@ -250,6 +285,7 @@ SkyLoomi_Interact:
     LDA.b #!SkyGate_CeremonyLen : STA.l SkyD8Gate_CeremonyTmr
     LDA.b #$01 : STA.w SprMiscD, X
     PLB : RTL
+endif
 
 .villager16
   SEP #$20
@@ -273,6 +309,9 @@ SkyLoomi_Interact:
 SkyWindTribe_Interact:
 {
   PHB : PEA $0000 : PLB : PLB
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL WindTribe_AmbientTick|$800000
+endif
 
   ; Compute location bucket * 5:
   ;   0 = OW ($84/$85/$86) -> offset 0
@@ -409,9 +448,16 @@ SkyD8Gate_FaroreMain:
   LDA.b $10 : CMP.b #$09      : BNE .talk_check
   LDA.b $11 : BNE .talk_check
     LDA.b #$00 : STA.l SkyD8Gate_BeatPending
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    LDA.b #(CsScript_Sky87_FaroreUnseal&$FF)      : STA.b $00
+    LDA.b #((CsScript_Sky87_FaroreUnseal>>8)&$FF) : STA.b $01
+    LDA.b #(CsScript_Sky87_FaroreUnseal>>16)      : STA.b $02
+    JSL CsDir_StartScript|$800000
+else
     LDY.b #(!SkyMsg_FaroreUnsealBeat>>8)
     LDA.b #(!SkyMsg_FaroreUnsealBeat&$FF)
     JSL Sprite_ShowMessageUnconditional
+endif
     PLB : RTL
 
 .talk_check
@@ -767,5 +813,196 @@ SkyGate_ShardVecY:
   db 0, 1, 2, 1, 0, -1, -2, -1
 
 SkyD8Gate_Bank70End:
-assert pc() <= $790000, "Dungeons/sky_d8_gate.asm exceeded the Bank $78 tail ($78F060..$78FFFF)"
+assert pc() <= $78F700, "Dungeons/sky_d8_gate.asm exceeded $78F060..$78F6FF (before Core/Cutscene/director.asm at $78F700)"
 pullpc
+
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+; Dedicated Cutscene Director Script Slice in Bank $66 tail ($66FB00..$66FFFF, 1,280 B free after PortalRod $66FA60)
+pushpc
+org $66FB00 ; @manifest-org-bank=$66
+CsScripts_SkyStart:
+
+; Sky 4F ($013F) Loomi Rescue Sequence (Actor 0 = Loomi Emissary, Actor 1 = Link)
+CsScript_Sky4F_LoomiRescue:
+{
+  %cs_face(!CsAct_Primary, !CsDir_ToLink)
+  %cs_emote(!CsAct_Primary, !CsEmote_Exclaim, 28)
+  %cs_sfx(2, $1B)                       ; solved chime
+  %cs_hop(!CsAct_Primary, 1)            ; 14px joyful relief hop!
+  %cs_wait(8)
+  %cs_text($0281)                       ; approved 4F Loomi rescue text
+  %cs_set_sram($F484, $01)              ; SkyQuestFlags |= !SkyQuest_Rescued4F
+  %cs_sfx(1, $2C)                       ; medallion sparkle chime
+  %cs_emote(!CsAct_Primary, !CsEmote_Note, 36)
+  %cs_hop(!CsAct_Primary, 0)            ; happy chirp hop
+  %cs_hop(!CsAct_Primary, 2)            ; rising departure lift toward $0129
+  %cs_despawn(!CsAct_Primary)
+  %cs_end()
+}
+
+; Sky Loomi Temple ($0129) Elder Gentari Tempest Harp Ceremony
+CsScript_Sky129_TempestHarp:
+{
+  %cs_face(!CsAct_Primary, !CsDir_ToLink)
+  %cs_face(!CsAct_Link, !CsDir_Up)
+  %cs_emote(!CsAct_Primary, !CsEmote_Note, 32)
+  %cs_hop(!CsAct_Primary, 0)            ; Elder Gentari excited greeting hop
+  %cs_text($0282)                       ; approved Harp ceremony speech
+  %cs_sfx(2, $0F)                       ; item fanfare
+  %cs_sfx(1, $2C)                       ; medallion shimmer
+  %cs_flash(14, $7F)                    ; warm gold COLDATA blessing pulse
+  %cs_pose(!CsAct_Link, 1, 56)          ; Link one-hand item-raise pose!
+  %cs_emote(!CsAct_Link, !CsEmote_Sparkle, 48)
+  %cs_set_sram($F45D, $01)              ; TempestHarpOwned = $01
+  %cs_set_sram($F484, $02)              ; SkyQuestFlags |= !SkyQuest_HarpGifted
+  %cs_wait(36)
+  %cs_text($0283)                       ; approved Harp item-get message
+  %cs_emote(!CsAct_Primary, !CsEmote_Note, 28)
+  %cs_end()
+}
+
+; OW $87 Tempest Harp Unseal -> Farore Step-Forward Reaction
+CsScript_Sky87_FaroreUnseal:
+{
+  %cs_face(!CsAct_Primary, !CsDir_ToLink)
+  %cs_emote(!CsAct_Primary, !CsEmote_Exclaim, 28)
+  %cs_hop(!CsAct_Primary, 0)
+  %cs_wait(8)
+  %cs_text($0285)                       ; approved Farore unseal reaction
+  %cs_emote(!CsAct_Primary, !CsEmote_Sparkle, 32)
+  %cs_end()
+}
+
+; Act III Beat 25: Master Sword Pedestal — Farore reclaims her power from Meadow Blade
+; Actor 0 = Farore, Actor 1 = Link
+CsScript_Beat25_Pedestal:
+{
+  %cs_face(!CsAct_Primary, !CsDir_ToLink)
+  %cs_face(!CsAct_Link, !CsDir_Up)
+  %cs_emote(!CsAct_Primary, !CsEmote_Sparkle, 48)
+  %cs_sfx(1, $2C)                       ; medallion resonance chime
+  %cs_flash(16, $5F)                    ; emerald Farore power-reclaim pulse
+  %cs_shake(14)
+  %cs_pose(!CsAct_Link, 1, 44)          ; Link raises Meadow Blade as power returns
+  %cs_emote(!CsAct_Link, !CsEmote_Sparkle, 44)
+  %cs_wait(40)
+  %cs_sfx(2, $1B)                       ; centered blessing chime
+  %cs_flash(12, $7F)                    ; warm gold Master Sword readiness pulse
+  %cs_wait(16)
+  %cs_end()
+}
+
+; Act I: Ranch Girl Ocarina / Epona's Song Celebration
+; Actor 0 = Ranch Girl, Actor 1 = Link
+CsScript_Act1_RanchCelebrate:
+{
+  %cs_emote(!CsAct_Primary, !CsEmote_Note, 36)
+  %cs_hop(!CsAct_Primary, 0)
+  %cs_sfx(1, $2C)
+  %cs_flash(10, $7F)                    ; warm gold ranch blessing pulse
+  %cs_emote(!CsAct_Link, !CsEmote_Note, 36)
+  %cs_wait(20)
+  %cs_end()
+}
+
+; Wind Tribe Option C Ambient Awareness (Bank $66; caller DBR=$32 mirrors low WRAM, M=8, X=8)
+WindTribe_AmbientTick:
+{
+  LDA.l CsDir_Active : BNE .done
+  LDA.w SprMiscE, X : BMI .done
+  TXA : EOR.b $1A : AND.b #$07 : BNE .done
+    LDA.b $22 : SEC : SBC.w SprX, X
+    BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$2C : BCS .done
+    LDA.b $20 : SEC : SBC.w SprY, X
+    BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$2C : BCS .done
+      LDA.b #$80 : STA.w SprMiscE, X
+      LDA.w $02B2 : CMP.b #$0A : BEQ .emote_magic
+      LDA.w SprSubtype, X : CMP.b #$02 : BNE .emote_greet
+    .emote_magic
+      LDA.b #!CsEmote_Sparkle : LDY.b #$24
+      JSL CsDir_SpawnEmote|$800000
+      RTL
+    .emote_greet
+      LDA.b #!CsEmote_Exclaim : LDY.b #$16
+      JSL CsDir_SpawnEmote|$800000
+.done
+  RTL
+}
+
+; Act I Ranch Girl FX helpers (Bank $66; saves Bank $32 bytes for twinrova_heart_drop)
+RanchGirl_OcarinaFx:
+{
+  PHX : PHY
+  LDA.b #!CsEmote_Sparkle : LDY.b #$24
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
+RanchGirl_EponaFx:
+{
+  PHX : PHY
+  LDA.b #$00 : LDX.b #$0E : LDY.b #$7F ; warm gold Epona's Song blessing pulse
+  JSL CsDir_TriggerFx|$800000
+  LDA.b #!CsEmote_Note : LDY.b #$28 : LDX.b #!CsSlot_Link
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
+; Act II Darmani & Sea Zora FX helpers (Bank $66; saves Bank $64/$67 bytes)
+Darmani_RevealFx:
+{
+  PHX : PHY
+  LDA.b #$08 : LDX.b #$0E : LDY.b #$9F ; cyan Lens-of-Truth reveal pulse
+  JSL CsDir_TriggerFx|$800000
+  PLY : PLX
+  PHX : PHY
+  LDA.b #!CsEmote_Exclaim : LDY.b #$1C
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
+Darmani_HealFx:
+{
+  LDA.b #$21 : STA.w $012E              ; mystical spirit-departure SFX
+  LDA.b #$2D : STA.w $012F              ; milestone mask-earned jingle
+  PHX : PHY
+  LDA.b #$10 : LDX.b #$14 : LDY.b #$7F ; 16f tremor + 20f warm gold Goron Mask pulse
+  JSL CsDir_TriggerFx|$800000
+  LDA.b #!CsEmote_Sparkle : LDY.b #$30 : LDX.b #!CsSlot_Link
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+  RTL
+}
+
+SeaZora_ElderFx:
+{
+  BCC .done
+  PHX : PHY
+  LDA.b #!CsEmote_Sparkle : LDY.b #$1C
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+.done
+  RTL
+}
+
+SeaZora_GuitarFx:
+{
+  BCC .done
+  PHX : PHY
+  LDA.b #!CsEmote_Note : LDY.b #$20
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+.done
+  RTL
+}
+
+CsScripts_SkyEnd:
+print "Sky Cutscene Scripts Bank $66 end PC: ", pc, " (", dec(CsScripts_SkyEnd-CsScripts_SkyStart), " B, ", dec($670000-CsScripts_SkyEnd), " B free)"
+assert pc() <= $670000, "Sky Cutscene Director scripts exceeded Bank $66 tail ($66FB00..$66FFFF)"
+pullpc
+endif

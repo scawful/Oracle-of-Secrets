@@ -2126,6 +2126,9 @@ endif
 if defined("MAPLE_EVENT_NMI_DEFINED")
   JSL MapleEvent_FrameTick|$800000
 endif
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL CsDir_FrameTick|$800000
+endif
   PLB
   %m16()
   PLY : PLX : PLA

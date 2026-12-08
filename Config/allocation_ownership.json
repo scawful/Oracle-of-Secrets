@@ -774,6 +774,10 @@
     "shared:Core/act3_dialogue_pack.asm": {
       "source_set": "shared",
       "path": "Core/act3_dialogue_pack.asm"
+    },
+    "shared:Core/Cutscene/director.asm": {
+      "kind": "shared",
+      "path": "Core/Cutscene/director.asm"
     }
   },
   "claims": [
@@ -8514,6 +8518,81 @@
       "binding": {
         "source": "shared:Core/act3_dialogue_pack.asm",
         "symbol": "Act3Dialogue_Bank2EStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "cutscene_director_wram_7ff780",
+      "owner": "In-World Cutscene Director & Emote FX WRAM ($7FF780-$7FF7AF)",
+      "space": "wram",
+      "base": 8386432,
+      "size": 48,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 48-byte WRAM state block inside UNUSED_7FF180 ($7FF780-$7FF7AF, strictly after Core/Cutscene/experiment.asm $7FF77F and before GRN00_ID $7FF800) for live OW/UW bytecode scripts, actor walks/hops, tremor/COLDATA pulse, and 2 floating OAM emote slots.",
+      "reset": "Cleared cleanly on %cs_end or module exit away from $07/$09/$0E.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/Cutscene/director.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "CsDir_WramStart   = $7FF780",
+        "CsDir_WramEnd     = $7FF7B0"
+      ],
+      "binding": {
+        "source": "shared:Core/Cutscene/director.asm",
+        "symbol": "CsDir_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "cutscene_director_bank78",
+      "owner": "In-World Cutscene Director & Emote FX Engine in Bank $78 ($78F700-$78FFFF)",
+      "space": "snes_rom",
+      "base": 7927552,
+      "size": 2304,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $78 tail slice ($78F700-$78FFFF, strictly after Dungeons/sky_d8_gate.asm <= $78F700) hosting CsDir_StartScript, CsDir_SpawnEmote, CsDir_TriggerFx, CsDir_FrameTick, and CsDir_RenderOam.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $790000.",
+      "save": "ROM code.",
+      "provenance": [
+        "shared:Core/Cutscene/director.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $78F700 ; @manifest-org-bank=$78",
+        "CsDir_Bank78Start:"
+      ],
+      "binding": {
+        "source": "shared:Core/Cutscene/director.asm",
+        "symbol": "CsDir_Bank78Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "cutscene_director_scripts_bank66",
+      "owner": "Cutscene Director Bytecode Scripts & Sky Ambient Helpers in Bank $66 ($66FB00-$66FFFF)",
+      "space": "snes_rom",
+      "base": 6748928,
+      "size": 1280,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Immutable Bank $66 tail slice ($66FB00-$66FFFF, strictly after PortalRod $66FA60) hosting Cutscene Director bytecode scripts across Act I/II/III and WindTribe_AmbientTick.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $670000.",
+      "save": "ROM data/code.",
+      "provenance": [
+        "shared:Dungeons/sky_d8_gate.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $66FB00 ; @manifest-org-bank=$66",
+        "CsScripts_SkyStart:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/sky_d8_gate.asm",
+        "symbol": "CsScripts_SkyStart",
         "bank00_mirror": false
       }
     }

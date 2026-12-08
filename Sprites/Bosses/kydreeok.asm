@@ -707,6 +707,14 @@ Sprite_Kydreeok_Main:
       REP #$20
       STZ.w $011A : STZ.w $011C
       SEP #$20
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+      PHX : PHY
+      LDA.b #$00 : LDX.b #$10 : LDY.b #$9F ; cyan-white Song of Healing wash
+      JSL CsDir_TriggerFx|$800000
+      LDA.b #!CsEmote_Sparkle : LDY.b #$30 : LDX.b #!CsSlot_Link
+      JSL CsDir_SpawnEmote|$800000
+      PLY : PLX
+endif
       %ShowUnconditionalMessage($20F)
       %GotoAction(!Kyd_Freed)
     .continue
@@ -742,6 +750,14 @@ Sprite_Kydreeok_Main:
       STZ.w $0422
       STZ.w $0424
       SEP #$20
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+      PHX : PHY
+      LDA.b #$0C : LDX.b #$14 : LDY.b #$7F ; warm gold farewell pulse + subtle tremor
+      JSL CsDir_TriggerFx|$800000
+      LDA.b #!CsEmote_Note : LDY.b #$28 : LDX.b #!CsSlot_Link
+      JSL CsDir_SpawnEmote|$800000
+      PLY : PLX
+endif
       %ShowUnconditionalMessage($210)
       %GotoAction(!Kyd_Gone)
     .continue

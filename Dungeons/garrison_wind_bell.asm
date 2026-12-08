@@ -356,6 +356,12 @@ GarrisonBell_Tick:
     LDA.w !GBellW_State : BIT.b #!GBellState_LouversOpen : BNE .louvers_done
       ORA.b #!GBellState_LouversOpen : STA.w !GBellW_State
       LDA.b #!GBell_SfxLouverOpen : STA.w $012F
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+      PHX : PHY
+      LDA.b #!CsEmote_Note : LDY.b #$18 : LDX.b #!CsSlot_Link
+      JSL CsDir_SpawnEmote|$800000
+      PLY : PLX
+endif
       BRA .louvers_done
 
 .not_on_treadle
@@ -384,7 +390,7 @@ GarrisonBell_Tick:
   SEP #$20
 
   ; 2a. Direction & vertical aperture alignment check.
-  LDA.w !GBell_GustDir : CMP.b #!GBell_RequiredDir : BNE .rej_offaxis
+  LDA.w !GBell_GustDir : CMP.b #!GBell_RequiredDir : BEQ + : JMP .rej_offaxis : +
   REP #$20
   LDA.b $02
   CMP.w #!GBell_ApertureMinY : BCC .rej_offaxis16
@@ -415,6 +421,14 @@ GarrisonBell_Tick:
   STA.w !GBellW_State
   LDA.b #$3C : STA.w !GBellW_AnimTimer
   LDA.b #!GBell_SfxBellRing : STA.w $012F
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  PHX : PHY
+  LDA.b #$14 : LDX.b #$0C : LDY.b #$7F ; 20f tremor + 12f warm gold COLDATA chime pulse
+  JSL CsDir_TriggerFx|$800000
+  LDA.b #!CsEmote_Sparkle : LDY.b #$2C : LDX.b #!CsSlot_Link
+  JSL CsDir_SpawnEmote|$800000
+  PLY : PLX
+endif
   JSR GarrisonBell_PersistFlagLocal
   STZ.w $0468 : STZ.w $068E : STZ.w $0690
   LDA.b #$05 : STA.b $11

@@ -78,6 +78,9 @@ endif
   LDA $7EF34C : CMP.b #$01 : BCS .has_ocarina
     ; Set journal flag: Ranch Girl revealed (curse permanently lifts at D5)
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_RanchGirl : STA.l SideQuestProg2
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    JSL RanchGirl_OcarinaFx|$800000
+endif
     %ShowUnconditionalMessage($01BE)
     LDA #$01 : STA.w SprMiscD, X
     RTL
@@ -100,6 +103,9 @@ else
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
 endif
     LDA.b #$1B : STA.w $012D ; SFX1.$1B Epona's Song learned (SFX1 has no pan bits)
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    JSL RanchGirl_EponaFx|$800000
+endif
     %ShowUnconditionalMessage($0249) ; human return: Epona's Song
     RTL
   .knows_epona

@@ -237,6 +237,11 @@ if defined("SKY_D8_GATE_DEFINED")
   JSL SkyD8Gate_RenderOam|$800000
   PLY : PLX
 endif
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  PHX : PHY
+  JSL CsDir_RenderOam|$800000
+  PLY : PLX
+endif
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_RenderOam|$800000
 endif

@@ -865,6 +865,9 @@ if defined("LENS_TRUESIGHT_API")
 endif
     LDA.b #$01 : STA.w SprAction, X
     LDA.b #$1B : STA.w $012F            ; mystical Lens reveal chime (SFX3.$1B Puzzle jingle)
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    JSL Darmani_RevealFx|$800000
+endif
     PHX
     JSL Sprite_SpawnPoofGarnish
     PLX
@@ -891,8 +894,12 @@ endif
   PHX
   JSL Sprite_SpawnPoofGarnish
   PLX
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  JSL Darmani_HealFx|$800000
+else
   LDA.b #$21 : STA.w $012E              ; mystical spirit-departure SFX
   LDA.b #$2D : STA.w $012F              ; milestone mask-earned jingle
+endif
   STZ.w SprState, X
   RTS
 }

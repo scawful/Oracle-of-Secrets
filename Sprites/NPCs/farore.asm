@@ -254,6 +254,12 @@ Sprite_Farore_Main:
     LDA.w SprTimerA, X : BNE +
       STZ.b $2F
       LDA #$00 : STA InCutScene
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+      PHX : PHY
+      LDA.b #!CsEmote_Exclaim : LDY.b #$1C
+      JSL CsDir_SpawnEmote|$800000
+      PLY : PLX
+endif
       ; Farore's greeting (msg $0E; IntroStart already requires Impa follower)
       %ShowUnconditionalMessage($0E)
       %GotoAction(4)
@@ -657,20 +663,29 @@ Farore_Beat25Pedestal_Main_Long:
 .gated_ok
   LDA.w SprAction, X
   CMP.b #!FaroreAction_PedestalChan : BEQ .channel
-  CMP.b #!FaroreAction_PedestalDone : BEQ .done_state
+  CMP.b #!FaroreAction_PedestalDone : BNE + : JMP .done_state : +
 
   ; Wait state ($09): stand by pedestal, greet Link on talk
   %PlayAnimation(0, 0, 8)
   LDA.l StoryProgress : AND.b #!Story_MasterSword : BNE .to_done
   LDY.b #(!FaroreMsg_Beat25Handoff>>8)
   LDA.b #(!FaroreMsg_Beat25Handoff&$FF)
-  JSL Sprite_ShowSolicitedMessage : BCC .exit
+  JSL Sprite_ShowSolicitedMessage : BCS + : RTL : +
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+    LDA.b #(CsScript_Beat25_Pedestal&$FF)      : STA.b $00
+    LDA.b #((CsScript_Beat25_Pedestal>>8)&$FF) : STA.b $01
+    LDA.b #(CsScript_Beat25_Pedestal>>16)      : STA.b $02
+    JSL CsDir_StartScript|$800000
+endif
     LDA.b #$28 : STA.w SprTimerA, X
     LDA.b #!FaroreAction_PedestalChan : STA.w SprAction, X
     RTL
 
 .channel
   %PlayAnimation(1, 2, 8)
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  LDA.l CsDir_Active : BNE .exit
+endif
   LDA.w SprTimerA, X : BNE .exit
     LDA.b #$1B : STA.l $7E012F              ; centered blessing/puzzle chime SFX3.$1B (SFX3.$27 is Song of Time)
     LDA.l StoryProgress : ORA.b #!Story_MasterSword : STA.l StoryProgress

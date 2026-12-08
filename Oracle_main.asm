@@ -50,6 +50,7 @@ namespace Oracle
   assert !DISABLE_OVERWORLD == 0, "Kalyxo ferry requires the overworld module"
   incsrc "Core/message.asm"
   incsrc "Core/progression.asm"
+  incsrc "Core/Cutscene/director.asm"
   !OCARINA_SONGS_ENGINE_INCLUDED = 1
   incsrc "Items/ocarina_songs_engine.asm"
   !NMI_ARBITER_DEFINED = 1

@@ -157,7 +157,8 @@ endif
   LDA.b #$00 : STA.w SprAction, X        ; Facing: 0=Down, 1=Up, 2=Right, 3=Left
   STA.w SprFrame, X
   ; Seed hover/wave phase from X tile so nearby Loomi bob naturally out of sync
-  LDA.w SprX, X : LSR #2 : STA.w SprMiscC, X
+  LDA.w SprX, X : STA.w SprMiscA, X
+  LSR #2 : STA.w SprMiscC, X
   ; Sprite_Loomi_Long draws (Sprite_PrepOamCoord) before Sprite_CheckActive, and
   ; vanilla PrepOamCoord ($06E485) kills a sprite >$40 px horizontally offscreen
   ; unless $0CAA bit 7 is set (!Persist only covers vertical). Room $013F places
@@ -232,7 +233,6 @@ Sprite_Loomi_Main:
 
   ; Gentle wave/idle cadence (every 32 frames)
   LDA.w SprMiscC, X : LSR #5 : AND.b #$01 : STA.w SprFrame, X
-
 if defined("SKY_D8_GATE_DEFINED")
   JSL SkyLoomi_Interact|$800000
 endif
@@ -419,6 +419,61 @@ if defined("WindTribe_Bank67End")
 endif
 
 SkyLoomi_Bank67Start:
+
+; -----------------------------------------------------------------------------
+; SkyLoomi_AmbientTick (Bank $67; caller DBR=$32 mirrors low WRAM, M=8, X=8)
+; Option C ambient life: Lakitu sky-current sway & Ground Loomi greeting hop.
+; -----------------------------------------------------------------------------
+SkyLoomi_AmbientTick:
+{
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  LDA.l CsDir_Active : BEQ + : RTL : +
+endif
+  ; 1. Lakitu Cloud-Riders ($04..$06): gentle horizontal sky-current drift (+-4px)
+  LDA.w SprSubtype, X : CMP.b #$04 : BCC .ground_ambient
+  CMP.b #$07 : BCS .ground_ambient
+    LDA.w SprMiscA, X : CMP.b #$08 : BCC .done
+    CMP.b #$F8 : BCS .done
+    LDA.w SprMiscC, X : AND.b #$0F : BNE .done
+      LDA.w SprMiscC, X : LSR #4 : AND.b #$07
+      PHX : TAX : LDA.l SkyLoomi_CloudSwayX, X : PLX
+      CLC : ADC.w SprMiscA, X : STA.w SprX, X
+      RTL
+
+.ground_ambient
+  ; 2. Ground Loomi: tick cheerful greeting hop if active
+  LDA.w SprMiscE, X : AND.b #$0F : BEQ .chk_greet
+    DEC A : STA.b $00
+    LDA.w SprMiscE, X : AND.b #$F0 : ORA.b $00 : STA.w SprMiscE, X
+    PHX : LDX.b $00 : LDA.l SkyLoomi_GreetHopZ, X : PLX
+    STA.w SprHeight, X
+    RTL
+
+.chk_greet
+  ; Proximity greeting hop + Note emote once per visit when Link walks within ~40px
+  LDA.w SprMiscE, X : BMI .done
+  TXA : EOR.b $1A : AND.b #$07 : BNE .done
+    LDA.b $22 : SEC : SBC.w SprX, X
+    BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$28 : BCS .done
+    LDA.b $20 : SEC : SBC.w SprY, X
+    BPL + : EOR.b #$FF : INC A : +
+    CMP.b #$28 : BCS .done
+      LDA.b #$88 : STA.w SprMiscE, X
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+      LDA.b #!CsEmote_Note
+      LDY.b #$1C
+      JSL CsDir_SpawnEmote|$800000
+endif
+.done
+  RTL
+}
+
+SkyLoomi_CloudSwayX:
+  db 0, 2, 4, 2, 0, -2, -4, -2
+
+SkyLoomi_GreetHopZ:
+  db 0, 2, 4, 5, 5, 4, 2, 1
 
 ; -----------------------------------------------------------------------------
 ; SkyLoomi_EnsureVramLoaded
