@@ -316,8 +316,8 @@
         2
       ],
       "source": "minish_outdoor_props/gFA_grass_ground.txt",
-      "decoded_sha256": "8569474991470750ef9dabf8aac0b32faf0a46048d956436da3217bb44b2a069",
-      "why": "Minish Outdoor Giant-Scale Kit Sheet A (World-2 OOSG $FA, Slot 5 on reclaimed SW $95): giant blade-of-grass cliff walls, giant pebble/moss ground, and giant puddle shoreline."
+      "decoded_sha256": "0457709f8081e0774b3136e0f12aa3750d42e807331e01932f0af63faa5db8e2",
+      "why": "Literal GBA Minish Cap outdoor terrain (Minish Village clovers, dirt+moss, flower puff, wooden dock)"
     },
     {
       "global_sheet": "0xFA",
@@ -336,8 +336,8 @@
         2
       ],
       "source": "minish_outdoor_props/gFB_mush_cottage.txt",
-      "decoded_sha256": "9a4861e7319f2052632bd41ff2fd04c53b4e9c88df950865f604a34d3ca9e158",
-      "why": "Minish Outdoor Giant-Scale Kit Sheet B (World-2 OOSG $FB, Slot 6 on reclaimed SW $95): giant mushroom caps, giant fallen-log/twig bridge, and giant acorn/barrel Minish cottage."
+      "decoded_sha256": "9df4a47f48ae1c2c7b6563380331b787c59e22577b9aca9e6d5ad403e1b9ad5b",
+      "why": "Literal GBA Minish Cap 64x64 Giant Mushroom House (Minish Village Lake)"
     },
     {
       "global_sheet": "0xFB",
