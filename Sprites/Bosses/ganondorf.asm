@@ -31,13 +31,13 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 !Ganondorf_KeepBossFlagLive = $80   ; $0403 bit 7 (vanilla room boss-defeated flag)
 !Ganondorf_KeepBossFlagSram = $08   ; $7EF001+($012C*2) = $7EF259 bit 3 ($0403>>4)
 !Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2) ; $7EF259 (RMFLG12C+1, checksummed room SRAM)
-!Ganon_BallSpeed    = $10
-!Ganon_BallSpeedMid = $14
-!Ganon_BallSpeedEnd = $18
-!Ganon_BallSpeedMax = $30
-!Ganon_GlideSpeed   = $06
-!Ganon_GlideSpeedP2 = $08
-!Ganon_GlideSpeedP3 = $0A
+!Ganon_BallSpeed    = $0E
+!Ganon_BallSpeedMid = $10
+!Ganon_BallSpeedEnd = $12
+!Ganon_BallSpeedMax = $24
+!Ganon_GlideSpeed   = $04
+!Ganon_GlideSpeedP2 = $06
+!Ganon_GlideSpeedP3 = $08
 !Ganon_BatSpeed     = $18
 !Ganon_BatLifetime  = $60
 
@@ -304,38 +304,56 @@ Ganondorf_Main:
     RTS
   }
 
-  ; 1: establish a deliberate launch gap, then charge when the cooldown permits
+  ; 1: stately figure-8 hover with regal poise hold before casting.
+  ;    Enforces One-Demand-at-a-Time (defers cast while bats/shards are active).
   Ganondorf_Float:
   {
     JSR Ganondorf_Bob
+    LDA.w SprTimerA, X : BEQ .hover
+    CMP.b #$15 : BCS .hover
+      ; Final 20 frames before cast: halt in regal front-facing idle poise.
+      STZ.w SprXSpeed, X
+      STZ.w SprYSpeed, X
+      LDA.b #!Ganon_FrameIdle : STA.w SprFrame, X
+      BRA .check_contact
+    .hover
     JSR Ganondorf_Chase
+    .check_contact
     LDA.w SprTimerD, X : BNE .contact_done
       JSL Sprite_CheckDamageToPlayer
     .contact_done
     LDA.w SprTimerA, X : BNE .wait
-      JSR Ganondorf_CheckCastSpacing : BCC .wait
+      JSR Ganondorf_HasActiveHazards : BCC .ready_cast
+        LDA.b #$0C : STA.w SprTimerA, X ; wait for bats/shards to clear
+        RTS
+      .ready_cast
+      JSR Ganondorf_GetLaunchGap
+      REP #$20
+      LDA.b $0C : CMP.w #$0028
+      SEP #$20
+      BCC .wait ; keep receding calmly if Link is right underneath
       %GotoAction(2)
       STZ.w SprMiscA, X
       STZ.w SprMiscB, X
       STZ.w SprXSpeed, X
       STZ.w SprYSpeed, X
       LDA.b #!Ganon_FrameReady : STA.w SprFrame, X
-      LDA.b #$30 : STA.w SprTimerA, X
+      LDA.b #$38 : STA.w SprTimerA, X ; 3-beat 56f cast telegraph + 10f lock-in hold
     .wait
     RTS
   }
 
-  ; 2: front-facing lift, gather, charge and windup (42 ticks), then release.
-  ; The held ball is one OAM piece, not an active/damaging child sprite.
+  ; 2: 3-beat cast telegraph (56f): lift (18f) -> charge orb (23f) -> 10f lock-in
+  ;    windup hold -> release at timer $04.
   Ganondorf_Cast:
   {
     JSR Ganondorf_Bob
-    LDA.w SprTimerA, X : CMP.b #$07 : BCC .release
-    CMP.b #$0D : BCC .windup
-    CMP.b #$19 : BCC .charge
-    CMP.b #$1F : BCC .gather
-    CMP.b #$25 : BCC .raised
-    CMP.b #$2B : BCC .half
+    LDA.w SprTimerA, X : CMP.b #$05 : BCC .release
+    CMP.b #$10 : BCC .windup      ; $0F..$05: 10f lock-in hold before launch
+    CMP.b #$27 : BCC .charge      ; $26..$10: 23f overhead orb charge
+    CMP.b #$2D : BCC .gather
+    CMP.b #$32 : BCC .raised
+    CMP.b #$35 : BCC .half
       LDA.b #!Ganon_FrameReady : BRA .set_pose
     .half
       LDA.b #!Ganon_FrameHalf : BRA .set_pose
@@ -346,8 +364,8 @@ Ganondorf_Main:
     .windup
       LDA.b #!Ganon_FrameWindup : BRA .set_pose
     .charge
-      ; Phase 2/3 charge-surge audio telegraph on entering the charge peak.
-      LDA.w SprTimerA, X : CMP.b #$18 : BNE .charge_frame
+      ; Charge-surge audio telegraph on entering the charge peak.
+      LDA.w SprTimerA, X : CMP.b #$25 : BNE .charge_frame
       LDA.w SprMiscF, X : CMP.b #$07 : BCS .charge_frame
         LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
       .charge_frame
@@ -358,10 +376,10 @@ Ganondorf_Main:
       RTS
     .release
     ; Commit the cast instead of aborting into a Float cancel-loop.
-    ; If Link rushed point-blank (<$20 px) in Phase 2/3, counter-rush with a stomp.
+    ; If Link rushed point-blank (<$1C px) in Phase 2/3, counter-rush with a stomp.
     JSR Ganondorf_GetLaunchGap
     REP #$20
-    LDA.b $0C : CMP.w #$0020
+    LDA.b $0C : CMP.w #$001C
     SEP #$20
     BCS .commit_ball
     LDA.w SprMiscF, X : CMP.b #$07 : BCS .commit_ball
@@ -378,7 +396,7 @@ Ganondorf_Main:
     RTS
     .cancel
     %GotoAction(1)
-    LDA.b #$08 : STA.w SprTimerA, X
+    LDA.b #$14 : STA.w SprTimerA, X
     STZ.w SprMiscA, X
     STZ.w SprMiscB, X
     STZ.w SprFrame, X
@@ -625,45 +643,57 @@ Ganondorf_Bob:
   RTS
 }
 
-; Float approaches the desired launch gap slowly and recedes when too close.
-; A blocked retreat latches a farthest arena corner until enough space opens.
-; SprMiscA is free in Float; the native stun entry overwrites its hit counter.
+; Carry set if any active bat (SprAction=3) or dark shard (SprAction=1) exists.
+; Enforces Gyorg Pair's "One Demand at a Time" rule before starting a new cast.
+Ganondorf_HasActiveHazards:
+{
+  LDY.b #$0F
+  .scan
+    LDA.w SprState, Y : BEQ .next
+    LDA.w SprType, Y : CMP.b #Sprite_GanonBall : BNE .next
+    LDA.w SprAction, Y : CMP.b #$01 : BEQ .busy
+    CMP.b #$03 : BEQ .busy
+    .next
+    DEY : BPL .scan
+  CLC
+  RTS
+  .busy
+  SEC
+  RTS
+}
+
+; Stately figure-8 hover gliding across the central arena (clear of Keep pits).
+; Recedes smoothly only if Link enters <$44 px standoff; never crowds Link.
 Ganondorf_Chase:
 {
   JSR Ganondorf_GetLaunchGap
-  JSR Ganondorf_GetSpacingBand
   REP #$20
-  LDA.b $08 : CLC : ADC.w #$0008 : CMP.b $0C
+  LDA.b $0C : CMP.w #$0044
   SEP #$20
-  BEQ .hold
-  BCS .recede
-    STZ.w SprMiscA, X
-    LDA.b #$04 : STA.b $0E
-    JSR Ganondorf_ApplyFloatVelocity
-    BRA .move
-  .recede
-  LDA.w SprMiscA, X : BMI .escape
-    LDA.b #$08 : STA.b $0E
+  BCS .figure8
+    ; Smoothly recede away from Link when Link steps inside standoff range.
+    LDA.b #$06 : STA.b $0E
     JSR Ganondorf_ApplyFloatVelocity
     LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
     LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
-    LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : BNE .recede_move
-      JSR Ganondorf_ChooseEscapeCorner
-      BRA .escape
-    .recede_move
-    JSR Ganondorf_MoveClamped : BCC .pose
-      JSR Ganondorf_ChooseEscapeCorner
-      BRA .pose
-  .escape
-  JSR Ganondorf_EscapeVelocity
-  BRA .move
-  .hold
-  STZ.w SprMiscA, X
-  STZ.w SprXSpeed, X
-  STZ.w SprYSpeed, X
+    BRA .move
+  .figure8
+  ; Advance smooth 16-phase figure-8 hover every 2 frames (256f full loop).
+  LDA.b $1A : AND.b #$01 : BNE .use_phase
+    LDA.w SprMiscA, X : INC A : AND.b #$7F : STA.w SprMiscA, X
+  .use_phase
+  LDA.w SprMiscA, X : LSR #3 : AND.b #$0F : TAY
+  LDA.w .fig8_vx, Y : STA.w SprXSpeed, X
+  LDA.w .fig8_vy, Y : STA.w SprYSpeed, X
+  ; Keep Ganondorf gently biased inside central Eye-carpet Y ($6C..$9C) clear of pits.
+  LDA.w SprY, X : CMP.b #$9C : BCC .check_top
+    LDA.b #$FC : STA.w SprYSpeed, X
+    BRA .move
+  .check_top
+  CMP.b #$6C : BCS .move
+    LDA.b #$04 : STA.w SprYSpeed, X
   .move
   JSR Ganondorf_MoveClamped
-  .pose
   JSR Ganondorf_CompareLinkY : BCC .back
     STZ.w SprFrame, X
     RTS
@@ -671,6 +701,9 @@ Ganondorf_Chase:
     LDA.b $1A : LSR #3 : AND.b #$01
     CLC : ADC.b #!Ganon_FrameBackA : STA.w SprFrame, X
     RTS
+
+  .fig8_vx : db $04, $06, $06, $04, $00, $FC, $FA, $FA, $FC, $00, $04, $06, $06, $04, $00, $FC
+  .fig8_vy : db $03, $02, $00, $FE, $FD, $FE, $00, $02, $03, $02, $00, $FE, $FD, $FE, $00, $02
 }
 
 ; Launch position matches SpawnBall exactly, including the hovering height.
@@ -1120,8 +1153,9 @@ Ganondorf_Relocate:
   LDA.b #$18 : STA.w SprTimerD, X ; brief post-teleport contact grace
   RTS
 
-  .x : db $70, $48, $98, $70
-  .y : db $78, $90, $90, $A8
+  ; Pit-safe central Eye-carpet vantage perches (clear of all 4 Keep $012C pits).
+  .x : db $70, $58, $90, $70
+  .y : db $74, $84, $84, $94
 }
 
 Ganondorf_StartStomp:
@@ -1130,9 +1164,9 @@ Ganondorf_StartStomp:
   STZ.w SprMiscG, X
   STZ.w SprMiscB, X
   STZ.w SprTimerD, X
-  LDA.b #$18
+  LDA.b #$24 ; P1: 24f rise to $28 + 12f aerial apex lock-in hold
   LDY.w SprMiscF, X : CPY.b #$07 : BCS .timer_ok
-    LDA.b #$20 ; P2/P3 higher leap ($30) + longer aerial telegraph for shockwave slam
+    LDA.b #$2C ; P2/P3: 32f rise to $30 + 12f aerial apex lock-in hold
     STA.w SprTimerA, X
     LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
     BRA .stomp_pose
@@ -1144,21 +1178,25 @@ Ganondorf_StartStomp:
   RTS
 }
 
-; Rise, slam, then recover. Floor changes are the native falling-tile overlords.
+; Rise, lock-in hold at apex (12f), slam, then recover.
 ; Phase 2/3 rise higher ($30), unleash a 4-way/8-way shockwave burst on impact,
 ; and execute a telegraphed Teleport Feint (afterimage decoy + relocate) on rise.
 Ganondorf_Stomp:
 {
   LDA.w SprMiscG, X : CMP.b #$02 : BEQ .recover
   CMP.b #$01 : BEQ .descend
-    LDA.b #!Ganon_FrameCast : STA.w SprFrame, X
     LDA.b #$28
     LDY.w SprMiscF, X : CPY.b #$07 : BCS .peak_ok
       LDA.b #$30 ; higher dramatic leap in Phase 2/3
     .peak_ok
     CMP.w SprHeight, X : BCC .at_top : BEQ .at_top
+      LDA.b #!Ganon_FrameCast : STA.w SprFrame, X
       INC.w SprHeight, X
+      BRA .check_ascend_timer
     .at_top
+      ; 12f aerial apex lock-in hold: clear visual Windup pose before slam!
+      LDA.b #!Ganon_FrameWindup : STA.w SprFrame, X
+    .check_ascend_timer
     LDA.w SprTimerA, X : BNE .done
       INC.w SprMiscG, X
       LDA.b #!Ganon_FrameRelease : STA.w SprFrame, X
@@ -1494,8 +1532,10 @@ GanonBall_CheckSwordReflect:
   JSL CheckIfHitBoxesOverlap : BCC .no
     INC.w SprMiscA, X
     LDA.b #$01 : STA.w SprMiscB, X
+    LDA.b #$04 : STA.w SprTimerC, X ; 4f crisp deflect hit-stop on sword blade
     JSR GanonBall_SpeedUp
     JSR GanonBall_AimAtGanondorf
+    LDA.b #$05 : JSR GanonMagic_Spawn ; bright deflect afterimage flash
     LDA.b #$05 : JSL SpriteSFX_QueueSFX2WithPan
     LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
     SEC
