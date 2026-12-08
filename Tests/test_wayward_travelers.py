@@ -1395,13 +1395,14 @@ class WaywardTravelersTest(unittest.TestCase):
         self.assertEqual((h.get_spr_pos(slot)[0], h.get(SPR_FRAME + slot)), (0x0390, 0))
 
     def test_18_hour_tick_never_spawns_a_villager_on_link(self) -> None:
-        # OW $11 17:00 with Link on Malon's spawn point ($0380,$0568): the cart waits.
-        last_hour = self.labels["WaywardTravel_LastHour"]
+        # OW $11 17:00 with Link on Malon's spawn point ($0380,$0568): the cart waits, and the
+        # 16-frame rescan spawns it once he steps off (camera on the road).
         h = self.new_harness()
         h.put(0x10, 0x09)
         h.put(0x8A, 0x11)
         h.put(TIME_HOURS, 17)
         h.put(SIDEQUEST2, 0x01)
+        h.put16(CAM_X, 0x0300)
         h.put16(LINK_X, 0x0380)
         h.put16(LINK_Y, 0x0564)
 
@@ -1411,12 +1412,10 @@ class WaywardTravelersTest(unittest.TestCase):
             return self._active_wayward(h)
 
         self.assertEqual(tick(0), [])
-        self.assertEqual(h.get(last_hour), 0xFF)  # retry pending
-        self.assertEqual(tick(8), [])             # still on the point
+        self.assertEqual(tick(16), [])            # rescan: still on the point
         h.put16(LINK_X, 0x0350)                   # 48 px west, clear
-        self.assertEqual(tick(9), [])             # throttled: retries only on 8-frame steps
-        self.assertEqual(tick(16), [(SUB_MALON_DRIVER, 0x00, 0x0380, 0x0568)])
-        self.assertEqual(h.get(last_hour), 17)
+        self.assertEqual(tick(17), [])            # rescans run on 16-frame steps only
+        self.assertEqual(tick(32), [(SUB_MALON_DRIVER, 0x00, 0x0380, 0x0568)])
         # The window is the body: |dx| < 12 + half-width (16 for the cart), LinkY - SprY in [-24, 7].
         for area, hr, lx, ly, exp in (
             (0x11, 17, 0x0380 - 27, 0x0568, []),                       # would stand in the cart
@@ -1437,6 +1436,40 @@ class WaywardTravelersTest(unittest.TestCase):
             h2.put16(LINK_Y, ly)
             h2.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
             self.assertEqual([s for s, _, _, _ in self._active_wayward(h2)], exp, f"${area:02X} link ${lx:04X},${ly:04X}")
+
+    def test_19_rescan_respawns_culled_villagers_when_their_spot_is_on_camera(self) -> None:
+        # OW $23 15:00 (pack 1). The hour/area resync spawns the whole pack; the sprite
+        # engine then culls those > $40 px off-camera in X. The 16-frame rescan brings each
+        # back only once its spot is inside [-$30, $120) of the camera, never twice.
+        h = self.new_harness()
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put(TIME_HOURS, 15)
+        h.put(SIDEQUEST2, 0x01)
+        h.put16(LINK_X, 0x0938)
+        h.put16(LINK_Y, 0x0B0B)
+        h.put16(CAM_X, 0x08C0)
+
+        def subs() -> list[int]:
+            return [s for s, _, _, _ in self._active_wayward(h)]
+
+        def tick(frame: int) -> list[int]:
+            h.put(0x1A, frame)
+            h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            return subs()
+
+        full = tick(0)
+        self.assertEqual(full, [SUB_PACK_PEDDLER, SUB_POSTMAN, SUB_CARPENTER, SUB_WISE_ELDER])
+        for slot in range(16):  # the engine culls the plaza three (x $06F0-$0770)
+            if h.get(SPR_TYPE + slot) == SPR_ID_WAYWARD and h.get(SPR_SUBTYPE + slot) != SUB_CARPENTER:
+                h.put(SPR_STATE + slot, 0x00)
+        self.assertEqual(tick(16), [SUB_CARPENTER])            # plaza still off-camera
+        h.put16(CAM_X, 0x0740)                                 # Link walks west: x $0710..$0860
+        self.assertEqual(tick(20), [SUB_CARPENTER])            # rescans only on 16-frame steps
+        self.assertEqual(tick(32), [SUB_PACK_PEDDLER, SUB_CARPENTER, SUB_WISE_ELDER])  # $06F0 < $0710
+        h.put16(CAM_X, 0x0700)
+        self.assertEqual(tick(48), full)
+        self.assertEqual(tick(64), full)                       # no duplicates
 
 
 if __name__ == "__main__":

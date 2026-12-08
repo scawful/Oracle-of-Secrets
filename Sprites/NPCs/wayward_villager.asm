@@ -1190,10 +1190,11 @@ WaywardTravel_Tick:
   LDA.b $8A : CMP.l WaywardTravel_LastArea : BNE .resync
   LDA.b $0F : CMP.l WaywardTravel_LastHour : BNE .resync
   LDA.b $0E : CMP.l WaywardTravel_LastFlags : BNE .resync
-    ; Steady state: 3-instruction skip when 0 $30 travelers are live, else 16-frame throttle.
-    LDA.l WaywardTravel_AnyLive : BEQ .exit_early
-    LDA.b $1A : AND.b #$0F : BNE .exit_early
-      JSR WaywardTravel_ThinRoadEnemies
+    ; Steady state: every 16 frames rescan the schedule. The sprite engine culls a
+    ; villager more than $40 px off-camera in X, and the hour tick alone would never
+    ; bring it back; the rescan spawns missing villagers whose spot is on camera
+    ; (and those that waited for Link to step off their spot), then thins as before.
+    LDA.b $1A : AND.b #$0F : BEQ .rescan
 .exit_early
     PLP
     PLY : PLX : PLB
@@ -1207,14 +1208,15 @@ WaywardTravel_Tick:
   JMP .mark_indoors_light
 
 .resync
-  ; LastHour $FF: a spawn is waiting for Link to step off its point; retry every 8 frames.
-  LDA.l WaywardTravel_LastHour : INC A : BNE +
-    LDA.b $1A : AND.b #$07 : BNE .exit_early
-  +
   LDA.b $8A : STA.l WaywardTravel_LastArea
   LDA.b #$80 : STA.l WaywardTravel_LastInd
   LDA.b $0F : STA.l WaywardTravel_LastHour
   LDA.b $0E : STA.l WaywardTravel_LastFlags
+  STZ.b $0D                    ; resync: spawn every scheduled villager, as before
+  BRA .scan_start
+.rescan
+  LDA.b #$01 : STA.b $0D       ; rescan: only missing villagers whose spot is on camera
+.scan_start
 
   ; Scan WaywardTravel_ScheduleTable (10-byte records, $FF terminator).
   ; DP usage (safe across Sprite_SpawnDynamically which clobbers $00-$08):
@@ -1267,9 +1269,20 @@ WaywardTravel_Tick:
   LDA.w WaywardTravel_ScheduleTable+0, X : STA.b $00
   JSR WaywardTravel_HasSubtype : BCS .skip_spawn
 
+  ; Rescan: spawn only where the sprite engine keeps it. Sprite_PrepOAMCoord
+  ; ($06E41E) culls SprX - $E2 outside [-$40, $130) (Y never: !Persist); spawning
+  ; inside [-$30, $120) brings a villager in as its spot scrolls on camera and is
+  ; never culled on the spot.
+  LDA.b $0D : BEQ .on_camera
+  LDA.w WaywardTravel_ScheduleTable+7, X : XBA : LDA.w WaywardTravel_ScheduleTable+6, X
+  REP #$20
+  SEC : SBC.b $E2 : CLC : ADC.w #$0030 : CMP.w #$0150 : BCS .skip_spawn16
+  SEP #$20
+.on_camera
+
   ; Never spawn on Link: while he would stand in the new villager's body
-  ; (|dx| < 12 + body half-width, LinkY - SprY in [-24, 7]), wait and retry every 8 frames
-  ; (.resync). Standing beside a spawn point (e.g. at Malon's stand) still spawns.
+  ; (|dx| < 12 + body half-width, LinkY - SprY in [-24, 7]) it waits; the
+  ; rescan retries. Standing beside a spawn point (Malon's stand) still spawns.
   PHX
   LDA.w WaywardTravel_ScheduleTable+0, X : TAX
   LDA.l WaywardRoster_BodyHalfLut, X
@@ -1285,8 +1298,8 @@ WaywardTravel_Tick:
   REP #$20
   SEC : SBC.b $20 : CLC : ADC.w #7    ; LinkY - SprY in [-24, 7] (barrier rows + cart top)
   CMP.w #32 : BCS .clear_of_link
+.skip_spawn16
   SEP #$20
-  LDA.b #$FF : STA.l WaywardTravel_LastHour
 .skip_spawn
   JMP .next_entry
 .clear_of_link
