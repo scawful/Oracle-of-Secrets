@@ -1,0 +1,94 @@
+{
+  "screen": "0x95",
+  "name": "Minish Village (Lake)",
+  "palette": {
+    "area_palette_group": "0x1E",
+    "main_palette": "0x01",
+    "aux1": 18,
+    "aux2": 19,
+    "anim": 11,
+    "bg_color_bgr555": "0x0D23",
+    "asm_source": "Overworld/minish_village_palette.asm"
+  },
+  "oosv_overlay": {
+    "slot": "0x91",
+    "cgadsub": "0x32",
+    "hdma_preset": 1,
+    "effect": "additive sunbeams + Ch2 BG1HOFS parallax"
+  },
+  "minish_door_warp": {
+    "source_type": "SRC_OW",
+    "source_area": "0x0095",
+    "door_tile_x": [
+      20,
+      21
+    ],
+    "door_tile_y": [
+      9,
+      10
+    ],
+    "dest_type": "DST_OOSR",
+    "dest_room": "0x014D",
+    "note": "Pink Mushroom House arched doorway on east wooden dock -> Indoor Barrel House $014D (MinishDoor_WarpTable entry ready for merge)"
+  },
+  "staged_npcs": [
+    {
+      "sprite_id": "0x2F",
+      "name": "Minish Elder (Loomi)",
+      "x": 22,
+      "y": 13,
+      "phases": [
+        0,
+        1,
+        2
+      ],
+      "location": "East Mushroom House dock"
+    },
+    {
+      "sprite_id": "0x2F",
+      "name": "Forest Minish (Loomi)",
+      "x": 8,
+      "y": 13,
+      "phases": [
+        0,
+        1,
+        2
+      ],
+      "location": "West pier by floor switch"
+    },
+    {
+      "sprite_id": "0x2F",
+      "name": "Town Minish (Loomi)",
+      "x": 14,
+      "y": 24,
+      "phases": [
+        0,
+        1,
+        2
+      ],
+      "location": "South meadow clearing"
+    }
+  ],
+  "staged_secret_items": [
+    {
+      "item_id": "0x03",
+      "name": "Blue Rupee (20)",
+      "x": 6,
+      "y": 24,
+      "location": "SW Secret Flower-Ring Cove"
+    },
+    {
+      "item_id": "0x02",
+      "name": "Green Rupee (5)",
+      "x": 23,
+      "y": 7,
+      "location": "East Mushroom House dock alcove"
+    }
+  ],
+  "landmarks": [
+    "East Lakeside Dock + 4x4 Vibrant Pink Mushroom House + Dock Ladder (23,16)",
+    "West Lakeside Pier + Floor Switch (10,13) + Dock Ladder (7,16)",
+    "SW Secret Flower-Ring Cove (4..9, 22..26) with hidden Blue Rupee",
+    "Organic Green Meadow Grass + Curving Golden Dirt Paths (N & S clearings)"
+  ]
+}

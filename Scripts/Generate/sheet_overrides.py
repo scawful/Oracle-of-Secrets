@@ -36,11 +36,12 @@ GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
 GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x448000, 0x6000
 # The menu icon generator owns $43:8000-$43:9FFF directly below this range.
 MENU_BANK_SPILL_START, MENU_BANK_SPILL_CAPACITY = 0x43A000, 0x4000
-# Audited zero-preimage overflow gaps in Banks $69/$6A ($69B000..BFFF, $6AB400..BFFF, $6AC400..CFFF).
+# Audited zero-preimage overflow gaps in Banks $69/$6A/$5D ($69B000..BFFF, $6AB400..BFFF, $6AC400..CFFF, $5DF000..FBFF).
 EXTRA_SPILL_SLOTS = (
     (0x69B000, 0x1000),
     (0x6AB400, 0x0C00),
     (0x6AC400, 0x0C00),
+    (0x5DF100, 0x0B00),
 )
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
@@ -50,9 +51,21 @@ NEW_BANK, NEW_HIGH, NEW_LOW = 0x23FD00, 0x23FE00, 0x23FF00
 WINDOW_BASE = 0xDF
 WINDOW_COUNT = 0x20
 WORLD_COUNT = 4
-WORLD_NAMES = {0: 'LW', 1: 'DW', 2: 'Special', 3: 'Dungeon'}
+# World 4 is the Lyra plane (Core/gfx_sheet_table.asm): an override window for
+# tail maps $A0..$BF at index $180 + slot (same $80 stride), falling back to
+# the World 2 row when unclaimed.
+LYRA_WORLD = 4
+LYRA_IDX_BASE = 0x180
+WORLD_NAMES = {0: 'LW', 1: 'DW', 2: 'Special', 3: 'Dungeon', LYRA_WORLD: 'Lyra'}
 WINDOW_BANK, WINDOW_HIGH, WINDOW_LOW = 0x5DFC00, 0x5DFC80, 0x5DFD00
 PLANE_STRIDE = WORLD_COUNT * WINDOW_COUNT
+VALID_WORLDS = (*range(WORLD_COUNT), LYRA_WORLD)
+
+
+def window_index(world, global_id):
+    """Byte index into the $5DFC00/$5DFC80/$5DFD00 planes for (world, sheet)."""
+    slot = global_id - WINDOW_BASE
+    return (LYRA_IDX_BASE if world == LYRA_WORLD else world * WINDOW_COUNT) + slot
 SPEC = Path('Data/graphics/source_sprite_sheets.json')
 OUTPUT = Path('Core/Generated/source_sprite_sheets')
 FRAME_SOURCE = Path('Data/graphics/d4_zora/frames.asm')
@@ -115,8 +128,8 @@ def read_spec(path):
             global_id = number(entry['global_sheet'])
             require(WINDOW_BASE <= global_id <= 0xFE, 'source-authored globals must be $DF-$FE; $FF is the default sentinel')
             worlds = entry['worlds']
-            require(type(worlds) is list and worlds and all(type(w) is int and 0 <= w < WORLD_COUNT for w in worlds) and len(set(worlds)) == len(worlds),
-                    f'global ${global_id:02X}: worlds must be a non-empty list of unique world IDs 0..{WORLD_COUNT-1}')
+            require(type(worlds) is list and worlds and all(type(w) is int and w in VALID_WORLDS for w in worlds) and len(set(worlds)) == len(worlds),
+                    f'global ${global_id:02X}: worlds must be a non-empty list of unique world IDs 0..{WORLD_COUNT-1} or {LYRA_WORLD} (Lyra plane)')
             require(isinstance(entry['decoded_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['decoded_sha256']), 'decoded_sha256 must be a full lowercase SHA256')
             flag_key = entry.get('flag')
             if flag_key is None:
@@ -258,7 +271,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
         if new_global:
             if (address >> 16) == (GLOBAL_START >> 16) and address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
                 address = D4_FRAME_END
-            if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
+            if address >= GLOBAL_START and address + len(stream) > GLOBAL_START + GLOBAL_CAPACITY:
                 address = GLOBAL_OVERFLOW_START
             bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
                         else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)
@@ -390,6 +403,8 @@ def asm_text(items):
         f'assert GfxSheet_Bank == ${NEW_BANK:06X} && GfxSheet_High == ${NEW_HIGH:06X} && GfxSheet_Low == ${NEW_LOW:06X}, "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"',
         f'assert GfxSheet_WindowBank == ${WINDOW_BANK:06X} && GfxSheet_WindowHigh == ${WINDOW_HIGH:06X} && GfxSheet_WindowLow == ${WINDOW_LOW:06X}, "sheet_overrides.asm requires OOSG window tables"',
     ]
+    if any(item['new'] and LYRA_WORLD in item['worlds'] for item in items):
+        lines.append(f'assert GfxSheet_LyraPlane == ${WINDOW_BANK + LYRA_IDX_BASE:06X}, "sheet_overrides.asm requires the OOSG Lyra plane"')
     def comment(item, world=None):
         prefix = f'[{item["flag"]}] ' if item.get('flag') else ''
         if not item['new']:
@@ -424,13 +439,14 @@ def asm_text(items):
         variant = next((i for i in items if not i['new'] and i['g'] == global_id and i.get('flag')), None)
         lines += [comment(i) for i in (base, variant) if i]
         emit_row_pair(((NEW_BANK, 16), (NEW_HIGH, 8), (NEW_LOW, 0)), global_id, base, variant)
-    # Per-world window rows ($DF..$FE): index = world * 32 + (g - $DF) in $5DFC00..$5DFD7F.
+    # Per-world window rows ($DF..$FE): index = world * 32 + (g - $DF) in $5DFC00..$5DFD7F;
+    # Lyra plane rows (world 4): index = $180 + (g - $DF), i.e. $5DFD80/$5DFE00/$5DFE80.
     for w, global_id in window_order:
         matches = [i for i in items if i['new'] and i['g'] == global_id and w in i['worlds']]
         base = next((i for i in matches if not i.get('flag')), None)
         variant = next((i for i in matches if i.get('flag')), None)
         lines += [comment(i, world=w) for i in (base, variant) if i]
-        idx = w * WINDOW_COUNT + (global_id - WINDOW_BASE)
+        idx = window_index(w, global_id)
         emit_row_pair(((WINDOW_BANK, 16), (WINDOW_HIGH, 8), (WINDOW_LOW, 0)), idx, base, variant)
     return '\n'.join(lines+['pullpc', ''])
 
@@ -499,6 +515,8 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
     globals_ = list(dict.fromkeys(number(e['global_sheet']) if 'global_sheet' in e else number(e['sprite_sheet'])+0x73 for e in spec['sheets']))
     global_only = [f'0x{g:02X}' for g in globals_ if g < WINDOW_BASE]
     world_map = {str(w): [] for w in range(WORLD_COUNT)}
+    if any(LYRA_WORLD in e.get('worlds', []) for e in spec['sheets'] if 'global_sheet' in e):
+        world_map[str(LYRA_WORLD)] = []
     for e in spec['sheets']:
         if 'global_sheet' in e:
             gid = f'0x{number(e["global_sheet"]):02X}'

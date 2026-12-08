@@ -49,6 +49,7 @@
 !WaywardPack_McCast     = $02
 !WaywardPack_RanchMc    = $03
 !WaywardPack_Church     = $04
+!WaywardPack_MalonDriver = $05 ; Malon driving the milk cart (OW $11 road, GFX Bank $58 tail)
 !Wayward_DekuMaskId     = $01 ; Deku Mask (!CurrentMask == $01 in Masks/all_masks.asm)
 !Wayward_WolfMaskId     = $03 ; Wolf Mask (!CurrentMask == $03 in Masks/all_masks.asm)
 !Wayward_BunnyMaskId    = $04 ; Bunny Hood (!CurrentMask == $04 in Masks/all_masks.asm)
@@ -447,7 +448,7 @@ WaywardNpc_EnsureAndDrawElder:
 .e_draw
   LDA.b #$6C : STA.b $04 ; Elder Top 16x16
   LDA.b #$29 : STA.b $07 ; Front-facing Universal LW SP4
-  JSR WaywardNpc_Draw16x24Pack1
+  JSR WaywardNpc_Draw16x24Live
   PLB
   RTL
 }
@@ -590,39 +591,21 @@ WaywardNpc_Draw16x24Core:
   RTS
 }
 
-; Gate on Pack 1 live before drawing 16x24 Wave 2 villager.
-WaywardNpc_Draw16x24Pack1:
+; Gate on the pack just armed by EnsurePackLocal being uploaded, for callers
+; outside Sprite_WaywardVillager_Long ($07 Sub $01 Elder). EnsurePackLocal
+; always leaves VramPack == the requested pack, so only VramState is checked.
+WaywardNpc_Draw16x24Live:
 {
   LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_Wave2 : BNE .skip
     JMP WaywardNpc_Draw16x24Core
 .skip
   RTS
 }
 
-; Gate on Pack 2 (Bank $6B) live before drawing 16x24 Wayward MC Cast villager.
-WaywardNpc_Draw16x24Pack2:
+; Bank $6B 16x24 drawers (MC Elder, Ranch Dairy Hand); pack checked by caller.
+WaywardNpc_Draw16x24Core_Long:
 {
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_McCast : BNE .skip
-    JMP WaywardNpc_Draw16x24Core
-.skip
-  RTS
-}
-
-WaywardNpc_Draw16x24Pack2_Long:
-{
-  JSR WaywardNpc_Draw16x24Pack2
-  RTL
-}
-
-; Gate on Pack 3 (Bank $6B Ranch MC Cast) live before drawing 16x24 Ranch villager.
-WaywardNpc_Draw16x24Pack3_Long:
-{
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_RanchMc : BNE .skip
-    JSR WaywardNpc_Draw16x24Core
-.skip
+  JSR WaywardNpc_Draw16x24Core
   RTL
 }
 
@@ -634,13 +617,11 @@ WaywardNpc_DrawMalonLocal:
   LDA.w $0DC0, X : AND.b #$03 : TAY
   PLA
 WaywardNpc_DrawMalonPoseLocal:
+  ; Shared with $3D Sub $01 (EnsureAndDrawMalon): both callers arm Pack 0 or 3
+  ; first, so only the upload state is checked.
   SEP #$30
   STA.b $07
   LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack
-  CMP.b #!WaywardPack_Wave1   : BEQ .pack_ok
-  CMP.b #!WaywardPack_RanchMc : BNE .skip
-.pack_ok
   LDA.w .top_chr, Y   : STA.b $04
   LDA.w .bot_l_chr, Y : STA.b $05
   LDA.w .bot_r_chr, Y : STA.b $06
@@ -658,9 +639,8 @@ WaywardNpc_DrawMalonPoseLocal:
 ; ------------------------------------------------------------------------------
 WaywardNpc_DrawMilkCartLocal:
 {
+  ; Pack 0 is live: checked once in Sprite_WaywardVillager_Long.
   SEP #$30
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_Wave1 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
   RTS
@@ -786,12 +766,11 @@ WaywardNpc_DrawMilkCartLocal:
   STZ.b $05
   LDA.w SprMiscA, X : AND.b #$01 : BEQ .dir_ok
     LDA.b #$69 : STA.b $07
-    LDA.b #$0C : STA.b $05
+    LDA.b #20 : STA.b $05             ; Right H-flip row of .dx_tbl
 .dir_ok
 
-  LDA.b #$02 : STA.b $0C
-  LDA.b $07  : STA.b $0D
-
+  ; 6 x 16x16 body tiles, then 4 x 8x8 ground shadows (CHR $6C/$6D, page 0 SP4
+  ; prop $28): wheel L/R then horse L/R, the same order as the fast path.
   LDY.b #$00
   PHX
   LDX.b #$00
@@ -801,76 +780,32 @@ WaywardNpc_DrawMilkCartLocal:
   CLC : ADC.b $05 : TAX
   REP #$20
   LDA.b $00 : CLC : ADC.w .dx_tbl, X : STA.b $08
-  SEP #$20
   LDX.b $04
-  REP #$20
   LDA.b $02 : CLC : ADC.w .dy_tbl, X : STA.b $0A
   SEP #$20
-  PLA : PHA
-  CLC : ADC.b $06 : TAX
-  LDA.w .chr_tbl, X : STA.b $0E
+  PLX : PHX
+  CPX.b #$06 : BCC .body
+    TXA : AND.b #$01 : ORA.b #$6C : STA.b $0E
+    LDA.b #$28 : STA.b $0D
+    STZ.b $0C
+    BRA .emit
+.body
+    TXA : ADC.b $06 : TAX             ; C=0 from CPX
+    LDA.w .chr_tbl, X : STA.b $0E
+    LDA.b $07 : STA.b $0D
+    LDA.b #$02 : STA.b $0C
+.emit
   PLX
   JSR WaywardNpc_EmitOam
-  INX : CPX.b #$06 : BNE .tile_loop
+  INX : CPX.b #$0A : BNE .tile_loop
   PLX
-
-  ; Emit 4x 8x8 Ground Shadows (CHR $6C/$6D, Page 0 SP4 prop $28) mirrored by facing:
-  ; Left ($05==0): (SX+14/+22, SX+3/+11); Right H-flip ($05!=0): (SX-14/-6, SX-3/+5) at SY+10.
-  STZ.b $0C
-  LDA.b #$28 : STA.b $0D
-  REP #$20
-  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
-  SEP #$20
-  LDA.b $05 : BNE .sh_right
-    REP #$20
-    LDA.b $00 : CLC : ADC.w #$000E : STA.b $08
-    SEP #$20
-    LDA.b #$6C : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : CLC : ADC.w #$0016 : STA.b $08
-    SEP #$20
-    LDA.b #$6D : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : CLC : ADC.w #$0003 : STA.b $08
-    SEP #$20
-    LDA.b #$6C : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : CLC : ADC.w #$000B : STA.b $08
-    SEP #$20
-    LDA.b #$6D : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    RTS
-  .sh_right
-    REP #$20
-    LDA.b $00 : SEC : SBC.w #$000E : STA.b $08
-    SEP #$20
-    LDA.b #$6C : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : SEC : SBC.w #$0006 : STA.b $08
-    SEP #$20
-    LDA.b #$6D : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : SEC : SBC.w #$0003 : STA.b $08
-    SEP #$20
-    LDA.b #$6C : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    REP #$20
-    LDA.b $00 : CLC : ADC.w #$0005 : STA.b $08
-    SEP #$20
-    LDA.b #$6D : STA.b $0E
-    JSR WaywardNpc_EmitOam
-    RTS
+  RTS
 
 .dx_tbl
-  dw -16, 0, 16, -16, 0, 16 ; Left (0..11)
-  dw 16, 0, -16, 16, 0, -16 ; Right H-flip (12..23)
+  dw -16, 0, 16, -16, 0, 16, 14, 22, 3, 11  ; Left: body, wheel shadows, horse shadows
+  dw 16, 0, -16, 16, 0, -16, -14, -6, -3, 5 ; Right H-flip
 .dy_tbl
-  dw -16, -16, -16, 0, 0, 0
+  dw -16, -16, -16, 0, 0, 0, 10, 10, 10, 10
 .chr_tbl
   db $40, $42, $44, $60, $62, $64 ; F0 Idle
   db $46, $42, $44, $66, $68, $6A ; F1 Nod/Hoof/Wheel
@@ -882,11 +817,9 @@ WaywardNpc_DrawMilkCartLocal:
 ; ------------------------------------------------------------------------------
 WaywardNpc_DrawPeddlerLocal:
 {
+  ; Pack 1 is live: checked once in Sprite_WaywardVillager_Long.
   SEP #$30
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_Wave2 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
-.skip
   RTS
 
 .on_screen
@@ -1054,10 +987,9 @@ WaywardNpc_DrawWave2Villager:
   LDA.b #$6A : STA.b $04 : LDA.b #$78 : STA.b $05 : LDA.b #$79 : STA.b $06
 
 .go_p2
-  JMP WaywardNpc_Draw16x24Pack2
-
 .go_p1
-  JMP WaywardNpc_Draw16x24Pack1
+  ; Pack 1 (Postman/Carpenter/Elder) or 2 (Anju/Granny) is live: checked by caller.
+  JMP WaywardNpc_Draw16x24Core
 }
 
 ; ==============================================================================
@@ -1114,6 +1046,10 @@ Sprite_WaywardVillager_Long:
   JSR WaywardNpc_PackForSubtype
   JSR WaywardNpc_EnsurePackLocal
 
+  ; EnsurePackLocal leaves VramPack == this subtype's pack, so the $30 drawers
+  ; below only need the one "pack uploaded" check, made here once.
+  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .draw_done
+
   ; Draw dispatch by SprSubtype, X
   LDA.w SprSubtype, X
   CMP.b #!Sub_Wayward_MilkCart     : BEQ .draw_cart
@@ -1122,11 +1058,16 @@ Sprite_WaywardVillager_Long:
   CMP.b #!Sub_Wayward_Talon        : BEQ .draw_talon
   CMP.b #!Sub_Wayward_McElder      : BEQ .draw_mc_elder
   CMP.b #!Sub_Wayward_RanchHand    : BEQ .draw_ranch_hand
+  CMP.b #!Sub_Wayward_MalonDriver  : BEQ .draw_driver
     JSR WaywardNpc_DrawWave2Villager
     BRA .draw_done
 
 .draw_cart
   JSR WaywardNpc_DrawMilkCartLocal
+  BRA .draw_done
+
+.draw_driver
+  JSL WaywardNpc_DrawMalonDriverLocal_Long
   BRA .draw_done
 
 .draw_malon
@@ -1614,11 +1555,9 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $23, 10, 13, $01, $01 : dw $0910, $0AC0
-  db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568
   ; --- Malon (Wayward Milk Stand) ($01, Pack 0, active=true) ---
   db !Sub_Wayward_MalonMarket, $00,  6,  9, $01, $00 : dw $0248, $01E8
   db !Sub_Wayward_MalonMarket, $23, 10, 13, $01, $00 : dw $0940, $0AC0
-  db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580
   ; --- Pack Peddler ($02, Pack 1, active=true) ---
   db !Sub_Wayward_PackPeddler, $23, 10, 13, $81, $01 : dw $0750, $09F0
   db !Sub_Wayward_PackPeddler, $23, 14, 17, $00, $01 : dw $0750, $09F0
@@ -1644,6 +1583,8 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_McElder,     $23, 18,  9, $00, $00 : dw $0790, $09F0
   ; --- Ranch Dairy Hand (Toto Ranch) ($12, Pack 3, active=true) ---
   db !Sub_Wayward_RanchHand,   $00, 10, 19, $01, $00 : dw $0248, $01E8
+  ; --- Malon Driving the Milk Cart (OW $11 road) ($13, Pack 5, active=true) ---
+  db !Sub_Wayward_MalonDriver, $11, 17, 19, $01, $00 : dw $0380, $0568
 ; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ===
 
   db $FF ; End of schedule table
@@ -1722,7 +1663,7 @@ endif
   ; Select pack (0=Wave 1 Bank $34, 1=Wave 2 Bank $34, 2=Wayward McCast Bank $6B, 3=Ranch McCast Bank $6B)
   SEP #$20
   LDA.l WaywardNpc_VramPack
-  CMP.b #!WaywardPack_Church+1 : BCC + : LDA.b #$00 : +
+  CMP.b #!WaywardPack_MalonDriver+1 : BCC + : LDA.b #$00 : +
   REP #$20
   AND.w #$00FF : TAY
   SEP #$20
@@ -1798,12 +1739,14 @@ endif
   db WaywardMcCast_GfxStart>>16
   db RanchMcCast_GfxStart>>16
   db ChurchCast_Gfx>>16
+  db WaywardMalonDriver_GfxStart>>16
 .pack_base
   dw WaywardWave1_GfxStart&$FFFF
   dw WaywardWave2_GfxStart&$FFFF
   dw WaywardMcCast_GfxStart&$FFFF
   dw RanchMcCast_GfxStart&$FFFF
   dw ChurchCast_Gfx&$FFFF
+  dw WaywardMalonDriver_GfxStart&$FFFF
 }
 
 ; Pack 0: Wave 1 (2,048 B = 16 x 16x16 blocks — Horse & Milk Cart + Malon 4 poses)
@@ -1911,16 +1854,33 @@ WaywardQuest_MsgTable:
   dw $0019 ; [17] !WMsg_GrannyChat      - Sweet Granny warm chat
   dw $0019 ; [18] !WMsg_ElderChat       - Wise Staff Elder greeting
 
+; Talk gate for both solicited helpers: C=0 (no talk) unless A was newly pressed
+; and Link is not riding Epona. Vanilla $05E1A7 cannot open a message without the
+; press, so this only skips the per-frame Act III / table lookups.
+WaywardNpc_TalkGate:
+{
+  LDA.b $F6 : BPL .no
+  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .no
+    SEC
+    RTS
+.no
+  CLC
+  RTS
+}
+
 ; Show solicited message by WaywardQuest_MsgTable index in A (preserves X).
 ; Overrides OW $23 townsfolk/elder with Act III Siege ($02A3/$02A4) or Peacetime ($02AD)
 ; and returns C=0 on override so unrelated quest/rupee side effects never fire.
 WaywardQuest_ShowSolicitedIdx:
 {
   STA.b $00
+  JSR WaywardNpc_TalkGate : BCC .no_talk
 if defined("ACT3_DIALOGUE_PACK_INCLUDED")
+  LDA.b $00
   JSL Act3Dialogue_CheckWaywardQuestIdx : BCC .normal
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     CLC
+.no_talk
     RTS
 .normal
 endif
@@ -1932,6 +1892,9 @@ endif
   PLA
   PLX
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+if not(defined("ACT3_DIALOGUE_PACK_INCLUDED"))
+.no_talk
+endif
   RTS
 }
 
@@ -1973,6 +1936,8 @@ WaywardRoster_LoadMsgArgs:
 WaywardRoster_ShowSolicitedMsg:
 {
   STA.b $00
+  JSR WaywardNpc_TalkGate : BCC .no_talk
+  LDA.b $00
 if defined("ACT3_DIALOGUE_PACK_INCLUDED")
   ; Keep active trading-quest offers (offset $02, e.g. mc_elder $11) reachable
   ; during Siege and Peacetime; override only idle pre ($00) / post ($06) chatter.
@@ -1986,6 +1951,7 @@ endif
   LDA.b $00
   JSR WaywardRoster_LoadMsgArgs
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+.no_talk
   RTS
 }
 
@@ -2041,13 +2007,8 @@ WaywardNpc_DrawTalonLocal_Long:
   PHB
   PEA.w $0000 : PLB : PLB
   SEP #$30
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack
-  CMP.b #!WaywardPack_McCast  : BEQ .pack_ok
-  CMP.b #!WaywardPack_RanchMc : BNE .skip
-.pack_ok
+  ; Pack 2 or 3 is live: checked once in Sprite_WaywardVillager_Long.
   JSL Sprite_PrepOamCoord : BCC .on_screen
-.skip
   PLB
   RTL
 
@@ -2165,7 +2126,7 @@ WaywardNpc_DrawMcElderLocal_Long:
   LDA.b #$76 : STA.b $05
   LDA.b #$77 : STA.b $06
 .draw
-  JSL WaywardNpc_Draw16x24Pack2_Long
+  JSL WaywardNpc_Draw16x24Core_Long
   PLB
   RTL
 }
@@ -2196,9 +2157,83 @@ WaywardNpc_DrawRanchHandLocal_Long:
   LDA.b #$78 : STA.b $05
   LDA.b #$79 : STA.b $06
 .draw
-  JSL WaywardNpc_Draw16x24Pack3_Long
+  JSL WaywardNpc_Draw16x24Core_Long
   PLB
   RTL
+}
+
+; Draw Malon driving the milk cart (Pack 5, 48x32 = 6 x 16x16, LW SP4, H-flip L/R)
+; plus 1 x 16x16 vanilla ground shadow (page 0 $6C, as SpriteDraw_Shadow) under
+; the hooves = 7 OAM slots. A wheel shadow would sit wholly behind the wheel (its
+; ellipse ends above the wheel's bottom row), so it is not drawn. SprFrame 0..2 = trot frames A/B/C
+; (wayward_malon_driver blocks; A and C share BR, B and C share TL); A doubles as
+; the parked pose. Entry: M=8, X=8, X = sprite slot. Preserves X and caller DBR.
+WaywardNpc_DrawMalonDriverLocal_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  ; Pack 5 is live: checked once in Sprite_WaywardVillager_Long.
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+  PLB
+  RTL
+
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSL WaywardNpc_CalcScreenXY_Long
+
+  ; $06 = frame * 6 (clamped to frames 0..2)
+  LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
+    LDA.b #$00
+.frame_ok
+  STA.b $06 : ASL A : CLC : ADC.b $06 : ASL A : STA.b $06
+
+  ; $07 = body prop, $05 = dx row (0 = facing left, 7 = facing right H-flip)
+  LDA.b #$29 : STA.b $07
+  STZ.b $05
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .dir_ok
+    LDA.b #$69 : STA.b $07
+    LDA.b #$07 : STA.b $05
+.dir_ok
+
+  PHX
+  LDA.b #$02 : STA.b $0C
+  LDY.b #$00
+  LDX.b #$00
+.tile_loop
+  PHX
+  CPX.b #$06 : BCC .body
+    LDA.b #$28 : STA.b $0D
+    LDA.b #$6C : BRA .chr_ok
+.body
+    LDA.b $07 : STA.b $0D
+    TXA : CLC : ADC.b $06 : TAX
+    LDA.l .chr_tbl, X
+.chr_ok
+  STA.b $0E
+  PLX : PHX
+  LDA.l .dy_tbl, X : JSR WaywardMc_SextA : CLC : ADC.b $02 : STA.b $0A
+  SEP #$20
+  TXA : CLC : ADC.b $05 : TAX
+  LDA.l .dx_tbl, X : JSR WaywardMc_SextA : CLC : ADC.b $00 : STA.b $08
+  SEP #$20
+  PLX
+  JSL WaywardNpc_EmitOam_Long
+  INX : CPX.b #$07 : BNE .tile_loop
+  PLX
+  PLB
+  RTL
+
+; Entry 6 = the shadow, centred under the hooves (strip x 7..23).
+.dx_tbl
+  db -16, 0, 16, -16, 0, 16, -8   ; facing left
+  db 16, 0, -16, 16, 0, -16, 8    ; facing right (H-flip mirror)
+.dy_tbl
+  db -16, -16, -16, 0, 0, 0, 10
+.chr_tbl
+  db $40, $42, $44, $60, $62, $64 ; A: donor frame 0 (legs gathered; parked)
+  db $46, $48, $4A, $66, $68, $6A ; B: donor frame 1 (stride)
+  db $46, $4C, $4E, $6C, $6E, $64 ; C: donor frame 3 (other stride)
 }
 
 ; Compute directional OAM prop (A=$29/$69) and pose index (Y=0..3) for $3D Sub $01
@@ -2520,7 +2555,7 @@ endif
     BRA .handled
 
 .not_pending
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .handled
+  JSR WaywardNpc_TalkGate : BCC .handled ; no A press or riding Epona
 if !WAYWARD_TRADING_HOOKS == 1
   LDA.b $04
   JSL TradingQuest_CheckNpcStage_Long
@@ -2586,31 +2621,155 @@ WaywardNpc_FaceLinkIfNear:
 }
 
 ; Long main dispatch (DBR = $00 so Low WRAM .w accesses work identically to Bank $34).
+; Solid body, then the subtype's AI/talk. Villagers wider than 16 px (roster
+; size_px -> WaywardRoster_BodyHalfLut) block and talk from the body point
+; nearest Link: the anchor moves there for this frame only and is put back after.
 Sprite_WaywardVillager_Main_Long:
 {
   PHB
   PEA.w $0000 : PLB : PLB
 
-  ; Epona Coexistence: yield solid collision cleanly while Link rides Epona ($02B2 == #$09)
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .skip_solid
-    JSL Sprite_PlayerCantPassThrough
-.skip_solid
-
-  LDA.w SprSubtype, X
-  CMP.b #!Sub_Wayward_MilkCart     : BNE + : JSR WaywardSub_MilkCart_Main    : BRA .ret : +
-  CMP.b #!Sub_Wayward_MalonMarket  : BNE + : JSR WaywardSub_MalonMarket_Main : BRA .ret : +
-  CMP.b #!Sub_Wayward_PackPeddler  : BNE + : JSR WaywardSub_Peddler_Main     : BRA .ret : +
-  CMP.b #!Sub_Wayward_Postman      : BNE + : JSR WaywardSub_Postman_Main     : BRA .ret : +
-  CMP.b #!Sub_Wayward_Carpenter    : BNE + : JSR WaywardSub_Carpenter_Main   : BRA .ret : +
-  CMP.b #!Sub_Wayward_Anju         : BNE + : JSR WaywardSub_Anju_Main        : BRA .ret : +
-  CMP.b #!Sub_Wayward_SweetGranny  : BNE + : JSR WaywardSub_Granny_Main      : BRA .ret : +
-  CMP.b #!Sub_Wayward_Talon        : BNE + : JSR WaywardSub_Talon_Main       : BRA .ret : +
-  CMP.b #!Sub_Wayward_McElder      : BNE + : JSR WaywardSub_McElder_Main     : BRA .ret : +
-  CMP.b #!Sub_Wayward_RanchHand    : BNE + : JSR WaywardSub_RanchHand_Main   : BRA .ret : +
-  JSR WaywardSub_Elder_Main
-.ret
+  ; Malon's cart moves first, so the body below is where she is this frame.
+  LDA.w SprSubtype, X : CMP.b #!Sub_Wayward_MalonDriver : BNE +
+    JSR WaywardSub_MalonDriver_Drive
+  +
+  JSR WaywardNpc_BodyHalf : BEQ .narrow
+    TAY
+    LDA.w SprX, X  : PHA
+    LDA.w SprXH, X : PHA
+    LDA.w SprY, X  : PHA
+    LDA.w SprYH, X : PHA
+    TYA
+    JSR WaywardNpc_NearestBodyPoint
+    JSL Sprite_Get_16_bit_Coords      ; hitbox 00 (barrier) reads $0FD8/$0FDA
+    JSR WaywardNpc_Solid
+    JSR WaywardNpc_RunSubtype
+    PLA : STA.w SprYH, X
+    PLA : STA.w SprY, X
+    PLA : STA.w SprXH, X
+    PLA : STA.w SprX, X
+    JSL Sprite_Get_16_bit_Coords
+    PLB
+    RTL
+.narrow
+  JSR WaywardNpc_Solid
+  JSR WaywardNpc_RunSubtype
   PLB
   RTL
+}
+
+; Out: A = body half-width beyond 16 px from WaywardRoster_BodyHalfLut, Z set
+; when the villager is 16 px wide. Preserves X, Y.
+WaywardNpc_BodyHalf:
+{
+  LDA.w SprSubtype, X : CMP.b #WaywardRoster_MaxSubtype : BCS .narrow
+  PHX : TAX
+  LDA.l WaywardRoster_BodyHalfLut, X
+  PLX
+  CMP.b #$00
+  RTS
+.narrow
+  LDA.b #$00
+  RTS
+}
+
+; In: A = body half-width W (1..16). Moves the anchor to the body point nearest
+; Link: SprX = clamp(LinkX, SprX - W, SprX + W). The 48 px carts (W = 16) also
+; rise 8 px above the wheels: SprY = clamp(LinkY, SprY - 8, SprY).
+; World coordinates are < $8000, so unsigned compares order them. Uses $04-$07.
+WaywardNpc_NearestBodyPoint:
+{
+  STA.b $04 : STZ.b $05
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$21                            ; M=16, C=0
+  ADC.b $04 : STA.b $06               ; right end
+  SBC.b $04 : SBC.b $04 : INC A       ; left end (C=0 after the ADC: SBC takes 1 more)
+  CMP.b $22 : BCS +                   ; left end >= LinkX -> left end
+    LDA.b $22 : CMP.b $06 : BCC +     ; LinkX < right end -> LinkX
+      LDA.b $06
+  +
+  SEP #$20
+  STA.w SprX, X : XBA : STA.w SprXH, X
+
+  LDA.b $04 : CMP.b #$10 : BCC .done
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  CMP.b $20 : BCC .y_done             ; Link level with or below the wheels: keep
+  SBC.w #$0008 : CMP.b $20 : BCS +    ; top of the cart box >= LinkY -> top
+    LDA.b $20
+  +
+  SEP #$20
+  STA.w SprY, X : XBA : STA.w SprYH, X
+.y_done
+  SEP #$20
+.done
+  RTS
+}
+
+; Solid body. No barrier while Link rides Epona. If Link already stood inside the
+; 16x16 barrier box when this frame began (the villager spawned on him at an hour
+; change, or he dismounted on it), he is let through: the vanilla barrier puts him
+; back at $0FC2/$0FC4 on overlap, which would pin him there every frame.
+WaywardNpc_Solid:
+{
+  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+  ; Hitbox 0 window used by $1EF4F3 (SprHeight = 0): dx in [-11, 11], dy in [-16, 7]
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $00
+  LDA.w $0FC2 : SEC : SBC.b $00 : CLC : ADC.w #$000B : CMP.w #$0017 : BCS .block
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $00
+  LDA.w $0FC4 : SEC : SBC.b $00 : CLC : ADC.w #$0010 : CMP.w #$0018 : BCC .inside
+.block
+  SEP #$20
+  JSL Sprite_PlayerCantPassThrough
+  RTS
+.inside
+  SEP #$20
+.done
+  RTS
+}
+
+; Subtype AI/talk jump table (subtypes past the table, and unassigned ones, run the Wise Elder).
+WaywardNpc_RunSubtype:
+{
+  LDA.w SprSubtype, X : CMP.b #WaywardRoster_MaxSubtype : BCC +
+    LDA.b #!Sub_Wayward_WiseElder
+  +
+  PHX
+  ASL A : TAX
+  REP #$20
+  LDA.l .handlers, X : STA.b $00
+  SEP #$20
+  PLX
+  JMP ($0000)
+
+.handlers
+  dw WaywardSub_MilkCart_Main    ; $00
+  dw WaywardSub_MalonMarket_Main ; $01
+  dw WaywardSub_Peddler_Main     ; $02
+  dw WaywardSub_Postman_Main     ; $03
+  dw WaywardSub_Carpenter_Main   ; $04
+  dw WaywardSub_Elder_Main       ; $05
+  dw WaywardSub_Anju_Main        ; $06
+  dw WaywardSub_Elder_Main       ; $07
+  dw WaywardSub_Elder_Main       ; $08
+  dw WaywardSub_Elder_Main       ; $09
+  dw WaywardSub_Elder_Main       ; $0A
+  dw WaywardSub_Granny_Main      ; $0B
+  dw WaywardSub_Elder_Main       ; $0C
+  dw WaywardSub_Elder_Main       ; $0D
+  dw WaywardSub_Elder_Main       ; $0E
+  dw WaywardSub_Elder_Main       ; $0F
+  dw WaywardSub_Talon_Main       ; $10
+  dw WaywardSub_McElder_Main     ; $11
+  dw WaywardSub_RanchHand_Main   ; $12
+  dw WaywardSub_MalonMarket_Main ; $13 driver: drove above, talks as Malon
+.handlers_end
+  assert .handlers_end-.handlers == WaywardRoster_MaxSubtype*2, "Wayward subtype jump table out of step with the roster"
 }
 
 WaywardSub_Talon_Main:
@@ -2665,15 +2824,14 @@ WaywardSub_MilkCart_Main:
     RTS
 
 .check_pet
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+  JSR WaywardNpc_TalkGate : BCC .done ; A newly pressed, not riding Epona
   LDA.w $02E4 : ORA.b $5D : BNE .done
-  LDA.b $F6 : BPL .done
 
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20
   SEC : SBC.b $22
   BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #34
+  CMP.w #18                 ; SprX is the body point nearest Link (+-16): 34 px from centre
   SEP #$20
   BCS .done
 
@@ -2685,12 +2843,96 @@ WaywardSub_MilkCart_Main:
   SEP #$20
   BCS .done
 
+  ; Only when Link faces the cart (vanilla solicited-message rule, $05E1C8), so
+  ; a press meant for Malon beside it is not eaten by the pet.
+  JSL Sprite_DirectionToFacePlayer
+  PHX : TYX
+  LDA.l .link_faces, X                ; Link facing ($2F) that looks at the cart
+  PLX
+  CMP.b $2F : BNE .done
+
   LDA.b #$80 : TRB.b $F6
   LDA.b #$20 : STA.w $012F ; SFX3.$20 soft chime
   JSR WaywardNpc_MaskReactionChime
   LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
   LDA.b #$1E : STA.w SprTimerA, X
 .done
+  RTS
+
+.link_faces                           ; = Sprite_ShowSolicitedMessage .direction ($05E1A3)
+  db $04, $06, $00, $02
+}
+
+; Malon driving the milk cart (OW $11 road leg). She drives back and forth on the
+; straight road east of the bridge (cart footprint SX-16..SX+31 stays on road
+; tiles x $370..$3D7), H-flips at each end and rests there: long at the west
+; rest point by the bridge, short at the east turn (SprTimerB). She parks
+; (frame A, horse standing) while resting or while Link is within 64 x 48 px,
+; so she never drives into him and her talk always meets a parked cart.
+; Trot cycle A,B,A,C only while moving (8 frames per step; computed without a
+; table because DBR = $00 here). Movement only: Sprite_WaywardVillager_Main_Long
+; runs this before the solid body, then her talk is the standing Malon's (milk sale +
+; Postman parcel delivery) through the subtype table.
+!MalonDriver_WestX = $0380 ; rest point: cart tail just clears the bridge (x >= $0370)
+!MalonDriver_EastX = $03B8 ; turn before the road bends north (cart front <= $03D8)
+!MalonDriver_Speed = $06   ; 6/16 px per frame (Sprite_MoveHoriz)
+WaywardSub_MalonDriver_Drive:
+{
+  ; Link near? |SprX - $22| < 64 && |SprY - $20| < 48 -> park.
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0040
+  SEP #$20
+  BCS .drive_check
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0030
+  SEP #$20
+  BCC .park
+.drive_check
+  LDA.w SprTimerB, X : BNE .park
+
+  ; Drive one step toward the facing (SprMiscA bit 0: 0 = west, 1 = east).
+  LDA.w SprMiscA, X : LSR A
+  LDA.b #!MalonDriver_Speed : BCS +
+    EOR.b #$FF : INC A
+  +
+  STA.w SprXSpeed, X
+  JSL Sprite_MoveHoriz
+
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  CMP.w #!MalonDriver_WestX : BCC .at_west
+  CMP.w #!MalonDriver_EastX+1 : BCS .at_east
+  SEP #$20
+
+  LDA.b $1A : LSR #3 : AND.b #$03
+  LSR A : BCC .gathered       ; A = step >> 1, C = step & 1
+    INC A                     ; step 1 -> B (1), step 3 -> C (2)
+    BRA .set_frame
+.gathered
+  LDA.b #$00                  ; steps 0, 2 -> A (0)
+.set_frame
+  STA.w SprFrame, X
+  RTS
+
+  ; Reached an end (A = 16-bit X): clamp, H-flip to face back down the road, rest.
+.at_west
+  LDA.w #!MalonDriver_WestX : LDY.b #$01 : BRA .turn
+.at_east
+  LDA.w #!MalonDriver_EastX : LDY.b #$00
+.turn
+  SEP #$20
+  STA.w SprX, X : XBA : STA.w SprXH, X
+  TYA : STA.w SprMiscA, X
+  LDA.b #$50 : CPY.b #$01 : BNE + : LDA.b #$FF : +
+  STA.w SprTimerB, X
+.park
+  STZ.w SprFrame, X
   RTS
 }
 
@@ -2703,7 +2945,6 @@ WaywardSub_MalonMarket_Main:
     BRA .animate
 
 .not_selling
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .animate
   LDA.b #!WMsg_MilkOffer : JSR WaywardQuest_ShowSolicitedIdx : BCC .animate
     JSL WaywardQuest_OnTalkMalon
     JSR WaywardNpc_MaskReactionChime
@@ -2758,7 +2999,6 @@ WaywardSub_Peddler_Main:
     LDA.b #!WMsg_PeddlerDecline : JMP WaywardQuest_ShowUncondIdx
 
 .not_buying
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
   LDA.l WaywardQuestFlags : AND.b #!WaywardQuest_PeddlerMet : BNE .offer_pack
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .offer_pack
   LDA.b $8A
@@ -2789,7 +3029,6 @@ WaywardSub_Postman_Main:
   LDA.b $1A : LSR #3 : AND.b #$01 : STA.w SprFrame, X
 
 .check_talk
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
   LDA.l WaywardQuestFlags
   AND.b #!WaywardQuest_PostDone : BNE .state_done
   LDA.l WaywardQuestFlags
@@ -2828,7 +3067,6 @@ WaywardSub_Carpenter_Main:
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w SprFrame, X
 
 .check_talk
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
   LDA.l WaywardQuestFlags : AND.b #!WaywardQuest_CarpDone : BNE .state_done
 
   LDA.l Hammer : BEQ .need_hammer
@@ -2935,7 +3173,6 @@ WaywardSub_Anju_Main:
   LDA.b $1A : LSR #5 : AND.b #$01 : STA.w $0DC0, X
 
 .check_talk
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
   LDA.l WaywardQuestFlags : AND.b #!WaywardQuest_AnjuDone : BNE .talk_done
     LDA.b #!WMsg_AnjuAsk : JSR WaywardQuest_ShowSolicitedIdx : BCC .done
       LDA.b #$20 : STA.w SprTimerA, X
@@ -2954,7 +3191,7 @@ WaywardSub_Granny_Main:
   JSR WaywardQuest_SyncVisit
   STZ.w SprFrame, X
 
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+  JSR WaywardNpc_TalkGate : BCC .done   ; no A press or riding Epona: nothing to do
   LDA.l WaywardQuest_GrannyFed : BNE .chat
   LDA.l CurrentHealth : CMP.l MaxHealth : BCS .chat
     LDA.b #!WMsg_GrannyHeal : JSR WaywardQuest_ShowSolicitedIdx : BCC .done
@@ -2977,15 +3214,28 @@ WaywardSub_Granny_Main:
 WaywardSub_Elder_Main:
 {
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w SprFrame, X
-  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
-    LDA.b #!WMsg_ElderChat : JSR WaywardQuest_ShowSolicitedIdx
-.done
-  RTS
+  LDA.b #!WMsg_ElderChat : JMP WaywardQuest_ShowSolicitedIdx
 }
 
 incsrc "Sprites/NPCs/ranch_cucco_roundup.asm"
 
 WaywardMcCast_Bank6BEnd:
-assert pc() <= $6C0000, "Wayward MC Cast Bank $6B slice exceeded $6BFFFF!"
-print "Bank6B Wayward MC Cast End:       ", pc, " (", dec($6C0000-pc()), " B free in slice, used ", dec(WaywardMcCast_Bank6BEnd-WaywardMcCast_Bank6BStart), " B)"
+assert pc() <= $6BE400, "Wayward MC Cast Bank $6B slice exceeded $6BE3FF (Puffstool at $6BE400)"
+print "Bank6B Wayward MC Cast End:       ", pc, " (", dec($6BE400-pc()), " B free in slice, used ", dec(WaywardMcCast_Bank6BEnd-WaywardMcCast_Bank6BStart), " B)"
+pullpc
+
+; ==============================================================================
+; Bank $58 Tail ($58F800..$58FFFF): Pack 5 GFX
+; Attract royal scenes own $58F000 and end near $58F7AE; the bank_overlap gate
+; reports any growth into this slice.
+; ==============================================================================
+pushpc
+org $58F800 ; @manifest-org-bank=$58
+; Pack 5: Malon driving the milk cart (2,048 B = 16 x 16x16 blocks — trot frames A/B/C, 48x32)
+WaywardMalonDriver_GfxStart:
+  incbin "Data/graphics/npcs/wayward_malon_driver.4bpp"
+WaywardMalonDriver_GfxEnd:
+assert WaywardMalonDriver_GfxEnd-WaywardMalonDriver_GfxStart == $0800, "Malon driver GFX must be 2048 bytes"
+assert (WaywardMalonDriver_GfxStart>>16) == ((WaywardMalonDriver_GfxEnd-1)>>16), "Malon driver DMA source crossed bank"
+assert pc() == $590000, "Malon driver GFX must fill exactly $58F800-$58FFFF"
 pullpc

@@ -322,8 +322,9 @@ def generate_asm_tables(roster: dict[str, Any]) -> str:
     by_sub = {int(n["subtype"]): n for n in assigned}
 
     pack_lut: list[int] = []
-    active_lut: list[int] = []
     oam_lut: list[int] = []
+    # Solid body half-width beyond the vanilla 16 px barrier box (48 px cart -> 16).
+    body_half_lut: list[int] = []
     trade_req_lut: list[int] = []
     trade_give_lut: list[int] = []
     msg_words: list[tuple[int, int, int, int, str]] = []
@@ -332,16 +333,16 @@ def generate_asm_tables(roster: dict[str, Any]) -> str:
         n = by_sub.get(s)
         if n is None:
             pack_lut.append(1)
-            active_lut.append(0)
             oam_lut.append(5)
+            body_half_lut.append(0)
             trade_req_lut.append(0xFF)
             trade_give_lut.append(0xFF)
             msg_words.append((0x0019, 0x0019, 0x0019, 0x0019, f"unassigned ${s:02X}"))
             continue
 
         pack_lut.append(int(n["pack_id"]) if int(n["pack_id"]) >= 0 else 1)
-        active_lut.append(1 if n["active"] else 0)
         oam_lut.append(int(n["oam_slots"]))
+        body_half_lut.append(min(16, max(0, (int(n["size_px"][0]) - 16) // 2)))
         ts = int(n["trade_step"])
         tgs = int(n["trade_give_step"])
         trade_req_lut.append(ts if ts >= 0 else 0xFF)
@@ -383,13 +384,14 @@ def generate_asm_tables(roster: dict[str, Any]) -> str:
         f"  db {fmt_bytes(pack_lut)}",
         "assert pc()-WaywardRoster_PackLut == WaywardRoster_MaxSubtype",
         "",
-        "WaywardRoster_ActiveLut:",
-        f"  db {fmt_bytes(active_lut)}",
-        "assert pc()-WaywardRoster_ActiveLut == WaywardRoster_MaxSubtype",
-        "",
         "WaywardRoster_OamCountLut:",
         f"  db {fmt_bytes(oam_lut)}",
         "assert pc()-WaywardRoster_OamCountLut == WaywardRoster_MaxSubtype",
+        "",
+        "; Solid body half-width beyond the 16 px barrier box: (size_px w - 16) / 2, max 16",
+        "WaywardRoster_BodyHalfLut:",
+        f"  db {fmt_bytes(body_half_lut)}",
+        "assert pc()-WaywardRoster_BodyHalfLut == WaywardRoster_MaxSubtype",
         "",
         "WaywardRoster_TradeReqLut:",
         f"  db {fmt_bytes(trade_req_lut)}",

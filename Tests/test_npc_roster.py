@@ -58,6 +58,10 @@ HouseVillager_Main              = $30FE08
 RanchGirl_SellMilk_Long         = $30FE0C
 LoadDayNightPaletteEffect       = $30FE10
 Link_ReceiveItem                = $30FE14
+Sprite_Move                     = $30FE18 ; ranch_cucco_roundup.asm deps
+Sprite_InvertSpeed_XY           = $30FE1C
+Sprite_BounceFromTileCollision  = $30FE20
+Sprite_MoveHoriz                = $30FE24 ; wayward_villager.asm Malon driver road leg
 
 org $30FE00 : RTL
 org $30FE04 : RTL
@@ -65,6 +69,10 @@ org $30FE08 : RTL
 org $30FE0C : RTL
 org $30FE10 : RTL
 org $30FE14 : RTL
+org $30FE18 : RTL
+org $30FE1C : RTL
+org $30FE20 : RTL
+org $30FE24 : RTL
 
 org $2DFE00
 Menu_Equipment_CountLow:
@@ -400,7 +408,7 @@ class NpcRosterAndTradingTest(unittest.TestCase):
                         if h.get(wt.SPR_STATE + slot) and h.get(wt.SPR_TYPE + slot) == wt.SPR_ID_WAYWARD:
                             sub = h.get(wt.SPR_SUBTYPE + slot)
                             self.assertIn(
-                                sub, (0x00, 0x01, 0x06, 0x0B, 0x10, 0x11, 0x12),
+                                sub, (0x00, 0x01, 0x06, 0x0B, 0x10, 0x11, 0x12, 0x13),
                                 f"Paused/disabled subtype ${sub:02X} spawned on OW ${area:02X} hr={hr} cured={cured}",
                             )
 

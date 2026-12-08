@@ -3,6 +3,14 @@
 incsrc "Overworld/music_cache.asm"
 incsrc "Overworld/aux_palette_extension.asm"
 incsrc "Overworld/oosv_overlays.asm"
+; Gated: writes vanilla ow_aux[18]/[19] + ow_animated[11], which palette set $17
+; (Eon Abyss $4B/$4C/$4D/$53/$54/$55) also reads (80k+ px recolor per map).
+; minish_village_sheets.asm feeds the sheet $58 repoint gated in Core/gfx_sheet_table.asm.
+; Move to Overworld Palette Extension slots before enabling (2026-12-08).
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+incsrc "Overworld/minish_village_palette.asm"
+incsrc "Overworld/minish_village_sheets.asm"
+endif
 
 ; Random chance of hearts, small magic jars, and bombs from bushes instead of guards/excess rupees/retired bush stal
 ; Table: Overworld_SubstituteAlternateSecret.secret_index ($1AFBBB-$1AFBC2 LW, $1AFBC3-$1AFBCA DW)
@@ -375,6 +383,7 @@ Overworld_ClampScrollTarget:
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"
+incsrc "Overworld/mermaids_cave_music.asm"
 
 Overworld_Bank34CodeEnd:
 ; Wayward Villager (Sprites/NPCs/wayward_villager.asm) owns $34BC00-$34DFFF and

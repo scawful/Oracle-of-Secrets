@@ -76,6 +76,7 @@ SpecialOverworld_InitMusicTail:
   INX : CPX.w #!LYRA_CURRENT_END : BCC .phase3Loop
 
 .done:
+  JSL UnderwaterMusic_ApplyCacheSlot ; Abyss underwater slot $0E (Overworld/mermaids_cave_music.asm)
   REP #$30 : PLY : PLX : PLA : PLP
   SEP #$10 : PLB : RTL
 

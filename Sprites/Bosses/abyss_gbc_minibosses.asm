@@ -309,7 +309,18 @@ AbyssGbc_BigChuchuDraw_Entry:
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA.w $0DC0, X : CLC : ADC.w $0D90, X : TAY
+  ; The BigChuchu tables hold 5 frames (0-2 body, 3-4 orb), but the phase-2 core
+  ; animates on Manhandla frames 6-12. Fold body frames into 0-2 and clamp orbs.
+  LDA.w $0DC0, X : CLC : ADC.w $0D90, X
+  CMP.b #$03 : BCC .frame_ok
+    LDY.w $0E30, X : CPY.b #$0A : BEQ .orb_frame
+    - SEC : SBC.b #$03 : CMP.b #$03 : BCS -
+    BRA .frame_ok
+  .orb_frame
+    CMP.b #$05 : BCC .frame_ok
+    LDA.b #$03
+  .frame_ok
+  TAY
   LDA.w Sprite_BigChuchu_Draw_start_index, Y : STA.b $06
   JSR AbyssGbc_ComputeManhandlaFlash
 

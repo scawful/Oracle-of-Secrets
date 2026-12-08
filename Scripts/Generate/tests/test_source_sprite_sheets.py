@@ -313,7 +313,7 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         _, old_items = sheets.build(self.spec_path, self.base)
         self.spec['schema_version'] = 2
-        for g, ws in ((0xDF, [3]), (0xFE, [0, 2])):
+        for g, ws in ((0xDF, [3]), (0xFE, [0, 2]), (0xFC, [4])):
             self.spec['sheets'].append(dict(global_sheet=hex(g), worlds=ws, source='sheet.txt',
                 decoded_sha256=hashlib.sha256(self.raw).hexdigest(), why='synthetic source preservation vector'))
         self.write_spec()
@@ -338,10 +338,16 @@ class SourceSheets(unittest.TestCase):
                 self.assertIn(f'org ${sheets.NEW_BANK+item["g"]:06X}', include)
             else:
                 for w in item['worlds']:
-                    idx = w * sheets.WINDOW_COUNT + (item['g'] - sheets.WINDOW_BASE)
+                    idx = sheets.window_index(w, item['g'])
                     self.assertIn(f'org ${sheets.WINDOW_BANK+idx:06X}', include)
             self.assertEqual(lz2.decompress(item['stream'], max_output=0x600)[0], self.raw)
         # The normal build checks tracked output and includes it after initialization.
+        # World 4 (Lyra plane) rows land at $5DFD80/$5DFE00/$5DFE80 + slot.
+        self.assertEqual(sheets.window_index(4, 0xFC), 0x180 + (0xFC - 0xDF))
+        self.assertEqual(sheets.window_index(2, 0xFC), 2 * 32 + (0xFC - 0xDF))
+        for table in (0x5DFD80, 0x5DFE00, 0x5DFE80):
+            self.assertIn(f'org ${table + 0xFC - 0xDF:06X}', include)
+        self.assertIn('assert GfxSheet_LyraPlane == $5DFD80', include)
         main = (ROOT/'Oracle_main.asm').read_text()
         self.assertLess(main.index('incsrc "Core/gfx_sheet_table.asm"'),
                         main.index('incsrc "Core/Generated/source_sprite_sheets/sheet_overrides.asm"'))
@@ -437,7 +443,7 @@ class SourceSheets(unittest.TestCase):
             self.spec['sheets'] = [dict(new, global_sheet=g)]; self.write_spec()
             with self.assertRaisesRegex(ValueError, 'DF-.*FE'):
                 sheets.build(self.spec_path, self.base)
-        for bad_worlds in ([], [4], [-1], [0, 0]):
+        for bad_worlds in ([], [5], [-1], [0, 0]):
             self.spec['sheets'] = [dict(new, worlds=bad_worlds)]; self.write_spec()
             with self.assertRaisesRegex(ValueError, 'world IDs'):
                 sheets.build(self.spec_path, self.base)

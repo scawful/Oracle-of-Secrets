@@ -312,6 +312,16 @@
     },
     {
       "global_sheet": "0xFA",
+      "worlds": [
+        2
+      ],
+      "flag": "ENABLE_MINISH_WORLD_CONTENT",
+      "source": "minish_outdoor_props/gFA_clovers_blossoms.txt",
+      "decoded_sha256": "a2cdbcdc7aa91a72c068b32c61bf73f7adc594dca9af05fd445420c621547eeb",
+      "why": "Minish Village (Lake) ($95, World 2) Sheet 1 (Slot 3): literal GBA MC clovers, water/meadow clover overhangs, pink & white blossoms."
+    },
+    {
+      "global_sheet": "0xFA",
       "source": "sprites/gFA_punching_goron.txt",
       "decoded_sha256": "eeb3088301aa2afba0b5ff84cc0120b12b1b1b815556308f7339211ff35d79ed",
       "why": "Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).",
@@ -320,6 +330,16 @@
         1,
         3
       ]
+    },
+    {
+      "global_sheet": "0xFB",
+      "worlds": [
+        2
+      ],
+      "flag": "ENABLE_MINISH_WORLD_CONTENT",
+      "source": "minish_outdoor_props/gFB_meadow_paths.txt",
+      "decoded_sha256": "b51933e1434cd19a5abd2de5e640b4b94e2dc638fad593b06f64aa1dcb082b51",
+      "why": "Minish Village (Lake) ($95, World 2) Sheet 2 (Slot 4): literal GBA MC triangle-free meadow grass, golden dirt, native N/S/E/W edges & rounded corners."
     },
     {
       "global_sheet": "0xFB",
@@ -396,6 +416,16 @@
       "worlds": [
         3
       ]
+    },
+    {
+      "global_sheet": "0xED",
+      "worlds": [
+        2
+      ],
+      "flag": "ENABLE_MINISH_WORLD_CONTENT",
+      "source": "minish_outdoor_props/gED_docks_water.txt",
+      "decoded_sha256": "313a57edff4301f30b74acaaf237fef00898f1e11a954ab324a7eb24f90eeade",
+      "why": "Minish Village (Lake) ($95, World 2, Slot 5): literal GBA MC lakeside docks, aligned 4-sided mushroom frame, pilings, ladders, cobalt water."
     },
     {
       "global_sheet": "0xED",

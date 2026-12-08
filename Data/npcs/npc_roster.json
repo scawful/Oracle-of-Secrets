@@ -143,18 +143,9 @@
           "facing": 1,
           "x": "$0910",
           "y": "$0AC0"
-        },
-        {
-          "area": "$11",
-          "start_hour": 17,
-          "end_hour": 19,
-          "flags_req": "$01",
-          "facing": 0,
-          "x": "$0380",
-          "y": "$0568"
         }
       ],
-      "notes": "Untouched original Wave 1 Horse & Milk Cart; emits 4x 8x8 $6C/$6D shadows (10 OAM slots).",
+      "notes": "Untouched original Wave 1 Horse & Milk Cart; emits 4x 8x8 $6C/$6D shadows (10 OAM slots). Parked at the ranch and the village market; the OW $11 road leg (17..19) is malon_driver.",
       "status": "shipped",
       "region": "toto_ranch",
       "world_scope": "LW",
@@ -171,11 +162,6 @@
         {
           "kind": "ow",
           "id": "$00",
-          "mode": "dynamic"
-        },
-        {
-          "kind": "ow",
-          "id": "$11",
           "mode": "dynamic"
         },
         {
@@ -228,18 +214,9 @@
           "facing": 0,
           "x": "$0940",
           "y": "$0AC0"
-        },
-        {
-          "area": "$11",
-          "start_hour": 17,
-          "end_hour": 19,
-          "flags_req": "$01",
-          "facing": 0,
-          "x": "$03A0",
-          "y": "$0580"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Malon: cursed as Room $101 back-room pot Cucco (23,4) until powdered ($3D sub $01); post-cure outside on OW $00 (06..09 Pack 0 beside Milk Cart), OW $23 market (10..16), OW $11 path (17..19), and home inside Room $101 Farmhouse at Night (20..05 Pack 3).",
+      "notes": "Literal 1:1 Minish Cap Malon: cursed as Room $101 back-room pot Cucco (23,4) until powdered ($3D sub $01); post-cure outside on OW $00 (06..09 Pack 0 beside Milk Cart), OW $23 market (10..13), drives the cart home on OW $11 (17..19, malon_driver $13), and home inside Room $101 Farmhouse at Night (20..05 Pack 3).",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -264,11 +241,6 @@
         {
           "kind": "ow",
           "id": "$23",
-          "mode": "dynamic"
-        },
-        {
-          "kind": "ow",
-          "id": "$11",
           "mode": "dynamic"
         },
         {
@@ -906,6 +878,65 @@
           "id": "$0108",
           "mode": "staged",
           "expected_subtype": 18
+        }
+      ]
+    },
+    {
+      "npc_id": "malon_driver",
+      "label": "Malon Driving the Milk Cart (OW $11 road)",
+      "sprite_id": "$30",
+      "subtype": 19,
+      "subtype_hex": "$13",
+      "subtype_const": "!Sub_Wayward_MalonDriver",
+      "active": true,
+      "pack_id": 5,
+      "asset_id": "wayward_malon_driver",
+      "editable_png": "Data/graphics/npcs/wayward_malon_driver_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/wayward_malon_driver.4bpp",
+      "bank": "$58",
+      "donor_source": "Earthbouds 'Malon / Cremia minishcap sprites' cart frames 0/1/3, recoloured to LW SP4 (tan horse matching milk_cart; Malon outline matched to wayward_wave1). Review: AFS scratchpad/art_intake/malon_driver_20261208/",
+      "size_px": [
+        48,
+        32
+      ],
+      "oam_slots": 7,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0187"
+      ],
+      "schedule": [
+        {
+          "area": "$11",
+          "start_hour": 17,
+          "end_hour": 19,
+          "flags_req": "$01",
+          "facing": 0,
+          "x": "$0380",
+          "y": "$0568"
+        }
+      ],
+      "notes": "Replaces the parked milk_cart + standing malon_market on the OW $11 road leg (17..19). Drives back and forth on the straight road east of the bridge (X $0380..$03B8), H-flips and rests at each end (long rest at the bridge), trots (A,B,A,C) only while moving and parks (frame A) while Link is within 64x48 px; talk reuses WaywardSub_MalonMarket_Main (milk sale + Postman parcel delivery). Bank $6B drawer: 6x16x16 body + 1x16x16 vanilla $6C shadow under the hooves (7 OAM slots; a wheel shadow would be hidden behind the wheel).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk",
+        "side_wayward_postman_parcel"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$01",
+        "WaywardQuestFlags:$04"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 5 (Bank $58 $F800-$FFFF, wayward_malon_driver)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$11",
+          "mode": "dynamic"
         }
       ]
     },

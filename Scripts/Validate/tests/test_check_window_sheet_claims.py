@@ -46,6 +46,30 @@ class WindowSheetClaims(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("W3 $F2" in n and "skipped" in n for n in notes))
 
+    def test_lyra_row_reaches_only_tail_maps_and_hides_world2_row_there(self):
+        spec = {"sheets": [
+            {"global_sheet": "0xFC", "source": "zora.txt", "worlds": [2]},
+            {"global_sheet": "0xFC", "source": "glacier.txt", "worlds": [4]},
+        ]}
+        inv = inventory(m90=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                        mBE=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                        mBF=([0, 0xFC] + [0] * 14, [0, 0, 0]))
+        loads = cw.area_loads(inv)
+        errors, _ = cw.check(spec, {"W2 $FC": ["90"], "W4 $FC": ["BE", "BF"]}, loads)
+        self.assertEqual(errors, [])
+        # A second tail map loading $FC reads the Lyra row: it must be claimed there.
+        inv2 = inventory(m90=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                         mBE=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                         mA0=([0, 0xFC] + [0] * 14, [0, 0, 0]))
+        errors, _ = cw.check(spec, {"W2 $FC": ["90"], "W4 $FC": ["BE"]}, cw.area_loads(inv2))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("W4 $FC", errors[0])
+        self.assertIn("$A0", errors[0])
+        # Without a Lyra row, a tail map still resolves through World 2.
+        errors, _ = cw.check({"sheets": spec["sheets"][:1]}, {"W2 $FC": ["90"]}, loads)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("$BE", errors[0])
+
     def test_used_row_without_claim_fails(self):
         inv = inventory(m36=([0xFC] + [0] * 15, [0, 0, 0]))
         errors, _ = self.run_check(inv, {})
@@ -73,6 +97,19 @@ class WindowSheetClaims(unittest.TestCase):
         claims = json.loads(cw.CLAIMS.read_text())["claims"]
         keys = {cw.claim_key(w, s) for w, s in cw.window_rows(spec)}
         self.assertEqual(set(claims) - keys, set())
+
+    def test_flag_off_row_is_skipped_and_flag_on_row_is_checked(self):
+        spec = {"sheets": [{"global_sheet": "0xFA", "source": "minish.txt", "worlds": [2],
+                            "flag": "ENABLE_MINISH_WORLD_CONTENT"}]}
+        inv = inventory(mAD=([0, 0xFA] + [0] * 14, [0, 0, 0]))
+        loads = cw.area_loads(inv)
+        off = cw.disabled_flags(spec, {"ENABLE_MINISH_WORLD_CONTENT": 0})
+        errors, notes = cw.check(spec, {}, loads, off)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("ENABLE_MINISH_WORLD_CONTENT is off" in n for n in notes))
+        on = cw.disabled_flags(spec, {"ENABLE_MINISH_WORLD_CONTENT": 1})
+        errors, _ = cw.check(spec, {}, loads, on)
+        self.assertTrue(any("W2 $FA" in e and "$AD" in e for e in errors))
 
 
 if __name__ == "__main__":

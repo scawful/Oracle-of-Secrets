@@ -379,8 +379,11 @@ AbyssGbcEnm_CopyCoordsToChild:
 }
 
 ; Steer cardinal facing (SprMiscA 0=R,1=L,2=D,3=U) toward Link ($22/$20) & store facing.
+; Loads the sprite's world coords into $00/$02 itself: after a draw they hold
+; screen coords, which made the slug always turn right.
 AbyssGbcEnm_FaceLinkCardinal:
 {
+  JSR AbyssGbcEnm_LoadCoordsDP
   REP #$20
   LDA.b $22 : SEC : SBC.b $00 : BPL + : EOR.w #$FFFF : INC A : + : STA.b $04
   LDA.b $20 : SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC A : + : STA.b $06
@@ -440,6 +443,10 @@ AbyssGbcEnm_Armos_Long:
 AbyssGbcEnm_Zora_Long:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BNE .vanilla
+  ; $55 with $0E90 != 0 is a Sprite_SpawnFireball fireball, not a Zora: keep its colour.
+  LDA.w SprType, X : CMP.b #$55 : BNE .recolor
+  LDA.w $0E90, X : BNE .vanilla
+.recolor
     LDA.w SprProps, X : AND.b #$F1 : ORA.b #$04 : STA.w SprProps, X
 .vanilla
   JML $05B5C3
@@ -457,6 +464,34 @@ AbyssGbcEnm_Darknut_FixProp:
 .ret
   PLA
   RTL
+}
+
+; --- $1D Darknut body on the GBC knight sheet $8E ---
+; The Abyss sheet holds $E0/$E2 back, $E4 side, $E6 front and $E8 side with the
+; sword out, all facing right and self-contained, so the Light World layout
+; (separate $E8/$EF/$FF sword tiles) cannot be reused.
+; Entry: M=8, X=8, A = Darknut frame (0-1 up, 2-3 down, 4-5 left, 6-7 right),
+;        $00/$02 = Sprite_PrepOamCoord, $08 = flash/palette EOR, DBR = WRAM mirror.
+; Writes one 16x16 OAM entry at ($90)/($92) slot 0. Preserves X.
+AbyssGbcEnm_Darknut_DrawBody:
+{
+  PHX
+  AND.b #$07 : TAX
+  LDA.l .chr, X : STA.b $0A
+  LDA.l .prop, X : EOR.b $08 : STA.b $0B
+  STZ.b $0C : STZ.b $0D
+  LDA.b #$02 : STA.b $0E
+  LDY.b #$00
+  JSR AbyssGbcEnm_EmitOam
+  PLX
+  RTL
+
+  ; Up: two back frames. Down: front, mirrored to step. Side art faces right,
+  ; so left is mirrored; the step frame shows the sword thrust.
+.chr
+  db $E0, $E2, $E6, $E6, $E4, $E8, $E4, $E8
+.prop
+  db $39, $39, $39, $79, $79, $79, $39, $39
 }
 
 ; --- $BC / $41-$4B Abyss Guard Skin Helpers ---
@@ -478,7 +513,10 @@ AbyssGbcEnm_Guard_TierPal:
 ; --- $83 / $84 GBC Eyegore Draw Override (Sheet $A1 cols 5..7) ---
 AbyssGbcEnm_Eyegore_Long:
 {
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .vanilla
+  ; $0DA0 != 0 is a Mimic (same IDs): its art is not on the GBC Eyegore sheet.
+  LDA.w $0DA0, X : BEQ .abyss
+.vanilla
     JML $1E8B11
 .abyss
   ; Set true Abyss palette BEFORE vanilla routine ($83=SP4 Green $09, $84=SP3 Red $07)
@@ -490,16 +528,22 @@ AbyssGbcEnm_Eyegore_Long:
 .run_vanilla
   JSL $1E8B11
 
-  ; Post-patch visible Active Eyegore OAM slots cleanly (keep dying poof untouched!)
-  LDA.w SprState, X : CMP.b #$09 : BNE .done
+  ; Post-patch the body while active ($09) and while vanilla still draws it
+  ; under the death poof ($06): ($90) already points past the poof slots.
+  LDA.w SprState, X : CMP.b #$09 : BEQ .patch
+  CMP.b #$06 : BNE .done
+.patch
   PHB : PEA.w $0000 : PLB : PLB
   JSL Sprite_PrepOamCoord : BCS .out_pop
 
-  ; Choose GBC Eyegore tile from SprAction/SprFrame ($8A sleep, $8C awake, $8E/$AA/$AC/$AE walk)
-  LDA.w SprAction, X : BNE .awake
-    LDA.b #$8A : BRA .got_tile
-.awake
-  LDA.w SprFrame, X : AND.b #$03
+  ; Sheet $A1: $8C/$8E front, $8A/$AA side (faces right), $AC/$AE back; no
+  ; closed-eye frame, so dormant/waking stays on the front view. Vanilla keeps
+  ; facing in $0DE0 (0=R,1=L,2=D,3=U) and steps with $0E80.
+  LDA.w SprAction, X : CMP.b #$02 : BEQ .chase
+    LDA.b #$8C : BRA .got_tile
+.chase
+  LDA.w $0DE0, X : AND.b #$03 : ASL A : STA.b $0A
+  LDA.w $0E80, X : AND.b #$04 : LSR #2 : ORA.b $0A
   PHX
   TAX
   LDA.l .eye_frames, X
@@ -514,7 +558,8 @@ AbyssGbcEnm_Eyegore_Long:
   LDA.b #$06
 .got_pal
   ORA.b #$21 : EOR.b $07 : STA.b $0B
-  LDA.w SprXSpeed, X : BPL .no_flip
+  LDA.w SprAction, X : CMP.b #$02 : BNE .no_flip
+  LDA.w $0DE0, X : AND.b #$03 : CMP.b #$01 : BNE .no_flip
     LDA.b $0B : ORA.b #$40 : STA.b $0B
 .no_flip
   STZ.b $0C : STZ.b $0D
@@ -532,14 +577,20 @@ AbyssGbcEnm_Eyegore_Long:
 .done
   RTL
 
-.eye_frames
-  db $8C, $8E, $AA, $AC
+.eye_frames ; (facing * 2) + step
+  db $8A, $AA ; right
+  db $8A, $AA ; left (mirrored)
+  db $8C, $8E ; down
+  db $AC, $AE ; up
 }
 
 ; --- $A5 / $A6 GBC Zazak ($A5 SP2) & Lizalfos ($A6 SP4) Draw Override (Sheet $9B) ---
 AbyssGbcEnm_Zazak_Long:
 {
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .vanilla
+  ; $0DA0 != 0 is the 2-slot fire phlegm spawned as $A5: leave it vanilla.
+  LDA.w $0DA0, X : BEQ .abyss
+.vanilla
     JML $1E8B11
 .abyss
   LDA.w SprType, X : CMP.b #$A6 : BEQ .liz_pal
@@ -550,30 +601,32 @@ AbyssGbcEnm_Zazak_Long:
 .run_vanilla
   JSL $1E8B11
 
-  LDA.w SprState, X : CMP.b #$09 : BNE .done
+  ; Post-patch while active ($09) and under the death poof ($06).
+  LDA.w SprState, X : CMP.b #$09 : BEQ .patch
+  CMP.b #$06 : BNE .done
+.patch
   PHB : PEA.w $0000 : PLB : PLB
   JSL Sprite_PrepOamCoord : BCS .out_pop
 
+  ; Vanilla facing $0DE0: 0=R, 1=L, 2=D, 3=U (Sixteen_X/Y). Side art on
+  ; sheet $9B faces left, so right is mirrored. Step = $0E80 bit 0.
   JSR AbyssGbcEnm_GetFlashMask : STA.b $07
+  LDA.w $0DE0, X : AND.b #$03 : ASL A : STA.b $0A
+  LDA.w $0E80, X : AND.b #$01 : ORA.b $0A : TAY
   LDA.w SprType, X : CMP.b #$A6 : BEQ .is_liz
-    ; $A5 Blue Zazak: row 1 ($A0 Down, $A2 Up, $A4/$A6 Side, $A8 Spit)
+    ; $A5 Blue Zazak: row 1 ($A0 front, $A2 back, $A4 side)
     LDA.b #$04 : ORA.b #$21 : EOR.b $07 : STA.b $0B
-    LDA.w SprMiscD, X : BNE .zaz_spit
-    LDA.w $0DE0, X : AND.b #$03
-    PHX : TAX
-    LDA.l .zaz_dir_tile, X
+    PHX : TYX
+    LDA.l .zaz_tile, X
     PLX
     BRA .apply_flip
-.zaz_spit
-    LDA.b #$A8 : BRA .apply_flip
 
 .is_liz
-    ; $A6 GBC Lizalfos: row 0 ($80 Front, $82/$84 Side, $86 Back, $88 Spear)
+    ; $A6 GBC Lizalfos: row 0 ($80 front, $82 back, $84/$86 side, $88 spear)
     LDA.b #$08 : ORA.b #$21 : EOR.b $07 : STA.b $0B
-    LDA.w SprMiscD, X : BNE .liz_spear
-    LDA.w $0DE0, X : AND.b #$03
-    PHX : TAX
-    LDA.l .liz_dir_tile, X
+    LDA.w SprAction, X : CMP.b #$02 : BEQ .liz_spear ; vanilla shoot state
+    PHX : TYX
+    LDA.l .liz_tile, X
     PLX
     BRA .apply_flip
 .liz_spear
@@ -581,8 +634,8 @@ AbyssGbcEnm_Zazak_Long:
 
 .apply_flip
   STA.b $0A
-  LDA.w $0DE0, X : CMP.b #$03 : BNE .emit_tile
-    LDA.b $0B : ORA.b #$40 : STA.b $0B  ; H-flip Right facing
+  LDA.w $0DE0, X : AND.b #$03 : BNE .emit_tile
+    LDA.b $0B : ORA.b #$40 : STA.b $0B  ; mirror for right
 .emit_tile
   STZ.b $0C : STZ.b $0D
   LDA.b #$02 : STA.b $0E
@@ -598,10 +651,11 @@ AbyssGbcEnm_Zazak_Long:
 .done
   RTL
 
-.liz_dir_tile
-  db $80, $86, $82, $82
-.zaz_dir_tile
-  db $A0, $A2, $A4, $A4
+; (facing * 2) + step: right, left, down, up
+.liz_tile
+  db $84, $86, $84, $86, $80, $80, $82, $82
+.zaz_tile
+  db $A4, $A4, $A4, $A4, $A0, $A0, $A2, $A2
 }
 
 ; --- $86 Deku Baba Abyss Palette Split + 4-Stage NMI Loader ---
@@ -714,7 +768,8 @@ AbyssGbcEnm_Chuchu_InitColor:
 AbyssGbcEnm_Chuchu_PostDraw:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ + : RTL : +
-  LDA.w SprState, X : CMP.b #$09 : BEQ + : RTL : +
+  LDA.w SprState, X : CMP.b #$09 : BEQ +             ; alive
+    CMP.b #$06 : BEQ + : RTL : +                      ; dying: body still drawn while TimerA >= $0A
   LDA.w SprAction, X : CMP.b #$04 : BCC + : RTL : +  ; 4/5 = loose Helmet/Mask subtype
 
   JSR AbyssGbcEnm_GetFlashMask : STA.b $07
@@ -736,10 +791,10 @@ AbyssGbcEnm_Chuchu_PostDraw:
 .slot_loop
   PHY
   INY : INY                                               ; Y = OAM+2 (CHR)
-  LDA.b ($90), Y
+  LDA.b ($90), Y : SEC : SBC.b $09                     ; strip slot-aware CHR offset ($00/$40/$80) set by the draw
   CMP.b #$24 : BEQ .body_attr
   CMP.b #$26 : BNE .chk_extra
-    LDA.b $05 : STA.b ($90), Y
+    LDA.b $05 : CLC : ADC.b $09 : STA.b ($90), Y
 .body_attr
     INY                                                   ; Y = OAM+3 (Attr)
     LDA.b $06 : STA.b ($90), Y
@@ -796,7 +851,7 @@ AbyssGbcEnm_NightPoe_PrepLong:
 
 .prep_orb
   ; --- Subtype 4/5/6: Poe Flame Orb Projectile ---
-  LDA.b #$82 : STA.w SprNbrOAM, X
+  LDA.b #$02 : STA.w SprNbrOAM, X  ; 3 OAM slots; no bit 7 so the orb can burn Link
   STZ.w SprHitbox, X
   STZ.w SprHealth, X
   LDA.b #$40 : STA.w $0E60, X      ; Impervious to sword/arrows
@@ -822,7 +877,10 @@ AbyssGbcEnm_PoeEnsureVram:
   RTS
 .need
   PLA
+  BRA .store
 .need2
+  JSR AbyssGbcEnm_GetAreaKey                         ; A was clobbered by the TYA compare
+.store
   STA.l NightPoe_LastArea
   TYA : STA.l NightPoe_LastInd
   LDA.b #$80 : STA.l NightPoe_VramState
@@ -1032,6 +1090,7 @@ AbyssGbcEnm_PoeDraw:
   LDA.b #$0A : LDY.w SprMiscA, X : BNE + : LDA.b #$FA : + : STA.b $0C
   LDA.b #$01 : STA.b $0D
   STZ.b $0E
+  LDY.b #$04 ; slot 1 (the SprMiscA read above clobbered Y)
   JSR AbyssGbcEnm_EmitOam
   LDA.b #$F4 : STA.b $0A
   LDA.b #$09 : STA.b $0D
@@ -1160,7 +1219,9 @@ Sprite_TorchFreezeSlug_Prep:
   BRA .arm
 
 .prep_hazard
-  LDA.b #$81 : STA.w SprNbrOAM, X  ; Harmless to sword + 2 OAM headroom
+  ; 2 OAM slots. Bit 7 would make Sprite_CheckDamageToLink skip the burn/chill;
+  ; sword immunity comes from $0E60 and SprBulletproof.
+  LDA.b #$01 : STA.w SprNbrOAM, X
   STZ.w SprHitbox, X
   STZ.w SprHealth, X
   LDA.b #$40 : STA.w $0E60, X      ; Impervious
@@ -1694,7 +1755,7 @@ Sprite_TheyGhost_Draw:
   LDA.b #$08 : STA.b $0C
   JSR AbyssGbcEnm_EmitOam
 
-  ; 3. Twin waving spectral hands ($7E / $7F, 8x8 at dx=-7/+15, dy=+6 +/- wave)
+  ; 3. Twin waving spectral hands ($7E / $7E H-flipped, 8x8 at dx=-7/+15, dy=+6 +/- wave)
   LDA.w SprMiscC, X : LSR #3 : AND.b #$03
   PHX : TAX
   LDA.l .hand_dy, X : STA.b $0D
@@ -1702,7 +1763,7 @@ Sprite_TheyGhost_Draw:
   LDA.b #$7E : STA.b $0A
   LDA.b #$F9 : STA.b $0C
   JSR AbyssGbcEnm_EmitOam
-  LDA.b #$7F : STA.b $0A
+  ; Right hand mirrors the left hand tile ($7F is not a hand on sheet $A1).
   LDA.b $0B : ORA.b #$40 : STA.b $0B
   LDA.b #$0F : STA.b $0C
   JMP AbyssGbcEnm_EmitOam
