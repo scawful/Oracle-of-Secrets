@@ -226,6 +226,7 @@ ZoraSwim_ApplySeaCurrent:
 ; Entry/Exit: M=8, X=8, DBR=$07.
 ZoraSwim_LatchSeaCurrent:
 {
+  JSL Tier3_SyncZoraDiveReverb_Long
   LDA.b $5D : CMP.b #$04 : BNE .clear
   LDA.w $034A : BNE .clear
   LDA.l !KORL_Mounted : BNE .clear

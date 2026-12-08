@@ -232,7 +232,7 @@ Sprite_Kydreeok_Prep:
   ; $0136 is nonzero once Underworld_LoadSongBankIfNeeded has loaded that
   ; bank. Entrance $7B (song $15) loads it; if not, keep the current song.
   LDA.w $0136 : BEQ .keep_song
-    LDA #$1F : STA $012C
+    LDA #$08 : STA $012C ; UW $08 Final Battle
   .keep_song
 
   PLB

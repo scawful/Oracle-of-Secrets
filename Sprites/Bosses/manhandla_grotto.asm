@@ -132,7 +132,7 @@ GrottoManhandla_Intro:
     PLX
     LDA.b #$28 : STA.w SprTimerD, X
     LDA.w SprMiscD, X : CMP.b #$04 : BNE .spawning
-      LDA.b #$15 : STA.w $012C ; Boss Battle theme (SprGfxProps #$C0 hides body from CheckIfScreenIsClear)
+      LDA.b #$09 : STA.w $012C ; UW $09 Spire Gale (GBC boss theme; SprGfxProps #$C0 hides body from CheckIfScreenIsClear)
     .spawning
     RTS
   .delay

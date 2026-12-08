@@ -69,11 +69,23 @@ class TestTier2SpcAudio(unittest.TestCase):
         # FloorIndicator banner must not kill active Dungeon Drips ($1E)
         self.assertIn("LDA.l $7E0131 : CMP.b #$1E : BEQ .keep_drips", ws)
 
-    def test_shadow_duel_wired_for_dark_link_and_twinrova(self) -> None:
+    def test_boss_music_and_zora_reverb_assignments(self) -> None:
         dark_link = (REPO_ROOT / "Sprites" / "Bosses" / "dark_link.asm").read_text(encoding="utf-8")
         twinrova = (REPO_ROOT / "Sprites" / "Bosses" / "twinrova.asm").read_text(encoding="utf-8")
+        ganondorf = (REPO_ROOT / "Sprites" / "Bosses" / "ganondorf.asm").read_text(encoding="utf-8")
+        kydreeok = (REPO_ROOT / "Sprites" / "Bosses" / "kydreeok.asm").read_text(encoding="utf-8")
+        manhandla = (REPO_ROOT / "Sprites" / "Bosses" / "manhandla_grotto.asm").read_text(encoding="utf-8")
+        zora = (REPO_ROOT / "Masks" / "zora_mask.asm").read_text(encoding="utf-8")
+        spc = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
         self.assertRegex(dark_link, r"LDA\.b #\$07\s*:\s*STA(?:\.w)? \$012C")
         self.assertRegex(twinrova, r"LDA\.b #\$07\s*:\s*STA(?:\.w)? \$012C")
+        self.assertIn("LDA.b #$0C : BRA .play_song", ganondorf)
+        self.assertIn("LDA.b #$08 : STA.w $012C", ganondorf)
+        self.assertIn("LDA #$08 : STA $012C", kydreeok)
+        self.assertIn("LDA.b #$09 : STA.w $012C", manhandla)
+        self.assertIn("JSL Tier3_SyncZoraDiveReverb_Long", zora)
+        self.assertIn("LDA.b #$F9 : STA.l $7E012C", spc)
+        self.assertIn("LDA.b #$F6 : STA.l $7E012C", spc)
 
 
 if __name__ == "__main__":

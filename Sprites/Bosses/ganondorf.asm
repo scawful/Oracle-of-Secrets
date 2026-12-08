@@ -181,8 +181,15 @@ Sprite_Ganondorf_Prep:
   ; Final-boss theme $1F only exists in the underworld song bank ($0136 != 0).
   ; Guard like kydreeok.asm so an overworld song bank cannot crash the SPC driver
   ; and hang Module19_02_LoadMusicAndScreen at $008891.
+  ; LW Upper Kalyxo Castle Keep ($012C) plays UW $0C (WW Ganondorf);
+  ; Sanctum finale ($0000) plays UW $08 (Final Battle).
   LDA.w $0136 : BEQ .keep_song
-    LDA.b #$1F : STA.w $012C ; final-boss theme, independent of Kydreeok's death fanfare
+    JSR Ganondorf_IsKeepRoom : BCC .finale_song
+      LDA.b #$0C : BRA .play_song
+    .finale_song
+      LDA.b #$08
+    .play_song
+    STA.w $012C
   .keep_song
   STZ.w BossReinject
   ; Sanctum ($0000) direct Beast Ganon entry when GanondorfFight == $03 is
@@ -217,7 +224,7 @@ Ganondorf_PrepBeastDirect:
 {
   PHB : PHK : PLB
   LDA.w $0136 : BEQ .keep_song
-    LDA.b #$1F : STA.w $012C
+    LDA.b #$08 : STA.w $012C ; UW $08 Final Battle
   .keep_song
   STZ.w BossReinject
   LDA.b #$03 : STA.l GanondorfFight

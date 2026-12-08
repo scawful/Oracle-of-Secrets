@@ -321,6 +321,25 @@ Tier2BgmInstEnd:
   ; End of warm upload chain
   dw $0000, $0800
 
+; Edge-triggered live Tier 3 FIR reverb for Zora diving (!ZoraDiving = $7E0AAB).
+; Uses $7E0133 (last port-0 command) as zero-WRAM state:
+;   diving (!ZoraDiving != 0) & $0133 != $F9 -> queue $F9 (Muffled Underwater)
+;   surface (!ZoraDiving == 0) & $0133 == $F9 -> queue $F6 (Warm Low-pass)
+; Entry/exit: M=8, X/Y/DBR preserved.
+Tier3_SyncZoraDiveReverb_Long:
+{
+  LDA.l $7E012C : BNE .done
+  LDA.l $7E0AAB : BEQ .surface
+    LDA.l $7E0133 : CMP.b #$F9 : BEQ .done
+    LDA.b #$F9 : STA.l $7E012C
+    RTL
+.surface
+  LDA.l $7E0133 : CMP.b #$F9 : BNE .done
+    LDA.b #$F6 : STA.l $7E012C
+.done
+  RTL
+}
+
 assert pc() <= $6C8700, "Tier2SpcPatchChain overruns Weather_UpdateBiomeAmbiance at $6C8700"
 
 ; -----------------------------------------------------------------------------
