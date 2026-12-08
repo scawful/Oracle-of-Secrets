@@ -1081,7 +1081,9 @@ AbyssGbcNpc_SmallFairy_Main:
   LDA.l !AbyssNpc_WorldFlag
   CMP.b #$40
   BEQ .abyss
-  ; Non-Abyss -> 100% vanilla Bank $06 $06CF94
+.vanilla:
+  ; Non-Abyss (or Abyss OW screen where another Abyss NPC pack owns Slot 3)
+  ; -> 100% vanilla Bank $06 $06CF94 (Page-0 fairy, zero VRAM/LZ2 conflict)
   PLB
   PEA.w $0606
   PLB
@@ -1090,6 +1092,23 @@ AbyssGbcNpc_SmallFairy_Main:
   JML $06CF94
 
 .abyss:
+  ; On the Abyss overworld ($1B == 0), if another Abyss NPC pack (e.g. Pack 5
+  ; Cucco on OW $51, or any Pack 4/5 villager/animal) is already loaded for the
+  ; current area ($8A), do NOT clobber AbyssNpc_LoadedPack with Pack 2 Fairies
+  ; (which thrashes LZ2 decompression + 3bpp->4bpp conversion and causes lag
+  ; spikes). Fall back cleanly to vanilla Page-0 Fairy!
+  LDA.b $1B
+  BNE .not_ow_conflict
+  LDA.l AbyssNpc_AreaKeyHi
+  CMP.b #$80
+  BNE .not_ow_conflict
+  LDA.l AbyssNpc_AreaKeyLo
+  CMP.b $8A
+  BNE .not_ow_conflict
+  LDA.l AbyssNpc_LoadedPack
+  CMP.b #!AbyssNpc_PackFairies
+  BNE .vanilla
+.not_ow_conflict:
   ; Match vanilla $06CF94 shadow/layer setup before drawing
   LDA.b #$01
   STA.w $0BA0, X
