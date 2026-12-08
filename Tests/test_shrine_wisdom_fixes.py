@@ -240,6 +240,125 @@ class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
             self.assertEqual(rule["slot"], expected_slot)
             self.assertIn(expected_sheet, rule["sheets"])
 
+    def test_keeper_post_flippers_dialogue_never_shows_1a5(self) -> None:
+        """Room $009A Shrine of Wisdom Keeper: gifts Flippers ($022E -> $1E),
+        then shows $01A4 (pre-D4) or $01A6 (post-D4) even when side-facing
+        (SprAction != 0), never falling through to $01A5 ('You can't swim')."""
+        asar = shutil.which("asar")
+        self.assertIsNotNone(asar, "asar binary required")
+        lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
+        self.assertIsNotNone(lib, "LakeSnes C CPU library required")
+
+        harness = r"""
+lorom
+incsrc "Util/macros.asm"
+incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
+!SPECIAL_OVERWORLD_NATIVE = 0
+incsrc "Core/sram.asm"
+incsrc "Core/structs.asm"
+incsrc "Core/symbols.asm"
+incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
+
+ROOM      = $A0
+INDOORS   = $7E001B
+WORLDFLAG = $7E040C
+
+D4Refuge_IsActor          = $30FE00
+D4Refuge_Long             = $30FE08
+D4Zora_IsRescueActor      = $30FE10
+D4Zora_Long               = $30FE18
+LyraTempleZora_IsActor    = $30FE20
+LyraTempleZora_Draw       = $30FE28
+EonJabu_Route             = $30FE30
+Sprite_CheckActive        = $30FE4C
+
+; Spy stubs: record last message ID in $7E1E00..$7E1E01 and received item in $7E1E02.
+org $30FE00 : CLC : RTL
+org $30FE08 : RTL
+org $30FE10 : CLC : RTL
+org $30FE18 : RTL
+org $30FE20 : CLC : RTL
+org $30FE28 : CLC : RTL
+org $30FE30 : CLC : RTL
+org $30FE4C : SEC : RTL
+
+org $05E1A7 ; Sprite_ShowSolicitedMessageIfPlayerFacing
+  STA.l $7E1E00
+  TYA : STA.l $7E1E01
+  SEC
+  RTL
+
+org $30FE6C
+Link_ReceiveItem:
+  TYA : STA.l $7E1E02
+  RTL
+
+org $2C8000
+Sprite_ZoraPrincess_Draw: RTS
+Sprite_ZoraPrincess_Main: RTS
+Sprite_EonZora_Draw: RTS
+Sprite_EonZora_Main: RTS
+Sprite_EonZoraElder_Draw: RTS
+Sprite_EonZoraElder_Main: RTS
+incsrc "Sprites/NPCs/zora.asm"
+
+Call_Zora_HandleDialogue:
+  PHB : PHK : PLB
+  JSR Zora_HandleDialogue
+  PLB : RTL
+"""
+        with tempfile.TemporaryDirectory(prefix="oos-shrine-keeper-") as tmp:
+            td = Path(tmp)
+            rom_path = td / "keeper.sfc"
+            sym_path = td / "keeper.sym"
+            asm_path = td / "main.asm"
+            rom_path.write_bytes(bytearray(0x200000))
+            asm_path.write_text(harness, encoding="utf-8")
+            res = _run_asar(asar, asm_path, rom_path, sym_path)
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            rom = rom_path.read_bytes()
+            syms = _parse_sym(sym_path)
+            slot = 3
+
+            # 1) Pre-Flippers in $009A: shows $022E and sets SprMiscE=1.
+            fx = Fixture(lib, rom, syms)
+            fx.put(0x7E001B, 1)
+            fx.put(0x7E00A0, 0x9A)
+            fx.put(0x7E00A1, 0x00)
+            fx.put(0x7EF356, 0x00)  # Flippers = 0
+            fx.put(0x7E0D80 + slot, 0x01)  # SprAction = 1 (side-facing)
+            _run_call(fx, "Call_Zora_HandleDialogue", x=slot, m8=True, x8=True)
+            msg = fx.get(0x7E1E00) | (fx.get(0x7E1E01) << 8)
+            self.assertEqual(msg, 0x022E, f"Expected $022E pre-Flippers, got ${msg:04X}")
+            self.assertEqual(fx.get(0x7E0EB0 + slot), 0x01, "Expected SprMiscE=1 pending gift")
+
+            # 2) Next active frame: grants Flippers ($1E) and clears SprMiscE.
+            fx.calls.clear()
+            _run_call(fx, "Call_Zora_HandleDialogue", x=slot, m8=True, x8=True)
+            self.assertIn("Link_ReceiveItem", fx.calls, "Expected Link_ReceiveItem called")
+            self.assertEqual(fx.cpu.y, 0x1E, "Expected Flippers item ID $1E in Y")
+            self.assertEqual(fx.get(0x7E0EB0 + slot), 0x00, "Expected SprMiscE cleared")
+
+            # 3) Post-Flippers in $009A, side-facing (SprAction=1), pre-D4: $01A4 (never $01A5).
+            fx.put(0x7EF356, 0x01)  # Flippers = 1
+            fx.put(0x7EF37A, 0x00)  # Crystals = 0
+            fx.put(0x7E0D80 + slot, 0x01)  # SprAction = 1 (side-facing)
+            fx.put(0x7E1E00, 0x00); fx.put(0x7E1E01, 0x00)
+            _run_call(fx, "Call_Zora_HandleDialogue", x=slot, m8=True, x8=True)
+            msg = fx.get(0x7E1E00) | (fx.get(0x7E1E01) << 8)
+            self.assertEqual(msg, 0x01A4, f"Expected $01A4 post-Flippers pre-D4, got ${msg:04X}")
+
+            # 4) Post-Flippers in $009A, side-facing (SprAction=2), post-D4: $01A6.
+            fx.put(0x7EF37A, 0x20)  # Crystals bit 5 (D4)
+            fx.put(0x7E0D80 + slot, 0x02)  # SprAction = 2 (side-facing)
+            fx.put(0x7E1E00, 0x00); fx.put(0x7E1E01, 0x00)
+            _run_call(fx, "Call_Zora_HandleDialogue", x=slot, m8=True, x8=True)
+            msg = fx.get(0x7E1E00) | (fx.get(0x7E1E01) << 8)
+            self.assertEqual(msg, 0x01A6, f"Expected $01A6 post-Flippers post-D4, got ${msg:04X}")
+
 
 class ShrineBuiltRomTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("OOS_TEST_ROM"), "Set OOS_TEST_ROM to verify a built Shrine ROM")

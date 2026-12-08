@@ -218,11 +218,20 @@ Zora_HandleDialogue:
   LDA.l ROOM : CMP.w #$009A
   SEP #$20
   BNE .no_gift
-  LDA.l Flippers : BNE .no_gift
+  LDA.l Flippers : BNE .keeper_after_gift
     %ShowSolicitedMessage($022E)
     BCC +
       LDA.b #$01 : STA.w SprMiscE, X
     +
+    RTS
+  .keeper_after_gift
+    ; Once the Shrine of Wisdom Keeper has given Link the Flippers, never
+    ; fall through to the side-facing $01A5 ("You can't swim, can you?").
+    LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BEQ .keeper_pre_d4
+      %ShowSolicitedMessage($01A6)
+      RTS
+    .keeper_pre_d4
+    %ShowSolicitedMessage($01A4)
     RTS
   .no_gift
   if defined("D4_LIVING_WATER_DEFINED")
