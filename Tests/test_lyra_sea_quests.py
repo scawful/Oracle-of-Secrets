@@ -624,7 +624,7 @@ incsrc "{QUESTS_ASM}"
             h.close()
 
     def test_q3_frost_wreck_fire_rod_persist_and_reward_fallbacks(self) -> None:
-        h = self._new_ow(0xB6, x=0x0D70, y=0x0CA0, cam_x=0x0CE0, cam_y=0x0C30)
+        h = self._new_ow(0xB6, x=0x0D10, y=0x0CF0, cam_x=0x0C90, cam_y=0x0C80)
         try:
             # 1. Pre-melt A shows frost hint
             h.put16(0x00, 0x4444)
@@ -636,13 +636,13 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
             self.assertEqual(h.get(SRAM_FLAGS2), 0x00)
 
-            # 2. Fire Rod Ancilla ($0C4A=$02) hits wreck (23,10 -> $0D70, $0CA0) -> halts fireball + melts + draws thawed tile
+            # 2. Fire Rod Ancilla ($0C4A=$02) hits wreck (17,15 -> $0D10, $0CF0) -> halts fireball + melts + draws thawed tile
             h.events.clear()
             h.put(WRAM_COOLDOWN, 0)
             h.put(0x0C4A + 2, 0x02)
-            h.put(0x0C04 + 2, 0x72)
+            h.put(0x0C04 + 2, 0x12)
             h.put(0x0C18 + 2, 0x0D)
-            h.put(0x0BFA + 2, 0xA2)
+            h.put(0x0BFA + 2, 0xF2)
             h.put(0x0C0E + 2, 0x0C)
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get(SRAM_FLAGS2), 0x04)
@@ -651,26 +651,26 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.get(0x0C90 + 2), 0x08)
             self.assertEqual(h.get(0x012E), 0x2A)
             self.assertEqual(h.get(0x012F), 0x1B)
-            self.assertEqual(h.events, [("draw_persist", 0x052E, 0x0AFD)])
+            self.assertEqual(h.events, [("draw_persist", 0x07A2, 0x0AFD)])
             self.assertEqual(
                 (h.get16(0x00), h.get16(0x02), h.get16(0x08), h.get16(0x0A)),
                 (0x4444, 0x5555, 0x6666, 0x7777),
             )
 
             # 3. Map reload from $B5 West ($E2=$0C00): off-screen wreck skips $7E2000 write,
-            #    then draws BOTH $7E2000 & VRAM the instant camera scrolls east ($E2=$0CE0)!
+            #    then draws BOTH $7E2000 & VRAM the instant camera scrolls east ($E2=$0C90)!
             h.events.clear()
             h.put(0x14, 0x00)
-            h.put16(0x7E2000 + 0x052E, 0x00B7)
+            h.put16(0x7E2000 + 0x07A2, 0x00B7)
             h.put16(0xE2, 0x0C00)
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.events, [])
             self.assertEqual(h.get(0x14), 0x00)
-            self.assertEqual(h.get16(0x7E2000 + 0x052E), 0x00B7)
+            self.assertEqual(h.get16(0x7E2000 + 0x07A2), 0x00B7)
 
-            h.put16(0xE2, 0x0CE0)
+            h.put16(0xE2, 0x0C90)
             h.call_jsl("LyraQuests_FrameTick")
-            self.assertEqual(h.events, [("draw_persist", 0x052E, 0x0AFD)])
+            self.assertEqual(h.events, [("draw_persist", 0x07A2, 0x0AFD)])
             self.assertEqual(h.get(0x14), 0x01)
 
             # 4a. Reward branch 1: empty bottle slot -> Empty Bottle ($16)
@@ -683,14 +683,14 @@ incsrc "{QUESTS_ASM}"
             h.put(0xF6, 0x80)
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get(SRAM_FLAGS1), 0x80)
-            self.assertEqual(h.events, [("draw_persist", 0x052E, 0x0C82), ("receive_item", 0x16, 0, 0, 0, 0, 0, 0, 0)])
+            self.assertEqual(h.events, [("draw_persist", 0x07A2, 0x0C82), ("receive_item", 0x16, 0, 0, 0, 0, 0, 0, 0)])
 
             # 4b. Reward branch 2: all 4 bottles full & Whisp unowned -> Whisp Ring ($59)
             h.events.clear()
             h.put(SRAM_FLAGS1, 0x00)
             h.put(WRAM_COOLDOWN, 0)
             h.put(0x14, 0x00)
-            h.put16(0x7E2000 + 0x052E, 0x0AFD)
+            h.put16(0x7E2000 + 0x07A2, 0x0AFD)
             for i in range(4):
                 h.put(SRAM_BOTTLES + i, 0x02)
             h.put(SRAM_FOUNDRINGS_EX, 0x00)
@@ -704,7 +704,7 @@ incsrc "{QUESTS_ASM}"
             h.put(SRAM_FLAGS1, 0x00)
             h.put(WRAM_COOLDOWN, 0)
             h.put(0x14, 0x00)
-            h.put16(0x7E2000 + 0x052E, 0x0AFD)
+            h.put16(0x7E2000 + 0x07A2, 0x0AFD)
             h.put(SRAM_FOUNDRINGS_EX, 0x04)
             h.put16(SRAM_RUPEES, 50)
             h.put(0xF6, 0x80)
