@@ -719,7 +719,86 @@ def build_parser() -> argparse.ArgumentParser:
     p_rb = sub.add_parser("render-board", help="Render board.md from current state")
     p_rb.add_argument("--write-board", action="store_true", default=True)
     p_rb.add_argument("--json", action="store_true")
+
+    p_mo = sub.add_parser("missing-op", help="Record or list missing z3ed operations")
+    p_mo.add_argument("missing_op_action", nargs="?", choices=("list",), default=None)
+    p_mo.add_argument("--op", help="Missing z3ed operation name (e.g. overworld-add-item)")
+    p_mo.add_argument("--needed-for", help="Lane or task that hit the missing op")
+    p_mo.add_argument("--example", default="", help="Example CLI invocation")
+    p_mo.add_argument("--source", default="", help="Handoff or session citation")
+    p_mo.add_argument("--backlog-file", help="Override z3ed_missing_ops.jsonl path")
+    p_mo.add_argument("--json", action="store_true")
     return ap
+
+
+DEFAULT_MISSING_OPS_FILE = Path.home() / ".context" / "projects" / "oracle-of-secrets" / "scratchpad" / "operations" / "z3ed_missing_ops.jsonl"
+
+
+def _resolve_missing_ops_file(override: str | None) -> Path:
+    return Path(override).expanduser() if override else DEFAULT_MISSING_OPS_FILE
+
+
+def cmd_missing_op(args: argparse.Namespace) -> int:
+    backlog = _resolve_missing_ops_file(getattr(args, "backlog_file", None))
+    action = getattr(args, "missing_op_action", None)
+    if action == "list":
+        entries: list[dict[str, Any]] = []
+        if backlog.is_file():
+            for line in backlog.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                entries.append(json.loads(line))
+        grouped: dict[str, dict[str, Any]] = {}
+        for rec in entries:
+            op = str(rec.get("op", "")).strip()
+            if not op:
+                continue
+            bucket = grouped.setdefault(
+                op,
+                {"op": op, "count": 0, "lanes": [], "examples": [], "sources": []},
+            )
+            bucket["count"] += 1
+            lane = str(rec.get("needed_for", "")).strip()
+            if lane and lane not in bucket["lanes"]:
+                bucket["lanes"].append(lane)
+            ex = str(rec.get("example", "")).strip()
+            if ex and ex not in bucket["examples"]:
+                bucket["examples"].append(ex)
+            src = str(rec.get("source", "")).strip()
+            if src and src not in bucket["sources"]:
+                bucket["sources"].append(src)
+        ranked = sorted(grouped.values(), key=lambda r: (-r["count"], r["op"]))
+        if args.json:
+            print(json.dumps({"backlog": str(backlog), "total_requests": len(entries), "ops": ranked}, indent=2))
+        else:
+            print(f"[missing-op] {len(ranked)} unique op(s), {len(entries)} request(s) ({backlog})")
+            for r in ranked:
+                ex_str = f" | ex: {r['examples'][0]}" if r["examples"] else ""
+                print(f"  {r['count']:2d}x {r['op']} (lanes: {', '.join(r['lanes']) or '-'}){ex_str}")
+        return 0
+
+    op_name = (getattr(args, "op", None) or "").strip()
+    needed_for = (getattr(args, "needed_for", None) or "").strip()
+    if not op_name or not needed_for:
+        print("missing-op requires --op and --needed-for (or subcommand 'list')", file=sys.stderr)
+        return 2
+    ts = _now_iso(args.now)
+    rec = {
+        "ts": ts,
+        "op": op_name,
+        "needed_for": needed_for,
+        "example": (getattr(args, "example", None) or "").strip(),
+        "source": (getattr(args, "source", None) or "").strip(),
+    }
+    backlog.parent.mkdir(parents=True, exist_ok=True)
+    with backlog.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    if args.json:
+        print(json.dumps({"ok": True, "backlog": str(backlog), "record": rec}, indent=2))
+    else:
+        print(f"recorded missing-op {op_name} needed_for={needed_for} -> {backlog}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -736,6 +815,7 @@ def main(argv: list[str] | None = None) -> int:
         "promote-event": cmd_promote_event,
         "status": cmd_status,
         "render-board": cmd_status,
+        "missing-op": cmd_missing_op,
     }[args.cmd](args)
 
 
