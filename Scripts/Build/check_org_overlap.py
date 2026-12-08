@@ -58,9 +58,10 @@ ALLOWED_BASE_CONTAINERS = (
     # Core/gfx_sheet_table.asm emits helpers ($23FC00+) then 3x$100-row gfx pointer tables
     # ($23FD00..$23FFFF); sheet_overrides/menu_icon_overrides/bg_sheet_overrides patch global rows.
     ("Core/gfx_sheet_table.asm", 0x23FC00, 0x240000, 0x23FD00, 0x240000),
-    # Core/gfx_sheet_table.asm emits OOSG v1 4-world $DF-$FE window tables ($5DFC00..$5DFD7F);
-    # sheet_overrides and kits patch disjoint (world, sheet) bytes inside that span.
-    ("Core/gfx_sheet_table.asm", 0x5DFC00, 0x5DFD80, 0x5DFC00, 0x5DFD80),
+    # Core/gfx_sheet_table.asm emits OOSG v2 5-world $DF-$FE window tables ($5DFC00..$5DFDDF)
+    # and the world-select block ($5DFDE0..$5DFF01); sheet_overrides and kits patch disjoint
+    # (world, sheet) rows and sheet_overrides the spec's window_worlds inside that span.
+    ("Core/gfx_sheet_table.asm", 0x5DFC00, 0x5DFF02, 0x5DFC00, 0x5DFF02),
     # Music/song_banks.asm copies vanilla OWSongChain ($1A9EF5..$1AD333);
     # Music/*.asm patches individual song/header pointers inside that span.
     ("Music/song_banks.asm", 0x20B000, 0x20E43F, 0x20B000, 0x20E43F),
