@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oracle of Secrets — Spoiler-Free Beta Guide &amp; 3-World Map · ALTTPHacking.net</title>
+  <meta name="description" content="Spoiler-guarded walkthrough, progressive hints, item finder, and interactive 3-world map for Oracle of Secrets beta testers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="shortcut icon" href="https://alttphacking.net/img/favicon.ico">
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to guide</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <a class="back-link" href="/oracle/">← Oracle of Secrets</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a class="site-link" href="/">ALTTPHacking.net</a>
+      </div>
+      <div class="title-row">
+        <div>
+          <p class="eyebrow">Beta Tester Companion · Zero Spoilers by Default</p>
+          <h1>Oracle of Secrets — Field Guide &amp; World Atlas</h1>
+        </div>
+        <div class="header-actions">
+          <a class="btn ghost" href="https://discord.gg/HadSbwCt78" target="_blank" rel="noopener">Report Beta Bug (Discord)</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="progress-bar" aria-label="Spoiler shield and progress">
+    <div class="progress-inner">
+      <div class="progress-control">
+        <label for="progress-select">Where are you in the game?</label>
+        <select id="progress-select" aria-describedby="progress-help"></select>
+        <span id="progress-help" class="muted small">Everything ahead of your chapter stays hidden unless you choose to peek.</span>
+      </div>
+      <div class="shield-controls">
+        <button id="shield-toggle" type="button" class="pill-btn active" aria-pressed="true">
+          <span class="dot" aria-hidden="true"></span>
+          Spoiler Shield: ON
+        </button>
+        <button id="reset-progress" type="button" class="pill-btn subtle" title="Reset saved progress and revealed hints">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tab-nav" aria-label="Guide sections">
+    <div class="tab-nav-inner" role="tablist">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="walkthrough">
+        Story Guide &amp; Hints
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="map">
+        3-World Interactive Map
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="items">
+        Items, Songs &amp; Quests
+      </button>
+    </div>
+  </nav>
+
+  <main id="main" class="main">
+    <div id="load-error" class="error-banner hidden" role="alert"></div>
+
+    <!-- TAB 1: WALKTHROUGH & STUCK HELPER -->
+    <section id="panel-walkthrough" class="tab-panel active" role="tabpanel">
+      <div class="stuck-hero" id="stuck-hero">
+        <div class="stuck-head">
+          <div>
+            <p class="eyebrow">I'm Stuck! · Progressive Hint Helper</p>
+            <h2 id="stuck-title">Loading your current chapter…</h2>
+            <p id="stuck-prereq" class="muted"></p>
+          </div>
+          <div class="stuck-step-btns">
+            <button type="button" class="btn ghost small-btn" id="prev-chapter-btn">← Prev Chapter</button>
+            <button type="button" class="btn primary small-btn" id="next-chapter-btn">Mark Complete &amp; Next →</button>
+          </div>
+        </div>
+        <div class="hint-tiers" id="stuck-tiers"></div>
+      </div>
+
+      <div class="section-header">
+        <h2>Full Story Timeline (Acts I – III)</h2>
+        <p class="muted">Future chapters are shielded automatically. Reveal individual hint tiers only when you need them.</p>
+      </div>
+      <div id="beats-list" class="beats-list"></div>
+    </section>
+
+    <!-- TAB 2: 3-WORLD INTERACTIVE MAP -->
+    <section id="panel-map" class="tab-panel" role="tabpanel" hidden>
+      <div class="map-toolbar">
+        <div class="world-tabs" id="world-tabs" role="group" aria-label="Choose world"></div>
+        <div class="map-zoom-controls">
+          <button type="button" class="btn ghost small-btn" id="zoom-out" title="Zoom out">−</button>
+          <button type="button" class="btn ghost small-btn" id="zoom-fit" title="Fit map to view">Fit</button>
+          <button type="button" class="btn ghost small-btn" id="zoom-in" title="Zoom in">+</button>
+        </div>
+      </div>
+
+      <div class="map-layers-bar" id="map-layers" aria-label="Optional map overlays">
+        <span class="layers-label">Optional Overlays (OFF by default):</span>
+      </div>
+
+      <div class="map-workspace">
+        <div class="map-viewport" id="map-viewport" tabindex="0" aria-label="Interactive overworld map canvas">
+          <div class="map-stage" id="map-stage"></div>
+          <div class="map-veil hidden" id="map-veil">
+            <div class="veil-card">
+              <p class="eyebrow">Spoiler Shield Active</p>
+              <h3 id="veil-title">Unvisited World</h3>
+              <p id="veil-desc" class="muted">You haven't reached this world yet according to your progress tracker.</p>
+              <button type="button" class="btn primary" id="veil-reveal-btn">Reveal This World Map (Spoilers)</button>
+            </div>
+          </div>
+          <div class="map-hint-bar">Drag to pan · Scroll to zoom · Click any area for details</div>
+        </div>
+
+        <aside class="map-inspector" id="map-inspector" aria-live="polite">
+          <h3>Area Inspector</h3>
+          <p class="muted">Click any screen or pin on the map to inspect its region name. Turn on <strong>Bug-Report Coords</strong> to copy exact screen IDs for Discord feedback.</p>
+          <div id="inspector-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: ITEMS, SONGS & QUESTS -->
+    <section id="panel-items" class="tab-panel" role="tabpanel" hidden>
+      <div class="items-controls">
+        <div class="search-wrap">
+          <label for="item-search" class="sr-only">Search items or regions</label>
+          <input id="item-search" type="search" placeholder="Search items, songs, masks, or chapters…">
+        </div>
+        <div class="kind-filters" id="kind-filters" role="group" aria-label="Filter by item type"></div>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="show-future-names">
+          <span>Show future item names (spoilers)</span>
+        </label>
+      </div>
+      <div id="items-stats" class="muted small items-stats"></div>
+      <div id="items-grid" class="items-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p id="sync-meta" class="muted small">Oracle of Secrets Beta Guide</p>
+      <p class="muted small">
+        Found a softlock, missing clue, or outdated hint? Share the area name &amp; screenshot in the
+        <a href="https://discord.gg/HadSbwCt78" target="_blank" rel="noopener">Oracle of Secrets Discord</a>.
+      </p>
+    </div>
+  </footer>
+
+  <script src="guide.js" defer></script>
+</body>
+</html>
