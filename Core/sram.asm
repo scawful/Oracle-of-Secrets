@@ -1027,8 +1027,11 @@ ChurchRoomFlags           = $7EF234
 !Church_SealRedeemed      = $10
 assert TradingQuestStep == $7EF43D
 FreeBlock_Dreams   = $7EF43E  ; 97 bytes [F43E,F49F)
-; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags
-; $7EF4A0-4BF (SPECIAL_EVENT_NAMESPACE_PROPOSAL01). Not free.
+; $7EF49F-4BF: special-event marker $7EF49F and areas 80-9F flags
+; $7EF4A0-4BF (SPECIAL_EVENT_NAMESPACE_PROPOSAL01). Contiguous with
+; LyraCurrentTailFlags ($7EF4C0-4DF) for $80-$BF dispatch in lyra_tail_events.asm.
+SpecialEventVersion    = $7EF49F ; one byte migration marker
+SpecialEventFlags      = $7EF4A0 ; 32 bytes [F4A0,F4C0) for areas $80-$9F
 ; Root-owned current-build A0-BF event flags and migration marker. The native
 ; five-page save/checksum/new-file loops already cover both fields.
 LyraCurrentTailFlags   = $7EF4C0 ; 32 bytes [F4C0,F4E0)

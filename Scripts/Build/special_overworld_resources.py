@@ -36,6 +36,10 @@ SKY_RESIDENT_HOSTS = (0x87, 0x8C, 0x8D, 0x8E, 0x8F)
 SKY_CLOUD_OVERLAY = 0x94
 RED_ROCK_SUMMIT_HOSTS = (0xB2, 0xBA)
 RED_ROCK_SKY = 0x96
+OOSV_HEADER_SNES = 0x5DE000
+OOSV_MAGIC = b'OOSV'
+OOSV_OVERLAY_DIR = Path(__file__).resolve().parents[2] / 'Overworld' / 'data' / 'overlays'
+_OOSV_STREAM_ALIASES = {0x9D: 0x97}
 
 
 def resident_overlay_context_supported(host, overlay):
@@ -774,13 +778,128 @@ def _native_source(source, exported, *, experimental_page_tile16=False):
     return value, definitions, tiles, areas, page_definitions
 
 
-def _sky_overlay_closure(source, value, tiles, areas, *, experimental_page_tile16=False):
-    """Bind the tower host's BG1 demands to the actual legacy overlay loader.
+def _lz2_decompress_map32(raw, start, max_output=256):
+    """Decompress one overworld Map32 LC-LZ2 stream ($00:E878 big-endian cmd 4)."""
+    out = bytearray()
+    pos, total = start, len(raw)
+    while pos < total and len(out) < max_output:
+        header = raw[pos]
+        if header == 0xFF:
+            break
+        pos += 1
+        cmd = header >> 5
+        length = (header & 0x1F) + 1
+        if cmd == 7:
+            _require(pos < total, 'OOSV_STREAM_TRUNCATED')
+            cmd = (header >> 2) & 7
+            length = (((header & 3) << 8) | raw[pos]) + 1
+            pos += 1
+        if cmd == 0:
+            _require(pos + length <= total, 'OOSV_STREAM_TRUNCATED')
+            out.extend(raw[pos:pos + length])
+            pos += length
+        elif cmd == 1:
+            _require(pos < total, 'OOSV_STREAM_TRUNCATED')
+            out.extend([raw[pos]] * length)
+            pos += 1
+        elif cmd == 2:
+            _require(pos + 1 < total, 'OOSV_STREAM_TRUNCATED')
+            b1, b2 = raw[pos], raw[pos + 1]
+            pos += 2
+            out.extend(b1 if (i & 1) == 0 else b2 for i in range(length))
+        elif cmd == 3:
+            _require(pos < total, 'OOSV_STREAM_TRUNCATED')
+            base = raw[pos]
+            pos += 1
+            out.extend((base + i) & 0xFF for i in range(length))
+        elif cmd == 4:
+            _require(pos + 1 < total, 'OOSV_STREAM_TRUNCATED')
+            off = (raw[pos] << 8) | raw[pos + 1]
+            pos += 2
+            for i in range(length):
+                _require(off + i < len(out), 'OOSV_STREAM_BACKREF_INVALID')
+                out.append(out[off + i])
+        else:
+            _require(False, 'OOSV_STREAM_COMMAND_INVALID')
+    _require(len(out) == max_output, 'OOSV_STREAM_SIZE_INVALID')
+    return bytes(out)
 
-    Map87, the cloud overlay (SKY_CLOUD_OVERLAY) and 9F stay below the
-    native readers' A0 threshold.
-    An export of their directory rows alone does not prove the running loader
-    selects the same picture. Refuse disagreement before packing resources.
+
+def _decode_map32_quads(source, entries):
+    """Decode Map32 -> (tl, tr, bl, br) Tile16 tuples from native directory 401..404."""
+    quad_bases = [native.pc(entries[401 + q][0]) for q in range(4)]
+    row_count = entries[401][1]
+    groups = row_count // 4
+    table = []
+    for group in range(groups):
+        quads = [[0, 0, 0, 0] for _ in range(4)]
+        for qi, base in enumerate(quad_bases):
+            p = base + group * 6
+            hi0, hi1 = source[p + 4], source[p + 5]
+            his = (hi0 >> 4, hi0 & 0x0F, hi1 >> 4, hi1 & 0x0F)
+            for s in range(4):
+                quads[s][qi] = source[p + s] | (his[s] << 8)
+        for s in range(4):
+            table.append((quads[s][0], quads[s][1], quads[s][2], quads[s][3]))
+    return table
+
+
+def _oosv_overlay_tile16_set(source, entries, overlay, *, oosv_overlay_dir=None, map32_cache=None):
+    """Return Tile16 set for overlay from OOSV v1 ROM table or source .bin assets.
+
+    Returns None when neither a ROM-embedded OOSV v1 header nor an explicit
+    oosv_overlay_dir supplies this overlay slot, allowing legacy fallback.
+    """
+    hi_dec = lo_dec = None
+    header_pc = native.pc(OOSV_HEADER_SNES)
+    if len(source) >= header_pc + 32 and source[header_pc:header_pc + 4] == OOSV_MAGIC:
+        version, slot_count, base_id, _stride, _flags = struct.unpack_from(
+            '<HHHHH', source, header_pc + 4)
+        _require(version == 1, 'OOSV_VERSION_UNSUPPORTED')
+        if base_id <= overlay < base_id + slot_count:
+            slot = overlay - base_id
+            hi_table_snes = int.from_bytes(source[header_pc + 0x10:header_pc + 0x13], 'little')
+            lo_table_snes = int.from_bytes(source[header_pc + 0x14:header_pc + 0x17], 'little')
+            hi_ptr_pc = native.pc(hi_table_snes) + slot * 3
+            lo_ptr_pc = native.pc(lo_table_snes) + slot * 3
+            hi_snes = int.from_bytes(source[hi_ptr_pc:hi_ptr_pc + 3], 'little')
+            lo_snes = int.from_bytes(source[lo_ptr_pc:lo_ptr_pc + 3], 'little')
+            if hi_snes != 0 and lo_snes != 0:
+                hi_dec = _lz2_decompress_map32(source, native.pc(hi_snes))
+                lo_dec = _lz2_decompress_map32(source, native.pc(lo_snes))
+    if hi_dec is None and oosv_overlay_dir is not None:
+        canonical = _OOSV_STREAM_ALIASES.get(overlay, overlay)
+        root = Path(oosv_overlay_dir)
+        hi_path = root / f'ov_{canonical:02x}_high.bin'
+        lo_path = root / f'ov_{canonical:02x}_low.bin'
+        if hi_path.is_file() and lo_path.is_file():
+            hi_dec = _lz2_decompress_map32(hi_path.read_bytes(), 0)
+            lo_dec = _lz2_decompress_map32(lo_path.read_bytes(), 0)
+    if hi_dec is None or lo_dec is None:
+        return None
+    if map32_cache is None:
+        map32_table = _decode_map32_quads(source, entries)
+    else:
+        if 'table' not in map32_cache:
+            map32_cache['table'] = _decode_map32_quads(source, entries)
+        map32_table = map32_cache['table']
+    tile_ids = set()
+    for idx in range(256):
+        t32 = (hi_dec[idx] << 8) | lo_dec[idx]
+        _require(t32 < len(map32_table), 'OOSV_MAP32_INDEX_OUT_OF_RANGE')
+        tile_ids.update(map32_table[t32])
+    return tile_ids
+
+
+def _sky_overlay_closure(source, value, tiles, areas, *,
+                         experimental_page_tile16=False, oosv_overlay_dir=None):
+    """Bind the tower host's BG1 demands to the actual overlay loader.
+
+    When OOSV v1 streams are present (either embedded at $5D:E000 in the ROM or
+    provided via oosv_overlay_dir), overlay Tile16 sets are decoded directly
+    from OOSV rather than live playable map slots ($94/$96/$9F). Otherwise,
+    falls back to verifying legacy/native Map32 pointer agreement and reading
+    tiles[overlay].
     """
     hosts = sorted({page for area in areas if area['resident_required']
                     for page in area['maps'] if page in SKY_RESIDENT_HOSTS + RED_ROCK_SUMMIT_HOSTS})
@@ -792,6 +911,7 @@ def _sky_overlay_closure(source, value, tiles, areas, *, experimental_page_tile1
     _, _, entries = native.read_native_directory(
         source, experimental_page_tile16=experimental_page_tile16)
     profiles = {page['map_id']: page['source_profile'] for page in value['pages']}
+    map32_cache = {}
     for host in hosts:
         selected = profiles[host]['subscreen_overlay']
         if host in RED_ROCK_SUMMIT_HOSTS:
@@ -807,18 +927,26 @@ def _sky_overlay_closure(source, value, tiles, areas, *, experimental_page_tile1
             overlays = (SKY_CLOUD_OVERLAY, 0x9F) if selected == SKY_CLOUD_OVERLAY else (0x9F,)
         _require(int.from_bytes(source[start:start + width], 'little') == selected,
                  'SKY_OVERLAY_SELECTION_MISMATCH')
+        host_overlays = {}
         for overlay in overlays:
+            oosv_tiles = _oosv_overlay_tile16_set(
+                source, entries, overlay,
+                oosv_overlay_dir=oosv_overlay_dir, map32_cache=map32_cache)
+            if oosv_tiles is not None:
+                host_overlays[overlay] = oosv_tiles
+                continue
             for name, family in (('map32_high', 20), ('map32_low', 21)):
                 address, width = tables[name]
                 legacy = native.pc(address) + overlay * width
                 current = native.pc(entries[family][0]) + overlay * width
                 _require(source[legacy:legacy + width] == source[current:current + width],
                          'SKY_OVERLAY_POINTER_MISMATCH')
+            host_overlays[overlay] = set(tiles[overlay])
         # Overlay picture definitions have their own page context. Their CHR,
         # animation and palette still come from the actual physical host.
         # Never union their logical IDs into terrain: page-local $862 is a
         # bridge on the islands and the transparent fill in the cloud overlay (SKY_CLOUD_OVERLAY).
-        overlays_by_host[host] = {overlay: set(tiles[overlay]) for overlay in overlays}
+        overlays_by_host[host] = host_overlays
         if host == 0x87:
             conditional[host] = {0xDA4, 0xDA6, 0xE54}
     return conditional, overlays_by_host
@@ -1065,7 +1193,8 @@ def _order_shared_static_chr(areas):
 
 
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
-                              experimental_page_tile16=False, overlay_asset_contexts=None):
+                              experimental_page_tile16=False, overlay_asset_contexts=None,
+                              oosv_overlay_dir=None):
     """Reuse the retained packer with saved-ROM pages, never a terrain sidecar.
 
     The caller must obtain the export by running z3ed on this exact saved ROM.
@@ -1156,7 +1285,9 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                      and baseline['animation'] == other['animation'],
                      'BG_PHASE_VARIATION_UNSUPPORTED')
     conditional_tiles, overlay_tiles = _sky_overlay_closure(
-        source, value, tiles, areas, experimental_page_tile16=experimental_page_tile16)
+        source, value, tiles, areas,
+        experimental_page_tile16=experimental_page_tile16,
+        oosv_overlay_dir=oosv_overlay_dir)
     # Explicit preparation-only source contexts. An absent selection retains
     # the native host loader's CHR/palette interpretation exactly. This does
     # not select a donor or grant a runtime/publication path on its own.
