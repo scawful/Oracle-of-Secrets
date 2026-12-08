@@ -106,7 +106,7 @@ EonOwl_ArrivalSheet:
   .original
   RTL
   .check_garrison
-  JML EonOwl_GarrisonSheet
+  JML OW3A_CatfishOrGarrisonSheet
   .check_ow63
   ; Uses the 4 former pad bytes to keep later sprite code at exact $37:F283.
   JML EonOwl_SwampSheet
@@ -674,4 +674,21 @@ EonOwl_SwampSheet:
   LDA.b #$42 : STA.l $7EC2FC
 .original
   RTL
+}
+
+; OW $3A ph2 Catfish sheet override (M=8, X=8, DB=$00, A=Y=sheet):
+; Swaps spriteset $04 Slot 2 sheet $0C ($7F) -> $38 ($AB, Catfish) ONLY on
+; OW $3A (Catfish Island), preserving Slot 3 ($84) for FireBallZora/Crab
+; and leaving ph0 ($00) / ph1 ($1B) untouched. Chains to EonOwl_GarrisonSheet.
+OW3A_CatfishOrGarrisonSheet:
+{
+  CMP.b #$0C : BNE .garrison
+  LDA.w $0AA3 : CMP.b #$04 : BNE .original
+  LDA.b $8A : CMP.b #$3A : BNE .original
+  LDY.b #$38
+  LDA.b #$38 : STA.l $7EC2FE
+.original
+  RTL
+.garrison
+  JML EonOwl_GarrisonSheet
 }

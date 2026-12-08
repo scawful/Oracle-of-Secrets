@@ -3934,7 +3934,27 @@
       ],
       "alt_slot": null,
       "scope": "ow",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "ow",
+            "context_ids": [
+              "0x3A"
+            ],
+            "spr_gfx": [
+              "0x04"
+            ]
+          },
+          "name": "OW3A_CatfishSheet",
+          "slot": 2,
+          "allowed_sheets": [
+            "0x7F",
+            "0xAB"
+          ],
+          "alt_slot": null,
+          "note": "OW3A_CatfishSheet overrides Slot 2 (0x7F -> 0xAB) when Area $3A loads SS $04 (ph2), preserving Slot 3 (0x84) for FireBallZora/Crab."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
