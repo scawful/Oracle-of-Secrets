@@ -13,7 +13,7 @@ SubrosiaTheme:
   !ARAMAddr = uwperm_aram(SubrosiaTheme)
   !ARAMC = !ARAMAddr-SubrosiaTheme
 
-  dw !ARAMAddr+$06 ; Section 0: 8-bar bouncy loop
+  dw .Channels+!ARAMC ; Section 0: 8-bar bouncy loop (!ARAMAddr+$08)
   dw $00FF
   dw !ARAMAddr+$00 ; Loop back to Section 0
   dw $0000

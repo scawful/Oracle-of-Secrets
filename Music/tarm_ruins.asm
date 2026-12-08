@@ -13,7 +13,7 @@ TarmRuins:
   !ARAMAddr = owextmain_aram(TarmRuins)
   !ARAMC = !ARAMAddr-TarmRuins
 
-  dw !ARAMAddr+$06 ; Section 0: 16-bar loop
+  dw .Channels+!ARAMC ; Section 0: 16-bar loop (!ARAMAddr+$08)
   dw $00FF
   dw !ARAMAddr+$00 ; Loop back to Section 0
   dw $0000

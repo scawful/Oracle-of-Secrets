@@ -13,7 +13,7 @@ LynnaVillage:
   !ARAMAddr = owextaux_aram(LynnaVillage)
   !ARAMC = !ARAMAddr-LynnaVillage
 
-  dw !ARAMAddr+$06 ; Section 0: 8-bar loop
+  dw .Channels+!ARAMC ; Section 0: 8-bar loop (!ARAMAddr+$08)
   dw $00FF
   dw !ARAMAddr+$00
   dw $0000

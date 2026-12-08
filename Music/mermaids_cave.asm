@@ -13,7 +13,7 @@ MermaidsCave:
   !ARAMAddr = uwperm_aram(MermaidsCave)
   !ARAMC = !ARAMAddr-MermaidsCave
 
-  dw !ARAMAddr+$06 ; Section 0: 8-bar hypnotic loop
+  dw .Channels+!ARAMC ; Section 0: 8-bar hypnotic loop (!ARAMAddr+$08)
   dw $00FF
   dw !ARAMAddr+$00 ; Loop back to Section 0
   dw $0000
