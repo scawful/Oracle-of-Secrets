@@ -765,7 +765,7 @@ endif
     LDA #$01 : STA.w SprMiscA, X
     %ShowUnconditionalMessage($016F)
 
-    LDA.b #$15 : STA $012C
+    LDA.b #$07 : STA $012C ; UW $07 Shadow Duel (rival/miniboss theme)
     .nomessage
 
     ; IF health is a certain level spawn crumbling tiles

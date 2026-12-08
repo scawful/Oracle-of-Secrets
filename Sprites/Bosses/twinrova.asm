@@ -1318,8 +1318,8 @@ Follower_BasicMover:
   ; Submodule $05 = "Opened Chest / Got Item" — triggers post-boss sequence
   LDA.b #$05 : STA.b $11
 
-  ; SONG 15
-  LDA.b #$15 : STA.w $012C
+  ; UW $07 Shadow Duel (rival/miniboss theme)
+  LDA.b #$07 : STA.w $012C
 
   RTS
   assert pc() <= $09A23A

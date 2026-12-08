@@ -283,6 +283,9 @@ Weather_OverworldTail:
     LDA.b #$03 : STA.w $012D
 
 .check_light_rain:
+  ; Tier 1 single-voice biome/night ambiance (Clear/Overcast outdoors only)
+  JSL Weather_UpdateBiomeAmbiance_Long
+
   ; Tier 2 Light Rain (Weather_Current == 2): suppress RainAnimation lightning
   ; ($32 -> $9A) and thunder ($36 -> $012E) while keeping rain blend & drift.
   LDA.l Weather_Current : CMP.b #$02 : BNE .vanilla_rain
@@ -304,6 +307,8 @@ Weather_OverworldTail:
   JML $02A4CD ; RainAnimation (exits Module09_Overworld via $02A52C RTL)
 }
 
+assert pc() <= $6BB880, "weather_system.asm Bank $6B slice crossed $6BB880 (FrogChoir)"
+
 if read4($02A4C9) == $0DDB7522
   org $02A4C9 ; @hook module=Overworld name=Weather_OverworldTail kind=jml target=Weather_OverworldTail expected_m=8 expected_x=8 protected_size=4
     JML Weather_OverworldTail
@@ -311,5 +316,4 @@ if read4($02A4C9) == $0DDB7522
 endif
 endif
 
-assert pc() <= $6BB880, "weather_system.asm Bank $6B slice crossed $6BB880 (FrogChoir)"
 pullpc

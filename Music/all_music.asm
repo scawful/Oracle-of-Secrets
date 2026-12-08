@@ -121,6 +121,9 @@ org $1B8004+$1C : dw uwaux_aram(StoneTowerTempleTheme)    ; UW $0F
 ; D8 Sky (entrance $29, room $90): vanilla dungeon $11 -> Stone Tower $0F.
 assert read1($0F9F00+$29) == $0F, "entrance $29 song is no longer Stone Tower $0F"
 
+; Single-voice (Voice 7) Tier 1 ambient soundscapes (SFX1.$1A, $1C..$1F)
+incsrc "Music/ambient_sfx1.asm"
+
 ; Fortress of Secrets (entrance $37, room $00C): Color Dungeon $16 -> Z1
 ; Dungeon Theme $0D. The planned move to OW $4B will need this byte re-checked.
 assert read1($0F9F00+$37) == $0D, "entrance $37 song is no longer Dungeon Theme $0D"

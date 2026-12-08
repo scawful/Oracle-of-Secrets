@@ -498,6 +498,76 @@ Weather_ResolveEffective_Long:
 assert pc() <= $6DE000, "weather_dynamic.asm Bank $6D overflow crossed $6DE000"
 pullpc
 
+; Bank $6C ($6C8700..$6C87FF, 256 B in verified empty gap $6C831F..$6C87FF):
+; Tier 1 single-voice (Voice 7) biome & night ambient soundscape router.
+; Called from Weather_OverworldTail (M=8, X=8, DBR=$02). Preserves X, Y, DBR.
+pushpc
+org $6C8700 ; @manifest-org-bank=$6C
+Weather_UpdateBiomeAmbiance_Long:
+{
+  LDA.b $10 : CMP.b #$09 : BNE .done_early
+  LDA.b $1B : BNE .done_early
+  LDA.b $11 : BNE .done_early
+  LDA.l GameState : CMP.b #$02 : BCC .done_early
+  LDA.l StoryProgress2 : BMI .done_early
+  LDA.l $7EE00E : BNE .done_early
+  LDA.l Weather_Current : CMP.b #$02 : BCS .done_early
+  LDA.w $012D : BNE .done_early
+
+  ; Only manage idle ($00), silence ($05), or our own Tier 1 ambient loops ($1A/$1C/$1D/$1F).
+  LDA.w $0131
+  BEQ .can_manage
+  CMP.b #$05 : BEQ .can_manage
+  CMP.b #$1A : BEQ .can_manage
+  CMP.b #$1C : BEQ .can_manage
+  CMP.b #$1D : BEQ .can_manage
+  CMP.b #$1F : BEQ .can_manage
+.done_early
+  RTL
+
+.can_manage
+  LDA.b $8A
+  CMP.b #$C0 : BCS .want_silence
+  CMP.b #$A0 : BCS .want_surf           ; Lyra Sea ($A0..$BF)
+  CMP.b #$80 : BCS .want_silence        ; Special OW ($80..$9F)
+  CMP.b #$40 : BCS .want_cavern         ; Eon Abyss ($40..$7F)
+  PHX
+  TAX
+  LDA.l Weather_BiomeClass, X
+  PLX
+  CMP.b #!WB_COASTAL : BEQ .want_surf
+  CMP.b #!WB_ALPINE : BEQ .want_wind
+  CMP.b #!WB_TEMPERATE : BEQ .check_night
+  CMP.b #!WB_SHELTERED : BNE .want_silence
+.check_night
+  LDA.l TimeState.Hours
+  CMP.b #20 : BCS .want_crickets
+  CMP.b #5 : BCS .want_silence
+.want_crickets
+  LDA.b #$1C : BRA .apply               ; !AmbientSfx_NightCricket
+.want_surf
+  LDA.b #$1A : BRA .apply               ; !AmbientSfx_OceanSurf
+.want_wind
+  LDA.b #$1D : BRA .apply               ; !AmbientSfx_AlpineWind
+.want_cavern
+  LDA.b #$1F : BRA .apply               ; !AmbientSfx_CavernHum
+.want_silence
+  LDA.b #$05
+
+.apply
+  CMP.w $0131 : BEQ .done
+  CMP.b #$05 : BNE .queue
+    ; Smoothly fade out our active ambient loop ($80 -> 1.1s fade to $05)
+    LDA.w $0131 : BEQ .done
+    LDA.b #$80
+.queue
+  STA.w $012D
+.done
+  RTL
+}
+assert pc() <= $6C8800, "Weather_UpdateBiomeAmbiance_Long overran Bank $6C ($6C8700..$6C87FF)"
+pullpc
+
 pushpc
 assert read4($09C54F) == $05A600B1, "Overworld_LoadSprites sprite-ID read at $09C54F moved"
 org $09C54F ; @hook module=Overworld name=Weather_SwapSpriteID kind=jsl target=Weather_SwapSpriteID expected_m=8 expected_x=16 protected_size=4
