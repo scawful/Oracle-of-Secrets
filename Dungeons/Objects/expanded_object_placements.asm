@@ -25,6 +25,14 @@ endmacro
 !EOP_ROOTS       = $017
 !EOP_GIANT_ACORN = $01F          ; 6x5 solid (room $5B slot-5 props sheet only)
 !EOP_GIANT_LEAF  = $020          ; 8x6 walkable (room $5B slot-5 props sheet only)
+!EOP_GIANT_TABLE        = $021   ; 10x6 BG2_UNDERLAY (room $014D slot-5)
+!EOP_GIANT_BOOK_STACK   = $022   ; 8x6 OrientedVariants (room $014D slot-6)
+!EOP_GIANT_TEACUP       = $023   ; 6x6 solid (room $014D slot-6)
+!EOP_GIANT_SPOOL_TABLE  = $024   ; 6x6 solid (room $014D slot-6)
+!EOP_GIANT_BARREL_WALL  = $025   ; 8x6 solid (room $014D slot-5)
+!EOP_GIANT_THIMBLE_POT  = $026   ; 4x4 solid (room $014D slot-6)
+!EOP_GIANT_FLOOR_PLANKS = $027   ; 8x4 walkable (room $014D slot-5)
+!EOP_GIANT_RAFTER_BEAM  = $028   ; 12x4 BG2_UNDERLAY (room $014D slot-5)
 !EOP_H_FLIP      = $01
 !EOP_NO_COL      = $08
 
@@ -34,6 +42,7 @@ ExpandedObjPlacement_Rooms:
   dw $004A, ExpandedObjPlacement_Room04A
   dw $004B, ExpandedObjPlacement_Room04B
   dw $005B, ExpandedObjPlacement_Room05B
+  dw $014D, ExpandedObjPlacement_Room14D
   dw $FFFF
 
 ; Mushroom Grotto (D1) v4 Minish route.
@@ -69,6 +78,30 @@ ExpandedObjPlacement_Room05B:
   %ExpandedObjPlace(51, 48, !EOP_GIANT_LEAF, 0, !EOP_H_FLIP)
   ; Arena exit cue on the bottom wall; full-size Link walks into it, so no Minish-only collision.
   %ExpandedObjPlace(46, 57, !EOP_ARCH_NS, 1, !EOP_NO_COL)
+  dw $FFFF
+
+ExpandedObjPlacement_Room14D:
+  ; Canopy Minish House ($014D) Literal GBA Minish Cap Barrel House PoC layout.
+  ; Fits strictly inside $014D's octagonal lw_houses_timber 4-tile wall bevels (0 wall overlap):
+  ; - Main floor (10,44, 12x8) covers x=10..21, y=44..51 (leaving W x=9 & E x=22 wall bevels 100% uncovered)
+  ; - N/S alcove strips (11,43 & 11,52, 10x2) cover x=11..20, y=43 & y=52..53 (leaving all 4 corner bevels uncovered!)
+  ; - Centered MC rich blue swirl carpet (13,43)/(13,48) aligned directly on south doorway (15..16)
+  ; - North wall: MC button shelf (10,40) + MC curtained arched window (14,40, param 0) flush on wall face
+  ; - South exit: MC glowing south doorway (14,53, param 1) seated cleanly into south timber wall
+  ; - Interior furniture strictly inside floor: nut bed (10,44), button plates (10,48), teacup (15,43), leaf table (17,48)
+  ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% unobstructed.
+  %ExpandedObjPlace(10, 44, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(11, 43, !EOP_GIANT_FLOOR_PLANKS, 1, 0)
+  %ExpandedObjPlace(11, 52, !EOP_GIANT_FLOOR_PLANKS, 1, 0)
+  %ExpandedObjPlace(13, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(13, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(10, 40, !EOP_GIANT_BOOK_STACK,   0, 0)
+  %ExpandedObjPlace(14, 40, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace(14, 53, !EOP_GIANT_RAFTER_BEAM,  1, 0)
+  %ExpandedObjPlace(10, 44, !EOP_GIANT_SPOOL_TABLE,  0, 0)
+  %ExpandedObjPlace(10, 48, !EOP_GIANT_THIMBLE_POT,  0, 0)
+  %ExpandedObjPlace(15, 43, !EOP_GIANT_TEACUP,       0, 0)
+  %ExpandedObjPlace(17, 48, !EOP_GIANT_TABLE,        0, 0)
   dw $FFFF
 
 ; Returns C set and X = table offset when room $A0 has a list. M16/X16, any DBR.

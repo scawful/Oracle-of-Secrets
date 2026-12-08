@@ -32,7 +32,7 @@ assert pc() <= $01B1A4
 org $739000 ; @manifest-org-bank=$73
 assert read4($739000) == $00000000 || read4($739000) == $FFFFFFFF, "Bank $73 OOSO slot preimage is non-empty"
 
-OOSO_EntryCount = $0021         ; 33 entries: $000..$020 ($004..$00F reserved null)
+OOSO_EntryCount = $0029         ; 41 entries: $000..$028 ($004..$00F reserved null)
 
 OOSO_Header:
   db "OOSO"                     ; +0x00: magic
@@ -304,6 +304,93 @@ OOSO_Entries:
   dl D1_GiantLeaf_PatternGrid
   dw $FFFF
 
+  ; --- Minish Canopy House ($014D) Literal GBA Minish Cap Barrel House Kit ($021..$028) ---
+  ; Entry $021: minish.giant_table (5x4, Slot 6, MC Barrel House giant leaf table + cup, solid)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $05, $04                   ; width_tiles = 5, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00, $00, $00
+  dl Minish_GiantTable_Bin
+  dl Minish_GiantTable_PatternGrid
+  dw $FFFF
+
+  ; Entry $022: minish.giant_book_stack (6x4, Slot 5, MC Barrel House wooden button shelf, OrientedVariants)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $06, $04                   ; width_tiles = 6, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00
+  db $02                        ; variant_count = 2 (0=normal, 1=mirrored)
+  db $00
+  dl Minish_GiantBookStack_VariantTable
+  dl Minish_GiantBookStack_PatternGrid
+  dw $FFFF
+
+  ; Entry $023: minish.giant_teacup (7x6, Slot 6, MC Barrel House giant teacup w/ melting candle, solid)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $07, $06                   ; width_tiles = 7, height_tiles = 6
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00, $00, $00
+  dl Minish_GiantTeacup_Bin
+  dl Minish_GiantTeacup_PatternGrid
+  dw $FFFF
+
+  ; Entry $024: minish.giant_spool_table (4x4, Slot 5, MC Barrel House golden nut/acorn bed, solid)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00, $00, $00
+  dl Minish_GiantSpoolTable_Bin
+  dl Minish_GiantSpoolTable_PatternGrid
+  dw $FFFF
+
+  ; Entry $025: minish.giant_barrel_wall (6x6, Slot 5, MC Barrel House blue swirl carpet, walkable $00)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $06, $06                   ; width_tiles = 6, height_tiles = 6
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00, $00, $00
+  dl Minish_GiantBarrelWall_Bin
+  dl Minish_GiantBarrelWall_PatternGrid
+  dw $FFFF
+
+  ; Entry $026: minish.giant_thimble_pot (3x4, Slot 5, MC Barrel House blue button plates counter, solid)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $03, $04                   ; width_tiles = 3, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00, $00, $00
+  dl Minish_GiantThimblePot_Bin
+  dl Minish_GiantThimblePot_PatternGrid
+  dw $FFFF
+
+  ; Entry $027: minish.giant_floor_planks (OrientedVariants: 0=12x8 main floor, 1=10x2 N/S alcove, walkable $00)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $0C, $08                   ; width_tiles = 12, height_tiles = 8
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00
+  db $02                        ; variant_count = 2 (0=main_12x8, 1=alcove_10x2)
+  db $00
+  dl Minish_GiantFloorPlanks_VariantTable
+  dl Minish_GiantFloorPlanks_PatternGrid
+  dw $FFFF
+
+  ; Entry $028: minish.giant_rafter_beam (OrientedVariants: 0=MC curtained window 8x4, 1=MC south doorway 4x4, BG2_UNDERLAY)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
+  db $08, $04                   ; width_tiles = 8, height_tiles = 4
+  db $00                        ; collision_kind = 0 (wall window / walkable doorway, no blocking collision)
+  db $00
+  db $02                        ; variant_count = 2 (0=north_window, 1=south_door)
+  db $00
+  dl Minish_GiantRafterBeam_VariantTable
+  dl $000000
+  dw $FFFF
+
 assert pc() == $739010+(OOSO_EntryCount*16)
 
 CartStop_VariantTable:
@@ -392,6 +479,64 @@ D1_GiantAcorn_Bin:
   incbin Data/d1_giant_acorn.bin
 D1_GiantLeaf_Bin:
   incbin Data/d1_giant_leaf.bin
+
+; Host Minish Canopy House ($014D) OOSO $021..$028 payloads in Bank $68 free gap
+; ($689A00..$689FFF, strictly after Slingshot_CodeEnd $68989B and before OOSX $68A000)
+; so Bank $73 stays cleanly below CatsCuccos4Bpp_Bank73Start ($73A800).
+pushpc
+org $689A00 ; @manifest-org-bank=$68
+MinishCanopyOOSO_Bank68Start:
+Minish_GiantBookStack_VariantTable:
+  dl Minish_GiantBookStack_Bin      : db $00 ; param 0: N-facing stack
+  dl Minish_GiantBookStackFlip_Bin  : db $00 ; param 1: mirrored step-up stack
+
+Minish_GiantTable_Bin:
+  incbin Data/minish_giant_table.bin
+Minish_GiantBookStack_Bin:
+  incbin Data/minish_giant_book_stack.bin
+Minish_GiantBookStackFlip_Bin:
+  incbin Data/minish_giant_book_stack_flip.bin
+Minish_GiantTeacup_Bin:
+  incbin Data/minish_giant_teacup.bin
+Minish_GiantSpoolTable_Bin:
+  incbin Data/minish_giant_spool_table.bin
+Minish_GiantBarrelWall_Bin:
+  incbin Data/minish_giant_barrel_wall.bin
+Minish_GiantThimblePot_Bin:
+  incbin Data/minish_giant_thimble_pot.bin
+Minish_GiantFloorPlanks_VariantTable:
+  dl Minish_GiantFloorPlanks_Bin : db $00 ; param 0: 12x8 main floor
+  dl Minish_GiantFloorAlcove_Bin : db $00 ; param 1: 10x2 N/S alcove strip
+Minish_GiantFloorPlanks_Bin:
+  incbin Data/minish_giant_floor_planks.bin
+Minish_GiantFloorAlcove_Bin:
+  incbin Data/minish_giant_floor_alcove.bin
+Minish_GiantRafterBeam_VariantTable:
+  dl Minish_GiantRafterBeam_Bin : db $00 ; param 0: north curtained window (8x4)
+  dl Minish_GiantSouthDoor_Bin  : db $00 ; param 1: glowing south doorway (4x4)
+Minish_GiantRafterBeam_Bin:
+  incbin Data/minish_giant_rafter_beam.bin
+Minish_GiantSouthDoor_Bin:
+  incbin Data/minish_giant_south_door.bin
+
+Minish_GiantTable_PatternGrid:
+  incbin Data/minish_giant_table.grid.bin
+Minish_GiantBookStack_PatternGrid:
+  incbin Data/minish_giant_book_stack.grid.bin
+Minish_GiantTeacup_PatternGrid:
+  incbin Data/minish_giant_teacup.grid.bin
+Minish_GiantSpoolTable_PatternGrid:
+  incbin Data/minish_giant_spool_table.grid.bin
+Minish_GiantBarrelWall_PatternGrid:
+  incbin Data/minish_giant_barrel_wall.grid.bin
+Minish_GiantThimblePot_PatternGrid:
+  incbin Data/minish_giant_thimble_pot.grid.bin
+Minish_GiantFloorPlanks_PatternGrid:
+  incbin Data/minish_giant_floor_planks.grid.bin
+MinishCanopyOOSO_Bank68End:
+print "MinishCanopy OOSO Bank $68 end: ", pc, " (used ", dec(MinishCanopyOOSO_Bank68End-MinishCanopyOOSO_Bank68Start), " B, free ", dec($68A000-MinishCanopyOOSO_Bank68End), " B)"
+assert pc() <= $68A000, "MinishCanopy OOSO Bank $68 payloads overlapped OOSX ($68A000)"
+pullpc
 
 Minish_Portal_PatternGrid_4x4:
   db 4, 4

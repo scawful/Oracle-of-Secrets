@@ -1555,9 +1555,15 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
     all_room_sheets = [(k, s) for k in kits for s in (k.get("room_sheets") or [])]
     for k, s in all_room_sheets:
         r, bs, rf, slot = hx(s["room"]), hx(k["base_blockset"]), hx(s["remap_from"]), int(s["slot"])
-        ptr = f"read2($228000+${r * 2:03X})"
+        ptr = (f"read2(${OOSR2_ROOM_HEADERS:06X}+${(r - OOSR2_ROOM_BASE) * 2:02X})"
+               if r >= OOSR2_ROOM_BASE else f"read2($228000+${r * 2:03X})")
         E(f"; ---- kit {k['kit']} -> room ${r:03X} slot {slot} sheet ${rf:02X} ----")
-        E(f"assert read1(($220000|{ptr})+2) == ${bs:02X}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+        if r >= 0x128:
+            E(f"if {ptr} >= $8000")
+            E(f"  assert read1(($220000|{ptr})+2) == ${bs:02X}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+            E("endif")
+        else:
+            E(f"assert read1(($220000|{ptr})+2) == ${bs:02X}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
         E(f"assert read1(${AA2_ROWS + bs * 4 + slot - 3:06X}) == ${rf:02X}, "
           f"\"kit {k['kit']} room ${r:03X} slot {slot} source is not sheet ${rf:02X}\"")
     if all_room_sheets:

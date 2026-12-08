@@ -46,6 +46,7 @@
 ; profile 43 frostpeak_caves_p0e: 49 classes, source ROM 2a05f537, base 2a05f537, kit frostpeak_caves_p0e
 ; profile 44 lw_fortune_teller_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_fortune_teller_timber
 ; profile 45 glacia_estate_first_floor: 59 classes, source ROM ce525155, base 68f81c68, kit glacia_estate_first_floor
+; profile 46 minish_canopy_house: 54 classes, source ROM 2a05f537, base 2a05f537, kit minish_canopy_house
 ; group d1 -> d1_a3052e1d: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> s3_courage: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0AC
@@ -98,8 +99,9 @@
 ; group goron_storage -> goron_storage: 10D
 ; group triforce_sanctuary -> triforce_sanctuary: 000 010
 ; group glacia_estate_first_floor -> glacia_estate_first_floor: 0DB 0CB 0BB 0BC 0BD 0AD 0CC
+; group minish_canopy_house -> minish_canopy_house: 14D
 !WALLSEL_CLASS_COUNT = 66
-!WALLSEL_PROFILE_COUNT = 45
+!WALLSEL_PROFILE_COUNT = 46
 
 ; class index per subtype-1 object ($FF = vanilla). Indexed by obj.
 WallSel_Sub1Class:
@@ -146,7 +148,7 @@ WallSel_RoomProfile:
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
   db $21, $27, $2C, $04, $11, $04, $25, $13, $25, $00, $0A, $0A, $1A, $00, $0B, $03
   db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
-  db $00, $00, $00, $00, $00, $00, $00, $25, $25, $00, $00, $00, $00, $00, $00, $25
+  db $00, $00, $00, $00, $00, $00, $00, $25, $25, $00, $00, $00, $00, $2E, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
 !WALLSEL_ABYSS_SHARED_COUNT = 7
@@ -160,7 +162,7 @@ WallSel_AbyssOnlyRooms:
   dw $0124 : db $04
   dw $FFFF
 WallSel_ProfileBase:  ; (profile-1)*CLASS_COUNT*2
-  dw $0000, $0084, $0108, $018C, $0210, $0294, $0318, $039C, $0420, $04A4, $0528, $05AC, $0630, $06B4, $0738, $07BC, $0840, $08C4, $0948, $09CC, $0A50, $0AD4, $0B58, $0BDC, $0C60, $0CE4, $0D68, $0DEC, $0E70, $0EF4, $0F78, $0FFC, $1080, $1104, $1188, $120C, $1290, $1314, $1398, $141C, $14A0, $1524, $15A8, $162C, $16B0
+  dw $0000, $0084, $0108, $018C, $0210, $0294, $0318, $039C, $0420, $04A4, $0528, $05AC, $0630, $06B4, $0738, $07BC, $0840, $08C4, $0948, $09CC, $0A50, $0AD4, $0B58, $0BDC, $0C60, $0CE4, $0D68, $0DEC, $0E70, $0EF4, $0F78, $0FFC, $1080, $1104, $1188, $120C, $1290, $1314, $1398, $141C, $14A0, $1524, $15A8, $162C, $16B0, $1734
 
 ; Place WallSel_SlotSrc/SlotLen in Bank $68 ($68C000-$68EFFF, 12,288 B) so $44E000-$44FFFF stays small as profiles scale.
 pushpc
@@ -463,6 +465,13 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $49BE, $49C8, $49AA, $49B4, $49BE, $49C8, $FFFF, $FFFF, $FFFF, $44B0
   dw $44C0, $44D0, $44E0, $3AAA, $49AA, $49B4, $49BE, $49C8, $49AA, $49B4
   dw $49BE, $49C8, $49AA, $49B4, $49BE, $49C8, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $4340, $0B68, $3E88, $4350, $1C48, $4360, $0158, $4370, $36BC, $36D4
+  dw $36EC, $3704, $1B32, $38B6, $2FAA, $2FCA, $2FEA, $300A, $302A, $304A
+  dw $0958, $306A, $308A, $25E4, $1A1C, $30AA, $30CA, $30EA, $310A, $312A
+  dw $495A, $4964, $496E, $4978, $495A, $4964, $496E, $4978, $495A, $4964
+  dw $496E, $4978, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $495A, $4964, $496E, $4978, $495A, $4964, $496E, $4978, $495A, $4964
+  dw $496E, $4978, $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
   dw $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E
@@ -761,6 +770,13 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $000E
   dw $000E, $000E, $000E, $000E, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
+  dw $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotTables_End:
 assert pc() <= $68F000, "WallSel_SlotSrc/SlotLen exceeded $68C000-$68EFFF"
 pullpc
@@ -1992,6 +2008,7 @@ pullpc
 ; kit lw_fortune_teller_timber [routed] profile lw_fortune_teller_timber: expanded_palette (sync $A8), door_frames
 ; kit lw_houses_timber [routed] profile lw_houses_timber: expanded_palette (sync $A0), door_frames
 ; kit lw_ranch_timber [routed] profile lw_ranch_timber: expanded_palette (sync $A1), door_frames
+; kit minish_canopy_house [routed] profile minish_canopy_house: expanded_palette (sync $AA), room $14D slot 5 sheet $23 (kits.asm), room $14D slot 6 sheet $1C (kits.asm)
 ; kit s1_shrine_wisdom [routed] profile s1_shrine_wisdom: expanded_palette (sync $9A), door_frames
 ; kit s3_courage [routed] profile s3_courage: expanded_palette (sync $9B), door_frames
 ; kit shrine_power_lava [routed] profile shrine_power_lava: expanded_palette (sync $8B), door_frames
@@ -2002,11 +2019,11 @@ pullpc
 !WALLSEL_KIT_ROW0 = $17
 !WALLSEL_KIT_COUNT = 5
 WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset
-  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $FF, $FF, $FF, $FF, $18, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $1B
+  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $FF, $FF, $FF, $FF, $18, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $1B, $FF
 WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep
-  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $26
+  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $26, $FF
 WallSel_ProfileSyncStyle:  ; sync style id per profile-1, $00 = none
-  db $8F, $82, $81, $00, $00, $00, $00, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $9B, $97, $98, $99, $93, $90, $92, $94, $91, $95, $96, $9A, $9C, $9D, $9E, $9F, $A6, $A0, $A1, $A2, $A3, $A4, $A5, $A7, $A8, $A9
+  db $8F, $82, $81, $00, $00, $00, $00, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $9B, $97, $98, $99, $93, $90, $92, $94, $91, $95, $96, $9A, $9C, $9D, $9E, $9F, $A6, $A0, $A1, $A2, $A3, $A4, $A5, $A7, $A8, $A9, $AA
 WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)
   db $0B, $0B, $04, $04, $0B
 WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
@@ -2033,7 +2050,7 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR3"
   dw $0150
-  db 66, 45, $17, 5
+  db 66, 46, $17, 5
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class
@@ -2044,14 +2061,14 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 15, 6, 36
+  db 15, 6, 37
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off
   dl WallSel_RowRemapTable
   dl WallSel_SyncRemapTable
   dl WallSel_ExpandedPalTable
-  db 227, 41
+  db 229, 41
   dl WallSel_SyncStreamTable
   dl WallSel_DoorFrameStyleTable
   pullns
@@ -2593,7 +2610,7 @@ WallSel_RoomSyncStyle:
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
   db $9D, $A2, $A8, $00, $8C, $00, $A0, $8E, $A0, $00, $85, $85, $92, $00, $86, $81
   db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
-  db $00, $00, $00, $00, $00, $00, $00, $A0, $A0, $00, $00, $00, $00, $00, $00, $A0
+  db $00, $00, $00, $00, $00, $00, $00, $A0, $A0, $00, $00, $00, $00, $AA, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
   PHP : REP #$30

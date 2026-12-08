@@ -173,4 +173,6 @@ MinishTinyRoom_Table:
   dw $005B : db 32, 63, 0, 63, $00
   ; D1 $4B SE Magic Mushroom chamber: "show the trick early" (D1 v4, scawful "Build v4").
   dw $004B : db 37, 58, 37, 62, $00
+  ; Canopy Minish House ($014D): full interior giant-prop room (Minish Cap scale trick).
+  dw $014D : db 6, 57, 8, 56, $00
   dw $FFFF
