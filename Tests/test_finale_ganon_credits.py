@@ -404,11 +404,11 @@ class CompiledFinaleAndCreditsTests(unittest.TestCase):
             self.assertEqual(thud_steps, [0, 2], "Both foot-plant steps must trigger SprTimerE=3 micro-quake")
             self.assertEqual(thud_sfx, [0, 2], "Both foot-plant steps must queue heavy thud SFX $07 to $012D")
 
-            # Verify Phase 3 cadence is faster (8 ticks vs 12 ticks in Phase 1)
+            # Verify Phase 3 cadence is faster (10 ticks vs 14 ticks in Phase 1)
             h.spr("SprMiscF", 2, slot=2)
             h.spr("SprGfx", 0x00, slot=2)
             h.call("Beast_StepWalkAnim", x=2)
-            self.assertEqual(h.spr("SprGfx", slot=2) & 0x0F, 8)
+            self.assertEqual(h.spr("SprGfx", slot=2) & 0x0F, 10)
         finally:
             h.close()
 
