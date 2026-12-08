@@ -213,7 +213,8 @@ YAZE_GFX_RELOCATION_BANK23_REGIONS = (
     {"start": "0x23D000", "end": "0x23FC00"},
 )
 # Exclude $5D8000-$5D9FFF (dungeon BG overrides), $5DC000-$5DDFFF (b68.1 base-ROM
-# Graveyard/Church/Bean-Vendor sheets $50/$4B/$81), and $5DFC00-$5DFD7F (OOSG tables).
+# Graveyard/Church/Bean-Vendor sheets $50/$4B/$81), and $5DFC00-$5DFFFF (OOSG v2 tables,
+# world-select block and lookup routine).
 YAZE_GFX_RELOCATION_BANK5D_REGIONS = (
     {"start": "0x5DA000", "end": "0x5DC000"},
     {"start": "0x5DE000", "end": "0x5DFC00"},
@@ -555,7 +556,7 @@ def scan_bank_ownership(
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
-        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DBFFF and $5DE000-$5DFBFF (15 KiB); base ROM Graveyard/Church/Bean sheets ($50/$4B/$81) at $5DC000-$5DDFFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
+        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DBFFF and $5DE000-$5DFBFF (15 KiB); base ROM Graveyard/Church/Bean sheets ($50/$4B/$81) at $5DC000-$5DDFFF; OOSG v2 per-world $DF-$FE window pointer tables at $5DFC00-$5DFDDF and world-select block at $5DFDE0-$5DFF01 (unclaimed slots Yaze-writable), GfxSheet_WindowWorld lookup at $5DFF10",
     }
 
     # Banks that are NOT in the dev ROM at all (asar creates them via ROM expansion)
@@ -1349,7 +1350,7 @@ def _validate_graphics_relocation_regions(
     if has_gfx_sheet_table:
         forbidden.append(("Core/gfx_sheet_table.asm_tables", 0x11FC00, 0x120000))
         forbidden.append(("base_rom_bank5d_graveyard_sheets", 0x2EC000, 0x2EE000))
-        forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2EFD80))
+        forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2F0000))
     if has_dungeon_bg_sheets:
         forbidden.append(("dungeon_bg_sheets", 0x2E8000, 0x2EA000))
     for stream_name, stream_spec in manifest.get("dungeon_stream_regions", {}).items():
@@ -2918,12 +2919,13 @@ def generate_manifest(
             span
             for span in exact_spans
             if not _span_banks(span.start_pc, span.end_pc) <= owned_bank_numbers
-            # Core/gfx_sheet_table.asm emits the 384-byte OOSG window table only to seed
-            # un-staged base ROMs; keep unclaimed $5DFC00-$5DFD7F slots writable while
-            # protecting every 1-byte ASM-claimed row patch from overrides/kits.
+            # Core/gfx_sheet_table.asm emits the 480-byte OOSG v2 window tables and the
+            # 290-byte world-select block only to seed un-staged base ROMs; keep unclaimed
+            # $5DFC00-$5DFF01 slots writable while protecting every 1-byte ASM-claimed
+            # row patch from overrides/kits (the $5DFF10 lookup stays protected).
             and not (
                 span.start_pc >= 0x2EFC00
-                and span.end_pc <= 0x2EFD80
+                and span.end_pc <= 0x2EFF02
                 and (span.end_pc - span.start_pc) > 1
             )
             and not _is_oosr_editor_sprite_ptr_seed(span.start_pc, span.end_pc)
@@ -2960,7 +2962,7 @@ def generate_manifest(
     # dedicated shared Bank $5D slices ($5DA000-$5DBFFF 8 KiB + $5DE000-$5DFBFF 7 KiB = 15 KiB),
     # completely isolated from Bank $23 $DF-$FE base streams (Dragon Ship $FA/$FB/$FC),
     # Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF
-    # b68.1 base-ROM Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables.
+    # b68.1 base-ROM Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFFFF OOSG v2 tables.
     # Legacy 2 MiB ROMs and non-OOSG manifests retain Bank $23.
     has_gfx_sheet_table = root / "Core/gfx_sheet_table.asm" in asm_sources
     use_bank5d_relocation = has_gfx_sheet_table and (
@@ -2971,7 +2973,7 @@ def generate_manifest(
             "Dedicated Yaze graphics sheet relocation in shared bank $5D ($5DA000-$5DBFFF + $5DE000-$5DFBFF, 15 KiB); "
             "isolated from Bank $23 $DF-$FE base streams ($FA/$FB/$FC), D3 sheets ($23C000-$23CFFF), "
             "Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF base ROM "
-            "Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables."
+            "Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFFFF OOSG v2 tables."
         )
         gfx_reloc_regions = [dict(r) for r in YAZE_GFX_RELOCATION_BANK5D_REGIONS]
     else:
@@ -3010,10 +3012,11 @@ def generate_manifest(
         manifest[metadata_key] = source_sheets
     if root / "Core/gfx_sheet_table.asm" in asm_sources:
         world_specs = [
-            (0, "LW", "$1B == 0 && $8A in [$00..$3F]"),
-            (1, "DW", "$1B == 0 && $8A in [$40..$7F]"),
-            (2, "Special", "$1B == 0 && $8A in [$80..$BF]"),
-            (3, "Dungeon", "$1B != 0"),
+            (0, "LW", "$1B == 0 && world_select[$8A] == 0 (default $8A in [$00..$3F])"),
+            (1, "DW", "$1B == 0 && world_select[$8A] == 1 (default $8A in [$40..$7F])"),
+            (2, "Special", "$1B == 0 && world_select[$8A] == 2 (default $8A in [$80..$BF])"),
+            (3, "Dungeon", "$1B != 0 && $A0 not in world_select rooms"),
+            (4, "Minish", "world_select[$8A] == 4 or world_select room $A0 == 4"),
         ]
         world_claims: dict[int, list[str]] = {wid: [] for wid, _, _ in world_specs}
         for metadata_key in ("source_sprite_sheets", "snowpeak_graphics"):
@@ -3037,18 +3040,18 @@ def generate_manifest(
         manifest["graphics_sheet_window"] = {
             "schema_version": 1,
             "header_magic": "OOSG",
-            "header_version": 1,
+            "header_version": 2,
             "header_snes": "0x0FFED0",
             "header_pc": "0x07FED0",
             "header_size": 32,
             "window_base": "0xDF",
             "window_count": 32,
             "default_sheet_id": "0xFF",
-            "world_count": 4,
-            "plane_stride": 128,
+            "world_count": 5,
+            "plane_stride": 160,
             "window_tables_snes": "0x5DFC00",
             "window_tables_pc": "0x2EFC00",
-            "window_tables_size": 384,
+            "window_tables_size": 480,
             "layout": "plane_soa",
             "worlds": [
                 {

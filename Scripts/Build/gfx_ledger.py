@@ -125,7 +125,7 @@ BANK_CLAIMS = [
      "sources": ["Core/Generated/source_sprite_sheets/sheet_overrides.asm",
                  "Core/Generated/source_sprite_sheets/frame_tables.asm",
                  "Data/graphics/d4_zora/frames.asm"]},
-    {"owner": "OOSG v1 per-world $DF-$FE window tables + Dungeon BG sheets", "lo": 0x5D, "hi": 0x5D,
+    {"owner": "OOSG v2 per-world $DF-$FE window tables + world-select + Dungeon BG sheets", "lo": 0x5D, "hi": 0x5D,
      "sources": ["Core/gfx_sheet_table.asm",
                  "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm",
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
@@ -514,13 +514,18 @@ def classify(sid: int, s: dict, owner: str | None, user_count: int) -> tuple[str
 
 WINDOW_BASE = 0xDF
 WINDOW_COUNT = 0x20
-WORLD_COUNT = 4
-WORLD_NAMES = {0: "LW", 1: "DW", 2: "Special", 3: "Dungeon"}
+WORLD_COUNT = 5
+WORLD_NAMES = {0: "LW", 1: "DW", 2: "Special", 3: "Dungeon", 4: "Minish"}
 OOSG_HEADER_PC = 0x07FED0
+# Header version -> world count (v1: 4 worlds; v2 adds Minish and a world-select block).
+OOSG_VERSION_WORLDS = {1: 4, 2: 5}
+OOSG_MAP_COUNT = 0xC0
+OOSG_ROOM_CAPACITY = 32
+OOSG_SELECT_SIZE = 2 + OOSG_MAP_COUNT + OOSG_ROOM_CAPACITY * 3
 
 
 def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
-    """Parse OOSG v1 ($0F:FED0) per-world $DF-$FE pointers -> {world: {sheet: pc}}."""
+    """Parse OOSG v1/v2 ($0F:FED0) per-world $DF-$FE pointers -> {world: {sheet: pc}}."""
     if len(rom_bytes) < OOSG_HEADER_PC + 32:
         return {}
     hdr = rom_bytes[OOSG_HEADER_PC:OOSG_HEADER_PC + 32]
@@ -530,8 +535,8 @@ def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
     wbase, wcount, worlds = hdr[6], hdr[7], hdr[8]
     plane_stride = int.from_bytes(hdr[10:12], "little")
     tables_snes = int.from_bytes(hdr[12:16], "little")
-    if (version != 1 or wbase != WINDOW_BASE or wcount != WINDOW_COUNT
-            or worlds != WORLD_COUNT or plane_stride != worlds * wcount):
+    if (OOSG_VERSION_WORLDS.get(version) != worlds or wbase != WINDOW_BASE
+            or wcount != WINDOW_COUNT or plane_stride != worlds * wcount):
         raise ValueError(
             f"Malformed OOSG header: version={version}, base=0x{wbase:02X}, "
             f"count={wcount}, worlds={worlds}, stride={plane_stride}"
@@ -552,6 +557,40 @@ def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
             if snes not in (0x000000, 0xFFFFFF) and (snes & 0xFFFF) >= 0x8000:
                 out[w][wbase + s] = ((bk & 0x7F) * 0x8000) + (((hi << 8) | lo) & 0x7FFF)
     return out
+
+
+def read_oosg_world_select(rom_bytes: bytes) -> tuple[list[int], dict[int, int]] | None:
+    """Parse the OOSG v2 world-select block -> (world per map $00-$BF, {room: world}).
+
+    Returns None for a ROM without an OOSG header or with a v1 header (maps
+    then read world $8A>>6 and rooms world 3).
+    """
+    if len(rom_bytes) < OOSG_HEADER_PC + 32:
+        return None
+    hdr = rom_bytes[OOSG_HEADER_PC:OOSG_HEADER_PC + 32]
+    if hdr[0:4] != b"OOSG" or int.from_bytes(hdr[4:6], "little") < 2:
+        return None
+    worlds = hdr[8]
+    select_snes = int.from_bytes(hdr[0x1C:0x20], "little")
+    if (select_snes & 0xFFFF) < 0x8000 or (select_snes & 0xFFFF) + OOSG_SELECT_SIZE > 0x10000:
+        raise ValueError(f"Malformed OOSG world-select pointer: 0x{select_snes:06X}")
+    pc = ((select_snes >> 16) & 0x7F) * 0x8000 + (select_snes & 0x7FFF)
+    block = rom_bytes[pc:pc + OOSG_SELECT_SIZE]
+    if len(block) != OOSG_SELECT_SIZE or block[0] != OOSG_MAP_COUNT or block[1] > OOSG_ROOM_CAPACITY:
+        raise ValueError(f"Malformed OOSG world-select block at pc=0x{pc:06X}")
+    maps = list(block[2:2 + OOSG_MAP_COUNT])
+    if any(w >= worlds or w == 3 for w in maps):
+        raise ValueError("OOSG world-select maps must read lw, dw, special or minish")
+    rooms: dict[int, int] = {}
+    previous = -1
+    for i in range(block[1]):
+        entry = block[2 + OOSG_MAP_COUNT + 3 * i:2 + OOSG_MAP_COUNT + 3 * i + 3]
+        room, world = entry[0] | (entry[1] << 8), entry[2]
+        if room == 0xFFFF or room <= previous or world >= worlds or world == 3:
+            raise ValueError(f"OOSG world-select room override {i} is invalid or out of order")
+        rooms[room] = world
+        previous = room
+    return maps, rooms
 
 
 def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int, list[dict]]], list[str]]:
@@ -609,7 +648,7 @@ def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int,
 
 
 def _read_extended_sheet_ptrs(rom_bytes: bytes) -> dict[int, int]:
-    """Read OOSG v1 per-world tables and Bank $23 table for IDs $DF..$FE."""
+    """Read OOSG per-world tables and Bank $23 table for IDs $DF..$FE."""
     ptrs: dict[int, int] = {}
     base_bk = 0x11FD00
     base_hi = 0x11FE00
@@ -754,7 +793,7 @@ def check_relocation_partition(
         ("sheet_overrides.py globals ($478000-$47FFFF)", 0x238000, 0x240000),
         ("dungeon_bg_overrides.py ($5D8000-$5D9FFF)", 0x2E8000, 0x2EA000),
         ("b68.1 base ROM Graveyard/Church/Bean sheets ($5DC000-$5DDFFF)", 0x2EC000, 0x2EE000),
-        ("OOSG v1 window tables ($5DFC00-$5DFD7F)", 0x2EFC00, 0x2EFD80),
+        ("OOSG v2 window tables + world-select + lookup ($5DFC00-$5DFFFF)", 0x2EFC00, 0x2F0000),
         ("Bank $62 Shrine/ShipC3 ($628000-$62FFFF)", 0x310000, 0x318000),
         ("wall_profiles.asm SlotSrc/SlotLen ($68C000-$68EFFF)", 0x344000, 0x347000),
     ]

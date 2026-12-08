@@ -46,11 +46,11 @@ import sheet_table  # noqa: E402
 
 DEFAULT_MIN_BANK = 0x20
 
-# OOSG v1 per-world $DF-$FE window pointer arrays in Bank $5D
+# OOSG v2 per-world $DF-$FE window pointer arrays in Bank $5D (stride $A0)
 OOSG_BANK_SNES = 0x5DFC00
-OOSG_HIGH_SNES = 0x5DFC80
-OOSG_LOW_SNES = 0x5DFD00
-OOSG_WORLD_COUNT = 4
+OOSG_HIGH_SNES = 0x5DFCA0
+OOSG_LOW_SNES = 0x5DFD40
+OOSG_WORLD_COUNT = 5
 OOSG_WINDOW_ROWS = 32  # $DF..$FE
 
 # ASM source files allowed to emit graphics-sheet payload streams directly.
@@ -101,7 +101,7 @@ CANONICAL_ASM_OWNED_SPANS: tuple[tuple[int, int, str, str], ...] = (
     (0x2C6000, 0x2C7000, "Dungeons/sky_elevation.asm", "Bank $58 Sky elevation"),
     (0x2CAB00, 0x2CC000, "Sprites/NPCs/syrup_hut.asm", "Bank $59 Syrup graphic pages 0-2"),
     (0x2E8000, 0x2EA000, "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm", "Bank $5D Dungeon BG sheets ($5D8000-$5D9FFF)"),
-    (0x2EFC00, 0x2EFD80, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world $DF-$FE window tables ($5DFC00-$5DFD7F)"),
+    (0x2EFC00, 0x2F0000, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v2 per-world $DF-$FE window tables, world-select block and lookup ($5DFC00-$5DFFFF)"),
     (0x310000, 0x318000, "Masks/all_masks.asm", "Bank $62 Shrine of Origins ($628000-$62BFFF) & ship_c3_somaria_chest ($62C000+)"),
     (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams, S3 DFR1 and WallSel_Data ($63BE00-$63FFFF)"),
     (0x344000, 0x347000, "Dungeons/Data/wall_profiles/wall_profiles.asm", "Bank $68 WallSel_SlotSrc + WallSel_SlotLen ($68C000-$68EFFF)"),

@@ -589,7 +589,7 @@ assert read1($00DD9D) == $22, "kit zora_dark_v10 room $037 slot 5 source is not 
 
 ; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "gfx sheet arrays moved"
-assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "OOSG window tables moved"
+assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFCA0 && GfxSheet_WindowLow == $5DFD40, "OOSG window tables moved"
 pushpc
 org $62DD80
 !WallSel_RowRemapTableBytes = 75
@@ -1937,29 +1937,29 @@ assert pc() <= $FF0000, "bank $FE kit streams exceeded $FEF600-$FEFFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16
-org $5DFCFE ; @hook module=Dungeons kind=data protected_size=1
+org $5DFD1E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>8
-org $5DFD7E ; @hook module=Dungeons kind=data protected_size=1
+org $5DFDBE ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD
 assert $F4 < !GfxSheet_Rows, "kit sheet $F4 is past the sheet table"
 org $5DFC75 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F4>>16
-org $5DFCF5 ; @hook module=Dungeons kind=data protected_size=1
+org $5DFD15 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F4>>8
-org $5DFD75 ; @hook module=Dungeons kind=data protected_size=1
+org $5DFDB5 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F4
 assert $FE < !GfxSheet_Rows, "kit sheet $FE is past the sheet table"
 org $5DFC7F ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FE>>16
-org $5DFCFF ; @hook module=Dungeons kind=data protected_size=1
+org $5DFD1F ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FE>>8
-org $5DFD7F ; @hook module=Dungeons kind=data protected_size=1
+org $5DFDBF ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FE
 assert $F3 < !GfxSheet_Rows, "kit sheet $F3 is past the sheet table"
 org $5DFC74 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F3>>16
-org $5DFCF4 ; @hook module=Dungeons kind=data protected_size=1
+org $5DFD14 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F3>>8
-org $5DFD74 ; @hook module=Dungeons kind=data protected_size=1
+org $5DFDB4 ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_F3
 pullpc

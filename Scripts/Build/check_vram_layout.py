@@ -57,7 +57,7 @@ UW_PALETTE_SET_LIMIT = 0x48    # PAL_SETS table entries
 OOSG_WINDOW_BASE = 0xDF
 OOSG_WINDOW_END = 0xFE
 OOSG_WINDOW_CAPACITY = 0x20
-OOSG_WORLD_COUNT = 4
+OOSG_WORLD_COUNT = 5  # OOSG v2: LW, DW, Special, Dungeon, Minish
 DUNGEON_WORLD_ID = 3
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 FLAG_RE = re.compile(r"^ENABLE_[A-Z0-9_]+$")
@@ -975,7 +975,7 @@ def check_kits_and_wall_profiles(
                         violations,
                         "kit_layout",
                         stem,
-                        f"{kf.name}: oosg_remaps sheet ${om_sid:02X} world {om_world} outside $DF-$FE / 0..3",
+                        f"{kf.name}: oosg_remaps sheet ${om_sid:02X} world {om_world} outside $DF-$FE / 0..{OOSG_WORLD_COUNT - 1}",
                     )
                     continue
                 if (om_slot, om_rf) in remap_keys_seen:
