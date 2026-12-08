@@ -174,7 +174,7 @@ Sprite_Ganondorf_Prep:
   LDA.b #$FF : STA.w SprHealth, X
   LDA.b #!Ganon_TotalHits : STA.w SprMiscF, X
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X ; impervious
-  LDA.w $0CAA, X : ORA.b #$04 : STA.w $0CAA, X ; persist off-camera across 512x512 Keep $012C
+  LDA.w $0CAA, X : ORA.b #$80 : STA.w $0CAA, X ; bit 7: persist & stay active off-screen across 512x512 Keep $012C
   LDA.b #$10 : STA.w SprHeight, X
   LDA.b #$FF : STA.w SprMiscD, X ; no ball yet
   STZ.w SprAction, X
