@@ -1391,9 +1391,9 @@ Ganondorf_SpawnStompWave:
 Ganondorf_SpawnFloorCollapse:
 {
   LDA.w SprSubtype, X : CMP.b #$04 : BCS .done
-  ; Full 512x512 Keep $012C already has 8 permanent OoT-style framed pits;
-  ; skip old 1-quadrant dynamic crumble squares so the arena stays crisp.
-  JSR Ganondorf_IsKeepRoom : BCS .done
+  ; Full 512x512 Keep $012C starts 100% solid and dynamically crumbles 4 symmetric
+  ; 32x32 px OoT-style pit pockets around the central Eye sanctuary on Stomp impact.
+  JSR Ganondorf_IsKeepRoom : BCS .keep_pits
   ; Sanctum $0000: vanilla Overlords $0C..$0F crumble the 4 outer platform rims.
   LDY.b #$07
   .next
@@ -1433,21 +1433,25 @@ Ganondorf_SpawnFloorCollapse:
   .type   : db $0C, $0D, $0E, $0F
   .x      : db $18, $D8, $D8, $18
   .y      : db $28, $28, $D8, $D8
-  .keep_x : db $40, $A0, $40, $A0 ; NW (x=8..11), NE (x=20..23), SW (x=8..11), SE (x=20..23)
-  .keep_y : db $50, $50, $90, $90 ; NW/NE (y=42..45), SW/SE (y=50..53)
+  ; 16-bit full-room 512x512 offsets for 4 symmetric 32x32 px OoT crumble pockets
+  ; (NW/NE/SW/SE at tiles 18..21 & 42..45, cleanly off Eye sanctuary, carpet, braziers, pots)
+  .keep_x : dw $0090, $0150, $0090, $0150
+  .keep_y : dw $0090, $0090, $0150, $0150
   .keep_dx: db $00, $10, $00, $10
   .keep_dy: db $10, $10, $20, $20 ; includes +$10 SpawnFallingTile Y bias
 }
 
-; Spawn one 16x16 Garnish $03 falling floor sub-tile for Keep $012C.
+; Spawn one 16x16 Garnish $03 falling floor sub-tile for Keep $012C (16-bit full-room coords).
 ; Entry: A = pocket index (0..3), Y = sub-tile index (0..3), X = boss slot.
 ; Preserves X. Keeps $7FF90E = #$1F (vanilla-legal 4-entry .char,Y index).
 Ganondorf_SpawnKeepPitSub:
 {
   PHX
-  TAX
-  LDA.w Ganondorf_SpawnFloorCollapse_keep_x, X : STA.b $00
-  LDA.w Ganondorf_SpawnFloorCollapse_keep_y, X : STA.b $01
+  ASL A : TAX
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_x, X : STA.b $00
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_y, X : STA.b $02
+  SEP #$20
   LDX.b #$1D
   .find_garnish
     LDA.l $7FF800, X : BEQ .got_garnish
@@ -1457,9 +1461,9 @@ Ganondorf_SpawnKeepPitSub:
   .got_garnish
   LDA.b #$03 : STA.l $7FF800, X ; Garnish03_FallingTile
   LDA.b $00 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_dx, Y : STA.l $7FF83C, X
-  LDA.b $23 : STA.l $7FF878, X
-  LDA.b $01 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_dy, Y : STA.l $7FF81E, X
-  LDA.b $21 : STA.l $7FF85A, X
+  LDA.b $01 : ADC.b #$00 : STA.l $7FF878, X
+  LDA.b $02 : CLC : ADC.w Ganondorf_SpawnFloorCollapse_keep_dy, Y : STA.l $7FF81E, X
+  LDA.b $03 : ADC.b #$00 : STA.l $7FF85A, X
   LDA.b #$1F : STA.l $7FF90E, X : STA.w $0FB4
   PLX
   RTS
