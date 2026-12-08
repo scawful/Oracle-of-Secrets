@@ -61,6 +61,7 @@ MinishTutorialPointers:
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
   JSL Act3Dialogue_InstallMessagePointers
+  JSL GoronDialogue_InstallMessagePointers
 if !ENABLE_MINISH_WORLD_CONTENT == 1
   JSL MinishWorld_InstallMessagePointers
 endif
@@ -280,3 +281,4 @@ assert pc() <= $6CD000, "KikiBanana dialogue crossed Bank $6C slice ($6CC800-$6C
 pullpc
 
 incsrc "Core/act3_dialogue_pack.asm"
+incsrc "Core/goron_dialogue_pack.asm"
