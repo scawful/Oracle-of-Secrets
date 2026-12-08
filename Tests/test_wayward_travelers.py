@@ -95,6 +95,7 @@ SUB_SWEET_GRANNY = 0x0B
 SUB_TALON = 0x10
 SUB_MC_ELDER = 0x11
 SUB_RANCH_HAND = 0x12
+SUB_MALON_DRIVER = 0x13
 SUB_WISE_ELDER = 0x0F
 SPR_ID_WAYWARD = 0x30
 HORSE_MASK_ID = 0x09
@@ -160,6 +161,8 @@ HandleIndoorCameraAndDoors = $30FE1C
 Link_CancelDash = $30FE20
 Sprite_Move = $30FE24
 Wolfos_NmiUpload = $30FE28
+Sprite_InvertSpeed_XY = $30FE2C ; ranch_cucco_roundup.asm (not exercised here)
+Sprite_BounceFromTileCollision = $30FE30
 ChurchCast_Gfx = $6B8000
 INDOORS = $1B
 ROOMH = $A1
@@ -713,7 +716,7 @@ class WaywardTravelersTest(unittest.TestCase):
             (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8), (SUB_MALON_MARKET, 0x00, 0x0248, 0x01E8)]),
             (0x00, 13, 1, 3, [(SUB_TALON, 0x00, 0x0220, 0x01E8), (SUB_RANCH_HAND, 0x00, 0x0248, 0x01E8)]),
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x0900, 0x0AC0), (SUB_MALON_MARKET, 0x00, 0x0930, 0x0AC0)]),
-            (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
+            (0x11, 18, 1, 5, [(SUB_MALON_DRIVER, 0x00, 0x0380, 0x0568)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
             # Pack 2 (Wayward MC Cast Bank $6B: Anju, Sweet Granny, Talon, MC Elder)
             (0x23, 8,  1, 2, [
@@ -753,7 +756,7 @@ class WaywardTravelersTest(unittest.TestCase):
             for slot in range(16):
                 if hc.get(SPR_STATE + slot) and hc.get(SPR_TYPE + slot) == SPR_ID_WAYWARD:
                     sub = hc.get(SPR_SUBTYPE + slot)
-                    want_oam = 10 if sub == SUB_MILK_CART else (8 if sub in (SUB_PACK_PEDDLER, SUB_TALON) else 5)
+                    want_oam = 10 if sub in (SUB_MILK_CART, SUB_MALON_DRIVER) else (8 if sub in (SUB_PACK_PEDDLER, SUB_TALON) else 5)
                     self.assertEqual(hc.get(0x7E0E40 + slot) & 0x1F, want_oam, f"OAM alloc mismatch sub=${sub:02X}")
 
         # 3. Pack Coherence Guard: if Pack 2 is live on $23 at 09:00 and hour rolls to 10:00,
@@ -776,7 +779,7 @@ class WaywardTravelersTest(unittest.TestCase):
         h = self.new_harness()
         h.put(0x10, 0x09)
         h.put(0x8A, 0x11)
-        h.put(TIME_HOURS, 18)  # Spawns Cart ($03C0,$0530) + Malon ($03D0,$0550)
+        h.put(TIME_HOURS, 18)  # OW $11 17..19 = Malon driving the cart ($0380,$0568), Pack 5
         h.put(SIDEQUEST2, 0x01)
 
         def seed(slot: int, sid: int, x: int, y: int, *, props0: int = 0x00, boss: int = 0x00) -> None:
@@ -788,7 +791,10 @@ class WaywardTravelersTest(unittest.TestCase):
 
         # Place an extra spaced $30 traveler at ($0240, $0540) to test multi-traveler radius!
         seed(10, SPR_ID_WAYWARD, 0x0240, 0x0540, props0=0x87)
-        h.put(SPR_SUBTYPE + 10, 0x00)
+        h.put(SPR_SUBTYPE + 10, SUB_MALON_DRIVER)  # same pack as the scheduled driver (pack coherence)
+        # The scheduled driver itself, already live (dedup skips a second spawn).
+        seed(12, SPR_ID_WAYWARD, 0x0380, 0x0568, props0=0x87)
+        h.put(SPR_SUBTYPE + 12, SUB_MALON_DRIVER)
 
         seed(0, 0x41, 0x0200, 0x0500)  # Slot-1 $BC guard (always cleared)
         seed(1, 0x0D, 0x03E0, 0x0560)  # Near Cart/Malon -> cleared
@@ -1189,6 +1195,101 @@ class WaywardTravelersTest(unittest.TestCase):
         ha.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
         self.assertEqual(ha.get(SPR_STATE + 2), 0x09, "Cucco ($0B) must stay live when Anju $06 is active!")
         self.assertEqual(ha.get(SPR_STATE + 3), 0x00, "Nearby enemy still cleared alongside Anju!")
+
+    def test_17_malon_driver_road_leg_pack5_trot_and_village_unchanged(self) -> None:
+        # Schedule: OW $11 17..19 is the driven cart alone (Pack 5); ranch/market keep cart + standing Malon.
+        for area, hr, exp_pack, exp_subs in (
+            (0x11, 17, 5, [SUB_MALON_DRIVER]),
+            (0x11, 19, 5, [SUB_MALON_DRIVER]),
+            (0x00, 7, 0, [SUB_MILK_CART, SUB_MALON_MARKET]),
+            (0x23, 12, 0, [SUB_MILK_CART, SUB_MALON_MARKET]),
+        ):
+            hs = self.new_harness()
+            hs.put(0x10, 0x09)
+            hs.put(0x8A, area)
+            hs.put(TIME_HOURS, hr)
+            hs.put(SIDEQUEST2, 0x01)
+            hs.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            self.assertEqual([s for s, _, _, _ in self._active_wayward(hs)], exp_subs, f"${area:02X} hr {hr}")
+            self.assertEqual(hs.get(WW_VRAM_PACK), exp_pack, f"${area:02X} hr {hr}")
+            if area == 0x11:
+                self.assertEqual(self._active_wayward(hs), [(SUB_MALON_DRIVER, 0x00, 0x0380, 0x0568)])
+
+        # Pack 5 streams the driver sheet from its Bank $58 tail slice into Slot 1 exactly like the other packs.
+        hn = self.new_harness()
+        hn.put(0x10, 0x09)
+        hn.put(0x8A, 0x11)
+        hn.call_jsl(self.labels["WaywardNpc_EnsurePack"], a=0x05, dbr=0x05)
+        self.assertEqual(hn.get(WW_VRAM_PACK), 0x05)
+        for _ in range(8):
+            hn.call_jsl(self.labels["WaywardNpc_NmiUpload"], mf=True, xf=False, dbr=0x00)
+        self.assertEqual(hn.get(WW_VRAM_STATE), 0x01)
+        self.assertTrue(all(src >> 16 == 0x58 for _, src, _ in hn.dma_transfers))
+        driver_bin = (ROOT / "Data/graphics/npcs/wayward_malon_driver_yaze_4bpp.bin").read_bytes()
+        self.assertEqual(bytes(hn.vram[0x5400 * 2:0x5800 * 2]), driver_bin)
+        s, e = self.labels["WaywardMalonDriver_GfxStart"], self.labels["WaywardMalonDriver_GfxEnd"]
+        self.assertEqual((s, e), (0x58F800, 0x590000))
+        self.assertEqual(
+            self.rom[lorom_pc(s):lorom_pc(e)],
+            (ROOT / "Data/graphics/npcs/wayward_malon_driver.4bpp").read_bytes(),
+        )
+
+        # Draw + trot: Long draws the previous SprFrame, then Main advances it from $1A (A,B,A,C).
+        h = self.new_harness()
+        slot = 2
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x11)
+        h.put16(CAM_X, 0x0300)
+        h.put16(CAM_Y, 0x0500)
+        h.set_spr_pos(0x0380, 0x0568, slot)
+        h.put(SPR_STATE + slot, 0x09)
+        h.put(SPR_SUBTYPE + slot, SUB_MALON_DRIVER)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
+        self.assertEqual(h.get(0x7E0E40 + slot) & 0x1F, 10)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(SPR_MISCA + slot, 0x00)
+        shadows = [0x6C, 0x6D, 0x6C, 0x6D]
+        frames = {
+            0: [0x40, 0x42, 0x44, 0x60, 0x62, 0x64],
+            1: [0x46, 0x48, 0x4A, 0x66, 0x68, 0x6A],
+            2: [0x46, 0x4C, 0x4E, 0x6C, 0x6E, 0x64],
+        }
+        for tick, want_frame in ((0x00, 0), (0x08, 1), (0x10, 0), (0x18, 2)):
+            h.put(0x1A, tick)
+            h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+            self.assertEqual(h.get(SPR_FRAME + slot), want_frame, f"$1A={tick:#04x}")
+            h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+            oam = h.read_oam(10)
+            self.assertEqual([c for _, _, c, _, _ in oam], frames[want_frame] + shadows, f"frame {want_frame}")
+            self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 4)
+            self.assertEqual([hi for _, _, _, _, hi in oam], [0x02] * 6 + [0x00] * 4)
+            xs = [x for x, _, _, _, _ in oam]
+            self.assertEqual((xs[1] - xs[0]) & 0xFF, 16)
+            self.assertEqual((xs[2] - xs[1]) & 0xFF, 16)
+            self.assertEqual((oam[3][1] - oam[0][1]) & 0xFF, 16)
+
+        # Facing right: H-flip props and mirrored columns, same shadows as the parked cart.
+        h.put(SPR_MISCA + slot, 0x01)
+        h.put(0x1A, 0x08)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        oam = h.read_oam(10)
+        self.assertEqual([c for _, _, c, _, _ in oam], frames[1] + shadows)
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 4)
+        sx_mid = oam[1][0]
+        self.assertEqual((oam[0][0], oam[2][0]), ((sx_mid + 16) & 0xFF, (sx_mid - 16) & 0xFF))
+        self.assertEqual(
+            (oam[6][0], oam[7][0], oam[8][0], oam[9][0]),
+            ((sx_mid - 14) & 0xFF, (sx_mid - 6) & 0xFF, (sx_mid - 3) & 0xFF, (sx_mid + 5) & 0xFF),
+        )
+
+        # Talk = standing Malon's: milk offer ($0187) and Postman parcel delivery.
+        h.put(QUEST_FLAGS, WQ_POST_START)
+        h.talk_accept = True
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x0187)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_DELIV, WQ_POST_DELIV)
+        self.assertEqual(h.get(SPR_MISCD + slot), 0x02)
 
 
 if __name__ == "__main__":

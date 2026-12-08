@@ -49,6 +49,7 @@
 !WaywardPack_McCast     = $02
 !WaywardPack_RanchMc    = $03
 !WaywardPack_Church     = $04
+!WaywardPack_MalonDriver = $05 ; Malon driving the milk cart (OW $11 road, GFX Bank $58 tail)
 !Wayward_DekuMaskId     = $01 ; Deku Mask (!CurrentMask == $01 in Masks/all_masks.asm)
 !Wayward_WolfMaskId     = $03 ; Wolf Mask (!CurrentMask == $03 in Masks/all_masks.asm)
 !Wayward_BunnyMaskId    = $04 ; Bunny Hood (!CurrentMask == $04 in Masks/all_masks.asm)
@@ -816,6 +817,8 @@ WaywardNpc_DrawMilkCartLocal:
 
   ; Emit 4x 8x8 Ground Shadows (CHR $6C/$6D, Page 0 SP4 prop $28) mirrored by facing:
   ; Left ($05==0): (SX+14/+22, SX+3/+11); Right H-flip ($05!=0): (SX-14/-6, SX-3/+5) at SY+10.
+  ; Also entered by WaywardNpc_DrawMalonDriverLocal (same 48x32 footprint).
+.emit_shadows
   STZ.b $0C
   LDA.b #$28 : STA.b $0D
   REP #$20
@@ -874,6 +877,70 @@ WaywardNpc_DrawMilkCartLocal:
 .chr_tbl
   db $40, $42, $44, $60, $62, $64 ; F0 Idle
   db $46, $42, $44, $66, $68, $6A ; F1 Nod/Hoof/Wheel
+}
+
+; ------------------------------------------------------------------------------
+; Draw Malon driving the milk cart (Pack 5, 48x32 = 6 x 16x16 OAM + the parked
+; cart's 4 x 8x8 ground shadows, LW SP4, H-flip L/R). SprFrame 0..2 = trot
+; frames A/B/C (wayward_malon_driver blocks; A and C share BR, B and C share TL).
+; Same footprint and dx/dy as WaywardNpc_DrawMilkCartLocal's slow path.
+; ------------------------------------------------------------------------------
+WaywardNpc_DrawMalonDriverLocal:
+{
+  SEP #$30
+  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
+  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_MalonDriver : BNE .skip
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+.skip
+  RTS
+
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSR WaywardNpc_CalcScreenXY
+
+  ; $06 = frame * 6 (clamped to frames 0..2)
+  LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
+    LDA.b #$00
+.frame_ok
+  STA.b $06 : ASL A : CLC : ADC.b $06 : ASL A : STA.b $06
+
+  LDA.b #$29 : STA.b $07
+  STZ.b $05
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .dir_ok
+    LDA.b #$69 : STA.b $07
+    LDA.b #$0C : STA.b $05
+.dir_ok
+
+  LDA.b #$02 : STA.b $0C
+  LDA.b $07  : STA.b $0D
+
+  LDY.b #$00
+  PHX
+  LDX.b #$00
+.tile_loop
+  PHX
+  TXA : ASL A : STA.b $04
+  CLC : ADC.b $05 : TAX
+  REP #$20
+  LDA.b $00 : CLC : ADC.w WaywardNpc_DrawMilkCartLocal_dx_tbl, X : STA.b $08
+  SEP #$20
+  LDX.b $04
+  REP #$20
+  LDA.b $02 : CLC : ADC.w WaywardNpc_DrawMilkCartLocal_dy_tbl, X : STA.b $0A
+  SEP #$20
+  PLA : PHA
+  CLC : ADC.b $06 : TAX
+  LDA.w .chr_tbl, X : STA.b $0E
+  PLX
+  JSR WaywardNpc_EmitOam
+  INX : CPX.b #$06 : BNE .tile_loop
+  PLX
+  JMP WaywardNpc_DrawMilkCartLocal_emit_shadows
+
+.chr_tbl
+  db $40, $42, $44, $60, $62, $64 ; A: donor frame 0 (legs gathered)
+  db $46, $48, $4A, $66, $68, $6A ; B: donor frame 1 (stride)
+  db $46, $4C, $4E, $6C, $6E, $64 ; C: donor frame 3 (other stride)
 }
 
 ; ------------------------------------------------------------------------------
@@ -1122,11 +1189,16 @@ Sprite_WaywardVillager_Long:
   CMP.b #!Sub_Wayward_Talon        : BEQ .draw_talon
   CMP.b #!Sub_Wayward_McElder      : BEQ .draw_mc_elder
   CMP.b #!Sub_Wayward_RanchHand    : BEQ .draw_ranch_hand
+  CMP.b #!Sub_Wayward_MalonDriver  : BEQ .draw_driver
     JSR WaywardNpc_DrawWave2Villager
     BRA .draw_done
 
 .draw_cart
   JSR WaywardNpc_DrawMilkCartLocal
+  BRA .draw_done
+
+.draw_driver
+  JSR WaywardNpc_DrawMalonDriverLocal
   BRA .draw_done
 
 .draw_malon
@@ -1614,11 +1686,9 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $23, 10, 13, $01, $01 : dw $0910, $0AC0
-  db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568
   ; --- Malon (Wayward Milk Stand) ($01, Pack 0, active=true) ---
   db !Sub_Wayward_MalonMarket, $00,  6,  9, $01, $00 : dw $0248, $01E8
   db !Sub_Wayward_MalonMarket, $23, 10, 13, $01, $00 : dw $0940, $0AC0
-  db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580
   ; --- Pack Peddler ($02, Pack 1, active=true) ---
   db !Sub_Wayward_PackPeddler, $23, 10, 13, $81, $01 : dw $0750, $09F0
   db !Sub_Wayward_PackPeddler, $23, 14, 17, $00, $01 : dw $0750, $09F0
@@ -1644,6 +1714,8 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_McElder,     $23, 18,  9, $00, $00 : dw $0790, $09F0
   ; --- Ranch Dairy Hand (Toto Ranch) ($12, Pack 3, active=true) ---
   db !Sub_Wayward_RanchHand,   $00, 10, 19, $01, $00 : dw $0248, $01E8
+  ; --- Malon Driving the Milk Cart (OW $11 road) ($13, Pack 5, active=true) ---
+  db !Sub_Wayward_MalonDriver, $11, 17, 19, $01, $00 : dw $0380, $0568
 ; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ===
 
   db $FF ; End of schedule table
@@ -1722,7 +1794,7 @@ endif
   ; Select pack (0=Wave 1 Bank $34, 1=Wave 2 Bank $34, 2=Wayward McCast Bank $6B, 3=Ranch McCast Bank $6B)
   SEP #$20
   LDA.l WaywardNpc_VramPack
-  CMP.b #!WaywardPack_Church+1 : BCC + : LDA.b #$00 : +
+  CMP.b #!WaywardPack_MalonDriver+1 : BCC + : LDA.b #$00 : +
   REP #$20
   AND.w #$00FF : TAY
   SEP #$20
@@ -1798,12 +1870,14 @@ endif
   db WaywardMcCast_GfxStart>>16
   db RanchMcCast_GfxStart>>16
   db ChurchCast_Gfx>>16
+  db WaywardMalonDriver_GfxStart>>16
 .pack_base
   dw WaywardWave1_GfxStart&$FFFF
   dw WaywardWave2_GfxStart&$FFFF
   dw WaywardMcCast_GfxStart&$FFFF
   dw RanchMcCast_GfxStart&$FFFF
   dw ChurchCast_Gfx&$FFFF
+  dw WaywardMalonDriver_GfxStart&$FFFF
 }
 
 ; Pack 0: Wave 1 (2,048 B = 16 x 16x16 blocks — Horse & Milk Cart + Malon 4 poses)
@@ -2607,6 +2681,7 @@ Sprite_WaywardVillager_Main_Long:
   CMP.b #!Sub_Wayward_Talon        : BNE + : JSR WaywardSub_Talon_Main       : BRA .ret : +
   CMP.b #!Sub_Wayward_McElder      : BNE + : JSR WaywardSub_McElder_Main     : BRA .ret : +
   CMP.b #!Sub_Wayward_RanchHand    : BNE + : JSR WaywardSub_RanchHand_Main   : BRA .ret : +
+  CMP.b #!Sub_Wayward_MalonDriver  : BNE + : JSR WaywardSub_MalonDriver_Main : BRA .ret : +
   JSR WaywardSub_Elder_Main
 .ret
   PLB
@@ -2692,6 +2767,22 @@ WaywardSub_MilkCart_Main:
   LDA.b #$1E : STA.w SprTimerA, X
 .done
   RTS
+}
+
+; Malon driving the milk cart (OW $11 road leg). Trot cycle A,B,A,C (8 frames
+; per step; computed without a table because DBR = $00 here), then the same
+; talk as the standing Malon: milk sale + Postman parcel delivery.
+WaywardSub_MalonDriver_Main:
+{
+  LDA.b $1A : LSR #3 : AND.b #$03
+  LSR A : BCC .gathered       ; A = step >> 1, C = step & 1
+    INC A                     ; step 1 -> B (1), step 3 -> C (2)
+    BRA .set_frame
+.gathered
+  LDA.b #$00                  ; steps 0, 2 -> A (0)
+.set_frame
+  STA.w SprFrame, X
+  JMP WaywardSub_MalonMarket_Main
 }
 
 WaywardSub_MalonMarket_Main:
@@ -2986,6 +3077,22 @@ WaywardSub_Elder_Main:
 incsrc "Sprites/NPCs/ranch_cucco_roundup.asm"
 
 WaywardMcCast_Bank6BEnd:
-assert pc() <= $6C0000, "Wayward MC Cast Bank $6B slice exceeded $6BFFFF!"
-print "Bank6B Wayward MC Cast End:       ", pc, " (", dec($6C0000-pc()), " B free in slice, used ", dec(WaywardMcCast_Bank6BEnd-WaywardMcCast_Bank6BStart), " B)"
+assert pc() <= $6BE400, "Wayward MC Cast Bank $6B slice exceeded $6BE3FF (Puffstool at $6BE400)"
+print "Bank6B Wayward MC Cast End:       ", pc, " (", dec($6BE400-pc()), " B free in slice, used ", dec(WaywardMcCast_Bank6BEnd-WaywardMcCast_Bank6BStart), " B)"
+pullpc
+
+; ==============================================================================
+; Bank $58 Tail ($58F800..$58FFFF): Pack 5 GFX
+; Attract royal scenes own $58F000 and end near $58F7AE; the bank_overlap gate
+; reports any growth into this slice.
+; ==============================================================================
+pushpc
+org $58F800 ; @manifest-org-bank=$58
+; Pack 5: Malon driving the milk cart (2,048 B = 16 x 16x16 blocks — trot frames A/B/C, 48x32)
+WaywardMalonDriver_GfxStart:
+  incbin "Data/graphics/npcs/wayward_malon_driver.4bpp"
+WaywardMalonDriver_GfxEnd:
+assert WaywardMalonDriver_GfxEnd-WaywardMalonDriver_GfxStart == $0800, "Malon driver GFX must be 2048 bytes"
+assert (WaywardMalonDriver_GfxStart>>16) == ((WaywardMalonDriver_GfxEnd-1)>>16), "Malon driver DMA source crossed bank"
+assert pc() == $590000, "Malon driver GFX must fill exactly $58F800-$58FFFF"
 pullpc

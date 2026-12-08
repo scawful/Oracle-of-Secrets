@@ -1292,6 +1292,75 @@ def run_savemenu_vblank(rt: LakeSnesRuntime, out_dir: Path | None, run_label: st
     )
 
 
+def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: str) -> dict[str, Any]:
+    """Malon drives the milk cart on the OW $11 road (17-19); the villages keep the parked cart + Malon."""
+    ctx = ScenarioCtx("malon_driver_ow11", rt, out_dir, run_label)
+    rt.boot_to_playable()
+    base = [*DEFAULT_POST_INTRO_KALYXO, {"addr": SRAM_SIDE_QUEST2, "value": 0x01}]
+
+    def wayward() -> list[dict[str, int]]:
+        return [s for s in rt.list_active_sprites() if s["type"] == 0x30]
+
+    # OW $11 at 17:00: the entrance is north of the driver's stand ($0380, $0568). Pass the
+    # cart on its west side (its hitbox stops a straight walk south) and stand south-west of it.
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 17}])
+    rt.load_overworld(0x0008, 0x11)
+    rt.step(12, "DOWN")
+    _walk_noclip_to(rt, 0x0340, 0x0530, y_first=False, max_steps=120, settle_frames=4)
+    _walk_noclip_to(rt, 0x0340, 0x0598, y_first=True, max_steps=120, settle_frames=24)
+    drivers = [s for s in wayward() if s["subtype"] == 0x13]
+    pack = rt.u8(0x7F57F1)
+    vram_state = rt.u8(0x7F57EA)
+    trot: list[list[int]] = []
+    for i in range(4):  # $1A phases 8 frames apart: A, B, A, C
+        p = ctx.check_lit_playable(f"ow11_driver_{i}", expected_modules=(0x09,))
+        tiles = sorted({e.tile for e in rt.read_oam_entries(only_visible=True) if e.page == 1 and 0x40 <= e.tile <= 0x6F})
+        trot.append(tiles)
+        ctx.capture(f"ow11_driver_{i}", f"hr={rt.u8(WRAM_TIME_HOURS)} pack={pack} drivers={len(drivers)} chr={[hex(t) for t in tiles]}")
+        rt.step(8)
+
+    # Talk: walk up from the south until the cart's hitbox stops Link, then press A.
+    _walk_noclip_to(rt, 0x0380, 0x0598, y_first=False, max_steps=60, settle_frames=4)
+    rt.step(32, "UP")
+    rt.tap("A", 4, 30)
+    talk = rt.probe()
+    ctx.capture("ow11_driver_talk", f"module=0x{talk['module']:02X} msg_sub={talk['msg_sub']}")
+    for _ in range(12):
+        rt.tap("A", 4, 20)
+
+    # OW $23 at 12:00: parked cart + standing Malon at the east-road stand (unchanged).
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 9}])
+    rt.load_overworld(0x00FE, 0x23)
+    _walk_to_wayward_stand(rt, 0x0AD8)
+    rt.w8(WRAM_TIME_HOURS, 12)
+    rt.step(24)
+    village23 = sorted(s["subtype"] for s in wayward())
+    pack23 = rt.u8(0x7F57F1)
+    ctx.check_lit_playable("ow23_village", expected_modules=(0x09,))
+    ctx.capture("ow23_village", f"hr=12 pack={pack23} subtypes={[hex(s) for s in village23]}")
+
+    ctx.metrics.update({
+        "ow11_drivers": drivers,
+        "ow11_pack": pack,
+        "ow11_vram_state": vram_state,
+        "ow11_trot_chr": [[hex(t) for t in tiles] for tiles in trot],
+        "ow11_talk_module": f"0x{talk['module']:02X}",
+        "ow23_subtypes": village23,
+        "ow23_pack": pack23,
+    })
+    if len(drivers) != 1:
+        ctx.add_finding("malon_driver_missing", "error", f"Expected one $30/$13 on OW $11 at 17:00, got {drivers}", location="area:0x11")
+    if pack != 0x05 or vram_state != 0x01:
+        ctx.add_finding("malon_driver_pack", "error", f"Slot 1 pack={pack} state={vram_state}, expected pack 5 loaded", location="area:0x11")
+    if len({tuple(t) for t in trot}) < 2:
+        ctx.add_finding("malon_driver_no_trot", "error", f"Driver CHR never changed across $1A phases: {trot}", location="area:0x11")
+    if talk["module"] != 0x0E:
+        ctx.add_finding("malon_driver_no_talk", "warning", f"A beside the driver left module=0x{talk['module']:02X}", location="area:0x11")
+    if village23 != [0x00, 0x01] or pack23 != 0x00:
+        ctx.add_finding("village_cart_changed", "error", f"OW $23 12:00 subtypes={village23} pack={pack23}, expected cart+Malon on pack 0", location="area:0x23")
+    return ctx.finalize(f"OW $11 driver={len(drivers)} pack={pack} trot_sets={len({tuple(t) for t in trot})}; OW $23 {village23}")
+
+
 SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("intro_rain_impa", "Part 0 Storm Rain + Impa Color Math", run_intro_rain_impa),
     ScenarioDef("intro_stalfos_patrol", "Intro OW $23 Stalfos Patrol & Slot-1 Integrity", run_intro_stalfos_patrol),
@@ -1301,6 +1370,7 @@ SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("wayward_day_night", "Wayward Village OW $23 Day & Night", run_wayward_day_night),
     ScenarioDef("wayward_horse_shadow_perf", "Wayward OW $23 Milk Cart & Epona Shadow/Perf", run_wayward_horse_shadow_perf),
     ScenarioDef("ranch_epona_and_ow11", "Toto Ranch Epona Bow & OW $11 West Crossing", run_ranch_epona_and_ow11),
+    ScenarioDef("malon_driver_ow11", "Malon Drives the Milk Cart on OW $11 (17-19) & Village Cart Unchanged", run_malon_driver_ow11),
     ScenarioDef("potion_shop_rm0109", "Potion Shop Rm $0109 Lighting & Dark Bit", run_potion_shop_rm0109),
     ScenarioDef("wayward_talk_dialogue_nmi", "Wayward Talk Dialogue $17=$02 NmiArbiter Yield", run_wayward_talk_dialogue_nmi),
     ScenarioDef("vasu_ring_shop_rm0102", "Vasu Ring Shop Rm $0102 Sheet & OAM", run_vasu_ring_shop_rm0102),
