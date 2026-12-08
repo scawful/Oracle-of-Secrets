@@ -168,6 +168,7 @@ LinkItem_FishingRod:
     TYX
     JSL SpritePrep_Floater ; just call it there
     PLX
+    LDA.b #$07 : STA.l $7E012E ; SFX2.$07 cast fwoosh
   +
   CPX.b #$02 : BCS .rod_out
     JMP .exit
@@ -210,6 +211,8 @@ LinkItem_FishingRod:
     LDA.b #$FF : STA.w SprTimerD, Y
     LDA.b #$20 : STA.w $0F80, Y ; Gravity
     JSR Fishing_InitCaughtFish ; Y = prize slot; retarget $D2 fish after CloudBridge_Prep
+    LDA.b #$13 : STA.l $7E012F ; SFX3.$13 catch yank
+    LDA.b #$28 : STA.l $7E012E ; SFX2.$28 splash out of water
 
   .noPrize
   LDA.b #$02 : STA.l $7F5BA2 ; set fishing rod state to pulling back
@@ -524,6 +527,8 @@ Sprite_Floater:
       JSL GetRandomInt : AND #$3F
       CLC : ADC.b #$0F : STA.w SprTimerA, X ; wiggling timer
       INC.w SprMiscB, X ; we have a fish on line
+      JSL Sprite_SpawnSmallSplash
+      LDA.b #$28 : STA.l $7E012E ; SFX2.$28 fish bite splash
 
     .noWigglingYet
 
@@ -577,6 +582,7 @@ Sprite_Floater:
     .water_tile_last
     INC.w SprMiscG, X ; Set that so we know floater is in water!
     JSL Sprite_SpawnSmallSplash
+    LDA.b #$28 : STA.l $7E012E ; SFX2.$28 bobber water splash
 
     JSL GetRandomInt : AND #$3F
     CLC : ADC #$3F : STA.w SprTimerD, X
