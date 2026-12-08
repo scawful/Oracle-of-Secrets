@@ -1505,18 +1505,22 @@ def scan_rom_sprite_compat(
                         "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                     })
 
-            # Read sprite list for (m, phase), separating OW overlords/spawners ($F3-$FF)
+            # Read sprite list for (m, phase), separating OW overlords/spawners ($F3-$FF).
+            # Child screens of multi-screen areas (m != parent: Large/Wide/Tall) never have
+            # their own sprite stream loaded at runtime ($8A always resolves to parent, whose
+            # stream spans 0..63 across all child quadrants), so skip unreachable child streams.
             sprs: list[tuple[int, int, int]] = []
-            if m < 0xA0:
-                ptr = ctp.read_u16(rom, OW_SPR_PTRS_EXPANDED[phase] + m * 2)
-                p = ctp.snes_to_pc(0x090000 | ptr) if ptr >= 0x8000 else -1
-            else:
-                nt_key = ("sprite_phase0", "sprite_phase1", "sprite_phase2")[phase]
-                if nt_key in native_tables:
-                    ptr = ctp.read_u16(rom, native_tables[nt_key] + m * 2)
-                    p = ctp.snes_to_pc((tail_bank << 16) | ptr) if ptr >= 0x8000 else -1
+            is_child_screen = m != parent
+            p = -1
+            if not is_child_screen:
+                if m < 0xA0:
+                    ptr = ctp.read_u16(rom, OW_SPR_PTRS_EXPANDED[phase] + m * 2)
+                    p = ctp.snes_to_pc(0x090000 | ptr) if ptr >= 0x8000 else -1
                 else:
-                    p = -1
+                    nt_key = ("sprite_phase0", "sprite_phase1", "sprite_phase2")[phase]
+                    if nt_key in native_tables:
+                        ptr = ctp.read_u16(rom, native_tables[nt_key] + m * 2)
+                        p = ctp.snes_to_pc((tail_bank << 16) | ptr) if ptr >= 0x8000 else -1
 
             catalog_actors = []
             if p >= 0:
@@ -1533,7 +1537,7 @@ def scan_rom_sprite_compat(
             if catalog is not None:
                 scene = {"scope": "ow", "area": m, "parent_map": parent, "phase": phase, "spriteset": sg,
                          "loaded_sheets": sheets, "effective_sheets": eff_sheets}
-                if p < 0 or p >= len(rom) or rom[p] != 0xFF:
+                if not is_child_screen and (p < 0 or p >= len(rom) or rom[p] != 0xFF):
                     scene["read_error"] = "invalid or unterminated sprite stream"
                 scene["actors"] = [_catalog_placement(*actor, scene, contracts) for actor in catalog_actors]
                 catalog.append(scene)
