@@ -134,8 +134,8 @@
         16,
         16
       ],
-      "pixel_sha256": "d232d489befa92467aca312fabaefce35709ae8300e1e6bfe774f1275e71926a",
-      "approved_input_sha256": "66629dded646833def44445f496647b7ce76a511757d795f995e4c29a4f41b2d"
+      "pixel_sha256": "f97415e0c4cbae615af7960797d6aea48ffd0f0fb5869be7b59540a198e630e8",
+      "approved_input_sha256": "f97415e0c4cbae615af7960797d6aea48ffd0f0fb5869be7b59540a198e630e8"
     },
     {
       "id": "ball_b",
@@ -148,8 +148,8 @@
         16,
         16
       ],
-      "pixel_sha256": "cb6c640b66bfb12db018d7494261af2d3c2360817504dacd7b323a1b145bb750",
-      "approved_input_sha256": "ac7f32277d4d07ed66c929a43136f21accec7b9753c058af7bccb35aa3e5b8c7"
+      "pixel_sha256": "9b4d4ff4a2c292b1bd5be85f46981566f19fb10276e4c98877ffdfddfd96870a",
+      "approved_input_sha256": "9b4d4ff4a2c292b1bd5be85f46981566f19fb10276e4c98877ffdfddfd96870a"
     },
     {
       "id": "cast_ready",
@@ -330,8 +330,8 @@
         16,
         16
       ],
-      "pixel_sha256": "fb113277fc67032e52073669f31fa013e375eb57891e19db5ed12558ff21b591",
-      "approved_input_sha256": "fb113277fc67032e52073669f31fa013e375eb57891e19db5ed12558ff21b591"
+      "pixel_sha256": "36e114b136bae3293d0932077ef1f233d33151d0a3b66d9088215453974c574a",
+      "approved_input_sha256": "36e114b136bae3293d0932077ef1f233d33151d0a3b66d9088215453974c574a"
     },
     {
       "id": "spark_b",
@@ -344,8 +344,8 @@
         16,
         16
       ],
-      "pixel_sha256": "c1152f2d29bed3bb0fa2f6572ae8a45c42ba183f17ad97a89bcfd504b1e4f341",
-      "approved_input_sha256": "c1152f2d29bed3bb0fa2f6572ae8a45c42ba183f17ad97a89bcfd504b1e4f341"
+      "pixel_sha256": "fc469611a4146696c3052dfb8f020dfe7dd0dae6ca1550f1ae39973b2f7d331e",
+      "approved_input_sha256": "fc469611a4146696c3052dfb8f020dfe7dd0dae6ca1550f1ae39973b2f7d331e"
     },
     {
       "id": "smash_a",
@@ -358,8 +358,8 @@
         16,
         16
       ],
-      "pixel_sha256": "2df57b39f6df01be54e734996d54ab6cf62e3859687394f1c0d9a20d82209b04",
-      "approved_input_sha256": "2df57b39f6df01be54e734996d54ab6cf62e3859687394f1c0d9a20d82209b04"
+      "pixel_sha256": "4c6aec68b7920a738514408958ea2208aeb437ece4f13889e6ff2ad4b505a054",
+      "approved_input_sha256": "4c6aec68b7920a738514408958ea2208aeb437ece4f13889e6ff2ad4b505a054"
     }
   ],
   "runtime": {
