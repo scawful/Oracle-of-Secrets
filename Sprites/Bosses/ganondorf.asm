@@ -161,6 +161,16 @@ Sprite_Ganondorf_Prep:
     PLB
     RTL
   .prep_alive
+  ; Keep $012C (full 512x512): anchor Ganondorf dead-center on the Eye sanctuary
+  ; ($0100, $00E8) from Frame 0 so Intro never spawns at an un-clamped SprYH=$04.
+  JSR Ganondorf_IsKeepRoom : BCC .prep_pos_ok
+    REP #$20
+    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$0100 : STA.b $00
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$00E8 : STA.b $02
+    SEP #$20
+    LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
+    LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  .prep_pos_ok
   LDA.b #$FF : STA.w SprHealth, X
   LDA.b #!Ganon_TotalHits : STA.w SprMiscF, X
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X ; impervious
@@ -1426,7 +1436,9 @@ Ganondorf_SpawnStompWave:
 Ganondorf_SpawnFloorCollapse:
 {
   LDA.w SprSubtype, X : CMP.b #$04 : BCS .done
-  JSR Ganondorf_IsKeepRoom : BCS .keep_pits
+  ; Full 512x512 Keep $012C already has 8 permanent OoT-style framed pits;
+  ; skip old 1-quadrant dynamic crumble squares so the arena stays crisp.
+  JSR Ganondorf_IsKeepRoom : BCS .done
   ; Sanctum $0000: vanilla Overlords $0C..$0F crumble the 4 outer platform rims.
   LDY.b #$07
   .next
