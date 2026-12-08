@@ -49,19 +49,27 @@ SRC_DIR = OUT_DIR / "src"
 OBJ_DATA_DIR = REPO_ROOT / "Dungeons" / "Objects" / "Data"
 KIT_JSON = REPO_ROOT / "Dungeons" / "Data" / "kits" / "minish_canopy_house.kit.json"
 
-# Exact Room $014D native Dungeon Palette (index 0x02, ROM PC 0xDD734 + 2*180) LO rows (indices 1..7, BGR555).
-PAL05_ROWS: dict[int, list[int]] = {
-    2: [0x14A7, 0x214F, 0x21B3, 0x3215, 0x3EBA, 0x56F8, 0x6B7C],  # warm oak wood & cream
-    3: [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1ABA, 0x29F5],  # slate/silver/white + gold/chestnut
-    4: [0x14A7, 0x214F, 0x21B3, 0x3258, 0x64C8, 0x7DAF, 0x7FFF],  # wood + royal/sky blue + white
-    7: [0x14A7, 0x2D24, 0x39A7, 0x4609, 0x460A, 0x5ED1, 0x6B36],  # deep brown + teal/aqua/porcelain
-}
-
-def bgr555_to_rgb(w: int) -> tuple[int, int, int]:
-    return ((w & 0x1F) * 255 // 31, ((w >> 5) & 0x1F) * 255 // 31, ((w >> 10) & 0x1F) * 255 // 31)
+# Room $014D exclusive Minish Cap Barrel House LO rows (sync_style 0xAA, WallSel_ExpandedPal).
+# Sampled directly from GBA Minish Cap Barrel House (Minish Houses.png) and converted to SNES BGR555.
+# Only LO halves (indices 1..7) are spliced; HI halves (vanilla house walls) remain untouched (0 other rooms affected).
+def rgb_to_bgr555(r: int, g: int, b: int) -> int:
+    return ((r * 31 // 255) & 0x1F) | (((g * 31 // 255) & 0x1F) << 5) | (((b * 31 // 255) & 0x1F) << 10)
 
 PAL05_RGB: dict[int, list[tuple[int, int, int]]] = {
-    row: [bgr555_to_rgb(c) for c in cols] for row, cols in PAL05_ROWS.items()
+    # Row 2 LO: Warm golden MC Barrel House wood (floorboards, button shelf, window valence)
+    2: [(74, 57, 33), (139, 107, 57), (181, 148, 82), (214, 189, 107), (239, 222, 132), (247, 239, 173), (255, 255, 230)],
+    # Row 3 LO: Golden yellow MC Nut Bed + crisp white pillow
+    3: [(74, 49, 24), (156, 107, 24), (214, 165, 24), (247, 206, 33), (255, 239, 99), (189, 189, 197), (255, 255, 255)],
+    # Row 4 LO: Rich MC Barrel House Blue (swirl carpet, blue curtains, blue button plates) + wood frame
+    4: [(41, 49, 115), (66, 99, 197), (90, 140, 239), (132, 189, 255), (189, 230, 255), (165, 132, 66), (230, 206, 115)],
+    # Row 5 LO: Lush MC Leaf Green (giant leaf table + arched green window glass) + warm wood trim
+    5: [(41, 74, 33), (57, 132, 41), (99, 189, 57), (156, 230, 99), (148, 115, 57), (206, 173, 99), (247, 247, 214)],
+    # Row 7 LO: Warm MC Giant Porcelain Teacup + creamy melting candle wax
+    7: [(66, 82, 99), (115, 140, 165), (165, 197, 214), (214, 239, 247), (181, 156, 115), (230, 214, 165), (255, 255, 239)],
+}
+
+PAL05_ROWS: dict[int, list[int]] = {
+    row: [rgb_to_bgr555(*c) for c in cols] for row, cols in PAL05_RGB.items()
 }
 
 # Prop specifications:
@@ -69,15 +77,15 @@ PAL05_RGB: dict[int, list[tuple[int, int, int]]] = {
 #   col_mode: "solid", "walkable", "underlay", "none"
 PROP_SPECS = [
     # Slot 5 (remap $23, chars $140..$17F)
-    ("giant_floor_planks", 0x027, 5, [2],    "walkable", False),  # 8x4 (tiled 4x from 2x4 MC floorboards)
-    ("giant_rafter_beam",  0x028, 5, [2, 7], "none",     False),  # 8x4 MC curtained north window (BG2_UNDERLAY)
-    ("giant_barrel_wall",  0x025, 5, [7],    "walkable", False),  # 6x6 MC blue swirl carpet
-    ("giant_book_stack",   0x022, 5, [2],    "solid",    True),   # 6x4 MC wooden button shelf (OrientedVariants)
-    ("giant_thimble_pot",  0x026, 5, [2, 4], "solid",    False),  # 3x4 MC blue button plates counter
-    ("giant_spool_table",  0x024, 5, [3],    "solid",    False),  # 4x4 MC golden nut/acorn bed
+    ("giant_floor_planks", 0x027, 5, [2],       "walkable", False),  # 8x4 MC golden floorboards
+    ("giant_rafter_beam",  0x028, 5, [4, 5],    "none",     False),  # 8x4 MC blue curtains + green glass window (BG2_UNDERLAY)
+    ("giant_barrel_wall",  0x025, 5, [4],       "walkable", False),  # 6x6 MC rich blue swirl carpet
+    ("giant_book_stack",   0x022, 5, [2],       "solid",    True),   # 6x4 MC golden wooden button shelf (OrientedVariants)
+    ("giant_thimble_pot",  0x026, 5, [4],       "solid",    False),  # 3x4 MC blue button plates counter (blue + wood)
+    ("giant_spool_table",  0x024, 5, [3],       "solid",    False),  # 4x4 MC golden nut/acorn bed
     # Slot 6 (remap $1C, chars $180..$1BF)
-    ("giant_teacup",       0x023, 6, [7],    "solid",    False),  # 7x6 MC giant teacup + melting candle
-    ("giant_table",        0x021, 6, [2, 7], "solid",    False),  # 5x4 MC giant leaf table + cup
+    ("giant_teacup",       0x023, 6, [7],       "solid",    False),  # 7x6 MC porcelain teacup + creamy melting candle
+    ("giant_table",        0x021, 6, [5],       "solid",    False),  # 5x4 MC lush green leaf table + cup
 ]
 
 SLOT_CHAR_BASE = {5: 0x140, 6: 0x180}
@@ -185,8 +193,8 @@ def extract_literal_mc_donors() -> None:
     window = mirror_lr(src.crop((88, 0, 152, 32)))
     window.save(SRC_DIR / "giant_rafter_beam.png")
 
-    # 3. Blue swirl carpet (6x6 = 48x48, 4-way symmetric 24x24 quadrant)
-    q = quantize_luma_ramp(src.crop((96, 42, 120, 66)), 7, [2, 3, 5, 6])
+    # 3. Blue swirl carpet (6x6 = 48x48, 4-way symmetric 24x24 quadrant mapped onto Row 4 rich MC blue ramp)
+    q = quantize_luma_ramp(src.crop((96, 42, 120, 66)), 4, [2, 3, 4, 5])
     carpet = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
     carpet.paste(q, (0, 0))
     carpet.paste(q.transpose(Image.FLIP_LEFT_RIGHT), (24, 0))
@@ -419,22 +427,35 @@ def build_all() -> dict[Path, bytes]:
     }
     outputs[OUT_DIR / "layout.json"] = (json.dumps(layout, indent=1) + "\n").encode("utf-8")
 
+    splices = [
+        {"first": (row - 2) * 15, "words": [f"${w:04X}" for w in PAL05_ROWS[row]]}
+        for row in (2, 3, 4, 5, 7)
+    ]
     kit = {
         "kit": "minish_canopy_house",
         "inventory_id": "M1C",
         "verdict": "routed",
+        "profile": "minish_canopy_house",
+        "sync_style": "0xAA",
         "note": (
             "Canopy Minish House ($014D) literal GBA Minish Cap Barrel House props kit: "
             "Slot 5 ($23 -> $140..$17F, Bank $44) floorboards, curtained window, blue swirl carpet, "
             "button shelf, blue button plates counter, golden nut bed; "
             "Slot 6 ($1C -> $180..$1BF, Bank $FE) giant porcelain teacup w/ melting candle, "
             "giant leaf table. Donor: Game Boy Advance - The Legend of Zelda_ The Minish Cap - "
-            "Maps - Minish Houses.png. Shaded strictly onto Room $014D Palette 0x05 LO rows (0 CGRAM writes). "
+            "Maps - Minish Houses.png. Exclusive room-scoped expanded_palette (sync_style 0xAA, "
+            "LO rows 2/3/4/5/7 spliced onto base house palette 0x04; 0 other rooms affected). "
             "GENERATED by Scripts/Generate/build_minish_canopy_props.py."
         ),
         "rooms": ["14D"],
         "base_blockset": "0x03",
+        "base_palette": "0x04",
         "stream_bank": "0x45",
+        "expanded_palette": {
+            "copy_of": "0x04",
+            "copy_offset": "0x0168",
+            "splices": splices,
+        },
         "room_sheets": [
             {
                 "room": "14D",
@@ -459,6 +480,16 @@ def build_all() -> dict[Path, bytes]:
         ],
     }
     outputs[KIT_JSON] = (json.dumps(kit, indent=1) + "\n").encode("utf-8")
+    profile_json = REPO_ROOT / "Dungeons" / "Data" / "wall_profiles" / "minish_canopy_house.words.json"
+    profile_doc = {
+        "profile": "minish_canopy_house",
+        "source_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
+        "base_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
+        "reference_rom_sha256": None,
+        "note": "Room $014D palette-only sync profile (0 wall-class overrides; activates sync_style 0xAA expanded_palette).",
+        "classes": {},
+    }
+    outputs[profile_json] = (json.dumps(profile_doc, indent=1) + "\n").encode("utf-8")
     return outputs
 
 

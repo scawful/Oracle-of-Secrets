@@ -1,8 +1,8 @@
 {
  "schema_version": 2,
  "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
- "slot5_tiles_used": 54,
- "slot6_tiles_used": 61,
+ "slot5_tiles_used": 51,
+ "slot6_tiles_used": 60,
  "palette": "Room $014D Dungeon Palette 0x05 (index 0x02) LO rows 2, 3, 4, 7 (0 CGRAM writes)",
  "props": [
   {
@@ -238,199 +238,199 @@
     [
      {
       "tile": 4,
-      "palette_row": 2,
+      "palette_row": 4,
       "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 5,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 6,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 7,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 7,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 6,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 5,
-      "palette_row": 2,
-      "hflip": true,
       "vflip": false
      },
      {
       "tile": 4,
-      "palette_row": 2,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 5,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 6,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 7,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 8,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 8,
+      "palette_row": 5,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 7,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 6,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 5,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      }
     ],
     [
      {
-      "tile": 8,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
       "tile": 9,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 10,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 11,
-      "palette_row": 7,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
+      "tile": 12,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 12,
+      "palette_row": 5,
+      "hflip": true,
+      "vflip": false
+     },
+     {
       "tile": 11,
-      "palette_row": 7,
+      "palette_row": 5,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 10,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 9,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 8,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      }
     ],
     [
      {
-      "tile": 12,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
       "tile": 13,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 14,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 15,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
+      "tile": 16,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 16,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
       "tile": 15,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 14,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 13,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 12,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 16,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 17,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 18,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 19,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 19,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 18,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 17,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 16,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      }
@@ -443,7 +443,7 @@
    "slot": 5,
    "char_base": 320,
    "source": "src/giant_barrel_wall.png",
-   "source_sha256": "7ea49ba56c5674fc95f54f694f3612d4a40b40aa4e9ec8e9410da38c48ea9211",
+   "source_sha256": "afa444416a009ae772e7cceba007ae292e32284d95619a932f867ccf31fc5136",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 48,
    "height": 48,
@@ -453,38 +453,76 @@
    "cells": [
     [
      {
+      "tile": 17,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 17,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
       "tile": 20,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 21,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 22,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 22,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 21,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 20,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      }
@@ -492,151 +530,75 @@
     [
      {
       "tile": 23,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 24,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 25,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 25,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 24,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 23,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": false
      }
     ],
     [
      {
-      "tile": 26,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 27,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 28,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 28,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 27,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 26,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 26,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 27,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 28,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 28,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": true
-     },
-     {
-      "tile": 27,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": true
-     },
-     {
-      "tile": 26,
-      "palette_row": 7,
-      "hflip": true,
-      "vflip": true
-     }
-    ],
-    [
-     {
       "tile": 23,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 24,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 25,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 25,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      },
      {
       "tile": 24,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      },
      {
       "tile": 23,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      }
@@ -644,37 +606,75 @@
     [
      {
       "tile": 20,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 21,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 22,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": false,
       "vflip": true
      },
      {
       "tile": 22,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      },
      {
       "tile": 21,
-      "palette_row": 7,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      },
      {
       "tile": 20,
-      "palette_row": 7,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     }
+    ],
+    [
+     {
+      "tile": 17,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     },
+     {
+      "tile": 17,
+      "palette_row": 4,
       "hflip": true,
       "vflip": true
      }
@@ -698,25 +698,25 @@
     [
      null,
      {
-      "tile": 29,
+      "tile": 26,
       "palette_row": 2,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 30,
+      "tile": 27,
       "palette_row": 2,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 30,
+      "tile": 27,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
      },
      {
-      "tile": 29,
+      "tile": 26,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
@@ -725,6 +725,44 @@
     ],
     [
      {
+      "tile": 28,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 29,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 30,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 30,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 29,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 28,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
       "tile": 31,
       "palette_row": 2,
       "hflip": false,
@@ -794,44 +832,6 @@
      },
      {
       "tile": 34,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 37,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 38,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 39,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 39,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 38,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 37,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
@@ -855,39 +855,19 @@
    "cells": [
     [
      {
-      "tile": 40,
+      "tile": 37,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 41,
+      "tile": 38,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 42,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 43,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 44,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 45,
+      "tile": 39,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
@@ -915,19 +895,39 @@
     ],
     [
      {
-      "tile": 43,
+      "tile": 37,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 44,
+      "tile": 38,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 45,
+      "tile": 39,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 40,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 41,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 42,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
@@ -951,11 +951,57 @@
    "cells": [
     [
      {
+      "tile": 43,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 44,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 44,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 43,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 45,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
       "tile": 46,
       "palette_row": 3,
       "hflip": false,
       "vflip": false
      },
+     {
+      "tile": 46,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 45,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
      {
       "tile": 47,
       "palette_row": 3,
@@ -963,59 +1009,33 @@
       "vflip": false
      },
      {
+      "tile": 48,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 48,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     },
+     {
       "tile": 47,
       "palette_row": 3,
       "hflip": true,
       "vflip": false
-     },
-     {
-      "tile": 46,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
      }
     ],
     [
-     {
-      "tile": 48,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
      {
       "tile": 49,
       "palette_row": 3,
       "hflip": false,
       "vflip": false
      },
-     {
-      "tile": 49,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 48,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
      {
       "tile": 50,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 51,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 51,
       "palette_row": 3,
       "hflip": false,
       "vflip": false
@@ -1025,29 +1045,9 @@
       "palette_row": 3,
       "hflip": true,
       "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 52,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
      },
      {
-      "tile": 53,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 53,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 52,
+      "tile": 49,
       "palette_row": 3,
       "hflip": true,
       "vflip": false
@@ -1347,31 +1347,31 @@
     [
      {
       "tile": 41,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 42,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 43,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 44,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 45,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      }
@@ -1379,31 +1379,31 @@
     [
      {
       "tile": 46,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 47,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 48,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 49,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 50,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      }
@@ -1411,63 +1411,63 @@
     [
      {
       "tile": 51,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 52,
-      "palette_row": 2,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 48,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 53,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 54,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 55,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      }
     ],
     [
      {
+      "tile": 55,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
       "tile": 56,
-      "palette_row": 7,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 57,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 58,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 59,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 60,
-      "palette_row": 2,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      }
