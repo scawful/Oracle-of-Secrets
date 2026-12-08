@@ -434,98 +434,98 @@ org $5DFC1B ; @hook module=Core kind=data protected_size=1
 org $5DFC9B ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD1B ; @hook module=Core kind=data protected_size=1
-  db $1E
+  db $B3
 ; Global $FA [world 1:DW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC3B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBB ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD3B ; @hook module=Core kind=data protected_size=1
-  db $1E
+  db $B3
 ; Global $FA [world 3:Dungeon] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC7B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFB ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD7B ; @hook module=Core kind=data protected_size=1
-  db $1E
+  db $B3
 ; Global $FB [world 2:Special] (sprite-relative $88): Literal GBA Minish Cap 64x64 Giant Mushroom House (Minish Village Lake)
 org $5DFC5C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDC ; @hook module=Core kind=data protected_size=1
-  db $DF
+  db $E0
 org $5DFD5C ; @hook module=Core kind=data protected_size=1
-  db $FE
+  db $93
 ; Global $FB [world 1:DW] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC3C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBC ; @hook module=Core kind=data protected_size=1
   db $E3
 org $5DFD3C ; @hook module=Core kind=data protected_size=1
-  db $60
+  db $B2
 ; Global $FB [world 3:Dungeon] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC7C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFC ; @hook module=Core kind=data protected_size=1
   db $E3
 org $5DFD7C ; @hook module=Core kind=data protected_size=1
-  db $60
+  db $B2
 ; Global $DF [world 3:Dungeon] (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC60 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE0 ; @hook module=Core kind=data protected_size=1
   db $E6
 org $5DFD60 ; @hook module=Core kind=data protected_size=1
-  db $12
+  db $64
 ; Global $E0 [world 3:Dungeon] (sprite-relative $6D): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC61 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE1 ; @hook module=Core kind=data protected_size=1
-  db $E8
+  db $E9
 org $5DFD61 ; @hook module=Core kind=data protected_size=1
-  db $FC
+  db $4E
 ; Global $E1 [world 3:Dungeon] (sprite-relative $6E): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC62 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE2 ; @hook module=Core kind=data protected_size=1
   db $EB
 org $5DFD62 ; @hook module=Core kind=data protected_size=1
-  db $7D
+  db $CF
 ; Global $E2 [world 3:Dungeon] (sprite-relative $6F): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC63 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE3 ; @hook module=Core kind=data protected_size=1
-  db $EE
+  db $EF
 org $5DFD63 ; @hook module=Core kind=data protected_size=1
-  db $CF
+  db $21
 ; Global $E7 [world 2:Special] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC48 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC8 ; @hook module=Core kind=data protected_size=1
   db $F1
 org $5DFD48 ; @hook module=Core kind=data protected_size=1
-  db $6C
+  db $BE
 ; Global $E7 [world 3:Dungeon] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC68 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE8 ; @hook module=Core kind=data protected_size=1
   db $F1
 org $5DFD68 ; @hook module=Core kind=data protected_size=1
-  db $6C
+  db $BE
 ; Global $E3 [world 3:Dungeon] (sprite-relative $70): Wind Tribe Temple Slot 0 (sync_style $86): Sheet $0A + Minish Cap sandstone staircase jambs & stepped treads ($008/$018/$019/$01A/$02E/$02F/$03E/$03F).
 org $5DFC64 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE4 ; @hook module=Core kind=data protected_size=1
-  db $F5
+  db $F6
 org $5DFD64 ; @hook module=Core kind=data protected_size=1
-  db $D8
+  db $2A
 ; Global $E4 [world 3:Dungeon] (sprite-relative $71): Wind Tribe Temple Slot 2 (sync_style $86): mcA-sheet-15-sky.txt + Minish Cap sandstone staircase lintels & shoulders ($0B8/$0B9/$09D).
 org $5DFC65 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE5 ; @hook module=Core kind=data protected_size=1
   db $FA
 org $5DFD65 ; @hook module=Core kind=data protected_size=1
-  db $6A
+  db $BC
 ; Global $F3 [world 2:Special] (sprite-relative $80): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 5 HIGH (SW $A8/$A9): deep twilight indigo-teal bog water at $13 (Tile8 $0153 -> @deku-hover-mech hover immunity), 1:1 MC woven timber plinths (0x0AA3/0x0AAD), reeds bottom, twilight shores, and Pagoda/Gnarlwood overflow; 100% decoupled from OW $2E/$2F Sheet $2C.
 org $5DFC54 ; @hook module=Core kind=data protected_size=1
   db $C4

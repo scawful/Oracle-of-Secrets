@@ -259,7 +259,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
         if new_global:
             if (address >> 16) == (GLOBAL_START >> 16) and address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
                 address = D4_FRAME_END
-            if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
+            if address >= GLOBAL_START and address + len(stream) > GLOBAL_START + GLOBAL_CAPACITY:
                 address = GLOBAL_OVERFLOW_START
             bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
                         else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)
