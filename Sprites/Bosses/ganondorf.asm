@@ -309,7 +309,9 @@ Ganondorf_Main:
   {
     JSR Ganondorf_Bob
     JSR Ganondorf_Chase
-    JSL Sprite_CheckDamageToPlayer
+    LDA.w SprTimerD, X : BNE .contact_done
+      JSL Sprite_CheckDamageToPlayer
+    .contact_done
     LDA.w SprTimerA, X : BNE .wait
       JSR Ganondorf_CheckCastSpacing : BCC .wait
       %GotoAction(2)
@@ -355,7 +357,17 @@ Ganondorf_Main:
       STA.w SprFrame, X
       RTS
     .release
-    JSR Ganondorf_CheckCastSpacing : BCC .cancel
+    ; Commit the cast instead of aborting into a Float cancel-loop.
+    ; If Link rushed point-blank (<$20 px) in Phase 2/3, counter-rush with a stomp.
+    JSR Ganondorf_GetLaunchGap
+    REP #$20
+    LDA.b $0C : CMP.w #$0020
+    SEP #$20
+    BCS .commit_ball
+    LDA.w SprMiscF, X : CMP.b #$07 : BCS .commit_ball
+      JSR Ganondorf_StartStomp
+      RTS
+    .commit_ball
     JSR Ganondorf_SpawnBall
     .ball_spawned
     BCC .cancel
@@ -417,6 +429,13 @@ Ganondorf_Main:
     STZ.w SprHeight, X
     JSL Sprite_CheckDamageFromPlayer : BCC .no_hit
       DEC.w SprMiscF, X : BEQ .die
+      ; Unmistakable escalation tell when crossing into Phase 2 (6) or Phase 3 (3).
+      LDA.w SprMiscF, X : CMP.b #$06 : BEQ .phase_shift
+      CMP.b #$03 : BNE .check_stun_hits
+      .phase_shift
+        LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
+        LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
+      .check_stun_hits
       DEC.w SprMiscA, X : BEQ .cast_bat
     .no_hit
     LDA.w SprTimerA, X : BNE .exit
@@ -441,6 +460,17 @@ Ganondorf_Main:
   Ganondorf_CastBat:
   {
     JSR Ganondorf_Bob
+    ; Brief phase-shift rumble at start of recovery when entering Phase 2 (6) or Phase 3 (3).
+    LDA.w SprMiscF, X : CMP.b #$06 : BEQ .shift_quake
+    CMP.b #$03 : BNE .no_shift_quake
+    .shift_quake
+      LDA.w SprTimerA, X : CMP.b #$24 : BCC .stop_shift_quake
+        JSR Ganondorf_Quake
+        BRA .no_shift_quake
+      .stop_shift_quake
+      CMP.b #$23 : BNE .no_shift_quake
+        JSR Ganondorf_StopQuake
+    .no_shift_quake
     LDA.w SprTimerA, X : BEQ .recover
     CMP.b #$25 : BCS .ready
     CMP.b #$19 : BCS .windup
@@ -479,6 +509,7 @@ Ganondorf_Main:
     STA.w SprFrame, X
     RTS
     .recover
+      JSR Ganondorf_StopQuake
       ; Phase 2/3 Teleport Feint: leave an afterimage decoy before relocating!
       LDA.w SprMiscF, X : CMP.b #$07 : BCS .reloc_now
         LDA.b #$05 : JSR GanonMagic_Spawn
@@ -739,10 +770,16 @@ Ganondorf_ChooseEscapeCorner:
   SEP #$20
   LDY.b #$03
   .next
-  LDA.w Ganondorf_EscapeX, Y : STA.b $00
-  LDA.b $23 : STA.b $01
-  LDA.w Ganondorf_EscapeY, Y
+  JSR Ganondorf_IsKeepRoom : BCS .keep_corner
+    LDA.w Ganondorf_EscapeX, Y : STA.b $00
+    LDA.w Ganondorf_EscapeY, Y
+    BRA .corner_loaded
+  .keep_corner
+    LDA.w Ganondorf_KeepEscapeX, Y : STA.b $00
+    LDA.w Ganondorf_KeepEscapeY, Y
+  .corner_loaded
   SEC : SBC.w SprHeight, X : STA.b $02
+  LDA.b $23 : STA.b $01
   LDA.b $21 : SBC.b #$00 : STA.b $03
   REP #$20
   LDA.b $02 : SEC : SBC.w #$0020 : STA.b $02
@@ -1013,15 +1050,51 @@ Ganondorf_VolleyMove:
   RTS
 }
 
+; Pick a fair cross-arena anchor: never telefrag Link and avoid reusing the
+; current anchor so Teleport Feints always visibly relocate. Grants brief
+; contact grace via SprTimerD. Preserves X.
 Ganondorf_Relocate:
 {
-  JSL GetRandomInt : AND.b #$03 : TAY
+  ; SprMiscA,X = best anchor index (cleared on exit), $0E/$0F = best 16-bit score.
+  JSL GetRandomInt : AND.b #$03 : STA.w SprMiscA, X
+  REP #$20
+  STZ.b $0E
+  SEP #$20
+  LDY.b #$03
+  .next
+    ; Skip anchor if Ganondorf is already right on top of it (|dx|<=16 & |dy|<=16).
+    LDA.w .x, Y : SEC : SBC.w SprX, X : BPL .dx_pos
+      EOR.b #$FF : INC A
+    .dx_pos
+    CMP.b #$11 : BCS .score
+    LDA.w .y, Y : SEC : SBC.w SprY, X : BPL .dy_pos
+      EOR.b #$FF : INC A
+    .dy_pos
+    CMP.b #$11 : BCC .skip
+    .score
+    LDA.w .x, Y : STA.b $00
+    LDA.b $23 : STA.b $01
+    LDA.w .y, Y : STA.b $02
+    LDA.b $21 : STA.b $03
+    JSR Ganondorf_ScoreLaunchPoint ; $0C/$0D = 16-bit approx distance to Link
+    REP #$20
+    LDA.b $0C : CMP.b $0E : BCC .not_better
+      STA.b $0E
+      SEP #$20
+      TYA : STA.w SprMiscA, X
+    .not_better
+    SEP #$20
+    .skip
+    DEY : BPL .next
+  LDY.w SprMiscA, X
+  STZ.w SprMiscA, X
   LDA.w .x, Y : STA.w SprX, X
   LDA.b $23 : STA.w SprXH, X
   LDA.w .y, Y : STA.w SprY, X
   LDA.b $21 : STA.w SprYH, X
   STZ.w $0D70, X ; X subpixel
   STZ.w $0D60, X ; Y subpixel
+  LDA.b #$18 : STA.w SprTimerD, X ; brief post-teleport contact grace
   RTS
 
   .x : db $70, $48, $98, $70
@@ -1034,7 +1107,15 @@ Ganondorf_StartStomp:
   STZ.w SprMiscG, X
   STZ.w SprMiscB, X
   STZ.w SprTimerD, X
-  LDA.b #$18 : STA.w SprTimerA, X
+  LDA.b #$18
+  LDY.w SprMiscF, X : CPY.b #$07 : BCS .timer_ok
+    LDA.b #$20 ; P2/P3 higher leap ($30) + longer aerial telegraph for shockwave slam
+    STA.w SprTimerA, X
+    LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
+    BRA .stomp_pose
+  .timer_ok
+  STA.w SprTimerA, X
+  .stomp_pose
   LDA.b #!Ganon_FrameCast : STA.w SprFrame, X
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
   RTS
@@ -1444,7 +1525,9 @@ Ganon_DrawFrame:
 
   LDY.w SprFrame, X
   LDA.w .start_index, Y : STA.b $06
-  LDA.w SprFlash, X : STA.b $08
+  ; Shift SprFlash into palette bits 3..1 so EOR cycles damage palettes cleanly
+  ; without corrupting nametable bit 0 or flip/priority bits.
+  LDA.w SprFlash, X : ASL A : AND.b #$0E : STA.b $08
 
   PHX
   LDX.w .nbr_of_tiles, Y
@@ -1471,7 +1554,7 @@ Ganon_DrawFrame:
   INY
   LDA.w .chr, X : STA.b ($90), Y
   INY
-  LDA.w .properties, X : ORA.b $08 : STA.b ($90), Y
+  LDA.w .properties, X : EOR.b $08 : STA.b ($90), Y
 
   PHY
   TYA : LSR #2 : TAY
@@ -1506,7 +1589,8 @@ Ganon_AllocateOam:
 Ganon_ApplyReturnKick:
 {
   LDA.w SprType, X : CMP.b #Sprite_Ganondorf : BNE .done
-  LDA.w SprAction, X : CMP.b #$03 : BNE .done
+  LDA.w SprAction, X : CMP.b #$04 : BEQ .stun_shudder
+  CMP.b #$03 : BNE .done
   LDA.w SprMiscB, X : BEQ .done
   LDA.w SprTimerC, X : BEQ .done
   LDY.w SprMiscC, X
@@ -1521,8 +1605,19 @@ Ganon_ApplyReturnKick:
   .done
   RTS
 
+  ; Telegraph impending recovery during the final $24 frames of stun.
+  .stun_shudder
+  LDA.w SprTimerA, X : BEQ .done
+  CMP.b #$25 : BCS .done
+    LDA.b $1A : AND.b #$02 : TAY
+    REP #$20
+    LDA.b $00 : CLC : ADC.w .shudder, Y : STA.b $00
+    SEP #$20
+  RTS
+
   .x_offsets : dw 0, 2, -2, 0, 0, -2, 2, 0
   .y_offsets : dw 2, 0, 0, -2, -2, 0, 0, 2
+  .shudder   : dw -1, 1
 }
 
 ; =========================================================
@@ -1738,9 +1833,6 @@ Ganondorf_NmiUpload:
   SEP #$20
   LDA.b #$80 : STA.w $2115
   LDA.b #$01 : STA.w $420B
-  if defined("NMI_ARBITER_DEFINED")
-    REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
-  endif
   RTS
 }
 

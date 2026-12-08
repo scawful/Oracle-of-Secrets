@@ -29,6 +29,17 @@ GanonMagic_TryBatEffects:
   RTS
 }
 
+; Fast rally balls (SprMiscE >= $20) emit a harmless flickering orb afterimage.
+GanonMagic_TryBallTrail:
+{
+  LDA.w SprMiscE, X : CMP.b #$20 : BCC .exit
+  LDA.w SprTimerB, X : BNE .exit
+  LDA.b #$06 : STA.w SprTimerB, X
+  LDA.b #$05 : JSR GanonMagic_Spawn
+  .exit
+  RTS
+}
+
 ; A=mode, X=emitter. Count active effects before using the normal allocator.
 ; Full capacity skips the effect and never evicts a sprite or changes combat.
 GanonMagic_Spawn:

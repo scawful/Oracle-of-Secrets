@@ -31,6 +31,7 @@ GanonBall_Main:
   JSR GanonBall_CheckBackground : BEQ .outgoing_clear
     JMP GanonBall_Impact
   .outgoing_clear
+  JSR GanonMagic_TryBallTrail
   JSR GanonBall_CheckSwordReflect : BCS .exit
   JSL Sprite_CheckDamageToPlayer : BCC .exit
     JMP GanonBall_StartDissipation
@@ -45,6 +46,7 @@ GanonBall_Main:
   JSR GanonBall_CheckBackground : BEQ .return_clear
     JMP GanonBall_Impact
   .return_clear
+  JSR GanonMagic_TryBallTrail
   JSL Sprite_SetupHitBox_Alt
   PHX
   LDA.w SprMiscD, X : TAX
@@ -76,8 +78,10 @@ GanonBall_Main:
     LDA.b #!Ganon_HitsPerStun : STA.w SprMiscA, Y
     LDA.b #$02 : STA.w SprFrame, Y
     LDA.b #$00 : STA.w SprHeight, Y
+    LDA.b #$10 : STA.w SprFlash, Y
     LDA.w SprGfxProps, Y : AND.b #$BF : STA.w SprGfxProps, Y
     LDA.b #$FF : STA.w SprMiscD, Y
+    LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
     LDA.b #$09 : JSL SpriteSFX_QueueSFX3WithPan
   .kill
   STZ.w SprState, X
@@ -422,7 +426,13 @@ GanonBall_Draw:
   LDA.w SprAction, X : CMP.b #$03 : BNE .orb
     JMP GanonBat_Draw
   .orb
-  ; The two authored orb poses pulse faster as the exchange accelerates.
+  ; The two authored orb poses pulse faster as the exchange accelerates;
+  ; shimmer at double speed when returning the finishing stun shot (SprMiscC == 0).
+  LDA.w SprAction, X : BNE .speed_pulse
+  LDA.w SprMiscB, X : BEQ .speed_pulse
+  LDA.w SprMiscC, X : BNE .speed_pulse
+    LDA.b $1A : LSR A : BRA .pulse
+  .speed_pulse
   LDA.w SprMiscE, X : CMP.b #$20 : BCC .slow_pulse
     LDA.b $1A : LSR #2 : BRA .pulse
   .slow_pulse
