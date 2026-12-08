@@ -80,9 +80,11 @@ BossFinalBattle:
     %Choir()
     %SetChannelVolume($3C)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo behind bass/lead
+    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo on bars 1-2
     %SetDurationN(!4th, $64)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
+    %Horn()
+    %SetChannelVolume($82) ; Warm brass enters for bars 3-4 fanfare!
     db D4s, Tie, D4, Tie,  B3, Tie, Tie, Tie
     db $00
 
@@ -109,14 +111,11 @@ BossFinalBattle:
     db $00
 
   .Intro5_Snare
-    %Cymbal()
-    %SetChannelVolume($7A)
+    %SetChannelVolume($78)
     %SetPan($0B)
     %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 2)
     %CallSubroutine(.cym_bar+!ARAMC, 1)
-    %Snare()
-    %SetChannelVolume($76)
     %SetDurationN(!16th, $6A)
     %CallSubroutine(.snare_16+!ARAMC, 4)
     db $00
@@ -155,9 +154,13 @@ BossFinalBattle:
     db $00
 
   .Main2_Choir
-    %SetDurationN(!4th, $6E)
-    ; A (8 bars)
-    %CallSubroutine(.choir_a+!ARAMC, 2)
+    %Choir()
+    %SetChannelVolume($5C) ; A1 (4 bars): subtle choir lets bass & lead shine
+    %SetDurationN(!4th, $68)
+    %CallSubroutine(.choir_a+!ARAMC, 1)
+    %Horn()
+    %SetChannelVolume($86) ; A2 + B (12 bars): warm brass swells in for the big moments!
+    %CallSubroutine(.choir_a+!ARAMC, 1)
     ; B1 (4 bars: Fm-Gm-Ab-Bb)
     db F4, Tie, G4s, F4,  G4, Tie, A4s, G4
     db G4s, Tie, D4s, C4, A4s, Tie, F4, D4
@@ -190,12 +193,12 @@ BossFinalBattle:
     db $00
 
   .Main5_Perc
-    %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
-    %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 3)
-    %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
-    %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 3)
-    %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
-    %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 6)
+    %CallSubroutine(.cym_bar+!ARAMC, 1)
+    %CallSubroutine(.snare_bar+!ARAMC, 3)
+    %CallSubroutine(.cym_bar+!ARAMC, 1)
+    %CallSubroutine(.snare_bar+!ARAMC, 3)
+    %CallSubroutine(.cym_bar+!ARAMC, 1)
+    %CallSubroutine(.snare_bar+!ARAMC, 6)
     %SetDurationN(!16th, $6A)
     %CallSubroutine(.snare_16+!ARAMC, 4)
     db $00
@@ -249,8 +252,10 @@ BossFinalBattle:
     db C2, Rest, C2, C2, G2, Rest, C2, Rest
     db $00
 
-  .cym_bar ; 1 bar cymbal crash + rests
+  .cym_bar ; 1 bar cymbal crash + rests, switches back to Snare
+    %Cymbal()
     db !4th, G2, Rest, Rest, Rest
+    %Snare()
     db $00
 
   .snare_bar ; 1 bar driving boss snare
