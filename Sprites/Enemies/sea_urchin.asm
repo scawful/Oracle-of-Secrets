@@ -4,6 +4,7 @@
 
 !SPRID              = Sprite_SeaUrchin
 !SeaUrchin_DmgTableRow = $7F6AE0 ; DMGTABLE ($7F6000) + ($AE * 16)
+!SEA_URCHIN_D4_NMI_UPLOAD = 1
 !NbrTiles           = 05  ; 4 death poof + 1 body + 1 shadow (allocates 6 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
@@ -80,6 +81,7 @@ Sprite_SeaUrchin_Prep:
     LDA.b #%10000100 : STA.w SprDefl, X
     LDA.b #$07 : STA.w SprPrize, X
   +
+  JSL SeaUrchin_D4_RequestVram_Long
   PLB
   RTL
 
@@ -90,6 +92,7 @@ Sprite_SeaUrchin_Prep:
 
 Sprite_SeaUrchin_Main:
 {
+  JSL SeaUrchin_D4_EnsureVram_Long
   %PlayAnimation(0,3,8)
   %PlayerCantPassThrough()
   %DoDamageToPlayerSameLayerOnContact()
@@ -127,7 +130,9 @@ Sprite_SeaUrchin_Draw:
 
   ; Direct 1-tile OAM emit (zero PHX/PHA/PHY loop churn).
   LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : AND.b #$07 : TAY
-  LDA.w .chr, Y : STA.b $06
+  JSL SeaUrchin_D4_ResolveChr_Long : BCC +
+    RTS
+  +
   LDA.w .properties, Y : EOR.b $08 : STA.b $07
   TYA : LSR A                              ; Carry = frame & 1 (-1px Y bob)
   LDY.b #$00
@@ -151,8 +156,6 @@ Sprite_SeaUrchin_Draw:
   CLC
   RTS
 
-  .chr
-    db $EA, $EC, $EA, $EC, $EA, $EC, $EA, $EC
   .properties
     db $29, $29, $69, $69, $29, $29, $69, $69
 }

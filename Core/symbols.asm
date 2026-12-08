@@ -2082,6 +2082,12 @@ AbyssGbcEnm_VariantsInd       = $7F5AA2 ; cached $00 (OW) or $80|($A1&1) (UW)
 AbyssGbcEnm_PoesStage         = $7F5AA3 ; reserved Poe Abyss 3-stage tag
 assert AbyssGbcEnm_PoesStage < $7F5AB0, "AbyssGbcEnm WRAM overlapped AbyssNpc ($7F5AB0)"
 
+; D4 Zora Temple SeaUrchin ($AE) Slot-3 ($CC/$CE) NMI VRAM cache ($7F5AA4..$7F5AA5 inside UNUSED_7F5A58)
+!SEA_URCHIN_D4_WRAM_DEFINED = 1
+SeaUrchin_VramState = $7F5AA4 ; 1B: 0=idle, $80=pending 256B NMI DMA -> $5CC0/$5DC0/$5CE0/$5DE0, $01=live
+SeaUrchin_LastRoom  = $7F5AA5 ; 1B: cached $A0 room low byte (D4 $0034/$0035)
+assert SeaUrchin_LastRoom+1 <= $7F5AB0, "SeaUrchin D4 WRAM overlapped AbyssNpc ($7F5AB0)"
+
 ; Eon Abyss GBC NPCs runtime Slot-3 & palette cache ($7F5AB0..$7F5AB6 inside UNUSED_7F5A58)
 AbyssNpc_LoadedPack  = $7F5AB0 ; 1B: active runtime pack ID (0..7), $FF = uninit
 AbyssNpc_AreaKeyLo   = $7F5AB1 ; 1B: cached $A0 low byte (UW) or $8A (OW)

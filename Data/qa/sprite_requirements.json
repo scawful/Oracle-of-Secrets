@@ -697,6 +697,17 @@
       "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
+      "specific_tiles": [
+        {
+          "slot": 3,
+          "tiles": [
+            "0xE4",
+            "0xE5",
+            "0xF4",
+            "0xF5"
+          ]
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -3512,7 +3523,19 @@
       ],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x34",
+              "0x35"
+            ]
+          },
+          "exempt": true,
+          "note": "SeaUrchin_D4_NmiUpload (Dungeons/d4_living_water.asm, !SEA_URCHIN_D4_NMI_UPLOAD = 1) streams verbatim Sheet 0x8C 256B 4BPP tiles into Slot 3 $CC-$CF/$DC-$DF ($5CC0/$5DC0/$5CE0/$5DE0) in D4 Zora Temple ($040C == $16), avoiding CheepCheep_Blooper ($C8/$CA/$E8/$EA) and CrystalSwitch ($E4)."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
