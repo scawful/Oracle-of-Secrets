@@ -3,7 +3,12 @@
 incsrc "Overworld/music_cache.asm"
 incsrc "Overworld/aux_palette_extension.asm"
 incsrc "Overworld/oosv_overlays.asm"
+; Gated: writes vanilla ow_aux[18]/[19] + ow_animated[11], which palette set $17
+; (Eon Abyss $4B/$4C/$4D/$53/$54/$55) also reads (80k+ px recolor per map).
+; Move to Overworld Palette Extension slots before enabling (2026-12-08).
+if !ENABLE_MINISH_WORLD_CONTENT == 1
 incsrc "Overworld/minish_village_palette.asm"
+endif
 incsrc "Overworld/minish_village_sheets.asm"
 
 ; Random chance of hearts, small magic jars, and bombs from bushes instead of guards/excess rupees/retired bush stal

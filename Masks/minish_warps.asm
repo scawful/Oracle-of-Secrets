@@ -925,9 +925,12 @@ MinishDoor_WarpTable:
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0058,50,51,30,31,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014D,14,17,54,55,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   ; Toadstool Woods ($21 / parent $18) SE lakeside golden-tree root crevice (54,143) <-> Minish Village Lake ($95) <-> Minish house ($014D).
+  ; Gated until $95 is staged in the editable ROM (otherwise the root warps into the vanilla overlay screen).
+  if !ENABLE_MINISH_WORLD_CONTENT == 1
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0018,108,109,94,95,$00,!MINISH_WARP_DST_OW,$0095,$0A98,$0420,$02)
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0095,18,21,0,1,$00,!MINISH_WARP_DST_OW,$0018,$0360,$0908,$02)
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0095,40,43,19,20,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
+  endif
   ; Mushroom Grotto (D1) v4 Minish wall arches (OOSO $013/$014, drawn from expanded_object_placements.asm).
   ; Link lands on plain floor 2+ tiles clear of each hole (decisions.org 2026-11-30, v4).
   ; $4B Lamp room (NW) east-wall arch (x25-26, rows 17-18) <-> NE west-wall arch (x38-39, rows 17-18).
