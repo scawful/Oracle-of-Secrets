@@ -142,6 +142,7 @@ D6ChuActor_IsLoadedRoom = $30FE14
 ; WaywardVillager also compiles the ranch roundup. Its engine calls are
 ; outside this isolated cast harness and never execute in the Goron cases.
 Sprite_Move                    = $30FE78
+Sprite_MoveHoriz               = $30FE7B
 Sprite_InvertSpeed_XY          = $30FE79
 Sprite_BounceFromTileCollision = $30FE7A
 Sprite_Darknut_WeaponHitbox    = $30FE7C
@@ -265,11 +266,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         # Data/overworld/sprite_sets_night_p2_vram.asm (base_oos168 anchor preimages via hylian_guard.asm)
         for snes_a, val16 in (
-            (0x2896EC, 0xCF35), (0x2896EE, 0xCF42), (0x2896F0, 0xCF49),
-            (0x28971C, 0xD012), (0x289722, 0xD03E),
+            (0x2896EC, 0xCF3F), (0x2896EE, 0xCF4C), (0x2896F0, 0xCF53),
+            (0x28971C, 0xD01C), (0x289722, 0xD048),
         ):
             buf[lorom_pc(snes_a):lorom_pc(snes_a) + 2] = bytes([val16 & 0xFF, val16 >> 8])
-        for snes_term in (0x09CF41, 0x09CF48, 0x09CF58, 0x09D024, 0x09D04D):
+        for snes_term in (0x09CF4B, 0x09CF52, 0x09CF62, 0x09D02E, 0x09D057):
             buf[lorom_pc(snes_term)] = 0xFF
         rom.write_bytes(buf)
         res = subprocess.run(
@@ -893,13 +894,13 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h.get(0x012F), 0x20)
 
         # 5) Awake draws MM Kalyxo body ($43/$63/$45/$55/$65/$75) + dust puff while settling,
-        #    faces Link right (1), and responds to solicited talk ($01B1 <5 RockMeat, $01E1 >=5)
+        #    faces Link right (1), and responds to solicited talk ($02BC <5 RockMeat, $01E1 fallback >=5)
         h.talk_accept = True
         h.put(SRAM_ROCK_MEAT, 2)
         h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
         self.assertEqual([t[2] for t in h.oam_slots(6)], [0x43, 0x63, 0x45, 0x55, 0x65, 0x75])
         self.assertEqual(h.get(SPR_MISCA), 1)
-        self.assertEqual(h.msg_log[-1], 0x01B1)
+        self.assertEqual(h.msg_log[-1], 0x02BC)
 
         h.put(SRAM_ROCK_MEAT, 5)
         for _ in range(10):  # finish pop-settle timer
@@ -944,7 +945,16 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log, [0x01E4])
 
-        # Young Goron: playful 2px bounce near Link + RockMeat reaction ($01A8 -> $01E1)
+        # Outpost Camp Elder (same role, SW area $B8): own line pre-mines, shared $01E4 after
+        h.put(0x8A, 0xB8)
+        for ow_flag, exp_camp in ((0x00, 0x02BA), (0x20, 0x01E4)):
+            h.put(SRAM_OW36_FLAG, ow_flag)
+            h.msg_log.clear()
+            h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+            self.assertEqual(h.msg_log, [exp_camp], f"camp elder ow36={ow_flag:#x}")
+        h.put(0x8A, 0x36)
+
+        # Young Goron: playful 2px bounce near Link + RockMeat reaction ($02BB -> $01E1 fallback)
         h.put(SPR_SUBTYPE, SUB_SON)
         h.put(SPR_MISCB, ROLE_YOUNG_GORON)
         h.put(0x1A, 0x10)  # ($10 >> 4) & 1 == 1 -> 2px hop
@@ -952,29 +962,29 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.get(SPR_MISCC), 0x02)
-        self.assertEqual(h.msg_log, [0x01A8])
+        self.assertEqual(h.msg_log, [0x02BB])
         h.put(SRAM_ROCK_MEAT, 5)
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log, [0x01E1])
 
-        # Garo-Rumor Scout (Sub 4): pre-mask $01B0 -> post-GaroMaskOwned $01E4
+        # Garo-Rumor Scout (Sub 4): pre-mask $02BD -> post-GaroMaskOwned $01E4 (fallback)
         h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
         h.put(SPR_MISCB, ROLE_GARO_RUMOR)
         h.put(SRAM_GARO_MASK, 0x00)
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log, [0x01B0])
+        self.assertEqual(h.msg_log, [0x02BD])
         h.put(SRAM_GARO_MASK, 0x01)
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log, [0x01E4])
 
-        # Rock-Meat Scouts (Cliffs & Shrine) + Desert Guide
+        # Rock-Meat Scouts (Cliffs & Shrine) + Desert Guide: own default line, fallback variant
         for role, sram_addr, pre_val, post_val, exp_pre, exp_post in [
-            (ROLE_SCOUT_CLIFFS, SRAM_ROCK_MEAT, 0, 5, 0x01B1, 0x01E1),
+            (ROLE_SCOUT_CLIFFS, SRAM_ROCK_MEAT, 0, 5, 0x02C0, 0x01E1),
             (ROLE_SCOUT_SHRINE, SRAM_ROCK_MEAT, 3, 5, 0x01B2, 0x01E1),
-            (ROLE_DESERT_GUIDE, SRAM_OW36_FLAG, 0x00, 0x20, 0x01E0, 0x01E2),
+            (ROLE_DESERT_GUIDE, SRAM_OW36_FLAG, 0x00, 0x20, 0x02B9, 0x01E2),
         ]:
             h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
             h.put(SPR_MISCB, role)
@@ -987,17 +997,17 @@ class GoronVillagerCastTests(unittest.TestCase):
             h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
             self.assertEqual(h.msg_log, [exp_post], f"post role={role}")
 
-        # Punching Trainer (Sub 2 OW role): Gloves=0 -> $01B1, Gloves=1 -> $01B2
+        # Punching Trainer (Sub 2 OW role): Gloves=0 -> $02BE, Gloves=1 -> $02BF
         h.put(SPR_SUBTYPE, SUB_PUNCH)
         h.put(SPR_MISCB, ROLE_PUNCH_TRAINER)
         h.put(SRAM_GLOVES, 0)
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_PunchTalkHook"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log, [0x01B1])
+        self.assertEqual(h.msg_log, [0x02BE])
         h.put(SRAM_GLOVES, 1)
         h.msg_log.clear()
         h.run_jsl(self.labels["GoronCast_PunchTalkHook"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log, [0x01B2])
+        self.assertEqual(h.msg_log, [0x02BF])
 
     def test_foreman_talk_ignores_meat_and_legacy_gate_state(self):
         h = self.make_h()
@@ -1016,7 +1026,7 @@ class GoronVillagerCastTests(unittest.TestCase):
                     h.put(SPR_ACTION, action)
                     h.msg_log.clear()
                     h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-                    self.assertEqual(h.msg_log, [0x01E2])
+                    self.assertEqual(h.msg_log, [0x02B8])
                     self.assertEqual(h.get(0x04C6), 0)
                     self.assertEqual(h.get(SRAM_OW36_FLAG), event)
                     self.assertEqual(h.get(SRAM_ROCK_MEAT), meat)
@@ -1072,27 +1082,31 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(SRAM_OW36_FLAG, 0x20)
         h.talk_accept = True
 
-        # Village Elder & Desert Guide: Hammer=1 -> $01E1, Crystals=$01 -> $01E4
-        for sub, role in ((SUB_ELDER, ROLE_VILLAGE_ELDER), (SUB_MM_KALYXO, ROLE_DESERT_GUIDE)):
+        # Village Elder: Hammer=1 -> $01E1, Crystals=$01 -> $01E4.
+        # Desert Guide shares those variants (fallback).
+        for sub, role, exp_hammer, exp_clear in (
+            (SUB_ELDER, ROLE_VILLAGE_ELDER, 0x01E1, 0x01E4),
+            (SUB_MM_KALYXO, ROLE_DESERT_GUIDE, 0x01E1, 0x01E4),
+        ):
             h.put(SPR_SUBTYPE, sub)
             h.put(SPR_MISCB, role)
             h.put(SRAM_CRYSTALS, 0x00)
             h.put(SRAM_HAMMER, 0x01)
             h.msg_log.clear()
             h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
-            self.assertEqual(h.msg_log, [0x01E1], f"hammer role={role}")
+            self.assertEqual(h.msg_log, [exp_hammer], f"hammer role={role}")
 
             h.put(SRAM_CRYSTALS, 0x01)
             h.msg_log.clear()
             h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
-            self.assertEqual(h.msg_log, [0x01E4], f"d6 clear role={role}")
+            self.assertEqual(h.msg_log, [exp_clear], f"d6 clear role={role}")
 
         # OW $36 Entrance Foreman in Action 2 (KalyxoGoron_MinesOpened, SprMiscD=0)
         h.put(SPR_SUBTYPE, 0x00)
         h.put(SPR_MISCB, 0x00)
         h.put(SPR_ACTION, 0x02)
         h.put(SPR_MISCD, 0x00)
-        for ham, crys, expected in ((0, 0x00, 0x01E2), (1, 0x76, 0x01E1), (1, 0x77, 0x01E4)):
+        for ham, crys, expected in ((0, 0x00, 0x02B8), (1, 0x76, 0x01E1), (1, 0x77, 0x01E4)):
             h.put(SRAM_HAMMER, ham)
             h.put(SRAM_CRYSTALS, crys)
             h.msg_log.clear()
@@ -1125,7 +1139,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h98.get(SPR_PROPS0) & 0x1F, 0x04)
 
         for ham, crys, ticks, exp_bob, exp_msg in (
-            (0, 0x76, 0x20, 1, 0x01E0),
+            (0, 0x76, 0x20, 1, 0x02C2),
             (1, 0x76, 0x10, 1, 0x01E1),
             (1, 0x77, 0x10, 0, 0x01E4),
         ):
@@ -1160,7 +1174,7 @@ class GoronVillagerCastTests(unittest.TestCase):
 
         hd7.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
         self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
-        for ham, crys, exp_msg in ((0, 0x76, 0x01B1), (1, 0x76, 0x01E2), (1, 0x77, 0x01E4)):
+        for ham, crys, exp_msg in ((0, 0x76, 0x02C3), (1, 0x76, 0x01E2), (1, 0x77, 0x01E4)):
             hd7.put(SRAM_HAMMER, ham)
             hd7.put(SRAM_CRYSTALS, crys)
             hd7.msg_log.clear()
@@ -1239,7 +1253,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h.get(0x012F), 0x1B)
         self.assertIn("Sprite_SpawnPoofGarnish", h.calls)
 
-        # 4) Turn Lens OFF (Pause Menu swap to Ocarina): stays manifested, draws 8 pieces + shadow, talks $01A7
+        # 4) Turn Lens OFF (Pause Menu swap to Ocarina): stays manifested, draws 8 pieces + shadow, talks $02C1
         h.put(LENS_ACTIVE, 0x00)
         h.calls.clear()
         h.shadow_coords.clear()
@@ -1250,7 +1264,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(len(h.shadow_coords), 1)
         self.assertEqual(len(h.oam_slots(8)), 8)
         self.assertEqual(h.oam_slots(1)[0][2], 0x46)  # GoronCast_PieceDarmani top 16x16
-        self.assertEqual(h.msg_log, [0x01A7])
+        self.assertEqual(h.msg_log, [0x02C1])
 
         # 5) Wolf Link ($02B2=3) Song of Healing is refused cleanly
         h.put(0x02B2, 0x03)

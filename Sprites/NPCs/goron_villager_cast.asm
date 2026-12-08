@@ -51,47 +51,47 @@
 !GoronRole_Biggoron      = $0A ; SW $B2 summit: invisible voice under Biggoron's mouth (face is BG art) -> Summit Ore
 !GoronRole_ContractPlaque = $0B ; SW $BA court: invisible solid read point on the Garrison plaque (BG art) -> RedRock bit $20
 
-; Configurable message IDs — currently wired to verified published expanded IDs.
-; Provisional [PROVISIONAL DRAFT] replacement lines (proposed 0x234..0x242) live
-; in AFS handoffs/super_swarm_2026-11-22/goron-npcs/PROVISIONAL_DIALOGUE_DRAFT.md
-; awaiting scawful approval before touching Data/dialogue/expanded_messages.json.
+; Message IDs. Each speaker's default line is its own approved line $02B8..$02C3
+; (scawful 2026-12-08, OPTIONS.md Option 1; text in Core/goron_dialogue_pack.asm).
+; Progression variants ("fallback") keep their earlier shared IDs until scawful
+; approves lines for them. The Amphitheater Elder keeps $01E0..$01E4.
 !GoronMsg_ElderPreMines   = $01E0
 !GoronMsg_ElderPostMines  = $01E4
-!GoronMsg_TrainerNoGlove  = $01B1
-!GoronMsg_TrainerHasGlove = $01B2
-!GoronMsg_YoungDefault    = $01A8
-!GoronMsg_YoungImpressed  = $01E1
-!GoronMsg_BoulderGreet    = $01B1
-!GoronMsg_ScoutCliffs     = $01B1
-!GoronMsg_ScoutShrine     = $01B2
-!GoronMsg_ScoutAllFound   = $01E1
-!GoronMsg_GaroRumor       = $01B0
-!GoronMsg_GaroPeace       = $01E4
-!GoronMsg_DesertGuidePre  = $01E0
-!GoronMsg_DesertGuidePost = $01E2
-!GoronMsg_DarmaniSpirit   = $01A7 ; Safe verified placeholder ID until scawful approves dialogue in AFS
+!GoronMsg_CampElder       = $02BA ; $B8 Outpost Camp Elder, pre-mines default
+!GoronMsg_TrainerNoGlove  = $02BE
+!GoronMsg_TrainerHasGlove = $02BF
+!GoronMsg_YoungDefault    = $02BB
+!GoronMsg_YoungImpressed  = $01E1 ; fallback (>= 5 Rock Meat)
+!GoronMsg_BoulderGreet    = $02BC
+!GoronMsg_ScoutCliffs     = $02C0
+!GoronMsg_ScoutShrine     = $01B2 ; fits the Shrine Scout already (kept)
+!GoronMsg_ScoutAllFound   = $01E1 ; fallback (>= 5 Rock Meat)
+!GoronMsg_GaroRumor       = $02BD
+!GoronMsg_GaroPeace       = $01E4 ; fallback
+!GoronMsg_DesertGuidePre  = $02B9
+!GoronMsg_DesertGuidePost = $01E2 ; fallback
+!GoronMsg_DarmaniSpirit   = $02C1
 
 ; D6 Goron Mines ("Restart the Mine Line") crew + surrounding Red Rock
-; progress-aware reactions. Mapped to safe published expanded IDs on master;
-; [PROVISIONAL DRAFT] lines live in AFS awaiting scawful approval.
-!D6Msg_ForemanEntry          = $01E0
-!D6Msg_ForemanHasHammer      = $01E1
-!D6Msg_ForemanGoronMask      = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
-!D6Msg_ForemanCleared        = $01E4
-!D6Msg_B2CrewNeedHammer      = $01B1
-!D6Msg_B2CrewHasHammer       = $01E2
-!D6Msg_B2CrewGoronMask       = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
-!D6Msg_B2CrewCleared         = $01E4
-!GoronMsg_OutsideMinesOpen      = $01E2
-!GoronMsg_OutsideMinesHammer    = $01E1
-!GoronMsg_OutsideMinesGoronMask = $01B2 ; Safe verified placeholder ID until scawful approves dialogue
-!GoronMsg_OutsideMinesCleared   = $01E4
+; progress-aware reactions. Defaults are the approved lines; variants are fallback.
+!D6Msg_ForemanEntry          = $02C2
+!D6Msg_ForemanHasHammer      = $01E1 ; fallback
+!D6Msg_ForemanGoronMask      = $01E2 ; fallback
+!D6Msg_ForemanCleared        = $01E4 ; fallback
+!D6Msg_B2CrewNeedHammer      = $02C3
+!D6Msg_B2CrewHasHammer       = $01E2 ; fallback
+!D6Msg_B2CrewGoronMask       = $01E1 ; fallback
+!D6Msg_B2CrewCleared         = $01E4 ; fallback
+!GoronMsg_OutsideMinesOpen      = $02B8
+!GoronMsg_OutsideMinesHammer    = $01E1 ; fallback
+!GoronMsg_OutsideMinesGoronMask = $01B2 ; fallback
+!GoronMsg_OutsideMinesCleared   = $01E4 ; fallback
 !GoronMsg_ElderHasHammer        = $01E1
-!GoronMsg_ElderGoronMask        = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_ElderGoronMask        = $01E2
 !GoronMsg_ElderD6Cleared        = $01E4
-!GoronMsg_TrainerGoronMask      = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
-!GoronMsg_DesertGuideHasHammer = $01E1
-!GoronMsg_DesertGuideD6Cleared = $01E4
+!GoronMsg_TrainerGoronMask      = $01E1 ; fallback
+!GoronMsg_DesertGuideHasHammer = $01E1 ; fallback (shares the Elder's .elder_hammer tail)
+!GoronMsg_DesertGuideD6Cleared = $01E4 ; fallback (shares the Elder's .elder_d6_cleared tail)
 
 !GoronCast_PropRight = $2D ; prio=2 ($20) | SP-6 ($0C) | OBJ page 1 ($01)
 !GoronCast_PropLeft  = $6D ; H-flip ($40) | $2D
@@ -640,8 +640,15 @@ GoronCast_ShowRoleMessage:
   LDA.l $7E02B2 : CMP.b #$0B : BEQ .elder_goron_mask
   LDA.l Hammer : BNE .elder_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .elder_post
+  ; Two Elders share the role. In the default state the $B8 Outpost Camp
+  ; Elder (SW, $8A >= $80) says his own line; the $3E Amphitheater Elder
+  ; keeps $01E0. Their progression variants above stay shared.
+  LDA.b $8A : CMP.b #$80 : BCS .elder_camp
     %ShowSolicitedMessage(!GoronMsg_ElderPreMines)
     RTS
+.elder_camp
+  %ShowSolicitedMessage(!GoronMsg_CampElder)
+  RTS
 .elder_goron_mask
   %ShowSolicitedMessage(!GoronMsg_ElderGoronMask)
   RTS
@@ -690,6 +697,10 @@ GoronCast_ShowRoleMessage:
   RTS
 
 .role_desert_guide
+  ; Hammer and D6-cleared variants show the same IDs as the Elder's, so the
+  ; guide reuses those tails (Bank $64 has no room for duplicates).
+  assert !GoronMsg_DesertGuideHasHammer == !GoronMsg_ElderHasHammer
+  assert !GoronMsg_DesertGuideD6Cleared == !GoronMsg_ElderD6Cleared
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .guide_d6_cleared
   LDA.l Hammer : BNE .guide_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .guide_post
@@ -699,11 +710,9 @@ GoronCast_ShowRoleMessage:
   %ShowSolicitedMessage(!GoronMsg_DesertGuidePost)
   RTS
 .guide_hammer
-  %ShowSolicitedMessage(!GoronMsg_DesertGuideHasHammer)
-  RTS
+  JMP .elder_hammer
 .guide_d6_cleared
-  %ShowSolicitedMessage(!GoronMsg_DesertGuideD6Cleared)
-  RTS
+  JMP .elder_d6_cleared
 }
 
 ; ------------------------------------------------------------------------------
