@@ -1,8 +1,0 @@
-{
- "profile": "minish_canopy_house",
- "source_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
- "base_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
- "reference_rom_sha256": null,
- "note": "Room $014D palette-only sync profile (0 wall-class overrides; activates sync_style 0xAA expanded_palette).",
- "classes": {}
-}

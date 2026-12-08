@@ -91,14 +91,14 @@ ExpandedObjPlacement_Room14D:
   ; - SW: MC blue button plates counter (9,49); East: MC giant teacup (16,42) + MC lush green leaf table (18,49)
   ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% unobstructed.
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace( 9, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace( 9, 48, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace(12, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
   %ExpandedObjPlace(12, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
   %ExpandedObjPlace( 9, 39, !EOP_GIANT_BOOK_STACK,   0, 0)
   %ExpandedObjPlace(14, 39, !EOP_GIANT_RAFTER_BEAM,  0, 0)
   %ExpandedObjPlace(14, 53, !EOP_GIANT_RAFTER_BEAM,  1, 0)
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_SPOOL_TABLE,  0, 0)
-  %ExpandedObjPlace( 9, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
+  %ExpandedObjPlace( 8, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
   %ExpandedObjPlace(16, 42, !EOP_GIANT_TEACUP,       0, 0)
   %ExpandedObjPlace(18, 49, !EOP_GIANT_TABLE,        0, 0)
   dw $FFFF
