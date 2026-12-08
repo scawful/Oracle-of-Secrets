@@ -83,9 +83,9 @@
    "slot": 5,
    "remap_from": "0x23",
    "copy_of": "0x23",
-   "stream_bank": "0x44",
+   "stream_bank": "0xFE",
    "source": "../../../Data/graphics/minish_canopy_props/sheet_slot5.txt",
-   "decoded_sha256": "777a644fa0d2b744e2bafa347f8e2c0f6e615d49660e0a1a65a56a927bb60bfa",
+   "decoded_sha256": "46b6d781a0420f0510453cc94e6348bce128c9627a27e76b7123833922125eca",
    "keep_tiles": []
   },
   {
@@ -93,9 +93,9 @@
    "slot": 6,
    "remap_from": "0x1C",
    "copy_of": "0x1C",
-   "stream_bank": "0xFE",
+   "stream_bank": "0x44",
    "source": "../../../Data/graphics/minish_canopy_props/sheet_slot6.txt",
-   "decoded_sha256": "a8e78198a5d30ff5b12a22f762580c9695e636f973b1bbdfcbc8289cf66dd2bd",
+   "decoded_sha256": "8e0def42ea75364b60439db22e0587ebe27a214e9fdfb710953f2fad177908a3",
    "keep_tiles": []
   }
  ]

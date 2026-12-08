@@ -367,10 +367,10 @@ OOSO_Entries:
   dl Minish_GiantThimblePot_PatternGrid
   dw $FFFF
 
-  ; Entry $027: minish.giant_floor_planks (8x4, Slot 5, MC Barrel House floorboards, walkable $00)
+  ; Entry $027: minish.giant_floor_planks (8x6, Slot 5, MC Barrel House floorboards, walkable $00)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $08, $04                   ; width_tiles = 8, height_tiles = 4
+  db $08, $06                   ; width_tiles = 8, height_tiles = 6
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantFloorPlanks_Bin

@@ -1,8 +1,8 @@
 {
  "schema_version": 2,
  "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
- "slot5_tiles_used": 51,
- "slot6_tiles_used": 60,
+ "slot5_tiles_used": 54,
+ "slot6_tiles_used": 55,
  "palette": "Room $014D Dungeon Palette 0x05 (index 0x02) LO rows 2, 3, 4, 7 (0 CGRAM writes)",
  "props": [
   {
@@ -11,14 +11,114 @@
    "slot": 5,
    "char_base": 320,
    "source": "src/giant_floor_planks.png",
-   "source_sha256": "fc9029afca60a94060f865a06e40edc72a85c1285d94eab274a74cb9c0e8e311",
+   "source_sha256": "62f2f4b8073b9c1068d8aaf29aea5ca7626a38020eb2dc60a6bf73244deaeb84",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 64,
-   "height": 32,
+   "height": 48,
    "width_tiles": 8,
-   "height_tiles": 4,
+   "height_tiles": 6,
    "collision": "walkable",
    "cells": [
+    [
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 0,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 1,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 2,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 3,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
     [
      {
       "tile": 0,
@@ -227,7 +327,7 @@
    "slot": 5,
    "char_base": 320,
    "source": "src/giant_rafter_beam.png",
-   "source_sha256": "6dee26ffc2a21859afd6051877957930de53c4a6babde03ec39c6264e8fbb73d",
+   "source_sha256": "c25fc6a7b2d2b9a23011bbe0cc1511a76b57586b25f523b15f5da5755957f132",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 64,
    "height": 32,
@@ -238,54 +338,10 @@
     [
      {
       "tile": 4,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 4,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     }
-    ],
-    [
      {
       "tile": 5,
       "palette_row": 4,
@@ -294,48 +350,48 @@
      },
      {
       "tile": 6,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 7,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 8,
       "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 8,
+      "tile": 7,
       "palette_row": 5,
-      "hflip": true,
+      "hflip": false,
       "vflip": false
      },
      {
       "tile": 7,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 6,
-      "palette_row": 4,
-      "hflip": true,
+      "palette_row": 5,
+      "hflip": false,
       "vflip": false
      },
      {
       "tile": 5,
       "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 4,
+      "palette_row": 5,
       "hflip": true,
       "vflip": false
      }
     ],
     [
+     {
+      "tile": 8,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
      {
       "tile": 9,
       "palette_row": 4,
@@ -355,18 +411,6 @@
       "vflip": false
      },
      {
-      "tile": 12,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 12,
-      "palette_row": 5,
-      "hflip": true,
-      "vflip": false
-     },
-     {
       "tile": 11,
       "palette_row": 5,
       "hflip": true,
@@ -383,10 +427,22 @@
       "palette_row": 4,
       "hflip": true,
       "vflip": false
+     },
+     {
+      "tile": 8,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
      }
     ],
     [
      {
+      "tile": 12,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
       "tile": 13,
       "palette_row": 4,
       "hflip": false,
@@ -394,42 +450,86 @@
      },
      {
       "tile": 14,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": false,
       "vflip": false
      },
      {
       "tile": 15,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 16,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 16,
-      "palette_row": 4,
-      "hflip": true,
       "vflip": false
      },
      {
       "tile": 15,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 14,
-      "palette_row": 4,
+      "palette_row": 5,
       "hflip": true,
       "vflip": false
      },
      {
       "tile": 13,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 12,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 16,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 17,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 19,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 18,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 17,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 16,
       "palette_row": 4,
       "hflip": true,
       "vflip": false
@@ -453,44 +553,6 @@
    "cells": [
     [
      {
-      "tile": 17,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 18,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 19,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 19,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 18,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 17,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
       "tile": 20,
       "palette_row": 4,
       "hflip": false,
@@ -567,6 +629,82 @@
     ],
     [
      {
+      "tile": 26,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 27,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 28,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 28,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 27,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 26,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 26,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 27,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 28,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": true
+     },
+     {
+      "tile": 28,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     },
+     {
+      "tile": 27,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     },
+     {
+      "tile": 26,
+      "palette_row": 4,
+      "hflip": true,
+      "vflip": true
+     }
+    ],
+    [
+     {
       "tile": 23,
       "palette_row": 4,
       "hflip": false,
@@ -636,44 +774,6 @@
      },
      {
       "tile": 20,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": true
-     }
-    ],
-    [
-     {
-      "tile": 17,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 18,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 19,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": true
-     },
-     {
-      "tile": 19,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": true
-     },
-     {
-      "tile": 18,
-      "palette_row": 4,
-      "hflip": true,
-      "vflip": true
-     },
-     {
-      "tile": 17,
       "palette_row": 4,
       "hflip": true,
       "vflip": true
@@ -698,25 +798,25 @@
     [
      null,
      {
-      "tile": 26,
+      "tile": 29,
       "palette_row": 2,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 27,
+      "tile": 30,
       "palette_row": 2,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 27,
+      "tile": 30,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
      },
      {
-      "tile": 26,
+      "tile": 29,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
@@ -725,44 +825,6 @@
     ],
     [
      {
-      "tile": 28,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 29,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 30,
-      "palette_row": 2,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 30,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 29,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 28,
-      "palette_row": 2,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
       "tile": 31,
       "palette_row": 2,
       "hflip": false,
@@ -832,6 +894,44 @@
      },
      {
       "tile": 34,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 37,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 38,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 39,
+      "palette_row": 2,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 39,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 38,
+      "palette_row": 2,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 37,
       "palette_row": 2,
       "hflip": true,
       "vflip": false
@@ -855,19 +955,39 @@
    "cells": [
     [
      {
-      "tile": 37,
+      "tile": 40,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 38,
+      "tile": 41,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 39,
+      "tile": 42,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 43,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 44,
+      "palette_row": 4,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 45,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
@@ -895,39 +1015,19 @@
     ],
     [
      {
-      "tile": 37,
+      "tile": 43,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 38,
+      "tile": 44,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
      },
      {
-      "tile": 39,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 40,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 41,
-      "palette_row": 4,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 42,
+      "tile": 45,
       "palette_row": 4,
       "hflip": false,
       "vflip": false
@@ -951,57 +1051,11 @@
    "cells": [
     [
      {
-      "tile": 43,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 44,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 44,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 43,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 45,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
       "tile": 46,
       "palette_row": 3,
       "hflip": false,
       "vflip": false
      },
-     {
-      "tile": 46,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     },
-     {
-      "tile": 45,
-      "palette_row": 3,
-      "hflip": true,
-      "vflip": false
-     }
-    ],
-    [
      {
       "tile": 47,
       "palette_row": 3,
@@ -1009,19 +1063,13 @@
       "vflip": false
      },
      {
-      "tile": 48,
-      "palette_row": 3,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 48,
+      "tile": 47,
       "palette_row": 3,
       "hflip": true,
       "vflip": false
      },
      {
-      "tile": 47,
+      "tile": 46,
       "palette_row": 3,
       "hflip": true,
       "vflip": false
@@ -1029,15 +1077,47 @@
     ],
     [
      {
+      "tile": 48,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
       "tile": 49,
       "palette_row": 3,
       "hflip": false,
       "vflip": false
      },
      {
+      "tile": 49,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 48,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     }
+    ],
+    [
+     {
       "tile": 50,
       "palette_row": 3,
       "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 51,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 51,
+      "palette_row": 3,
+      "hflip": true,
       "vflip": false
      },
      {
@@ -1045,9 +1125,29 @@
       "palette_row": 3,
       "hflip": true,
       "vflip": false
+     }
+    ],
+    [
+     {
+      "tile": 52,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
      },
      {
-      "tile": 49,
+      "tile": 53,
+      "palette_row": 3,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 53,
+      "palette_row": 3,
+      "hflip": true,
+      "vflip": false
+     },
+     {
+      "tile": 52,
       "palette_row": 3,
       "hflip": true,
       "vflip": false
@@ -1061,7 +1161,7 @@
    "slot": 6,
    "char_base": 384,
    "source": "src/giant_teacup.png",
-   "source_sha256": "a098017dcf6f7cb85e4365c502f7be77b07286577c025f7c21e7f798f58eeaf9",
+   "source_sha256": "455487f6ec8a9e40d15361f6efd51edf5e8bfd27274b09ea9a272dfea22e7a95",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 56,
    "height": 48,
@@ -1070,6 +1170,7 @@
    "collision": "solid",
    "cells": [
     [
+     null,
      {
       "tile": 0,
       "palette_row": 7,
@@ -1100,15 +1201,15 @@
       "hflip": false,
       "vflip": false
      },
+     null
+    ],
+    [
      {
       "tile": 5,
       "palette_row": 7,
       "hflip": false,
       "vflip": false
      },
-     null
-    ],
-    [
      {
       "tile": 6,
       "palette_row": 7,
@@ -1144,15 +1245,15 @@
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     },
+     }
+    ],
+    [
      {
       "tile": 12,
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
+     },
      {
       "tile": 13,
       "palette_row": 7,
@@ -1188,15 +1289,15 @@
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     },
+     }
+    ],
+    [
      {
       "tile": 19,
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
+     },
      {
       "tile": 20,
       "palette_row": 7,
@@ -1232,15 +1333,15 @@
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     },
+     }
+    ],
+    [
      {
       "tile": 26,
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
+     },
      {
       "tile": 27,
       "palette_row": 7,
@@ -1276,15 +1377,16 @@
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     },
+     }
+    ],
+    [
+     null,
      {
       "tile": 33,
       "palette_row": 7,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
+     },
      {
       "tile": 34,
       "palette_row": 7,
@@ -1304,29 +1406,12 @@
       "vflip": false
      },
      {
-      "tile": 37,
+      "tile": 4,
       "palette_row": 7,
       "hflip": false,
-      "vflip": false
+      "vflip": true
      },
-     {
-      "tile": 38,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 39,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 40,
-      "palette_row": 7,
-      "hflip": false,
-      "vflip": false
-     }
+     null
     ]
    ]
   },
@@ -1336,7 +1421,7 @@
    "slot": 6,
    "char_base": 384,
    "source": "src/giant_table.png",
-   "source_sha256": "1ab80ae6c149f0d1660cf98a0f3ff9d0373e9dee4ca503804d2343aafcc2908d",
+   "source_sha256": "e783fef037afb16e855d80f12b4b3a76745947464f54be6be03ee8f53832c144",
    "donor": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
    "width": 40,
    "height": 32,
@@ -1344,6 +1429,33 @@
    "height_tiles": 4,
    "collision": "solid",
    "cells": [
+    [
+     {
+      "tile": 37,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 38,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 39,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
+      "tile": 40,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     null
+    ],
     [
      {
       "tile": 41,
@@ -1390,6 +1502,12 @@
       "vflip": false
      },
      {
+      "tile": 43,
+      "palette_row": 5,
+      "hflip": false,
+      "vflip": false
+     },
+     {
       "tile": 48,
       "palette_row": 5,
       "hflip": false,
@@ -1400,15 +1518,15 @@
       "palette_row": 5,
       "hflip": false,
       "vflip": false
-     },
+     }
+    ],
+    [
      {
       "tile": 50,
       "palette_row": 5,
       "hflip": false,
       "vflip": false
-     }
-    ],
-    [
+     },
      {
       "tile": 51,
       "palette_row": 5,
@@ -1422,12 +1540,6 @@
       "vflip": false
      },
      {
-      "tile": 48,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
       "tile": 53,
       "palette_row": 5,
       "hflip": false,
@@ -1435,38 +1547,6 @@
      },
      {
       "tile": 54,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     }
-    ],
-    [
-     {
-      "tile": 55,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 56,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 57,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 58,
-      "palette_row": 5,
-      "hflip": false,
-      "vflip": false
-     },
-     {
-      "tile": 59,
       "palette_row": 5,
       "hflip": false,
       "vflip": false

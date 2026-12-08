@@ -181,16 +181,21 @@ def extract_literal_mc_donors() -> None:
         r, g, b = c
         return (r > 170 and g > 150 and 95 < b < 175) or (g > 175 and b > 100 and r < 145)
 
-    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 4x2 -> 8x4 = 64x32)
+    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 4x3 -> 8x6 = 64x48, same 4 unique tiles!)
     plank_tile = src.crop((48, 96, 64, 112))
-    planks = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    for ty in range(2):
+    planks = Image.new("RGBA", (64, 48), (0, 0, 0, 0))
+    for ty in range(3):
         for tx in range(4):
             planks.paste(plank_tile, (tx * 16, ty * 16))
     planks.save(SRC_DIR / "giant_floor_planks.png")
 
-    # 2. Curtained arched north window (8x4 = 64x32, symmetric L/R)
+    # 2. Curtained arched north window (8x4 = 64x32, symmetric L/R; clear dark ceiling strip above golden valence)
     window = mirror_lr(src.crop((88, 0, 152, 32)))
+    for y in range(4):
+        for x in range(window.width):
+            r, g, b, a = window.getpixel((x, y))
+            if a > 0 and b > r + 15 and luma((r, g, b)) < 140:
+                window.putpixel((x, y), (0, 0, 0, 0))
     window.save(SRC_DIR / "giant_rafter_beam.png")
 
     # 3. Blue swirl carpet (6x6 = 48x48, 4-way symmetric 24x24 quadrant mapped onto Row 4 rich MC blue ramp)
@@ -220,18 +225,30 @@ def extract_literal_mc_donors() -> None:
     bed = mirror_lr(mask_border_bg(src.crop((44, 44, 76, 76)), is_wood_or_lamp_bg))
     bed.save(SRC_DIR / "giant_spool_table.png")
 
-    # 7. Giant porcelain teacup with melting candle (7x6 = 56x48, full handle & saucer)
-    teacup = mask_border_bg(src.crop((148, 25, 204, 73)), is_light_blue_wall)
-    # Remove tiny green mushroom-lamp corner bleed at bottom-right of saucer
-    for y in range(40, 48):
-        for x in range(44, 56):
+    # 7. Giant porcelain teacup with melting candle (7x6 = 56x48, full handle & saucer; clean outer alpha mask)
+    teacup = src.crop((148, 25, 204, 73))
+    # Flood-fill transparent from borders stopping strictly at the teacup/saucer dark outline (luma < 115)
+    # so ZERO Barrel House floor/glow triangles remain outside the saucer rim!
+    teacup = mask_border_bg(teacup, lambda c: luma(c) >= 115 or (c[2] > c[0] + 25 and c[2] > 120))
+    # Clear any remaining isolated stray background pixels outside the saucer+handle silhouette
+    for y in range(teacup.height):
+        for x in range(teacup.width):
             r, g, b, a = teacup.getpixel((x, y))
-            if a > 0 and g > r + 25 and g > b + 15:
+            if a == 0:
+                continue
+            # Drop bottom-right green mushroom-lamp glow or stray corner specs outside saucer/handle
+            if (x < 7 and y < 12) or (x < 10 and y > 38) or (x > 42 and y > 36) or (x > 46 and y < 12):
+                teacup.putpixel((x, y), (0, 0, 0, 0))
+            elif g > r + 25 and g > b + 15:
                 teacup.putpixel((x, y), (0, 0, 0, 0))
     teacup.save(SRC_DIR / "giant_teacup.png")
 
-    # 8. Giant leaf table with cup (5x4 = 40x32)
+    # 8. Giant leaf table with cup (5x4 = 40x32; clear top-right mushroom-lamp corner sliver & carpet corners)
     table = mask_border_bg(src.crop((162, 94, 202, 126)), is_blue_carpet)
+    for y in range(table.height):
+        for x in range(table.width):
+            if (x >= 31 and y < 8) or (x >= 35 and y >= 25) or (x < 6 and y >= 24):
+                table.putpixel((x, y), (0, 0, 0, 0))
     table.save(SRC_DIR / "giant_table.png")
 
 
@@ -462,7 +479,7 @@ def build_all() -> dict[Path, bytes]:
                 "slot": 5,
                 "remap_from": "0x23",
                 "copy_of": "0x23",
-                "stream_bank": "0x44",
+                "stream_bank": "0xFE",
                 "source": "../../../Data/graphics/minish_canopy_props/sheet_slot5.txt",
                 "decoded_sha256": hashlib.sha256(outputs[OUT_DIR / "sheet_slot5.bin"]).hexdigest(),
                 "keep_tiles": [],
@@ -472,7 +489,7 @@ def build_all() -> dict[Path, bytes]:
                 "slot": 6,
                 "remap_from": "0x1C",
                 "copy_of": "0x1C",
-                "stream_bank": "0xFE",
+                "stream_bank": "0x44",
                 "source": "../../../Data/graphics/minish_canopy_props/sheet_slot6.txt",
                 "decoded_sha256": hashlib.sha256(outputs[OUT_DIR / "sheet_slot6.bin"]).hexdigest(),
                 "keep_tiles": [],

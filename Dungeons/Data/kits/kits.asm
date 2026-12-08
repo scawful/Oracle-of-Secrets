@@ -1670,8 +1670,8 @@ WallSel_DoorApronStyles:
   db $90
 assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62DD80-$62FFFF"
 org $44F700
-WallSel_RoomSheet_minish_canopy_house_14D_23:  ; minish_canopy_house room $14D slot 5
-  incbin "Dungeons/Data/kits/minish_canopy_house.room14D.slot5.lz2"
+WallSel_RoomSheet_minish_canopy_house_14D_1C:  ; minish_canopy_house room $14D slot 6
+  incbin "Dungeons/Data/kits/minish_canopy_house.room14D.slot6.lz2"
 WallSel_RoomSheet_zora_dark_v10_037_22:  ; zora_dark_v10 room $037 slot 5
   incbin "Dungeons/Data/kits/zora_dark_v10.room037.slot5.lz2"
 assert pc() <= $450000, "bank $44 kit streams exceeded $44F700-$44FFFF"
@@ -1929,8 +1929,8 @@ assert pc() <= $74F800, "bank $74 kit streams exceeded $74DD00-$74F7FF"
 org $FEF600
 WallSel_KitRemap_lw_ranch_timber_slot5:  ; lw_ranch_timber slot 5
   incbin "Dungeons/Data/kits/lw_ranch_timber.slot5.lz2"
-WallSel_RoomSheet_minish_canopy_house_14D_1C:  ; minish_canopy_house room $14D slot 6
-  incbin "Dungeons/Data/kits/minish_canopy_house.room14D.slot6.lz2"
+WallSel_RoomSheet_minish_canopy_house_14D_23:  ; minish_canopy_house room $14D slot 5
+  incbin "Dungeons/Data/kits/minish_canopy_house.room14D.slot5.lz2"
 assert pc() <= $FF0000, "bank $FE kit streams exceeded $FEF600-$FEFFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
