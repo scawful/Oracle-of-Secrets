@@ -61,6 +61,11 @@ ALLOWED_BASE_CONTAINERS = (
     # Core/gfx_sheet_table.asm emits OOSG v1 4-world $DF-$FE window tables ($5DFC00..$5DFD7F);
     # sheet_overrides and kits patch disjoint (world, sheet) bytes inside that span.
     ("Core/gfx_sheet_table.asm", 0x5DFC00, 0x5DFD80, 0x5DFC00, 0x5DFD80),
+    # Core/gfx_sheet_table.asm emits the OOSG Lyra plane rows ($5DFD80/$5DFE00/$5DFE80, 32 B each);
+    # sheet_overrides patches world-4 (Lyra) bytes inside them.
+    ("Core/gfx_sheet_table.asm", 0x5DFD80, 0x5DFDA0, 0x5DFD80, 0x5DFDA0),
+    ("Core/gfx_sheet_table.asm", 0x5DFE00, 0x5DFE20, 0x5DFE00, 0x5DFE20),
+    ("Core/gfx_sheet_table.asm", 0x5DFE80, 0x5DFEA0, 0x5DFE80, 0x5DFEA0),
     # Music/song_banks.asm copies vanilla OWSongChain ($1A9EF5..$1AD333);
     # Music/*.asm patches individual song/header pointers inside that span.
     ("Music/song_banks.asm", 0x20B000, 0x20E43F, 0x20B000, 0x20E43F),
