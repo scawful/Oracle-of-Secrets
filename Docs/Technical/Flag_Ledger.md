@@ -127,3 +127,19 @@ Existing native room-save word; no new SRAM byte.
 ## Special-overworld Soaring learning state (2026-11-11)
 
 Root-selected `SkySoaringLearned = $7EF3B2`, exact `$A5` learned; every other value is locked. The engine reads only. The future approved garrison teaching actor owns the setter; no implicit grant, migration or dialogue is included. Vanilla new-file init `$0CC321` clears it, `$00897B` saves both copies, and `$00899C` checksums it. Six retained private test batteries have `$00`; the current user-earned battery is not qualified here. A pre-existing `$A5` would read learned; all other old data remains locked and unchanged. T3 review and learned/locked Save/Quit/cold-load proof are required before adoption.
+
+## Minish World Content & Interactions flags (2026-12-08)
+
+Allocated from `FreeBlock_Dreams` (`$7EF48F..$7EF490`, 2 bytes) inside the vanilla five-page checksummed save block (`$7EF000..$7EF4FF`), zeroed on new-file init (`$0CC321`). Gated behind `!ENABLE_MINISH_WORLD_CONTENT` (default `0`).
+
+| Symbol | Address | Mask | Setter / guard | Reset | Meaning | Files | Status / Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MinishWorld_FirstShrinkSeen | $7EF48F | $01 | MinishWorld_Interact (Sprites/NPCs/minish_world_npcs.asm) | New-file init ($0CC321) | First ground Minish NPC greeting seen while Minish or in Tiny Room | Core/sram.asm; Sprites/NPCs/minish_world_npcs.asm | Allocated in FreeBlock_Dreams; gated by !ENABLE_MINISH_WORLD_CONTENT |
+| MinishWorld_MetElder | $7EF48F | $02 | MinishWorld_Interact (Sprites/NPCs/minish_world_npcs.asm) | New-file init ($0CC321) | Met ground Minish Elder (Sprite_Loomi subtype $0C) | Core/sram.asm; Sprites/NPCs/minish_world_npcs.asm | Switches Elder from intro ($02B4) to progression guidance ($02B5) |
+| MinishWorld_CanopyHouseFound | $7EF48F | $04 | MinishWorld_Interact (Sprites/NPCs/minish_world_npcs.asm) | New-file init ($0CC321) | Visited Forest of Dreams Canopy Minish House ($014D) | Core/sram.asm; Sprites/NPCs/minish_world_npcs.asm | Set on Minish NPC talk inside OOSR v2 room $014D |
+| MinishWorld_MillVaultSolved | $7EF48F | $08 | Reserved (Minish World vault handler) | New-file init ($0CC321) | Solved Yesterwind Mill Minish vault ($014B) | Core/sram.asm | Reserved bit for $014B vault completion |
+| MinishWorld_KalyxoCraftDone | $7EF48F | $10 | Reserved (Craft Minish quest handler) | New-file init ($0CC321) | Completed Kalyxo Craft Minish request (subtype $0B) | Core/sram.asm; Sprites/NPCs/minish_world_npcs.asm | Read by subtype $0B to select post-craft line ($02B3) |
+| MinishWorld_AbyssPicoriHelped | $7EF48F | $20 | MinishWorld_Interact (Sprites/NPCs/minish_world_npcs.asm) | New-file init ($0CC321) | Helped/met Eon Abyss GBC Picori (subtype $0D, WORLDFLAG=$40) | Core/sram.asm; Sprites/NPCs/minish_world_npcs.asm | Set on talk with Abyss GBC Picori ($7EF3CA == $40) |
+| MinishWorld_SecretCache1 | $7EF48F | $40 | Reserved | New-file init ($0CC321) | Discovered Minish secret cache 1 | Core/sram.asm | Reserved bit for future Minish cache |
+| MinishWorld_SecretCache2 | $7EF48F | $80 | Reserved | New-file init ($0CC321) | Discovered Minish secret cache 2 | Core/sram.asm | Reserved bit for future Minish cache |
+| MinishWorldFlags2 | $7EF490 | $FF | Reserved | New-file init ($0CC321) | Reserved second byte for future Minish World quests/caches | Core/sram.asm | Leaves $7EF491..$7EF49E (14 B) free in FreeBlock_Dreams |
