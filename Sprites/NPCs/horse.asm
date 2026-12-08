@@ -310,7 +310,7 @@ incsrc "Masks/horse_mounted_helpers.asm"
 assert pc() <= $53E000, "Sprite_HorseNPC overlapped mounted clearance allocation"
 pullpc
 
-; Exclusive Wave-3 Bank $6C slice ($6C8800..$6C8FFF) for fast Horse NPC draw.
+; Bank $6C slice ($6C8800..$6C8C2F) for fast Horse NPC draw; LoadOverworldSongsExpanded owns $6C8C30.
 pushpc
 org $6C8800
 HorseNpc_DrawFast6C:
@@ -336,7 +336,7 @@ HorseNpc_DrawFast6C:
   LDA.b $02 : CLC : ADC.w #$0030 : CMP.w #$0130 : BCC + : BRL .offscreen_m16 : +
   SEP #$20
 
-  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSL Sprite_OAM_AllocateDeferToPlayer ; full region B keeps our own slots (Core/oam_alloc_guard.asm)
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
   REP #$20
   LDA.b $90 : STA.l Horse_OffOam
@@ -465,7 +465,7 @@ endif
     DEX : DEX : BPL .fast_left_loop
   .fast_hi_all
   LDA.w #$0202
-  LDY.w #$0000 : STA.b ($92), Y
+  STA.b ($92)
   LDY.w #$0002 : STA.b ($92), Y
   LDY.w #$0004 : STA.b ($92), Y
   LDY.w #$0006 : STA.b ($92), Y
@@ -476,7 +476,7 @@ endif
   ; --- Fast North ($0C == 0): 2 hidden + 6 visible ---
   .fast_north
   LDA.w #$F000
-  LDY.w #$0000 : STA.b ($90), Y
+  STA.b ($90)
   LDY.w #$0004 : STA.b ($90), Y
   LDX.w #$000A
   LDY.w #$0008
@@ -498,7 +498,7 @@ endif
   ; --- Fast South ($0C == 2): 2 hidden + 6 visible ---
   .fast_south
   LDA.w #$F000
-  LDY.w #$0000 : STA.b ($90), Y
+  STA.b ($90)
   LDY.w #$0004 : STA.b ($90), Y
   LDX.w #$000A
   LDY.w #$0008
@@ -674,5 +674,5 @@ endif
   .chr_ns_w
   dw $0000,$0002,$0004,$0006,$0008,$000A,$0000,$0000
 }
-assert pc() <= $6C9000, "HorseNpc_DrawFast6C exceeded Wave-3 Bank $6C slice ($6C8800-$6C8FFF)"
+assert pc() <= $6C8C30, "HorseNpc_DrawFast6C overran LoadOverworldSongsExpanded ($6C8C30, Music/song_banks.asm)"
 pullpc
