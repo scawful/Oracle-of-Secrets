@@ -375,6 +375,7 @@ Overworld_ClampScrollTarget:
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"
+incsrc "Overworld/mermaids_cave_music.asm"
 
 Overworld_Bank34CodeEnd:
 ; Wayward Villager (Sprites/NPCs/wayward_villager.asm) owns $34BC00-$34DFFF and

@@ -35,7 +35,7 @@
 !VillageSongAlias    = $05 ; LW ($00-$3F) outdoors authored $05 -> OW $14 Lynna Village
 !VillageSongId       = $14
 !SubrosiaSongId      = $05 ; DW ($40-$7F) indoor caves ($12) -> UW $05 Subrosia
-!MermaidsCaveSongId  = $06 ; D4 Zora Temple ($040C == $16) dungeon BGM ($11/$16) -> UW $06
+; Underwater alias $0E and Jabu $F2: Overworld/mermaids_cave_music.asm (defines there).
 
 
 ; Keep the expanded handler out of bank $34's Finale/checkpoint tail.
@@ -67,8 +67,11 @@ NMI_GreatSeaSongRemap:
   CMP.b #!TarmRuinsSongAlias : BNE + : JMP .tarm_ruins : +
   CMP.b #!VillageSongAlias : BNE + : JMP .village : +
   CMP.b #$12 : BNE + : JMP .dw_cave : +
-  CMP.b #$11 : BNE + : JMP .zora_dungeon : +
-  CMP.b #$16 : BNE + : JMP .zora_dungeon : +
+  CMP.b #!UnderwaterSongAlias : BEQ .mermaids_cave
+  CMP.b #!JabuSongRequest : BNE .not_mermaids_cave
+  .mermaids_cave
+  JML UnderwaterMusic_Remap
+  .not_mermaids_cave
   CMP.b #!GreatSeaSongAlias : BNE .send
     PHX
     LDX.b $1B : BNE .plain                 ; indoors: plain $0C
@@ -156,18 +159,6 @@ NMI_GreatSeaSongRemap:
     .plain_dw_cave
     LDA.b #$12
     PLX
-    JMP .send
-
-  .zora_dungeon
-    PHA
-    LDA.b $1B : BEQ .plain_zora            ; outdoors: unchanged
-    LDA.w $0136 : BEQ .plain_zora          ; UW song bank only ($0136 != 0)
-    LDA.w $040C : CMP.b #$16 : BNE .plain_zora ; D4 Zora Temple only
-      LDA.b #!MermaidsCaveSongId : STA.w $2140
-      PLA : STA.w $0133
-      RTL
-    .plain_zora
-    PLA
     JMP .send
 }
 assert pc() <= $20EF80, "NMI area-song remap overruns the cold intro loader"

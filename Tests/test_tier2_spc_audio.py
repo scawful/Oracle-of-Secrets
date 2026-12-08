@@ -102,10 +102,34 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("dw uwperm_aram(SubrosiaTheme)", all_music)
         self.assertIn("dw uwperm_aram(MermaidsCave)", all_music)
         gsm = (REPO_ROOT / "Overworld" / "great_sea_music.asm").read_text(encoding="utf-8")
-        for sym in ("!TarmRuinsSongId", "!VillageSongId", "!SubrosiaSongId", "!MermaidsCaveSongId"):
+        mc = (REPO_ROOT / "Overworld" / "mermaids_cave_music.asm").read_text(encoding="utf-8")
+        for sym in ("!TarmRuinsSongId", "!VillageSongId", "!SubrosiaSongId"):
             self.assertIn(sym, gsm)
-        # All 4 remaps must guard against cross-bank ($0136) song mismatches
-        self.assertGreaterEqual(gsm.count("$0136"), 4)
+        self.assertIn("!MermaidsCaveSongId", mc)
+        # Tarm, Village, DW cave, underwater and Jabu remaps all check the loaded bank ($0136)
+        self.assertGreaterEqual(gsm.count("$0136"), 3)
+        self.assertGreaterEqual(mc.count("$0136"), 2)
+
+    def test_mermaids_cave_underwater_and_jabu_not_d4(self) -> None:
+        all_music = (REPO_ROOT / "Music" / "all_music.asm").read_text(encoding="utf-8")
+        gsm = (REPO_ROOT / "Overworld" / "great_sea_music.asm").read_text(encoding="utf-8")
+        mc = (REPO_ROOT / "Overworld" / "mermaids_cave_music.asm").read_text(encoding="utf-8")
+        tail = (REPO_ROOT / "Overworld" / "special_overworld_quality.asm").read_text(encoding="utf-8")
+        ow = (REPO_ROOT / "Overworld" / "overworld.asm").read_text(encoding="utf-8")
+        # OW $15 points at the permanent-ARAM Mermaid's Cave shared with UW $06.
+        self.assertIn("org $20B02C : assert pc() == owrom($1A9EF9+$28)", all_music)
+        self.assertEqual(all_music.count("dw uwperm_aram(MermaidsCave)"), 2)
+        # D4 Zora Temple ($040C == $16) no longer remaps to Mermaid's Cave (scawful 2026-12-08).
+        self.assertNotIn("zora_dungeon", gsm)
+        self.assertNotIn("$040C", gsm + mc)
+        # Underwater Abyss slot $0E -> OW $15; Jabu $F2 in Jabu rooms -> bank-matched id.
+        self.assertIn("JML UnderwaterMusic_Remap", gsm)
+        self.assertIn("!UnderwaterSongAlias  = $0E", mc)
+        self.assertIn("!MermaidsCaveOWSongId = $15", mc)
+        self.assertIn("JSL JabuWater_IsJabuRoom", mc)
+        self.assertIn("JSL UnderwaterMusic_ApplyCacheSlot", tail)
+        # Bank $34 slice: included before Overworld_Bank34CodeEnd's Wayward assert.
+        self.assertLess(ow.index('incsrc "Overworld/mermaids_cave_music.asm"'), ow.index("Overworld_Bank34CodeEnd:"))
 
 
 if __name__ == "__main__":
