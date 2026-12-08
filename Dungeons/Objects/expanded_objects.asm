@@ -367,23 +367,25 @@ OOSO_Entries:
   dl Minish_GiantThimblePot_PatternGrid
   dw $FFFF
 
-  ; Entry $027: minish.giant_floor_planks (10x6, Slot 5, MC Barrel House floorboards, walkable $00)
+  ; Entry $027: minish.giant_floor_planks (14x6, Slot 5, MC Barrel House floorboards, walkable $00)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $0A, $06                   ; width_tiles = 10, height_tiles = 6
+  db $0E, $06                   ; width_tiles = 14, height_tiles = 6
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantFloorPlanks_Bin
   dl Minish_GiantFloorPlanks_PatternGrid
   dw $FFFF
 
-  ; Entry $028: minish.giant_rafter_beam (8x4, Slot 5, MC Barrel House curtained north window, BG2_UNDERLAY)
-  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  ; Entry $028: minish.giant_rafter_beam (OrientedVariants: 0=MC curtained window 8x4, 1=MC south doorway 4x4, BG2_UNDERLAY)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
   db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
   db $08, $04                   ; width_tiles = 8, height_tiles = 4
-  db $00                        ; collision_kind = 0 (wall window, no floor collision)
-  db $00, $00, $00
-  dl Minish_GiantRafterBeam_Bin
+  db $00                        ; collision_kind = 0 (wall window / walkable doorway, no blocking collision)
+  db $00
+  db $02                        ; variant_count = 2 (0=north_window, 1=south_door)
+  db $00
+  dl Minish_GiantRafterBeam_VariantTable
   dl $000000
   dw $FFFF
 
@@ -502,8 +504,13 @@ Minish_GiantThimblePot_Bin:
   incbin Data/minish_giant_thimble_pot.bin
 Minish_GiantFloorPlanks_Bin:
   incbin Data/minish_giant_floor_planks.bin
+Minish_GiantRafterBeam_VariantTable:
+  dl Minish_GiantRafterBeam_Bin : db $00 ; param 0: north curtained window (8x4)
+  dl Minish_GiantSouthDoor_Bin  : db $00 ; param 1: glowing south doorway (4x4)
 Minish_GiantRafterBeam_Bin:
   incbin Data/minish_giant_rafter_beam.bin
+Minish_GiantSouthDoor_Bin:
+  incbin Data/minish_giant_south_door.bin
 
 Minish_GiantTable_PatternGrid:
   incbin Data/minish_giant_table.grid.bin

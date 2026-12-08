@@ -82,21 +82,21 @@ ExpandedObjPlacement_Room05B:
 
 ExpandedObjPlacement_Room14D:
   ; Canopy Minish House ($014D) Literal GBA Minish Cap Barrel House PoC layout.
-  ; Fits strictly inside $014D SW interior bounds (x=9..22, y=39..53, symmetrical W/E wall trim):
-  ; - 4x (10x6) golden floorboards cover x=9..22, y=43..52 + south baseboard x=11..20, y=53 (preserving SW/SE corner walls)
-  ; - Centered MC rich blue swirl carpet (12,43)/(12,48) flowing cleanly to the south doorway threshold
+  ; Fits strictly inside $014D SW interior bounds (x=9..22, y=39..56, symmetrical W/E wall trim):
+  ; - 2x (14x6) golden floorboards cover x=9..22, y=43..52 edge-to-edge + (11,48) covers y=53 baseboard
+  ; - Centered MC rich blue swirl carpet (12,43)/(12,48) flowing cleanly to the south doorway
   ; - NW north wall: MC wooden button shelf (9,39) right above golden nut bed (9,43) (1:1 MC Barrel House!)
-  ; - NE north wall: MC curtained arched window (14,39) covering 100% of vanilla painting & fireplace (0 void overhang)
+  ; - NE north wall: MC curtained arched window (14,39, param 0) covering 100% of vanilla painting & fireplace
+  ; - South exit: MC glowing south doorway (14,53, param 1) with wooden jambs & warm backlit exit threshold!
   ; - SW: MC blue button plates counter (9,49); East: MC giant teacup (16,42) + MC lush green leaf table (18,49)
   ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% unobstructed.
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(13, 43, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(13, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(11, 48, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace( 9, 47, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace(12, 43, !EOP_GIANT_BARREL_WALL,  0, 0)
   %ExpandedObjPlace(12, 48, !EOP_GIANT_BARREL_WALL,  0, 0)
   %ExpandedObjPlace( 9, 39, !EOP_GIANT_BOOK_STACK,   0, 0)
   %ExpandedObjPlace(14, 39, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace(14, 53, !EOP_GIANT_RAFTER_BEAM,  1, 0)
   %ExpandedObjPlace( 9, 43, !EOP_GIANT_SPOOL_TABLE,  0, 0)
   %ExpandedObjPlace( 9, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
   %ExpandedObjPlace(16, 42, !EOP_GIANT_TEACUP,       0, 0)

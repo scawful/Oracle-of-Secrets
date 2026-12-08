@@ -77,8 +77,9 @@ PAL05_ROWS: dict[int, list[int]] = {
 #   col_mode: "solid", "walkable", "underlay", "none"
 PROP_SPECS = [
     # Slot 5 (remap $23, chars $140..$17F)
-    ("giant_floor_planks", 0x027, 5, [2],       "walkable", False),  # 8x4 MC golden floorboards
-    ("giant_rafter_beam",  0x028, 5, [4, 5],    "none",     False),  # 8x4 MC blue curtains + green glass window (BG2_UNDERLAY)
+    ("giant_floor_planks", 0x027, 5, [2],       "walkable", False),  # 14x6 MC golden floorboards
+    ("giant_rafter_beam",  0x028, 5, [4, 5],    "none",     False),  # 8x4 MC blue curtains + green glass window (param 0)
+    ("giant_south_door",   0x028, 5, [2],       "none",     False),  # 4x4 MC glowing south doorway + wooden jambs (param 1)
     ("giant_barrel_wall",  0x025, 5, [4],       "walkable", False),  # 6x6 MC rich blue swirl carpet
     ("giant_book_stack",   0x022, 5, [2],       "solid",    True),   # 6x4 MC golden wooden button shelf (OrientedVariants)
     ("giant_thimble_pot",  0x026, 5, [4],       "solid",    False),  # 3x4 MC blue button plates counter (blue + wood)
@@ -181,11 +182,11 @@ def extract_literal_mc_donors() -> None:
         r, g, b = c
         return (r > 170 and g > 150 and 95 < b < 175) or (g > 175 and b > 100 and r < 145)
 
-    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 5x3 -> 10x6 = 80x48, same 4 unique tiles!)
+    # 1. Floorboards (2x2 literal MC Barrel House woodgrain tile repeated 7x3 -> 14x6 = 112x48, same 4 unique tiles!)
     plank_tile = src.crop((48, 96, 64, 112))
-    planks = Image.new("RGBA", (80, 48), (0, 0, 0, 0))
+    planks = Image.new("RGBA", (112, 48), (0, 0, 0, 0))
     for ty in range(3):
-        for tx in range(5):
+        for tx in range(7):
             planks.paste(plank_tile, (tx * 16, ty * 16))
     planks.save(SRC_DIR / "giant_floor_planks.png")
 
@@ -197,6 +198,11 @@ def extract_literal_mc_donors() -> None:
             if a > 0 and b > r + 15 and luma((r, g, b)) < 140:
                 window.putpixel((x, y), (0, 0, 0, 0))
     window.save(SRC_DIR / "giant_rafter_beam.png")
+
+    # 2b. Literal MC Barrel House glowing south doorway (4x4 = 32x32, symmetric L/R; mask outer blue carpet/curtain corners)
+    sdoor = mirror_lr(src.crop((104, 192, 136, 224)))
+    sdoor = mask_border_bg(sdoor, lambda c: c[2] > c[0] + 25 and c[2] > 110)
+    sdoor.save(SRC_DIR / "giant_south_door.png")
 
     # 3. Blue swirl carpet (6x6 = 48x48, 4-way symmetric 24x24 quadrant mapped onto Row 4 rich MC blue ramp)
     q = quantize_luma_ramp(src.crop((96, 42, 120, 66)), 4, [2, 3, 4, 5])
