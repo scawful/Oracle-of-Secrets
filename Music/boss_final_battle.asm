@@ -78,10 +78,10 @@ BossFinalBattle:
 
   .Intro2_Choir
     %Choir()
-    %SetChannelVolume($3C)
+    %SetChannelVolume($4A)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo on bars 1-2
-    %SetDurationN(!4th, $64)
+    %ChannelVolumeFade($C0, $72) ; Epic gothic swell right into bars 3-4 brass!
+    %SetDurationN(!4th, $6A)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
     %Horn()
     %SetChannelVolume($82) ; Warm brass enters for bars 3-4 fanfare!
@@ -101,9 +101,9 @@ BossFinalBattle:
 
   .Intro4_Timpani
     %Tympani()
-    %SetChannelVolume($58)
+    %SetChannelVolume($66)
     %SetPan($09)
-    %ChannelVolumeFade($C0, $90)
+    %ChannelVolumeFade($C0, $94)
     %SetDurationN(!16th, $6E)
     %CallSubroutine(.roll_c+!ARAMC, 12)
     %ChannelTranspose($FB) : %CallSubroutine(.roll_c+!ARAMC, 4)
@@ -155,8 +155,8 @@ BossFinalBattle:
 
   .Main2_Choir
     %Choir()
-    %SetChannelVolume($5C) ; A1 (4 bars): subtle choir lets bass & lead shine
-    %SetDurationN(!4th, $68)
+    %SetChannelVolume($70) ; A1 (4 bars): epic choir presence right before A2 brass
+    %SetDurationN(!4th, $6A)
     %CallSubroutine(.choir_a+!ARAMC, 1)
     %Horn()
     %SetChannelVolume($86) ; A2 + B (12 bars): warm brass swells in for the big moments!
