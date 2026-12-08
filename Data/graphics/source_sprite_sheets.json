@@ -316,7 +316,7 @@
         2
       ],
       "source": "minish_outdoor_props/gFA_grass_ground.txt",
-      "decoded_sha256": "0d16083150631a3b940f84c35532942757eaf38c093d924eb336b1472e16ffab",
+      "decoded_sha256": "462b4449d8ef2cbb066d12b422b969c4e717215a35eae19fda8f32b9da638aa7",
       "why": "Literal GBA Minish Cap outdoor terrain (Minish Village clovers, dirt+moss, flower puff, wooden dock)"
     },
     {
@@ -336,7 +336,7 @@
         2
       ],
       "source": "minish_outdoor_props/gFB_mush_cottage.txt",
-      "decoded_sha256": "b0622eb934742ff637c66f33c823c068aa809f2aaf415650e67dfe866c0fe399",
+      "decoded_sha256": "ee226371fef61badfb37f9bf4195e0cde2f9fce2c4b7f00806715915415ff607",
       "why": "Literal GBA Minish Cap 64x64 Giant Mushroom House (Minish Village Lake)"
     },
     {
