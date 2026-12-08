@@ -1,7 +1,7 @@
 ; =============================================================================
 ; Minecarts ($A3) & SwitchTrack ($B0) 4BPP NMI VRAM & SP-6 CGRAM Uploader
 ;
-; Bank $74 tail ($74D200..$74DCFF, after MapleEvent_Bank74End = $74D159; wall-kit streams own $74DD00+):
+; Bank $74 tail ($74D280..$74DCFF, after MapleEvent_Bank74End = $74D216; wall-kit streams own $74DD00+):
 ;   - 0 bytes added to Bank $2B / Bank $30 / Bank $32 / Bank $55 / Bank $5C / $70 / $71.
 ;   - Streams Data/graphics/sprites/minecart_switch.4bpp (2,048 B) into OBJ Slot 1
 ;     ($5400..$57FF, CHR $40..$7F) across 8 x 256 B/f stages via NmiArbiter_TrySpend.
@@ -29,11 +29,11 @@ endif
 
 pushpc
 if defined("MapleEvent_Bank74End")
-  assert MapleEvent_Bank74End <= $74D200, "MapleEvent overlapped Minecart4Bpp Bank $74 tail ($74D200)"
+  assert MapleEvent_Bank74End <= $74D280, "MapleEvent overlapped Minecart4Bpp Bank $74 tail ($74D280)"
 endif
-assert read4($74D200) == $00000000 || read4($74D200) == $FFFFFFFF, "Bank $74 tail ($74D200) preimage is non-empty"
+assert read4($74D280) == $00000000 || read4($74D280) == $FFFFFFFF, "Bank $74 tail ($74D280) preimage is non-empty"
 
-org $74D200 ; @manifest-org-bank=$74
+org $74D280 ; @manifest-org-bank=$74
 Minecart4Bpp_Bank74Start:
 
 ; Checks whether current scene is a non-Abyss dungeon room with live $A3 or $B0.

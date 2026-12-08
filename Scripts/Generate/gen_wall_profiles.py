@@ -169,7 +169,7 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # $72C800..$72CC41 = abyss_gbc.asm; $72E600.. = S1/S2/D3-throne DFR1 tables;
     # overflow continues in the Bank $64 gap after the D2 overflow slice.
     0x72: ((0x72C000, 0x72C800), (0x72CC80, 0x72E600), (0x649900, 0x64A000)),
-    # Bank $74: $74D200..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
+    # Bank $74: $74D280..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
     # $74F800..$74FFFF = D1 grotto DFR1 door art (d1_grotto_door_patterns.asm).
     0x74: ((0x74DD00, 0x74F800),),
     # Bank $44 tail after the WallSel selector code (wall_profile_selector.asm asserts <= $44F700).

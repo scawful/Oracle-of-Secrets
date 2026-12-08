@@ -606,7 +606,7 @@ incsrc "Sprites/NPCs/npc_perf_guards.asm"
 incsrc "Sprites/NPCs/running_man_4bpp.asm"
 %log_end("running_man_4bpp", !LOG_SPRITES)
 
-; Minecarts ($A3) & SwitchTrack ($B0) 4BPP Slot 1 + SP-6: Bank $74 tail ($74D200+); 0 B in Bank $30-$32/$2B.
+; Minecarts ($A3) & SwitchTrack ($B0) 4BPP Slot 1 + SP-6: Bank $74 tail ($74D280+); 0 B in Bank $30-$32/$2B.
 %log_start("minecart_4bpp", !LOG_SPRITES)
 incsrc "Sprites/Objects/minecart_4bpp.asm"
 %log_end("minecart_4bpp", !LOG_SPRITES)

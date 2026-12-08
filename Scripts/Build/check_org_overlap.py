@@ -71,20 +71,7 @@ ALLOWED_BASE_CONTAINERS = (
 # so ANY new overlap or ANY 1-byte growth fails the build (rc=1) while printing
 # loud warnings until the affected sprite/kit slices are re-homed.
 # Tuple: (lorom_bank, slice_a_start_file, slice_b_start_file, max_overlap_bytes)
-PENDING_LIVE_OVERLAP_DEBT: tuple[tuple[int, str, str, int], ...] = (
-    (
-        0x73,
-        "Sprites/NPCs/cats_cuccos_4bpp.asm",
-        "Sprites/Bosses/king_dodongo_chamber.asm",
-        1770,
-    ),
-    (
-        0x74,
-        "Sprites/NPCs/maple_event.asm",
-        "Sprites/Objects/minecart_4bpp.asm",
-        22,
-    ),
-)
+PENDING_LIVE_OVERLAP_DEBT: tuple[tuple[int, str, str, int], ...] = ()
 
 
 @dataclass(frozen=True)

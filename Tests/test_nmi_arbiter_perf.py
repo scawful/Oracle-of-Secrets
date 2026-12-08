@@ -600,7 +600,15 @@ ChurchCast_Gfx             = $6B8000
 INDOORS                    = $1B
 ROOMH                      = $A1
 ROOM                       = $A0
-RocsCape_HudIconNmiUpload  = $30FE70
+RocsCape_HudIconNmiUpload      = $30FE70
+Sprite_InvertSpeed_XY          = $30FE74
+Sprite_BounceFromTileCollision = $30FE78
+SkyD8_LyraLoomiDropInit        = $30FE7C
+SkyD8_LyraArriveTick           = $30FE80
+SkyD8_DrawLyraArrive           = $30FE84
+Sprite_Darknut_WeaponHitbox    = $30FE88
+ItemBindings_EffectiveItem     = $30FE8C
+HeavySword_BiggoronTalk        = $30FE90
 
 org $30FE70
   RTL
@@ -698,6 +706,8 @@ incsrc "Core/nmi_arbiter.asm"
     base[lorom_pc(0x00805D) : lorom_pc(0x008061)] = bytes([0x64, 0x12, 0x80, 0xD3])
     # $0089E0: REP #$10 : LDA #$80 : STA $2115
     base[lorom_pc(0x0089E0) : lorom_pc(0x0089E7)] = bytes([0xC2, 0x10, 0xA9, 0x80, 0x8D, 0x15, 0x21])
+    # $0089EC: JMP $8B67 (vanilla NMI_DoUpdates skip-sprite jump)
+    base[lorom_pc(0x0089EC) : lorom_pc(0x0089EF)] = bytes([0x4C, 0x67, 0x8B])
     # $008A0C: LDY #$4100 : STY $2116
     base[lorom_pc(0x008A0C) : lorom_pc(0x008A12)] = bytes([0xA0, 0x00, 0x41, 0x8C, 0x16, 0x21])
     # $008B5C: LDX #$0400 : STX $4305 : LDA #$01 : STA $420B
@@ -719,6 +729,16 @@ incsrc "Core/nmi_arbiter.asm"
     base[blk + 0x03 * 4 + 1] = 0x49
     base[blk + 0x11 * 4 + 1] = 0x0D
     base[blk + 0x61 * 4 + 1] = 0x49
+    # Data/overworld/sprite_sets_night_p2_vram.asm preimage pointers & terminators
+    for ptr_snes, ptr_val, term_snes in (
+        (0x2896EC, 0xCF35, 0x09CF41),
+        (0x2896EE, 0xCF42, 0x09CF48),
+        (0x2896F0, 0xCF49, 0x09CF58),
+        (0x28971C, 0xD012, 0x09D024),
+        (0x289722, 0xD03E, 0x09D04D),
+    ):
+        base[lorom_pc(ptr_snes) : lorom_pc(ptr_snes) + 2] = ptr_val.to_bytes(2, "little")
+        base[lorom_pc(term_snes)] = 0xFF
 
     rom_path.write_bytes(base)
     res = subprocess.run(
@@ -754,8 +774,8 @@ class TestNmiArbiterPerf(unittest.TestCase):
         else:
             rom, syms = self.rom, self.syms
         fx = CycleSnesHarness(self.lib, rom, syms, default_db=0x00)
-        # Seed RTL ($6B) on all external test stub vectors $30FE00..$30FE70
-        for s_addr in range(0x30FE00, 0x30FE70, 4):
+        # Seed RTL ($6B) on all external test stub vectors $30FE00..$30FEC0
+        for s_addr in range(0x30FE00, 0x30FEC0, 4):
             fx.stubs[s_addr] = lambda _fx: None
         fx.put(0x001B, 0x00)
         fx.put(0x0010, 0x09)
@@ -889,16 +909,30 @@ class TestNmiArbiterPerf(unittest.TestCase):
         fx.put(0x0019, inc19)
 
         # Phase 1: NMI_DoUpdates header hook ($0089E0)
+        # In 027796cac, BeginVBlank returns Carry=1 -> BCS $0089EC -> JMP $008B67
+        # to skip Link + idle sprite chain on Slot-1 fast-path or crowded frames.
         fx.run_jsl(0x0089E0, mf=True, xf=True)
-        # Phase 2: Slot-1 NMI Arbiter ($008B56 tail)
-        fx.run_jsl("HylianGuard_NmiUpload", mf=True, xf=False)
-        # Phase 3: Horse_NmiUpload / KORL / AnimBG ($008B5C)
-        fx.run_jsl("Horse_NmiUpload", mf=True, xf=False)
+        skip_sprites = bool(fx.cpu.c)
+        if not skip_sprites:
+            # Phase 2: Slot-1 NMI Arbiter ($008B56 tail)
+            fx.run_jsl("HylianGuard_NmiUpload", mf=True, xf=False)
+            # Phase 3: Horse_NmiUpload / KORL / AnimBG ($008B5C)
+            fx.run_jsl("Horse_NmiUpload", mf=True, xf=False)
         # Phase 4: Real HUD_NMIUpload if $16 != 0
+        # Vanilla $008B68..$008B81 sets DMA0 to 356 B ($0164) -> $6040 before HUD_NMIUpload's
+        # replaced `STA $420B` (HUD rows 0-4); exclude that mandatory 356 B write from optional_dma.
+        mandatory_hud_bytes = 0
         if hud16:
+            fx._dma_mode[0] = 0x01
+            fx._dma_bbus[0] = 0x18
+            fx._dma_size[0] = 356
+            fx._vmadd = 0x6040
+            pre_writes = len(fx.dma_writes)
             fx.run_jsl("HUD_NMIUpload", mf=True, xf=False)
+            if len(fx.dma_writes) > pre_writes and fx.dma_writes[pre_writes][0] == 0x6040 and fx.dma_writes[pre_writes][3] == 356:
+                mandatory_hud_bytes = 356
 
-        actual_optional_dma = sum(w[3] for w in fx.dma_writes) + sum(r[3] for r in fx.dma_reads)
+        actual_optional_dma = sum(w[3] for w in fx.dma_writes) + sum(r[3] for r in fx.dma_reads) - mandatory_hud_bytes
         mandatory = fx.get16(VBLANK_MANDATORY)
         return {
             "mandatory": mandatory,
@@ -906,36 +940,38 @@ class TestNmiArbiterPerf(unittest.TestCase):
             "spent": fx.get16(VBLANK_FRAME_SPENT),
             "yield_mask": fx.get(VBLANK_YIELD_MASK),
             "optional_dma": actual_optional_dma,
+            "skip_sprites": skip_sprites,
         }
 
     def test_vblank_budget_enforcement_and_animbg_yield(self):
         fx = self.make_fx()
         # Scenario 1: Arm HylianGuard (Slot-1, 256 B) + fresh AnimBG (1,024 B) on normal OW frame.
-        # Mandatory = 1,824 B (544 OAM + 1280 Link) -> remaining = 1,248 B.
-        # Slot-1 takes 256 B (rem 992 B < 1024 B), so AnimBG MUST yield & clear Horse_AnimCacheValid!
+        # Under 027796cac fast path, BeginVBlank skips Link (544 B mandatory, Carry=1) and
+        # dispatches Slot-1 directly (256 B -> 800 B spent), yielding AnimBG cleanly.
         fx.put(HG_VRAM_STATE, 0x80)
         fx.put(SLOT1_ACTIVE_OWNER, 1)
         fx.put(SLOT1_STAGE, 0x80)
         fx.put16(HORSE_ANIM_VALID + 1, 0x1111)  # force AnimCache src mismatch -> AnimBG wants DMA
 
         r1 = self._run_simulated_vblank(fx)
-        self.assertEqual(r1["mandatory"], 1824)
+        self.assertEqual(r1["mandatory"], 544)
+        self.assertTrue(r1["skip_sprites"], "Slot-1 idle fast path must return Carry=1 to skip Link/AnimBG")
         self.assertEqual(fx.get(HG_VRAM_STATE), 0x81, "Slot-1 stage 0 should advance $80->$81")
-        self.assertEqual(r1["spent"], 1824 + 256)
-        self.assertEqual(r1["budget_rem"], 2560 - (1824 + 256))
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x00, "Yielded AnimBG must clear Horse_AnimCacheValid")
+        self.assertEqual(r1["spent"], 544 + 256)
+        self.assertEqual(r1["budget_rem"], 2560 - (544 + 256))
+        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x00, "Yielded AnimBG must leave Horse_AnimCacheValid clear")
         self.assertLessEqual(r1["spent"], 2560)
 
-        # Scenario 2: Crowded Priority-1 frame ($15=1 CGRAM 512 + $16=1 HUD 356 + $17=$03 Scroll 512).
-        # Mandatory = 1824 + 512 + 356 + 512 = 3204 B -> over 2560 B budget!
+        # Scenario 2: Crowded Priority-1 frame ($15=1 CGRAM 512 + $16=1 HUD 512 + $17=$03 Scroll 512).
+        # Under 027796cac, crowded frames set VBlank_LinkAdjusted=$80 and skip Link+sprite chain (Carry=1):
+        # Mandatory = 544 + 512 + 512 + 512 = 2080 B (saved 1280 B Link DMA!).
         # Slot-1 stage 1 MUST yield (leaving HG_VRAM_STATE == $81), then resume cleanly next clear frame!
         r2 = self._run_simulated_vblank(fx, cgram15=1, hud16=1, mode17=3)
-        self.assertEqual(r2["mandatory"], 3204)
+        self.assertEqual(r2["mandatory"], 2080)
+        self.assertTrue(r2["skip_sprites"], "Crowded frame must return Carry=1 to skip Link+Slot-1")
         self.assertEqual(fx.get(HG_VRAM_STATE), 0x81, "Crowded frame must yield Slot-1 without dropping stage")
         self.assertEqual(fx.get(SLOT1_STAGE), 0x81)
-        self.assertTrue(r2["yield_mask"] & 0x02, "YieldMask bit 1 should record Slot-1 yield")
-        self.assertGreaterEqual(fx.get16(NMI_YIELD_COUNT), 1)
-        self.assertLessEqual(r2["spent"] - 330, 3072)  # <= 3072 minus HUD delta already covered by 356+CHR
+        self.assertLessEqual(r2["spent"], 2560)
 
         # Finish remaining Slot-1 stages ($81..$87 -> $01) on normal uncrowded frames
         for expected in (0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x01):
@@ -944,47 +980,51 @@ class TestNmiArbiterPerf(unittest.TestCase):
             self.assertEqual(fx.get(HG_VRAM_STATE), expected)
         self.assertEqual(fx.get(SLOT1_STAGE), 0x00)
 
-        # Scenario 3: Now Slot-1 is resident (0 B), new AnimBG src (2x 512 B staged) completes across 2 steady frames!
-        # Mandatory 1824 + 512 = 2336 B <= 2560 B!
+        # Scenario 3: Now Slot-1 is resident (0 B), new AnimBG src (8x 128 B staged under 027796cac)
+        # completes across 8 steady frames! Mandatory 1824 + 128 = 1952 B <= 2560 B!
         fx.put16(0x0ADC, 0xB000)
         fx.put(HORSE_ANIM_VALID, 0x00)
-        r3_0 = self._run_simulated_vblank(fx)
-        self.assertEqual(r3_0["spent"], 1824 + 512)
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5B, "AnimBG half 0 should mark cache $5B")
-        self.assertTrue(any(vm == 0x3800 and sz == 512 for vm, _, _, sz, _ in fx.dma_writes))
-        r3_1 = self._run_simulated_vblank(fx)
-        self.assertEqual(r3_1["spent"], 1824 + 512)
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A, "AnimBG half 1 should complete and mark cache valid")
-        self.assertTrue(any(vm == 0x3900 and sz == 512 for vm, _, _, sz, _ in fx.dma_writes))
+        for st in range(8):
+            r3 = self._run_simulated_vblank(fx)
+            self.assertEqual(r3["spent"], 1824 + 128)
+            exp_valid = 0x5B if st < 7 else 0x5A
+            self.assertEqual(fx.get(HORSE_ANIM_VALID), exp_valid, f"AnimBG stage {st}")
+            self.assertTrue(any(vm == 0x3800 + st * 0x40 and sz == 128 for vm, _, _, sz, _ in fx.dma_writes))
 
     def test_horse_link_credit_and_korl_docked_budget_yield(self):
         fx = self.make_fx()
-        # Scenario A: Steady mounted Horse with $16=1 HUD (356 B) + Horse_PalLoaded=$81 (+832 B savings!).
-        # Unmounted would yield AnimBG (2560 - 1824 - 356 = 380 B < 512 B);
-        # Mounted +832 B Link credit -> 1,212 B >= 512 B -> AnimBG SUCCEEDS cleanly across 2 stages!
+        # Scenario A: Steady mounted Horse with Bird ($0AF4=1, +128 B) + Gust Jar ($0273=1, +256 B)
+        # + Horse_PalLoaded=$81 (+832 B savings!).
+        # Unmounted would yield AnimBG (2560 - 2208 = 352 B < 512 B);
+        # Mounted +832 B Link credit -> 1,184 B >= 512 B -> AnimBG SUCCEEDS cleanly across 2 stages!
         fx.put(HORSE_FRAME, 6)
         fx.put(HORSE_UPLOADED, 6)  # steady 0 B mounted DMA
         fx.put(HORSE_PAL_LOADED, 0x81)
         fx.put(0x02B2, 0x09)  # Horse Mask
         fx.put16(0x0ADC, 0xC000)
         fx.put(HORSE_ANIM_VALID, 0x00)
-        # Frame 1 (cold HudChrCache): HUD uploads 32 B Moon CHR via ForceSpend -> 1824+356-832+512+32 = 1,892 B!
-        r = self._run_simulated_vblank(fx, hud16=1)
+        # Frame 1: 1824 + 128 + 256 - 832 + 128 (8x128 B staged AnimBG) = 1,504 B <= 2,560 B!
+        r = self._run_simulated_vblank(fx, m0af4=1, gust_state=1)
         self.assertEqual(fx.get(VBLANK_LINK_ADJ) & 0x01, 0x01)
         # Idempotent double credit check
         rem_before = fx.get16(VBLANK_BUDGET_REM)
         fx.run_jsl("NmiArbiter_CreditLinkSavings", mf=True, xf=False)
         self.assertEqual(fx.get16(VBLANK_BUDGET_REM), rem_before)
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5B, "Link +832 B credit should let AnimBG half 0 fit alongside HUD")
-        self.assertEqual(r["spent"], 1824 + 356 - 832 + 512 + 32)  # 1,892 B <= 2,560 B!
+        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5B, "Link +832 B credit should let AnimBG stage 0 fit")
+        self.assertEqual(r["spent"], 1824 + 128 + 256 - 832 + 128)  # 1,504 B <= 2,560 B!
         self.assertLessEqual(r["spent"], 2560)
-        self.assertEqual(fx.get(0x7EC87A) & 0x03, 0x02)  # HudChrCache cached Moon
 
-        # Frame 2 (warm HudChrCache at $7EC87A): AnimBG half 1 completes (0 B CHR delta -> 1,860 B <= 2,560 B)!
-        fx.put(HORSE_PAL_LOADED, 0x81)
-        r_warm = self._run_simulated_vblank(fx, hud16=1)
-        self.assertEqual(r_warm["spent"], 1824 + 356 - 832 + 512)  # 1,860 B <= 2,560 B!
+        # Remaining 7 AnimBG stages complete cleanly (1,504 B <= 2,560 B each) -> $5A!
+        for _ in range(7):
+            fx.put(HORSE_PAL_LOADED, 0x81)
+            r_warm = self._run_simulated_vblank(fx, m0af4=1, gust_state=1)
+            self.assertEqual(r_warm["spent"], 1824 + 128 + 256 - 832 + 128)
         self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A)
+
+        # Separate HUD frame ($16=1): verifies HudChrCache caches Moon ($7EC87A & 0x03 == 0x02)
+        r_hud = self._run_simulated_vblank(fx, hud16=1)
+        self.assertTrue(r_hud["skip_sprites"], "HUD frame skips Link/sprite chain under 027796cac")
+        self.assertEqual(fx.get(0x7EC87A) & 0x03, 0x02)  # HudChrCache cached Moon
 
         # Scenario B: KORL Docked Boat 516 B VRAM save yields when budget < 516 B, then succeeds when clear!
         fx2 = self.make_fx()
@@ -995,12 +1035,13 @@ class TestNmiArbiterPerf(unittest.TestCase):
         fx2.put(0x008A, 0x03)
         fx2.put(KORL_DOCK_CLEAR, 2)
         fx2.put(0x7EC2FF, 0x52)
-        # Crowded frame ($15=512 + $16=356 -> mandatory=2692 -> rem=380 B < 516 B): KORL_NmiDockedBoat yields!
-        rc = self._run_simulated_vblank(fx2, cgram15=1, hud16=1)
+        # Tight non-skip frame ($0AF4=1 +128 B, $0273=1 +256 B -> mandatory=2208 -> rem=352 B < 516 B):
+        # KORL_NmiDockedBoat runs and yields cleanly!
+        rc = self._run_simulated_vblank(fx2, m0af4=1, gust_state=1)
         self.assertEqual(fx2.get(KORL_DOCK_STATE), 0x00, "KORL save (516 B) must yield when rem < 516 B")
         self.assertTrue(rc["yield_mask"] & 0x04, "YieldMask bit 2 should record KORL dock yield")
 
-        # Next clear frame (rem = 1248 B >= 516 B): KORL save succeeds -> $A1!
+        # Next clear frame (rem = 736 B >= 516 B): KORL save succeeds -> $A1!
         self._run_simulated_vblank(fx2)
         self.assertEqual(fx2.get(KORL_DOCK_STATE), 0xA1)
 
@@ -1070,8 +1111,10 @@ class TestNmiArbiterPerf(unittest.TestCase):
                                      f"Owner {owner_id} failed to invalidate sibling {sib_id}")
 
         # Verify Priority-2 mutex (Nmi_CustomDmaUsed != 0) cleanly yields held lane GoronCast (owner 3)
+        # Set $0273=1 (Gust Jar active) so BeginVBlank takes .fast_normal (Carry=0) and defers Slot-1 to sprite chain.
         fx.run_jsl("Slot1_Acquire", a=3, x=0x0050, y=0, mf=True, xf=False)
         fx.put(0x0710, 0)
+        fx.put(0x0273, 1)
         fx.put(0x0015, 0)
         fx.put(0x0016, 0)
         fx.put(0x0017, 0)
@@ -1085,6 +1128,7 @@ class TestNmiArbiterPerf(unittest.TestCase):
         fx.run_jsl(0x0089E0, mf=True, xf=True)
         fx.run_jsl("HylianGuard_NmiUpload", mf=True, xf=False)
         self.assertEqual(fx.get(GORON_VRAM_STATE), 0x81)
+        fx.put(0x0273, 0)
 
         # Verify fallback legacy adoption when a held lane (owner 5 SeaZoraCast) writes bit 7 directly without Slot1_Acquire
         fx.put(SLOT1_STAGE, 0x00)
@@ -1109,6 +1153,7 @@ class TestNmiArbiterPerf(unittest.TestCase):
 
         def reset_frame_flags():
             fx.put(0x0710, 0)
+            fx.put(0x0AF4, 1)  # force .fast_normal (Carry=0) so each nmi_entry hook chains NmiArbiter_RunSlot1
             fx.put(0x0015, 0)
             fx.put(0x0016, 0)
             fx.put(0x0017, 0)
@@ -1302,7 +1347,9 @@ class TestNmiArbiterPerf(unittest.TestCase):
         pct = 100.0 * (mc_on - mc_off) / mc_on
         print(f"[LakeSnes KORL Docked Cull] Onscreen={mc_on} mc -> Offscreen={mc_off} mc (-{pct:.1f}%)")
         self.assertGreater(mc_on, 20000)
-        self.assertGreater(pct, 90.0)
+        # ec35fbdd1 unrolled KORL_DockScanFast (faster mc_on ~21.5k mc); offscreen cull remains <2.6k mc (>85% drop)
+        self.assertLess(mc_off, 2600)
+        self.assertGreater(pct, 85.0)
 
     def test_mirror_warp_hud_skip_and_vblank_clamp(self):
         fx = self.make_fx()

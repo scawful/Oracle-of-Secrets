@@ -132,7 +132,7 @@ class SpriteRegistryRepoContractTest(unittest.TestCase):
             {"LW", "Eon"},
         )
 
-        # $F2 Goron (LW Guard, Eon Abyss, D6/D7 Stationary, Sub 2 MC Punching, Sub 3..7 Bank $64 Cast)
+        # $F2 Goron (LW Foreman, Eon Abyss, D6/D7 Stationary, Sub 2 MC Punching, Sub 3..7 Bank $64 Cast)
         self.assertIn("$F2", sprites)
         self.assertEqual(sub_consts["!Sub_Goron_Punching"]["value_dec"], 2)
         self.assertEqual(sub_consts["!Sub_Goron_Punching"]["sprite_id"], "$F2")
@@ -201,7 +201,7 @@ class SpriteRegistryRepoContractTest(unittest.TestCase):
         self.assertIn("0xC8", spr_labels)
         self.assertIn("Green Great Fairy", spr_labels["0xC8"])
         self.assertIn("0xF2", spr_labels)
-        self.assertIn("9 variants: Kalyxo Guard", spr_labels["0xF2"])
+        self.assertIn("9 variants: Kalyxo Foreman", spr_labels["0xF2"])
 
     def test_subtype_doc_contains_key_sections(self) -> None:
         doc = SUBTYPE_DOC.read_text(encoding="utf-8")
@@ -396,7 +396,7 @@ class SpriteRegistryValidatorEdgeCaseTest(unittest.TestCase):
             self.assertIn("READ-ONLY PREVIEW", res.stdout)
             self.assertIn("+ 134=Deku Baba (Kalyxo Bush) / Deku Stick Drop", res.stdout)
             self.assertIn("+ 200=Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)", res.stdout)
-            self.assertIn("~ 242: 'Old Goron' -> 'Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)'", res.stdout)
+            self.assertIn("~ 242: 'Old Goron' -> 'Goron (9 variants: Kalyxo Foreman / Eon Abyss / D6/D7 Stationary / ...)'", res.stdout)
             self.assertIn("2=Vanilla Custom", res.stdout)
             # File must remain byte-for-byte untouched!
             self.assertEqual(proj.read_text(encoding="utf-8"), original)

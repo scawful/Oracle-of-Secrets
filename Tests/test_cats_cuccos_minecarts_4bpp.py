@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LakeSNES 65816 + ROM + asset parity tests for Wave 2 4BPP:
-  - Minecarts ($A3) & SwitchTrack ($B0) in Bank $74 tail ($74D200..$74FFFF)
+  - Minecarts ($A3) & SwitchTrack ($B0) in Bank $74 tail ($74D280..$74FFFF)
   - Village Cats ($28 Action 3) & Cuccos ($0B) in Bank $73 ($739E00..$73DFFF)
   - WRAM partition strictly inside $7F5AE0..$7F5AEF
 """
@@ -100,7 +100,7 @@ incsrc "Sprites/sprite_registry_ids.asm"
 
 NmiArbiter_TrySpend = $68FE00
 ExpandedObj_Bank73_End = $73A800
-MapleEvent_Bank74End = $74D200
+MapleEvent_Bank74End = $74D280
 VillageDog_FormInteractLong = $2B8000
 Sprite_ShowSolicitedMessageIfPlayerFacing = $05FB00
 Sprite_CheckDamageFromPlayer = $05FB10
@@ -353,14 +353,14 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual(len(mc_raw), 2048)
         self.assertEqual(len(mc_pal), 32)
 
-        # ROM bank partitions: Bank $73 ($73A800..$73DFFF) & Bank $74 tail ($74D200..$74FFFF)
+        # ROM bank partitions: Bank $73 ($73A800..$73DFFF) & Bank $74 tail ($74D280..$74FFFF)
         b73_s = self.labels["Oracle_CatsCuccos4Bpp_Bank73Start"]
         b73_e = self.labels["Oracle_CatsCuccos4Bpp_Bank73End"]
         b74_s = self.labels["Oracle_Minecart4Bpp_Bank74Start"]
         b74_e = self.labels["Oracle_Minecart4Bpp_Bank74End"]
         self.assertEqual(b73_s, 0x73A800)
         self.assertLessEqual(b73_e, 0x73E000)
-        self.assertEqual(b74_s, 0x74D200)
+        self.assertEqual(b74_s, 0x74D280)
         self.assertLessEqual(b74_e, 0x750000)
 
         # Exact payload parity in ROM
