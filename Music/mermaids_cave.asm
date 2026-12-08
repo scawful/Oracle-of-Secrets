@@ -36,6 +36,7 @@ MermaidsCave:
     %Strings()
     %SetChannelVolume($94)
     %SetPan($0A)
+    %SetDurationN(!4th, $6E)
     ; Em, D, C, Bm, Am, Bm, C, B7 (8 bars)
     %ChannelTranspose(0)  : %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose(-2) : %CallSubroutine(.bass_bar+!ARAMC, 1)
@@ -52,6 +53,7 @@ MermaidsCave:
     %Ocarina()
     %SetChannelVolume($B4)
     %SetPan($0E)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.melody+!ARAMC, 1)
     db $00
 
@@ -59,6 +61,7 @@ MermaidsCave:
     %Harp()
     %SetChannelVolume($9C)
     %SetPan($06)
+    %SetDurationN(!8th, $6E)
     ; Em, D, C, Bm, Am, Bm, C, B (8 bars)
     %ChannelTranspose(0)  : %CallSubroutine(.arp_min+!ARAMC, 1)
     %ChannelTranspose(-2) : %CallSubroutine(.arp_maj+!ARAMC, 1)
@@ -75,6 +78,7 @@ MermaidsCave:
     %Choir()
     %SetChannelVolume($8C)
     %SetPan($0A)
+    %SetDurationN(!4th, $6E)
     db !4th, B3, Tie, G3, Tie,   A3, Tie, F3s, Tie
     db G3, Tie, E3, Tie,         F3s, Tie, D3, Tie
     db E3, Tie, C3, Tie,         F3s, Tie, D3, Tie

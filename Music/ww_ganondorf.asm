@@ -55,6 +55,7 @@ GanondorfBattle:
     %Trombone()
     %SetChannelVolume($AC)
     %SetPan($0A)
+    %SetDurationN(!8th, $6E)
     %CallSubroutine(.intro_motif+!ARAMC, 1)
     db $00
 
@@ -62,6 +63,7 @@ GanondorfBattle:
     %Horn()
     %SetChannelVolume($A8)
     %SetPan($06)
+    %SetDurationN(!8th, $6E)
     %ChannelTranspose(12)
     %CallSubroutine(.intro_motif+!ARAMC, 1)
     %ChannelTranspose(0)
@@ -71,7 +73,8 @@ GanondorfBattle:
     %Trumpet()
     %SetChannelVolume($B4)
     %SetPan($0E)
-    db !4th, Rest, !8th, D4s, D4, !4th, F4s, F4
+    %SetDurationN(!4th, $6E)
+    db Rest, !8th, D4s, D4, !4th, F4s, F4
     db !8th, D4s, D4, !4th, F4s, G4, Tie
     db $00
 
@@ -79,21 +82,24 @@ GanondorfBattle:
     %Strings()
     %SetChannelVolume($A0)
     %SetPan($09)
-    db !4th, C3, Tie, D3s, Tie, D3, Tie, G3, Tie
+    %SetDurationN(!4th, $6E)
+    db C3, Tie, D3s, Tie, D3, Tie, G3, Tie
     db $00
 
   .Intro4_Timpani
     %Tympani()
     %SetChannelVolume($80)
     %SetPan($08)
-    db !4th, G1, C2, G1, C2, !8th, G1, G1, C2, C2, !4th, G1, G1
+    %SetDurationN(!4th, $6E)
+    db G1, C2, G1, C2, !8th, G1, G1, C2, C2, !4th, G1, G1
     db $00
 
   .Intro5_Snare
     %Snare()
     %SetChannelVolume($7C)
     %SetPan($0C)
-    db !4th, Rest, Rest, Rest, !8th, E5, E5, E5, E5, E5, E5, !4th, E5, E5
+    %SetDurationN(!4th, $6E)
+    db Rest, Rest, Rest, !8th, E5, E5, E5, E5, E5, E5, !4th, E5, E5
     db $00
 
   ; -------------------------------------------------------
@@ -108,6 +114,7 @@ GanondorfBattle:
     %Piano()
     %SetChannelVolume($9A)
     %SetPan($0A)
+    %SetDurationN(!8th, $6E)
     ; A: bars 1-8
     %ChannelTranspose(0)  : %CallSubroutine(.ost_bar+!ARAMC, 2)
     %ChannelTranspose(1)  : %CallSubroutine(.ost_bar+!ARAMC, 2)
@@ -132,6 +139,7 @@ GanondorfBattle:
     %Horn()
     %SetChannelVolume($A6)
     %SetPan($06)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.horn_a+!ARAMC, 1)
     %CallSubroutine(.horn_b+!ARAMC, 1)
     db $00
@@ -141,6 +149,7 @@ GanondorfBattle:
     %Trumpet()
     %SetChannelVolume($B4)
     %SetPan($0E)
+    %SetDurationN(!8th, $6E)
     %CallSubroutine(.lead_a+!ARAMC, 1)
     %Choir()
     %SetChannelVolume($B6)
@@ -152,6 +161,7 @@ GanondorfBattle:
     %Strings()
     %SetChannelVolume($94)
     %SetPan($09)
+    %SetDurationN(!8th, $6E)
     ; A: Cm x2, C#m x2, Cm, C#m, Eb/C#, G x1
     %ChannelTranspose(0)  : %CallSubroutine(.str_min+!ARAMC, 2)
     %ChannelTranspose(1)  : %CallSubroutine(.str_min+!ARAMC, 2)
@@ -174,6 +184,7 @@ GanondorfBattle:
     %Tympani()
     %SetChannelVolume($7E)
     %SetPan($08)
+    %SetDurationN(!8th, $6E)
     %CallSubroutine(.timp_bar+!ARAMC, 7)
     %CallSubroutine(.timp_fill+!ARAMC, 1)
     %CallSubroutine(.timp_bar+!ARAMC, 7)
@@ -183,6 +194,7 @@ GanondorfBattle:
   ; Ch 5: Dry Snare march + Cymbal downbeat accents across all 16 bars
   .Main5_Percussion
     %SetPan($0C)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.perc_4bars+!ARAMC, 4)
     db $00
 

@@ -33,8 +33,9 @@ LynnaVillage:
     %Piano()
     %SetChannelVolume($94)
     %SetPan($0A)
+    %SetDurationN(!4th, $6E)
     ; G, D, Em, Bm, C, G, Am, D (8 bars)
-    db !4th, G2, D3, G2, D3,   D2, A2, D2, A2
+    db G2, D3, G2, D3,   D2, A2, D2, A2
     db E2, B2, E2, B2,         B2, F2s, B2, F2s
     db C2, G2, C2, G2,         G2, D3, G2, D3
     db A2, E3, A2, E3,         D2, A2, D2, A2
@@ -44,7 +45,8 @@ LynnaVillage:
     %Ocarina()
     %SetChannelVolume($B4)
     %SetPan($0D)
-    db !8th, B4, D5, !4th, G5, !8th, F5s, E5, !4th, D5
+    %SetDurationN(!8th, $6E)
+    db B4, D5, !4th, G5, !8th, F5s, E5, !4th, D5
     db !8th, A4, D5, !4th, F5s, !8th, E5, D5, !4th, B4
     db !8th, E5, G5, !4th, B5, !8th, A5, G5, !4th, F5s
     db !8th, D5, F5s, !4th, B4, !8th, D5, B4, !4th, A4
@@ -58,6 +60,7 @@ LynnaVillage:
     %Harp()
     %SetChannelVolume($98)
     %SetPan($07)
+    %SetDurationN(!8th, $6E)
     ; G, D, Em, Bm, C, G, Am, D (8 bars)
     %CallSubroutine(.arp_maj+!ARAMC, 1)
     %ChannelTranspose(-5) : %CallSubroutine(.arp_maj+!ARAMC, 1)
@@ -73,6 +76,7 @@ LynnaVillage:
     %Snare()
     %SetChannelVolume($68)
     %SetPan($0C)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.snare_bar+!ARAMC, 8)
     db $00
 

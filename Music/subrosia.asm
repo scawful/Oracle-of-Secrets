@@ -36,8 +36,9 @@ SubrosiaTheme:
     %Piano()
     %SetChannelVolume($96)
     %SetPan($0A)
+    %SetDurationN(!4th, $6E)
     ; Dm, A7, Dm, A7, Gm, Dm, Bb, A7 (8 bars)
-    db !4th, D2, A2, F2, A2,   A1, E2, C2s, E2
+    db D2, A2, F2, A2,   A1, E2, C2s, E2
     db D2, A2, F2, A2,         A1, E2, C2s, E2
     db G1, D2, A1s, D2,        D2, A2, F2, A2
     db A1s, F2, D2, F2,        A1, E2, C2s, E2
@@ -47,6 +48,7 @@ SubrosiaTheme:
     %Ocarina()
     %SetChannelVolume($B4)
     %SetPan($0E)
+    %SetDurationN(!8th, $6E)
     %CallSubroutine(.melody+!ARAMC, 1)
     db $00
 
@@ -54,6 +56,7 @@ SubrosiaTheme:
     %Harp()
     %SetChannelVolume($96)
     %SetPan($06)
+    %SetDurationN(!8th, $6E)
     ; Dm, A, Dm, A, Gm, Dm, Bb, A (8 bars)
     %ChannelTranspose(0)  : %CallSubroutine(.chk_min+!ARAMC, 1)
     %ChannelTranspose(-5) : %CallSubroutine(.chk_maj+!ARAMC, 1)
@@ -68,6 +71,7 @@ SubrosiaTheme:
 
   .Ch3_Drums
     %SetPan($0C)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.drum_bar+!ARAMC, 8)
     db $00
 

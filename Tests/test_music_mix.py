@@ -739,7 +739,7 @@ class TestMusicMixMastering(unittest.TestCase):
             "color_dungeon_theme.asm": (1, 0, 1586, "ddab63d57444440c"),
             "stone_tower_temple_v2.asm": (2, 1, 1282, "4656a361fd5a8ab9"),
             "song_of_healing.asm": (1, 0, 681, "302f63f864a035ea"),
-            "ww_ganondorf.asm": (2, 1, 591, "9a271f8e28a563cd"),
+            "ww_ganondorf.asm": (2, 1, 591, "7f34f42223839835"),
             "dungeon_theme.asm": (1, 0, 429, "9d318ae5fd5b28a5"),
             "boss_sky_mother.asm": (2, 1, 817, "b8943a23ddb5959d"),
             "boss_spire_gale.asm": (2, 1, 1164, "11c26fdb89e6c0d3"),

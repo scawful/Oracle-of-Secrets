@@ -36,6 +36,7 @@ TarmRuins:
     %Trombone()
     %SetChannelVolume($94)
     %SetPan($0A)
+    %SetDurationN(!4th, $6E)
     ; A: Am, G, F, Em, Am, G, Dm, E7 (8 bars)
     %ChannelTranspose(0)  : %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose(-2) : %CallSubroutine(.bass_bar+!ARAMC, 1)
@@ -61,6 +62,7 @@ TarmRuins:
     %Ocarina()
     %SetChannelVolume($B4)
     %SetPan($0D)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.lead_a+!ARAMC, 1)
     %CallSubroutine(.lead_b+!ARAMC, 1)
     db $00
@@ -69,6 +71,7 @@ TarmRuins:
     %Horn()
     %SetChannelVolume($90)
     %SetPan($07)
+    %SetDurationN(!4th, $6E)
     %CallSubroutine(.harm_a+!ARAMC, 1)
     %CallSubroutine(.harm_b+!ARAMC, 1)
     db $00
@@ -77,6 +80,7 @@ TarmRuins:
     %Harp()
     %SetChannelVolume($98)
     %SetPan($0B)
+    %SetDurationN(!8th, $6E)
     ; A: Am, G, F, Em, Am, G, Dm, E (8 bars)
     %ChannelTranspose(0)  : %CallSubroutine(.arp_min+!ARAMC, 1)
     %ChannelTranspose(-2) : %CallSubroutine(.arp_maj+!ARAMC, 1)
