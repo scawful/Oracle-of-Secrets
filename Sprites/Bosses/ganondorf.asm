@@ -667,15 +667,24 @@ Ganondorf_HasActiveHazards:
 ; the active waypoint (0..7) and bit 7 flips CW/CCW direction.
 Ganondorf_Chase:
 {
-  ; If Link steps inside $38 px standoff, skip +2 waypoints away so Ganondorf
-  ; sweeps cleanly around Link instead of stopping or bulldozing.
+  ; If Link steps inside $38 px standoff, smoothly glide away from Link.
+  ; If blocked by an arena edge, fall through to steer along the patrol table.
   JSR Ganondorf_GetLaunchGap
   REP #$20
   LDA.b $0C : CMP.w #$0038
   SEP #$20
   BCS .steer
-    LDA.w SprMiscA, X : AND.b #$80 : STA.b $00
-    LDA.w SprMiscA, X : CLC : ADC.b #$02 : AND.b #$07 : ORA.b $00 : STA.w SprMiscA, X
+    LDA.b #$0C : STA.b $0E
+    JSR Ganondorf_ApplyFloatVelocity
+    LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
+    LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+    JSR Ganondorf_MoveClamped : BCS .edge_blocked
+      BRL .pose
+    .edge_blocked
+    ; Blocked at edge while receding: advance patrol waypoint once per 16f and sweep around.
+    LDA.b $1A : AND.b #$0F : BNE .steer
+      LDA.w SprMiscA, X : AND.b #$80 : STA.b $00
+      LDA.w SprMiscA, X : INC A : AND.b #$07 : ORA.b $00 : STA.w SprMiscA, X
   .steer
   LDA.w SprMiscA, X : AND.b #$07 : TAY
   LDA.w .wp_x, Y : SEC : SBC.w SprX, X : STA.b $04
@@ -702,6 +711,7 @@ Ganondorf_Chase:
   STA.b $0E
   JSR Ganondorf_ApplyFloatVelocity
   JSR Ganondorf_MoveClamped
+  .pose
   JSR Ganondorf_CompareLinkY : BCC .back
     STZ.w SprFrame, X
     RTS
