@@ -222,11 +222,11 @@ endif
 !FrogChoir_ChrShadow   = $5A ; 8x8 oval hop ground shadow, Page 1 Slot 1 (SP-6)
 !FrogChoir_AttrAccent  = $3D ; Priority 3, SP-6 (MM gold/white/#282828 outline), Page 1
 
-; --- Q3: $B6 Frost-Sealed Wreck (origin $0C00, $0C00; synced #38) ---
+; --- Q3: $B6 Frost-Sealed Wreck (origin $0C00, $0C00; synced to live $B6 lockbox 0x0AFD @ (17, 15)) ---
 !LyraQ3_Area           = $B6
-!LyraQ3_WreckX         = $0D70 ; frost-sealed lockbox 0x0B7 on eastern horn (tile 23, 10)
-!LyraQ3_WreckY         = $0CA0
-!LyraQ3_WreckOff       = $052E ; (10*64 + 23)*2
+!LyraQ3_WreckX         = $0D10 ; inlaid stone lockbox 0x0AFD above palm (tile 17, 15)
+!LyraQ3_WreckY         = $0CF0
+!LyraQ3_WreckOff       = $07A2 ; (15*64 + 17)*2
 !LyraQ3_ThawedTile     = $0AFD ; verified Std inlaid stone/lockbox (pinned)
 !LyraQ3_OpenedTile     = $0C82 ; verified Std opened sand/deck tile (pinned)
 
