@@ -4229,7 +4229,7 @@
     {
       "id": "ganon_beast",
       "category": "bosses",
-      "label": "Ganon Beast Finale Boss Sheet (3p 6 KB 4BPP)",
+      "label": "Ganon Beast Finale Boss Sheet (4p 8 KB 4BPP)",
       "compiled_4bpp": "Sprites/Bosses/ganon_beast.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/ganon_beast/ganon_beast_editable.png",
@@ -4246,8 +4246,8 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 96,
-        "compiled_bytes": 6144,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
         "pages": [
           {
             "offset": 0,
@@ -4266,11 +4266,17 @@
             "hex": "0x1000",
             "palette": "primary",
             "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 6144,
+        "max_bytes": 8192,
         "allowed_indices": [
           0,
           1,

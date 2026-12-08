@@ -72,6 +72,16 @@
       "symmetric": true
     },
     {
+      "id": "charge_stride",
+      "rect": [
+        64,
+        96,
+        64,
+        48
+      ],
+      "symmetric": true
+    },
+    {
       "id": "core_open",
       "rect": [
         0,
@@ -92,10 +102,40 @@
       "symmetric": true
     },
     {
+      "id": "dazed_slump",
+      "rect": [
+        128,
+        96,
+        48,
+        48
+      ],
+      "symmetric": true
+    },
+    {
+      "id": "hit_recoil",
+      "rect": [
+        176,
+        96,
+        64,
+        48
+      ],
+      "symmetric": true
+    },
+    {
       "id": "cloak",
       "rect": [
         96,
         48,
+        32,
+        48
+      ],
+      "symmetric": true
+    },
+    {
+      "id": "cloak_billow",
+      "rect": [
+        240,
+        96,
         32,
         48
       ],
