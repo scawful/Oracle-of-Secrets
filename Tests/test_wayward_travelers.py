@@ -242,6 +242,17 @@ class Harness:
         # Post-Part-0 Overworld default (GameState = 2); Part 0 tests override to < 2 explicitly.
         self.ram[0x7EF3C5 - 0x7E0000] = 0x02
 
+    @property
+    def talk_accept(self) -> bool:
+        return self._talk_accept
+
+    @talk_accept.setter
+    def talk_accept(self, value: bool) -> None:
+        # A talk needs A newly pressed ($F6 bit 7) like vanilla $05E1A7; WaywardNpc_TalkGate
+        # checks it before the solicited-message call.
+        self._talk_accept = bool(value)
+        self.ram[0xF6] = 0x80 if value else 0x00
+
     def addr(self, name: str) -> int:
         return self.labels[name]
 
@@ -408,6 +419,25 @@ class Harness:
             h.put(SPR_X + slot, lo & 0xFF)
             h.put(SPR_XH + slot, (h.get(SPR_XH + slot) + (0xFF if neg else 0) + (lo >> 8)) & 0xFF)
 
+        def get_16bit_coords(h: "Harness") -> None:
+            # Vanilla Sprite_Get16BitCoords ($06:84C1): $0FD8/$0FDA = sprite X/Y.
+            slot = h.cpu.x & 0xFF
+            for src, dst in ((SPR_X, 0x0FD8), (SPR_XH, 0x0FD9), (SPR_Y, 0x0FDA), (SPR_YH, 0x0FDB)):
+                h.put(dst, h.get(src + slot))
+
+        def direction_to_face_link(h: "Harness") -> None:
+            # Vanilla Sprite_DirectionToFaceLink ($06:EAA4): Y = 0/1 (Link right/left of the
+            # sprite) unless |dy| > |dx|, then 2/3 (Link below/above).
+            slot = h.cpu.x & 0xFF
+            dx = (h.get16(0x22) - (h.get(SPR_X + slot) | (h.get(SPR_XH + slot) << 8))) & 0xFFFF
+            dy = (h.get16(0x20) + 8 - (h.get(SPR_Y + slot) | (h.get(SPR_YH + slot) << 8))) & 0xFFFF
+            right, below = int(dx >= 0x8000), int(dy >= 0x8000)
+            adx = abs(((dx & 0xFF) ^ 0x80) - 0x80)
+            ady = abs(((dy & 0xFF) ^ 0x80) - 0x80)
+            h.cpu.y = (below + 2) if adx < ady else right
+
+        self.add_stub("Sprite_Get_16_bit_Coords", get_16bit_coords)
+        self.add_stub("Sprite_DirectionToFacePlayer", direction_to_face_link)
         self.add_stub("Sprite_CheckActive", check_active)
         self.add_stub("Sprite_PrepOamCoord", prep_oam)
         self.add_stub("Sprite_MoveHoriz", move_horiz)

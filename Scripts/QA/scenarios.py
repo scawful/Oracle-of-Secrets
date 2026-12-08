@@ -1439,6 +1439,207 @@ def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: 
     return ctx.finalize(f"OW $11 driver={len(drivers)} x={[hex(v) for v in ctx.metrics['ow11_x_range'] or []]} shots={list(shots)} park={bool(park_b and park_b['frame'] == 0)}; OW $23 {village23}")
 
 
+# ---------------------------------------------------------------------------
+# wayward_villager_collision: every live Wayward $30 subtype is solid but never traps Link
+# ---------------------------------------------------------------------------
+# Drawn art box per subtype, (x0, x1, y0, y1) relative to SprX/SprY (from the drawers in
+# Sprites/NPCs/wayward_villager.asm). Default = 16x24 villager (16x16 top at y-8 + 8x8 row).
+_WAYWARD_ART = {
+    0x00: (-16, 32, -16, 16),  # milk cart (48x32)
+    0x13: (-16, 32, -16, 16),  # Malon driving the cart (48x32)
+    0x02: (-8, 24, -16, 16),   # pack peddler (32x32)
+    0x10: (-4, 20, -16, 16),   # Talon (24x32)
+}
+_WAYWARD_NO_TALK = {0x00}      # the parked milk cart only pets (SFX), it has no message
+_LINK_FACE = {"UP": 0x00, "DOWN": 0x02, "LEFT": 0x04, "RIGHT": 0x06}
+
+
+def _wayward_art_box(spr: dict[str, int]) -> tuple[int, int, int, int]:
+    x0, x1, y0, y1 = _WAYWARD_ART.get(spr["subtype"], (0, 16, -8, 16))
+    return spr["x"] + x0, spr["x"] + x1, spr["y"] + y0, spr["y"] + y1
+
+
+def _wayward_probe_npc(rt: LakeSnesRuntime, ctx: ScenarioCtx, spr: dict[str, int], tag: str) -> dict[str, Any]:
+    """Walk Link into the villager from all four sides, talk, then start him inside its box.
+
+    Sides run with LinkWallCheat on so only the sprite stops Link (terrain is checked by the
+    inside-box escape, which runs with real collision).
+    """
+    slot, sub = spr["slot"], spr["subtype"]
+    ax0, ax1, ay0, ay1 = _wayward_art_box(spr)
+    cx = (ax0 + ax1) // 2 - 8          # Link X centred on the art
+    sides = {
+        "south": (cx, ay1 + 12, "UP"),
+        "north": (cx, ay0 - 40, "DOWN"),
+        "west": (ax0 - 40, spr["y"], "RIGHT"),
+        "east": (ax1 + 24, spr["y"], "LEFT"),
+    }
+    out: dict[str, Any] = {"subtype": sub, "slot": slot, "x": spr["x"], "y": spr["y"], "sides": {}, "escape": {}}
+    _walk_noclip_to(rt, cx, ay1 + 24, y_first=False, max_steps=200, settle_frames=4)
+    for side, (px, py, btn) in sides.items():
+        rt.w8(WRAM_LINK_WALL_CHEAT, 1)
+        rt.set_link_pos(px, py, _LINK_FACE[btn])
+        rt.step(6)
+        rt.step(48, btn)
+        rt.w8(WRAM_LINK_WALL_CHEAT, 0)
+        lx, ly = rt.u16(WRAM_LINK_X), rt.u16(WRAM_LINK_Y)
+        sx_now = rt.u8(0x7E0D10 + slot) | (rt.u8(0x7E0D30 + slot) << 8)
+        sy_now = rt.u8(0x7E0D00 + slot) | (rt.u8(0x7E0D20 + slot) << 8)
+        # Link's 8x8 foot box ($22+4, $20+8) against the lower half of the drawn art, where the
+        # villager is now (Malon's cart may have driven since the probe started).
+        bx0, bx1, by0, by1 = _wayward_art_box({**spr, "x": sx_now, "y": sy_now})
+        in_art = (lx + 12 > bx0 and lx + 4 < bx1 and ly + 16 > (by0 + by1) // 2 and ly + 8 < by1)
+        travelled = abs(lx - px) + abs(ly - py)
+        talked = None
+        if sub not in _WAYWARD_NO_TALK:
+            rt.tap("A", 4, 2)
+            talked = False
+            for _ in range(8):
+                if rt.u8(WRAM_MODULE) == 0x0E:
+                    talked = True
+                    break
+                rt.step(4)
+            if side in ("north", "south"):
+                ctx.capture(f"{tag}_{side}", f"sub=${sub:02X} link=(${lx:04X},${ly:04X}) spr=(${sx_now:04X},${sy_now:04X}) talk={talked}")
+            rt.dismiss_dialogue(24)
+            rt.step(4)
+            rt.w8(0x7E0F10 + slot, 0)   # talk cooldown, so the next side tests cleanly
+        out["sides"][side] = {"link": [lx, ly], "rel": [lx - sx_now, ly - sy_now], "travelled": travelled,
+                              "in_art": in_art, "talk": talked}
+    # Inside-box escape with real collision: Link starts on the sprite anchor (where an hour-tick
+    # spawn or an Epona dismount leaves him) and must be able to walk out.
+    for btn in ("UP", "DOWN", "LEFT", "RIGHT"):
+        rt.set_link_pos(spr["x"], spr["y"] - 4, _LINK_FACE[btn])
+        rt.step(4)
+        x0, y0 = rt.u16(WRAM_LINK_X), rt.u16(WRAM_LINK_Y)
+        rt.step(32, btn)
+        out["escape"][btn] = abs(rt.u16(WRAM_LINK_X) - x0) + abs(rt.u16(WRAM_LINK_Y) - y0)
+    rt.step(4)
+    return out
+
+
+def _wayward_live(rt: LakeSnesRuntime) -> list[dict[str, int]]:
+    return sorted((s for s in rt.list_active_sprites() if s["type"] == 0x30), key=lambda s: s["subtype"])
+
+
+def _wayward_overlaps(live: list[dict[str, int]]) -> list[list[int]]:
+    """Pairs of live villagers whose drawn art boxes intersect."""
+    pairs = []
+    for i, a in enumerate(live):
+        for b in live[i + 1:]:
+            a0, a1, a2, a3 = _wayward_art_box(a)
+            b0, b1, b2, b3 = _wayward_art_box(b)
+            if a0 < b1 and b0 < a1 and a2 < b3 and b2 < a3:
+                pairs.append([a["subtype"], b["subtype"]])
+    return pairs
+
+
+def run_wayward_villager_collision(rt: LakeSnesRuntime, out_dir: Path | None, run_label: str) -> dict[str, Any]:
+    """Every Wayward $30 subtype blocks Link without trapping him, and talks from every side."""
+    ctx = ScenarioCtx("wayward_villager_collision", rt, out_dir, run_label)
+    rt.boot_to_playable()
+    base = [*DEFAULT_POST_INTRO_KALYXO, {"addr": SRAM_SIDE_QUEST2, "value": 0x01}]
+    results: list[dict[str, Any]] = []
+    sets: dict[str, list[int]] = {}
+    overlaps: dict[str, list[list[int]]] = {}
+
+    def probe_set(tag: str) -> None:
+        live = _wayward_live(rt)
+        sets[tag] = [s["subtype"] for s in live]
+        overlaps[tag] = _wayward_overlaps(live)
+        ctx.check_lit_playable(tag, expected_modules=(0x09,))
+        for spr in sorted(live, key=lambda s: s["subtype"] == 0x02):  # peddler (shop prompt) last
+            res = _wayward_probe_npc(rt, ctx, spr, f"{tag}_s{spr['subtype']:02X}")
+            res["set"] = tag
+            results.append(res)
+
+    # 1. OW $11 17:00: Malon drives the cart. First the real trap: Link stands on her spawn
+    #    point when the clock reaches 17:00 and she appears on top of him.
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 16}])
+    rt.load_overworld(0x0008, 0x11)
+    rt.step(12, "DOWN")
+    _walk_noclip_to(rt, 0x0380, 0x0564, y_first=False, max_steps=160, settle_frames=4)
+    rt.set_link_pos(0x0380, 0x0564)
+    rt.step(4)
+    rt.w8(WRAM_TIME_HOURS, 17)
+    rt.step(24)
+    spawn_on_link = [s for s in _wayward_live(rt) if s["subtype"] == 0x13]
+    tick_escape: dict[str, int] = {}
+    for btn in ("UP", "LEFT", "DOWN", "RIGHT"):
+        x0, y0 = rt.u16(WRAM_LINK_X), rt.u16(WRAM_LINK_Y)
+        rt.step(40, btn)
+        tick_escape[btn] = abs(rt.u16(WRAM_LINK_X) - x0) + abs(rt.u16(WRAM_LINK_Y) - y0)
+    ctx.capture("ow11_tick_spawn", f"driver={[(hex(s['x']), hex(s['y'])) for s in spawn_on_link]} escape={tick_escape}")
+    probe_set("ow11_h17")
+
+    # 2. OW $23 at 12:00 (pack 0: cart + standing Malon), entered at 09:00 like wayward_day_night.
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 9}])
+    rt.load_overworld(0x00FE, 0x23)
+    _walk_to_wayward_stand(rt, 0x0AD8)
+    rt.w8(WRAM_TIME_HOURS, 12)
+    rt.step(24)
+    probe_set("ow23_h12")
+
+    # 3. OW $23 at 15:00 (pack 1: peddler, postman, carpenter, wise elder).
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 15}])
+    rt.load_overworld(0x00FE, 0x23)
+    rt.step(24)
+    probe_set("ow23_h15")
+
+    # 4. OW $23 at 21:00 (pack 2: Anju, Talon, MC elder, granny).
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 21}])
+    rt.load_overworld(0x00FE, 0x23)
+    rt.step(24)
+    probe_set("ow23_h21")
+
+    # 5. OW $00 Toto Ranch at 07:00 (cart + Malon) and 12:00 (Talon + dairy hand, pack 3).
+    for hour in (7, 12):
+        rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": hour}])
+        rt.load_overworld(0x0003, 0x00)
+        rt.step(18, "DOWN")
+        probe_set(f"ow00_h{hour:02d}")
+
+    # 6. The plaza villagers only resync on an hour change near them: stand between their
+    #    spots, then turn the clock (pack 2: granny/MC elder; pack 1: peddler/postman/elder).
+    #    Last, and the peddler last within its set: after its shop dialogue LakeSnes leaves
+    #    the overworld in module $08 on master too, so nothing may run after it.
+    for tag, before, hour, (sx, sy) in (("ow23_plaza_h21", 12, 21, (0x0760, 0x0A60)),
+                                        ("ow23_plaza_h15", 12, 15, (0x0720, 0x0980))):
+        rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": before}])
+        rt.load_overworld(0x00FE, 0x23)
+        _walk_noclip_to(rt, 0x0720, 0x0948, y_first=False, max_steps=340, settle_frames=4)
+        _walk_noclip_to(rt, sx, sy, y_first=True, max_steps=340, settle_frames=4)
+        rt.w8(WRAM_TIME_HOURS, hour)
+        rt.step(24)
+        probe_set(tag)
+
+    covered = sorted({r["subtype"] for r in results})
+    ctx.metrics.update({"sets": sets, "overlaps": overlaps, "results": results, "covered_subtypes": covered,
+                        "tick_spawn_driver": spawn_on_link, "tick_spawn_escape": tick_escape})
+    if not spawn_on_link:
+        ctx.add_finding("tick_spawn_missing", "error", "No $30/$13 spawned on OW $11 at 17:00", location="area:0x11")
+    elif max(tick_escape.values()) < 8:
+        ctx.add_finding("tick_spawn_trap", "error", f"Driver spawned on Link at 17:00 and he cannot walk out: {tick_escape}", location="area:0x11")
+    for tag, pairs in overlaps.items():
+        if pairs:
+            ctx.add_finding("villager_overlap", "error", f"{tag}: art boxes overlap {pairs}", location=tag)
+    for r in results:
+        loc = f"{r['set']}:sub${r['subtype']:02X}"
+        if max(r["escape"].values()) < 8:
+            ctx.add_finding("villager_trap", "error", f"Link started on the anchor cannot walk out: {r['escape']}", location=loc)
+        for side, s in r["sides"].items():
+            if s["in_art"]:
+                ctx.add_finding("villager_walk_into_art", "error", f"{side}: Link stood in the drawn body at rel {s['rel']}", location=loc)
+            if s["talk"] is False:
+                ctx.add_finding("villager_no_talk", "error", f"{side}: A while facing the villager opened no message (rel {s['rel']})", location=loc)
+    want = [0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x0B, 0x0F, 0x10, 0x11, 0x12, 0x13]  # roster subtypes with placements
+    missing = [hex(s) for s in want if s not in covered]
+    if missing:
+        ctx.add_finding("villager_not_covered", "warning", f"Subtypes never live in the probe sets: {missing}; sets={sets}")
+    talks = sum(1 for r in results for s in r["sides"].values() if s["talk"])
+    return ctx.finalize(f"{len(results)} villagers {[hex(s) for s in covered]}, {talks} talks, tick-spawn escape={tick_escape}")
+
+
 SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("intro_rain_impa", "Part 0 Storm Rain + Impa Color Math", run_intro_rain_impa),
     ScenarioDef("intro_stalfos_patrol", "Intro OW $23 Stalfos Patrol & Slot-1 Integrity", run_intro_stalfos_patrol),
@@ -1449,6 +1650,7 @@ SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("wayward_horse_shadow_perf", "Wayward OW $23 Milk Cart & Epona Shadow/Perf", run_wayward_horse_shadow_perf),
     ScenarioDef("ranch_epona_and_ow11", "Toto Ranch Epona Bow & OW $11 West Crossing", run_ranch_epona_and_ow11),
     ScenarioDef("malon_driver_ow11", "Malon Drives the Milk Cart on OW $11 (17-19) & Village Cart Unchanged", run_malon_driver_ow11),
+    ScenarioDef("wayward_villager_collision", "Wayward $30 Villagers Block, Talk From Every Side & Never Trap Link", run_wayward_villager_collision),
     ScenarioDef("potion_shop_rm0109", "Potion Shop Rm $0109 Lighting & Dark Bit", run_potion_shop_rm0109),
     ScenarioDef("wayward_talk_dialogue_nmi", "Wayward Talk Dialogue $17=$02 NmiArbiter Yield", run_wayward_talk_dialogue_nmi),
     ScenarioDef("vasu_ring_shop_rm0102", "Vasu Ring Shop Rm $0102 Sheet & OAM", run_vasu_ring_shop_rm0102),

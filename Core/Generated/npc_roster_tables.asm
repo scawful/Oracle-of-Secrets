@@ -50,13 +50,14 @@ WaywardRoster_PackLut:
   db $00, $00, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $02, $03, $05
 assert pc()-WaywardRoster_PackLut == WaywardRoster_MaxSubtype
 
-WaywardRoster_ActiveLut:
-  db $01, $01, $01, $01, $01, $00, $01, $00, $00, $00, $00, $01, $00, $00, $00, $01, $01, $01, $01, $01
-assert pc()-WaywardRoster_ActiveLut == WaywardRoster_MaxSubtype
-
 WaywardRoster_OamCountLut:
   db $0A, $05, $08, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $08, $05, $05, $07
 assert pc()-WaywardRoster_OamCountLut == WaywardRoster_MaxSubtype
+
+; Solid body half-width beyond the 16 px barrier box: (size_px w - 16) / 2, max 16
+WaywardRoster_BodyHalfLut:
+  db $10, $00, $08, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $04, $00, $00, $10
+assert pc()-WaywardRoster_BodyHalfLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_TradeReqLut:
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $01, $02, $FF, $FF
