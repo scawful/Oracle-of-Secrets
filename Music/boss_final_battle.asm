@@ -78,10 +78,10 @@ BossFinalBattle:
 
   .Intro2_Choir
     %Choir()
-    %SetChannelVolume($4A)
+    %SetChannelVolume($44)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $72) ; Epic gothic swell right into bars 3-4 brass!
-    %SetDurationN(!4th, $6A)
+    %ChannelVolumeFade($C0, $64) ; Subtle eerie gothic swell
+    %SetDurationN(!4th, $66)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
     %Horn()
     %SetChannelVolume($82) ; Warm brass enters for bars 3-4 fanfare!
@@ -90,11 +90,11 @@ BossFinalBattle:
 
   .Intro3_Strings
     %Strings()
-    %SetChannelVolume($96)
+    %SetChannelVolume($BC) ; Prominent epic strings!
     %SetPan($0C)
-    %SetDurationN(!4th, $6E)
+    %SetDurationN(!4th, $78)
     %CallSubroutine(.rest_bar+!ARAMC, 2)
-    %SetDurationN(!16th, $62)
+    %SetDurationN(!16th, $78)
     %CallSubroutine(.arp_cm+!ARAMC, 4)
     %CallSubroutine(.arp_g+!ARAMC, 4)
     db $00
@@ -155,8 +155,8 @@ BossFinalBattle:
 
   .Main2_Choir
     %Choir()
-    %SetChannelVolume($70) ; A1 (4 bars): epic choir presence right before A2 brass
-    %SetDurationN(!4th, $6A)
+    %SetChannelVolume($62) ; A1 (4 bars): subtle choir lets bass & strings shine
+    %SetDurationN(!4th, $66)
     %CallSubroutine(.choir_a+!ARAMC, 1)
     %Horn()
     %SetChannelVolume($86) ; A2 + B (12 bars): warm brass swells in for the big moments!
@@ -170,10 +170,10 @@ BossFinalBattle:
 
   .Main3_Strings
     ; A (8 bars): rests so B bursts in with urgency
-    %SetDurationN(!4th, $6E)
+    %SetDurationN(!4th, $78)
     %CallSubroutine(.rest_bar+!ARAMC, 8)
     ; B (8 bars: Fm-Gm-Ab-Bb | Cm-Bb-Ab-G in driving 16ths)
-    %SetDurationN(!16th, $64)
+    %SetDurationN(!16th, $78)
     %ChannelTranspose($05) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($07) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($FC) : %CallSubroutine(.arp_maj+!ARAMC, 4)
