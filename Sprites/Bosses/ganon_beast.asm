@@ -84,12 +84,12 @@
 !Beast_CoreHits      = 6
 !Beast_EnterTime     = 96
 !Beast_EnterBlink    = 48
-!Beast_StalkMin      = 84
-!Beast_StalkMax      = 136
-!Beast_StandoffDist  = $38   ; 56 px Manhattan standoff so Beast doesn't bulldoze Link
-!Beast_RecoverDazed  = 36    ; grounded breather after Beast_Dazed expires
-!Beast_RecoverHit    = 44    ; grounded breather after Beast_Hit flinch
-!Beast_RecoverTrid   = 20    ; brief grounded breather after Beast_Trident
+!Beast_StalkMin      = 96
+!Beast_StalkMax      = 144
+!Beast_StandoffDist  = $38   ; 56 px Manhattan standoff -> flanks on patrol table instead of bulldozing
+!Beast_RecoverDazed  = 16    ; brief grounded breather after Beast_Dazed expires
+!Beast_RecoverHit    = 20    ; brief grounded breather after Beast_Hit flinch
+!Beast_RecoverTrid   = 12    ; brief grounded breather after Beast_Trident
 !Beast_ThrowTimeP1   = 36    ; 24f hoist + 12f lock-in glint hold
 !Beast_ThrowTimeP2   = 32    ; 20f hoist + 12f lock-in glint hold
 !Beast_ThrowTimeP3   = 28    ; 16f hoist + 12f lock-in glint hold
@@ -115,9 +115,9 @@
 !Beast_WarpTime      = $50   ; 80f: 28f vanish, reloc @ $34, 36f shimmer, arrive @ $10, 16f poise
 !Beast_WarpReloc     = $34
 !Beast_WarpArrive    = $10
-!Beast_WalkSpeedP1   = $08
-!Beast_WalkSpeedP2   = $0A
-!Beast_WalkSpeedP3   = $0C
+!Beast_WalkSpeedP1   = $0A
+!Beast_WalkSpeedP2   = $0C
+!Beast_WalkSpeedP3   = $0E
 !Beast_ChargeSpeedP1 = $1C
 !Beast_ChargeSpeedP2 = $20
 !Beast_ChargeSpeedP3 = $24
@@ -351,19 +351,27 @@ Beast_Enter:
   RTS
 }
 
-; 9: heavy animated stomping march toward Link with standoff spacing & recovery
-; breath (never bulldozes Link!), or Phase 3 Cloak-Warp Ambush (SprMiscA bit 6).
+; 9: autonomous prowling/flanking march on an 8-waypoint arena patrol table
+; (never stands frozen in place and never bulldozes Link!), alternating between
+; table-patrol segments and standoff-bounded pursuit, or Phase 3 Cloak-Warp Ambush.
 Beast_Stalk:
 {
   LDA.w SprMiscA, X : AND.b #$40 : BEQ .march
     JMP Beast_CloakWarp
   .march
-  ; Recovery breath (SprTimerD != 0) or already inside standoff distance:
-  ; plant hooves in grounded idle stance so Link gets readable spacing rhythm!
+  ; Brief grounded recovery breath (SprTimerD != 0: 12-20f) right after Hit/Dazed/Trident
   LDA.w SprTimerD, X : BNE .hold_stance
-  JSR Beast_IsWithinStandoff : BCS .hold_stance
+  ; Prowl autonomously along the 8-waypoint arena patrol table on even cycles OR
+  ; whenever within standoff range of Link (circling/flanking instead of freezing!).
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .table_patrol
+  JSR Beast_IsWithinStandoff : BCS .table_patrol
+    ; Odd cycle & outside standoff: purposeful march toward Link until standoff
     JSR Beast_GetPhase
     LDA.w .walk_speed, Y : JSL Sprite_ApplySpeedTowardsPlayer
+    BRA .move_step
+  .table_patrol
+    JSR Beast_ApplyPatrolSpeed
+  .move_step
     JSR Ganondorf_MoveClamped
     JSR Beast_ClampSafeArena
     JSR Beast_StepWalkAnim
@@ -378,7 +386,7 @@ Beast_Stalk:
     STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
     JSR Beast_GetPhase
-    ; Advance attack cycle bits 0-1 while keeping upper phase/toggle bits intact.
+    ; Advance attack cycle bits 0-1 while keeping patrol waypoint (bits 2-4) & flags intact.
     LDA.w SprMiscA, X : AND.b #$FC : STA.b $00
     LDA.w SprMiscA, X : AND.b #$03 : INC A
     CMP.w .cycle_mod, Y : BCC .cycle
@@ -396,6 +404,76 @@ Beast_Stalk:
 
   .walk_speed : db !Beast_WalkSpeedP1, !Beast_WalkSpeedP2, !Beast_WalkSpeedP3
   .cycle_mod  : db 3, 2, 2
+}
+
+; Steer Beast smoothly toward the current waypoint in the 8-point octagonal arena
+; patrol table (index in SprMiscA bits 2..4). Clamps waypoint to active safe box
+; so Phase 2/3 Malice borders smoothly tighten the patrol loop; reverses CW/CCW
+; on each core hit (SprMiscF bit 0). Keeps X.
+Beast_ApplyPatrolSpeed:
+{
+  JSR Beast_GetPhase
+  LDA.w Beast_Stalk_walk_speed, Y : STA.b $04 ; +speed
+  EOR.b #$FF : INC A : STA.b $05              ; -speed
+  ; Load phase safe-box bounds to clamp waypoint target cleanly
+  LDA.w Beast_ClampSafeArena_min_x, Y : STA.b $06
+  LDA.w Beast_ClampSafeArena_max_x, Y : STA.b $07
+  LDA.w Beast_ClampSafeArena_min_y, Y : STA.b $08
+  LDA.w Beast_ClampSafeArena_max_y, Y : STA.b $09
+  ; Current waypoint index W = (SprMiscA >> 2) & 7
+  LDA.w SprMiscA, X : LSR #2 : AND.b #$07 : TAY
+  ; Clamped target X -> $00
+  LDA.w .px, Y
+  CMP.b $06 : BCS .tx_lo_ok : LDA.b $06 : .tx_lo_ok
+  CMP.b $07 : BCC .tx_hi_ok : LDA.b $07 : .tx_hi_ok
+  STA.b $00
+  ; Clamped target Y -> $01
+  LDA.w .py, Y
+  CMP.b $08 : BCS .ty_lo_ok : LDA.b $08 : .ty_lo_ok
+  CMP.b $09 : BCC .ty_hi_ok : LDA.b $09 : .ty_hi_ok
+  STA.b $01
+
+  ; Check arrival (|SprX - $00| <= 6 and |SprY - $01| <= 6)
+  LDA.w SprX, X : SEC : SBC.b $00 : BPL .adx : EOR.b #$FF : INC A : .adx
+  CMP.b #$07 : BCS .steer
+  LDA.w SprY, X : SEC : SBC.b $01 : BPL .ady : EOR.b #$FF : INC A : .ady
+  CMP.b #$07 : BCS .steer
+    ; Advance waypoint CW (SprMiscF even) or CCW (SprMiscF odd)
+    TYA
+    LDY.w SprMiscF, X : TYA : AND.b #$01 : BNE .ccw
+      LDA.w SprMiscA, X : LSR #2 : INC A : BRA .store_wp
+    .ccw
+      LDA.w SprMiscA, X : LSR #2 : DEC A
+    .store_wp
+    AND.b #$07 : ASL #2 : STA.b $02
+    LDA.w SprMiscA, X : AND.b #$E3 : ORA.b $02 : STA.w SprMiscA, X
+
+  .steer
+  ; Axis X velocity toward $00 (deadzone +/-2 px)
+  STZ.w SprXSpeed, X
+  LDA.b $00 : SEC : SBC.w SprX, X : BEQ .steer_y
+  BMI .go_west
+    CMP.b #$03 : BCC .steer_y
+    LDA.b $04 : STA.w SprXSpeed, X : BRA .steer_y
+  .go_west
+    CMP.b #$FE : BCS .steer_y
+    LDA.b $05 : STA.w SprXSpeed, X
+  .steer_y
+  STZ.w SprYSpeed, X
+  LDA.b $01 : SEC : SBC.w SprY, X : BEQ .done
+  BMI .go_north
+    CMP.b #$03 : BCC .done
+    LDA.b $04 : STA.w SprYSpeed, X : RTS
+  .go_north
+    CMP.b #$FE : BCS .done
+    LDA.b $05 : STA.w SprYSpeed, X
+  .done
+  RTS
+
+  ; 8-point octagonal patrol ring around the Triforce ($70, $84):
+  ; N, NE, E, SE, S, SW, W, NW
+  .px : db $70, $94, $9C, $94, $70, $4C, $44, $4C
+  .py : db $62, $68, $84, $A0, $A6, $A0, $84, $68
 }
 
 ; Carry set if Link is within !Beast_StandoffDist (Manhattan px) in same quadrant.
