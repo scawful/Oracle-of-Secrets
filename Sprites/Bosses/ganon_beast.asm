@@ -1603,10 +1603,5 @@ Malice_BandS2_End:
 BeastPalette:
   incbin ganon_beast.pal
 
-; 4-page 8 KiB 4BPP sheet (read via 24-bit DMA) in free Bank $46 slot ($46E000-$46FFFF).
-pushpc
-org $46E000
 BeastGraphics:
   incbin ganon_beast.bin
-assert pc() <= $470000, "BeastGraphics exceeded Bank $46E000-$46FFFF slot"
-pullpc
