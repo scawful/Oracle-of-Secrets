@@ -45,9 +45,13 @@ EXPECTED_FRAMES = [
     "walk_r",
     "roar",
     "charge_lean",
+    "charge_stride",
     "core_open",
     "core_pulse",
+    "dazed_slump",
+    "hit_recoil",
     "cloak",
+    "cloak_billow",
     "trident_up",
     "trident_throw",
     "trident_v",
@@ -288,14 +292,14 @@ class GanonBeastArtTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("cells 43+5 reserved", proc.stdout)
+        self.assertIn("cells 51+5 reserved", proc.stdout)
 
     def test_tilesheet_frames_budget_and_palette_richness(self) -> None:
         proj = json.loads((ART_DIR / "project.json").read_text(encoding="utf-8"))
         frame_names = [f["id"] for f in proj["frames"]]
         self.assertEqual(set(frame_names), set(EXPECTED_FRAMES))
         self.assertEqual(len(frame_names), len(EXPECTED_FRAMES))
-        self.assertEqual(BEAST_BIN.stat().st_size, 48 * 128, "ganon_beast.bin must be 48 16x16 4bpp cells")
+        self.assertEqual(BEAST_BIN.stat().st_size, 64 * 128, "ganon_beast.bin must be 64 16x16 4bpp cells (4 Yaze pages)")
 
         # Verify canonical.png uses all 15 non-transparent palette indices and cloak has a single clean silhouette (no floating stray pixels)
         img = Image.open(ART_DIR / "canonical.png")
@@ -444,8 +448,8 @@ class CompiledFinaleAndCreditsTests(unittest.TestCase):
             h.spr("SprMiscA", 0, slot=2)
             h.call("Beast_GotoStalk", x=2)
             self.assertEqual(h.spr("SprMiscA", slot=2) & 0x40, 0x40)
-            self.assertEqual(h.spr("SprFrame", slot=2), 7)  # cloak pose
-            self.assertEqual(h.spr("SprTimerD", slot=2), 0x48)
+            self.assertEqual(h.spr("SprFrame", slot=2), 10)  # cloak pose
+            self.assertEqual(h.spr("SprTimerD", slot=2), 0x54)
 
             # Wall-slam sparks spawn 4 diagonal dark shards (Sprite_GanonBall=$46, SprAction=1)
             h.ram[0x0DD0:0x0DE0] = b"\x00" * 16
