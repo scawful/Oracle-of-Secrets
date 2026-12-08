@@ -6,11 +6,13 @@ a `Data/graphics/source_sprite_sheets.json` entry for world 2 replaces that
 sheet ID for every area $80-$BF. Each entry's maps are declared in
 `Data/graphics/window_sheet_claims.json` as `"W<world> $<sheet>": ["B0", ...]`.
 
-For every json entry and each overworld world it lists (0, 1, 2), this lists
-the maps of that world whose area header loads the sheet (static slots 0-15
+For every json entry and each overworld world it lists (0, 1, 2, 4), this
+lists the maps that read that world (OOSG v2: the spec's `window_worlds` map
+entries, else $8A>>6) whose area header loads the sheet (static slots 0-15
 and the sheets of the spritesets of all three phases) and fails when a map
 outside the claim loads it, or when a used row has no claim. World 3 (dungeon
-rooms) is reported as skipped.
+rooms) and rooms that `window_worlds` moves to another world are reported as
+skipped.
 
 Area data comes from `z3ed gfx-sheet-inventory` (game-side tables, maps
 $00-$9F) plus the native tail-map directory ($A0-$BF), both via
@@ -36,7 +38,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "Data/graphics/source_sprite_sheets.json"
 CLAIMS = ROOT / "Data/graphics/window_sheet_claims.json"
 WINDOW = range(0xDF, 0xFF)
-OVERWORLD_WORLDS = (0, 1, 2)
+OVERWORLD_WORLDS = (0, 1, 2, 4)
+MAP_COUNT = 0xC0
 SPRITE_SHEET_OFFSET = 0x73
 
 
@@ -62,7 +65,23 @@ def area_loads(inv: dict) -> dict[int, set[int]]:
 def disabled_flags(spec: dict, defines: dict[str, int]) -> frozenset[str]:
     """Row flags whose !define is 0 or missing in this build."""
     flags = {e["flag"] for e in spec["sheets"] if "global_sheet" in e and e.get("flag")}
+    flags |= {e["flag"] for e in spec.get("window_worlds", []) if e.get("flag")}
     return frozenset(f for f in flags if defines.get(f, 0) != 1)
+
+
+def map_worlds(spec: dict, disabled: frozenset[str] = frozenset()) -> list[int]:
+    """World each overworld map $00-$BF reads (OOSG v2 world-select, built from window_worlds)."""
+    worlds = [m >> 6 for m in range(MAP_COUNT)]
+    for entry in spec.get("window_worlds", []):
+        if "map" in entry and entry.get("flag") not in disabled:
+            worlds[int(str(entry["map"]), 0)] = int(str(entry["world"]), 0)
+    return worlds
+
+
+def room_worlds(spec: dict, disabled: frozenset[str] = frozenset()) -> dict[int, int]:
+    return {int(str(e["room"]), 0): int(str(e["world"]), 0)
+            for e in spec.get("window_worlds", [])
+            if "room" in e and e.get("flag") not in disabled}
 
 
 def window_rows(spec: dict, disabled: frozenset[str] = frozenset()) -> dict[tuple[int, int], list[str]]:
@@ -77,8 +96,10 @@ def window_rows(spec: dict, disabled: frozenset[str] = frozenset()) -> dict[tupl
     return rows
 
 
-def users(loads: dict[int, set[int]], world: int, sheet: int) -> list[int]:
-    return sorted(m for m, s in loads.items() if m >> 6 == world and sheet in s)
+def users(loads: dict[int, set[int]], world: int, sheet: int,
+          worlds: list[int] | None = None) -> list[int]:
+    worlds = worlds or [m >> 6 for m in range(MAP_COUNT)]
+    return sorted(m for m, s in loads.items() if m < MAP_COUNT and worlds[m] == world and sheet in s)
 
 
 def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
@@ -88,13 +109,18 @@ def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
         errors.append(f"area data covers {len(loads)} of 192 maps; refusing a partial check")
     for flag in sorted(disabled):
         off = [e["global_sheet"] for e in spec["sheets"] if e.get("flag") == flag]
+        off += [f"{'map' if 'map' in e else 'room'} {e.get('map', e.get('room'))}"
+                for e in spec.get("window_worlds", []) if e.get("flag") == flag]
         notes.append(f"!{flag} is off: skipped rows {' '.join(off)}")
+    worlds = map_worlds(spec, disabled)
+    for room, world in sorted(room_worlds(spec, disabled).items()):
+        notes.append(f"room ${room:03X} reads world {world}: rooms are not checked")
     for (world, sheet), sources in sorted(window_rows(spec, disabled).items()):
         key = claim_key(world, sheet)
         if world not in OVERWORLD_WORLDS:
             notes.append(f"{key}: dungeon rooms, skipped")
             continue
-        found = users(loads, world, sheet)
+        found = users(loads, world, sheet, worlds)
         if key not in claims:
             if found:
                 errors.append(f"{key} ({', '.join(sources)}): loaded by "
@@ -117,9 +143,10 @@ def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
 
 def seed(spec: dict, loads: dict[int, set[int]]) -> dict[str, list[str]]:
     out = {}
+    worlds = map_worlds(spec)
     for world, sheet in sorted(window_rows(spec)):
         if world in OVERWORLD_WORLDS:
-            found = users(loads, world, sheet)
+            found = users(loads, world, sheet, worlds)
             if found:
                 out[claim_key(world, sheet)] = [f"{m:02X}" for m in found]
     return out

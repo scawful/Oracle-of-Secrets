@@ -48,20 +48,23 @@ OWNED_REGIONS = (
     # this area from the editor's per-room collision streams.
     ("Dungeons/generated/water_fill_table.asm", 0x12F000, 0x12FFFF),
     # Relocated graphics sheet pointer arrays and their readers' helpers, at the
-    # top of bank $23 (global $00..$DE) and OOSG window tables in bank $5D
-    # ($5DFC00-$5DFD7F, PC 0x2EFC00-0x2EFD7F for $DF..$FE per-world).
+    # top of bank $23 (global $00..$DE) and OOSG v2 window tables, world-select
+    # block and lookup in bank $5D ($5DFC00-$5DFFFF, PC 0x2EFC00-0x2EFFFF; planes
+    # of $A0 rows for $DF..$FE x 5 worlds).
     # sheet_overrides.asm and menu_icon_overrides.asm rewrite rows inside the arrays.
     ("Core/gfx_sheet_table.asm", 0x11FC00, 0x11FFFF),
-    ("Core/gfx_sheet_table.asm", 0x2EFC00, 0x2EFD7F),
+    ("Core/gfx_sheet_table.asm", 0x2EFC00, 0x2EFFFF),
     ("Core/Generated/source_sprite_sheets/sheet_overrides.asm", 0x11FD00, 0x11FFFF),
     *(("Core/Generated/source_sprite_sheets/sheet_overrides.asm", table + idx, table + idx)
-      for table in (0x2EFC00, 0x2EFC80, 0x2EFD00)
-      for idx in range(0x80)),
+      for table in (0x2EFC00, 0x2EFCA0, 0x2EFD40)
+      for idx in range(0xA0)),
+    # Source-spec window_worlds over the default world-select block.
+    ("Core/Generated/source_sprite_sheets/sheet_overrides.asm", 0x2EFDE0, 0x2EFF01),
     ("Core/Generated/menu_icons/menu_icon_overrides.asm", 0x11FD00, 0x11FFFF),
     ("Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm", 0x11FD00, 0x11FFFF),
     # Wall-profile selector kits (Dungeon world=3 window rows $F3, $F4, $FD, $FE).
     *(("Dungeons/Data/kits/kits.asm", table + 3 * 32 + (row - 0xDF), table + 3 * 32 + (row - 0xDF))
-      for table in (0x2EFC00, 0x2EFC80, 0x2EFD00)
+      for table in (0x2EFC00, 0x2EFCA0, 0x2EFD40)
       for row in range(0xF3, 0xFF) if row not in (0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC)),
     # Overworld song upload chain, moved to bank $20 ($20B000-$20EFFF) by
     # Music/song_banks.asm. The ZS map lists 0x100000-0x107FFF as unused;
