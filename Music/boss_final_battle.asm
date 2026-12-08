@@ -78,9 +78,9 @@ BossFinalBattle:
 
   .Intro2_Choir
     %Choir()
-    %SetChannelVolume($3C)
+    %SetChannelVolume($44)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo on bars 1-2
+    %ChannelVolumeFade($C0, $66) ; Subtle eerie gothic halo on bars 1-2
     %SetDurationN(!4th, $64)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
     %Horn()
@@ -90,11 +90,11 @@ BossFinalBattle:
 
   .Intro3_Strings
     %Strings()
-    %SetChannelVolume($9E)
+    %SetChannelVolume($8E)
     %SetPan($0C)
-    %SetDurationN(!4th, $6E)
+    %SetDurationN(!4th, $62)
     %CallSubroutine(.rest_bar+!ARAMC, 2)
-    %SetDurationN(!16th, $68)
+    %SetDurationN(!16th, $62)
     %CallSubroutine(.arp_cm+!ARAMC, 4)
     %CallSubroutine(.arp_g+!ARAMC, 4)
     db $00
@@ -155,7 +155,7 @@ BossFinalBattle:
 
   .Main2_Choir
     %Choir()
-    %SetChannelVolume($5C) ; A1 (4 bars): subtle choir lets bass & lead shine
+    %SetChannelVolume($66) ; A1 (4 bars): balanced choir lets bass & lead shine
     %SetDurationN(!4th, $68)
     %CallSubroutine(.choir_a+!ARAMC, 1)
     %Horn()
@@ -170,10 +170,10 @@ BossFinalBattle:
 
   .Main3_Strings
     ; A (8 bars): rests so B bursts in with urgency
-    %SetDurationN(!4th, $6E)
+    %SetDurationN(!4th, $64)
     %CallSubroutine(.rest_bar+!ARAMC, 8)
     ; B (8 bars: Fm-Gm-Ab-Bb | Cm-Bb-Ab-G in driving 16ths)
-    %SetDurationN(!16th, $68)
+    %SetDurationN(!16th, $64)
     %ChannelTranspose($05) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($07) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($FC) : %CallSubroutine(.arp_maj+!ARAMC, 4)
