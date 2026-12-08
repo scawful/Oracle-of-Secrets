@@ -46,15 +46,19 @@ GanonMagic_Spawn:
 {
   PHA
   STA.b $0E
+  STZ.b $0D
   STZ.b $0F
   LDY.b #$0F
   .count
   LDA.w SprState, Y : BEQ .next
+  INC.b $0D
   LDA.w SprType, Y : CMP.b #Sprite_GanonBall : BNE .next
   LDA.w SprAction, Y : CMP.b $0E : BNE .next
     INC.b $0F
   .next
   DEY : BPL .count
+  ; Skip cosmetic wake/afterimage spawns when >= 6 sprites are active (0 lag frames).
+  LDA.b $0D : CMP.b #$06 : BCS .full
   LDA.b $0E : CMP.b #$04 : BNE .ghost_cap
     LDA.b $0F : CMP.b #$04 : BCS .full
     BRA .allocate

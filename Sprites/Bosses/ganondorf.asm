@@ -162,11 +162,11 @@ Sprite_Ganondorf_Prep:
     RTL
   .prep_alive
   ; Keep $012C (full 512x512): anchor Ganondorf dead-center on the Eye sanctuary
-  ; ($0100, $00E8) from Frame 0 so Intro never spawns at an un-clamped SprYH=$04.
+  ; ($0100, $00F0) from Frame 0 so Intro never spawns at an un-clamped SprYH=$04.
   JSR Ganondorf_IsKeepRoom : BCC .prep_pos_ok
     REP #$20
     LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$0100 : STA.b $00
-    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$00E8 : STA.b $02
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$00F0 : STA.b $02
     SEP #$20
     LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
     LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
@@ -755,9 +755,9 @@ Ganondorf_Chase:
   ; Sanctum $0000 1-quadrant waypoints
   .wp_x : db $74, $94, $98, $88, $74, $60, $50, $54
   .wp_y : db $68, $74, $84, $98, $9C, $98, $84, $74
-  ; Keep $012C 512x512 central sanctuary patrol ring (around $0100, $00EC)
-  .keep_wp_x : dw $0100, $0138, $0148, $0134, $0100, $00CC, $00B8, $00C8
-  .keep_wp_y : dw $0098, $00B0, $00EC, $0120, $0134, $0120, $00EC, $00B0
+  ; Keep $012C 512x512 central sanctuary patrol ring (centered at $0100, $0100)
+  .keep_wp_x : dw $0100, $0130, $013C, $012C, $0100, $00D4, $00C4, $00D0
+  .keep_wp_y : dw $00C8, $00DC, $0100, $0124, $0134, $0124, $0100, $00DC
 }
 
 ; Launch position matches SpawnBall exactly, including the hovering height.
@@ -862,70 +862,6 @@ Ganondorf_ApplyFloatVelocity:
   RTS
 }
 
-Ganondorf_ChooseEscapeCorner:
-{
-  REP #$20
-  STZ.b $0E
-  SEP #$20
-  LDY.b #$03
-  .next
-  JSR Ganondorf_IsKeepRoom : BCS .keep_corner
-    LDA.w Ganondorf_EscapeX, Y : STA.b $00
-    LDA.w Ganondorf_EscapeY, Y
-    BRA .corner_loaded
-  .keep_corner
-    LDA.w Ganondorf_KeepEscapeX, Y : STA.b $00
-    LDA.w Ganondorf_KeepEscapeY, Y
-  .corner_loaded
-  SEC : SBC.w SprHeight, X : STA.b $02
-  LDA.b $23 : STA.b $01
-  LDA.b $21 : SBC.b #$00 : STA.b $03
-  REP #$20
-  LDA.b $02 : SEC : SBC.w #$0020 : STA.b $02
-  SEP #$20
-  JSR Ganondorf_ScoreLaunchPoint
-  REP #$20
-  LDA.b $0C : CMP.b $0E : BCC .not_farthest
-    STA.b $0E
-    SEP #$20
-    TYA : ORA.b #$80 : STA.w SprMiscA, X
-  .not_farthest
-  SEP #$20
-  DEY : BPL .next
-  RTS
-}
-
-Ganondorf_EscapeVelocity:
-{
-  LDA.w SprMiscA, X : AND.b #$03 : TAY
-  JSR Ganondorf_IsKeepRoom : BCS .keep_esc
-    LDA.w Ganondorf_EscapeX, Y : STA.b $04
-    LDA.w Ganondorf_EscapeY, Y : STA.b $06
-    BRA .esc_hi
-  .keep_esc
-    LDA.w Ganondorf_KeepEscapeX, Y : STA.b $04
-    LDA.w Ganondorf_KeepEscapeY, Y : STA.b $06
-  .esc_hi
-  LDA.b $23 : STA.b $05
-  LDA.b $21 : STA.b $07
-  LDA.w SprX, X : STA.b $00
-  LDA.w SprXH, X : STA.b $01
-  LDA.w SprY, X : STA.b $02
-  LDA.w SprYH, X : STA.b $03
-  REP #$20
-  LDA.b $04 : SEC : SBC.b $00 : STA.b $04
-  LDA.b $06 : SEC : SBC.b $02 : STA.b $06
-  SEP #$20
-  LDA.b #$08 : STA.b $0E
-  JSR Ganondorf_ApplyFloatVelocity
-  RTS
-}
-
-Ganondorf_EscapeX:     db $38, $A8, $38, $A8
-Ganondorf_EscapeY:     db $58, $58, $B8, $B8
-Ganondorf_KeepEscapeX: db $48, $A8, $48, $A8
-Ganondorf_KeepEscapeY: db $68, $68, $B8, $B8
-
 ; Carry clear when Link is above the boss's ground position, set otherwise.
 ; Compare full coordinates without changing the 8-bit sprite index.
 Ganondorf_CompareLinkY:
@@ -999,41 +935,61 @@ Ganondorf_MoveClamped:
     LDA.w #$0070 : STA.b $04
     BRA .chk_x
   .keep_x_bounds
-    ; Full 512x512 Keep $012C central hover zone: [X0+$0098 .. X0+$0168] (span $00D0)
-    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$0098 : STA.b $02
-    LDA.w #$00D0 : STA.b $04
+    ; Full 512x512 Keep $012C: central sanctuary [X0+$00B0..X0+$0150] AND visible camera [$E2+$20..$E2+$D0]
+    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$00B0 : STA.b $02
+    LDA.w #$00A0 : STA.b $04
   .chk_x
   LDA.b $00 : CMP.b $02 : BCS .x_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .x_max
-  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .x_store
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .x_cam
     STA.b $00
     LDA.w #$0001 : STA.b $08
+  .x_cam
+  SEP #$20
+  PLP : PHP
+  BCC .x_store
+    REP #$20
+    LDA.b $E2 : CLC : ADC.w #$0020 : CMP.b $00 : BCC .x_cam_max
+      STA.b $00
+    .x_cam_max
+    LDA.b $E2 : CLC : ADC.w #$00D0 : CMP.b $00 : BCS .x_store
+      STA.b $00
   .x_store
   SEP #$20
   LDA.b $00 : STA.w SprX, X
   LDA.b $01 : STA.w SprXH, X
   LDA.w SprY, X : STA.b $00
   LDA.w SprYH, X : STA.b $01
-  PLP
+  PLP : PHP
   REP #$20
   BCS .keep_y_bounds
     LDA.b $20 : AND.w #$FF00 : ORA.w #$0058 : STA.b $02
     LDA.w #$0060 : STA.b $04
     BRA .chk_y
   .keep_y_bounds
-    ; Full 512x512 Keep $012C central hover zone: [Y0+$0080 .. Y0+$0148] (span $00C8)
-    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$0080 : STA.b $02
-    LDA.w #$00C8 : STA.b $04
+    ; Full 512x512 Keep $012C: central sanctuary [Y0+$00BC..Y0+$0144] AND visible playfield below HUD [$E8+$48..$E8+$B8]
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$00BC : STA.b $02
+    LDA.w #$0088 : STA.b $04
   .chk_y
   LDA.b $00 : CMP.b $02 : BCS .y_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .y_max
-  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .y_store
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .y_cam
     STA.b $00
     LDA.w #$0001 : STA.b $08
+  .y_cam
+  SEP #$20
+  PLP
+  BCC .y_store
+    REP #$20
+    LDA.b $E8 : CLC : ADC.w #$0048 : CMP.b $00 : BCC .y_cam_max
+      STA.b $00
+    .y_cam_max
+    LDA.b $E8 : CLC : ADC.w #$00B8 : CMP.b $00 : BCS .y_store
+      STA.b $00
   .y_store
   SEP #$20
   LDA.b $00 : STA.w SprY, X
@@ -1254,9 +1210,9 @@ Ganondorf_Relocate:
   ; Sanctum $0000 1-quadrant perches
   .x : db $70, $58, $90, $70
   .y : db $74, $84, $84, $94
-  ; Keep $012C 512x512 central sanctuary perches
-  .kx : dw $0100, $00B8, $0148, $0100
-  .ky : dw $0098, $00EC, $00EC, $0134
+  ; Keep $012C 512x512 central sanctuary perches (centered at $0100, $0100)
+  .kx : dw $0100, $00C4, $013C, $0100
+  .ky : dw $00D0, $0100, $0100, $0130
 }
 
 Ganondorf_StartStomp:
@@ -1315,7 +1271,6 @@ Ganondorf_Stomp:
   LDA.b #$07 : STA.w $012D ; vanilla Ganon landing thud
   LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
   JSR Ganondorf_SpawnSmashPlumes
-  JSR Ganondorf_TrySpawnKeese
   JSR Ganondorf_SpawnFloorCollapse
   ; Phase 2 (hits 4..6): 4-way diagonal shockwave ring; Phase 3 (1..3): 8-way ring!
   LDA.w SprMiscF, X : CMP.b #$07 : BCS .done
@@ -1702,29 +1657,34 @@ GanonBall_SetReturnFacing:
   RTS
 }
 
-; Spawn up to 2 VRAM-safe Page-0 Fire Keese ($11, SprSubtype=1) during Keep $012C
-; Phase 2/3 to add pressure & drop hearts/magic across the 512x512 chamber. Keeps X.
+; Spawn up to 2 VRAM-safe Page-0 plain Keese ($11, SprSubtype=0) during Keep $012C
+; Phase 2/3 when no active hazards/shockwaves are running and total sprites < 5.
+; Plain Keese have zero trailing flame sprites (0 lag frames, 0 Page-1 OAM conflicts). Keeps X.
 Ganondorf_TrySpawnKeese:
 {
   JSR Ganondorf_IsKeepRoom : BCC .done
   LDA.w SprMiscF, X : CMP.b #$07 : BCS .done ; Phase 2/3 only
-  ; Count live Keese ($11) — cap at 2 so arena stays fair.
+  JSR Ganondorf_HasActiveHazards : BCS .done ; never stack on shockwaves/bats
+  ; Count live Keese ($00, cap < 2) and total active sprites ($01, cap < 5).
   STZ.b $00
+  STZ.b $01
   LDY.b #$0F
   .count
     LDA.w SprState, Y : BEQ .cnext
+    INC.b $01
     LDA.w SprType, Y : CMP.b #$11 : BNE .cnext
       INC.b $00
     .cnext
     DEY : BPL .count
   LDA.b $00 : CMP.b #$02 : BCS .done
+  LDA.b $01 : CMP.b #$05 : BCS .done
   LDA.b #$11 : JSL Sprite_SpawnDynamically : BMI .done
     LDA.w SprX, X : STA.w SprX, Y
     LDA.w SprXH, X : STA.w SprXH, Y
     LDA.w SprY, X : SEC : SBC.b #$10 : STA.w SprY, Y
     LDA.w SprYH, X : SBC.b #$00 : STA.w SprYH, Y
     LDA.w SprFloor, X : STA.w SprFloor, Y
-    LDA.b #$01 : STA.w SprSubtype, Y ; Fire Keese (Page-0 universal tiles, drops hearts/magic)
+    LDA.b #$00 : STA.w SprSubtype, Y ; Plain Keese (Page-0, 0 trailing flames, drops hearts/magic)
   .done
   RTS
 }
