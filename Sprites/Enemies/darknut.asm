@@ -649,6 +649,10 @@ if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   ; AbyssGbcEnm_Darknut_FixProp remaps $08 -> $02 (SP1) == EOR #$0A (hoisted out of tile loop).
   LDA.l $7EF3CA : CMP.b #$40 : BNE .not_abyss_pal
     LDA.b $08 : EOR.b #$0A : STA.b $08
+    ; Abyss sheet $8E holds the GBC knight in its own layout (one 16x16 per frame).
+    TYA : JSL AbyssGbcEnm_Darknut_DrawBody
+    CLC
+    RTS
   .not_abyss_pal
 endif
 
