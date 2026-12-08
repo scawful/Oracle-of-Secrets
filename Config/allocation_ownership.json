@@ -4888,7 +4888,7 @@
       "owner": "Wardrobe Slot 04 (NES LINK) 4BPP sheet + 3x32 B SP-7 mail palettes ($788000-$78F05F)",
       "space": "snes_rom",
       "base": 7897088,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
@@ -5388,10 +5388,10 @@
     },
     {
       "id": "portal_polish_code_bank66",
-      "owner": "Portal Rod floor parity, directional safe exits, bolt OAM & warp burst helpers ($66F000-$66FFFF)",
+      "owner": "Portal Rod floor parity, directional safe exits, bolt OAM & warp burst helpers ($66F000-$66FAFF)",
       "space": "snes_rom",
       "base": 6746112,
-      "size": 4096,
+      "size": 2816,
       "status": "shared",
       "condition": {
         "DISABLE_ITEMS": 0
@@ -6890,10 +6890,10 @@
     },
     {
       "id": "sky_d8_gate_bank70",
-      "owner": "Sky Quest Progression & OW $87 Tempest Harp Gate Engine ($78F060-$78FFFF)",
+      "owner": "Sky Quest Progression & OW $87 Tempest Harp Gate Engine ($78F060-$78F6FF)",
       "space": "snes_rom",
       "base": 7925856,
-      "size": 4000,
+      "size": 1696,
       "status": "shared",
       "condition": {
         "DISABLE_DUNGEON": 0,
@@ -8017,6 +8017,30 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "AbyssGbcEnm_VariantsVramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sea_urchin_vram_state_7f5aa4",
+      "owner": "D4 SeaUrchin Slot-1 NMI VRAM state ($7F5AA4)",
+      "space": "wram",
+      "base": 8346276,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte dynamic NMI uploader WRAM flag ($7F5AA4: 0=idle, $80=pending, $01=live).",
+      "reset": "Cleared on room/area transition.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/d4_living_water.asm"
+      ],
+      "anchors": [
+        "SeaUrchin_VramState = $7F5AA4"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SeaUrchin_VramState",
         "bank00_mirror": false
       }
     },
