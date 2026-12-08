@@ -183,21 +183,14 @@ GfxSheet_WindowIdx:
   SEC : SBC.b #!OOSG_WINDOW_BASE
   PHA
   LDA.l $7E001B : BNE .dungeon
-  LDA.l $7E008A : CMP.b #$C0 : BCS .fallback
-  CMP.b #$A0 : BCS .lyra
-  LSR : AND.b #$60
-  BRA .combine
-.lyra
-  LDA $01,S : ORA.b #(!OOSG_LYRA_IDX_BASE&$FF)
-  XBA : LDA.b #(!OOSG_LYRA_IDX_BASE>>8) : XBA : TAX
-  LDA.l GfxSheet_WindowBank,X : BEQ .lyra_inherit
-  CMP.b #$FF : BEQ .lyra_inherit
+  ; Overworld worlds and the Lyra plane resolve in bank $5D (this block is full).
+  JSL GfxSheet_OwWindowIdx
+  BCS .fallback
   PLA : PLA
-  CLC
   RTS
-.lyra_inherit
-  LDA.b #$40
-  BRA .combine
+  ; Unreached: keeps GfxSheet_EmptyStream (every unclaimed row's pointer) at
+  ; the address the 13-byte inline overworld path left it at.
+  db $EA, $EA, $EA, $EA
 .dungeon
   LDA.b #$60
 .combine
@@ -381,6 +374,34 @@ else
   org $0FFEEC
     dl GfxSheet_LyraPlane : db $00
 endif
+
+; Overworld half of GfxSheet_WindowIdx, called with JSL from bank $23.
+; Input: M=8, X=16, slot (sheet-$DF) at $04,S (WindowIdx pushed it before the JSL).
+; Output: Carry=1 -> $8A >= $C0 (caller falls back to the global row);
+;         Carry=0 -> X = ($8A>>6)<<5|slot for $00..$9F, and for $A0..$BF
+;         X = $180|slot when that Lyra row is claimed, else the World 2 index.
+; Clobbers A.
+org $5DFEA0
+GfxSheet_OwWindowIdx:
+{
+  LDA.l $7E008A : CMP.b #$C0 : BCS .done
+  CMP.b #$A0 : BCC .world
+  LDA $04,S : ORA.b #(!OOSG_LYRA_IDX_BASE&$FF)
+  XBA : LDA.b #(!OOSG_LYRA_IDX_BASE>>8) : XBA : TAX
+  LDA.l GfxSheet_WindowBank,X : BEQ .inherit
+  CMP.b #$FF : BEQ .inherit
+  CLC
+  RTL
+.inherit
+  LDA.b #$80
+.world
+  LSR : AND.b #$60 : ORA $04,S
+  XBA : LDA.b #$00 : XBA : TAX
+  CLC
+.done
+  RTL
+}
+assert pc() <= $5DFF00, "GfxSheet_OwWindowIdx overran its slot ($5DFEA0-$5DFEFF)"
 
 ; Row patchers check this define: asar resolves labels in every pass, but
 ; defines are sequential, so it proves they follow the full-table write.
