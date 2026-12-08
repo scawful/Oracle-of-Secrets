@@ -304,70 +304,70 @@ OOSO_Entries:
   dl D1_GiantLeaf_PatternGrid
   dw $FFFF
 
-  ; --- Minish Canopy House ($014D) Large-Object Giant-Prop Kit ($021..$028) ---
-  ; Entry $021: minish.giant_table (10x6, Slot 5, BG2_UNDERLAY, solid legs + walkable center)
+  ; --- Minish Canopy House ($014D) Literal GBA Minish Cap Barrel House Kit ($021..$028) ---
+  ; Entry $021: minish.giant_table (5x4, Slot 6, MC Barrel House giant leaf table + cup, solid)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
-  db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
-  db $0A, $06                   ; width_tiles = 10, height_tiles = 6
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $05, $04                   ; width_tiles = 5, height_tiles = 4
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantTable_Bin
   dl Minish_GiantTable_PatternGrid
   dw $FFFF
 
-  ; Entry $022: minish.giant_book_stack (8x6, Slot 6, OrientedVariants 0/1, solid sides + walkable top)
+  ; Entry $022: minish.giant_book_stack (6x4, Slot 5, MC Barrel House wooden button shelf, OrientedVariants)
   db $02                        ; draw_kind = 2 (OrientedVariants)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $08, $06                   ; width_tiles = 8, height_tiles = 6
+  db $06, $04                   ; width_tiles = 6, height_tiles = 4
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00
-  db $02                        ; variant_count = 2 (0=normal, 1=mirrored step-up)
+  db $02                        ; variant_count = 2 (0=normal, 1=mirrored)
   db $00
   dl Minish_GiantBookStack_VariantTable
   dl Minish_GiantBookStack_PatternGrid
   dw $FFFF
 
-  ; Entry $023: minish.giant_teacup (6x6, Slot 6, solid)
+  ; Entry $023: minish.giant_teacup (7x6, Slot 6, MC Barrel House giant teacup w/ melting candle, solid)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $06, $06                   ; width_tiles = 6, height_tiles = 6
+  db $07, $06                   ; width_tiles = 7, height_tiles = 6
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantTeacup_Bin
   dl Minish_GiantTeacup_PatternGrid
   dw $FFFF
 
-  ; Entry $024: minish.giant_spool_table (6x6, Slot 6, solid)
+  ; Entry $024: minish.giant_spool_table (4x4, Slot 5, MC Barrel House golden nut/acorn bed, solid)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $06, $06                   ; width_tiles = 6, height_tiles = 6
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantSpoolTable_Bin
   dl Minish_GiantSpoolTable_PatternGrid
   dw $FFFF
 
-  ; Entry $025: minish.giant_barrel_wall (8x6, Slot 5, solid)
+  ; Entry $025: minish.giant_barrel_wall (6x6, Slot 5, MC Barrel House blue swirl carpet, walkable $00)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $08, $06                   ; width_tiles = 8, height_tiles = 6
+  db $06, $06                   ; width_tiles = 6, height_tiles = 6
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantBarrelWall_Bin
   dl Minish_GiantBarrelWall_PatternGrid
   dw $FFFF
 
-  ; Entry $026: minish.giant_thimble_pot (4x4, Slot 6, solid)
+  ; Entry $026: minish.giant_thimble_pot (3x4, Slot 5, MC Barrel House blue button plates counter, solid)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
-  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $03, $04                   ; width_tiles = 3, height_tiles = 4
   db $05                        ; collision_kind = 5 (PatternGrid)
   db $00, $00, $00
   dl Minish_GiantThimblePot_Bin
   dl Minish_GiantThimblePot_PatternGrid
   dw $FFFF
 
-  ; Entry $027: minish.giant_floor_planks (8x4, Slot 5, walkable $00)
+  ; Entry $027: minish.giant_floor_planks (8x4, Slot 5, MC Barrel House floorboards, walkable $00)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $01                        ; entry_flags = bit 0 (allow_hv_flip)
   db $08, $04                   ; width_tiles = 8, height_tiles = 4
@@ -377,11 +377,11 @@ OOSO_Entries:
   dl Minish_GiantFloorPlanks_PatternGrid
   dw $FFFF
 
-  ; Entry $028: minish.giant_rafter_beam (12x4, Slot 5, BG2_UNDERLAY, no collision)
+  ; Entry $028: minish.giant_rafter_beam (8x4, Slot 5, MC Barrel House curtained north window, BG2_UNDERLAY)
   db $01                        ; draw_kind = 1 (BytecodeTilemap)
   db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
-  db $0C, $04                   ; width_tiles = 12, height_tiles = 4
-  db $00                        ; collision_kind = 0 (overhead beam, no collision)
+  db $08, $04                   ; width_tiles = 8, height_tiles = 4
+  db $00                        ; collision_kind = 0 (wall window, no floor collision)
   db $00, $00, $00
   dl Minish_GiantRafterBeam_Bin
   dl $000000

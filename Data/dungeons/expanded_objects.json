@@ -1830,11 +1830,11 @@
     {
       "id": "0x021",
       "slug": "minish.giant_table",
-      "display_name": "Minish Giant Table (BG2 Underlay)",
+      "display_name": "Minish Giant Leaf Table (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 10,
-      "height_tiles": 6,
+      "width_tiles": 5,
+      "height_tiles": 4,
       "default_param": 0,
       "assets": {
         "default": "Dungeons/Objects/Data/minish_giant_table.bin",
@@ -1842,18 +1842,18 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_table.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [10, 6], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
-      "tags": ["minish", "minish_scale", "giant_props", "bg2_underlay", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [5, 4], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 2 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "room_14D"]
     },
     {
       "id": "0x022",
       "slug": "minish.giant_book_stack",
-      "display_name": "Minish Giant Book Stack",
+      "display_name": "Minish Giant Button Shelf (MC Barrel House)",
       "category": "minish",
       "draw_kind": "oriented_variants",
-      "width_tiles": 8,
-      "height_tiles": 6,
+      "width_tiles": 6,
+      "height_tiles": 4,
       "default_param": 0,
       "assets": {
         "default": "Dungeons/Objects/Data/minish_giant_book_stack.bin",
@@ -1862,17 +1862,17 @@
           "mirrored": { "file": "Dungeons/Objects/Data/minish_giant_book_stack_flip.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [8, 6], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 3 },
-      "tags": ["minish", "minish_scale", "giant_props", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [6, 4], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "room_14D"]
     },
     {
       "id": "0x023",
       "slug": "minish.giant_teacup",
-      "display_name": "Minish Giant Teacup",
+      "display_name": "Minish Giant Teacup & Candle (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 6,
+      "width_tiles": 7,
       "height_tiles": 6,
       "default_param": 0,
       "assets": {
@@ -1881,18 +1881,18 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_teacup.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [6, 6], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 4 },
-      "tags": ["minish", "minish_scale", "giant_props", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [7, 6], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 7 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "room_14D"]
     },
     {
       "id": "0x024",
       "slug": "minish.giant_spool_table",
-      "display_name": "Minish Giant Spool & Button Table",
+      "display_name": "Minish Giant Nut Bed (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 6,
-      "height_tiles": 6,
+      "width_tiles": 4,
+      "height_tiles": 4,
       "default_param": 0,
       "assets": {
         "default": "Dungeons/Objects/Data/minish_giant_spool_table.bin",
@@ -1900,17 +1900,17 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_spool_table.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [6, 6], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 3 },
-      "tags": ["minish", "minish_scale", "giant_props", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [4, 4], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 3 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "room_14D"]
     },
     {
       "id": "0x025",
       "slug": "minish.giant_barrel_wall",
-      "display_name": "Minish Giant Barrel Wall",
+      "display_name": "Minish Blue Swirl Carpet (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 8,
+      "width_tiles": 6,
       "height_tiles": 6,
       "default_param": 0,
       "assets": {
@@ -1919,17 +1919,17 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_barrel_wall.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [8, 6], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
-      "tags": ["minish", "minish_scale", "giant_props", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [6, 6], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 7 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "floor", "room_14D"]
     },
     {
       "id": "0x026",
       "slug": "minish.giant_thimble_pot",
-      "display_name": "Minish Giant Thimble Pot",
+      "display_name": "Minish Blue Button Plates Counter (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 4,
+      "width_tiles": 3,
       "height_tiles": 4,
       "default_param": 0,
       "assets": {
@@ -1938,14 +1938,14 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_thimble_pot.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "pattern_grid", "footprint_tiles": [4, 4], "preserve_sentinel": "0xFF" },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 6"], "palette_row": 3 },
-      "tags": ["minish", "minish_scale", "giant_props", "room_14D"]
+      "collision": { "kind": "pattern_grid", "footprint_tiles": [3, 4], "preserve_sentinel": "0xFF" },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 4 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "room_14D"]
     },
     {
       "id": "0x027",
       "slug": "minish.giant_floor_planks",
-      "display_name": "Minish Giant Floor Planks",
+      "display_name": "Minish Wooden Floorboards (MC Barrel House)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
       "width_tiles": 8,
@@ -1959,15 +1959,15 @@
       },
       "collision": { "kind": "pattern_grid", "footprint_tiles": [8, 4], "preserve_sentinel": "0xFF" },
       "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
-      "tags": ["minish", "minish_scale", "giant_props", "floor", "room_14D"]
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "floor", "room_14D"]
     },
     {
       "id": "0x028",
       "slug": "minish.giant_rafter_beam",
-      "display_name": "Minish Giant Rafter Beam (BG2 Underlay)",
+      "display_name": "Minish Curtained Window (MC Barrel House, BG2 Underlay)",
       "category": "minish",
       "draw_kind": "bytecode_tilemap",
-      "width_tiles": 12,
+      "width_tiles": 8,
       "height_tiles": 4,
       "default_param": 0,
       "assets": {
@@ -1976,9 +1976,9 @@
           "default": { "file": "Dungeons/Objects/Data/minish_giant_rafter_beam.bin", "h_flip": false, "v_flip": false }
         }
       },
-      "collision": { "kind": "none", "footprint_tiles": [12, 4] },
-      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 2 },
-      "tags": ["minish", "minish_scale", "giant_props", "bg2_underlay", "room_14D"]
+      "collision": { "kind": "none", "footprint_tiles": [8, 4] },
+      "tileset_hint": { "room_sheets": ["minish_canopy_house room 0x14D slot 5"], "palette_row": 7 },
+      "tags": ["minish", "minish_scale", "mc_donor", "giant_props", "bg2_underlay", "room_14D"]
     }
   ]
 }

@@ -81,20 +81,25 @@ ExpandedObjPlacement_Room05B:
   dw $FFFF
 
 ExpandedObjPlacement_Room14D:
-  ; Canopy Minish House ($014D) Giant-Prop PoC layout (Slot 5 + Slot 6 sheets).
-  ; Fits cleanly inside $014D SW room bounds (x=8..22, y=38..52), keeping
-  ; Link's arrival (15..16, 51..52) & south return warp (14..17, 54..55) 100% clear
-  ; with a 5-tile (40px) central lane between thimble/teacup and under the giant table.
+  ; Canopy Minish House ($014D) Literal GBA Minish Cap Barrel House PoC layout.
+  ; Fits cleanly inside $014D SW room bounds (x=8..22, y=38..52):
+  ; - Edge-to-edge MC wooden floorboards + central MC blue swirl carpet corridor
+  ; - Centered MC curtained arched north window (x=11..18, y=38..41)
+  ; - Left: MC golden nut bed (8,42) + MC blue button plates counter (8,48)
+  ; - Right: MC giant teacup w/ melting candle (16,41) + MC giant leaf table (18,48)
+  ; - Keeps arrival (15..16,51..52) & south return warp (14..17,54..55) 100% clear.
   %ExpandedObjPlace( 8, 42, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace(15, 42, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace( 8, 46, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace(15, 46, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace( 8, 49, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
   %ExpandedObjPlace(15, 49, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
-  %ExpandedObjPlace( 9, 38, !EOP_GIANT_RAFTER_BEAM,  0, 0)
-  %ExpandedObjPlace( 9, 41, !EOP_GIANT_TABLE,        0, 0)
-  %ExpandedObjPlace( 8, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
-  %ExpandedObjPlace(17, 47, !EOP_GIANT_TEACUP,       0, 0)
+  %ExpandedObjPlace(12, 42, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(12, 47, !EOP_GIANT_BARREL_WALL,  0, 0)
+  %ExpandedObjPlace(11, 38, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace( 8, 42, !EOP_GIANT_SPOOL_TABLE,  0, 0)
+  %ExpandedObjPlace( 8, 48, !EOP_GIANT_THIMBLE_POT,  0, 0)
+  %ExpandedObjPlace(16, 41, !EOP_GIANT_TEACUP,       0, 0)
+  %ExpandedObjPlace(18, 48, !EOP_GIANT_TABLE,        0, 0)
   dw $FFFF
 
 ; Returns C set and X = table offset when room $A0 has a list. M16/X16, any DBR.
