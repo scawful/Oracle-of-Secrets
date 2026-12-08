@@ -370,5 +370,5 @@ OOSV_ApplyOverlayDrift:
 incsrc "overlay_hdma.asm"
 
 OOSV_Bank5DEnd:
-assert pc() <= $5DF000, "OOSV v1 overlay table exceeded Bank $5D slice ($5D:E000..$5D:EFFF; $5D:F000..$5D:FBFF is sheet_overrides spill)"
+assert pc() <= $5DEC00, "OOSV v1 overlay table exceeded Bank $5D slice ($5D:E000..$5D:EBFF; $5D:EC00..$5D:FBFF is sheet_overrides spill)"
 pullpc

@@ -4,115 +4,465 @@
       "id": "0x9AB",
       "name": "mc_clover_0_0",
       "words": [
-        "0x0D40",
-        "0x0D41",
-        "0x0D50",
-        "0x0D51"
+        "0x0CC0",
+        "0x0CC1",
+        "0x0CD0",
+        "0x0CD1"
       ]
     },
     {
       "id": "0x9AC",
       "name": "mc_clover_0_1",
       "words": [
-        "0x0D42",
-        "0x0D43",
-        "0x0D52",
-        "0x0D53"
+        "0x0CC2",
+        "0x0CC3",
+        "0x0CD2",
+        "0x0CD3"
       ]
     },
     {
       "id": "0x9AF",
       "name": "mc_clover_1_0",
       "words": [
-        "0x0D60",
-        "0x0D61",
-        "0x0D70",
-        "0x0D71"
+        "0x0CE0",
+        "0x0CE1",
+        "0x0CF0",
+        "0x0CF1"
       ]
     },
     {
       "id": "0x9B0",
       "name": "mc_clover_1_1",
       "words": [
-        "0x0D62",
-        "0x0D63",
-        "0x0D72",
-        "0x0D73"
+        "0x0CE2",
+        "0x0CE3",
+        "0x0CF2",
+        "0x0CF3"
       ]
     },
     {
       "id": "0x9B1",
       "name": "mc_clover_hf_0_0",
       "words": [
-        "0x4D43",
-        "0x4D42",
-        "0x4D53",
-        "0x4D52"
+        "0x4CC3",
+        "0x4CC2",
+        "0x4CD3",
+        "0x4CD2"
       ]
     },
     {
       "id": "0x9BB",
       "name": "mc_clover_hf_0_1",
       "words": [
-        "0x4D41",
-        "0x4D40",
-        "0x4D51",
-        "0x4D50"
+        "0x4CC1",
+        "0x4CC0",
+        "0x4CD1",
+        "0x4CD0"
       ]
     },
     {
       "id": "0x9BE",
       "name": "mc_clover_hf_1_0",
       "words": [
-        "0x4D63",
-        "0x4D62",
-        "0x4D73",
-        "0x4D72"
+        "0x4CE3",
+        "0x4CE2",
+        "0x4CF3",
+        "0x4CF2"
       ]
     },
     {
       "id": "0x9C4",
       "name": "mc_clover_hf_1_1",
       "words": [
-        "0x4D61",
-        "0x4D60",
-        "0x4D71",
-        "0x4D70"
+        "0x4CE1",
+        "0x4CE0",
+        "0x4CF1",
+        "0x4CF0"
       ]
     },
     {
       "id": "0x9C5",
-      "name": "mc_clover_edge_s",
+      "name": "mc_wclover_n",
       "words": [
-        "0x0D6C",
-        "0x0D6D",
-        "0x0D7C",
-        "0x0D7D"
+        "0x18C4",
+        "0x18C5",
+        "0x18D4",
+        "0x18D5"
       ]
     },
     {
       "id": "0x9C6",
-      "name": "mc_clover_edge_n",
+      "name": "mc_wclover_s",
       "words": [
-        "0x8D7C",
-        "0x8D7D",
-        "0x8D6C",
-        "0x8D6D"
+        "0x18C6",
+        "0x18C7",
+        "0x18D6",
+        "0x18D7"
       ]
     },
     {
       "id": "0x9C7",
-      "name": "mc_meadow_grass",
+      "name": "mc_wclover_w",
       "words": [
-        "0x096A",
-        "0x096B",
-        "0x097A",
-        "0x097B"
+        "0x18E4",
+        "0x18E5",
+        "0x18F4",
+        "0x18F5"
       ]
     },
     {
       "id": "0x9C9",
+      "name": "mc_wclover_e",
+      "words": [
+        "0x58E5",
+        "0x58E4",
+        "0x58F5",
+        "0x58F4"
+      ]
+    },
+    {
+      "id": "0x9CB",
+      "name": "mc_wclover_nw",
+      "words": [
+        "0x18E6",
+        "0x18E7",
+        "0x18F6",
+        "0x18F7"
+      ]
+    },
+    {
+      "id": "0x9CC",
+      "name": "mc_wclover_ne",
+      "words": [
+        "0x58E7",
+        "0x58E6",
+        "0x58F7",
+        "0x58F6"
+      ]
+    },
+    {
+      "id": "0x9CD",
+      "name": "mc_wclover_sw",
+      "words": [
+        "0x18C8",
+        "0x18C9",
+        "0x18D8",
+        "0x18D9"
+      ]
+    },
+    {
+      "id": "0x9D2",
+      "name": "mc_wclover_se",
+      "words": [
+        "0x58C9",
+        "0x58C8",
+        "0x58D9",
+        "0x58D8"
+      ]
+    },
+    {
+      "id": "0x9D3",
+      "name": "mc_mclover_n",
+      "words": [
+        "0x1CE8",
+        "0x1CE9",
+        "0x1CF8",
+        "0x1CF9"
+      ]
+    },
+    {
+      "id": "0x9D4",
+      "name": "mc_mclover_s",
+      "words": [
+        "0x1CCA",
+        "0x1CCB",
+        "0x1CDA",
+        "0x1CDB"
+      ]
+    },
+    {
+      "id": "0x9D8",
+      "name": "mc_mclover_w",
+      "words": [
+        "0x1CEA",
+        "0x1CEB",
+        "0x1CFA",
+        "0x1CFB"
+      ]
+    },
+    {
+      "id": "0x9E6",
+      "name": "mc_mclover_e",
+      "words": [
+        "0x5CEB",
+        "0x5CEA",
+        "0x5CFB",
+        "0x5CFA"
+      ]
+    },
+    {
+      "id": "0x9E9",
+      "name": "mc_flower_pink_0_0",
+      "words": [
+        "0x10CC",
+        "0x10CD",
+        "0x10DC",
+        "0x10DD"
+      ]
+    },
+    {
+      "id": "0x9EA",
+      "name": "mc_flower_pink_0_1",
+      "words": [
+        "0x50CD",
+        "0x50CC",
+        "0x50DD",
+        "0x50DC"
+      ]
+    },
+    {
+      "id": "0x9EB",
+      "name": "mc_flower_pink_1_0",
+      "words": [
+        "0x10EC",
+        "0x10ED",
+        "0x10FC",
+        "0x10FD"
+      ]
+    },
+    {
+      "id": "0x9EF",
+      "name": "mc_flower_pink_1_1",
+      "words": [
+        "0x50ED",
+        "0x50EC",
+        "0x50FD",
+        "0x50FC"
+      ]
+    },
+    {
+      "id": "0x9F0",
+      "name": "mc_flower_white_0_0",
+      "words": [
+        "0x0CCE",
+        "0x0CCF",
+        "0x0CDE",
+        "0x0CDF"
+      ]
+    },
+    {
+      "id": "0x9F1",
+      "name": "mc_flower_white_0_1",
+      "words": [
+        "0x4CCF",
+        "0x4CCE",
+        "0x4CDF",
+        "0x4CDE"
+      ]
+    },
+    {
+      "id": "0x9F2",
+      "name": "mc_flower_white_1_0",
+      "words": [
+        "0x0CEE",
+        "0x0CEF",
+        "0x0CFE",
+        "0x0CFF"
+      ]
+    },
+    {
+      "id": "0x9F3",
+      "name": "mc_flower_white_1_1",
+      "words": [
+        "0x4CEF",
+        "0x4CEE",
+        "0x4CFF",
+        "0x4CFE"
+      ]
+    },
+    {
+      "id": "0x9F4",
+      "name": "mc_meadow_grass",
+      "words": [
+        "0x0900",
+        "0x0901",
+        "0x0910",
+        "0x0911"
+      ]
+    },
+    {
+      "id": "0x9F5",
       "name": "mc_path_dirt",
+      "words": [
+        "0x0902",
+        "0x0903",
+        "0x0912",
+        "0x0913"
+      ]
+    },
+    {
+      "id": "0x9F6",
+      "name": "mc_path_edge_n",
+      "words": [
+        "0x0904",
+        "0x0905",
+        "0x0914",
+        "0x0915"
+      ]
+    },
+    {
+      "id": "0x9F7",
+      "name": "mc_path_edge_s",
+      "words": [
+        "0x0906",
+        "0x0907",
+        "0x0916",
+        "0x0917"
+      ]
+    },
+    {
+      "id": "0x9F8",
+      "name": "mc_path_corner_nw",
+      "words": [
+        "0x0908",
+        "0x0909",
+        "0x0918",
+        "0x0919"
+      ]
+    },
+    {
+      "id": "0x9F9",
+      "name": "mc_path_corner_ne",
+      "words": [
+        "0x090A",
+        "0x090B",
+        "0x091A",
+        "0x091B"
+      ]
+    },
+    {
+      "id": "0x9FB",
+      "name": "mc_path_corner_sw",
+      "words": [
+        "0x090C",
+        "0x090D",
+        "0x091C",
+        "0x091D"
+      ]
+    },
+    {
+      "id": "0x9FC",
+      "name": "mc_path_corner_se",
+      "words": [
+        "0x090E",
+        "0x090F",
+        "0x091E",
+        "0x091F"
+      ]
+    },
+    {
+      "id": "0x9FE",
+      "name": "mc_path_edge_w",
+      "words": [
+        "0x0920",
+        "0x0921",
+        "0x0930",
+        "0x0931"
+      ]
+    },
+    {
+      "id": "0xA01",
+      "name": "mc_path_edge_e",
+      "words": [
+        "0x4921",
+        "0x4920",
+        "0x4931",
+        "0x4930"
+      ]
+    },
+    {
+      "id": "0xA02",
+      "name": "mc_meadow_tuft",
+      "words": [
+        "0x0922",
+        "0x0923",
+        "0x0932",
+        "0x0933"
+      ]
+    },
+    {
+      "id": "0xA03",
+      "name": "mc_path_dirt_pebble",
+      "words": [
+        "0x0924",
+        "0x0925",
+        "0x0934",
+        "0x0935"
+      ]
+    },
+    {
+      "id": "0xA04",
+      "name": "mc_path_inner_nw",
+      "words": [
+        "0x0926",
+        "0x0927",
+        "0x0936",
+        "0x0937"
+      ]
+    },
+    {
+      "id": "0xA05",
+      "name": "mc_path_inner_ne",
+      "words": [
+        "0x4927",
+        "0x4926",
+        "0x4937",
+        "0x4936"
+      ]
+    },
+    {
+      "id": "0xA06",
+      "name": "mc_path_inner_sw",
+      "words": [
+        "0x0928",
+        "0x0929",
+        "0x0938",
+        "0x0939"
+      ]
+    },
+    {
+      "id": "0xA07",
+      "name": "mc_path_inner_se",
+      "words": [
+        "0x4929",
+        "0x4928",
+        "0x4939",
+        "0x4938"
+      ]
+    },
+    {
+      "id": "0xA09",
+      "name": "mc_dock_deck",
+      "words": [
+        "0x0940",
+        "0x0941",
+        "0x0950",
+        "0x0951"
+      ]
+    },
+    {
+      "id": "0xA0A",
+      "name": "mc_dock_nrail",
+      "words": [
+        "0x0942",
+        "0x0943",
+        "0x0952",
+        "0x0953"
+      ]
+    },
+    {
+      "id": "0xA0B",
+      "name": "mc_dock_srail",
       "words": [
         "0x0944",
         "0x0945",
@@ -121,8 +471,8 @@
       ]
     },
     {
-      "id": "0x9CB",
-      "name": "mc_path_edge_e",
+      "id": "0xA0D",
+      "name": "mc_dock_wrail",
       "words": [
         "0x0946",
         "0x0947",
@@ -131,8 +481,8 @@
       ]
     },
     {
-      "id": "0x9CC",
-      "name": "mc_path_edge_w",
+      "id": "0xA0E",
+      "name": "mc_dock_erail",
       "words": [
         "0x4947",
         "0x4946",
@@ -141,88 +491,48 @@
       ]
     },
     {
-      "id": "0x9CD",
-      "name": "mc_flower_pink_0_0",
+      "id": "0xA0F",
+      "name": "mc_dock_ne_corner",
       "words": [
-        "0x1148",
-        "0x1149",
-        "0x1158",
-        "0x1159"
+        "0x0948",
+        "0x0949",
+        "0x0958",
+        "0x0959"
       ]
     },
     {
-      "id": "0x9D2",
-      "name": "mc_flower_pink_0_1",
+      "id": "0xA10",
+      "name": "mc_dock_nw_corner",
       "words": [
-        "0x5149",
-        "0x5148",
-        "0x5159",
-        "0x5158"
+        "0x4949",
+        "0x4948",
+        "0x4959",
+        "0x4958"
       ]
     },
     {
-      "id": "0x9D3",
-      "name": "mc_flower_pink_1_0",
+      "id": "0xA11",
+      "name": "mc_dock_sw_corner",
       "words": [
-        "0x1168",
-        "0x1169",
-        "0x1178",
-        "0x1179"
+        "0x094A",
+        "0x094B",
+        "0x095A",
+        "0x095B"
       ]
     },
     {
-      "id": "0x9D4",
-      "name": "mc_flower_pink_1_1",
+      "id": "0xA12",
+      "name": "mc_dock_se_corner",
       "words": [
-        "0x5169",
-        "0x5168",
-        "0x5179",
-        "0x5178"
+        "0x494B",
+        "0x494A",
+        "0x495B",
+        "0x495A"
       ]
     },
     {
-      "id": "0x9D8",
-      "name": "mc_flower_white_0_0",
-      "words": [
-        "0x0D48",
-        "0x0D49",
-        "0x0D58",
-        "0x0D59"
-      ]
-    },
-    {
-      "id": "0x9E6",
-      "name": "mc_flower_white_0_1",
-      "words": [
-        "0x4D49",
-        "0x4D48",
-        "0x4D59",
-        "0x4D58"
-      ]
-    },
-    {
-      "id": "0x9E9",
-      "name": "mc_flower_white_1_0",
-      "words": [
-        "0x0D68",
-        "0x0D69",
-        "0x0D78",
-        "0x0D79"
-      ]
-    },
-    {
-      "id": "0x9EA",
-      "name": "mc_flower_white_1_1",
-      "words": [
-        "0x4D69",
-        "0x4D68",
-        "0x4D79",
-        "0x4D78"
-      ]
-    },
-    {
-      "id": "0x9EB",
-      "name": "mc_dock_deck",
+      "id": "0xA13",
+      "name": "mc_mush_frame_nw",
       "words": [
         "0x094C",
         "0x094D",
@@ -231,8 +541,18 @@
       ]
     },
     {
-      "id": "0x9EF",
-      "name": "mc_dock_srail",
+      "id": "0xA15",
+      "name": "mc_mush_frame_ne",
+      "words": [
+        "0x494D",
+        "0x494C",
+        "0x495D",
+        "0x495C"
+      ]
+    },
+    {
+      "id": "0xA16",
+      "name": "mc_mush_frame_w",
       "words": [
         "0x094E",
         "0x094F",
@@ -241,57 +561,117 @@
       ]
     },
     {
-      "id": "0x9F0",
-      "name": "mc_dock_nrail",
+      "id": "0xA19",
+      "name": "mc_mush_frame_e",
       "words": [
-        "0x895E",
-        "0x895F",
-        "0x894E",
-        "0x894F"
+        "0x494F",
+        "0x494E",
+        "0x495F",
+        "0x495E"
       ]
     },
     {
-      "id": "0x9F1",
-      "name": "mc_dock_wrail",
+      "id": "0xA1A",
+      "name": "mc_mush_frame_sw",
       "words": [
-        "0x096E",
-        "0x096F",
-        "0x097E",
-        "0x097F"
+        "0x0960",
+        "0x0961",
+        "0x0970",
+        "0x0971"
       ]
     },
     {
-      "id": "0x9F2",
-      "name": "mc_dock_erail",
+      "id": "0xA1B",
+      "name": "mc_mush_frame_se",
       "words": [
-        "0x496F",
-        "0x496E",
-        "0x497F",
-        "0x497E"
+        "0x4961",
+        "0x4960",
+        "0x4971",
+        "0x4970"
       ]
     },
     {
-      "id": "0x9F3",
-      "name": "mc_mush_trim_w",
+      "id": "0xA1C",
+      "name": "mc_dock_piling",
       "words": [
-        "0x0980",
-        "0x0987",
-        "0x0990",
-        "0x0997"
+        "0x1562",
+        "0x1563",
+        "0x1572",
+        "0x1573"
       ]
     },
     {
-      "id": "0x9F4",
-      "name": "mc_mush_trim_e",
+      "id": "0xA1D",
+      "name": "mc_dock_ladder",
       "words": [
-        "0x4987",
-        "0x4980",
-        "0x4997",
-        "0x4990"
+        "0x1564",
+        "0x1565",
+        "0x1574",
+        "0x1575"
       ]
     },
     {
-      "id": "0x9F5",
+      "id": "0xA1E",
+      "name": "mc_dock_ladder_top",
+      "words": [
+        "0x1566",
+        "0x1567",
+        "0x1576",
+        "0x1577"
+      ]
+    },
+    {
+      "id": "0xA1F",
+      "name": "mc_dock_w_shadow",
+      "words": [
+        "0x1568",
+        "0x1569",
+        "0x1578",
+        "0x1579"
+      ]
+    },
+    {
+      "id": "0xA20",
+      "name": "mc_dock_e_shadow",
+      "words": [
+        "0x5569",
+        "0x5568",
+        "0x5579",
+        "0x5578"
+      ]
+    },
+    {
+      "id": "0xA25",
+      "name": "mc_water_ripple1",
+      "words": [
+        "0x156A",
+        "0x156B",
+        "0x157A",
+        "0x157B"
+      ]
+    },
+    {
+      "id": "0xA26",
+      "name": "mc_water_ripple2",
+      "words": [
+        "0x156C",
+        "0x156D",
+        "0x157C",
+        "0x157D"
+      ]
+    },
+    {
+      "id": "0xA27",
+      "name": "mc_water_calm",
+      "words": [
+        "0x156E",
+        "0x156F",
+        "0x157E",
+        "0x157F"
+      ]
+    },
+    {
+      "id": "0xA28",
       "name": "mc_pier_switch",
       "words": [
         "0x1DA8",
@@ -301,67 +681,17 @@
       ]
     },
     {
-      "id": "0x9F6",
-      "name": "mc_dock_piling_cobalt",
-      "words": [
-        "0x1564",
-        "0x1565",
-        "0x1574",
-        "0x1575"
-      ]
-    },
-    {
-      "id": "0x9F7",
-      "name": "mc_dock_ladder_cobalt",
-      "words": [
-        "0x154A",
-        "0x154B",
-        "0x155A",
-        "0x155B"
-      ]
-    },
-    {
-      "id": "0x9F8",
-      "name": "mc_water_cobalt_1",
-      "words": [
-        "0x1566",
-        "0x1567",
-        "0x1576",
-        "0x1577"
-      ]
-    },
-    {
-      "id": "0x9F9",
-      "name": "mc_water_cobalt_2",
-      "words": [
-        "0x5567",
-        "0x5566",
-        "0x5577",
-        "0x5576"
-      ]
-    },
-    {
-      "id": "0x9FB",
-      "name": "mc_water_cobalt_calm",
-      "words": [
-        "0x1566",
-        "0x1566",
-        "0x1566",
-        "0x1566"
-      ]
-    },
-    {
-      "id": "0x9FC",
+      "id": "0xA29",
       "name": "mc_mush_pink_0_0",
       "words": [
-        "0x094C",
+        "0x0940",
         "0x1D81",
-        "0x095C",
+        "0x0950",
         "0x1D91"
       ]
     },
     {
-      "id": "0x9FE",
+      "id": "0xA2A",
       "name": "mc_mush_pink_0_1",
       "words": [
         "0x1D82",
@@ -371,7 +701,7 @@
       ]
     },
     {
-      "id": "0xA01",
+      "id": "0xA2B",
       "name": "mc_mush_pink_0_2",
       "words": [
         "0x1D84",
@@ -381,17 +711,17 @@
       ]
     },
     {
-      "id": "0xA02",
+      "id": "0xA2E",
       "name": "mc_mush_pink_0_3",
       "words": [
         "0x1D86",
-        "0x094D",
+        "0x0941",
         "0x1D96",
-        "0x095D"
+        "0x0951"
       ]
     },
     {
-      "id": "0xA03",
+      "id": "0xA2F",
       "name": "mc_mush_pink_1_0",
       "words": [
         "0x1DA0",
@@ -401,7 +731,7 @@
       ]
     },
     {
-      "id": "0xA04",
+      "id": "0xA30",
       "name": "mc_mush_pink_1_1",
       "words": [
         "0x1DA2",
@@ -411,7 +741,7 @@
       ]
     },
     {
-      "id": "0xA05",
+      "id": "0xA31",
       "name": "mc_mush_pink_1_2",
       "words": [
         "0x1DA4",
@@ -421,7 +751,7 @@
       ]
     },
     {
-      "id": "0xA06",
+      "id": "0xA32",
       "name": "mc_mush_pink_1_3",
       "words": [
         "0x1DA6",
@@ -431,7 +761,7 @@
       ]
     },
     {
-      "id": "0xA07",
+      "id": "0xA33",
       "name": "mc_mush_pink_2_0",
       "words": [
         "0x1D88",
@@ -441,7 +771,7 @@
       ]
     },
     {
-      "id": "0xA09",
+      "id": "0xA35",
       "name": "mc_mush_pink_2_1",
       "words": [
         "0x1D8A",
@@ -451,7 +781,7 @@
       ]
     },
     {
-      "id": "0xA0A",
+      "id": "0xA36",
       "name": "mc_mush_pink_2_2",
       "words": [
         "0x1D8C",
@@ -461,7 +791,7 @@
       ]
     },
     {
-      "id": "0xA0B",
+      "id": "0xA3C",
       "name": "mc_mush_pink_2_3",
       "words": [
         "0x1D8E",
@@ -471,17 +801,17 @@
       ]
     },
     {
-      "id": "0xA0D",
+      "id": "0xA3D",
       "name": "mc_mush_pink_3_0",
       "words": [
-        "0x094C",
+        "0x0940",
         "0x09A9",
-        "0x095C",
+        "0x0950",
         "0x09B9"
       ]
     },
     {
-      "id": "0xA0E",
+      "id": "0xA3E",
       "name": "mc_mush_pink_3_1",
       "words": [
         "0x09AA",
@@ -491,7 +821,7 @@
       ]
     },
     {
-      "id": "0xA11",
+      "id": "0xA42",
       "name": "mc_mush_pink_3_2",
       "words": [
         "0x09AC",
@@ -501,13 +831,13 @@
       ]
     },
     {
-      "id": "0xA12",
+      "id": "0xA4D",
       "name": "mc_mush_pink_3_3",
       "words": [
         "0x09AE",
-        "0x094D",
+        "0x0941",
         "0x09BE",
-        "0x095D"
+        "0x0951"
       ]
     }
   ]

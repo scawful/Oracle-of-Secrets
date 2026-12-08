@@ -315,9 +315,9 @@
       "worlds": [
         2
       ],
-      "source": "minish_outdoor_props/gFA_grass_ground.txt",
-      "decoded_sha256": "a2c64e5f9a90c7b08427c1e17e4e3cebe7503467f28d64fddab3aa40de622744",
-      "why": "Literal GBA Minish Cap outdoor terrain (Minish Village clovers, dirt+moss, flower puff, wooden dock)"
+      "source": "minish_outdoor_props/gFA_clovers_blossoms.txt",
+      "decoded_sha256": "a2cdbcdc7aa91a72c068b32c61bf73f7adc594dca9af05fd445420c621547eeb",
+      "why": "Minish Village (Lake) ($95, World 2) Sheet 1 (Slot 3): literal GBA MC clovers, water/meadow clover overhangs, pink & white blossoms."
     },
     {
       "global_sheet": "0xFA",
@@ -335,9 +335,9 @@
       "worlds": [
         2
       ],
-      "source": "minish_outdoor_props/gFB_mush_cottage.txt",
-      "decoded_sha256": "e22c470c602486c97870b468b26dff52f8d10abbb45c7a2a47f8c343e9542b4d",
-      "why": "Literal GBA Minish Cap 64x64 Giant Mushroom House (Minish Village Lake)"
+      "source": "minish_outdoor_props/gFB_meadow_paths.txt",
+      "decoded_sha256": "b51933e1434cd19a5abd2de5e640b4b94e2dc638fad593b06f64aa1dcb082b51",
+      "why": "Minish Village (Lake) ($95, World 2) Sheet 2 (Slot 4): literal GBA MC triangle-free meadow grass, golden dirt, native N/S/E/W edges & rounded corners."
     },
     {
       "global_sheet": "0xFB",
@@ -414,6 +414,15 @@
       "worlds": [
         3
       ]
+    },
+    {
+      "global_sheet": "0xED",
+      "worlds": [
+        2
+      ],
+      "source": "minish_outdoor_props/gED_docks_water.txt",
+      "decoded_sha256": "313a57edff4301f30b74acaaf237fef00898f1e11a954ab324a7eb24f90eeade",
+      "why": "Minish Village (Lake) ($95, World 2, Slot 5): literal GBA MC lakeside docks, aligned 4-sided mushroom frame, pilings, ladders, cobalt water."
     },
     {
       "global_sheet": "0xED",

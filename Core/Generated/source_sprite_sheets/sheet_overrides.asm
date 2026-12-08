@@ -40,6 +40,7 @@ SourceGlobalSheet_E0: incbin "sheets/gE0.bin"
 SourceGlobalSheet_E1: incbin "sheets/gE1.bin"
 SourceGlobalSheet_E2: incbin "sheets/gE2.bin"
 SourceGlobalSheet_E7_w23: incbin "sheets/gE7_w23.bin"
+SourceGlobalSheet_ED_w2: incbin "sheets/gED_w2.bin"
 SourceGlobalSheet_E3_w3: incbin "sheets/gE3_w3.bin"
 assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 org $448000
@@ -55,7 +56,7 @@ SourceGlobalSheet_F5_w3: incbin "sheets/gF5_w3.bin"
 SourceGlobalSheet_F6_w3: incbin "sheets/gF6_w3.bin"
 SourceGlobalSheet_FC_w0: incbin "sheets/gFC_w0.bin"
 SourceGlobalSheet_FC_w3: incbin "sheets/gFC_w3.bin"
-SourceGlobalSheet_ED: incbin "sheets/gED.bin"
+SourceGlobalSheet_ED_w0: incbin "sheets/gED_w0.bin"
 SourceGlobalSheet_EA: incbin "sheets/gEA.bin"
 SourceGlobalSheet_EB: incbin "sheets/gEB.bin"
 SourceGlobalSheet_EC: incbin "sheets/gEC.bin"
@@ -189,7 +190,7 @@ SourceGlobalSheet_FD_sky_overworld_graphics: incbin "sheets/gFD_sky_overworld_gr
   assert pc() <= $6AD000, "New global sheets crossed bank $6A overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $5DF000
+  org $5DF100
 SourceGlobalSheet_FE_sky_overworld_graphics: incbin "sheets/gFE_sky_overworld_graphics.bin"
   assert pc() <= $5DFC00, "New global sheets crossed bank $5D overflow slot"
 endif
@@ -421,7 +422,7 @@ org $5DFCDA ; @hook module=Core kind=data protected_size=1
   db $D4
 org $5DFD5A ; @hook module=Core kind=data protected_size=1
   db $41
-; Global $FA [world 2:Special] (sprite-relative $87): Literal GBA Minish Cap outdoor terrain (Minish Village clovers, dirt+moss, flower puff, wooden dock)
+; Global $FA [world 2:Special] (sprite-relative $87): Minish Village (Lake) ($95, World 2) Sheet 1 (Slot 3): literal GBA MC clovers, water/meadow clover overhangs, pink & white blossoms.
 org $5DFC5B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDB ; @hook module=Core kind=data protected_size=1
@@ -434,91 +435,98 @@ org $5DFC1B ; @hook module=Core kind=data protected_size=1
 org $5DFC9B ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD1B ; @hook module=Core kind=data protected_size=1
-  db $3C
+  db $92
 ; Global $FA [world 1:DW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC3B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBB ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD3B ; @hook module=Core kind=data protected_size=1
-  db $3C
+  db $92
 ; Global $FA [world 3:Dungeon] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC7B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFB ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD7B ; @hook module=Core kind=data protected_size=1
-  db $3C
-; Global $FB [world 2:Special] (sprite-relative $88): Literal GBA Minish Cap 64x64 Giant Mushroom House (Minish Village Lake)
+  db $92
+; Global $FB [world 2:Special] (sprite-relative $88): Minish Village (Lake) ($95, World 2) Sheet 2 (Slot 4): literal GBA MC triangle-free meadow grass, golden dirt, native N/S/E/W edges & rounded corners.
 org $5DFC5C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDC ; @hook module=Core kind=data protected_size=1
   db $E0
 org $5DFD5C ; @hook module=Core kind=data protected_size=1
-  db $1C
+  db $72
 ; Global $FB [world 1:DW] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC3C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBC ; @hook module=Core kind=data protected_size=1
-  db $E4
+  db $E2
 org $5DFD3C ; @hook module=Core kind=data protected_size=1
-  db $31
+  db $3E
 ; Global $FB [world 3:Dungeon] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC7C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFC ; @hook module=Core kind=data protected_size=1
-  db $E4
+  db $E2
 org $5DFD7C ; @hook module=Core kind=data protected_size=1
-  db $31
+  db $3E
 ; Global $DF [world 3:Dungeon] (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC60 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE0 ; @hook module=Core kind=data protected_size=1
-  db $E6
+  db $E4
 org $5DFD60 ; @hook module=Core kind=data protected_size=1
-  db $E3
+  db $F0
 ; Global $E0 [world 3:Dungeon] (sprite-relative $6D): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC61 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE1 ; @hook module=Core kind=data protected_size=1
-  db $E9
+  db $E7
 org $5DFD61 ; @hook module=Core kind=data protected_size=1
-  db $CD
+  db $DA
 ; Global $E1 [world 3:Dungeon] (sprite-relative $6E): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC62 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE2 ; @hook module=Core kind=data protected_size=1
-  db $EC
+  db $EA
 org $5DFD62 ; @hook module=Core kind=data protected_size=1
-  db $4E
+  db $5B
 ; Global $E2 [world 3:Dungeon] (sprite-relative $6F): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC63 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE3 ; @hook module=Core kind=data protected_size=1
-  db $EF
+  db $ED
 org $5DFD63 ; @hook module=Core kind=data protected_size=1
-  db $A0
+  db $AD
 ; Global $E7 [world 2:Special] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC48 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC8 ; @hook module=Core kind=data protected_size=1
-  db $F2
+  db $F0
 org $5DFD48 ; @hook module=Core kind=data protected_size=1
-  db $3D
+  db $4A
 ; Global $E7 [world 3:Dungeon] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC68 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE8 ; @hook module=Core kind=data protected_size=1
-  db $F2
+  db $F0
 org $5DFD68 ; @hook module=Core kind=data protected_size=1
-  db $3D
+  db $4A
+; Global $ED [world 2:Special] (sprite-relative $7A): Minish Village (Lake) ($95, World 2, Slot 5): literal GBA MC lakeside docks, aligned 4-sided mushroom frame, pilings, ladders, cobalt water.
+org $5DFC4E ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFCCE ; @hook module=Core kind=data protected_size=1
+  db $F4
+org $5DFD4E ; @hook module=Core kind=data protected_size=1
+  db $B6
 ; Global $E3 [world 3:Dungeon] (sprite-relative $70): Wind Tribe Temple Slot 0 (sync_style $86): Sheet $0A + Minish Cap sandstone staircase jambs & stepped treads ($008/$018/$019/$01A/$02E/$02F/$03E/$03F).
 org $5DFC64 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE4 ; @hook module=Core kind=data protected_size=1
-  db $F6
+  db $F7
 org $5DFD64 ; @hook module=Core kind=data protected_size=1
-  db $A9
+  db $65
 ; Global $E4 [world 3:Dungeon] (sprite-relative $71): Wind Tribe Temple Slot 2 (sync_style $86): mcA-sheet-15-sky.txt + Minish Cap sandstone staircase lintels & shoulders ($0B8/$0B9/$09D).
 org $5DFC65 ; @hook module=Core kind=data protected_size=1
   db $C4
@@ -916,7 +924,7 @@ if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5F ; @hook module=Core kind=data protected_size=1
   db $DD
 org $5DFCDF ; @hook module=Core kind=data protected_size=1
-  db $F0
+  db $F1
 org $5DFD5F ; @hook module=Core kind=data protected_size=1
   db $00
 endif

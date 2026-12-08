@@ -63,6 +63,7 @@ AUTHORIZED_GLOBAL_SHEET_EMITTERS = frozenset({
     "Core/Generated/menu_icons/menu_icon_overrides.asm",
     "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm",
     "Overworld/custom_gfx.asm",
+    "Overworld/minish_village_sheets.asm",
 })
 AUTHORIZED_DUNGEON_WINDOW_EMITTERS = AUTHORIZED_GLOBAL_SHEET_EMITTERS | frozenset({
     "Dungeons/Data/kits/kits.asm",
