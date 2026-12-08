@@ -2088,10 +2088,17 @@ GanondorfPalette:
 GanondorfGraphics:
   incbin ganondorf.bin
 
-GanondorfFloorGraphics:
-  incbin ganondorf_floor.bin
-
 print "End of Ganondorf (bank $2A)        ", pc
 assert pc() <= $2B0000, "Ganondorf code left bank $2A"
 assert pc() <= $2AF000, "Ganondorf reached the Dream 0 Zelda sheet at $2AF000 (Sprites/NPCs/dream_wisdom.asm)"
+pullpc
+
+; Relocate 2 KiB vanilla falling-floor sheet ($0800 B, 24-bit DMA only) into
+; verified-empty Bank $2B tail ($2BE000..$2BE7FF) so 4-page 8 KiB BeastGraphics
+; fits cleanly inside Bank $2A below $2AF000.
+pushpc
+org $2BE000
+GanondorfFloorGraphics:
+  incbin ganondorf_floor.bin
+assert pc() <= $2BE800, "GanondorfFloorGraphics exceeded $2BE800"
 pullpc
