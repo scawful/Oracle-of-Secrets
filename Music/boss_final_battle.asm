@@ -3,16 +3,16 @@
 ; Song UW $08, UW extension main block (ARAM $FCC0..$FF1F, 608 B max).
 ; Used for the finale chain (Kydreeok & Ganondorf Sanctum).
 ;
-; Key: C minor / Phrygian tension, tempo 102 (~164 BPM).
-; Structure: 2-bar frantic fanfare intro + 16-bar seamless loop (A 8 + B 8).
-;   A (8 bars): Driving Oracle octave bass (Cm - Bb - Ab - G x2) under
-;               rapid-fire Trumpet lead, Horn counter-chords, Timpani & Snare.
+; Key: C minor / Phrygian tension, tempo 100 (~160 BPM).
+; Structure: 4-bar ominous build & fanfare intro + 16-bar seamless loop (A 8 + B 8).
+;   Intro (4 bars): Dark Choir + Timpani swell over low Strings pedal (bars 1-2),
+;                   leading into Trumpet fanfare & accelerating snare roll (bars 3-4).
+;   A (8 bars): Driving low Strings octave bass (Cm - Bb - Ab - G x2) under
+;               balanced Trumpet lead, atmospheric Choir harmony, Timpani & Snare.
 ;   B (8 bars): Soaring tragic climax (Fm - Gm - Ab - Bb | Cm - Bb - Ab - G)
-;               where urgent 16th-note Strings arpeggios burst in over the
-;               full ensemble, ending with a double-time Timpani/Snare fill.
+;               with urgent 16th-note Strings arpeggios bursting in.
 ;
-; Channels: 0 Trombone bass (dry), 1 Trumpet lead (echo), 2 Horn harmony (echo),
-;           3 Strings 16th arp (echo), 4 Timpani (dry), 5 Snare/Cymbal (dry).
+; Mix: Master $9E, warm Strings/Choir body, softer Trumpet ($94) — no blaring horns.
 ; Echo on Ch 1-3 ($0E), warm low-pass filter ($02).
 ; =========================================================
 
@@ -21,7 +21,7 @@ BossFinalBattle:
   !ARAMAddr = uwextmain_aram(BossFinalBattle)
   !ARAMC = !ARAMAddr-BossFinalBattle
 
-  dw .ChannelsIntro+!ARAMC ; Section 0: 2-bar intro
+  dw .ChannelsIntro+!ARAMC ; Section 0: 4-bar intro
   dw .ChannelsMain+!ARAMC  ; Section 1: 16-bar loop
   dw $00FF
   dw !ARAMAddr+$02         ; Loop back to Section 1
@@ -30,7 +30,7 @@ BossFinalBattle:
   .ChannelsIntro
     dw .Intro0_Bass+!ARAMC
     dw .Intro1_Trumpet+!ARAMC
-    dw .Intro2_Horn+!ARAMC
+    dw .Intro2_Choir+!ARAMC
     dw .Intro3_Strings+!ARAMC
     dw .Intro4_Timpani+!ARAMC
     dw .Intro5_Snare+!ARAMC
@@ -40,7 +40,7 @@ BossFinalBattle:
   .ChannelsMain
     dw .Main0_Bass+!ARAMC
     dw .Main1_Trumpet+!ARAMC
-    dw .Main2_Horn+!ARAMC
+    dw .Main2_Choir+!ARAMC
     dw .Main3_Strings+!ARAMC
     dw .Main4_Timpani+!ARAMC
     dw .Main5_Perc+!ARAMC
@@ -48,66 +48,76 @@ BossFinalBattle:
     dw $0000
 
   ; -------------------------------------------------------
-  ; Section 0: 2-Bar Frantic Fanfare Intro (8 quarter notes / ch)
+  ; Section 0: 4-Bar Ominous Build & Fanfare Intro (16 quarter notes / ch)
   ; -------------------------------------------------------
   .Intro0_Bass
-    %SetMasterVolume($A2)
-    %SetTempo(102)
+    %SetMasterVolume($9E)
+    %SetTempo(100)
     %EchoVBits($0E, $18, $18)
     %EchoParams($02, $1A, $02)
-    %Trombone()
-    %SetChannelVolume($B4)
+    %SetInstrument($0A) ; Low Strings B (warm, tight bass)
+    %SetChannelVolume($A0)
     %SetPan($0A)
-    %SetDurationN(!8th, $6E)
-    db C2, C3, C2, C3, C2s, C3s, C2s, C3s
-    db C2, C3, B1, B2, G1, G2, G2, G2
+    %SetDurationN(!4th, $6E)
+    db C2, Tie, Tie, Tie,  C2s, Tie, Tie, Tie
+    %SetDurationN(!8th, $6A)
+    %CallSubroutine(.bass_bar+!ARAMC, 1)
+    %ChannelTranspose($FB) : %CallSubroutine(.bass_bar+!ARAMC, 1)
+    %ChannelTranspose($00)
     db $00
 
   .Intro1_Trumpet
     %Trumpet()
-    %SetChannelVolume($B8)
+    %SetChannelVolume($94) ; Balanced lead (no blaring brass)
     %SetPan($0D)
-    %SetDurationN(!8th, $6E)
-    db C5, B4, A4s, A4, G4s, G4, F4s, F4
-    db G4, !16th, F4s, G4, !8th, G4s, G4, !4th, B4, Tie
+    %SetDurationN(!4th, $62)
+    %CallSubroutine(.rest_bar+!ARAMC, 2) ; Let choir + timpani build first!
+    db !8th, C5, Tie, G4, C5, D5s, Tie, F5s, G5
+    db !4th, B4, Tie, G5, Tie
     db $00
 
-  .Intro2_Horn
-    %Horn()
-    %SetChannelVolume($A2)
+  .Intro2_Choir
+    %Choir()
+    %SetChannelVolume($54)
     %SetPan($06)
+    %ChannelVolumeFade($C0, $88) ; Smooth ominous crescendo
     %SetDurationN(!4th, $6E)
-    db C4, Tie, C4s, Tie, D4s, D4, G3, Tie
+    db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
+    db D4s, Tie, D4, Tie,  B3, Tie, Tie, Tie
     db $00
 
   .Intro3_Strings
     %Strings()
-    %SetChannelVolume($8E)
+    %SetChannelVolume($96)
     %SetPan($0C)
-    %SetDurationN(!16th, $6E)
+    %SetDurationN(!4th, $6E)
+    %CallSubroutine(.rest_bar+!ARAMC, 2)
+    %SetDurationN(!16th, $62)
     %CallSubroutine(.arp_cm+!ARAMC, 4)
     %CallSubroutine(.arp_g+!ARAMC, 4)
     db $00
 
   .Intro4_Timpani
     %Tympani()
-    %SetChannelVolume($94)
+    %SetChannelVolume($58)
     %SetPan($09)
+    %ChannelVolumeFade($C0, $90)
     %SetDurationN(!16th, $6E)
-    %CallSubroutine(.roll_c+!ARAMC, 6)
-    %ChannelTranspose($FB) : %CallSubroutine(.roll_c+!ARAMC, 2)
+    %CallSubroutine(.roll_c+!ARAMC, 12)
+    %ChannelTranspose($FB) : %CallSubroutine(.roll_c+!ARAMC, 4)
     %ChannelTranspose($00)
     db $00
 
   .Intro5_Snare
     %Cymbal()
-    %SetChannelVolume($84)
+    %SetChannelVolume($7A)
     %SetPan($0B)
     %SetDurationN(!4th, $6E)
+    %CallSubroutine(.rest_bar+!ARAMC, 2)
     %CallSubroutine(.cym_bar+!ARAMC, 1)
     %Snare()
-    %SetChannelVolume($7A)
-    %SetDurationN(!16th, $6E)
+    %SetChannelVolume($76)
+    %SetDurationN(!16th, $6A)
     %CallSubroutine(.snare_16+!ARAMC, 4)
     db $00
 
@@ -115,7 +125,7 @@ BossFinalBattle:
   ; Section 1: 16-Bar Main Loop (64 quarter notes / ch)
   ; -------------------------------------------------------
   .Main0_Bass
-    %SetDurationN(!8th, $6E)
+    %SetDurationN(!8th, $6A)
     ; A: Cm-Bb-Ab-G x2 (8 bars)
     %CallSubroutine(.bass_a+!ARAMC, 2)
     ; B1: Fm-Gm-Ab-Bb (4 bars)
@@ -129,43 +139,38 @@ BossFinalBattle:
     db $00
 
   .Main1_Trumpet
-    %SetChannelVolume($B8)
-    %SetDurationN(!8th, $6E)
-    ; A (8 bars): rapid-fire Oracle Ganon battle hook
+    %SetDurationN(!8th, $60)
+    ; A (8 bars): Oracle Ganon battle hook
     %CallSubroutine(.lead_a1+!ARAMC, 1)
     db G4, B4, D5, G5, F5, D5, B4, Tie
     %CallSubroutine(.lead_a1+!ARAMC, 1)
     db G4, B4, D5, F5, G5, Tie, Tie, Tie
-    ; B (8 bars): soaring dramatic climb & turnaround
+    ; B (8 bars): soaring climb + triumphant return of main hook over 16th strings
     db F5, Tie, G5s, G5, F5, D5s, C5, G4s
     db G5, Tie, A5s, G5, F5, D5, B4, G4
     db G5s, Tie, G5, F5, D5s, Tie, C5, D5s
     db F5, Tie, D5, A4s, F4, A4s, D5, F5
-    db G5, Tie, D5s, C5, G5, F5s, G5, A5s
-    db F5, Tie, D5, A4s, F5, D5, A4s, F4
-    db G4s, C5, D5s, G5, F5, D5s, C5, G4s
+    %CallSubroutine(.lead_a1+!ARAMC, 1)
     db B5, G5, D5, B4, G4, B4, D5, G5
     db $00
 
-  .Main2_Horn
-    %SetChannelVolume($A0)
+  .Main2_Choir
     %SetDurationN(!4th, $6E)
     ; A (8 bars)
-    %CallSubroutine(.horn_a+!ARAMC, 2)
+    %CallSubroutine(.choir_a+!ARAMC, 2)
     ; B1 (4 bars: Fm-Gm-Ab-Bb)
     db F4, Tie, G4s, F4,  G4, Tie, A4s, G4
     db G4s, Tie, D4s, C4, A4s, Tie, F4, D4
     ; B2 (4 bars: Cm-Bb-Ab-G)
-    %CallSubroutine(.horn_a+!ARAMC, 1)
+    %CallSubroutine(.choir_a+!ARAMC, 1)
     db $00
 
   .Main3_Strings
-    %SetChannelVolume($8A)
-    ; A (8 bars): dramatic rests so B bursts in with full 16th-note urgency
+    ; A (8 bars): rests so B bursts in with urgency
     %SetDurationN(!4th, $6E)
     %CallSubroutine(.rest_bar+!ARAMC, 8)
     ; B (8 bars: Fm-Gm-Ab-Bb | Cm-Bb-Ab-G in driving 16ths)
-    %SetDurationN(!16th, $6E)
+    %SetDurationN(!16th, $64)
     %ChannelTranspose($05) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($07) : %CallSubroutine(.arp_cm+!ARAMC, 4)
     %ChannelTranspose($FC) : %CallSubroutine(.arp_maj+!ARAMC, 4)
@@ -177,23 +182,21 @@ BossFinalBattle:
     db $00
 
   .Main4_Timpani
-    %SetChannelVolume($90)
-    %SetDurationN(!8th, $6E)
+    %SetDurationN(!8th, $6A)
     %CallSubroutine(.timp_bar+!ARAMC, 15)
-    %SetDurationN(!16th, $6E)
+    %SetDurationN(!16th, $6A)
     %ChannelTranspose($FB) : %CallSubroutine(.roll_c+!ARAMC, 4)
     %ChannelTranspose($00)
     db $00
 
   .Main5_Perc
-    %SetChannelVolume($7A)
     %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
     %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 3)
     %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
     %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 3)
     %Cymbal() : %CallSubroutine(.cym_bar+!ARAMC, 1)
     %Snare()  : %CallSubroutine(.snare_bar+!ARAMC, 6)
-    %SetDurationN(!16th, $6E)
+    %SetDurationN(!16th, $6A)
     %CallSubroutine(.snare_16+!ARAMC, 4)
     db $00
 
@@ -215,15 +218,15 @@ BossFinalBattle:
     db G1, G2, G1, G2, G1, G1, G2, G1
     db $00
 
-  .lead_a1 ; 3 bars of iconic Oracle Ganon hook (Cm - Bb - Ab)
+  .lead_a1 ; 3 bars of Oracle Ganon hook (Cm - Bb - Ab)
     db C5, D5s, G5, F5s, G5, D5s, C5, G4
     db A4s, D5, F5, D5, A4s, Tie, F4, A4s
     db G4s, C5, D5s, C5, G4s, Tie, D4s, G4s
     db $00
 
-  .horn_a ; 4 bars: Cm - Bb - Ab - G
-    db C4, G3, C4, D4s,  A3s, F3, A3s, D4
-    db G3s, D3s, G3s, C4, G3, B3, D4, Tie
+  .choir_a ; 4 bars: Cm - Bb - Ab - G
+    db C4, Tie, D4s, C4,  A3s, Tie, D4, A3s
+    db G3s, Tie, C4, G3s, G3, B3, D4, Tie
     db $00
 
   .arp_cm ; 1 beat C minor 16ths
