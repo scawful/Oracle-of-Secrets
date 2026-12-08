@@ -310,10 +310,10 @@ Tier2SpcCodeEnd:
   ; Format: VOLL, VOLR, PITCHL, PITCHH, SRCN(bit7=noise, bit6=echo), ADSR1, ADSR2, GAIN, MULT
   dw Tier2SfxInstEnd-Tier2SfxInstStart, $3EE1
 Tier2SfxInstStart:
-  ; $19: Ocean Surf (DSP Noise NCK $0D + Echo $40 -> $CD, smooth surf wash, low init vol)
-  db $08, $08, $00, $10, $CD, $86, $E0, $B8, $01
-  ; $1A: Alpine Wind (DSP Noise NCK $11 + Echo $40 -> $D1, airy sustain, low init vol)
-  db $08, $08, $00, $10, $D1, $87, $E0, $B8, $01
+  ; $19: Ocean Surf (filtered rain/wind BRR $01 + Echo $40 -> $41, smooth wave pitch slides!)
+  db $08, $08, $00, $10, $41, $86, $E0, $B8, $02
+  ; $1A: Alpine Wind (filtered rain/wind BRR $01 + Echo $40 -> $41, airy breeze pitch slides!)
+  db $08, $08, $00, $10, $41, $87, $E0, $B8, $02
   ; $1B: Deep Rumble / Thunder (DSP Noise NCK $07 + Echo $40 -> $C7)
   db $10, $10, $00, $10, $C7, $8A, $6C, $B8, $01
   ; $1C: Crisp Rain / Waterfall (DSP Noise NCK $16 + Echo $40 -> $D6)
