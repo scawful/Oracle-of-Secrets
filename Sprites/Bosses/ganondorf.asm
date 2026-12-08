@@ -1254,7 +1254,9 @@ Ganondorf_StartStomp:
 ; and execute a telegraphed Teleport Feint (afterimage decoy + relocate) on rise.
 Ganondorf_Stomp:
 {
-  LDA.w SprMiscG, X : CMP.b #$02 : BEQ .recover
+  LDA.w SprMiscG, X : CMP.b #$02 : BNE .not_recover
+    JMP .recover
+  .not_recover
   CMP.b #$01 : BEQ .descend
     LDA.b #$28
     LDY.w SprMiscF, X : CPY.b #$07 : BCS .peak_ok
