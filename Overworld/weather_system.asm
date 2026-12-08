@@ -68,11 +68,16 @@ Weather_UnderworldRainSFX:
 Weather_FloorIndicatorSFX1:
 {
   JSR Weather_IsBoatRain
-  LDA.b #$05 ; SFX1.05 stop ambient (existing behavior)
-  BCC .store
+  BCS .boat_rain
+    ; Preserve active Tier 1/2 Dungeon Drips ($1E) across floor banners (1F/B1)
+    LDA.l $7E0131 : CMP.b #$1E : BEQ .keep_drips
+    LDA.b #$05 ; SFX1.05 stop ambient (existing behavior)
+    BRA .store
+  .boat_rain
     LDA.b #$03 ; SFX1.03 muffled indoor rain in the boat rooms
   .store
   STA.l $7E012D
+.keep_drips
   RTL
 }
 

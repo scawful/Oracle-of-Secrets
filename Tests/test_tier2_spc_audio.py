@@ -66,6 +66,8 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("Weather_UnderworldAmbientSFX_Long:", wd)
         self.assertIn("JSL Weather_UnderworldAmbientSFX_Long", ws)
         self.assertIn("LDA.b #$1E : STA.l $7E012D", wd)
+        # FloorIndicator banner must not kill active Dungeon Drips ($1E)
+        self.assertIn("LDA.l $7E0131 : CMP.b #$1E : BEQ .keep_drips", ws)
 
     def test_shadow_duel_wired_for_dark_link_and_twinrova(self) -> None:
         dark_link = (REPO_ROOT / "Sprites" / "Bosses" / "dark_link.asm").read_text(encoding="utf-8")
