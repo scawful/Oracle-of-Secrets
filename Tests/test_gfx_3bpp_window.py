@@ -422,8 +422,6 @@ class Gfx3BppWindowCompiledTests(unittest.TestCase):
         asm_src = f"""
 lorom
 !DISABLE_SPRITES = 0
-!DISABLE_DUNGEON = 1
-!ENABLE_MINISH_WORLD_CONTENT = 0
 !WALLSEL_GFX = 1
 org $5A8000
 Oracle_AbyssGbc_RemapBg:
@@ -498,15 +496,6 @@ org $5DFD00+(2*32)+($F8-$DF) : db $80
 org $5DFC00+(3*32)+($F8-$DF) : db $C4
 org $5DFC80+(3*32)+($F8-$DF) : db $84
 org $5DFD00+(3*32)+($F8-$DF) : db $80
-
-; Lyra plane (tail maps $A0-$BF): $DF claimed; $E1 holds the $FF "unclaimed" bank byte.
-org $5DFD80+0 : db $C8
-org $5DFE00+0 : db $91
-org $5DFE80+0 : db $22
-org $5DFD80+($E1-$DF) : db $FF
-org $5DFC00+(2*32)+($E1-$DF) : db $C3
-org $5DFC80+(2*32)+($E1-$DF) : db $E1
-org $5DFD00+(2*32)+($E1-$DF) : db $E1
 """
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
@@ -528,10 +517,7 @@ org $5DFD00+(2*32)+($E1-$DF) : db $E1
                 (0x00, 0x7F, 0xC7BB20),  # DW boundary
                 (0x00, 0x80, 0xC7CC30),  # Special start
                 (0x00, 0x90, 0xC7CC30),  # Special Sky
-                (0x00, 0x9F, 0xC7CC30),  # last non-Lyra Special map
-                (0x00, 0xA0, 0xC89122),  # Lyra plane row claimed
-                (0x00, 0xBE, 0xC89122),  # Lyra (glacier)
-                (0x00, 0xBF, 0xC89122),  # Lyra boundary
+                (0x00, 0xBF, 0xC7CC30),  # Special boundary
                 (0x01, 0x00, 0xC7DD40),  # Dungeon ($1B=1) overrides LW $8A
                 (0xFF, 0x90, 0xC7DD40),  # Dungeon ($1B!=0) overrides Special $8A
             ):
@@ -589,31 +575,6 @@ org $5DFD00+(2*32)+($E1-$DF) : db $E1
             _run_call(fx, labels["GfxSheet_GetPtr_BgCA"], y=0xFE, m16=False, x16=False, db=0x00)
             self.assertEqual(read24(fx, 0xC8), 0xC5EE50)
 
-            # 3a. Lyra plane: an unclaimed Lyra row ($00 or $FF bank) falls back to the World 2 row,
-            #     indoors ignores it, and the OOSG header declares it (flags bit 0, +$1C -> $5DFD80).
-            for indoors, area, sid, exp in (
-                (0x00, 0xB5, 0xFA, 0xA3F2A2),  # Lyra row $00 -> W2 base row
-                (0x00, 0xBE, 0xE1, 0xC3E1E1),  # Lyra row $FF -> W2 row
-                (0x00, 0x99, 0xE1, 0xC3E1E1),  # Special non-Lyra
-                (0x01, 0xBE, 0xDF, 0xC7DD40),  # indoors -> Dungeon plane
-            ):
-                for fn_name, y_arg, dp in (
-                    ("GfxSheet_GetPtr_BgCA", sid, 0xC8),
-                    ("GfxSheet_GetPtr_SprCA", sid - 0x73, 0xC8),
-                ):
-                    fx = Fixture(lib, rom, labels)
-                    fx.put(0x7E001B, indoors)
-                    fx.put(0x7E008A, area)
-                    _run_call(fx, labels[fn_name], x=0x5A, y=y_arg, m16=False, x16=False, db=0x00, carry=True)
-                    self.assertEqual(read24(fx, dp), exp, f"{fn_name} in={indoors} area=0x{area:02X} sid=0x{sid:02X}")
-                    self.assertEqual(fx.cpu.x, 0x5A)
-                    self.assertTrue(fx.cpu.mf and fx.cpu.xf and fx.cpu.c)
-            hdr = rom[0x07FED0:0x07FEF0]
-            self.assertEqual(hdr[9], 0x01)
-            self.assertEqual(int.from_bytes(hdr[0x1C:0x20], "little"), 0x5DFD80)
-            lyra = gfx_ledger.read_oosg_window_ptrs(bytes(rom))[4]
-            self.assertEqual(lyra, {0xDF: snes_to_pc(0xC89122)})
-
             # 3b. Sprite-relative Loomi ($F7 -> Y=$84) & Wind Tribe ($F8 -> Y=$85) resolve cleanly
             #     in World 2 (Sky Islands) and World 3 (Temple Interior) without colliding with W1 DW Windmill.
             for indoors, area, spr_y, expected in (
@@ -655,8 +616,6 @@ org $5DFD00+(2*32)+($E1-$DF) : db $E1
             reasm_src = f"""
 lorom
 !DISABLE_SPRITES = 0
-!DISABLE_DUNGEON = 1
-!ENABLE_MINISH_WORLD_CONTENT = 0
 !WALLSEL_GFX = 0
 org $5A8000
 Oracle_AbyssGbc_RemapBg:
@@ -669,9 +628,6 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
             ptrs = gfx_ledger.read_oosg_window_ptrs(rom2)
             self.assertEqual(ptrs[0][0xDF], snes_to_pc(0xC7AA10))
             self.assertEqual(ptrs[0][0xE5], snes_to_pc(0xC6ABCD))
-            # The staged base keeps its Lyra rows and header declaration.
-            self.assertEqual(ptrs[4][0xDF], snes_to_pc(0xC89122))
-            self.assertEqual(rom2[0x07FED9], 0x01)
 
     def test_stage_gfx_sheet_reclaim_safety_and_fold_f6(self) -> None:
         base_rom = find_base_rom()

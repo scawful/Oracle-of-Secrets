@@ -1350,9 +1350,6 @@ def _validate_graphics_relocation_regions(
         forbidden.append(("Core/gfx_sheet_table.asm_tables", 0x11FC00, 0x120000))
         forbidden.append(("base_rom_bank5d_graveyard_sheets", 0x2EC000, 0x2EE000))
         forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2EFD80))
-        forbidden.append(("OOSG_lyra_plane_bank", 0x2EFD80, 0x2EFDA0))
-        forbidden.append(("OOSG_lyra_plane_high", 0x2EFE00, 0x2EFE20))
-        forbidden.append(("OOSG_lyra_plane_low", 0x2EFE80, 0x2EFEA0))
     if has_dungeon_bg_sheets:
         forbidden.append(("dungeon_bg_sheets", 0x2E8000, 0x2EA000))
     for stream_name, stream_spec in manifest.get("dungeon_stream_regions", {}).items():
@@ -2926,7 +2923,7 @@ def generate_manifest(
             # protecting every 1-byte ASM-claimed row patch from overrides/kits.
             and not (
                 span.start_pc >= 0x2EFC00
-                and span.end_pc <= 0x2EFEA0
+                and span.end_pc <= 0x2EFD80
                 and (span.end_pc - span.start_pc) > 1
             )
             and not _is_oosr_editor_sprite_ptr_seed(span.start_pc, span.end_pc)
@@ -3019,18 +3016,12 @@ def generate_manifest(
             (3, "Dungeon", "$1B != 0"),
         ]
         world_claims: dict[int, list[str]] = {wid: [] for wid, _, _ in world_specs}
-        # World 4 = OOSG Lyra plane (override rows for $A0..$BF). Kept out of
-        # "worlds" (yaze requires exactly 4) and declared by optional keys.
-        lyra_claims: list[str] = []
         for metadata_key in ("source_sprite_sheets", "snowpeak_graphics"):
             meta = manifest.get(metadata_key)
             if not isinstance(meta, dict):
                 continue
             for w_key, sheet_list in meta.get("world_sheet_ids", {}).items():
                 wid = int(w_key)
-                if wid == 4:
-                    lyra_claims.extend(g for g in sheet_list if g not in lyra_claims)
-                    continue
                 for gid in sheet_list:
                     if gid not in world_claims[wid]:
                         world_claims[wid].append(gid)
@@ -3069,15 +3060,6 @@ def generate_manifest(
                 for wid, wname, wsel in world_specs
             ],
         }
-        if lyra_claims:
-            manifest["graphics_sheet_window"]["lyra_plane"] = {
-                "flag_bit": 0,
-                "selector": "$1B == 0 && $8A in [$A0..$BF]; unclaimed row falls back to world 2",
-                "bank_snes": "0x5DFD80",
-                "bank_pc": "0x2EFD80",
-                "index_base": "0x180",
-                "reserved_sheets": sorted(lyra_claims, key=lambda s: int(s, 16)),
-            }
     expanded_objects_rel = Path("Data/dungeons/expanded_objects.json")
     expanded_objects_spec = root / expanded_objects_rel
     if expanded_objects_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0:

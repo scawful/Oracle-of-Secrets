@@ -515,20 +515,12 @@ def classify(sid: int, s: dict, owner: str | None, user_count: int) -> tuple[str
 WINDOW_BASE = 0xDF
 WINDOW_COUNT = 0x20
 WORLD_COUNT = 4
-LYRA_WORLD = 4  # OOSG Lyra plane: override rows for tail maps $A0-$BF (Core/gfx_sheet_table.asm)
-LYRA_IDX_BASE = 0x180
-OOSG_FLAG_LYRA_PLANE = 0x01
-WORLD_NAMES = {0: "LW", 1: "DW", 2: "Special", 3: "Dungeon", LYRA_WORLD: "Lyra"}
-CLAIM_WORLDS = (*range(4), LYRA_WORLD)
+WORLD_NAMES = {0: "LW", 1: "DW", 2: "Special", 3: "Dungeon"}
 OOSG_HEADER_PC = 0x07FED0
 
 
 def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
-    """Parse OOSG v1 ($0F:FED0) per-world $DF-$FE pointers -> {world: {sheet: pc}}.
-
-    World 4 holds the claimed Lyra plane rows (header flags bit 0); an
-    unclaimed Lyra row is absent here and the tail map reads World 2.
-    """
+    """Parse OOSG v1 ($0F:FED0) per-world $DF-$FE pointers -> {world: {sheet: pc}}."""
     if len(rom_bytes) < OOSG_HEADER_PC + 32:
         return {}
     hdr = rom_bytes[OOSG_HEADER_PC:OOSG_HEADER_PC + 32]
@@ -550,16 +542,9 @@ def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
     if tables_pc + 3 * plane_stride > len(rom_bytes):
         raise ValueError(f"OOSG window tables out of ROM bounds: pc=0x{tables_pc:06X}")
     out: dict[int, dict[int, int]] = {w: {} for w in range(worlds)}
-    planes = [(w, w * wcount) for w in range(worlds)]
-    if hdr[9] & OOSG_FLAG_LYRA_PLANE:
-        lyra_snes = int.from_bytes(hdr[0x1C:0x1F], "little")
-        if lyra_snes != tables_snes + LYRA_IDX_BASE:
-            raise ValueError(f"OOSG Lyra plane pointer 0x{lyra_snes:06X} is not window tables + $180")
-        out[LYRA_WORLD] = {}
-        planes.append((LYRA_WORLD, LYRA_IDX_BASE))
-    for w, start in planes:
+    for w in range(worlds):
         for s in range(wcount):
-            idx = start + s
+            idx = w * wcount + s
             bk = rom_bytes[tables_pc + idx]
             hi = rom_bytes[tables_pc + plane_stride + idx]
             lo = rom_bytes[tables_pc + 2 * plane_stride + idx]
@@ -571,7 +556,7 @@ def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
 
 def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int, list[dict]]], list[str]]:
     """Collect and validate per-world $DF-$FE window claims and capacity."""
-    claims: dict[int, dict[int, list[dict]]] = {w: defaultdict(list) for w in CLAIM_WORLDS}
+    claims: dict[int, dict[int, list[dict]]] = {w: defaultdict(list) for w in range(WORLD_COUNT)}
     problems: list[str] = []
     gfx_dir = repo_root / "Data" / "graphics"
     for name in ("source_sprite_sheets.json", "snowpeak_sheet.json"):
@@ -588,7 +573,7 @@ def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int,
                 continue
             worlds = entry.get("worlds")
             if not isinstance(worlds, list) or not worlds or any(
-                not isinstance(w, int) or w not in CLAIM_WORLDS for w in worlds
+                not isinstance(w, int) or not (0 <= w < WORLD_COUNT) for w in worlds
             ) or len(set(worlds)) != len(worlds):
                 problems.append(f"{name}: sheet 0x{sid:02X} missing valid unique worlds list")
                 continue
@@ -604,7 +589,7 @@ def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int,
             sid = int(hx, 16)
             if WINDOW_BASE <= sid <= 0xFE:
                 claims[3][sid].append({"source": "Dungeons/Data/kits/kits.asm", "flag": ""})
-    for w in CLAIM_WORLDS:
+    for w in range(WORLD_COUNT):
         used = len(claims[w])
         if used > WINDOW_COUNT:
             problems.append(f"world {w} ({WORLD_NAMES[w]}): {used} sheets exceed {WINDOW_COUNT}-slot $DF-$FE capacity")
@@ -770,7 +755,6 @@ def check_relocation_partition(
         ("dungeon_bg_overrides.py ($5D8000-$5D9FFF)", 0x2E8000, 0x2EA000),
         ("b68.1 base ROM Graveyard/Church/Bean sheets ($5DC000-$5DDFFF)", 0x2EC000, 0x2EE000),
         ("OOSG v1 window tables ($5DFC00-$5DFD7F)", 0x2EFC00, 0x2EFD80),
-        ("OOSG Lyra plane rows ($5DFD80-$5DFE9F)", 0x2EFD80, 0x2EFEA0),
         ("Bank $62 Shrine/ShipC3 ($628000-$62FFFF)", 0x310000, 0x318000),
         ("wall_profiles.asm SlotSrc/SlotLen ($68C000-$68EFFF)", 0x344000, 0x347000),
     ]
