@@ -1992,6 +1992,7 @@ pullpc
 ; kit lw_fortune_teller_timber [routed] profile lw_fortune_teller_timber: expanded_palette (sync $A8), door_frames
 ; kit lw_houses_timber [routed] profile lw_houses_timber: expanded_palette (sync $A0), door_frames
 ; kit lw_ranch_timber [routed] profile lw_ranch_timber: expanded_palette (sync $A1), door_frames
+; kit minish_canopy_house [routed] profile -: room $14D slot 5 sheet $23 (kits.asm), room $14D slot 6 sheet $1C (kits.asm)
 ; kit s1_shrine_wisdom [routed] profile s1_shrine_wisdom: expanded_palette (sync $9A), door_frames
 ; kit s3_courage [routed] profile s3_courage: expanded_palette (sync $9B), door_frames
 ; kit shrine_power_lava [routed] profile shrine_power_lava: expanded_palette (sync $8B), door_frames

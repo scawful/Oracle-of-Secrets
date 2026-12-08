@@ -25,6 +25,14 @@ endmacro
 !EOP_ROOTS       = $017
 !EOP_GIANT_ACORN = $01F          ; 6x5 solid (room $5B slot-5 props sheet only)
 !EOP_GIANT_LEAF  = $020          ; 8x6 walkable (room $5B slot-5 props sheet only)
+!EOP_GIANT_TABLE        = $021   ; 10x6 BG2_UNDERLAY (room $014D slot-5)
+!EOP_GIANT_BOOK_STACK   = $022   ; 8x6 OrientedVariants (room $014D slot-6)
+!EOP_GIANT_TEACUP       = $023   ; 6x6 solid (room $014D slot-6)
+!EOP_GIANT_SPOOL_TABLE  = $024   ; 6x6 solid (room $014D slot-6)
+!EOP_GIANT_BARREL_WALL  = $025   ; 8x6 solid (room $014D slot-5)
+!EOP_GIANT_THIMBLE_POT  = $026   ; 4x4 solid (room $014D slot-6)
+!EOP_GIANT_FLOOR_PLANKS = $027   ; 8x4 walkable (room $014D slot-5)
+!EOP_GIANT_RAFTER_BEAM  = $028   ; 12x4 BG2_UNDERLAY (room $014D slot-5)
 !EOP_H_FLIP      = $01
 !EOP_NO_COL      = $08
 
@@ -34,6 +42,7 @@ ExpandedObjPlacement_Rooms:
   dw $004A, ExpandedObjPlacement_Room04A
   dw $004B, ExpandedObjPlacement_Room04B
   dw $005B, ExpandedObjPlacement_Room05B
+  dw $014D, ExpandedObjPlacement_Room14D
   dw $FFFF
 
 ; Mushroom Grotto (D1) v4 Minish route.
@@ -69,6 +78,23 @@ ExpandedObjPlacement_Room05B:
   %ExpandedObjPlace(51, 48, !EOP_GIANT_LEAF, 0, !EOP_H_FLIP)
   ; Arena exit cue on the bottom wall; full-size Link walks into it, so no Minish-only collision.
   %ExpandedObjPlace(46, 57, !EOP_ARCH_NS, 1, !EOP_NO_COL)
+  dw $FFFF
+
+ExpandedObjPlacement_Room14D:
+  ; Canopy Minish House ($014D) Giant-Prop PoC layout (Slot 5 + Slot 6 sheets).
+  ; Fits cleanly inside $014D SW room bounds (x=8..22, y=38..52), keeping
+  ; Link's arrival (15..16, 51..52) & south return warp (14..17, 54..55) 100% clear
+  ; with a 5-tile (40px) central lane between thimble/teacup and under the giant table.
+  %ExpandedObjPlace( 8, 42, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(15, 42, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace( 8, 46, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(15, 46, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace( 8, 49, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace(15, 49, !EOP_GIANT_FLOOR_PLANKS, 0, 0)
+  %ExpandedObjPlace( 9, 38, !EOP_GIANT_RAFTER_BEAM,  0, 0)
+  %ExpandedObjPlace( 9, 41, !EOP_GIANT_TABLE,        0, 0)
+  %ExpandedObjPlace( 8, 49, !EOP_GIANT_THIMBLE_POT,  0, 0)
+  %ExpandedObjPlace(17, 47, !EOP_GIANT_TEACUP,       0, 0)
   dw $FFFF
 
 ; Returns C set and X = table offset when room $A0 has a list. M16/X16, any DBR.

@@ -1,0 +1,89 @@
+{
+ "schema_version": 2,
+ "room": "14D",
+ "palette": "0x05",
+ "slots": [
+  {
+   "slot": 5,
+   "remap_from": "0x23",
+   "char_base": "0x140",
+   "tiles_used": 48,
+   "sheet_sha256": "b04051a9e880f9097af5e0ec2fa3eed2ae4e1b1ab7530c5df56254cee40620b8",
+   "props": [
+    {
+     "name": "giant_table",
+     "source": "src/giant_table.png",
+     "source_sha256": "1594c602835ced08001ff52980c6e0d274d2e129c1d7d1d8cb79c40449a27552",
+     "width": 80,
+     "height": 48,
+     "palette_row": 2
+    },
+    {
+     "name": "giant_barrel_wall",
+     "source": "src/giant_barrel_wall.png",
+     "source_sha256": "dc7d7db2ab649de40e95d42c6b31b2a87c35ae6c0b62f3a85585db05637c49e3",
+     "width": 64,
+     "height": 48,
+     "palette_row": 2
+    },
+    {
+     "name": "giant_floor_planks",
+     "source": "src/giant_floor_planks.png",
+     "source_sha256": "ae7b269d870bd61611b807bd4e7a52e6ffd7dfad8e69a3a2dc7fe4a3062908ad",
+     "width": 64,
+     "height": 32,
+     "palette_row": 2
+    },
+    {
+     "name": "giant_rafter_beam",
+     "source": "src/giant_rafter_beam.png",
+     "source_sha256": "994d5772e137bac967504b0b746b666b5db57f8d5459611e9261bd683837808b",
+     "width": 96,
+     "height": 32,
+     "palette_row": 2
+    }
+   ]
+  },
+  {
+   "slot": 6,
+   "remap_from": "0x1C",
+   "char_base": "0x180",
+   "tiles_used": 59,
+   "sheet_sha256": "bd0b3e0849ae2b958edba7d041c33c4818c90be560cade23abf210873adf76b5",
+   "props": [
+    {
+     "name": "giant_book_stack",
+     "source": "src/giant_book_stack.png",
+     "source_sha256": "f46f583615524f8f3355ae748264decd1fa34d6d05fea6fdb03f64310cfbffc6",
+     "width": 64,
+     "height": 48,
+     "palette_row": 3
+    },
+    {
+     "name": "giant_teacup",
+     "source": "src/giant_teacup.png",
+     "source_sha256": "e080c12f1b3084877cbf454e39d901a5343ecc0198fcc0ff57ea53bedf025b4f",
+     "width": 48,
+     "height": 48,
+     "palette_row": 4
+    },
+    {
+     "name": "giant_spool_table",
+     "source": "src/giant_spool_table.png",
+     "source_sha256": "95dd42fce9897da7b48044293c3ad7c618d26dd406736e19bb338fce873f3348",
+     "width": 48,
+     "height": 48,
+     "palette_row": 3
+    },
+    {
+     "name": "giant_thimble_pot",
+     "source": "src/giant_thimble_pot.png",
+     "source_sha256": "c67513128e588e2dd8b8bb4197917935d9ca111b27d870c265e8ae135a4cef20",
+     "width": 32,
+     "height": 32,
+     "palette_row": 3
+    }
+   ]
+  }
+ ]
+}
