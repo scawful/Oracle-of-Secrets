@@ -41,6 +41,8 @@ GanonBall_Main:
   RTS
 
   .to_ganondorf
+  ; 4f deflect hit-stop: hold the orb briefly on Link's blade before rocketing back.
+  LDA.w SprTimerC, X : BNE .exit
   JSR GanonBall_AimAtGanondorf
   JSL Sprite_Move
   JSR GanonBall_CheckBackground : BEQ .return_clear
@@ -62,7 +64,9 @@ GanonBall_Main:
     LDA.w SprMiscE, X : JSL Sprite_ApplySpeedTowardsPlayer
     JSR GanonBall_SetReturnFacing
     ; Phase 3 Desperate Surge (parent SprMiscF <= 3): unleash twin flanking
-    ; dark-magic bolts alongside the returned golden rally orb!
+    ; dark-magic bolts ONLY on Ganondorf's final return stroke (SprMiscC == 0),
+    ; keeping the volley readable instead of bullet-hell on every stroke.
+    LDA.w SprMiscC, X : BNE .no_flank
     LDY.w SprMiscD, X
     LDA.w SprMiscF, Y : CMP.b #$04 : BCS .no_flank
       JSR GanonBall_SpawnReturnFlanks
