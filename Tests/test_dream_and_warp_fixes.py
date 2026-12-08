@@ -214,6 +214,7 @@ def _assemble_dream_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         'incsrc "Core/sram.asm"\n'
         'incsrc "Core/symbols.asm"\n'
         "Sprite_Farore = $73\n"
+        "Sprite_Impa = $76\n"
         "macro PlayAnimation(start, end, speed)\n"
         "endmacro\n"
         "macro GotoAction(action)\n"
@@ -256,6 +257,11 @@ def _assemble_dream_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "WallSel_RowToMain: RTL\n"
         "DreamFX_Run: SEC : RTL\n"
         "DreamFX_RoomLoaded: RTL\n"
+        "D3Prison_PlayerControl: RTL\n"
+        "BossFx_RoomLoaded: RTL\n"
+        "D8Farore_Stage: RTL\n"
+        "D3Prison_BladeStage: RTL\n"
+        "D3Prison_ThiefStage: RTL\n"
         # Bank $30 real dream sources
         "org $308000\n"
         'incsrc "Sprites/NPCs/maple.asm"\n'
@@ -388,6 +394,8 @@ def _assemble_warp_and_kydrog_module(folder: Path) -> tuple[bytes, dict[str, int
         "org $1DF65D : LDY.b #$01 : RTL\n"  # Sprite_SpawnDynamically
         "org $08B000\n"
         "Sprite_CheckActive: SEC : RTL\n"
+        "Kydrog4bpp_EnsureNpcLoaded: RTL\n"
+        "Kydrog4bpp_RestorePalette: RTL\n"
         "org $289000\n"
         + m_tbl.group(1)
         + "\n"
