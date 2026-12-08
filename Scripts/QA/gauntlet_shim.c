@@ -168,6 +168,7 @@ typedef struct GauntletContext {
   uint32_t oam_alloc_pending_caller;
   uint8_t  oam_alloc_pending_valid; /* set at $0DBB0A, consumed at $0DBB56 (an interrupt taken at $0DBB56 revisits it) */
   uint32_t oam_alloc_caller[GAUNTLET_OAM_ALLOC_CAP];
+  uint8_t  oam_alloc_slot[GAUNTLET_OAM_ALLOC_CAP]; /* $0FA0 at the allocation (debug dump) */
 } GauntletContext;
 
 static inline bool is_valid_lorom_code_pc(uint32_t pc24, uint32_t max_banks) {
@@ -250,6 +251,7 @@ static inline void track_oam_alloc(GauntletContext* ctx, GauntletFrameStats* sta
       ctx->oam_alloc_base[ctx->oam_alloc_n] = base;
       ctx->oam_alloc_size[ctx->oam_alloc_n] = size;
       ctx->oam_alloc_caller[ctx->oam_alloc_n] = ctx->oam_alloc_pending_caller;
+      ctx->oam_alloc_slot[ctx->oam_alloc_n] = snes->ram[0x0FA0] & 0x0Fu;
       ctx->oam_alloc_n++;
     }
     return;
@@ -290,6 +292,16 @@ static inline void track_oam_alloc(GauntletContext* ctx, GauntletFrameStats* sta
         uint8_t slot = snes->ram[0x0FA0] & 0x0Fu;
         stats->oam_alloc_overrun_sprite = (uint16_t)(((uint16_t)snes->ram[0x0E20u + slot] << 8) | slot);
         stats->oam_alloc_overrun_e40 = snes->ram[0x0E40u + slot];
+        if (getenv("OOS_OAM_ALLOC_DEBUG")) {
+          fprintf(stderr, "oam_alloc_overrun frame=%u pc=$%06X addr=$%04X slot=%u e40=$%02X table:",
+                  (unsigned)snes->frames, (unsigned)op_pc, (unsigned)(ptr + idx), slot,
+                  snes->ram[0x0E40u + slot]);
+          for (uint32_t k = 0; k < ctx->oam_alloc_n; k++) {
+            fprintf(stderr, " $%03X+%u@$%06X/s%u", ctx->oam_alloc_base[k], ctx->oam_alloc_size[k],
+                    (unsigned)ctx->oam_alloc_caller[k], ctx->oam_alloc_slot[k]);
+          }
+          fprintf(stderr, "\n");
+        }
       }
     }
     return;

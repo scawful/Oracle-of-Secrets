@@ -17,6 +17,11 @@
 ; 2. Region full for a direct region call ($0DBB1E): spill into region A's
 ;    free tail while the engine is unsorted ($0FB3 = 0; A owns $0030..$0170).
 ;    Only when A is full too does a backup remain, clamped to end by $0200.
+; 3. SpritePrep_Soldier / _TrooperAndArcherSoldier ($41-$45) run
+;    SpriteActive_Main twice on the spawn frame ($069025). Sprite_TimersAndOAM
+;    sized that frame's window from the slot's previous $0E40, before
+;    Sprite_LoadProperties, so the draw and shadow overran it. Re-allocate
+;    with the loaded count before those draws.
 ;
 ; LakeSnes `oam_alloc_overlap` / `oam_alloc_overrun` tripwires
 ; (Scripts/QA/gauntlet_shim.c) check both rules at runtime.
@@ -42,6 +47,12 @@ org $0DBB1E ; @hook module=Core name=OamAlloc_RegionFull kind=jsl target=OamAllo
   assert read2($0DBB41) == $E099, "Allocator .in_range (STA $0FE0,Y) moved"
   JSL OamAlloc_RegionFull
   BRA OamAlloc_VanillaContinue
+
+org $06902A ; @hook module=Core name=OamAlloc_SoldierPrepWindow kind=jsl target=OamAlloc_SoldierPrepWindow expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  assert read4($069025) == $644811A5 && read1($069029) == $11, "Soldier prep (LDA $11 : PHA : STZ $11) moved"
+  assert read4($06902A) == $0CAA7E38, "Soldier prep (SEC : ROR $0CAA,X) moved"
+  assert read4($06902E) == $20927120, "Soldier prep double SpriteActive_Main moved"
+  JSL OamAlloc_SoldierPrepWindow
 pullpc
 
 ; In: M=8, any X width, A = bytes, Y = region*2, DBR=$0D. Replaces STA $0E : STZ $0F.
@@ -102,4 +113,21 @@ OamAlloc_RegionFull:
   +
   PLX
   RTL
+}
+
+; In: M=8 X=8, DBR=$06, X = sprite (spawn frame, $0E40 just loaded).
+; Replaces SEC : ROR.w $0CAA,X. Allocates exactly as Sprite_TimersAndOAM
+; ($0683F5) does; the stale-count window from earlier this frame stays unused.
+; Out: $90/$92 = the new window; A, Y clobbered (the prep reloads both).
+OamAlloc_SoldierPrepWindow:
+{
+  SEC : ROR.w $0CAA, X
+  LDA.w $0E40, X : AND.b #$1F : INC A : ASL #2
+  LDY.w $0FB3 : BEQ .region_a
+    LDY.w $0F20, X : BEQ .region_d
+      JML OAM_AllocateFromRegionF
+    .region_d
+    JML OAM_AllocateFromRegionD
+  .region_a
+  JML OAM_AllocateFromRegionA
 }

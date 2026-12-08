@@ -114,14 +114,14 @@ class TripwireConfig:
     enable_oam_overflow: bool = True
     # Sprite OAM allocator windows (gauntlet shim): two allocations in one
     # sprite frame overlapping (vanilla's full-region backup offsets), and,
-    # opt-in, a STA ($90/$92),Y past the bytes $0DBB0A handed out at that base.
-    # Overrun stays opt-in (OOS_TRIPWIRE_OAM_OVERRUN=1; oam_alloc_sweep.py
-    # always enables it) until the known per-sprite overruns are fixed:
-    # HylianGuard $41 / IntroPatrol / soldier $42 change $0E40 after
-    # Sprite_TimersAndOAM allocated (handoffs/horse_oam_20261208/HANDOFF.md).
+    # a STA ($90/$92),Y past the bytes $0DBB0A handed out at that base.
+    # Both are on by default; OOS_TRIPWIRE_OAM_OVERRUN=0 turns overrun off for
+    # a diagnostic run. The soldier spawn-frame and Giant ChuChu overruns that
+    # kept it opt-in are fixed (Core/oam_alloc_guard.asm rule 3,
+    # Sprites/Enemies/helmet_chuchu.asm subtypes >= $04).
     enable_oam_alloc: bool = True
     enable_oam_alloc_overrun: bool = field(
-        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_OVERRUN") == "1")
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_OVERRUN") != "0")
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)

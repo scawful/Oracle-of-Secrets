@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 QA_DIR = Path(__file__).resolve().parents[1]
 if str(QA_DIR) not in sys.path:
@@ -216,8 +218,13 @@ class TestTripwireRules(unittest.TestCase):
         self.assertEqual(hit_post.name, tw.TRIPWIRE_OAM_OVERFLOW)
 
     def test_oam_alloc_overrun_and_overlap_after_title(self) -> None:
-        # Overrun is opt-in; off by default it never trips.
-        quiet = tw.TripwireMonitor()
+        # Overrun is on by default; switched off it never trips.
+        with mock.patch.dict(os.environ, {"OOS_TRIPWIRE_OAM_OVERRUN": "0"}):
+            self.assertFalse(tw.TripwireConfig().enable_oam_alloc_overrun)
+        with mock.patch.dict(os.environ, {}):
+            os.environ.pop("OOS_TRIPWIRE_OAM_OVERRUN", None)
+            self.assertTrue(tw.TripwireConfig().enable_oam_alloc_overrun)
+        quiet = tw.TripwireMonitor(tw.TripwireConfig(enable_oam_alloc_overrun=False))
         self.assertIsNone(quiet.check_frame(tw.FrameSnapshot(frame=1, module=0x09)))
         self.assertIsNone(quiet.check_frame(tw.FrameSnapshot(
             frame=2, module=0x09, oam_alloc_overrun_pc=0x6C89BD, oam_alloc_overrun_size=32)))

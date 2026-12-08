@@ -4,7 +4,10 @@
 ; Subtypes:
 ;   00 - Regular Helmet / Mask ChuChu (Gust Jar inhale or Hookshot removes armor)
 ;   01..03 - Giant Helmet ChuChu Miniboss, detached helmet, and spore orbs
-;            (implemented in Bank $32: Sprites/Enemies/giant_helmet_chuchu.asm)
+;            (implemented in Bank $2B: Sprites/Enemies/giant_helmet_chuchu.asm)
+;   04..FF - unassigned: run as the regular ChuChu. The giant code gives them
+;            Prep's 3-slot window but draws the 11-slot miniboss body.
+!HelmetChuchu_FirstUnassignedSub = $04
 ; =========================================================
 
 ; Bind Sheet 0xB0 (raw $3D) into Slot 1 of D1-exclusive dungeon spriteset 43
@@ -51,6 +54,7 @@ Sprite_HelmetChuchu_Long:
 {
   PHB : PHK : PLB
   LDA.w SprSubtype, X : BEQ .regular
+  CMP.b #!HelmetChuchu_FirstUnassignedSub : BCS .regular
     PLB
     JML Sprite_GiantChuchu_Long
   .regular
@@ -81,6 +85,7 @@ Sprite_HelmetChuchu_Prep:
 {
   PHB : PHK : PLB
   LDA.w SprSubtype, X : BEQ .regular_prep
+  CMP.b #!HelmetChuchu_FirstUnassignedSub : BCS .regular_prep
     PLB
     JML Sprite_GiantChuchu_Prep
   .regular_prep
