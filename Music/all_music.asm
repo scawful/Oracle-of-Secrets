@@ -73,6 +73,11 @@ org $20B028 : assert pc() == owrom($1A9EF9+$24)
 org $20B02A : assert pc() == owrom($1A9EF9+$26)
   dw owextaux_aram(LynnaVillage)    ; OW $14
 
+; OW $15: Mermaid's Cave shares the permanent ARAM copy with UW $06 (uploaded once
+; at cold boot by the Tier 2 chain, never overwritten by OW/UW bank loads).
+org $20B02C : assert pc() == owrom($1A9EF9+$28)
+  dw uwperm_aram(MermaidsCave)      ; OW $15
+
 ; ---------------------------------------------------------
 ; Underworld main block (ROM $1B8004+, ARAM $D000+)
 
