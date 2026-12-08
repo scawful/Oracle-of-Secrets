@@ -14,6 +14,7 @@ Verifies against the compiled ROM (`Roms/oos168x.sfc` + `.sym`):
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 import sys
@@ -24,8 +25,8 @@ from _lakesnes_cache import Cpu, load_lakesnes_lib  # noqa: E402
 from test_d4_room37_spikes import RomCpu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ROM_PATH = ROOT / "Roms" / "oos168x.sfc"
-SYM_PATH = ROOT / "Roms" / "oos168x.sym"
+ROM_PATH = Path(os.environ["OOS_TEST_ROM"]) if os.environ.get("OOS_TEST_ROM") else ROOT / "Roms" / "oos168x.sfc"
+SYM_PATH = ROM_PATH.with_suffix(".sym")
 
 
 def load_symbols(path: Path) -> dict[str, int]:
