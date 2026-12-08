@@ -138,7 +138,7 @@
     {
       "bank": "expanded",
       "id": 26,
-      "text": "Hey, traveler! These mines[2]are sealed tight. Without[3]Rock Meat, I dont have the[K][V]strength to break through![V]We Gorons need that hearty[V]meat to fuel us[...][K][V]nothing else packs the punch![V]Bring me five, and I'll open[V]the way for you!"
+      "text": "Hey, traveler! These mines[2]are sealed tight. Without[3]Rock Meat, I don't have the[K][V]strength to break through![V]We Gorons need that hearty[V]meat to fuel us[...][K][V]nothing else packs the punch![V]Bring me five, and I'll open[V]the way for you!"
     },
     {
       "bank": "expanded",
@@ -193,7 +193,7 @@
     {
       "bank": "expanded",
       "id": 37,
-      "text": "You planning to head into the[2]Shrine of Power?[3]Heh, good luck![K][V]The floors dont always seem...[V]real, if you catch my drift.[V]And that Rock Meat? [K][V]Heavy as boulders. Without the[V]Power Glove, youre out of luck."
+      "text": "You planning to head into the[2]Shrine of Power?[3]Heh, good luck![K][V]The floors don't always seem...[V]real, if you catch my drift.[V]And that Rock Meat?[K][V]Heavy as boulders.[V]Without the Power Glove,[V]you're out of luck."
     },
     {
       "bank": "expanded",
@@ -423,27 +423,27 @@
     {
       "bank": "expanded",
       "id": 83,
-      "text": "[W:02][S:03]Our ways arenot for outsiders.[K][2]Unless they prove their[V]respect for the mountain[V]itself.[K][3]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our[K][V]trust.[K]"
+      "text": "[W:02][S:03]Our ways are not for[2]outsiders.[K][3]Unless they prove their[V]respect for the mountain[V]itself.[K][V]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our trust.[K]"
     },
     {
       "bank": "expanded",
       "id": 84,
-      "text": "[W:02][S:03]You bring offerings of stone...[K][2]Perhaps you do understand our[V]ways after all, little one.[K][3]Continue, and the heart of the[V]mountain may yet open to you.[K]"
+      "text": "[W:02][S:03]You bring offerings of stone...[K][2]Perhaps you do understand our[3]ways after all, little one.[K][V]Continue, and the heart of the[V]mountain may yet open to you.[K]"
     },
     {
       "bank": "expanded",
       "id": 85,
-      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[V]those who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
+      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[3]those who honor the earth.[K][V]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
     },
     {
       "bank": "expanded",
       "id": 86,
-      "text": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most[V]intense heat. You are a[V]brother to the Gorons now.[K]"
+      "text": "[W:02][S:03][L], you have done it![2]You have saved our home and[3]earned the mountain's trust.[K][V]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][V]you from even the most[V]intense heat. You are a[V]brother to the Gorons now.[K]"
     },
     {
       "bank": "expanded",
       "id": 87,
-      "text": "[W:02][S:03]Welcome, brother [L].[K][2]Our people were once close with[V]the Zora of the river. But[V]when the Hylians came...[K][3]...trade was broken. Mistrust[V]grew. Perhaps it is time for[V]that to change.[K]"
+      "text": "[W:02][S:03]Welcome, brother [L].[K][2]Our people were once close with[3]the Zora of the river. But[V]when the Hylians came...[K][V]...trade was broken. Mistrust[V]grew. Perhaps it is time for[V]that to change.[K]"
     },
     {
       "bank": "expanded",
@@ -733,7 +733,7 @@
     {
       "bank": "expanded",
       "id": 145,
-      "text": "All five standing tall? Heh,[2]that's a load off my back![K][V]You did a sentry's work[V]today, traveler. Take this.[V]A Goron never forgets a[V]friend!"
+      "text": "All five standing tall? Heh,[2]that's a load off my back![K][3]You did a sentry's work[V]today, traveler. Take this.[V]A Goron never forgets a friend!"
     },
     {
       "bank": "expanded",
@@ -773,7 +773,7 @@
     {
       "bank": "expanded",
       "id": 153,
-      "text": "FEAST! Hoo, that smell! Every[2]Goron in camp is coming![K][V]Thanks, friend. We won't[V]forget this one. Here's[V]something for your trouble!"
+      "text": "FEAST! Hoo, that smell! Every[2]Goron in camp is coming![K][3]Thanks, friend. We won't[V]forget this one. Here's[V]something for your trouble!"
     },
     {
       "bank": "expanded",
