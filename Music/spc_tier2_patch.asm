@@ -310,20 +310,20 @@ Tier2SpcCodeEnd:
   ; Format: VOLL, VOLR, PITCHL, PITCHH, SRCN(bit7=noise, bit6=echo), ADSR1, ADSR2, GAIN, MULT
   dw Tier2SfxInstEnd-Tier2SfxInstStart, $3EE1
 Tier2SfxInstStart:
-  ; $19: Ocean Surf (DSP Noise NCK $09 + Echo $40 -> $C9, gentle swell)
-  db $70, $70, $00, $10, $C9, $86, $E0, $B8, $01
-  ; $1A: Alpine Wind (DSP Noise NCK $0F + Echo $40 -> $CF, airy sustain)
-  db $70, $70, $00, $10, $CF, $87, $E0, $B8, $01
-  ; $1B: Deep Rumble / Thunder (DSP Noise NCK $06 + Echo $40 -> $C6)
-  db $70, $70, $00, $10, $C6, $8A, $6C, $B8, $01
+  ; $19: Ocean Surf (DSP Noise NCK $0D + Echo $40 -> $CD, smooth surf wash, low init vol)
+  db $08, $08, $00, $10, $CD, $86, $E0, $B8, $01
+  ; $1A: Alpine Wind (DSP Noise NCK $11 + Echo $40 -> $D1, airy sustain, low init vol)
+  db $08, $08, $00, $10, $D1, $87, $E0, $B8, $01
+  ; $1B: Deep Rumble / Thunder (DSP Noise NCK $07 + Echo $40 -> $C7)
+  db $10, $10, $00, $10, $C7, $8A, $6C, $B8, $01
   ; $1C: Crisp Rain / Waterfall (DSP Noise NCK $16 + Echo $40 -> $D6)
-  db $70, $70, $00, $10, $D6, $8E, $E0, $B8, $01
+  db $0C, $0C, $00, $10, $D6, $8E, $E0, $B8, $01
   ; $1D: Echoing Water Drip (splash.brr $04 + Echo $40 -> $44)
-  db $70, $70, $00, $10, $44, $FE, $6A, $7F, $03
+  db $0A, $0A, $00, $10, $44, $FE, $6A, $7F, $03
   ; $1E: Echoing Cavern Hum (ocarina.brr $0D + Echo $40 -> $4D)
-  db $70, $70, $00, $10, $4D, $87, $E0, $B8, $03
+  db $08, $08, $00, $10, $4D, $87, $E0, $B8, $03
   ; $1F: Soft Night Crickets (tweet.brr $08 + Echo $40 -> $48)
-  db $70, $70, $00, $10, $48, $FA, $6A, $70, $03
+  db $0A, $0A, $00, $10, $48, $FA, $6A, $70, $03
 Tier2SfxInstEnd:
 
   ; --- Block C: ARAM $3DAE..$3DC5 (BGM noise instruments $1D..$20, 6 bytes each) ---
