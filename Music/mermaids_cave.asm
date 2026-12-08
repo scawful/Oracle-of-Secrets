@@ -46,7 +46,6 @@ MermaidsCave:
     %ChannelTranspose(-5) : %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose(-4) : %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose(-5) : %CallSubroutine(.bass_bar+!ARAMC, 1)
-    %ChannelTranspose(0)
     db $00
 
   .Ch1_Ocarina
@@ -71,7 +70,6 @@ MermaidsCave:
     %ChannelTranspose(-5) : %CallSubroutine(.arp_min+!ARAMC, 1)
     %ChannelTranspose(-4) : %CallSubroutine(.arp_maj+!ARAMC, 1)
     %ChannelTranspose(-5) : %CallSubroutine(.arp_maj+!ARAMC, 1)
-    %ChannelTranspose(0)
     db $00
 
   .Ch3_Choir
@@ -79,7 +77,7 @@ MermaidsCave:
     %SetChannelVolume($8C)
     %SetPan($0A)
     %SetDurationN(!4th, $6E)
-    db !4th, B3, Tie, G3, Tie,   A3, Tie, F3s, Tie
+    db B3, Tie, G3, Tie,   A3, Tie, F3s, Tie
     db G3, Tie, E3, Tie,         F3s, Tie, D3, Tie
     db E3, Tie, C3, Tie,         F3s, Tie, D3, Tie
     db G3, Tie, E3, Tie,         F3s, Tie, D3s, Tie
