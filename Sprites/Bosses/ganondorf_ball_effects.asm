@@ -25,8 +25,11 @@ GanonBall_Main:
   LDA.w SprState, Y : BEQ .kill_now
   LDA.w SprType, Y : CMP.b #Sprite_Ganondorf : BNE .kill_now
   JSR GanonBall_InsideArena : BCS .kill_now
-  LDA.w SprMiscB, X : BNE .to_ganondorf
+  LDA.w SprMiscB, X : BEQ .outgoing
+  CMP.b #$02 : BEQ .catching
+  BRL .to_ganondorf
 
+  .outgoing
   JSL Sprite_Move
   JSR GanonBall_CheckBackground : BEQ .outgoing_clear
     JMP GanonBall_Impact
@@ -40,6 +43,32 @@ GanonBall_Main:
   .exit
   RTS
 
+  ; SprMiscB == 2: Caught in Ganondorf's hand for 8f backhand windup before whipping back!
+  .catching
+  LDY.w SprMiscD, X
+  LDA.w SprX, Y : STA.w SprX, X
+  LDA.w SprXH, Y : STA.w SprXH, X
+  LDA.w SprY, Y : SEC : SBC.w SprHeight, Y : STA.b $00
+  LDA.w SprYH, Y : SBC.b #$00 : STA.b $01
+  LDA.b $00 : SEC : SBC.b #$08 : STA.w SprY, X
+  LDA.b $01 : SBC.b #$00 : STA.w SprYH, X
+  LDA.w SprTimerC, X : BNE .exit
+    ; Release the backhand return toward Link!
+    DEC.w SprMiscC, X
+    STZ.w SprMiscB, X
+    JSR GanonBall_SpeedUp
+    JSR GanonBall_AimAtLink
+    JSR GanonBall_SetReturnFacing
+    ; Phase 3 Desperate Surge: twin flanking bolts ONLY on Ganondorf's final return stroke.
+    LDA.w SprMiscC, X : BNE .no_flank
+    LDY.w SprMiscD, X
+    LDA.w SprMiscF, Y : CMP.b #$04 : BCS .no_flank
+      JSR GanonBall_SpawnReturnFlanks
+    .no_flank
+    LDA.b #$05 : JSL SpriteSFX_QueueSFX2WithPan
+    LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
+    RTS
+
   .to_ganondorf
   ; 4f deflect hit-stop: hold the orb briefly on Link's blade before rocketing back.
   LDA.w SprTimerC, X : BNE .exit
@@ -49,31 +78,44 @@ GanonBall_Main:
     JMP GanonBall_Impact
   .return_clear
   JSR GanonMagic_TryBallTrail
-  JSL Sprite_SetupHitBox_Alt
-  PHX
-  LDA.w SprMiscD, X : TAX
-  JSL Sprite_SetupHitBox
-  PLX
-  JSL CheckIfHitBoxesOverlap : BCC .exit
+  ; Tight 16-bit center proximity catch: orb flies ALL THE WAY into Ganondorf's hands
+  ; (|ball_X - ganon_X| <= $0A && |ball_Y - (ganon_Y - height - 8)| <= $0C) before bounce/stun!
+  LDY.w SprMiscD, X
+  LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
+  LDA.w SprX, Y : STA.b $02 : LDA.w SprXH, Y : STA.b $03
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $02 : BPL .dx_ok
+    EOR.w #$FFFF : INC A
+  .dx_ok
+  CMP.w #$000B
+  SEP #$20
+  BCS .ret_exit
+  LDA.w SprY, Y : SEC : SBC.w SprHeight, Y : STA.b $02
+  LDA.w SprYH, Y : SBC.b #$00 : STA.b $03
+  LDA.b $02 : SEC : SBC.b #$08 : STA.b $02
+  LDA.b $03 : SBC.b #$00 : STA.b $03
+  LDA.w SprY, X : STA.b $00 : LDA.w SprYH, X : STA.b $01
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $02 : BPL .dy_ok
+    EOR.w #$FFFF : INC A
+  .dy_ok
+  CMP.w #$000D
+  SEP #$20
+  BCS .ret_exit
 
   LDY.w SprMiscD, X
   LDA.w SprMiscC, X : BEQ .stun_ganondorf
-    DEC.w SprMiscC, X
-    STZ.w SprMiscB, X
-    JSR GanonBall_SpeedUp
-    LDA.w SprMiscE, X : JSL Sprite_ApplySpeedTowardsPlayer
-    JSR GanonBall_SetReturnFacing
-    ; Phase 3 Desperate Surge (parent SprMiscF <= 3): unleash twin flanking
-    ; dark-magic bolts ONLY on Ganondorf's final return stroke (SprMiscC == 0),
-    ; keeping the volley readable instead of bullet-hell on every stroke.
-    LDA.w SprMiscC, X : BNE .no_flank
-    LDY.w SprMiscD, X
-    LDA.w SprMiscF, Y : CMP.b #$04 : BCS .no_flank
-      JSR GanonBall_SpawnReturnFlanks
-    .no_flank
-    LDA.b #$05 : JSL SpriteSFX_QueueSFX2WithPan
-    LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
-    RTS
+    ; Catch the orb in hand for an 8-frame backhand swing telegraph!
+    LDA.b #$02 : STA.w SprMiscB, X
+    LDA.b #$08 : STA.w SprTimerC, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    LDA.b #$01 : STA.w SprMiscB, Y
+    LDA.b #$14 : STA.w SprTimerC, Y
+    LDA.b #!Ganon_FrameWindup : STA.w SprFrame, Y
+    LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
+  .ret_exit
+  RTS
 
   .stun_ganondorf
   LDA.w SprAction, Y : CMP.b #$03 : BNE .kill

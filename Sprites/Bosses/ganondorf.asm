@@ -31,10 +31,12 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 !Ganondorf_KeepBossFlagLive = $80   ; $0403 bit 7 (vanilla room boss-defeated flag)
 !Ganondorf_KeepBossFlagSram = $08   ; $7EF001+($012C*2) = $7EF259 bit 3 ($0403>>4)
 !Ganondorf_KeepBossSramHi   = $7EF001+(!Ganondorf_KeepRoom*2) ; $7EF259 (RMFLG12C+1, checksummed room SRAM)
-!Ganon_BallSpeed    = $0E
-!Ganon_BallSpeedMid = $10
-!Ganon_BallSpeedEnd = $12
-!Ganon_BallSpeedMax = $24
+!Ganon_BallSpeed    = $14
+!Ganon_BallSpeedMid = $18
+!Ganon_BallSpeedEnd = $1C
+!Ganon_BallSpeedMax = $2A
+!Ganon_ReturnBoost  = $08
+!Ganon_ReturnMax    = $34
 !Ganon_GlideSpeed   = $08
 !Ganon_GlideSpeedP2 = $0A
 !Ganon_GlideSpeedP3 = $0C
@@ -534,6 +536,7 @@ Ganondorf_Main:
         LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
       .reloc_now
       JSR Ganondorf_Relocate
+      JSR Ganondorf_TrySpawnKeese
       LDA.b #$10 : STA.w SprHeight, X
       ; Return to Float with a clean breather instead of chaining into Stomp.
       LDA.w SprCustom, X : AND.b #$03 : INC A : CMP.b #$03 : BCC .bat_mode_ok
@@ -687,13 +690,32 @@ Ganondorf_Chase:
       LDA.w SprMiscA, X : INC A : AND.b #$07 : ORA.b $00 : STA.w SprMiscA, X
   .steer
   LDA.w SprMiscA, X : AND.b #$07 : TAY
-  LDA.w .wp_x, Y : SEC : SBC.w SprX, X : STA.b $04
-  LDA.b #$00 : BCS .dx_ok : DEC A : .dx_ok : STA.b $05
-  LDA.w .wp_y, Y : SEC : SBC.w SprY, X : STA.b $06
-  LDA.b #$00 : BCS .dy_ok : DEC A : .dy_ok : STA.b $07
+  JSR Ganondorf_IsKeepRoom : BCS .keep_wp
+    ; Sanctum $0000 (single-quadrant): 8-bit local offsets
+    LDA.w .wp_x, Y : SEC : SBC.w SprX, X : STA.b $04
+    LDA.b #$00 : BCS .dx_ok : DEC A : .dx_ok : STA.b $05
+    LDA.w .wp_y, Y : SEC : SBC.w SprY, X : STA.b $06
+    LDA.b #$00 : BCS .dy_ok : DEC A : .dy_ok : STA.b $07
+    BRA .check_arrive
+  .keep_wp
+  ; Keep $012C (full 512x512): 16-bit waypoints around central Eye sanctuary ($0100,$00EC)
+  TYA : ASL A : TAY
+  LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X : STA.b $02 : LDA.w SprYH, X : STA.b $03
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.w .keep_wp_x, Y
+  SEC : SBC.b $00 : STA.b $04
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.w .keep_wp_y, Y
+  SEC : SBC.b $02 : STA.b $06
+  SEP #$20
+  .check_arrive
   ; Arrived within 10 px of waypoint? Advance to next CW/CCW table waypoint.
+  LDA.b $05 : BEQ .chk_dx_pos : CMP.b #$FF : BNE .apply_vel
+  .chk_dx_pos
   LDA.b $04 : BPL .abs_dx : EOR.b #$FF : INC A : .abs_dx
   CMP.b #$0A : BCS .apply_vel
+  LDA.b $07 : BEQ .chk_dy_pos : CMP.b #$FF : BNE .apply_vel
+  .chk_dy_pos
   LDA.b $06 : BPL .abs_dy : EOR.b #$FF : INC A : .abs_dy
   CMP.b #$0A : BCS .apply_vel
     LDA.w SprMiscA, X : BMI .ccw
@@ -720,9 +742,12 @@ Ganondorf_Chase:
     CLC : ADC.b #!Ganon_FrameBackA : STA.w SprFrame, X
     RTS
 
-  ; 8 pit-safe arena waypoints (N -> NE-mid -> E -> SE-mid -> S -> SW-mid -> W -> NW-mid)
+  ; Sanctum $0000 1-quadrant waypoints
   .wp_x : db $74, $94, $98, $88, $74, $60, $50, $54
   .wp_y : db $68, $74, $84, $98, $9C, $98, $84, $74
+  ; Keep $012C 512x512 central sanctuary patrol ring (around $0100, $00EC)
+  .keep_wp_x : dw $0100, $0138, $0148, $0134, $0100, $00CC, $00B8, $00C8
+  .keep_wp_y : dw $0098, $00B0, $00EC, $0120, $0134, $0120, $00EC, $00B0
 }
 
 ; Launch position matches SpawnBall exactly, including the hovering height.
@@ -964,8 +989,9 @@ Ganondorf_MoveClamped:
     LDA.w #$0070 : STA.b $04
     BRA .chk_x
   .keep_x_bounds
-    LDA.b $22 : AND.w #$FF00 : ORA.w #$0048 : STA.b $02
-    LDA.w #$0060 : STA.b $04
+    ; Full 512x512 Keep $012C central hover zone: [X0+$0098 .. X0+$0168] (span $00D0)
+    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$0098 : STA.b $02
+    LDA.w #$00D0 : STA.b $04
   .chk_x
   LDA.b $00 : CMP.b $02 : BCS .x_max
     LDA.b $02 : STA.b $00
@@ -987,8 +1013,9 @@ Ganondorf_MoveClamped:
     LDA.w #$0060 : STA.b $04
     BRA .chk_y
   .keep_y_bounds
-    LDA.b $20 : AND.w #$FF00 : ORA.w #$0068 : STA.b $02
-    LDA.w #$0050 : STA.b $04
+    ; Full 512x512 Keep $012C central hover zone: [Y0+$0080 .. Y0+$0148] (span $00C8)
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$0080 : STA.b $02
+    LDA.w #$00C8 : STA.b $04
   .chk_y
   LDA.b $00 : CMP.b $02 : BCS .y_max
     LDA.b $02 : STA.b $00
@@ -1063,7 +1090,7 @@ Ganondorf_SpawnBall:
     TYA : STA.w SprMiscD, X
     PHX
     TYX
-    LDA.w SprMiscE, X : JSL Sprite_ApplySpeedTowardsPlayer
+    JSR GanonBall_AimAtLink
     PLX
     LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
     SEC
@@ -1136,14 +1163,14 @@ Ganondorf_VolleyMove:
 ; contact grace via SprTimerD. Preserves X.
 Ganondorf_Relocate:
 {
-  ; SprMiscA,X = best anchor index (cleared on exit), $0E/$0F = best 16-bit score.
+  JSR Ganondorf_IsKeepRoom : BCS .keep_relocate
+  ; Sanctum $0000 (1-quadrant): SprMiscA,X = best anchor index, $0E/$0F = best score.
   JSL GetRandomInt : AND.b #$03 : STA.w SprMiscA, X
   REP #$20
   STZ.b $0E
   SEP #$20
   LDY.b #$03
   .next
-    ; Skip anchor if Ganondorf is already right on top of it (|dx|<=16 & |dy|<=16).
     LDA.w .x, Y : SEC : SBC.w SprX, X : BPL .dx_pos
       EOR.b #$FF : INC A
     .dx_pos
@@ -1157,7 +1184,7 @@ Ganondorf_Relocate:
     LDA.b $23 : STA.b $01
     LDA.w .y, Y : STA.b $02
     LDA.b $21 : STA.b $03
-    JSR Ganondorf_ScoreLaunchPoint ; $0C/$0D = 16-bit approx distance to Link
+    JSR Ganondorf_ScoreLaunchPoint
     REP #$20
     LDA.b $0C : CMP.b $0E : BCC .not_better
       STA.b $0E
@@ -1172,6 +1199,41 @@ Ganondorf_Relocate:
   LDA.b $23 : STA.w SprXH, X
   LDA.w .y, Y : STA.w SprY, X
   LDA.b $21 : STA.w SprYH, X
+  BRA .reloc_finish
+
+  .keep_relocate
+  ; Keep $012C (512x512): pick central vantage perch farthest from Link using 16-bit X0/Y0.
+  JSL GetRandomInt : AND.b #$03 : STA.w SprMiscA, X
+  REP #$20
+  STZ.b $0E
+  SEP #$20
+  LDY.b #$03
+  .knext
+    PHY
+    TYA : ASL A : TAY
+    REP #$20
+    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w .kx, Y : STA.b $00
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w .ky, Y : STA.b $02
+    SEP #$20
+    PLY
+    JSR Ganondorf_ScoreLaunchPoint
+    REP #$20
+    LDA.b $0C : CMP.b $0E : BCC .knot_better
+      STA.b $0E
+      SEP #$20
+      TYA : STA.w SprMiscA, X
+    .knot_better
+    SEP #$20
+    DEY : BPL .knext
+  LDA.w SprMiscA, X : ASL A : TAY
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.w .kx, Y : STA.b $00
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.w .ky, Y : STA.b $02
+  SEP #$20
+  LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
+  LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+
+  .reloc_finish
   STZ.w $0D70, X ; X subpixel
   STZ.w $0D60, X ; Y subpixel
   LDA.b #$18 : STA.w SprTimerD, X ; brief post-teleport contact grace
@@ -1179,9 +1241,12 @@ Ganondorf_Relocate:
   JSL GetRandomInt : AND.b #$87 : STA.w SprMiscA, X
   RTS
 
-  ; Pit-safe central Eye-carpet vantage perches (clear of all 4 Keep $012C pits).
+  ; Sanctum $0000 1-quadrant perches
   .x : db $70, $58, $90, $70
   .y : db $74, $84, $84, $94
+  ; Keep $012C 512x512 central sanctuary perches
+  .kx : dw $0100, $00B8, $0148, $0100
+  .ky : dw $0098, $00EC, $00EC, $0134
 }
 
 Ganondorf_StartStomp:
@@ -1240,6 +1305,7 @@ Ganondorf_Stomp:
   LDA.b #$07 : STA.w $012D ; vanilla Ganon landing thud
   LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
   JSR Ganondorf_SpawnSmashPlumes
+  JSR Ganondorf_TrySpawnKeese
   JSR Ganondorf_SpawnFloorCollapse
   ; Phase 2 (hits 4..6): 4-way diagonal shockwave ring; Phase 3 (1..3): 8-way ring!
   LDA.w SprMiscF, X : CMP.b #$07 : BCS .done
@@ -1624,7 +1690,48 @@ GanonBall_SetReturnFacing:
   RTS
 }
 
-; Point the ball at Ganondorf's body center (x+8, y-height).
+; Spawn up to 2 VRAM-safe Page-0 Fire Keese ($11, SprSubtype=1) during Keep $012C
+; Phase 2/3 to add pressure & drop hearts/magic across the 512x512 chamber. Keeps X.
+Ganondorf_TrySpawnKeese:
+{
+  JSR Ganondorf_IsKeepRoom : BCC .done
+  LDA.w SprMiscF, X : CMP.b #$07 : BCS .done ; Phase 2/3 only
+  ; Count live Keese ($11) — cap at 2 so arena stays fair.
+  STZ.b $00
+  LDY.b #$0F
+  .count
+    LDA.w SprState, Y : BEQ .cnext
+    LDA.w SprType, Y : CMP.b #$11 : BNE .cnext
+      INC.b $00
+    .cnext
+    DEY : BPL .count
+  LDA.b $00 : CMP.b #$02 : BCS .done
+  LDA.b #$11 : JSL Sprite_SpawnDynamically : BMI .done
+    LDA.w SprX, X : STA.w SprX, Y
+    LDA.w SprXH, X : STA.w SprXH, Y
+    LDA.w SprY, X : SEC : SBC.b #$10 : STA.w SprY, Y
+    LDA.w SprYH, X : SBC.b #$00 : STA.w SprYH, Y
+    LDA.w SprFloor, X : STA.w SprFloor, Y
+    LDA.b #$01 : STA.w SprSubtype, Y ; Fire Keese (Page-0 universal tiles, drops hearts/magic)
+  .done
+  RTS
+}
+
+; Point the ball at Link using full 16-bit deltas (512x512 room safe).
+GanonBall_AimAtLink:
+{
+  LDA.b $22 : STA.b $04
+  LDA.b $23 : STA.b $05
+  LDA.b $20 : STA.b $06
+  LDA.b $21 : STA.b $07
+  LDA.w SprMiscE, X : JSL Sprite_ProjectSpeedTowardsEntityLong
+  LDA.b $00 : STA.w SprYSpeed, X
+  LDA.b $01 : STA.w SprXSpeed, X
+  RTS
+}
+
+; Point the ball at Ganondorf's body center (x+8, y-height-8) with a crisp
+; counter-drive speed boost so Link's reflection rockets across the 512px room.
 GanonBall_AimAtGanondorf:
 {
   LDY.w SprMiscD, X
@@ -1632,7 +1739,11 @@ GanonBall_AimAtGanondorf:
   LDA.w SprXH, Y : ADC.b #$00 : STA.b $05
   LDA.w SprY, Y : SEC : SBC.w SprHeight, Y : STA.b $06
   LDA.w SprYH, Y : SBC.b #$00 : STA.b $07
-  LDA.w SprMiscE, X : JSL Sprite_ProjectSpeedTowardsEntityLong
+  LDA.w SprMiscE, X : CLC : ADC.b #!Ganon_ReturnBoost
+  CMP.b #!Ganon_ReturnMax : BCC .spd_ok
+    LDA.b #!Ganon_ReturnMax
+  .spd_ok
+  JSL Sprite_ProjectSpeedTowardsEntityLong
   LDA.b $00 : STA.w SprYSpeed, X
   LDA.b $01 : STA.w SprXSpeed, X
   RTS
