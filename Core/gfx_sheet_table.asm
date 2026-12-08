@@ -26,16 +26,30 @@
 
 !GfxSheet_Rows = $100
 !GfxSheet_SprOffset = $73
+; OOSG v2 (yaze f3589c275): 5 worlds (0=LW, 1=DW, 2=Special, 3=Dungeon,
+; 4=Minish) x 32 slots, plane stride $A0, and a world-select block that
+; names the world each overworld map ($00-$BF) and up to 32 rooms read.
 !OOSG_META_ADDR    = $0FFED0
-!OOSG_VERSION      = $0001
+!OOSG_VERSION      = $0002
 !OOSG_WINDOW_BASE  = $DF
 !OOSG_WINDOW_COUNT = $20
-!OOSG_WORLD_COUNT  = $04
-!OOSG_PLANE_STRIDE = $0080
+!OOSG_WORLD_COUNT  = $05
+!OOSG_PLANE_STRIDE = $00A0
+!OOSG_V1_WORLD_COUNT  = $04
+!OOSG_V1_PLANE_STRIDE = $0080
+!OOSG_MAP_COUNT     = $C0
+!OOSG_ROOM_CAPACITY = 32
+!OOSG_SELECT_SIZE   = 2+!OOSG_MAP_COUNT+(!OOSG_ROOM_CAPACITY*3)
 
 GfxSheet_WindowBank = $5DFC00
-GfxSheet_WindowHigh = $5DFC80
-GfxSheet_WindowLow  = $5DFD00
+GfxSheet_WindowHigh = $5DFCA0
+GfxSheet_WindowLow  = $5DFD40
+; World-select block (header +0x1C): [0]=$C0 map count, [1]=room count,
+; [2..$C1]=world per overworld map, then 32 x {u16 room, u8 world}, unused $FF.
+GfxSheet_WorldSelect      = $5DFDE0
+GfxSheet_WorldSelectMaps  = $5DFDE2
+GfxSheet_WorldSelectRooms = $5DFEA2
+GfxSheet_WorldSelectEnd   = $5DFF02
 
 pushpc
 
@@ -163,20 +177,17 @@ GfxSheet_SetEmptyDP:
 }
 
 ; Input: M=8, X=16, A = global sheet ID ($DF..$FE).
-; World rules: $1B != 0 -> 3 (Dungeon); else $8A: $00..$3F->0, $40..$7F->1, $80..$BF->2, $C0+->fallback.
+; The world comes from GfxSheet_WindowWorld (bank $5D; this block is full):
+; the world-select block's map table for $8A, or its room list for $A0 when
+; $1B != 0 (else 3, Dungeon). $8A >= $C0 or an invalid world -> fallback.
 ; Output: Carry=0 -> X = (world<<5)|(sheet-$DF); Carry=1 -> fail-safe fallback X = global_sheet.
 GfxSheet_WindowIdx:
 {
   PHA
   SEC : SBC.b #!OOSG_WINDOW_BASE
   PHA
-  LDA.l $7E001B : BNE .dungeon
-  LDA.l $7E008A : CMP.b #$C0 : BCS .fallback
-  LSR : AND.b #$60
-  BRA .combine
-.dungeon
-  LDA.b #$60
-.combine
+  JSL GfxSheet_WindowWorld
+  BCS .fallback
   ORA $01,S
   XBA : LDA.b #$00 : XBA : TAX
   PLA : PLA
@@ -188,6 +199,10 @@ GfxSheet_WindowIdx:
   SEC
   RTS
 }
+; Unreached: keeps GfxSheet_EmptyStream (every unclaimed row's pointer) at
+; the address the 46-byte v1 inline lookup left it at.
+  db $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA
+assert pc() == GfxSheet_WindowIdx+46, "GfxSheet_WindowIdx must keep its 46-byte v1 footprint"
 
 ; Empty LC-LZ2 stream (same bytes as the vanilla filler sheets).
 GfxSheet_EmptyStream:
@@ -270,53 +285,96 @@ GfxSheet_Low:
   endwhile
 assert pc() == $240000, "Gfx sheet pointer arrays must end at the bank boundary"
 
-; Initialize OOSG v1 metadata ($0F:FED0..$0F:FEEF) and 4-world $DF..$FE window
-; pointer tables ($5D:FC00..$5D:FD7F) only if not already staged on the base ROM,
-; so Yaze-authored free-slot edits persist across builds.
-if read4(!OOSG_META_ADDR) != $47534F4F
+; OOSG v2 metadata ($0F:FED0..$0F:FEEF), 5-world $DF..$FE window tables
+; ($5D:FC00..$5D:FDDF) and the world-select block ($5D:FDE0..$5D:FF01).
+; Base ROM states:
+;   no header      -> emit all of it (World 2 keeps yaze-saved bank $23 rows).
+;   staged v1      -> upgrade: copy the v1 planes (stride $80) into the v2
+;                     layout, World 4 empty, default world-select block.
+;   staged v2      -> keep header, tables and world-select (yaze edits persist).
+; !GfxSheet_WorldSelectOwned tells the generated sheet_overrides.asm whether
+; its source-spec window_worlds may rewrite the world-select block.
+!GfxSheet_WorldSelectOwned = 1
+!GfxSheet_OosgStagedV1 = 0
+if read4(!OOSG_META_ADDR) == $47534F4F
+  if read2(!OOSG_META_ADDR+4) == !OOSG_VERSION
+    !GfxSheet_WorldSelectOwned = 0
+  else
+    assert read2(!OOSG_META_ADDR+4) == $0001, "Unsupported OOSG header version on base ROM"
+    assert read1(!OOSG_META_ADDR+8) == !OOSG_V1_WORLD_COUNT, "Unexpected OOSG v1 world_count on base ROM"
+    assert read2(!OOSG_META_ADDR+10) == !OOSG_V1_PLANE_STRIDE, "Unexpected OOSG v1 plane_stride on base ROM"
+    assert read4(!OOSG_META_ADDR+$1C) == $00000000, "OOSG v1 header +0x1C must be zero to upgrade to v2"
+    !GfxSheet_OosgStagedV1 = 1
+  endif
+  assert read1(!OOSG_META_ADDR+6) == !OOSG_WINDOW_BASE, "Unexpected OOSG window_base on base ROM"
+  assert read1(!OOSG_META_ADDR+7) == !OOSG_WINDOW_COUNT, "Unexpected OOSG window_count on base ROM"
+  assert read3(!OOSG_META_ADDR+12) == GfxSheet_WindowBank, "Staged OOSG header window table pointer mismatch (expected $5DFC00)"
+else
   !oosg_chk = 0
   while !oosg_chk < 32
     assert read1(!OOSG_META_ADDR+!oosg_chk) == $FF || read1(!OOSG_META_ADDR+!oosg_chk) == $00, "Unexpected data in $0F:FED0..$0F:FEEF before OOSG init"
     !oosg_chk #= !oosg_chk+1
   endwhile
+endif
+
+if !GfxSheet_WorldSelectOwned == 1
+  ; The v2 tables past the v1 planes and the world-select block must be free.
+  !oosg_chk = $5DFC00
+  if !GfxSheet_OosgStagedV1 == 1
+    !oosg_chk = $5DFC00+(3*!OOSG_V1_PLANE_STRIDE)
+  endif
+  while !oosg_chk < GfxSheet_WorldSelectEnd
+    assert read1(!oosg_chk) == $FF || read1(!oosg_chk) == $00, "Unexpected data in $5D:FC00..$5D:FF01 before OOSG v2 init"
+    !oosg_chk #= !oosg_chk+1
+  endwhile
+
   org $0FFED0 ; @hook module=Core name=GfxSheet_OosgHeader kind=data expected_m=none expected_x=none protected_size=32
     assert pc() == !OOSG_META_ADDR
     db $4F, $4F, $53, $47           ; +0x00: ASCII "OOSG" magic (immune to Asar text tables)
-    dw !OOSG_VERSION                ; +0x04: version 1
+    dw !OOSG_VERSION                ; +0x04: version 2
     db !OOSG_WINDOW_BASE            ; +0x06: $DF
     db !OOSG_WINDOW_COUNT           ; +0x07: 32 ($DF..$FE)
-    db !OOSG_WORLD_COUNT            ; +0x08: 4 (0=LW, 1=DW, 2=Special, 3=Dungeon)
+    db !OOSG_WORLD_COUNT            ; +0x08: 5 (0=LW, 1=DW, 2=Special, 3=Dungeon, 4=Minish)
     db $00                          ; +0x09: flags
-    dw !OOSG_PLANE_STRIDE           ; +0x0A: 128 ($0080)
+    dw !OOSG_PLANE_STRIDE           ; +0x0A: 160 ($00A0)
     dl GfxSheet_WindowBank : db $00 ; +0x0C: $005DFC00
     dl GfxSheet_Bank       : db $00 ; +0x10: $0023FD00
     dl GfxSheet_High       : db $00 ; +0x14: $0023FE00
     dl GfxSheet_Low        : db $00 ; +0x18: $0023FF00
-    dd $00000000                    ; +0x1C: reserved
+    dl GfxSheet_WorldSelect : db $00 ; +0x1C: $005DFDE0 world-select block
     assert pc() == $0FFEF0
 
-  macro GfxSheetWindowEmit(shift)
+  ; shift = pointer byte (16 bank, 8 high, 0 low); plane = its v1 table.
+  macro GfxSheetWindowEmit(shift, plane)
     !oosg_w = 0
     while !oosg_w < !OOSG_WORLD_COUNT
       !oosg_s = 0
       while !oosg_s < !OOSG_WINDOW_COUNT
         !oosg_g = !OOSG_WINDOW_BASE+!oosg_s
         !oosg_keep = 0
-        if !oosg_w == 2 && !GfxSheet_BaseTable == 1
-          if !oosg_g != $E3 && !oosg_g != $F6 && !oosg_g != $F7 && !oosg_g != $F8
-            !oosg_ptr #= (read1($23FD00+!oosg_g)<<16)|(read1($23FE00+!oosg_g)<<8)|read1($23FF00+!oosg_g)
-            !oosg_pc #= (!oosg_ptr)&$7FFFFF
-            if ((!oosg_ptr)&$FFFF) >= $8000 && !oosg_ptr != $FFFFFF
-              if !oosg_pc < $23FC00 || !oosg_pc >= $240000
-                !oosg_keep = 1
+        if !GfxSheet_OosgStagedV1 == 1
+          if !oosg_w < !OOSG_V1_WORLD_COUNT
+            db read1($5DFC00+(<plane>*!OOSG_V1_PLANE_STRIDE)+(!oosg_w*!OOSG_WINDOW_COUNT)+!oosg_s)
+          else
+            db $00
+          endif
+        else
+          if !oosg_w == 2 && !GfxSheet_BaseTable == 1
+            if !oosg_g != $E3 && !oosg_g != $F6 && !oosg_g != $F7 && !oosg_g != $F8
+              !oosg_ptr #= (read1($23FD00+!oosg_g)<<16)|(read1($23FE00+!oosg_g)<<8)|read1($23FF00+!oosg_g)
+              !oosg_pc #= (!oosg_ptr)&$7FFFFF
+              if ((!oosg_ptr)&$FFFF) >= $8000 && !oosg_ptr != $FFFFFF
+                if !oosg_pc < $23FC00 || !oosg_pc >= $240000
+                  !oosg_keep = 1
+                endif
               endif
             endif
           endif
-        endif
-        if !oosg_keep == 1
-          db ((!oosg_ptr)>><shift>)&$FF
-        else
-          db $00
+          if !oosg_keep == 1
+            db ((!oosg_ptr)>><shift>)&$FF
+          else
+            db $00
+          endif
         endif
         !oosg_s #= !oosg_s+1
       endwhile
@@ -326,20 +384,75 @@ if read4(!OOSG_META_ADDR) != $47534F4F
 
   org $5DFC00
     assert pc() == GfxSheet_WindowBank
-    %GfxSheetWindowEmit(16)
+    %GfxSheetWindowEmit(16, 0)
     assert pc() == GfxSheet_WindowHigh
-    %GfxSheetWindowEmit(8)
+    %GfxSheetWindowEmit(8, 1)
     assert pc() == GfxSheet_WindowLow
-    %GfxSheetWindowEmit(0)
-    assert pc() == $5DFD80
+    %GfxSheetWindowEmit(0, 2)
+    assert pc() == GfxSheet_WorldSelect
+    ; Default world-select: every map reads its $8A>>6 world, no room overrides.
+    db !OOSG_MAP_COUNT, $00
+    !oosg_m = 0
+    while !oosg_m < !OOSG_MAP_COUNT
+      db !oosg_m>>6
+      !oosg_m #= !oosg_m+1
+    endwhile
+    assert pc() == GfxSheet_WorldSelectRooms
+    !oosg_m = 0
+    while !oosg_m < !OOSG_ROOM_CAPACITY*3
+      db $FF
+      !oosg_m #= !oosg_m+1
+    endwhile
+    assert pc() == GfxSheet_WorldSelectEnd
+    assert GfxSheet_WorldSelectEnd-GfxSheet_WorldSelect == !OOSG_SELECT_SIZE
 else
-  assert read2(!OOSG_META_ADDR+4) == !OOSG_VERSION, "Unsupported OOSG header version on base ROM"
-  assert read1(!OOSG_META_ADDR+6) == !OOSG_WINDOW_BASE, "Unexpected OOSG window_base on base ROM"
-  assert read1(!OOSG_META_ADDR+7) == !OOSG_WINDOW_COUNT, "Unexpected OOSG window_count on base ROM"
   assert read1(!OOSG_META_ADDR+8) == !OOSG_WORLD_COUNT, "Unexpected OOSG world_count on base ROM"
   assert read2(!OOSG_META_ADDR+10) == !OOSG_PLANE_STRIDE, "Unexpected OOSG plane_stride on base ROM"
-  assert read3(!OOSG_META_ADDR+12) == GfxSheet_WindowBank, "Staged OOSG header window table pointer mismatch (expected $5DFC00)"
+  assert read3(!OOSG_META_ADDR+$1C) == GfxSheet_WorldSelect, "Staged OOSG v2 world-select pointer mismatch (expected $5DFDE0)"
+  assert read1(GfxSheet_WorldSelect) == !OOSG_MAP_COUNT, "Staged OOSG v2 world-select map count is not $C0"
 endif
+
+; World half of GfxSheet_WindowIdx, called with JSL from bank $23.
+; Input: M=8, X=16. Output: Carry=0 -> A = world<<5;
+;   Carry=1 -> $8A >= $C0 or an invalid (>= 5) world: fall back to the global row.
+; Overworld ($1B == 0): world = map table[$8A].
+; Indoors ($1B != 0): world = room list entry for $A0, else 3 (Dungeon).
+; Clobbers A and X; preserves Y.
+org $5DFF10
+GfxSheet_WindowWorld:
+{
+  LDA.l $7E001B : BNE .room
+  LDA.l $7E008A : CMP.b #!OOSG_MAP_COUNT : BCS .done
+  XBA : LDA.b #$00 : XBA : TAX
+  LDA.l GfxSheet_WorldSelectMaps,X
+.world
+  CMP.b #!OOSG_WORLD_COUNT : BCS .done
+  ASL #5
+  CLC
+.done
+  RTL
+.room
+  LDA.l GfxSheet_WorldSelect+1 : BEQ .dungeon
+  PHY
+  XBA : LDA.b #$00 : XBA : TAY
+  LDX.w #$0000
+  REP #$20
+.scan
+  LDA.l GfxSheet_WorldSelectRooms,X : CMP.l $7E00A0 : BEQ .found
+  INX #3
+  DEY : BNE .scan
+  SEP #$20
+  PLY
+.dungeon
+  LDA.b #$03
+  BRA .world
+.found
+  SEP #$20
+  PLY
+  LDA.l GfxSheet_WorldSelectRooms+2,X
+  BRA .world
+}
+assert pc() <= $5E0000, "GfxSheet_WindowWorld overran bank $5D"
 
 ; Row patchers check this define: asar resolves labels in every pass, but
 ; defines are sequential, so it proves they follow the full-table write.

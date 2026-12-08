@@ -1590,7 +1590,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         E("; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----")
         E("assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "
           "\"gfx sheet arrays moved\"")
-        E("assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "
+        E("assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFCA0 && GfxSheet_WindowLow == $5DFD40, "
           "\"OOSG window tables moved\"")
         remaps: dict[int, list[tuple[dict, dict, str]]] = collections.defaultdict(list)
         sync_sheet_remaps: list[tuple[int, dict, dict, str]] = []
@@ -1980,8 +1980,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E(f"assert ${sid:02X} < !GfxSheet_Rows, \"kit sheet ${sid:02X} is past the sheet table\"")
             if sid >= 0xDF:
                 # Dungeon world (world=3): OOSG window index = 3*32 + (sid - $DF).
-                win_idx = 3 * 32 + (sid - 0xDF)
-                for arr, shift in ((0x5DFC00, 16), (0x5DFC80, 8), (0x5DFD00, 0)):
+                win_idx = OOSG_DUNGEON_WORLD * 32 + (sid - OOSG_WINDOW_BASE)
+                for arr, shift in zip(OOSG_WINDOW_ARRAYS, (16, 8, 0)):
                     E(f"org ${arr + win_idx:06X} ; @hook module=Dungeons kind=data protected_size=1")
                     E(f"  db WallSel_KitSheet_{sid:02X}>>{shift}" if shift else f"  db WallSel_KitSheet_{sid:02X}")
             else:
@@ -2113,7 +2113,9 @@ def verify_palette_ownership(data: bytes) -> dict:
 
 # Kit rows $DF-$FE are written into the OOSG dungeon-world (world 3) window,
 # not the global $23FD00 arrays (see render_kits).
-OOSG_WINDOW_ARRAYS = (0x5DFC00, 0x5DFC80, 0x5DFD00)
+# OOSG v2: 5 worlds x 32 slots, plane stride $A0 (Core/gfx_sheet_table.asm).
+OOSG_PLANE_STRIDE = 0xA0
+OOSG_WINDOW_ARRAYS = (0x5DFC00, 0x5DFC00 + OOSG_PLANE_STRIDE, 0x5DFC00 + 2 * OOSG_PLANE_STRIDE)
 OOSG_WINDOW_BASE, OOSG_DUNGEON_WORLD = 0xDF, 3
 
 
