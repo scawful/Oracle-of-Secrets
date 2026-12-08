@@ -1,13 +1,29 @@
-# Data/debug: checkpoints and warps
+# Data/debug: shared debug data for Mesen2-OOS desktop, Android and tools
 
-Test data for the Mesen2-OOS **Cheats & Warps** panel (Oracle tools pane) and
-the client commands `checkpoint`, `warp-entrance`, `warp-area`. Not built into
-the ROM.
+Test data read by the Mesen2-OOS desktop tools pane, the Android handheld build
+(copied into the APK by Gradle `syncOracleData`) and `tools/oos_client`
+(`checkpoint`, `warp-entrance`, `warp-area`). Not built into the ROM.
+Conventions: mesen2-oos `docs/oracle_shared_conventions.md`.
 
-| File | What | Source of truth |
-|------|------|-----------------|
-| `warps.json` | 80 named entrances (dungeon, shrine, town, cave) and 38 overworld areas | Generated from the ROM and `Overworld/entrances.asm` |
-| `checkpoints.json` | 15 story checkpoints in beat-sheet order, plus one TODO row | Hand-written; every write cites a file:line or beat row |
+| File | Schema | What | Source of truth |
+|------|--------|------|-----------------|
+| `warps.json` | `oracle-debug-warps/1` | 80 named entrances (dungeon, shrine, town, cave) and 36 overworld areas | Generated from the ROM and `Overworld/entrances.asm` |
+| `checkpoints.json` | `oracle-debug-checkpoints/1` | 41 checkpoints (26 story/boss, 15 jumps) plus TODO rows | Hand-written; every write cites a file:line or beat row |
+| `presets.json` | `oracle-debug-presets/1` | FULL in-place kit, 9 milestone kits, and the `all_items_no_progress`, `soaring_debug`, `zora_temple_debug` loadouts used by `oos_ui_macros.json` | Hand-written; moved from mesen2-oos Android assets 2026-12-07 |
+| `save_fields.json` | `oracle-debug-save-fields/1` | 279 editable save fields (items, songs, dungeons, story flags) with companion writes (`also`) | Hand-written; every `symbol` must resolve to `addr` in `Core/sram.asm` (+ `Items/magic_rings.asm`, `Masks/korl_mount.asm`) |
+| `save_state_library.json` | `version: 1` | Curated `.mss` states under `Roms/SaveStates/library` | Hand-curated |
+
+## Validate
+
+```bash
+python3 Scripts/Validate/check_debug_data.py          # errors fail, known gaps warn
+python3 -m pytest -q Tests/test_debug_data.py
+```
+
+Rules it enforces: each `checkpoints.json` / `presets.json` write has exactly one
+of `value`, `set_bits`, `clear_bits`; `after`, `base_checkpoint` and locations
+resolve; `save_fields.json` keys are unique snake_case and symbols match the ASM.
+It also warns about `Menu/menu_debug.asm` warp presets missing from `warps.json`.
 
 ## Use
 
@@ -59,7 +75,7 @@ follower graphics (Impa) are rebuilt.
 ## Limits
 
 - Areas without a dungeon/cave exit room are not warpable (for example `$2A`,
-  the western forest where Farore stands). `warp-area --list` shows the 38
+  the western forest where Farore stands). `warp-area --list` shows the 36
   that are.
 - Special areas `$80+` are excluded from `warp-area`. The exit-table load
   skips their setup. `village-impa` and `kalyxo-return` therefore land in the

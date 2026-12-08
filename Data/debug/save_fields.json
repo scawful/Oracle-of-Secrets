@@ -1,0 +1,2954 @@
+{
+  "schema": "oracle-debug-save-fields/1",
+  "description": "Editable save fields shared by Mesen2-OOS desktop, Android and tools/oos_client. Seeded 2026-12-07 from the Android 0.1.57 Inventory catalog; every 'symbol' must resolve to 'addr' in Core/sram.asm (Scripts/Validate/check_debug_data.py). See Data/debug/README.md.",
+  "kinds": {
+    "value": "one byte 0..max; 'names' label values; 'owned' fields write exactly $01/$00",
+    "word": "16-bit little-endian 0..max",
+    "bits": "raw byte shown as hex, edited bit by bit",
+    "flag": "one bit ('mask') of a byte",
+    "song": "Ocarina level byte; learned when value >= 'threshold'",
+    "action": "composite edit implemented by each frontend under the 'action' id"
+  },
+  "also_ops": {
+    "when": "always | nonzero (value > 0) | set (flag turned on) | clear (flag turned off)",
+    "copy": "write the same value (same width) to 'addr'",
+    "raise": "write 'value' only when the current byte is lower",
+    "set_bits": "OR 'value' into the byte",
+    "clear_bits": "AND out 'value'",
+    "value": "store 'value'; with 'if_equals', only when the current byte equals it",
+    "lookup": "store table[new value] when the value indexes 'table'"
+  },
+  "save_block": {
+    "wram": "0x7EF000",
+    "size": "0x500",
+    "checksum_target": "0x5A5A",
+    "checksum_fixup": "0x4FE",
+    "active_slot_word": "0x701FFE",
+    "active_slot_values": {
+      "0x0002": 1,
+      "0x0004": 2,
+      "0x0006": 3
+    },
+    "slot_main": [
+      "0x700000",
+      "0x700500",
+      "0x700A00"
+    ],
+    "mirror_offset": "0xF00",
+    "active_slot_rule": "Any other active_slot_word value: refuse to write SRAM."
+  },
+  "tabs": [
+    {
+      "key": "items",
+      "label": "Items"
+    },
+    {
+      "key": "songs",
+      "label": "Songs"
+    },
+    {
+      "key": "dungeons",
+      "label": "Dungeons"
+    },
+    {
+      "key": "story",
+      "label": "Story flags"
+    }
+  ],
+  "fields": [
+    {
+      "key": "action_max_everything",
+      "tab": "items",
+      "label": "Max items & gear",
+      "kind": "action",
+      "action": "max_everything"
+    },
+    {
+      "key": "action_full_heal",
+      "tab": "items",
+      "label": "Full heal",
+      "kind": "action",
+      "action": "full_heal"
+    },
+    {
+      "key": "action_fill_magic",
+      "tab": "items",
+      "label": "Fill magic",
+      "kind": "action",
+      "action": "fill_magic"
+    },
+    {
+      "key": "action_rupees_999",
+      "tab": "items",
+      "label": "999 rupees",
+      "kind": "action",
+      "action": "rupees_999"
+    },
+    {
+      "key": "action_fill_bottles",
+      "tab": "items",
+      "label": "Fill 4 bottles",
+      "kind": "action",
+      "action": "fill_bottles"
+    },
+    {
+      "key": "action_all_masks",
+      "tab": "items",
+      "label": "All masks",
+      "kind": "action",
+      "action": "all_masks"
+    },
+    {
+      "key": "action_all_rings",
+      "tab": "items",
+      "label": "All rings",
+      "kind": "action",
+      "action": "all_rings"
+    },
+    {
+      "key": "action_equip_fierce_deity",
+      "tab": "items",
+      "label": "Equip Fierce Deity",
+      "kind": "action",
+      "action": "equip_fierce_deity"
+    },
+    {
+      "key": "action_heavy_sword",
+      "tab": "items",
+      "label": "Heavy sword (broken)",
+      "kind": "action",
+      "action": "heavy_sword"
+    },
+    {
+      "key": "action_starter_kit",
+      "tab": "items",
+      "label": "Basic starter kit",
+      "kind": "action",
+      "action": "starter_kit"
+    },
+    {
+      "key": "bow",
+      "tab": "items",
+      "label": "Bow",
+      "kind": "value",
+      "addr": "0x7EF340",
+      "symbol": "Bow",
+      "max": 4
+    },
+    {
+      "key": "slingshot_bow_flags_slingshot_owned",
+      "tab": "items",
+      "label": "Slingshot owned ($7EF3C3)",
+      "kind": "flag",
+      "addr": "0x7EF3C3",
+      "symbol": "SlingshotBowFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "slingshot_bow_flags_full_bow_owned",
+      "tab": "items",
+      "label": "Full Bow owned ($7EF3C3)",
+      "kind": "flag",
+      "addr": "0x7EF3C3",
+      "symbol": "SlingshotBowFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "slingshot_bow_flags_slingshot_bow_init",
+      "tab": "items",
+      "label": "Slingshot/Bow init ($80)",
+      "kind": "flag",
+      "addr": "0x7EF3C3",
+      "symbol": "SlingshotBowFlags",
+      "mask": "0x80"
+    },
+    {
+      "key": "slingshot_bow_flags_raw",
+      "tab": "items",
+      "label": "Slingshot/Bow raw ($7EF3C3)",
+      "kind": "bits",
+      "addr": "0x7EF3C3",
+      "symbol": "SlingshotBowFlags"
+    },
+    {
+      "key": "boomerang",
+      "tab": "items",
+      "label": "Boomerang",
+      "kind": "value",
+      "addr": "0x7EF341",
+      "symbol": "Boomerang",
+      "max": 2,
+      "names": [
+        "None",
+        "Blue",
+        "Red"
+      ]
+    },
+    {
+      "key": "hookshot",
+      "tab": "items",
+      "label": "Hookshot",
+      "kind": "value",
+      "addr": "0x7EF342",
+      "symbol": "Hookshot",
+      "max": 2
+    },
+    {
+      "key": "switch_hook_owned",
+      "tab": "items",
+      "label": "Switch Hook",
+      "kind": "value",
+      "addr": "0x7EF3AE",
+      "symbol": "SwitchHookOwned",
+      "max": 1,
+      "owned": true,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF342",
+          "op": "raise",
+          "value": "0x01"
+        }
+      ]
+    },
+    {
+      "key": "goldstar_owned",
+      "tab": "items",
+      "label": "Goldstar",
+      "kind": "value",
+      "addr": "0x7EF3A9",
+      "symbol": "GoldstarOwned",
+      "max": 1,
+      "owned": true,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF342",
+          "op": "raise",
+          "value": "0x01"
+        },
+        {
+          "when": "nonzero",
+          "addr": "0x7EF3AA",
+          "op": "value",
+          "value": "0xA5"
+        }
+      ]
+    },
+    {
+      "key": "bombs",
+      "tab": "items",
+      "label": "Bombs",
+      "kind": "value",
+      "addr": "0x7EF343",
+      "symbol": "Bombs",
+      "max": 50
+    },
+    {
+      "key": "bomb_capacity",
+      "tab": "items",
+      "label": "Bomb capacity",
+      "kind": "value",
+      "addr": "0x7EF370",
+      "symbol": "BombCapacity",
+      "max": 7
+    },
+    {
+      "key": "bombchu_owned",
+      "tab": "items",
+      "label": "Bombchus owned",
+      "kind": "value",
+      "addr": "0x7EF3AD",
+      "symbol": "BombchuOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "bombchu_ammo",
+      "tab": "items",
+      "label": "Bombchus ammo",
+      "kind": "value",
+      "addr": "0x7EF3B0",
+      "symbol": "BombchuAmmo",
+      "max": 20,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF3AD",
+          "op": "raise",
+          "value": "0x01"
+        }
+      ]
+    },
+    {
+      "key": "arrows",
+      "tab": "items",
+      "label": "Arrows",
+      "kind": "value",
+      "addr": "0x7EF377",
+      "symbol": "Arrows",
+      "max": 70
+    },
+    {
+      "key": "arrow_capacity",
+      "tab": "items",
+      "label": "Arrow capacity",
+      "kind": "value",
+      "addr": "0x7EF371",
+      "symbol": "ArrowCapacity",
+      "max": 7
+    },
+    {
+      "key": "magic_powder",
+      "tab": "items",
+      "label": "Magic powder",
+      "kind": "value",
+      "addr": "0x7EF344",
+      "symbol": "MagicPowder",
+      "max": 2,
+      "names": [
+        "None",
+        "Mushroom",
+        "Powder"
+      ]
+    },
+    {
+      "key": "fire_rod",
+      "tab": "items",
+      "label": "Fire rod",
+      "kind": "value",
+      "addr": "0x7EF345",
+      "symbol": "FireRod",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "ice_rod",
+      "tab": "items",
+      "label": "Ice rod",
+      "kind": "value",
+      "addr": "0x7EF346",
+      "symbol": "IceRod",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "lamp",
+      "tab": "items",
+      "label": "Lamp",
+      "kind": "value",
+      "addr": "0x7EF34A",
+      "symbol": "Lamp",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "hammer",
+      "tab": "items",
+      "label": "Hammer",
+      "kind": "value",
+      "addr": "0x7EF34B",
+      "symbol": "Hammer",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "rocs_feather",
+      "tab": "items",
+      "label": "Roc's feather",
+      "kind": "value",
+      "addr": "0x7EF34D",
+      "symbol": "RocsFeather",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "book",
+      "tab": "items",
+      "label": "Book of Secrets",
+      "kind": "value",
+      "addr": "0x7EF34E",
+      "symbol": "Book",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "somaria",
+      "tab": "items",
+      "label": "Cane of Somaria",
+      "kind": "value",
+      "addr": "0x7EF350",
+      "symbol": "Somaria",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "byrna_owned",
+      "tab": "items",
+      "label": "Cane of Byrna",
+      "kind": "value",
+      "addr": "0x7EF3AC",
+      "symbol": "ByrnaOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "custom_rods",
+      "tab": "items",
+      "label": "Fishing/Portal rods",
+      "kind": "value",
+      "addr": "0x7EF351",
+      "symbol": "CustomRods",
+      "max": 2,
+      "names": [
+        "None",
+        "Fishing Rod",
+        "Portal Rod"
+      ]
+    },
+    {
+      "key": "portal_rod_owned",
+      "tab": "items",
+      "label": "Portal Rod owned",
+      "kind": "value",
+      "addr": "0x7EF3A6",
+      "symbol": "PortalRodOwned",
+      "max": 1,
+      "owned": true,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF351",
+          "op": "raise",
+          "value": "0x02"
+        }
+      ]
+    },
+    {
+      "key": "fishing_rod",
+      "tab": "items",
+      "label": "Fishing Rod flag",
+      "kind": "value",
+      "addr": "0x7EF38A",
+      "symbol": "FishingRod",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "mirror",
+      "tab": "items",
+      "label": "Magic mirror",
+      "kind": "value",
+      "addr": "0x7EF353",
+      "symbol": "Mirror",
+      "max": 2
+    },
+    {
+      "key": "clockwork_beetle_owned",
+      "tab": "items",
+      "label": "Clockwork Beetle",
+      "kind": "value",
+      "addr": "0x7EF45A",
+      "symbol": "ClockworkBeetleOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "switch_hook_col21_owned",
+      "tab": "items",
+      "label": "Switch Hook (Col 21)",
+      "kind": "value",
+      "addr": "0x7EF45B",
+      "symbol": "SwitchHookCol21Owned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "lens_of_truth_owned",
+      "tab": "items",
+      "label": "Lens of Truth",
+      "kind": "value",
+      "addr": "0x7EF45C",
+      "symbol": "LensOfTruthOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "tempest_harp_owned",
+      "tab": "items",
+      "label": "Tempest Harp",
+      "kind": "value",
+      "addr": "0x7EF45D",
+      "symbol": "TempestHarpOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "zora_mask",
+      "tab": "items",
+      "label": "Zora Mask",
+      "kind": "value",
+      "addr": "0x7EF347",
+      "symbol": "ZoraMask",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "bunny_hood",
+      "tab": "items",
+      "label": "Bunny Hood",
+      "kind": "value",
+      "addr": "0x7EF348",
+      "symbol": "BunnyHood",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "deku_mask",
+      "tab": "items",
+      "label": "Deku Mask",
+      "kind": "value",
+      "addr": "0x7EF349",
+      "symbol": "DekuMask",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "stone_mask",
+      "tab": "items",
+      "label": "Stone Mask",
+      "kind": "value",
+      "addr": "0x7EF352",
+      "symbol": "StoneMask",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "wolf_mask",
+      "tab": "items",
+      "label": "Wolf Mask",
+      "kind": "value",
+      "addr": "0x7EF358",
+      "symbol": "WolfMask",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "garo_mask_owned",
+      "tab": "items",
+      "label": "Garo Mask",
+      "kind": "value",
+      "addr": "0x7EF3AF",
+      "symbol": "GaroMaskOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "goron_mask_owned",
+      "tab": "items",
+      "label": "Stalfos Mask",
+      "kind": "value",
+      "addr": "0x7EF466",
+      "symbol": "GoronMaskOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "frog_mask_owned",
+      "tab": "items",
+      "label": "Frog Mask",
+      "kind": "value",
+      "addr": "0x7EF467",
+      "symbol": "FrogMaskOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "fierce_deity_mask_owned",
+      "tab": "items",
+      "label": "Fierce Deity Mask",
+      "kind": "value",
+      "addr": "0x7EF468",
+      "symbol": "FierceDeityMaskOwned",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "bound_mask",
+      "tab": "items",
+      "label": "Bound mask (R slot)",
+      "kind": "value",
+      "addr": "0x7EF3A8",
+      "symbol": "BoundMask",
+      "max": 9,
+      "names": [
+        "None",
+        "Deku",
+        "Zora",
+        "Wolf",
+        "Bunny",
+        "Stone",
+        "Garo",
+        "Stalfos",
+        "Frog",
+        "Fierce Deity"
+      ]
+    },
+    {
+      "key": "active_form",
+      "tab": "items",
+      "label": "Active form ($7E02B2)",
+      "kind": "value",
+      "addr": "0x7E02B2",
+      "max": 14,
+      "names": [
+        "Normal",
+        "Deku",
+        "Zora",
+        "Wolf",
+        "Bunny",
+        "Minish",
+        "GBC",
+        "Moosh",
+        "Garo",
+        "Horse",
+        "Farore",
+        "Stalfos",
+        "Frog",
+        "Fierce Deity",
+        "Mermaid"
+      ],
+      "also": [
+        {
+          "when": "always",
+          "addr": "0x7E00BC",
+          "op": "lookup",
+          "table": [
+            "0x10",
+            "0x35",
+            "0x36",
+            "0x38",
+            "0x37",
+            "0x39",
+            "0x3B",
+            "0x33",
+            "0x42",
+            "0x10",
+            "0x61",
+            "0x7B",
+            "0x7C",
+            "0x7D",
+            "0x3B"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "wardrobe_outfit_id",
+      "tab": "items",
+      "label": "Wardrobe outfit ($7EF459)",
+      "kind": "value",
+      "addr": "0x7EF459",
+      "symbol": "WardrobeOutfitID",
+      "max": 8,
+      "names": [
+        "Minish Link",
+        "ALTTP Link",
+        "Parallel Worlds",
+        "Awakening",
+        "NES Link",
+        "TP Zelda",
+        "Classic Zelda",
+        "Tetra",
+        "Tingle"
+      ]
+    },
+    {
+      "key": "bottle_index",
+      "tab": "items",
+      "label": "Bottle index",
+      "kind": "value",
+      "addr": "0x7EF34F",
+      "symbol": "BottleIndex",
+      "max": 4
+    },
+    {
+      "key": "bottle1",
+      "tab": "items",
+      "label": "Bottle 1",
+      "kind": "value",
+      "addr": "0x7EF35C",
+      "symbol": "Bottle1",
+      "max": 8,
+      "names": [
+        "None",
+        "Mushroom",
+        "Empty",
+        "Red potion",
+        "Green potion",
+        "Blue potion",
+        "Fairy",
+        "Bee",
+        "Good bee"
+      ]
+    },
+    {
+      "key": "bottle2",
+      "tab": "items",
+      "label": "Bottle 2",
+      "kind": "value",
+      "addr": "0x7EF35D",
+      "symbol": "Bottle2",
+      "max": 8,
+      "names": [
+        "None",
+        "Mushroom",
+        "Empty",
+        "Red potion",
+        "Green potion",
+        "Blue potion",
+        "Fairy",
+        "Bee",
+        "Good bee"
+      ]
+    },
+    {
+      "key": "bottle3",
+      "tab": "items",
+      "label": "Bottle 3",
+      "kind": "value",
+      "addr": "0x7EF35E",
+      "symbol": "Bottle3",
+      "max": 8,
+      "names": [
+        "None",
+        "Mushroom",
+        "Empty",
+        "Red potion",
+        "Green potion",
+        "Blue potion",
+        "Fairy",
+        "Bee",
+        "Good bee"
+      ]
+    },
+    {
+      "key": "bottle4",
+      "tab": "items",
+      "label": "Bottle 4",
+      "kind": "value",
+      "addr": "0x7EF35F",
+      "symbol": "Bottle4",
+      "max": 8,
+      "names": [
+        "None",
+        "Mushroom",
+        "Empty",
+        "Red potion",
+        "Green potion",
+        "Blue potion",
+        "Fairy",
+        "Bee",
+        "Good bee"
+      ]
+    },
+    {
+      "key": "sword",
+      "tab": "items",
+      "label": "Sword",
+      "kind": "value",
+      "addr": "0x7EF359",
+      "symbol": "Sword",
+      "max": 4,
+      "names": [
+        "None",
+        "Fighter",
+        "Meadow",
+        "Tempered",
+        "Master"
+      ]
+    },
+    {
+      "key": "sword_story_blade",
+      "tab": "items",
+      "label": "Story blade",
+      "kind": "value",
+      "addr": "0x7EF3BC",
+      "symbol": "SwordStoryBlade",
+      "max": 4,
+      "names": [
+        "None",
+        "Fighter",
+        "Meadow",
+        "Tempered",
+        "Master"
+      ]
+    },
+    {
+      "key": "sword_slot_flags_owned",
+      "tab": "items",
+      "label": "Heavy sword: Owned",
+      "kind": "flag",
+      "addr": "0x7EF3BD",
+      "symbol": "SwordSlotFlags",
+      "mask": "0x01",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3BD",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "sword_slot_flags_equipped",
+      "tab": "items",
+      "label": "Heavy sword: Equipped",
+      "kind": "flag",
+      "addr": "0x7EF3BD",
+      "symbol": "SwordSlotFlags",
+      "mask": "0x02",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3BD",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "sword_slot_flags_reforged",
+      "tab": "items",
+      "label": "Heavy sword: Reforged",
+      "kind": "flag",
+      "addr": "0x7EF3BD",
+      "symbol": "SwordSlotFlags",
+      "mask": "0x04",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3BD",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "sword_slot_flags_initialized",
+      "tab": "items",
+      "label": "Sword slots: Initialized",
+      "kind": "flag",
+      "addr": "0x7EF3BD",
+      "symbol": "SwordSlotFlags",
+      "mask": "0x80",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3BD",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "shield",
+      "tab": "items",
+      "label": "Shield",
+      "kind": "value",
+      "addr": "0x7EF35A",
+      "symbol": "Shield",
+      "max": 3,
+      "names": [
+        "None",
+        "Fighter",
+        "Fire",
+        "Mirror"
+      ]
+    },
+    {
+      "key": "armor",
+      "tab": "items",
+      "label": "Mail",
+      "kind": "value",
+      "addr": "0x7EF35B",
+      "symbol": "Armor",
+      "max": 2,
+      "names": [
+        "Green",
+        "Blue",
+        "Red"
+      ]
+    },
+    {
+      "key": "gloves",
+      "tab": "items",
+      "label": "Gloves",
+      "kind": "value",
+      "addr": "0x7EF354",
+      "symbol": "Gloves",
+      "max": 2,
+      "names": [
+        "None",
+        "Power Glove",
+        "Titan's Mitt"
+      ]
+    },
+    {
+      "key": "boots",
+      "tab": "items",
+      "label": "Pegasus boots",
+      "kind": "value",
+      "addr": "0x7EF355",
+      "symbol": "Boots",
+      "max": 1,
+      "owned": true,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF379",
+          "op": "set_bits",
+          "value": "0x04"
+        }
+      ]
+    },
+    {
+      "key": "flippers",
+      "tab": "items",
+      "label": "Zora flippers",
+      "kind": "value",
+      "addr": "0x7EF356",
+      "symbol": "Flippers",
+      "max": 1,
+      "owned": true,
+      "also": [
+        {
+          "when": "nonzero",
+          "addr": "0x7EF379",
+          "op": "set_bits",
+          "value": "0x02"
+        }
+      ]
+    },
+    {
+      "key": "moon_pearl",
+      "tab": "items",
+      "label": "Moon pearl",
+      "kind": "value",
+      "addr": "0x7EF357",
+      "symbol": "MoonPearl",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "max_health",
+      "tab": "items",
+      "label": "Max health (8 = 1 heart)",
+      "kind": "value",
+      "addr": "0x7EF36C",
+      "symbol": "MaxHealth",
+      "max": 160,
+      "step": 8
+    },
+    {
+      "key": "current_health",
+      "tab": "items",
+      "label": "Health",
+      "kind": "value",
+      "addr": "0x7EF36D",
+      "symbol": "CurrentHealth",
+      "max": 160,
+      "step": 8
+    },
+    {
+      "key": "heart_pieces",
+      "tab": "items",
+      "label": "Heart pieces (0-3)",
+      "kind": "value",
+      "addr": "0x7EF36B",
+      "symbol": "HeartPieces",
+      "max": 3
+    },
+    {
+      "key": "magic_power",
+      "tab": "items",
+      "label": "Magic",
+      "kind": "value",
+      "addr": "0x7EF36E",
+      "symbol": "MagicPower",
+      "max": 128,
+      "step": 16
+    },
+    {
+      "key": "magic_usage",
+      "tab": "items",
+      "label": "Magic usage",
+      "kind": "value",
+      "addr": "0x7EF37B",
+      "symbol": "MagicUsage",
+      "max": 2,
+      "names": [
+        "Normal",
+        "Half",
+        "Quarter"
+      ]
+    },
+    {
+      "key": "rupees",
+      "tab": "items",
+      "label": "Rupees",
+      "kind": "word",
+      "addr": "0x7EF360",
+      "symbol": "Rupees",
+      "max": 999,
+      "step": 50,
+      "also": [
+        {
+          "when": "always",
+          "addr": "0x7EF362",
+          "op": "copy"
+        }
+      ]
+    },
+    {
+      "key": "ability_flags_lift",
+      "tab": "items",
+      "label": "Ability: Lift",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x80"
+    },
+    {
+      "key": "ability_flags_read",
+      "tab": "items",
+      "label": "Ability: Read",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x20"
+    },
+    {
+      "key": "ability_flags_talk",
+      "tab": "items",
+      "label": "Ability: Talk",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x10"
+    },
+    {
+      "key": "ability_flags_pull",
+      "tab": "items",
+      "label": "Ability: Pull",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x08"
+    },
+    {
+      "key": "ability_flags_run",
+      "tab": "items",
+      "label": "Ability: Run",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x04"
+    },
+    {
+      "key": "ability_flags_swim",
+      "tab": "items",
+      "label": "Ability: Swim",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "ability_flags_pray",
+      "tab": "items",
+      "label": "Ability: Pray",
+      "kind": "flag",
+      "addr": "0x7EF379",
+      "symbol": "AbilityFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "ring_slot1",
+      "tab": "items",
+      "label": "Equipped ring (Slot 1)",
+      "kind": "value",
+      "addr": "0x7EF3A3",
+      "symbol": "RingSlot1",
+      "max": 10,
+      "names": [
+        "Empty",
+        "Reserved",
+        "Power",
+        "Armor",
+        "Heart",
+        "Light",
+        "Blast",
+        "Steadfast",
+        "Mana",
+        "Charge",
+        "Whisp"
+      ]
+    },
+    {
+      "key": "magicrings_power",
+      "tab": "items",
+      "label": "Ring owned: Power",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x20"
+    },
+    {
+      "key": "magicrings_armor",
+      "tab": "items",
+      "label": "Ring owned: Armor",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x10"
+    },
+    {
+      "key": "magicrings_heart",
+      "tab": "items",
+      "label": "Ring owned: Heart",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x08"
+    },
+    {
+      "key": "magicrings_light",
+      "tab": "items",
+      "label": "Ring owned: Light",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x04"
+    },
+    {
+      "key": "magicrings_blast",
+      "tab": "items",
+      "label": "Ring owned: Blast",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x02"
+    },
+    {
+      "key": "magicrings_steadfast",
+      "tab": "items",
+      "label": "Ring owned: Steadfast",
+      "kind": "flag",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS",
+      "mask": "0x01"
+    },
+    {
+      "key": "magicrings_ex_mana",
+      "tab": "items",
+      "label": "Ring owned: Mana",
+      "kind": "flag",
+      "addr": "0x7EF46A",
+      "symbol": "MAGICRINGS_EX",
+      "mask": "0x01"
+    },
+    {
+      "key": "magicrings_ex_charge",
+      "tab": "items",
+      "label": "Ring owned: Charge",
+      "kind": "flag",
+      "addr": "0x7EF46A",
+      "symbol": "MAGICRINGS_EX",
+      "mask": "0x02"
+    },
+    {
+      "key": "magicrings_ex_whisp",
+      "tab": "items",
+      "label": "Ring owned: Whisp",
+      "kind": "flag",
+      "addr": "0x7EF46A",
+      "symbol": "MAGICRINGS_EX",
+      "mask": "0x04"
+    },
+    {
+      "key": "foundrings_raw",
+      "tab": "items",
+      "label": "Rings found ($7EF3A1)",
+      "kind": "bits",
+      "addr": "0x7EF3A1",
+      "symbol": "FOUNDRINGS"
+    },
+    {
+      "key": "magicrings_raw",
+      "tab": "items",
+      "label": "Rings owned ($7EF3A2)",
+      "kind": "bits",
+      "addr": "0x7EF3A2",
+      "symbol": "MAGICRINGS"
+    },
+    {
+      "key": "foundrings_ex_raw",
+      "tab": "items",
+      "label": "Rings found EX ($7EF469)",
+      "kind": "bits",
+      "addr": "0x7EF469",
+      "symbol": "FOUNDRINGS_EX"
+    },
+    {
+      "key": "magicrings_ex_raw",
+      "tab": "items",
+      "label": "Rings owned EX ($7EF46A)",
+      "kind": "bits",
+      "addr": "0x7EF46A",
+      "symbol": "MAGICRINGS_EX"
+    },
+    {
+      "key": "deku_sticks",
+      "tab": "items",
+      "label": "Deku sticks",
+      "kind": "value",
+      "addr": "0x7EF395",
+      "symbol": "DekuSticks",
+      "max": 30
+    },
+    {
+      "key": "bananas",
+      "tab": "items",
+      "label": "Bananas",
+      "kind": "value",
+      "addr": "0x7EF38B",
+      "symbol": "Bananas",
+      "max": 10
+    },
+    {
+      "key": "rock_meat_count",
+      "tab": "items",
+      "label": "Rock Meat",
+      "kind": "value",
+      "addr": "0x7EF38F",
+      "symbol": "RockMeatCount",
+      "max": 10
+    },
+    {
+      "key": "pineapples",
+      "tab": "items",
+      "label": "Pineapples",
+      "kind": "value",
+      "addr": "0x7EF38D",
+      "symbol": "Pineapples",
+      "max": 20
+    },
+    {
+      "key": "seashells",
+      "tab": "items",
+      "label": "Seashells",
+      "kind": "value",
+      "addr": "0x7EF391",
+      "symbol": "Seashells",
+      "max": 20
+    },
+    {
+      "key": "honeycomb",
+      "tab": "items",
+      "label": "Honeycomb",
+      "kind": "value",
+      "addr": "0x7EF393",
+      "symbol": "Honeycomb",
+      "max": 20
+    },
+    {
+      "key": "flute",
+      "tab": "songs",
+      "label": "Ocarina level (1=flute, 2-7=songs)",
+      "kind": "value",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "max": 7
+    },
+    {
+      "key": "flute_song_of_healing",
+      "tab": "songs",
+      "label": "Song 1: Song of Healing",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 2
+    },
+    {
+      "key": "flute_song_of_storms",
+      "tab": "songs",
+      "label": "Song 2: Song of Storms",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 3
+    },
+    {
+      "key": "flute_song_of_soaring",
+      "tab": "songs",
+      "label": "Song 3: Song of Soaring",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 4
+    },
+    {
+      "key": "flute_song_of_time",
+      "tab": "songs",
+      "label": "Song 4: Song of Time",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 5
+    },
+    {
+      "key": "flute_song_of_secrets",
+      "tab": "songs",
+      "label": "Song 5: Song of Secrets",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 6
+    },
+    {
+      "key": "side_quest_progress2_epona_s_song",
+      "tab": "songs",
+      "label": "Song 6: Epona's Song ($7EF3D8)",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x02"
+    },
+    {
+      "key": "flute_elegy_of_stone",
+      "tab": "songs",
+      "label": "Elegy of Stone (count 7)",
+      "kind": "song",
+      "addr": "0x7EF34C",
+      "symbol": "Flute",
+      "threshold": 7
+    },
+    {
+      "key": "saved_ocarina_song",
+      "tab": "songs",
+      "label": "Saved Ocarina song",
+      "kind": "value",
+      "addr": "0x7EF3AB",
+      "symbol": "SavedOcarinaSong",
+      "max": 6,
+      "names": [
+        "Unset",
+        "Healing",
+        "Storms",
+        "Soaring",
+        "Time",
+        "Secrets",
+        "Stone"
+      ]
+    },
+    {
+      "key": "sky_soaring_learned",
+      "tab": "songs",
+      "label": "Sky Soaring learned ($A5)",
+      "kind": "value",
+      "addr": "0x7EF3B2",
+      "symbol": "SkySoaringLearned",
+      "max": 165,
+      "toggle": [
+        "0x00",
+        "0xA5"
+      ]
+    },
+    {
+      "key": "song_bits_healing",
+      "tab": "songs",
+      "label": "SongBit: Healing ($7EF3B1)",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x01",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_storms",
+      "tab": "songs",
+      "label": "SongBit: Storms",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x02",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_soaring",
+      "tab": "songs",
+      "label": "SongBit: Soaring",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x04",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        },
+        {
+          "when": "set",
+          "addr": "0x7EF3B2",
+          "op": "value",
+          "value": "0xA5"
+        },
+        {
+          "when": "set",
+          "addr": "0x7EF412",
+          "op": "raise",
+          "value": "0x01"
+        },
+        {
+          "when": "clear",
+          "addr": "0x7EF3B2",
+          "op": "value",
+          "value": "0x00",
+          "if_equals": "0xA5"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_time",
+      "tab": "songs",
+      "label": "SongBit: Time",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x08",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_secrets",
+      "tab": "songs",
+      "label": "SongBit: Secrets",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x10",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_epona",
+      "tab": "songs",
+      "label": "SongBit: Epona",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x20",
+      "also": [
+        {
+          "when": "set",
+          "addr": "0x7EF3B1",
+          "op": "set_bits",
+          "value": "0x80"
+        }
+      ]
+    },
+    {
+      "key": "song_bits_active",
+      "tab": "songs",
+      "label": "SongBits: Active ($80)",
+      "kind": "flag",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits",
+      "mask": "0x80"
+    },
+    {
+      "key": "song_bits_raw",
+      "tab": "songs",
+      "label": "SongBits raw ($7EF3B1)",
+      "kind": "bits",
+      "addr": "0x7EF3B1",
+      "symbol": "SongBits"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_0",
+      "tab": "songs",
+      "label": "Travel spot 0 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x01"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_1",
+      "tab": "songs",
+      "label": "Travel spot 1 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x02"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_2",
+      "tab": "songs",
+      "label": "Travel spot 2 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x04"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_3",
+      "tab": "songs",
+      "label": "Travel spot 3 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x08"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_4",
+      "tab": "songs",
+      "label": "Travel spot 4 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x10"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_5",
+      "tab": "songs",
+      "label": "Travel spot 5 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x20"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_6",
+      "tab": "songs",
+      "label": "Travel spot 6 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x40"
+    },
+    {
+      "key": "travel_spots_visited_travel_spot_7",
+      "tab": "songs",
+      "label": "Travel spot 7 ($7EF412)",
+      "kind": "flag",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited",
+      "mask": "0x80"
+    },
+    {
+      "key": "travel_spots_visited_raw",
+      "tab": "songs",
+      "label": "TravelSpotsVisited raw",
+      "kind": "bits",
+      "addr": "0x7EF412",
+      "symbol": "TravelSpotsVisited"
+    },
+    {
+      "key": "special_travel_spots_visited_korok_cove",
+      "tab": "songs",
+      "label": "SpecialTravel: Korok Cove",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x01"
+    },
+    {
+      "key": "special_travel_spots_visited_royal_garrison",
+      "tab": "songs",
+      "label": "SpecialTravel: Royal Garrison",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x02"
+    },
+    {
+      "key": "special_travel_spots_visited_zora_quay",
+      "tab": "songs",
+      "label": "SpecialTravel: Zora Quay",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x04"
+    },
+    {
+      "key": "special_travel_spots_visited_goron_coast",
+      "tab": "songs",
+      "label": "SpecialTravel: Goron Coast",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x08"
+    },
+    {
+      "key": "special_travel_spots_visited_crescent_island",
+      "tab": "songs",
+      "label": "SpecialTravel: Crescent Island",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x10"
+    },
+    {
+      "key": "special_travel_spots_visited_courage_island",
+      "tab": "songs",
+      "label": "SpecialTravel: Courage Island",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x20"
+    },
+    {
+      "key": "special_travel_spots_visited_frost_glacier",
+      "tab": "songs",
+      "label": "SpecialTravel: Frost Glacier",
+      "kind": "flag",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "mask": "0x40"
+    },
+    {
+      "key": "special_travel_spots_visited",
+      "tab": "songs",
+      "label": "SpecialTravelSpots ($7EF438)",
+      "kind": "value",
+      "addr": "0x7EF438",
+      "symbol": "SpecialTravelSpotsVisited",
+      "max": 127
+    },
+    {
+      "key": "abyss_travel_spots_visited_raw",
+      "tab": "songs",
+      "label": "AbyssTravelSpots ($7EF43A)",
+      "kind": "bits",
+      "addr": "0x7EF43A",
+      "symbol": "AbyssTravelSpotsVisited"
+    },
+    {
+      "key": "korl_unlocked",
+      "tab": "songs",
+      "label": "King of Red Lions ($7EF439)",
+      "kind": "value",
+      "addr": "0x7EF439",
+      "symbol": "KORL_Unlocked",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "crystals_d1_mushroom_grotto",
+      "tab": "dungeons",
+      "label": "Crystal: D1 Mushroom Grotto",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x02"
+    },
+    {
+      "key": "crystals_d2_tail_palace",
+      "tab": "dungeons",
+      "label": "Crystal: D2 Tail Palace",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x10"
+    },
+    {
+      "key": "crystals_d3_kalyxo_castle",
+      "tab": "dungeons",
+      "label": "Crystal: D3 Kalyxo Castle",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x40"
+    },
+    {
+      "key": "crystals_d4_zora_temple",
+      "tab": "dungeons",
+      "label": "Crystal: D4 Zora Temple",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x20"
+    },
+    {
+      "key": "crystals_d5_glacia_estate",
+      "tab": "dungeons",
+      "label": "Crystal: D5 Glacia Estate",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x04"
+    },
+    {
+      "key": "crystals_d6_goron_mines",
+      "tab": "dungeons",
+      "label": "Crystal: D6 Goron Mines",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x01"
+    },
+    {
+      "key": "crystals_d7_dragon_ship",
+      "tab": "dungeons",
+      "label": "Crystal: D7 Dragon Ship",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x08"
+    },
+    {
+      "key": "crystals_d8_sky_essence",
+      "tab": "dungeons",
+      "label": "Crystal: D8 Sky Essence",
+      "kind": "flag",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals",
+      "mask": "0x80"
+    },
+    {
+      "key": "crystals_raw",
+      "tab": "dungeons",
+      "label": "Crystals raw ($7EF37A)",
+      "kind": "bits",
+      "addr": "0x7EF37A",
+      "symbol": "Crystals"
+    },
+    {
+      "key": "pendants_wisdom_red",
+      "tab": "dungeons",
+      "label": "Pendant: Wisdom (Red)",
+      "kind": "flag",
+      "addr": "0x7EF374",
+      "symbol": "Pendants",
+      "mask": "0x01"
+    },
+    {
+      "key": "pendants_power_blue",
+      "tab": "dungeons",
+      "label": "Pendant: Power (Blue)",
+      "kind": "flag",
+      "addr": "0x7EF374",
+      "symbol": "Pendants",
+      "mask": "0x02"
+    },
+    {
+      "key": "pendants_courage_green",
+      "tab": "dungeons",
+      "label": "Pendant: Courage (Green)",
+      "kind": "flag",
+      "addr": "0x7EF374",
+      "symbol": "Pendants",
+      "mask": "0x04"
+    },
+    {
+      "key": "pendants_raw",
+      "tab": "dungeons",
+      "label": "Pendants raw ($7EF374)",
+      "kind": "bits",
+      "addr": "0x7EF374",
+      "symbol": "Pendants"
+    },
+    {
+      "key": "dungeon_scrolls_d1_mushroom_grotto",
+      "tab": "dungeons",
+      "label": "Scroll: D1 Mushroom Grotto",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x01"
+    },
+    {
+      "key": "dungeon_scrolls_d2_tail_palace",
+      "tab": "dungeons",
+      "label": "Scroll: D2 Tail Palace",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x02"
+    },
+    {
+      "key": "dungeon_scrolls_d3_kalyxo_castle",
+      "tab": "dungeons",
+      "label": "Scroll: D3 Kalyxo Castle",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x04"
+    },
+    {
+      "key": "dungeon_scrolls_d4_zora_temple",
+      "tab": "dungeons",
+      "label": "Scroll: D4 Zora Temple",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x08"
+    },
+    {
+      "key": "dungeon_scrolls_d5_glacia_estate",
+      "tab": "dungeons",
+      "label": "Scroll: D5 Glacia Estate",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x10"
+    },
+    {
+      "key": "dungeon_scrolls_d6_goron_mines",
+      "tab": "dungeons",
+      "label": "Scroll: D6 Goron Mines",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x20"
+    },
+    {
+      "key": "dungeon_scrolls_d7_dragon_ship",
+      "tab": "dungeons",
+      "label": "Scroll: D7 Dragon Ship",
+      "kind": "flag",
+      "addr": "0x7EF398",
+      "symbol": "DungeonScrolls",
+      "mask": "0x40"
+    },
+    {
+      "key": "water_gate_states_legacy_gate_27",
+      "tab": "dungeons",
+      "label": "WaterGate: Legacy gate 27",
+      "kind": "flag",
+      "addr": "0x7EF411",
+      "symbol": "WaterGateStates",
+      "mask": "0x01"
+    },
+    {
+      "key": "water_gate_states_legacy_gate_25",
+      "tab": "dungeons",
+      "label": "WaterGate: Legacy gate 25",
+      "kind": "flag",
+      "addr": "0x7EF411",
+      "symbol": "WaterGateStates",
+      "mask": "0x02"
+    },
+    {
+      "key": "water_gate_states_d4_reservoir_high",
+      "tab": "dungeons",
+      "label": "WaterGate: D4 Reservoir High",
+      "kind": "flag",
+      "addr": "0x7EF411",
+      "symbol": "WaterGateStates",
+      "mask": "0x04"
+    },
+    {
+      "key": "water_gate_states_d4_service_released",
+      "tab": "dungeons",
+      "label": "WaterGate: D4 Service Released",
+      "kind": "flag",
+      "addr": "0x7EF411",
+      "symbol": "WaterGateStates",
+      "mask": "0x08"
+    },
+    {
+      "key": "water_gate_states_d4_inlet_released",
+      "tab": "dungeons",
+      "label": "WaterGate: D4 Inlet Released",
+      "kind": "flag",
+      "addr": "0x7EF411",
+      "symbol": "WaterGateStates",
+      "mask": "0x10"
+    },
+    {
+      "key": "tingle_maps_raw",
+      "tab": "dungeons",
+      "label": "TingleMaps ($7EF396)",
+      "kind": "bits",
+      "addr": "0x7EF396",
+      "symbol": "TingleMaps"
+    },
+    {
+      "key": "tingle_id",
+      "tab": "dungeons",
+      "label": "TingleId (next map 0-7)",
+      "kind": "value",
+      "addr": "0x7EF397",
+      "symbol": "TingleId",
+      "max": 7
+    },
+    {
+      "key": "current_keys",
+      "tab": "dungeons",
+      "label": "Current dungeon keys",
+      "kind": "value",
+      "addr": "0x7EF36F",
+      "symbol": "CurrentKeys",
+      "max": 9
+    },
+    {
+      "key": "keys_sewer",
+      "tab": "dungeons",
+      "label": "Keys: Sewer",
+      "kind": "value",
+      "addr": "0x7EF37C",
+      "symbol": "KeysSewer",
+      "max": 9
+    },
+    {
+      "key": "keys_hyrule_castle",
+      "tab": "dungeons",
+      "label": "Keys: Hyrule Castle",
+      "kind": "value",
+      "addr": "0x7EF37D",
+      "symbol": "KeysHyruleCastle",
+      "max": 9
+    },
+    {
+      "key": "keys_eastern",
+      "tab": "dungeons",
+      "label": "Keys: Eastern (D1)",
+      "kind": "value",
+      "addr": "0x7EF37E",
+      "symbol": "KeysEastern",
+      "max": 9
+    },
+    {
+      "key": "keys_desert",
+      "tab": "dungeons",
+      "label": "Keys: Desert",
+      "kind": "value",
+      "addr": "0x7EF37F",
+      "symbol": "KeysDesert",
+      "max": 9
+    },
+    {
+      "key": "keys_agahnim",
+      "tab": "dungeons",
+      "label": "Keys: Agahnim",
+      "kind": "value",
+      "addr": "0x7EF380",
+      "symbol": "KeysAgahnim",
+      "max": 9
+    },
+    {
+      "key": "keys_swamp",
+      "tab": "dungeons",
+      "label": "Keys: Swamp",
+      "kind": "value",
+      "addr": "0x7EF381",
+      "symbol": "KeysSwamp",
+      "max": 9
+    },
+    {
+      "key": "keys_palace_of_darkness",
+      "tab": "dungeons",
+      "label": "Keys: Palace of Darkness",
+      "kind": "value",
+      "addr": "0x7EF382",
+      "symbol": "KeysPalaceOfDarkness",
+      "max": 9
+    },
+    {
+      "key": "keys_misery_mire",
+      "tab": "dungeons",
+      "label": "Keys: Misery Mire",
+      "kind": "value",
+      "addr": "0x7EF383",
+      "symbol": "KeysMiseryMire",
+      "max": 9
+    },
+    {
+      "key": "keys_skull_woods",
+      "tab": "dungeons",
+      "label": "Keys: Skull Woods",
+      "kind": "value",
+      "addr": "0x7EF384",
+      "symbol": "KeysSkullWoods",
+      "max": 9
+    },
+    {
+      "key": "keys_ice_palace",
+      "tab": "dungeons",
+      "label": "Keys: Ice Palace",
+      "kind": "value",
+      "addr": "0x7EF385",
+      "symbol": "KeysIcePalace",
+      "max": 9
+    },
+    {
+      "key": "keys_tower_of_hera",
+      "tab": "dungeons",
+      "label": "Keys: Tower of Hera",
+      "kind": "value",
+      "addr": "0x7EF386",
+      "symbol": "KeysTowerOfHera",
+      "max": 9
+    },
+    {
+      "key": "keys_thieves_town",
+      "tab": "dungeons",
+      "label": "Keys: Thieves Town",
+      "kind": "value",
+      "addr": "0x7EF387",
+      "symbol": "KeysThievesTown",
+      "max": 9
+    },
+    {
+      "key": "keys_turtle_rock",
+      "tab": "dungeons",
+      "label": "Keys: Turtle Rock",
+      "kind": "value",
+      "addr": "0x7EF388",
+      "symbol": "KeysTurtleRock",
+      "max": 9
+    },
+    {
+      "key": "keys_ganons_tower",
+      "tab": "dungeons",
+      "label": "Keys: Ganons Tower",
+      "kind": "value",
+      "addr": "0x7EF389",
+      "symbol": "KeysGanonsTower",
+      "max": 9
+    },
+    {
+      "key": "keys_dungeon1_c",
+      "tab": "dungeons",
+      "label": "Keys: Dungeon $1C ($7EF450)",
+      "kind": "value",
+      "addr": "0x7EF450",
+      "symbol": "KeysDungeon1C",
+      "max": 9
+    },
+    {
+      "key": "keys_dungeon1_e",
+      "tab": "dungeons",
+      "label": "Keys: Dungeon $1E ($7EF451)",
+      "kind": "value",
+      "addr": "0x7EF451",
+      "symbol": "KeysDungeon1E",
+      "max": 9
+    },
+    {
+      "key": "jabu_water_level",
+      "tab": "dungeons",
+      "label": "Jabu Water Level ($7EF482)",
+      "kind": "value",
+      "addr": "0x7EF482",
+      "symbol": "JabuWaterLevel",
+      "max": 2,
+      "names": [
+        "Drained",
+        "B1 Flooded",
+        "1F & B1 Flooded"
+      ]
+    },
+    {
+      "key": "compass_set1_raw",
+      "tab": "dungeons",
+      "label": "CompassSet1 ($7EF364)",
+      "kind": "bits",
+      "addr": "0x7EF364",
+      "symbol": "CompassSet1"
+    },
+    {
+      "key": "compass_set2_raw",
+      "tab": "dungeons",
+      "label": "CompassSet2 ($7EF365)",
+      "kind": "bits",
+      "addr": "0x7EF365",
+      "symbol": "CompassSet2"
+    },
+    {
+      "key": "big_key_set1_raw",
+      "tab": "dungeons",
+      "label": "BigKeySet1 ($7EF366)",
+      "kind": "bits",
+      "addr": "0x7EF366",
+      "symbol": "BigKeySet1"
+    },
+    {
+      "key": "big_key_set2_raw",
+      "tab": "dungeons",
+      "label": "BigKeySet2 ($7EF367)",
+      "kind": "bits",
+      "addr": "0x7EF367",
+      "symbol": "BigKeySet2"
+    },
+    {
+      "key": "dungeon_map_set1_raw",
+      "tab": "dungeons",
+      "label": "DungeonMapSet1 ($7EF368)",
+      "kind": "bits",
+      "addr": "0x7EF368",
+      "symbol": "DungeonMapSet1"
+    },
+    {
+      "key": "dungeon_map_set2_raw",
+      "tab": "dungeons",
+      "label": "DungeonMapSet2 ($7EF369)",
+      "kind": "bits",
+      "addr": "0x7EF369",
+      "symbol": "DungeonMapSet2"
+    },
+    {
+      "key": "game_state",
+      "tab": "story",
+      "label": "GameState ($7EF3C5)",
+      "kind": "value",
+      "addr": "0x7EF3C5",
+      "symbol": "GameState",
+      "max": 3,
+      "names": [
+        "Start",
+        "LoomBeach",
+        "KydrogComplete",
+        "FaroreRescued"
+      ]
+    },
+    {
+      "key": "intro_state",
+      "tab": "story",
+      "label": "IntroState ($7EF39E)",
+      "kind": "value",
+      "addr": "0x7EF39E",
+      "symbol": "IntroState",
+      "max": 7
+    },
+    {
+      "key": "map_icon",
+      "tab": "story",
+      "label": "MapIcon ($7EF3C7)",
+      "kind": "value",
+      "addr": "0x7EF3C7",
+      "symbol": "MapIcon",
+      "max": 9,
+      "names": [
+        "MakuTree",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "Fortress",
+        "TailPond"
+      ]
+    },
+    {
+      "key": "spawn_point",
+      "tab": "story",
+      "label": "SpawnPoint ($7EF3C8)",
+      "kind": "value",
+      "addr": "0x7EF3C8",
+      "symbol": "SpawnPoint",
+      "max": 7,
+      "names": [
+        "LinkHouse",
+        "Sanctuary",
+        "Prison",
+        "Uncle",
+        "Throne",
+        "OldManCave",
+        "OldManHome",
+        "GoronCkpt"
+      ]
+    },
+    {
+      "key": "saved_world_dark_world",
+      "tab": "story",
+      "label": "SavedWorld: Dark World ($40)",
+      "kind": "flag",
+      "addr": "0x7EF3CA",
+      "symbol": "SavedWorld",
+      "mask": "0x40"
+    },
+    {
+      "key": "follower_id",
+      "tab": "story",
+      "label": "FollowerId ($7EF3CC)",
+      "kind": "value",
+      "addr": "0x7EF3CC",
+      "symbol": "FollowerId",
+      "max": 15
+    },
+    {
+      "key": "story_progress_intro_complete",
+      "tab": "story",
+      "label": "OOSPROG: IntroComplete",
+      "kind": "flag",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress",
+      "mask": "0x01"
+    },
+    {
+      "key": "story_progress_hall_of_secrets",
+      "tab": "story",
+      "label": "OOSPROG: HallOfSecrets",
+      "kind": "flag",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress",
+      "mask": "0x02"
+    },
+    {
+      "key": "story_progress_pendant_quest",
+      "tab": "story",
+      "label": "OOSPROG: PendantQuest",
+      "kind": "flag",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress",
+      "mask": "0x04"
+    },
+    {
+      "key": "story_progress_village_elder_met",
+      "tab": "story",
+      "label": "OOSPROG: VillageElderMet",
+      "kind": "flag",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress",
+      "mask": "0x10"
+    },
+    {
+      "key": "story_progress_fortress_complete",
+      "tab": "story",
+      "label": "OOSPROG: FortressComplete",
+      "kind": "flag",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress",
+      "mask": "0x80"
+    },
+    {
+      "key": "story_progress_raw",
+      "tab": "story",
+      "label": "OOSPROG raw ($7EF3D6)",
+      "kind": "bits",
+      "addr": "0x7EF3D6",
+      "symbol": "StoryProgress"
+    },
+    {
+      "key": "story_progress2_impa_intro",
+      "tab": "story",
+      "label": "OOSPROG2: ImpaIntro",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x01"
+    },
+    {
+      "key": "story_progress2_sanctuary_visit",
+      "tab": "story",
+      "label": "OOSPROG2: SanctuaryVisit",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x02"
+    },
+    {
+      "key": "story_progress2_kydrog_encounter",
+      "tab": "story",
+      "label": "OOSPROG2: KydrogEncounter",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x04"
+    },
+    {
+      "key": "story_progress2_impa_left_house",
+      "tab": "story",
+      "label": "OOSPROG2: ImpaLeftHouse",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x08"
+    },
+    {
+      "key": "story_progress2_legacy_house_flag",
+      "tab": "story",
+      "label": "OOSPROG2: LegacyHouseFlag",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x10"
+    },
+    {
+      "key": "story_progress2_book_of_secrets",
+      "tab": "story",
+      "label": "OOSPROG2: BookOfSecrets",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x20"
+    },
+    {
+      "key": "story_progress2_fortune_teller_flip",
+      "tab": "story",
+      "label": "OOSPROG2: FortuneTellerFlip",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x40"
+    },
+    {
+      "key": "story_progress2_part0_storm_rain_dim",
+      "tab": "story",
+      "label": "OOSPROG2: Part0Storm (rain/dim)",
+      "kind": "flag",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2",
+      "mask": "0x80"
+    },
+    {
+      "key": "story_progress2_raw",
+      "tab": "story",
+      "label": "OOSPROG2 raw ($7EF3C6)",
+      "kind": "bits",
+      "addr": "0x7EF3C6",
+      "symbol": "StoryProgress2"
+    },
+    {
+      "key": "maku_tree_quest_met_link",
+      "tab": "story",
+      "label": "MakuTree: Met Link",
+      "kind": "flag",
+      "addr": "0x7EF3D4",
+      "symbol": "MakuTreeQuest",
+      "mask": "0x01"
+    },
+    {
+      "key": "maku_tree_quest_has_maku_seed",
+      "tab": "story",
+      "label": "MakuTree: Has Maku Seed",
+      "kind": "flag",
+      "addr": "0x7EF3D4",
+      "symbol": "MakuTreeQuest",
+      "mask": "0x02"
+    },
+    {
+      "key": "maku_tree_quest_raw",
+      "tab": "story",
+      "label": "MakuTreeQuest raw ($7EF3D4)",
+      "kind": "bits",
+      "addr": "0x7EF3D4",
+      "symbol": "MakuTreeQuest"
+    },
+    {
+      "key": "side_quest_progress_met_mask_salesman",
+      "tab": "story",
+      "label": "SideQuest: Met Mask Salesman",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x01"
+    },
+    {
+      "key": "side_quest_progress_cursed_cucco",
+      "tab": "story",
+      "label": "SideQuest: Cursed Cucco",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x02"
+    },
+    {
+      "key": "side_quest_progress_deku_scrub_found",
+      "tab": "story",
+      "label": "SideQuest: Deku Scrub Found",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x04"
+    },
+    {
+      "key": "side_quest_progress_got_mushroom",
+      "tab": "story",
+      "label": "SideQuest: Got Mushroom",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x08"
+    },
+    {
+      "key": "side_quest_progress_old_man_mountain",
+      "tab": "story",
+      "label": "SideQuest: Old Man Mountain",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x10"
+    },
+    {
+      "key": "side_quest_progress_goron_quest",
+      "tab": "story",
+      "label": "SideQuest: Goron Quest",
+      "kind": "flag",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress",
+      "mask": "0x20"
+    },
+    {
+      "key": "side_quest_progress_raw",
+      "tab": "story",
+      "label": "SideQuestProgress raw ($7EF3D7)",
+      "kind": "bits",
+      "addr": "0x7EF3D7",
+      "symbol": "SideQuestProgress"
+    },
+    {
+      "key": "side_quest_progress2_ranch_girl_ocarina",
+      "tab": "story",
+      "label": "SideQuest2: Ranch Girl (Ocarina)",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x01"
+    },
+    {
+      "key": "side_quest_progress2_epona_s_song_2",
+      "tab": "story",
+      "label": "SideQuest2: Epona's Song",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x02"
+    },
+    {
+      "key": "side_quest_progress2_song_of_healing",
+      "tab": "story",
+      "label": "SideQuest2: Song of Healing",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x04"
+    },
+    {
+      "key": "side_quest_progress2_fortune_teller",
+      "tab": "story",
+      "label": "SideQuest2: Fortune Teller",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x08"
+    },
+    {
+      "key": "side_quest_progress2_deku_soul_freed",
+      "tab": "story",
+      "label": "SideQuest2: Deku Soul Freed",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x10"
+    },
+    {
+      "key": "side_quest_progress2_tingle_met",
+      "tab": "story",
+      "label": "SideQuest2: Tingle Met",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x20"
+    },
+    {
+      "key": "side_quest_progress2_beanstalk_grown",
+      "tab": "story",
+      "label": "SideQuest2: Beanstalk Grown",
+      "kind": "flag",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2",
+      "mask": "0x40"
+    },
+    {
+      "key": "side_quest_progress2_raw",
+      "tab": "story",
+      "label": "SideQuestProgress2 raw ($7EF3D8)",
+      "kind": "bits",
+      "addr": "0x7EF3D8",
+      "symbol": "SideQuestProgress2"
+    },
+    {
+      "key": "kydrog_farore_removed",
+      "tab": "story",
+      "label": "KydrogFaroreRemoved ($7EF300)",
+      "kind": "value",
+      "addr": "0x7EF300",
+      "symbol": "KydrogFaroreRemoved",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "deku_mask_quest_done",
+      "tab": "story",
+      "label": "DekuMaskQuestDone ($7EF301)",
+      "kind": "value",
+      "addr": "0x7EF301",
+      "symbol": "DekuMaskQuestDone",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "zora_mask_quest_done",
+      "tab": "story",
+      "label": "ZoraMaskQuestDone ($7EF302)",
+      "kind": "value",
+      "addr": "0x7EF302",
+      "symbol": "ZoraMaskQuestDone",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "in_cut_scene_flag",
+      "tab": "story",
+      "label": "InCutSceneFlag ($7EF303)",
+      "kind": "value",
+      "addr": "0x7EF303",
+      "symbol": "InCutSceneFlag",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "elder_guide_stage",
+      "tab": "story",
+      "label": "ElderGuideStage ($7EF304)",
+      "kind": "value",
+      "addr": "0x7EF304",
+      "symbol": "ElderGuideStage",
+      "max": 15
+    },
+    {
+      "key": "zora_waterfall_hint",
+      "tab": "story",
+      "label": "ZoraWaterfallHint ($7EF305)",
+      "kind": "value",
+      "addr": "0x7EF305",
+      "symbol": "ZoraWaterfallHint",
+      "max": 1,
+      "owned": true
+    },
+    {
+      "key": "castle_ambush_flags_captured",
+      "tab": "story",
+      "label": "CastleAmbush: Captured",
+      "kind": "flag",
+      "addr": "0x7EF306",
+      "symbol": "CastleAmbushFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "castle_ambush_flags_escaped",
+      "tab": "story",
+      "label": "CastleAmbush: Escaped",
+      "kind": "flag",
+      "addr": "0x7EF306",
+      "symbol": "CastleAmbushFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "part00_flags_villager_b_shown",
+      "tab": "story",
+      "label": "Part00: Villager B shown",
+      "kind": "flag",
+      "addr": "0x7EF30F",
+      "symbol": "Part00Flags",
+      "mask": "0x01"
+    },
+    {
+      "key": "part00_flags_village_hole_checkpoint",
+      "tab": "story",
+      "label": "Part00: Village hole checkpoint",
+      "kind": "flag",
+      "addr": "0x7EF30F",
+      "symbol": "Part00Flags",
+      "mask": "0x02"
+    },
+    {
+      "key": "part00_flags_death_pending_b2",
+      "tab": "story",
+      "label": "Part00: Death pending B2",
+      "kind": "flag",
+      "addr": "0x7EF30F",
+      "symbol": "Part00Flags",
+      "mask": "0x04"
+    },
+    {
+      "key": "part00_flags_house_revisit_b2",
+      "tab": "story",
+      "label": "Part00: House revisit B2",
+      "kind": "flag",
+      "addr": "0x7EF30F",
+      "symbol": "Part00Flags",
+      "mask": "0x08"
+    },
+    {
+      "key": "dreams_wisdom_sealing_war",
+      "tab": "story",
+      "label": "Dream 1: Wisdom (Sealing War)",
+      "kind": "flag",
+      "addr": "0x7EF410",
+      "symbol": "Dreams",
+      "mask": "0x01"
+    },
+    {
+      "key": "dreams_power_oracle_s_choice",
+      "tab": "story",
+      "label": "Dream 2: Power (Oracle's Choice)",
+      "kind": "flag",
+      "addr": "0x7EF410",
+      "symbol": "Dreams",
+      "mask": "0x02"
+    },
+    {
+      "key": "dreams_courage_healing_rev",
+      "tab": "story",
+      "label": "Dream 3: Courage (Healing Rev)",
+      "kind": "flag",
+      "addr": "0x7EF410",
+      "symbol": "Dreams",
+      "mask": "0x04"
+    },
+    {
+      "key": "magic_bean_progress_planted",
+      "tab": "story",
+      "label": "Bean: Planted",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x01"
+    },
+    {
+      "key": "magic_bean_progress_pollinated",
+      "tab": "story",
+      "label": "Bean: Pollinated",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x02"
+    },
+    {
+      "key": "magic_bean_progress_watered",
+      "tab": "story",
+      "label": "Bean: Watered",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x04"
+    },
+    {
+      "key": "magic_bean_progress_day_1",
+      "tab": "story",
+      "label": "Bean: Day 1",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x08"
+    },
+    {
+      "key": "magic_bean_progress_day_2",
+      "tab": "story",
+      "label": "Bean: Day 2",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x10"
+    },
+    {
+      "key": "magic_bean_progress_day_3",
+      "tab": "story",
+      "label": "Bean: Day 3",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x20"
+    },
+    {
+      "key": "magic_bean_progress_complete",
+      "tab": "story",
+      "label": "Bean: Complete",
+      "kind": "flag",
+      "addr": "0x7EF39B",
+      "symbol": "MagicBeanProgress",
+      "mask": "0x40"
+    },
+    {
+      "key": "eon_owl_flags_arrival_talked",
+      "tab": "story",
+      "label": "EonOwl: Arrival talked",
+      "kind": "flag",
+      "addr": "0x7EF3A7",
+      "symbol": "EonOwlFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "eon_owl_flags_sword_talked",
+      "tab": "story",
+      "label": "EonOwl: Sword ($E6) talked",
+      "kind": "flag",
+      "addr": "0x7EF3A7",
+      "symbol": "EonOwlFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "wolf_dig_flags_ranch_cache",
+      "tab": "story",
+      "label": "WolfDig: Ranch cache",
+      "kind": "flag",
+      "addr": "0x7EF3A0",
+      "symbol": "WolfDigFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "eon_goron_quest_sentry_c_checked",
+      "tab": "story",
+      "label": "Goron: Sentry C checked",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x01"
+    },
+    {
+      "key": "eon_goron_quest_sentry_d_checked",
+      "tab": "story",
+      "label": "Goron: Sentry D checked",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x02"
+    },
+    {
+      "key": "eon_goron_quest_sentry_e_checked",
+      "tab": "story",
+      "label": "Goron: Sentry E checked",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x04"
+    },
+    {
+      "key": "eon_goron_quest_sentry_g_checked",
+      "tab": "story",
+      "label": "Goron: Sentry G checked",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x08"
+    },
+    {
+      "key": "eon_goron_quest_sentry_h_checked",
+      "tab": "story",
+      "label": "Goron: Sentry H checked",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x10"
+    },
+    {
+      "key": "eon_goron_quest_roll_call_hp_paid",
+      "tab": "story",
+      "label": "Goron: Roll Call HP paid",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x20"
+    },
+    {
+      "key": "eon_goron_quest_meat_feast_done",
+      "tab": "story",
+      "label": "Goron: Meat Feast done",
+      "kind": "flag",
+      "addr": "0x7EF3BE",
+      "symbol": "EonGoronQuest",
+      "mask": "0x80"
+    },
+    {
+      "key": "free_block_large_asked",
+      "tab": "story",
+      "label": "Richard: Asked",
+      "kind": "flag",
+      "addr": "0x7EF3C4",
+      "symbol": "FreeBlock_Large",
+      "mask": "0x01"
+    },
+    {
+      "key": "free_block_large_found_at_night",
+      "tab": "story",
+      "label": "Richard: Found at night",
+      "kind": "flag",
+      "addr": "0x7EF3C4",
+      "symbol": "FreeBlock_Large",
+      "mask": "0x02"
+    },
+    {
+      "key": "free_block_large_delivered",
+      "tab": "story",
+      "label": "Richard: Delivered",
+      "kind": "flag",
+      "addr": "0x7EF3C4",
+      "symbol": "FreeBlock_Large",
+      "mask": "0x04"
+    },
+    {
+      "key": "free_block_large_rewarded",
+      "tab": "story",
+      "label": "Richard: Rewarded",
+      "kind": "flag",
+      "addr": "0x7EF3C4",
+      "symbol": "FreeBlock_Large",
+      "mask": "0x08"
+    },
+    {
+      "key": "trading_quest_step",
+      "tab": "story",
+      "label": "Trading Quest Step ($7EF43D)",
+      "kind": "value",
+      "addr": "0x7EF43D",
+      "symbol": "TradingQuestStep",
+      "max": 10,
+      "names": [
+        "None",
+        "Yoshi Doll",
+        "Velvet Cloak",
+        "Pocket Watch",
+        "Ghost Shroom",
+        "Chateau Brew",
+        "Secret Diary",
+        "Lost Melody",
+        "Owl Quill",
+        "Moth Lantern",
+        "Secrets Seal"
+      ]
+    },
+    {
+      "key": "deku_village_quest_flags_met_king",
+      "tab": "story",
+      "label": "DekuVillage: Met King",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "deku_village_quest_flags_trial_active",
+      "tab": "story",
+      "label": "DekuVillage: Trial Active",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "deku_village_quest_flags_trial_won",
+      "tab": "story",
+      "label": "DekuVillage: Trial Won",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x04"
+    },
+    {
+      "key": "deku_village_quest_flags_king_blessed",
+      "tab": "story",
+      "label": "DekuVillage: King Blessed",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x08"
+    },
+    {
+      "key": "deku_village_quest_flags_merchant_gift",
+      "tab": "story",
+      "label": "DekuVillage: Merchant Gift",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x10"
+    },
+    {
+      "key": "deku_village_quest_flags_cursed",
+      "tab": "story",
+      "label": "DekuVillage: Cursed",
+      "kind": "flag",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags",
+      "mask": "0x20"
+    },
+    {
+      "key": "deku_village_quest_flags_raw",
+      "tab": "story",
+      "label": "DekuVillageQuest raw ($7EF456)",
+      "kind": "bits",
+      "addr": "0x7EF456",
+      "symbol": "DekuVillageQuestFlags"
+    },
+    {
+      "key": "eon_jabu_quest_raw",
+      "tab": "story",
+      "label": "EonJabuQuest ($7EF481)",
+      "kind": "bits",
+      "addr": "0x7EF481",
+      "symbol": "EonJabuQuest"
+    },
+    {
+      "key": "glacia_witches_flags_courtyard",
+      "tab": "story",
+      "label": "GlaciaWitches: Courtyard",
+      "kind": "flag",
+      "addr": "0x7EF483",
+      "symbol": "GlaciaWitchesFlags",
+      "mask": "0x01"
+    },
+    {
+      "key": "glacia_witches_flags_mountain",
+      "tab": "story",
+      "label": "GlaciaWitches: Mountain",
+      "kind": "flag",
+      "addr": "0x7EF483",
+      "symbol": "GlaciaWitchesFlags",
+      "mask": "0x02"
+    },
+    {
+      "key": "glacia_witches_flags_raw",
+      "tab": "story",
+      "label": "GlaciaWitches raw ($7EF483)",
+      "kind": "bits",
+      "addr": "0x7EF483",
+      "symbol": "GlaciaWitchesFlags"
+    }
+  ]
+}
