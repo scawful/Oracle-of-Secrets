@@ -46,6 +46,28 @@ class WindowSheetClaims(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("W3 $F2" in n and "skipped" in n for n in notes))
 
+    def test_window_worlds_move_a_map_to_world4(self):
+        spec = {"sheets": SPEC["sheets"] + [{"global_sheet": "0xFC", "source": "igloo.txt", "worlds": [4]}],
+                "window_worlds": [{"map": "0xBE", "world": 4},
+                                  {"map": "0x93", "world": 4, "flag": "ENABLE_MINISH_WORLD_CONTENT"},
+                                  {"room": "0x104", "world": 4}]}
+        inv = inventory(mBE=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                        mB0=([0, 0xFC] + [0] * 14, [0, 0, 0]),
+                        m93=([0, 0xFC] + [0] * 14, [0, 0, 0]))
+        disabled = cw.disabled_flags(spec, {})
+        self.assertEqual(disabled, frozenset({"ENABLE_MINISH_WORLD_CONTENT"}))
+        worlds = cw.map_worlds(spec, disabled)
+        self.assertEqual(worlds[0xBE], 4)
+        self.assertEqual(worlds[0x93], 2)  # flag off: default world
+        self.assertEqual(cw.map_worlds(spec)[0x93], 4)
+        # $BE now reads the World 4 row, so W2 $FC no longer reaches it.
+        errors, notes = cw.check(spec, {"W2 $FC": ["93", "B0"], "W4 $FC": ["BE"]},
+                                 cw.area_loads(inv), disabled)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("room $104 reads world 4" in n for n in notes))
+        errors, _ = cw.check(spec, {"W2 $FC": ["93", "B0", "BE"]}, cw.area_loads(inv), disabled)
+        self.assertTrue(any("W4 $FC" in e and "no claim" in e and "$BE" in e for e in errors))
+
     def test_used_row_without_claim_fails(self):
         inv = inventory(m36=([0xFC] + [0] * 15, [0, 0, 0]))
         errors, _ = self.run_check(inv, {})

@@ -40,6 +40,7 @@ import generate_hack_manifest as ghm  # noqa: E402
 import lz2  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 import sheet_codec  # noqa: E402
+import sheet_overrides  # noqa: E402
 import sheet_table  # noqa: E402
 import stage_gfx_sheet_reclaim as reclaim  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
@@ -422,6 +423,8 @@ class Gfx3BppWindowCompiledTests(unittest.TestCase):
         asm_src = f"""
 lorom
 !DISABLE_SPRITES = 0
+!DISABLE_DUNGEON = 1
+!ENABLE_MINISH_WORLD_CONTENT = 0
 !WALLSEL_GFX = 1
 org $5A8000
 Oracle_AbyssGbc_RemapBg:
@@ -456,47 +459,58 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
 
 ; Distinct pointers sharing global slot $DF across all 4 worlds + $FE in world=3
 org $5DFC00+(0*32)+0 : db $C7
-org $5DFC80+(0*32)+0 : db $AA
-org $5DFD00+(0*32)+0 : db $10
+org $5DFCA0+(0*32)+0 : db $AA
+org $5DFD40+(0*32)+0 : db $10
 
 org $5DFC00+(1*32)+0 : db $C7
-org $5DFC80+(1*32)+0 : db $BB
-org $5DFD00+(1*32)+0 : db $20
+org $5DFCA0+(1*32)+0 : db $BB
+org $5DFD40+(1*32)+0 : db $20
 
 org $5DFC00+(2*32)+0 : db $C7
-org $5DFC80+(2*32)+0 : db $CC
-org $5DFD00+(2*32)+0 : db $30
+org $5DFCA0+(2*32)+0 : db $CC
+org $5DFD40+(2*32)+0 : db $30
 
 org $5DFC00+(3*32)+0 : db $C7
-org $5DFC80+(3*32)+0 : db $DD
-org $5DFD00+(3*32)+0 : db $40
+org $5DFCA0+(3*32)+0 : db $DD
+org $5DFD40+(3*32)+0 : db $40
 
 org $5DFC00+(3*32)+($FE-$DF) : db $C5
-org $5DFC80+(3*32)+($FE-$DF) : db $EE
-org $5DFD00+(3*32)+($FE-$DF) : db $50
+org $5DFCA0+(3*32)+($FE-$DF) : db $EE
+org $5DFD40+(3*32)+($FE-$DF) : db $50
 
 ; Sky NPC sprite sheets ($F7 Loomi spr-rel $84, $F8 Wind Tribe spr-rel $85) in W2+W3
 ; sharing IDs with DW Windmill BG ($F7/$F8) in W1 without collision.
 org $5DFC00+(1*32)+($F7-$DF) : db $C7
-org $5DFC80+(1*32)+($F7-$DF) : db $9F
-org $5DFD00+(1*32)+($F7-$DF) : db $B9
+org $5DFCA0+(1*32)+($F7-$DF) : db $9F
+org $5DFD40+(1*32)+($F7-$DF) : db $B9
 
 org $5DFC00+(2*32)+($F7-$DF) : db $C4
-org $5DFC80+(2*32)+($F7-$DF) : db $80
-org $5DFD00+(2*32)+($F7-$DF) : db $00
+org $5DFCA0+(2*32)+($F7-$DF) : db $80
+org $5DFD40+(2*32)+($F7-$DF) : db $00
 
 org $5DFC00+(3*32)+($F7-$DF) : db $C4
-org $5DFC80+(3*32)+($F7-$DF) : db $80
-org $5DFD00+(3*32)+($F7-$DF) : db $00
+org $5DFCA0+(3*32)+($F7-$DF) : db $80
+org $5DFD40+(3*32)+($F7-$DF) : db $00
 
 org $5DFC00+(2*32)+($F8-$DF) : db $C4
-org $5DFC80+(2*32)+($F8-$DF) : db $84
-org $5DFD00+(2*32)+($F8-$DF) : db $80
+org $5DFCA0+(2*32)+($F8-$DF) : db $84
+org $5DFD40+(2*32)+($F8-$DF) : db $80
 
 org $5DFC00+(3*32)+($F8-$DF) : db $C4
-org $5DFC80+(3*32)+($F8-$DF) : db $84
-org $5DFD00+(3*32)+($F8-$DF) : db $80
+org $5DFCA0+(3*32)+($F8-$DF) : db $84
+org $5DFD40+(3*32)+($F8-$DF) : db $80
+
+; OOSG v2 World 4 (Minish): $DF claimed, $E1 unclaimed.
+org $5DFC00+(4*32)+0 : db $C8
+org $5DFCA0+(4*32)+0 : db $91
+org $5DFD40+(4*32)+0 : db $22
 """
+        # Source-spec window_worlds as sheet_overrides.py emits them. The
+        # fixture's !ENABLE_MINISH_WORLD_CONTENT = 0 drops the flagged rows.
+        asm_src += "\n".join(sheet_overrides.world_select_lines(
+            [(0x13, 4, "ENABLE_MINISH_WORLD_CONTENT"), (0xBE, 4, None)],
+            [(0x0C9, 0, None), (0x104, 4, None), (0x150, 2, "ENABLE_MINISH_WORLD_CONTENT")],
+        )) + "\n"
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
             rom, labels = _assemble(td_p, "gfx_window", buf, asm_src)
@@ -593,6 +607,51 @@ org $5DFD00+(3*32)+($F8-$DF) : db $80
                     self.assertEqual(fx.cpu.x, 0x3C)
                     self.assertEqual(fx.cpu.y, spr_y)
 
+            # 3c. OOSG v2 world-select: header, default map worlds identical to v1,
+            #     a map moved to World 4, room overrides, flag-off rows dropped.
+            hdr = rom[0x07FED0:0x07FEF0]
+            self.assertEqual(hdr[0:4], b"OOSG")
+            self.assertEqual(int.from_bytes(hdr[4:6], "little"), 2)
+            self.assertEqual((hdr[6], hdr[7], hdr[8]), (0xDF, 32, 5))
+            self.assertEqual(int.from_bytes(hdr[10:12], "little"), 0xA0)
+            self.assertEqual(int.from_bytes(hdr[0x1C:0x20], "little"), 0x5DFDE0)
+            self.assertEqual(labels["GfxSheet_EmptyStream"] - labels["GfxSheet_WindowIdx"], 46)
+            maps, rooms = gfx_ledger.read_oosg_world_select(bytes(rom))
+            self.assertEqual(maps, [4 if m == 0xBE else m >> 6 for m in range(0xC0)])
+            self.assertEqual(rooms, {0x0C9: 0, 0x104: 4})
+            sel = snes_to_pc(0x5DFDE0)
+            self.assertEqual(rom[sel + 0xC2 + 6:sel + 0x122], b"\xFF" * (0x60 - 6))
+            self.assertEqual(gfx_ledger.read_oosg_window_ptrs(bytes(rom))[4], {0xDF: snes_to_pc(0xC89122)})
+            for indoors, room, area, sid, exp in (
+                (0x00, 0x0000, 0xBE, 0xDF, 0xC89122),    # map $BE -> World 4 row
+                (0x00, 0x0000, 0xBE, 0xE1, empty_snes),  # World 4 row unclaimed -> empty stream
+                (0x00, 0x0000, 0xBF, 0xDF, 0xC7CC30),    # neighbour $BF stays World 2
+                (0x00, 0x0000, 0x13, 0xDF, 0xC7AA10),    # flag-off map entry: World 0
+                (0x01, 0x0104, 0x00, 0xDF, 0xC89122),    # room $104 -> World 4
+                (0x01, 0x00C9, 0x40, 0xDF, 0xC7AA10),    # room $0C9 -> World 0
+                (0x01, 0x0105, 0x00, 0xDF, 0xC7DD40),    # unlisted room: Dungeon
+                (0x01, 0x0150, 0x00, 0xDF, 0xC7DD40),    # flag-off room entry: Dungeon
+                (0x01, 0x0004, 0x00, 0xDF, 0xC7DD40),    # same low byte as $104: Dungeon
+                (0x00, 0x0104, 0xFF, 0xFA, 0xA3F2A2),    # $8A >= $C0 -> global row
+            ):
+                for fn_name, y_arg, dp in (
+                    ("GfxSheet_GetPtr_BgCA", sid, 0xC8),
+                    ("GfxSheet_GetPtr_Spr", sid - 0x73, 0x00),
+                    ("GfxSheet_GetPtr_SprCA", sid - 0x73, 0xC8),
+                ):
+                    fx = Fixture(lib, rom, labels)
+                    fx.put(0x7E001B, indoors)
+                    fx.put(0x7E00A0, room & 0xFF)
+                    fx.put(0x7E00A1, room >> 8)
+                    fx.put(0x7E008A, area)
+                    _run_call(fx, labels[fn_name], x=0x5A, y=y_arg, m16=False, x16=False, db=0x00, carry=True)
+                    msg = f"{fn_name} in={indoors} room=0x{room:03X} area=0x{area:02X} sid=0x{sid:02X}"
+                    self.assertEqual(read24(fx, dp), exp, msg)
+                    self.assertEqual(fx.cpu.x, 0x5A, msg)
+                    self.assertEqual(fx.cpu.y, y_arg, msg)
+                    self.assertTrue(fx.cpu.mf and fx.cpu.xf and fx.cpu.c, msg)
+                    self.assertEqual(fx.cpu.dp, 0x0000, msg)
+
             # 4. EonOwl, AbyssGbc_RemapBg, WallSel_RemapBg hooks preserved cleanly
             fx = Fixture(lib, rom, labels)
             fx.put(0x7E040A, 0x77)
@@ -611,11 +670,13 @@ org $5DFD00+(3*32)+($F8-$DF) : db $80
             staged = bytearray(rom)
             yaze_idx = 0 * 32 + (0xE5 - 0xDF)
             staged[snes_to_pc(0x5DFC00) + yaze_idx] = 0xC6
-            staged[snes_to_pc(0x5DFC80) + yaze_idx] = 0xAB
-            staged[snes_to_pc(0x5DFD00) + yaze_idx] = 0xCD
+            staged[snes_to_pc(0x5DFCA0) + yaze_idx] = 0xAB
+            staged[snes_to_pc(0x5DFD40) + yaze_idx] = 0xCD
             reasm_src = f"""
 lorom
 !DISABLE_SPRITES = 0
+!DISABLE_DUNGEON = 1
+!ENABLE_MINISH_WORLD_CONTENT = 0
 !WALLSEL_GFX = 0
 org $5A8000
 Oracle_AbyssGbc_RemapBg:
@@ -628,6 +689,30 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
             ptrs = gfx_ledger.read_oosg_window_ptrs(rom2)
             self.assertEqual(ptrs[0][0xDF], snes_to_pc(0xC7AA10))
             self.assertEqual(ptrs[0][0xE5], snes_to_pc(0xC6ABCD))
+            # A staged v2 base keeps its World 4 rows and world-select block.
+            self.assertEqual(ptrs[4], {0xDF: snes_to_pc(0xC89122)})
+            self.assertEqual(gfx_ledger.read_oosg_world_select(rom2), (maps, rooms))
+
+            # 6. A staged v1 base (yaze-saved v1 header + 4-world tables) upgrades to v2:
+            #    rows copied into the stride-$A0 planes, World 4 empty, default world-select.
+            v1 = bytearray(buf)
+            v1[0x07FED0:0x07FEF0] = (
+                b"OOSG" + (1).to_bytes(2, "little") + bytes((0xDF, 32, 4, 0))
+                + (0x80).to_bytes(2, "little") + (0x5DFC00).to_bytes(4, "little")
+                + (0x23FD00).to_bytes(4, "little") + (0x23FE00).to_bytes(4, "little")
+                + (0x23FF00).to_bytes(4, "little") + bytes(4)
+            )
+            for w, slot, ptr in ((0, 0xE5 - 0xDF, 0xC6ABCD), (3, 0xFE - 0xDF, 0xC5EE50), (2, 0, 0xC7CC30)):
+                for plane, shift in ((0, 16), (1, 8), (2, 0)):
+                    v1[snes_to_pc(0x5DFC00) + plane * 0x80 + w * 32 + slot] = (ptr >> shift) & 0xFF
+            rom3, _ = _assemble(td_p, "oosg_v1_upgrade", v1, reasm_src)
+            self.assertEqual(int.from_bytes(rom3[0x07FED4:0x07FED6], "little"), 2)
+            ptrs3 = gfx_ledger.read_oosg_window_ptrs(rom3)
+            self.assertEqual(ptrs3[0], {0xE5: snes_to_pc(0xC6ABCD)})
+            self.assertEqual(ptrs3[2], {0xDF: snes_to_pc(0xC7CC30)})
+            self.assertEqual(ptrs3[3], {0xFE: snes_to_pc(0xC5EE50)})
+            self.assertEqual(ptrs3[4], {})
+            self.assertEqual(gfx_ledger.read_oosg_world_select(rom3), ([m >> 6 for m in range(0xC0)], {}))
 
     def test_stage_gfx_sheet_reclaim_safety_and_fold_f6(self) -> None:
         base_rom = find_base_rom()
@@ -801,7 +886,10 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
             self.assertEqual(win["header_snes"], "0x0FFED0")
             self.assertEqual(win["window_tables_snes"], "0x5DFC00")
             self.assertEqual(win["window_tables_pc"], "0x2EFC00")
-            self.assertEqual(win["window_tables_size"], 384)
+            self.assertEqual(win["window_tables_size"], 480)
+            self.assertEqual(win["header_version"], 2)
+            self.assertEqual(win["world_count"], 5)
+            self.assertEqual(win["plane_stride"], 160)
             # Claimed window row bytes are tracked in owned_banks["0x5D"] + reserved_sheets;
             # OOSG header $0FFED0..$0FFEF0 is protected in protected_regions; unclaimed slots stay writable.
             prot_ranges = [(int(r["start"], 16), int(r["end"], 16)) for r in manifest["protected_regions"]["regions"]]
