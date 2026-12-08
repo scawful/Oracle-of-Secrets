@@ -101,6 +101,9 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("dw owextaux_aram(LynnaVillage)", all_music)
         self.assertIn("dw uwperm_aram(SubrosiaTheme)", all_music)
         self.assertIn("dw uwperm_aram(MermaidsCave)", all_music)
+        gsm = (REPO_ROOT / "Overworld" / "great_sea_music.asm").read_text(encoding="utf-8")
+        for sym in ("!TarmRuinsSongId", "!VillageSongId", "!SubrosiaSongId", "!MermaidsCaveSongId"):
+            self.assertIn(sym, gsm)
 
 
 if __name__ == "__main__":

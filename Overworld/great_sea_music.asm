@@ -26,10 +26,16 @@
 ; $0133/$0130 keep the logical area slot; only APUIO0 changes.
 ; @source usdasm/bank_00.asm:0080EE (.song_input)
 
-!GreatSeaSongAlias = $0C
-!GreatSeaSongId    = $10
-!SnowpeakSongAlias = $06
-!SnowpeakSongId    = $11
+!GreatSeaSongAlias   = $0C
+!GreatSeaSongId      = $10
+!SnowpeakSongAlias   = $06
+!SnowpeakSongId      = $11
+!TarmRuinsSongAlias  = $09 ; DW ($40-$7F) outdoors authored $09 -> OW $13 Tarm Ruins
+!TarmRuinsSongId     = $13
+!VillageSongAlias    = $05 ; LW ($00-$3F) outdoors authored $05 -> OW $14 Lynna Village
+!VillageSongId       = $14
+!SubrosiaSongId      = $05 ; DW ($40-$7F) indoor caves ($12) -> UW $05 Subrosia
+!MermaidsCaveSongId  = $06 ; D4 Zora Temple ($040C == $16) dungeon BGM ($11/$16) -> UW $06
 
 
 ; Keep the expanded handler out of bank $34's Finale/checkpoint tail.
@@ -58,6 +64,11 @@ NMI_GreatSeaSongRemap:
 
   .great_sea
   CMP.b #!SnowpeakSongAlias : BEQ .snowpeak
+  CMP.b #!TarmRuinsSongAlias : BNE + : JMP .tarm_ruins : +
+  CMP.b #!VillageSongAlias : BNE + : JMP .village : +
+  CMP.b #$12 : BNE + : JMP .dw_cave : +
+  CMP.b #$11 : BNE + : JMP .zora_dungeon : +
+  CMP.b #$16 : BNE + : JMP .zora_dungeon : +
   CMP.b #!GreatSeaSongAlias : BNE .send
     PHX
     LDX.b $1B : BNE .plain                 ; indoors: plain $0C
@@ -92,6 +103,68 @@ NMI_GreatSeaSongRemap:
     LDA.b #!SnowpeakSongAlias
     PLX
     BRA .send
+
+  .tarm_ruins
+    PHX
+    LDX.b $1B : BNE .plain_tarm
+    LDX.b $8A
+    CPX.b #$40 : BCC .plain_tarm
+    CPX.b #$80 : BCS .plain_tarm
+    LDA.l !OverworldMusicCache, X : AND.b #$0F
+    CMP.b #!TarmRuinsSongAlias : BNE .plain_tarm
+      LDA.b #!TarmRuinsSongId : STA.w $2140
+      LDA.b #!TarmRuinsSongAlias : STA.w $0133
+      PLX
+      RTL
+    .plain_tarm
+    LDA.b #!TarmRuinsSongAlias
+    PLX
+    JMP .send
+
+  .village
+    PHX
+    LDX.b $1B : BNE .plain_village
+    LDX.b $10
+    CPX.b #$08 : BCC .plain_village
+    CPX.b #$11 : BCS .plain_village
+    LDX.b $8A
+    CPX.b #$40 : BCS .plain_village
+    LDA.l !OverworldMusicCache, X : AND.b #$0F
+    CMP.b #!VillageSongAlias : BNE .plain_village
+      LDA.b #!VillageSongId : STA.w $2140
+      LDA.b #!VillageSongAlias : STA.w $0133
+      PLX
+      RTL
+    .plain_village
+    LDA.b #!VillageSongAlias
+    PLX
+    JMP .send
+
+  .dw_cave
+    PHX
+    LDX.b $1B : BEQ .plain_dw_cave         ; outdoors: plain $12 (Deku)
+    LDX.b $8A
+    CPX.b #$40 : BCC .plain_dw_cave        ; LW caves keep vanilla $12
+    CPX.b #$80 : BCS .plain_dw_cave
+      LDA.b #!SubrosiaSongId : STA.w $2140
+      LDA.b #$12 : STA.w $0133
+      PLX
+      RTL
+    .plain_dw_cave
+    LDA.b #$12
+    PLX
+    JMP .send
+
+  .zora_dungeon
+    PHA
+    LDA.b $1B : BEQ .plain_zora            ; outdoors: unchanged
+    LDA.w $040C : CMP.b #$16 : BNE .plain_zora ; D4 Zora Temple only
+      LDA.b #!MermaidsCaveSongId : STA.w $2140
+      PLA : STA.w $0133
+      RTL
+    .plain_zora
+    PLA
+    JMP .send
 }
 assert pc() <= $20EF80, "NMI area-song remap overruns the cold intro loader"
 pullpc
