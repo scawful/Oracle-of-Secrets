@@ -450,11 +450,11 @@ class CheckVramLayoutTests(unittest.TestCase):
             rep_71 = cvl.validate_repo(root)
             self.assertTrue(rep_71["ok"], rep_71["violations"])
 
-            bad_71_oob = dict(sync_kit, stream_bank="0x71", stream_slice=2)
+            bad_71_oob = dict(sync_kit, stream_bank="0x71", stream_slice=3)
             kit_path.write_text(json.dumps(bad_71_oob))
             rep_71_oob = cvl.validate_repo(root)
             self.assertFalse(rep_71_oob["ok"])
-            self.assertIn("stream_slice 2 out of range for bank $71", "\n".join(v["message"] for v in rep_71_oob["violations"]))
+            self.assertIn("stream_slice 3 out of range for bank $71", "\n".join(v["message"] for v in rep_71_oob["violations"]))
 
             bad_70_oob = dict(sync_kit, stream_bank="0x70", stream_slice=1)
             kit_path.write_text(json.dumps(bad_70_oob))

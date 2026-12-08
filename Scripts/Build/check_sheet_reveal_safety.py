@@ -181,10 +181,15 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
     decode_set = set(referenced_custom) | {0x3E, 0x45}
     sheet_chars = sic.decode_sheet_chars(rom, decode_set)
     oosg_sheet_chars: dict[tuple[int, int], list[tuple[int, ...]]] = {}
+    # World each map reads its window rows from (OOSG v2 world-select, else $8A>>6).
+    map_world = [m >> 6 for m in range(0xC0)]
     if len(rom) >= 0x120000:
         import gfx_ledger  # noqa: E402
         try:
             oosg_ptrs = gfx_ledger.read_oosg_window_ptrs(rom)
+            select = gfx_ledger.read_oosg_world_select(rom)
+            if select is not None:
+                map_world = select[0]
         except ValueError:
             oosg_ptrs = {}
         for world_idx, wmap in oosg_ptrs.items():
@@ -280,7 +285,7 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                     sh = sheets[slot]
                     if sh not in CUSTOM_SHEET_RANGE:
                         continue
-                    chars_for_sh = oosg_sheet_chars.get((m >> 6, sh)) or sheet_chars.get(sh)
+                    chars_for_sh = oosg_sheet_chars.get((map_world[m] if m < 0xC0 else m >> 6, sh)) or sheet_chars.get(sh)
                     px = chars_for_sh[local] if (chars_for_sh and local < len(chars_for_sh)) else None
                     is_blank = px is not None and not any(px)
                     base_px = (
