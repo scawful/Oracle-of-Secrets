@@ -66,6 +66,10 @@ endif
 ; Returns Carry SET if current screen/room is an authorized Sky/Temple Loomi location.
 Sprite_Loomi_IsAllowedLocation:
 {
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  JSL MinishWorld_IsAllowedLocation
+  RTS
+else
   LDA.b INDOORS : BNE .check_uw
     LDA.b OWSCR
     CMP.b #$84 : BCC .no
@@ -89,6 +93,7 @@ Sprite_Loomi_IsAllowedLocation:
     SEP #$20
   .yes
     SEC : RTS
+endif
 }
 
 Sprite_Loomi_Prep:
@@ -99,11 +104,17 @@ Sprite_Loomi_Prep:
     PLB : RTL
 
   .allowed
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  if !SKY_LOOMI_NMI_UPLOAD == 1
+    JSL MinishWorld_EnsureVramIfNotAbyss
+  endif
+else
   if !SKY_LOOMI_NMI_UPLOAD == 1
     JSL SkyLoomi_EnsureVramLoaded
   endif
+endif
   ; If SprSubtype was already set nonzero (e.g. dynamic spawner/test), honor it.
-  LDA.w SprSubtype, X : BNE .have_subtype
+  LDA.w SprSubtype, X : BEQ + : JMP .have_subtype : +
 
   ; Compute screen-local 16x16 tile coords: $00 = local_x (0..31), $01 = local_y (0..31)
   LDA.w SprXH, X : AND.b #$01 : ASL #4 : STA.b $00
@@ -133,6 +144,10 @@ Sprite_Loomi_Prep:
   .causeway_8e
     LDA.b #$06 : BRA .store_sub  ; Sun-Gold Lakitu Cloud-Rider Crossroads Guide
   .indoor_default
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+    JSL MinishWorld_ResolveIndoorPrep
+    BCS .store_sub
+endif
 if defined("SKY_D8_GATE_DEFINED")
     JSL SkyLoomi_ResolveIndoorPrep|$800000
     CMP.b #$FF : BNE .store_sub
@@ -149,9 +164,13 @@ endif
   STA.w SprSubtype, X
 
   .have_subtype
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  JSL MinishWorld_NormalizeSubtype
+else
   LDA.w SprSubtype, X : CMP.b #$09 : BCC +
     LDA.b #$00 : STA.w SprSubtype, X
   +
+endif
   TAY
   LDA.w .subtype_palette, Y : STA.w SprMiscG, X
   LDA.b #$00 : STA.w SprAction, X        ; Facing: 0=Down, 1=Up, 2=Right, 3=Left
@@ -187,6 +206,11 @@ endif
   ;     $00  $01  $02  $03  $04  $05  $06  $07  $08
   ;     SP4  SP3  SP6  SP5  SP4  SP3  SP6  SP4  SP4
   db    $08, $06, $0C, $0A, $08, $06, $0C, $08, $08
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  ;     $09  $0A  $0B  $0C  $0D  (Ground Minish — universal LW SP2/SP3/SP4)
+  ;     SP4  SP2  SP3  SP4  SP4
+  db    $08, $04, $06, $08, $08
+endif
 }
 
 Sprite_Loomi_Long:
@@ -197,9 +221,16 @@ Sprite_Loomi_Long:
     PLB : RTL
 
   .allowed
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  if !SKY_LOOMI_NMI_UPLOAD == 1
+    JSL MinishWorld_EnsureVramIfNotAbyss
+  endif
+  JSL MinishWorld_PreDrawGate : BCS .skip_shadow
+else
   if !SKY_LOOMI_NMI_UPLOAD == 1
     JSL SkyLoomi_EnsureVramLoaded
   endif
+endif
   JSR Sprite_Loomi_Draw
   BCS .skip_shadow
     ; Ground subtypes ($00-$03, $07-$08) draw vanilla small shadow
@@ -217,6 +248,11 @@ Sprite_Loomi_Long:
 
 Sprite_Loomi_Main:
 {
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  JSL MinishWorld_TryGroundMain : BCC .sky_main
+    RTS
+.sky_main
+endif
   ; Ground Loomi are solid NPCs; Lakitu Cloud-Riders hover above cloud chasms
   LDA.w SprSubtype, X : CMP.b #$04 : BCC .solid
   CMP.b #$07 : BCC .skip_solid
@@ -269,9 +305,14 @@ Sprite_Loomi_Draw:
   ;   4=Lakitu Front, 5=Lakitu Back, 6=Lakitu Right, 7=Lakitu Left
   ;   8=Elder Idle, 9=Elder Wave, 10=Feather Carrier
   LDA.w SprSubtype, X
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  CMP.b #$0C : BEQ .pose_elder
+  CMP.b #$09 : BCS .pose_ground
+endif
   CMP.b #$08 : BEQ .pose_feather
   CMP.b #$07 : BEQ .pose_elder
   CMP.b #$04 : BCS .pose_lakitu
+.pose_ground
     LDA.w SprAction, X : TAY : BRA .emit
   .pose_lakitu
     LDA.w SprAction, X : CLC : ADC.b #$04 : TAY : BRA .emit
@@ -584,6 +625,14 @@ SkyLoomi_CheckCtx:
   CMP.w #$0065 : BEQ .ok16
   CMP.w #$0129 : BCC .bad16
   CMP.w #$012E : BCC .ok16
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  CMP.w #$014B : BCC .bad16
+  CMP.w #$0150 : BCS .bad16
+  ; Never claim Slot 1 DMA in Eon Abyss ($7EF3CA == #$40)
+  SEP #$20
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .bad
+  SEC : RTS
+endif
 .bad16
   SEP #$20
 .bad
@@ -734,3 +783,5 @@ print "SkyLoomi Bank $67 end PC: ", pc, " (", dec(SkyLoomi_Bank67End-SkyLoomi_Ba
 assert pc() <= $67AC00, "SkyLoomi exceeded Bank $67 slice ($67A000..$67ABFF before RunningMan)"
 pullpc
 endif
+
+incsrc "Sprites/NPCs/minish_world_npcs.asm"

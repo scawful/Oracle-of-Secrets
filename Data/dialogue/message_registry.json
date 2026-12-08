@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x2AE",
-  "next_append_id": "0x2AF",
+  "current_expanded_end": "0x2B7",
+  "next_append_id": "0x2B8",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -469,6 +469,14 @@
       "expected_content": "authored",
       "owner": "act3-dialogue-pack",
       "purpose": "Approved Act III Story & Peacetime Dialogue Pack (scawful 2026-12-07 'approve all'): 0x29B-0x2A2 8 Book of Secrets ancient plaques & D8 Sky Tower scroll; 0x2A3-0x2A5 post-D7 Moblin Siege reactions (Wayward villager/elder + OW $0B Castle Guard); 0x2A6-0x2A7 Princess Zelda post-reveal (HoS $0012); 0x2A8-0x2A9 Old Maku Tree fallen/dying-breath Maku Seed (SW $80); 0x2AA-0x2AE post-credits Peacetime epilogues (Reborn Maku, Zelda, Link's House $33 sign, Wayward villager, Castle Guard). Hosted in Bank $2E (Core/act3_dialogue_pack.asm) and installed into $7F71C0+($29B..$2AE)*3 via MinishTutorialPointers to preserve Bank $2F headroom."
+    },
+    {
+      "start": "0x2AF",
+      "end": "0x2B7",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "minish-world-content",
+      "purpose": "Minish World Content & Interactions starter ground Minish NPC dialogue (!ENABLE_MINISH_WORLD_CONTENT, default 0): 0x2AF-0x2B0 Forest Minish (SelectReactionMessage default & >=3 crystals); 0x2B1 Town Minish; 0x2B2-0x2B3 Craft Minish (before/after KalyxoCraftDone); 0x2B4-0x2B5 Minish Elder (first meeting & repeat); 0x2B6 Eon Abyss GBC Picori (WORLDFLAG=$40); 0x2B7 Ground Minish Peacetime (!MakuTree_GameCleared). Hosted in Bank $68 (Sprites/NPCs/minish_world_npcs.asm) and installed into $7F71C0+($2AF..$2B7)*3 via MinishTutorialPointers when enabled to preserve Bank $2F headroom."
     }
   ]
 }

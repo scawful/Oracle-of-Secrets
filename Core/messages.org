@@ -2423,3 +2423,75 @@ You obtained Quarter Magic!
 [V]Walk tall, [L].
 [V]Kalyxo Castle
 [V]salutes you!
+
+** 2AF - !MinishMsg_ForestDefault (OOSR $014B-$014F — Forest Minish (default))
+[S:02]Oh! A big folk who
+[2]shrank to our size!
+[3]Welcome, little hero.[K]
+[V]Look for glowing pots
+[V]and mossy stumps to
+[V]slip into tiny rooms.
+
+** 2B0 - !MinishMsg_ForestMid (OOSR $014B-$014F — Forest Minish (3+ Crystals))
+[S:02]The roots hum with
+[2]the Essences you've
+[3]gathered, [L]![K]
+[V]Even beneath the
+[V]canopy, we Minish
+[V]feel Kalyxo waking.
+
+** 2B1 - !MinishMsg_TownDefault (OOSR $014B-$014F — Town Minish (default))
+[S:02]Shh! Big folk walk
+[2]right past our doors
+[3]without a clue![K]
+[V]We tidy their mills
+[V]and leave small gifts
+[V]in the tall grass.
+
+** 2B2 - !MinishMsg_CraftDefault (OOSR $014B-$014F — Craft Minish (default))
+[S:02]Tap, tap, polish!
+[2]Our tiny tools mend
+[3]gears big hands miss.[K]
+[V]Bring me a spark of
+[V]Kalyxo ore and I'll
+[V]tune your gear right!
+
+** 2B3 - !MinishMsg_CraftDone (OOSR $014B-$014F — Craft Minish (crafted))
+[S:02]Fine work, [L]!
+[2]That Kalyxo sheen
+[3]shines like new.[K]
+[V]Stop by our bench
+[V]anytime you shrink
+[V]down this way.
+
+** 2B4 - !MinishMsg_ElderIntro (OOSR $014B-$014F — Minish Elder (first meeting))
+[S:02]Welcome, [L]. Few
+[2]humans have walked
+[3]our hidden halls.[K]
+[V]Seek the shrines and
+[V]tiny crevices. Small
+[V]paths open big fates.
+
+** 2B5 - !MinishMsg_ElderRepeat (OOSR $014B-$014F — Minish Elder (repeat))
+[S:02]Remember, stay small
+[2]to speak with us, or
+[3]we'll duck from view.[K]
+[V]May the light of the
+[V]Essences guide your
+[V]steps, young hero.
+
+** 2B6 - !MinishMsg_AbyssPicori (OOSR $014B/$014C — Eon Abyss GBC Picori)
+[S:02]Eek! Even in this
+[2]dark reflection, a
+[3]Picori finds a nook![K]
+[V]Step on a magic stump
+[V]to shrink and slip
+[V]past Abyss walls.
+
+** 2B7 - !MinishMsg_Peacetime (OOSR $014B-$014F — Ground Minish (Peacetime))
+[S:02]Hurray, [L]! The
+[2]darkness lifted from
+[3]every root and roof![K]
+[V]Our hidden villages
+[V]celebrate Kalyxo's
+[V]newborn peace!

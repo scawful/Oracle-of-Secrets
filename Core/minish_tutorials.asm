@@ -61,6 +61,9 @@ MinishTutorialPointers:
   REP #$20
   JSL CrescentThieves_InstallMessagePointers
   JSL Act3Dialogue_InstallMessagePointers
+if !ENABLE_MINISH_WORLD_CONTENT == 1
+  JSL MinishWorld_InstallMessagePointers
+endif
   PLA
   ; Replay SEP #$30 / PLB / RTL; PLB consumes the original routine's PHB.
   SEP #$30

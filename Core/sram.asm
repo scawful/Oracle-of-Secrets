@@ -1271,11 +1271,28 @@ assert GbcDungeonBridgeFlags == $7EF487 && GbcExpandedSolvedBits+5 <= $7EF49F, "
 
 ; Lyra Sea Four-Isle Quests persistent flags ($7EF48D..$7EF48E, 2 bytes)
 ; Inside FreeBlock_Dreams ($7EF43E..$7EF49E), checksummed $7EF000-$7EF4FF,
-; strictly after GbcExpandedSolvedBits ($7EF488..$7EF48C). Leaves $7EF48F..$7EF49E free.
+; strictly after GbcExpandedSolvedBits ($7EF488..$7EF48C).
 !LYRA_SEA_QUESTS_SRAM_DEFINED = 1
 LyraSeaQuestFlags             = $7EF48D ; 1 byte (Q1 Stele/Dives/Capstone, Q2 Spring/FrogMask, Q3 WreckOpened)
 LyraSeaQuestFlags2            = $7EF48E ; 1 byte (Q4 RegattaWon/Gold, Q3 WreckMelted)
 assert LyraSeaQuestFlags == $7EF48D && LyraSeaQuestFlags2+1 <= $7EF49F, "LyraSeaQuestFlags SRAM overlapped $7EF49F"
+
+; Minish World Content & Interactions persistent flags ($7EF48F..$7EF490, 2 bytes)
+; Inside FreeBlock_Dreams ($7EF43E..$7EF49E), checksummed $7EF000-$7EF4FF,
+; zeroed on new-file init ($0CC321), strictly after LyraSeaQuestFlags2 ($7EF48E).
+; Leaves $7EF491..$7EF49E (14 bytes) free in FreeBlock_Dreams.
+!MINISH_WORLD_SRAM_DEFINED     = 1
+MinishWorldFlags               = $7EF48F ; 1 byte: Minish NPC & world progression bits
+  !MinishWorld_FirstShrinkSeen   = $01 ; bit 0 - First Minish greeting/interaction seen
+  !MinishWorld_MetElder          = $02 ; bit 1 - Met Minish Elder (subtype $0C)
+  !MinishWorld_CanopyHouseFound  = $04 ; bit 2 - Visited Forest of Dreams Canopy Minish House ($014D)
+  !MinishWorld_MillVaultSolved   = $08 ; bit 3 - Solved Yesterwind Mill Minish vault ($014B)
+  !MinishWorld_KalyxoCraftDone   = $10 ; bit 4 - Completed Kalyxo Craft Minish request
+  !MinishWorld_AbyssPicoriHelped = $20 ; bit 5 - Helped Eon Abyss GBC Picori (subtype $0D)
+  !MinishWorld_SecretCache1      = $40 ; bit 6 - Discovered Minish secret cache 1
+  !MinishWorld_SecretCache2      = $80 ; bit 7 - Discovered Minish secret cache 2
+MinishWorldFlags2              = $7EF490 ; 1 byte: reserved for future Minish World quests/caches
+assert MinishWorldFlags == $7EF48F && MinishWorldFlags2+1 <= $7EF49F, "MinishWorldFlags SRAM overlapped $7EF49F"
 
 ; =========================================================
 ; Jabu offering route & OOA water level state.
