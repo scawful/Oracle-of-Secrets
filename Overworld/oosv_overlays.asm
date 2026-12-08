@@ -24,24 +24,40 @@
 ;   +0x1C (4B): reserved1       = $00000000
 ;
 ; Profile Entry Layout (8 bytes/slot, 16 slots = 128 bytes at $5D:E080..$5D:E0FF):
-;   +0: cgadsub        (SNES $2131 mirror $9A)
-;   +1: cgwsel         (SNES $2130 mirror $99)
+;   +0: cgadsub        (SNES $2131 mirror $9A: $72=fg half-add, $32=sunbeams add,
+;                       $B2=shadow sub, $F2=shadow half-sub, $60=bg half-add, $20=bg add)
+;   +1: cgwsel         (SNES $2130 mirror $99: $82=subscreen color math)
 ;   +2: scroll_mode    (0=static, 1=parallax, 2=drift)
-;   +3: drift_vx       (signed 8-bit horizontal drift velocity)
-;   +4: drift_vy       (signed 8-bit vertical drift velocity)
-;   +5: hdma_preset    (0=none)
-;   +6: coldata_preset (0=none)
-;   +7: flags          (bit0=populated, bit1=backdrop_only, bit2=force_cgram0_black)
+;   +3: drift_vx       (signed int8 in 1/64 px/frame [$0400] units -> $0620/$E0)
+;   +4: drift_vy       (signed int8 in 1/64 px/frame [$0400] units -> $0622/$E6)
+;   +5: hdma_preset    (0=none, 1=Ch2 BG1HOFS parallax, 2=Ch2+Ch3 COLDATA gradient)
+;   +6: coldata_preset (0=none, 1=LW DM $4020/$8040, 2=DW Lava $4A26/$874A)
+;   +7: flags          (bit0=populated, bit1=backdrop_only, bit2=force_cgram0_black,
+;                       bit3=gust_wind_x, bit4=reassert_ppu_on_bgcolor)
 ; =============================================================================
 
-!OOSV_ENABLED         = 1
-!OOSV_HEADER_ADDR     = $5DE000
-!OOSV_BASE_ID         = $0090
-!OOSV_SLOT_COUNT      = $0010
-!OOSV_END_ID          = $00A0
-!OOSV_MAP32_HIGH_PTRS = $5DE020
-!OOSV_MAP32_LOW_PTRS  = $5DE050
-!OOSV_PROFILES_ADDR   = $5DE080
+!OOSV_ENABLED            = 1
+!OOSV_HEADER_ADDR        = $5DE000
+!OOSV_BASE_ID            = $0090
+!OOSV_SLOT_COUNT         = $0010
+!OOSV_END_ID             = $00A0
+!OOSV_MAP32_HIGH_PTRS    = $5DE020
+!OOSV_MAP32_LOW_PTRS     = $5DE050
+!OOSV_PROFILES_ADDR      = $5DE080
+
+; Named CGADSUB presets & profile flag bits for Track 1 / future overlay authors
+!OOSV_CGADSUB_FG_HALFADD = $72
+!OOSV_CGADSUB_SUNBEAMS   = $32
+!OOSV_CGADSUB_SHADOW_SUB = $B2
+!OOSV_CGADSUB_SHADOW_HSUB = $F2
+!OOSV_CGADSUB_BG_HALFADD = $60
+!OOSV_CGADSUB_BG_ADD     = $20
+
+!OOSV_FLAG_POPULATED     = $01
+!OOSV_FLAG_BACKDROP      = $02
+!OOSV_FLAG_FORCE_CGRAM0  = $04
+!OOSV_FLAG_GUST          = $08
+!OOSV_FLAG_REASSERT_PPU  = $10
 
 pushpc
 org $5DE000 ; @manifest-org-bank=$5D
@@ -53,7 +69,7 @@ OOSV_Header:
   dw !OOSV_SLOT_COUNT             ; +0x06: slot_count = 16 ($90..$9F)
   dw !OOSV_BASE_ID                ; +0x08: base_overlay_id = $0090
   dw $0008                        ; +0x0A: profile_stride = 8 bytes
-  dw $0001                        ; +0x0C: flags (bit 0 = map32 relocated)
+  dw $0003                        ; +0x0C: flags (bit0=map32 relocated, bit1=profiles active)
   dw $0000                        ; +0x0E: reserved0
   dl OOSV_Map32HighPtrs : db $00  ; +0x10: High Map32 pointer table
   dl OOSV_Map32LowPtrs  : db $00  ; +0x14: Low Map32 pointer table
@@ -102,26 +118,31 @@ OOSV_Map32LowPtrs:
   dl OOSV_Stream_9F_Low           ; $9F Rain
 assert pc() == $5DE080
 
-; 16 x 8-byte Unified Overlay Profile Table (initialized to match current
-; vanilla/Oracle behavior; Track 1 activates table-driven PPU dispatch).
+; 16 x 8-byte Unified Overlay Profile Table (active runtime source of truth
+; for Overworld_ReloadSubscreenOverlay, Overworld_LoadBGColorAndSubscreenOverlay,
+; OverlayDrift_FogOrSnow, and OverlayHdma_Update).
 ; Columns: cgadsub, cgwsel, scroll_mode, drift_vx, drift_vy, hdma_preset, coldata_preset, flags
 OOSV_Profiles:
-  db $00, $00, $00, $00, $00, $00, $00, $00 ; $90 (spare)
+  db $00, $00, $00, $00, $00, $00, $00, $00 ; $90 (spare — ready for sunbeams $32 / shadows $B2)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $91 (spare)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $92 (spare)
   db $72, $82, $00, $00, $00, $00, $00, $01 ; $93 Triforce curtain
-  db $60, $82, $01, $00, $00, $00, $00, $03 ; $94 Sky clouds (backdrop-only half-add)
-  db $20, $82, $01, $00, $00, $00, $00, $03 ; $95 Sky bg / Death Mountain
+if !ENABLE_SKY_OVERLAY_SOURCE_PROFILE == 1
+  db $60, $82, $01, $00, $00, $00, $00, $13 ; $94 Sky clouds (backdrop half-add + reassert PPU)
+else
+  db $72, $82, $00, $00, $00, $00, $00, $01 ; $94 Legacy bridge/MS2
+endif
+  db $20, $82, $01, $00, $00, $00, $01, $03 ; $95 Sky bg / Death Mountain (coldata_preset=1 $4020/$8040)
   db $20, $82, $01, $00, $00, $00, $00, $03 ; $96 Pyramid / Red Rock bg
-  db $72, $82, $01, $00, $00, $00, $00, $01 ; $97 Fog 1
+  db $72, $82, $02, $08, $08, $00, $00, $01 ; $97 Fog 1 (+0.125 X, +0.125 Y)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $98 (spare)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $99 (spare)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $9A (spare)
   db $00, $00, $00, $00, $00, $00, $00, $00 ; $9B (spare)
-  db $20, $82, $00, $00, $00, $00, $00, $03 ; $9C Lava bg
-  db $72, $82, $01, $00, $00, $00, $00, $01 ; $9D Fog 2 / Alpine Snow
+  db $20, $82, $00, $00, $00, $00, $02, $03 ; $9C Lava bg (coldata_preset=2 $4A26/$874A)
+  db $72, $82, $02, $0A, $DC, $00, $00, $09 ; $9D Fog 2 / Alpine Snow (+$2800/+$5800 gust X, -$9000 Y)
   db $72, $82, $00, $00, $00, $00, $00, $01 ; $9E Tree canopy
-  db $72, $82, $02, $00, $00, $00, $00, $01 ; $9F Rain
+  db $72, $82, $02, $00, $00, $00, $00, $01 ; $9F Rain (RainAnimation drives scroll)
 assert pc() == $5DE100
 
 ; Relocated LC-LZ2 compressed Map32 High/Low streams (1,431 bytes total)
@@ -213,6 +234,140 @@ OOSV_TailEvent_MigrateSave_Impl:
 }
 
 endif
+
+; =============================================================================
+; Track 1 — Table-Driven OOSV_Profiles Dispatch Helpers (Bank $5D)
+; =============================================================================
+
+; Called from Overworld_ReloadSubscreenOverlay ($02AF58, M=8, X=8).
+; Input:  $8C = selected overlay ID.
+; Output: $1C = $16 (OBJ+BG2+BG3 main), $99 = profile cgwsel (default $82),
+;         A = profile cgadsub (for deferred $9A write), Y = $01 ($1D enable) or $00.
+OOSV_ResolveReloadPpu:
+{
+  LDA.b #$16 : STA.b $1C
+  LDY.b #$01
+  LDA.b $8C
+  CMP.b #!OOSV_BASE_ID : BCC .fallback
+  CMP.b #!OOSV_END_ID  : BCS .fallback
+  SEC : SBC.b #!OOSV_BASE_ID
+  ASL #3 : TAX
+  LDA.l OOSV_Profiles+7, X
+  BIT.b #!OOSV_FLAG_POPULATED : BEQ .fallback
+    LDA.l OOSV_Profiles+1, X : STA.b $99
+    LDA.l OOSV_Profiles+0, X
+    RTL
+.fallback:
+  LDA.b #$82 : STA.b $99
+  LDA.b #$20
+  LDX.b $11 : CPX.b #$23 : BEQ .ret
+              CPX.b #$2C : BEQ .ret
+    LDY.b #$00
+.ret:
+  RTL
+}
+
+; Called from Overworld_LoadBGColorAndSubscreenOverlay ($0BFEB6, M=16, X=16).
+; Input:  A = active overlay ID ($8C & $00FF; already filtered != $9F, != $FF).
+; Preserves M=16, X=16 and A (overlay ID). Applies coldata_preset ($9C/$9D)
+; and optional TM/CGWSEL/CGADSUB re-assertion (flags bit 4).
+OOSV_ApplyBgColorProfile:
+{
+  PHA
+  CMP.w #!OOSV_BASE_ID : BCC .done
+  CMP.w #!OOSV_END_ID  : BCS .done
+  SEC : SBC.w #!OOSV_BASE_ID
+  ASL #3 : TAX
+  SEP #$20
+  LDA.l OOSV_Profiles+7, X
+  BIT.b #!OOSV_FLAG_POPULATED : BEQ .done_m8
+  BIT.b #!OOSV_FLAG_REASSERT_PPU : BEQ .check_coldata
+    LDA.b #$16 : STA.b $1C
+    LDA.l OOSV_Profiles+1, X : STA.b $99
+    LDA.l OOSV_Profiles+0, X : STA.b $9A
+.check_coldata:
+  LDA.l OOSV_Profiles+6, X
+  CMP.b #$01 : BEQ .coldata_lw_dm
+  CMP.b #$02 : BEQ .coldata_dw_lava
+  BRA .done_m8
+.coldata_lw_dm:
+  REP #$20
+  LDA.w #$4020 : STA.b $9C
+  LDA.w #$8040 : STA.b $9D
+  PLA : RTL
+.coldata_dw_lava:
+  REP #$20
+  LDA.w #$4A26 : STA.b $9C
+  LDA.w #$874A : STA.b $9D
+  PLA : RTL
+.done_m8:
+  REP #$20
+.done:
+  PLA : RTL
+}
+
+; Called from OverlayDrift_FogOrSnow ($02BD07 / $0EAF97, M=16, X=8, X = $8C).
+; Preserves M=16, X=8, and X. Applies signed drift_vy (+4) -> $0622/$E6 and
+; signed drift_vx (+3, with optional +$3000 gust on flags bit 3) -> $0620/$E0.
+OOSV_ApplyOverlayDrift:
+{
+  CPX.b #!OOSV_BASE_ID : BCS +
+    RTL
++ CPX.b #!OOSV_END_ID  : BCC +
+    RTL
++ PHX
+  SEP #$20
+  TXA : SEC : SBC.b #!OOSV_BASE_ID
+  ASL #3 : TAX
+  LDA.l OOSV_Profiles+7, X
+  BIT.b #!OOSV_FLAG_POPULATED : BNE +
+    REP #$20 : PLX : RTL
++
+
+  ; Vertical drift (drift_vy, signed int8 in $0400 = 1/64 px/frame units)
+  LDA.l OOSV_Profiles+4, X : BEQ .do_vx
+  BMI .vy_neg
+    REP #$20 : AND.w #$00FF : XBA : ASL #2 : PHA
+    LDA.w $0622 : CLC : ADC $01,S : STA.w $0622
+    LDA.b $E6   :       ADC.w #$0000 : STA.b $E6
+    PLA
+    SEP #$20
+    BRA .do_vx
+.vy_neg:
+    EOR.b #$FF : INC A
+    REP #$20 : AND.w #$00FF : XBA : ASL #2 : PHA
+    LDA.w $0622 : SEC : SBC $01,S : STA.w $0622
+    LDA.b $E6   :       SBC.w #$0000 : STA.b $E6
+    PLA
+    SEP #$20
+
+.do_vx:
+  ; Horizontal drift (drift_vx, signed int8 in $0400 units; +$3000 gust if flags&$08 && $1A&$40)
+  LDA.l OOSV_Profiles+3, X : BEQ .exit_m8
+  BMI .vx_neg
+    REP #$20 : AND.w #$00FF : XBA : ASL #2 : PHA
+    LDA.l OOSV_Profiles+7, X : AND.w #!OOSV_FLAG_GUST : BEQ .vx_add
+    LDA.b $1A : AND.w #$0040 : BEQ .vx_add
+      LDA $01,S : CLC : ADC.w #$3000 : STA $01,S
+.vx_add:
+    LDA.w $0620 : CLC : ADC $01,S : STA.w $0620
+    LDA.b $E0   :       ADC.w #$0000 : STA.b $E0
+    PLA : PLX : RTL
+.vx_neg:
+    EOR.b #$FF : INC A
+    REP #$20 : AND.w #$00FF : XBA : ASL #2 : PHA
+    LDA.w $0620 : SEC : SBC $01,S : STA.w $0620
+    LDA.b $E0   :       SBC.w #$0000 : STA.b $E0
+    PLA : PLX : RTL
+
+.exit_m8:
+  REP #$20
+  PLX
+.done:
+  RTL
+}
+
+incsrc "overlay_hdma.asm"
 
 OOSV_Bank5DEnd:
 assert pc() <= $5DFC00, "OOSV v1 overlay table exceeded Bank $5D slice ($5D:E000..$5D:FBFF)"

@@ -599,6 +599,10 @@
       "source_set": "shared",
       "path": "Overworld/oosv_overlays.asm"
     },
+    "shared:Overworld/overlay_hdma.asm": {
+      "source_set": "shared",
+      "path": "Overworld/overlay_hdma.asm"
+    },
     "shared:Dungeons/Objects/minecart_track_objects.asm": {
       "source_set": "shared",
       "path": "Dungeons/Objects/minecart_track_objects.asm"
@@ -5908,6 +5912,7 @@
       "save": "Not persisted.",
       "provenance": [
         "shared:Overworld/oosv_overlays.asm",
+        "shared:Overworld/overlay_hdma.asm",
         "shared:Overworld/overworld.asm"
       ],
       "aliases": [],
@@ -5917,7 +5922,32 @@
         "OOSV_Header:",
         "OOSV_Map32HighPtrs:",
         "OOSV_Map32LowPtrs:",
-        "OOSV_Profiles:"
+        "OOSV_Profiles:",
+        "OverlayHdma_Update:"
+      ]
+    },
+    {
+      "id": "overlay_hdma_wram_7edd88",
+      "owner": "Lens-safe Overworld Overlay HDMA Ch2/Ch3 transient WRAM ($7EDD88-$7EDD97)",
+      "space": "wram",
+      "base": 8314248,
+      "size": 16,
+      "status": "shared",
+      "condition": {
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "Volatile 16-byte WRAM block inside free gap ($7EDD88-$7EDDFF) strictly after GbcMech_WramEnd ($7EDD88) and below KingDodongo ($7EDE00). Holds dynamic 4-band BG1HOFS Mode-2 HDMA table and active preset byte.",
+      "reset": "Cleared by Intro_Clear1kbBlocksOfWRAM ($7EC000-$7EDFFF) and OverlayHdma_Disable.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Overworld/overlay_hdma.asm",
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "OverlayHdma_Bg1Table        = $7EDD88",
+        "OverlayHdma_ActivePreset    = $7EDD95",
+        "OverlayHdma_WramEnd         = $7EDD98"
       ]
     },
     {

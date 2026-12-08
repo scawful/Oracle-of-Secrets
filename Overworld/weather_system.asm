@@ -276,6 +276,9 @@ Weather_OverworldTail:
     LDA.b #$80 : STA.b $9E
 
 .after_tint:
+  if defined("OOSV_ENABLED")
+    JSL OverlayHdma_Update
+  endif
   ; Story Tier 2 Light Rain: convert reload/LoadAmbientSound SFX1=$01 -> calmer $03.
   LDA.b $1B : BNE .check_light_rain
   LDA.l Weather_Source : CMP.b #$01 : BNE .check_light_rain
