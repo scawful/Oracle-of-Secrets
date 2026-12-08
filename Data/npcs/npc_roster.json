@@ -899,7 +899,7 @@
         48,
         32
       ],
-      "oam_slots": 10,
+      "oam_slots": 7,
       "npc_role": "merchant",
       "trade_step": -1,
       "trade_give_step": -1,
@@ -917,7 +917,7 @@
           "y": "$0568"
         }
       ],
-      "notes": "Replaces the parked milk_cart + standing malon_market on the OW $11 road leg (17..19). Trots in place (A,B,A,C); talk reuses WaywardSub_MalonMarket_Main (milk sale + Postman parcel delivery). Draw reuses the parked cart's dx/dy and ground shadows.",
+      "notes": "Replaces the parked milk_cart + standing malon_market on the OW $11 road leg (17..19). Drives back and forth on the straight road east of the bridge (X $0380..$03B8), H-flips and rests at each end (long rest at the bridge), trots (A,B,A,C) only while moving and parks (frame A) while Link is within 64x48 px; talk reuses WaywardSub_MalonMarket_Main (milk sale + Postman parcel delivery). Bank $6B drawer: 6x16x16 body + 1x16x16 vanilla $6C shadow under the hooves (7 OAM slots; a wheel shadow would be hidden behind the wheel).",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",

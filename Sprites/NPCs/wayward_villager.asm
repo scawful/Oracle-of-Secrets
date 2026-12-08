@@ -817,7 +817,6 @@ WaywardNpc_DrawMilkCartLocal:
 
   ; Emit 4x 8x8 Ground Shadows (CHR $6C/$6D, Page 0 SP4 prop $28) mirrored by facing:
   ; Left ($05==0): (SX+14/+22, SX+3/+11); Right H-flip ($05!=0): (SX-14/-6, SX-3/+5) at SY+10.
-  ; Also entered by WaywardNpc_DrawMalonDriverLocal (same 48x32 footprint).
 .emit_shadows
   STZ.b $0C
   LDA.b #$28 : STA.b $0D
@@ -877,70 +876,6 @@ WaywardNpc_DrawMilkCartLocal:
 .chr_tbl
   db $40, $42, $44, $60, $62, $64 ; F0 Idle
   db $46, $42, $44, $66, $68, $6A ; F1 Nod/Hoof/Wheel
-}
-
-; ------------------------------------------------------------------------------
-; Draw Malon driving the milk cart (Pack 5, 48x32 = 6 x 16x16 OAM + the parked
-; cart's 4 x 8x8 ground shadows, LW SP4, H-flip L/R). SprFrame 0..2 = trot
-; frames A/B/C (wayward_malon_driver blocks; A and C share BR, B and C share TL).
-; Same footprint and dx/dy as WaywardNpc_DrawMilkCartLocal's slow path.
-; ------------------------------------------------------------------------------
-WaywardNpc_DrawMalonDriverLocal:
-{
-  SEP #$30
-  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_MalonDriver : BNE .skip
-  JSL Sprite_PrepOamCoord : BCC .on_screen
-.skip
-  RTS
-
-.on_screen
-  JSL Sprite_OAM_AllocateDeferToPlayer
-  JSR WaywardNpc_CalcScreenXY
-
-  ; $06 = frame * 6 (clamped to frames 0..2)
-  LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
-    LDA.b #$00
-.frame_ok
-  STA.b $06 : ASL A : CLC : ADC.b $06 : ASL A : STA.b $06
-
-  LDA.b #$29 : STA.b $07
-  STZ.b $05
-  LDA.w SprMiscA, X : AND.b #$01 : BEQ .dir_ok
-    LDA.b #$69 : STA.b $07
-    LDA.b #$0C : STA.b $05
-.dir_ok
-
-  LDA.b #$02 : STA.b $0C
-  LDA.b $07  : STA.b $0D
-
-  LDY.b #$00
-  PHX
-  LDX.b #$00
-.tile_loop
-  PHX
-  TXA : ASL A : STA.b $04
-  CLC : ADC.b $05 : TAX
-  REP #$20
-  LDA.b $00 : CLC : ADC.w WaywardNpc_DrawMilkCartLocal_dx_tbl, X : STA.b $08
-  SEP #$20
-  LDX.b $04
-  REP #$20
-  LDA.b $02 : CLC : ADC.w WaywardNpc_DrawMilkCartLocal_dy_tbl, X : STA.b $0A
-  SEP #$20
-  PLA : PHA
-  CLC : ADC.b $06 : TAX
-  LDA.w .chr_tbl, X : STA.b $0E
-  PLX
-  JSR WaywardNpc_EmitOam
-  INX : CPX.b #$06 : BNE .tile_loop
-  PLX
-  JMP WaywardNpc_DrawMilkCartLocal_emit_shadows
-
-.chr_tbl
-  db $40, $42, $44, $60, $62, $64 ; A: donor frame 0 (legs gathered)
-  db $46, $48, $4A, $66, $68, $6A ; B: donor frame 1 (stride)
-  db $46, $4C, $4E, $6C, $6E, $64 ; C: donor frame 3 (other stride)
 }
 
 ; ------------------------------------------------------------------------------
@@ -1198,7 +1133,7 @@ Sprite_WaywardVillager_Long:
   BRA .draw_done
 
 .draw_driver
-  JSR WaywardNpc_DrawMalonDriverLocal
+  JSL WaywardNpc_DrawMalonDriverLocal_Long
   BRA .draw_done
 
 .draw_malon
@@ -2275,6 +2210,82 @@ WaywardNpc_DrawRanchHandLocal_Long:
   RTL
 }
 
+; Draw Malon driving the milk cart (Pack 5, 48x32 = 6 x 16x16, LW SP4, H-flip L/R)
+; plus 1 x 16x16 vanilla ground shadow (page 0 $6C, as SpriteDraw_Shadow) under
+; the hooves = 7 OAM slots. A wheel shadow would sit wholly behind the wheel (its
+; ellipse ends above the wheel's bottom row), so it is not drawn. SprFrame 0..2 = trot frames A/B/C
+; (wayward_malon_driver blocks; A and C share BR, B and C share TL); A doubles as
+; the parked pose. Entry: M=8, X=8, X = sprite slot. Preserves X and caller DBR.
+WaywardNpc_DrawMalonDriverLocal_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
+  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_MalonDriver : BNE .skip
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+.skip
+  PLB
+  RTL
+
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSL WaywardNpc_CalcScreenXY_Long
+
+  ; $06 = frame * 6 (clamped to frames 0..2)
+  LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
+    LDA.b #$00
+.frame_ok
+  STA.b $06 : ASL A : CLC : ADC.b $06 : ASL A : STA.b $06
+
+  ; $07 = body prop, $05 = dx row (0 = facing left, 7 = facing right H-flip)
+  LDA.b #$29 : STA.b $07
+  STZ.b $05
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .dir_ok
+    LDA.b #$69 : STA.b $07
+    LDA.b #$07 : STA.b $05
+.dir_ok
+
+  PHX
+  LDA.b #$02 : STA.b $0C
+  LDY.b #$00
+  LDX.b #$00
+.tile_loop
+  PHX
+  CPX.b #$06 : BCC .body
+    LDA.b #$28 : STA.b $0D
+    LDA.b #$6C : BRA .chr_ok
+.body
+    LDA.b $07 : STA.b $0D
+    TXA : CLC : ADC.b $06 : TAX
+    LDA.l .chr_tbl, X
+.chr_ok
+  STA.b $0E
+  PLX : PHX
+  LDA.l .dy_tbl, X : JSR WaywardMc_SextA : CLC : ADC.b $02 : STA.b $0A
+  SEP #$20
+  TXA : CLC : ADC.b $05 : TAX
+  LDA.l .dx_tbl, X : JSR WaywardMc_SextA : CLC : ADC.b $00 : STA.b $08
+  SEP #$20
+  PLX
+  JSL WaywardNpc_EmitOam_Long
+  INX : CPX.b #$07 : BNE .tile_loop
+  PLX
+  PLB
+  RTL
+
+; Entry 6 = the shadow, centred under the hooves (strip x 7..23).
+.dx_tbl
+  db -16, 0, 16, -16, 0, 16, -8   ; facing left
+  db 16, 0, -16, 16, 0, -16, 8    ; facing right (H-flip mirror)
+.dy_tbl
+  db -16, -16, -16, 0, 0, 0, 10
+.chr_tbl
+  db $40, $42, $44, $60, $62, $64 ; A: donor frame 0 (legs gathered; parked)
+  db $46, $48, $4A, $66, $68, $6A ; B: donor frame 1 (stride)
+  db $46, $4C, $4E, $6C, $6E, $64 ; C: donor frame 3 (other stride)
+}
+
 ; Compute directional OAM prop (A=$29/$69) and pose index (Y=0..3) for $3D Sub $01
 ; Powdered-Cucco Malon without reading/clobbering SprMiscA,X. Preserves X, caller DBR.
 WaywardNpc_MalonFacingPose_Long:
@@ -2769,11 +2780,52 @@ WaywardSub_MilkCart_Main:
   RTS
 }
 
-; Malon driving the milk cart (OW $11 road leg). Trot cycle A,B,A,C (8 frames
-; per step; computed without a table because DBR = $00 here), then the same
-; talk as the standing Malon: milk sale + Postman parcel delivery.
+; Malon driving the milk cart (OW $11 road leg). She drives back and forth on the
+; straight road east of the bridge (cart footprint SX-16..SX+31 stays on road
+; tiles x $370..$3D7), H-flips at each end and rests there: long at the west
+; rest point by the bridge, short at the east turn (SprTimerB). She parks
+; (frame A, horse standing) while resting or while Link is within 64 x 48 px,
+; so she never drives into him and the talk below always meets a parked cart.
+; Trot cycle A,B,A,C only while moving (8 frames per step; computed without a
+; table because DBR = $00 here). Talk = the standing Malon's: milk sale +
+; Postman parcel delivery.
+!MalonDriver_WestX = $0380 ; rest point: cart tail just clears the bridge (x >= $0370)
+!MalonDriver_EastX = $03B8 ; turn before the road bends north (cart front <= $03D8)
+!MalonDriver_Speed = $06   ; 6/16 px per frame (Sprite_MoveHoriz)
 WaywardSub_MalonDriver_Main:
 {
+  ; Link near? |SprX - $22| < 64 && |SprY - $20| < 48 -> park.
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0040
+  SEP #$20
+  BCS .drive_check
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0030
+  SEP #$20
+  BCC .park
+.drive_check
+  LDA.w SprTimerB, X : BNE .park
+
+  ; Drive one step toward the facing (SprMiscA bit 0: 0 = west, 1 = east).
+  LDA.w SprMiscA, X : LSR A
+  LDA.b #!MalonDriver_Speed : BCS +
+    EOR.b #$FF : INC A
+  +
+  STA.w SprXSpeed, X
+  JSL Sprite_MoveHoriz
+
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  CMP.w #!MalonDriver_WestX : BCC .at_west
+  CMP.w #!MalonDriver_EastX+1 : BCS .at_east
+  SEP #$20
+
   LDA.b $1A : LSR #3 : AND.b #$03
   LSR A : BCC .gathered       ; A = step >> 1, C = step & 1
     INC A                     ; step 1 -> B (1), step 3 -> C (2)
@@ -2782,6 +2834,21 @@ WaywardSub_MalonDriver_Main:
   LDA.b #$00                  ; steps 0, 2 -> A (0)
 .set_frame
   STA.w SprFrame, X
+  JMP WaywardSub_MalonMarket_Main
+
+  ; Reached an end (A = 16-bit X): clamp, H-flip to face back down the road, rest.
+.at_west
+  LDA.w #!MalonDriver_WestX : LDY.b #$01 : BRA .turn
+.at_east
+  LDA.w #!MalonDriver_EastX : LDY.b #$00
+.turn
+  SEP #$20
+  STA.w SprX, X : XBA : STA.w SprXH, X
+  TYA : STA.w SprMiscA, X
+  LDA.b #$50 : CPY.b #$01 : BNE + : LDA.b #$FF : +
+  STA.w SprTimerB, X
+.park
+  STZ.w SprFrame, X
   JMP WaywardSub_MalonMarket_Main
 }
 

@@ -38,6 +38,7 @@ SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
 SPR_ACTION, SPR_FRAME, SPR_MISCA, SPR_MISCB, SPR_GFX = 0x0D80, 0x0D90, 0x0DA0, 0x0DB0, 0x0DC0
 SPR_STATE, SPR_MISCC, SPR_TIMERA, SPR_TYPE = 0x0DD0, 0x0DE0, 0x0DF0, 0x0E20
 SPR_SUBTYPE, SPR_PROPS0, SPR_MISCD, SPR_BOSS = 0x0E30, 0x0E40, 0x0E90, 0x0B6B
+SPR_XSPEED, SPR_XROUND, SPR_TIMERB = 0x0D50, 0x0D70, 0x0E00
 
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 LINK_Y, LINK_X = 0x0020, 0x0022
@@ -163,6 +164,7 @@ Sprite_Move = $30FE24
 Wolfos_NmiUpload = $30FE28
 Sprite_InvertSpeed_XY = $30FE2C ; ranch_cucco_roundup.asm (not exercised here)
 Sprite_BounceFromTileCollision = $30FE30
+Sprite_MoveHoriz = $30FE34 ; Core/sprite_functions.asm (Malon driver road leg)
 ChurchCast_Gfx = $6B8000
 INDOORS = $1B
 ROOMH = $A1
@@ -393,8 +395,22 @@ class Harness:
             h.cpu.y = 0xFF
             h.cpu.n = True
 
+        def move_horiz(h: "Harness") -> None:
+            # Core/sprite_functions.asm Sprite_MoveHoriz: X += SprXSpeed / 16 with SprXRound carry.
+            slot = h.cpu.x & 0xFF
+            spd = h.get(SPR_XSPEED + slot)
+            if spd == 0:
+                return
+            rnd = h.get(SPR_XROUND + slot) + ((spd << 4) & 0xFF)
+            h.put(SPR_XROUND + slot, rnd & 0xFF)
+            neg = spd & 0x80
+            lo = h.get(SPR_X + slot) + ((spd >> 4) | (0xF0 if neg else 0)) + (rnd >> 8)
+            h.put(SPR_X + slot, lo & 0xFF)
+            h.put(SPR_XH + slot, (h.get(SPR_XH + slot) + (0xFF if neg else 0) + (lo >> 8)) & 0xFF)
+
         self.add_stub("Sprite_CheckActive", check_active)
         self.add_stub("Sprite_PrepOamCoord", prep_oam)
+        self.add_stub("Sprite_MoveHoriz", move_horiz)
         self.add_stub("Sprite_OAM_AllocateDeferToPlayer", nop)
         self.add_stub("Sprite_DrawShadow", nop)
         self.add_stub("Sprite_PlayerCantPassThrough", solid_collide)
@@ -1234,62 +1250,119 @@ class WaywardTravelersTest(unittest.TestCase):
             (ROOT / "Data/graphics/npcs/wayward_malon_driver.4bpp").read_bytes(),
         )
 
-        # Draw + trot: Long draws the previous SprFrame, then Main advances it from $1A (A,B,A,C).
+        # Drive (Link far, no rest): Long draws the previous SprFrame, then Main moves the
+        # cart 6/16 px per frame toward its facing and advances the trot (A,B,A,C) from $1A.
         h = self.new_harness()
         slot = 2
         h.put(0x10, 0x09)
         h.put(0x8A, 0x11)
         h.put16(CAM_X, 0x0300)
         h.put16(CAM_Y, 0x0500)
-        h.set_spr_pos(0x0380, 0x0568, slot)
+        h.set_spr_pos(0x0390, 0x0568, slot)
         h.put(SPR_STATE + slot, 0x09)
         h.put(SPR_SUBTYPE + slot, SUB_MALON_DRIVER)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
-        self.assertEqual(h.get(0x7E0E40 + slot) & 0x1F, 10)
+        self.assertEqual(h.get(0x7E0E40 + slot) & 0x1F, 7)  # 6 body + 1 hoof shadow (was 10)
         h.put(WW_VRAM_STATE, 0x01)
-        h.put(SPR_MISCA + slot, 0x00)
-        shadows = [0x6C, 0x6D, 0x6C, 0x6D]
+        h.put16(LINK_X, 0x0200)  # west of the river, far from the road leg
+        h.put16(LINK_Y, 0x0568)
+        h.put(SPR_MISCA + slot, 0x01)  # facing east
+
+        def tick(t: int) -> None:
+            h.put(0x1A, t)
+            h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+
         frames = {
             0: [0x40, 0x42, 0x44, 0x60, 0x62, 0x64],
             1: [0x46, 0x48, 0x4A, 0x66, 0x68, 0x6A],
             2: [0x46, 0x4C, 0x4E, 0x6C, 0x6E, 0x64],
         }
-        for tick, want_frame in ((0x00, 0), (0x08, 1), (0x10, 0), (0x18, 2)):
-            h.put(0x1A, tick)
-            h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-            self.assertEqual(h.get(SPR_FRAME + slot), want_frame, f"$1A={tick:#04x}")
-            h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-            oam = h.read_oam(10)
-            self.assertEqual([c for _, _, c, _, _ in oam], frames[want_frame] + shadows, f"frame {want_frame}")
-            self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 4)
-            self.assertEqual([hi for _, _, _, _, hi in oam], [0x02] * 6 + [0x00] * 4)
-            xs = [x for x, _, _, _, _ in oam]
-            self.assertEqual((xs[1] - xs[0]) & 0xFF, 16)
-            self.assertEqual((xs[2] - xs[1]) & 0xFF, 16)
-            self.assertEqual((oam[3][1] - oam[0][1]) & 0xFF, 16)
+        x0 = h.get_spr_pos(slot)[0]
+        for t, want_frame in ((0x00, 0), (0x08, 1), (0x10, 0), (0x18, 2)):
+            tick(t)
+            self.assertEqual(h.get(SPR_FRAME + slot), want_frame, f"$1A={t:#04x}")
+            tick(t)
+            oam = h.read_oam(8)  # slot 8 must stay empty
+            self.assertEqual([c for _, _, c, _, _ in oam], frames[want_frame] + [0x6C, 0x00], f"frame {want_frame}")
+            self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28, 0x00])
+            self.assertEqual([hi for _, _, _, _, hi in oam], [0x02] * 7 + [0x00])
+            sx, sy = oam[1][0], oam[3][1]
+            self.assertEqual((oam[0][0], oam[2][0]), ((sx + 16) & 0xFF, (sx - 16) & 0xFF))
+            self.assertEqual((oam[0][1], oam[3][1]), ((sy - 16) & 0xFF, sy))
+            # Shadow (H-flip mirror): under the hooves at SX+8, SY+10; no wheel shadow (hidden by the wheel).
+            self.assertEqual((oam[6][0], oam[6][1]), ((sx + 8) & 0xFF, sy + 10))
+        self.assertEqual(h.get_spr_pos(slot), (x0 + 3, 0x0568))  # 8 frames x 6/16 px
 
-        # Facing right: H-flip props and mirrored columns, same shadows as the parked cart.
+        # Facing west: unflipped props, horse column left, hoof shadow at SX-8.
+        h.put(SPR_MISCA + slot, 0x00)
+        tick(0x08)
+        tick(0x08)
+        oam = h.read_oam(7)
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28])
+        sx = oam[1][0]
+        self.assertEqual((oam[0][0], oam[2][0]), ((sx - 16) & 0xFF, (sx + 16) & 0xFF))
+        self.assertEqual(oam[6][0], (sx - 8) & 0xFF)
+        self.assertLess(h.get_spr_pos(slot)[0], x0 + 3)
+
+        # East end: never past $03B8; H-flip back west, short rest, standing frame A.
+        h.set_spr_pos(0x03B0, 0x0568, slot)
         h.put(SPR_MISCA + slot, 0x01)
-        h.put(0x1A, 0x08)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(10)
-        self.assertEqual([c for _, _, c, _, _ in oam], frames[1] + shadows)
-        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 4)
-        sx_mid = oam[1][0]
-        self.assertEqual((oam[0][0], oam[2][0]), ((sx_mid + 16) & 0xFF, (sx_mid - 16) & 0xFF))
-        self.assertEqual(
-            (oam[6][0], oam[7][0], oam[8][0], oam[9][0]),
-            ((sx_mid - 14) & 0xFF, (sx_mid - 6) & 0xFF, (sx_mid - 3) & 0xFF, (sx_mid + 5) & 0xFF),
-        )
+        h.put(SPR_TIMERB + slot, 0x00)
+        xs = []
+        for i in range(64):
+            tick(i & 0xFF)
+            xs.append(h.get_spr_pos(slot)[0])
+            if h.get(SPR_TIMERB + slot):
+                break
+        self.assertLessEqual(max(xs), 0x03B8)
+        self.assertEqual((xs[-1], h.get(SPR_MISCA + slot), h.get(SPR_TIMERB + slot), h.get(SPR_FRAME + slot)),
+                         (0x03B8, 0x00, 0x50, 0))
 
-        # Talk = standing Malon's: milk offer ($0187) and Postman parcel delivery.
+        # Resting: no movement, no trot whatever $1A says.
+        for t in (0x08, 0x18, 0x08):
+            tick(t)
+            self.assertEqual((h.get_spr_pos(slot)[0], h.get(SPR_FRAME + slot)), (0x03B8, 0), f"rest $1A={t:#04x}")
+        h.put(SPR_TIMERB + slot, 0x00)
+        tick(0x08)
+        self.assertLess(h.get_spr_pos(slot)[0] * 16 + h.get(SPR_XROUND + slot), 0x03B8 * 16 + 0x100)
+
+        # West end = rest point by the bridge: never west of $0380 (cart tail clears the bridge).
+        h.set_spr_pos(0x0388, 0x0568, slot)
+        h.put(SPR_MISCA + slot, 0x00)
+        xs = []
+        for i in range(64):
+            tick(i & 0xFF)
+            xs.append(h.get_spr_pos(slot)[0])
+            if h.get(SPR_TIMERB + slot):
+                break
+        self.assertGreaterEqual(min(xs), 0x0380)
+        self.assertEqual((xs[-1], h.get(SPR_MISCA + slot), h.get(SPR_TIMERB + slot), h.get(SPR_FRAME + slot)),
+                         (0x0380, 0x01, 0xFF, 0))
+
+        # Link near (64 x 48 px): parked, standing frame A, even with no rest left.
+        h.put(SPR_TIMERB + slot, 0x00)
+        h.set_spr_pos(0x0390, 0x0568, slot)
+        h.put16(LINK_X, 0x0370)
+        h.put16(LINK_Y, 0x0580)
+        for t in (0x08, 0x18):
+            tick(t)
+            self.assertEqual((h.get_spr_pos(slot)[0], h.get(SPR_FRAME + slot)), (0x0390, 0), f"near $1A={t:#04x}")
+        # Same column but well north of the road: she drives on.
+        h.put16(LINK_Y, 0x0500)
+        tick(0x08)
+        self.assertEqual(h.get(SPR_FRAME + slot), 1)
+        self.assertGreater(h.get_spr_pos(slot)[0] * 16 + h.get(SPR_XROUND + slot), 0x0390 * 16)
+
+        # Talk while parked = standing Malon's: milk offer ($0187) and Postman parcel delivery.
+        h.set_spr_pos(0x0390, 0x0568, slot)
+        h.put16(LINK_Y, 0x0580)
         h.put(QUEST_FLAGS, WQ_POST_START)
         h.talk_accept = True
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        tick(0x08)
         self.assertEqual(h.msg_log[-1], 0x0187)
         self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_DELIV, WQ_POST_DELIV)
         self.assertEqual(h.get(SPR_MISCD + slot), 0x02)
+        self.assertEqual((h.get_spr_pos(slot)[0], h.get(SPR_FRAME + slot)), (0x0390, 0))
 
 
 if __name__ == "__main__":

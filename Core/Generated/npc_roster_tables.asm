@@ -55,7 +55,7 @@ WaywardRoster_ActiveLut:
 assert pc()-WaywardRoster_ActiveLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_OamCountLut:
-  db $0A, $05, $08, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $08, $05, $05, $0A
+  db $0A, $05, $08, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $08, $05, $05, $07
 assert pc()-WaywardRoster_OamCountLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_TradeReqLut:

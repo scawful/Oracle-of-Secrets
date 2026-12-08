@@ -1293,34 +1293,89 @@ def run_savemenu_vblank(rt: LakeSnesRuntime, out_dir: Path | None, run_label: st
 
 
 def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: str) -> dict[str, Any]:
-    """Malon drives the milk cart on the OW $11 road (17-19); the villages keep the parked cart + Malon."""
+    """Malon drives the milk cart on the OW $11 road (17-19), parks near Link; the villages keep the parked cart + Malon."""
     ctx = ScenarioCtx("malon_driver_ow11", rt, out_dir, run_label)
     rt.boot_to_playable()
     base = [*DEFAULT_POST_INTRO_KALYXO, {"addr": SRAM_SIDE_QUEST2, "value": 0x01}]
+    west_x, east_x = 0x0380, 0x03B8  # WaywardSub_MalonDriver_Main road-leg ends
 
     def wayward() -> list[dict[str, int]]:
         return [s for s in rt.list_active_sprites() if s["type"] == 0x30]
 
-    # OW $11 at 17:00: the entrance is north of the driver's stand ($0380, $0568). Pass the
-    # cart on its west side (its hitbox stops a straight walk south) and stand south-west of it.
+    def driver() -> dict[str, int] | None:
+        found = [s for s in wayward() if s["subtype"] == 0x13]
+        if not found:
+            return None
+        s = found[0]
+        slot = s["slot"]
+        return {"x": s["x"], "y": s["y"], "facing": rt.u8(0x7E0DA0 + slot) & 1,
+                "frame": rt.u8(0x7E0D90 + slot), "rest": rt.u8(0x7E0E00 + slot)}
+
+    def driver_oam(d: dict[str, int]) -> list[list[int]]:
+        # Visible OAM near the cart: body = page 1 $40..$6F, shadows = page 0 $6C (16x16).
+        sx, sy = d["x"] - rt.u16(0x7E00E2), d["y"] - rt.u16(0x7E00E8)
+        return [[e.tile, e.page, int(e.large)] for e in rt.read_oam_entries(only_visible=True)
+                if sx - 24 <= e.x <= sx + 40 and sy - 24 <= e.y <= sy + 24
+                and ((e.page == 1 and 0x40 <= e.tile <= 0x6F) or (e.page == 0 and e.tile == 0x6C))]
+
+    # OW $11 at 17:00: the entrance is north of the road. Watch from 56 px north of the road
+    # (outside the driver's 64 x 48 px park box) so she drives the whole leg.
     rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 17}])
     rt.load_overworld(0x0008, 0x11)
     rt.step(12, "DOWN")
-    _walk_noclip_to(rt, 0x0340, 0x0530, y_first=False, max_steps=120, settle_frames=4)
-    _walk_noclip_to(rt, 0x0340, 0x0598, y_first=True, max_steps=120, settle_frames=24)
-    drivers = [s for s in wayward() if s["subtype"] == 0x13]
+    _walk_noclip_to(rt, 0x0390, 0x0530, y_first=False, max_steps=120, settle_frames=4)
     pack = rt.u8(0x7F57F1)
     vram_state = rt.u8(0x7F57EA)
-    trot: list[list[int]] = []
-    for i in range(4):  # $1A phases 8 frames apart: A, B, A, C
-        p = ctx.check_lit_playable(f"ow11_driver_{i}", expected_modules=(0x09,))
-        tiles = sorted({e.tile for e in rt.read_oam_entries(only_visible=True) if e.page == 1 and 0x40 <= e.tile <= 0x6F})
-        trot.append(tiles)
-        ctx.capture(f"ow11_driver_{i}", f"hr={rt.u8(WRAM_TIME_HOURS)} pack={pack} drivers={len(drivers)} chr={[hex(t) for t in tiles]}")
+    drivers = [s for s in wayward() if s["subtype"] == 0x13]
+    # Page-0 $6C 16x16 = $6C/$6D/$7C/$7D: the shadow's lower half must be blank.
+    shadow_lower = rt.read_vram_bytes(0x8000 + 0x7C * 32, 64)
+    shadow_top = rt.read_vram_bytes(0x8000 + 0x6C * 32, 64)
+
+    track: list[dict[str, int]] = []
+    shots: dict[str, int] = {}
+    oam_by_shot: dict[str, list[list[int]]] = {}
+    prev = None
+    for i in range(170):  # <= 1360 frames: west rest -> east -> east rest -> west -> west rest
+        d = driver()
+        if d is None:
+            break
+        d["t"] = i * 8
+        track.append(d)
+        moving = prev is not None and d["x"] != prev["x"]
+        name = None
+        if moving and d["facing"] == 1 and "drive_east_1" not in shots:
+            name = "drive_east_1"
+        elif moving and d["facing"] == 1 and "drive_east_1" in shots and "drive_east_2" not in shots and i - shots["drive_east_1"] >= 6:
+            name = "drive_east_2"
+        elif not moving and d["rest"] and d["facing"] == 0 and d["x"] == east_x and "east_rest" not in shots:
+            name = "east_rest"
+        elif moving and d["facing"] == 0 and "drive_west" not in shots:
+            name = "drive_west"
+        elif "drive_west" in shots and d["rest"] and d["x"] == west_x and "west_rest" not in shots:
+            name = "west_rest"
+        if name:
+            shots[name] = i
+            oam_by_shot[name] = driver_oam(d)
+            ctx.check_lit_playable(f"ow11_{name}", expected_modules=(0x09,))
+            ctx.capture(f"ow11_{name}", f"x=${d['x']:04X} facing={'E' if d['facing'] else 'W'} frame={d['frame']} rest={d['rest']} oam={len(oam_by_shot[name])}")
+            if name == "west_rest":
+                break
+        prev = d
         rt.step(8)
 
-    # Talk: walk up from the south until the cart's hitbox stops Link, then press A.
-    _walk_noclip_to(rt, 0x0380, 0x0598, y_first=False, max_steps=60, settle_frames=4)
+    # Link walks round the west side to just south of the cart: inside the park box she stops
+    # (standing frame A) wherever she is, then talk with A from below.
+    _walk_noclip_to(rt, 0x0340, 0x0530, y_first=False, max_steps=60, settle_frames=4)
+    _walk_noclip_to(rt, 0x0340, 0x0590, y_first=True, max_steps=60, settle_frames=4)
+    _walk_noclip_to(rt, 0x0388, 0x0590, y_first=False, max_steps=60, settle_frames=4)
+    rt.w8(0x7E0E00 + (drivers[0]["slot"] if drivers else 0), 0)  # no end rest: only Link keeps her parked
+    rt.step(4)
+    park_a = driver()
+    rt.step(48)
+    park_b = driver()
+    if park_b is not None:
+        oam_by_shot["parked_near"] = driver_oam(park_b)
+    ctx.capture("ow11_parked_near", f"x=${(park_b or {}).get('x', 0):04X} frame={(park_b or {}).get('frame')} rest={(park_b or {}).get('rest')} link=(${rt.u16(WRAM_LINK_X):04X},${rt.u16(0x7E0020):04X})")
     rt.step(32, "UP")
     rt.tap("A", 4, 30)
     talk = rt.probe()
@@ -1339,11 +1394,22 @@ def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: 
     ctx.check_lit_playable("ow23_village", expected_modules=(0x09,))
     ctx.capture("ow23_village", f"hr=12 pack={pack23} subtypes={[hex(s) for s in village23]}")
 
+    xs = [d["x"] for d in track]
+    moving_frames = sorted({d["frame"] for a, d in zip(track, track[1:]) if d["x"] != a["x"]})
+    resting_frames = sorted({d["frame"] for a, d in zip(track, track[1:]) if d["x"] == a["x"]})
     ctx.metrics.update({
         "ow11_drivers": drivers,
         "ow11_pack": pack,
         "ow11_vram_state": vram_state,
-        "ow11_trot_chr": [[hex(t) for t in tiles] for tiles in trot],
+        "ow11_track": track,
+        "ow11_x_range": [min(xs), max(xs)] if xs else None,
+        "ow11_shots": shots,
+        "ow11_oam": oam_by_shot,
+        "ow11_moving_frames": moving_frames,
+        "ow11_resting_frames": resting_frames,
+        "ow11_park": [park_a, park_b],
+        "shadow_6c_top_nonzero": any(shadow_top[:32]),
+        "shadow_7c_7d_blank": not any(shadow_lower),
         "ow11_talk_module": f"0x{talk['module']:02X}",
         "ow23_subtypes": village23,
         "ow23_pack": pack23,
@@ -1352,13 +1418,25 @@ def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: 
         ctx.add_finding("malon_driver_missing", "error", f"Expected one $30/$13 on OW $11 at 17:00, got {drivers}", location="area:0x11")
     if pack != 0x05 or vram_state != 0x01:
         ctx.add_finding("malon_driver_pack", "error", f"Slot 1 pack={pack} state={vram_state}, expected pack 5 loaded", location="area:0x11")
-    if len({tuple(t) for t in trot}) < 2:
-        ctx.add_finding("malon_driver_no_trot", "error", f"Driver CHR never changed across $1A phases: {trot}", location="area:0x11")
+    missing = [n for n in ("drive_east_1", "drive_east_2", "east_rest", "drive_west", "west_rest") if n not in shots]
+    if missing:
+        ctx.add_finding("malon_driver_route", "error", f"Road leg never reached {missing}; shots={shots}", location="area:0x11")
+    if xs and (min(xs) < west_x or max(xs) > east_x):
+        ctx.add_finding("malon_driver_off_road", "error", f"X range {min(xs):#06x}..{max(xs):#06x} left ${west_x:04X}..${east_x:04X}", location="area:0x11")
+    if len(moving_frames) < 2 or resting_frames != [0]:
+        ctx.add_finding("malon_driver_trot", "error", f"Trot frames while moving={moving_frames}, while stopped={resting_frames} (want >=2 / [0])", location="area:0x11")
+    for n, tiles in oam_by_shot.items():
+        if len(tiles) != 7 or sum(1 for t in tiles if t[1] == 0) != 1:
+            ctx.add_finding("malon_driver_oam", "error", f"{n}: expected 6 body + 1 hoof-shadow OAM, got {tiles}", location="area:0x11")
+    if not (park_a and park_b and park_a["x"] == park_b["x"] and park_b["frame"] == 0):
+        ctx.add_finding("malon_driver_no_park", "error", f"Link beside the cart: {park_a} -> {park_b}", location="area:0x11")
+    if any(shadow_lower):
+        ctx.add_finding("malon_driver_shadow_tile", "warning", "Page-0 $7C/$7D not blank: 16x16 $6C shadow shows extra pixels", location="area:0x11")
     if talk["module"] != 0x0E:
         ctx.add_finding("malon_driver_no_talk", "warning", f"A beside the driver left module=0x{talk['module']:02X}", location="area:0x11")
     if village23 != [0x00, 0x01] or pack23 != 0x00:
         ctx.add_finding("village_cart_changed", "error", f"OW $23 12:00 subtypes={village23} pack={pack23}, expected cart+Malon on pack 0", location="area:0x23")
-    return ctx.finalize(f"OW $11 driver={len(drivers)} pack={pack} trot_sets={len({tuple(t) for t in trot})}; OW $23 {village23}")
+    return ctx.finalize(f"OW $11 driver={len(drivers)} x={[hex(v) for v in ctx.metrics['ow11_x_range'] or []]} shots={list(shots)} park={bool(park_b and park_b['frame'] == 0)}; OW $23 {village23}")
 
 
 SCENARIOS: list[ScenarioDef] = [
