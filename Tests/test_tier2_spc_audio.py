@@ -14,14 +14,20 @@ class TestTier2SpcAudio(unittest.TestCase):
     def test_spc_tier2_patch_hooks_and_blocks(self) -> None:
         src = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
         # Must assert original Block 0 bytes before patching
+        self.assertIn("assert read1($19FE41) == $68 && read1($19FE42) == $F0", src)
+        self.assertIn("assert read1($1A81DF) == $F5 && read2($1A81E0) == $118D", src)
         self.assertIn("assert read1($1A8661) == $60 && read2($1A8662) == $1ACD", src)
         self.assertIn("assert read1($1A89CA) == $3F && read2($1A89CB) == $12C3", src)
         self.assertIn("assert read1($1A897E) == $3F && read2($1A897F) == $0C66", src)
+        self.assertIn("assert read1($1A8A1B) == $3F && read2($1A8A1C) == $09F7", src)
         self.assertIn("assert read1($1A8B18) == $CD && read1($1A8B19) == $00", src)
-        # Must patch all 4 hooks cleanly
+        # Must patch all Block 0 hooks cleanly
+        self.assertIn("org $19FE41\n  db $5F : dw Tier3_SongCommandExt", src)
+        self.assertIn("org $1A81E0\n  dw Tier3_EchoFilterPresets", src)
         self.assertIn("org $1A8661\n  db $5F : dw Tier2_AllocUpperVoice", src)
         self.assertIn("org $1A89CA\n  db $3F : dw Tier2_SfxEchoGuard", src)
         self.assertIn("org $1A897E\n  db $3F : dw Tier2_ResumeCleanup", src)
+        self.assertIn("org $1A8A1B\n  db $3F : dw Tier3_WriteSfx1Vol", src)
         self.assertIn("org $1A8B18\n  db $5F : dw Tier2_ChangeSfxInstrument", src)
         # Must upload into verified free ARAM regions and terminate cleanly
         self.assertIn("dw Tier2SpcCodeEnd-Tier2SpcCodeStart, $040F", src)

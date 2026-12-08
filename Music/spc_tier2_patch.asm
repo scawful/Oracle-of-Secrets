@@ -3,16 +3,21 @@
 ; =============================================================================
 ; Extends the vanilla ALTTP N-SPC driver with zero changes to song banks or
 ; BRR samples, using verified free ARAM:
-;   - $040F      : Tier2_SfxEchoMask (bitmask of voices with SFX echo enabled)
-;   - $0410..$049B: Tier2_ChangeSfxInstrument, Tier2_SfxEchoGuard,
-;                   Tier2_ResumeCleanup (140 B in $040F..$07FF free ARAM)
+;   - $040F..$056F: Tier 2/3 SPC700 routines + 8-preset FIR filter table
+;                   (Tier2_ChangeSfxInstrument, Tier2_SfxEchoGuard,
+;                    Tier2_ResumeCleanup, Tier2_AllocUpperVoice,
+;                    Tier3_SongCommandExt, Tier3_WriteSfx1Vol,
+;                    Tier3_EchoFilterPresets)
 ;   - $3DAE..$3DC5: 4 BGM hardware-noise instruments ($1D..$20, 24 B)
 ;   - $3EE1..$3F1F: 7 SFX hardware-noise & echo instruments ($19..$1F, 63 B)
 ;
 ; Engine hooks patched in Block 0 ($19FBCA -> ARAM $0800..$179D):
+;   - ROM $19FE41 (ARAM $0A73): Song_Commands -> jmp Tier3_SongCommandExt ($F4-$FD)
+;   - ROM $1A81E0 (ARAM $0E12): EchoFilterParameters -> Tier3_EchoFilterPresets (8 presets)
 ;   - ROM $1A8661 (ARAM $1293): SFX2/3 voice alloc -> jmp Tier2_AllocUpperVoice (V4..V7 cap)
 ;   - ROM $1A89CA (ARAM $15FC): call $12C3 -> call Tier2_SfxEchoGuard
 ;   - ROM $1A897E (ARAM $15B0): call $0C66 -> call Tier2_ResumeCleanup
+;   - ROM $1A8A1B/$2D/$37     : SFX1 volume WriteToDSP -> call Tier3_WriteSfx1Vol (auto-duck)
 ;   - ROM $1A8B18 (ARAM $174A): SFXControl.change_instrument -> jmp Tier2_ChangeSfxInstrument
 ;
 ; VxSRCN flag convention for SFX instruments ($3E00, 9 bytes each):
@@ -28,9 +33,14 @@ pushpc
 ; -----------------------------------------------------------------------------
 ; 1. Verify & patch 3-byte hooks inside Block 0 ($19FBCA -> ARAM $0800..$179D)
 ; -----------------------------------------------------------------------------
+assert read1($19FE41) == $68 && read1($19FE42) == $F0,   "SPC Song_Commands $F0 check moved"
+assert read1($1A81DF) == $F5 && read2($1A81E0) == $118D, "SPC EchoFilterParameters load moved"
 assert read1($1A8661) == $60 && read2($1A8662) == $1ACD, "SPC SFX2/3 voice allocator moved"
 assert read1($1A89CA) == $3F && read2($1A89CB) == $12C3, "SPC SFXControl echo call moved"
 assert read1($1A897E) == $3F && read2($1A897F) == $0C66, "SPC ResumeMusic E0 call moved"
+assert read1($1A8A1B) == $3F && read2($1A8A1C) == $09F7, "SPC SFX1 volL WriteToDSP moved"
+assert read1($1A8A2D) == $3F && read2($1A8A2E) == $09F7, "SPC SFX1 volR1 WriteToDSP moved"
+assert read1($1A8A37) == $3F && read2($1A8A38) == $09F7, "SPC SFX1 volR2 WriteToDSP moved"
 assert read1($1A8B18) == $CD && read1($1A8B19) == $00,   "SPC SFXControl.change_instrument moved"
 
 ; -----------------------------------------------------------------------------
@@ -194,6 +204,82 @@ Tier2_AllocUpperVoice:
 .found:
   jmp $12A8 ; SFX3_HandleEcho.enabled
 
+Tier3_AmbientDuck:
+  db $00
+
+Tier3_SongCommandExt:
+  ; Live port-0 ($2140) command extension:
+  ;   $F0       : vanilla SongCommand_F0_Mute
+  ;   $F4..$FB  : load FIR echo filter preset 0..7 live without stopping song
+  ;   $FC / $FD : explicit ambient SFX1 50% duck on / off
+  cmp.b A, #$F0
+  beq .do_mute
+  cmp.b A, #$F4
+  bcc .do_new_jam
+  cmp.b A, #$FC
+  bcc .set_fir_preset
+  cmp.b A, #$FC
+  beq .duck_on
+  cmp.b A, #$FD
+  beq .duck_off
+.do_new_jam:
+  jmp $0A9D ; vanilla Song_NewJam
+.do_mute:
+  jmp $0A81 ; vanilla SongCommand_F0_Mute
+.duck_on:
+  mov.b A, #$01
+  mov.w Tier3_AmbientDuck, A
+  jmp $0B00 ; HandleInput_Song_no_new_song
+.duck_off:
+  mov.b A, #$00
+  mov.w Tier3_AmbientDuck, A
+  jmp $0B00
+.set_fir_preset:
+  setc
+  sbc.b A, #$F4 ; A = 0..7
+  mov.b Y, #$08
+  mul YA
+  mov X, A
+  mov.b Y, #$0F ; DSP FIR0 ($0F, $1F, ..., $7F)
+.fir_loop:
+  mov.w A, Tier3_EchoFilterPresets+X
+  mov.b $F2, Y
+  mov.b $F3, A
+  inc X
+  mov A, Y
+  clrc
+  adc.b A, #$10
+  mov Y, A
+  bpl .fir_loop
+  jmp $0B00 ; HandleInput_Song_no_new_song
+
+Tier3_WriteSfx1Vol:
+  ; Softly halve SFX1 volume when menu/dialogue half-volume ($03E1 != 0)
+  ; or explicit $FC duck (Tier3_AmbientDuck != 0) is active. Preserves X & Y.
+  push A
+  mov.w A, $03E1
+  or.w A, Tier3_AmbientDuck
+  beq .full_vol
+  pop A
+  lsr A
+  jmp $09F7 ; WriteToDSP
+.full_vol:
+  pop A
+  jmp $09F7 ; WriteToDSP
+
+Tier3_EchoFilterPresets:
+  ; 8 FIR echo filter presets ($00..$07), 8 bytes each (sum(|c|) <= 127):
+  ; $00..$03: vanilla ALTTP presets (byte-for-byte preserved)
+  db $7F, $00, $00, $00, $00, $00, $00, $00 ; $00 Flat
+  db $58, $BF, $DB, $F0, $FE, $07, $0C, $0C ; $01 High-pass
+  db $0C, $21, $2B, $2B, $13, $FE, $F3, $F9 ; $02 Warm low-pass
+  db $34, $33, $00, $D9, $E5, $01, $FC, $EB ; $03 Band-pass
+  ; $04..$07: Oracle Tier 3 custom reverb presets
+  db $06, $0E, $18, $1C, $18, $0E, $06, $02 ; $04 Deep Cavern (sum=118)
+  db $0C, $10, $12, $12, $10, $0E, $0A, $06 ; $05 Muffled Underwater (sum=110)
+  db $48, $EC, $F6, $04, $06, $04, $FE, $FE ; $06 Shimmering Sky (sum|c|=120)
+  db $18, $1C, $18, $10, $08, $04, $00, $FC ; $07 Wide Storm / Hall (sum|c|=108)
+
   base off
   arch 65816
 Tier2SpcCodeEnd:
@@ -238,8 +324,15 @@ Tier2BgmInstEnd:
 assert pc() <= $6C8700, "Tier2SpcPatchChain overruns Weather_UpdateBiomeAmbiance at $6C8700"
 
 ; -----------------------------------------------------------------------------
-; 3. Patch the 4 engine call/jump sites in Block 0 ($19FBCA)
+; 3. Patch the Block 0 ($19FBCA) engine hooks
 ; -----------------------------------------------------------------------------
+org $19FE41
+  db $5F : dw Tier3_SongCommandExt
+  db $00, $00, $00 ; 3x SPC NOP padding over old cmp/beq/bra (6 bytes total)
+
+org $1A81E0
+  dw Tier3_EchoFilterPresets
+
 org $1A8661
   db $5F : dw Tier2_AllocUpperVoice
 
@@ -248,6 +341,13 @@ org $1A89CA
 
 org $1A897E
   db $3F : dw Tier2_ResumeCleanup
+
+org $1A8A1B
+  db $3F : dw Tier3_WriteSfx1Vol
+org $1A8A2D
+  db $3F : dw Tier3_WriteSfx1Vol
+org $1A8A37
+  db $3F : dw Tier3_WriteSfx1Vol
 
 org $1A8B18
   db $5F : dw Tier2_ChangeSfxInstrument
