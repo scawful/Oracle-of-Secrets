@@ -6181,6 +6181,14 @@ Overworld_SyncSpriteGfxPhase:
     PEA.w $0000 : PLD
     JSL.l $00FC62 ; Sprite_LoadGraphicsProperties_light_world_only
     SEP #$30
+    ; Runtime fix for OW $1E (Zora Falls / Zora Temple) ph1/ph2 spriteset:
+    ; ROM table $00FA81/$00FAC1 holds $0E (slot 1 = $80), which corrupts
+    ; BlueSoldier/HogSpearMan ($41/$45, needs $BC). Override to $2F ([B2,BC,7F,B7])
+    ; when $7EFCC0+$1E == $0E (ph0 is $1F and untouched; harmless no-op once ROM
+    ; table is updated to $2F via Yaze/z3ed).
+    LDA.l $7EFCC0+$1E : CMP.b #$0E : BNE .not_1e_0e
+      LDA.b #$2F : STA.l $7EFCC0+$1E
+    .not_1e_0e
     LDA.b $8A : STA.l TimeState.GfxLastArea
     JSL.l Oracle_CheckIfNight : SEP #$20
     STA.l TimeState.GfxLastPhase

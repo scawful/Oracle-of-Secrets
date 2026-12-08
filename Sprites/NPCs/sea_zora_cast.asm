@@ -317,21 +317,33 @@ SeaZoraCast_Main:
 
 .idle_done
   LDA.w SprSubtype, X
-  CMP.b #!Sub_SeaZora_Elder     : BEQ .msg_1a4
-  CMP.b #!Sub_SeaZora_Sentinel  : BEQ .msg_1a4
-  CMP.b #!Sub_SeaZora_Guitarist : BEQ .msg_1a5
-  CMP.b #!Sub_SeaZora_Docker    : BEQ .msg_1a5
 if defined("LYRA_SEA_QUESTS_DEFINED")
-  JSL LyraQ4_TrySeaZoraTalk|$800000 ; $A2 Citizen Regatta or default $01A6 (-4B in Bank $67)
-else
-  %ShowSolicitedMessage($01A6) ; $09 Sea Zora Citizen
+  ; $A2 Sea Zora Citizen owns the KoRL Regatta quest hook (LyraQ4_TrySeaZoraTalk).
+  CMP.b #!Sub_SeaZora_Citizen : BNE .not_a2_regatta
+  LDY.b $1B : BNE .not_a2_regatta
+  LDY.b $8A : CPY.b #$A2 : BNE .not_a2_regatta
+    JSL LyraQ4_TrySeaZoraTalk|$800000
+    RTS
+.not_a2_regatta
 endif
-  RTS
+  ; Post-D4 (Crystals bit 5): all Sea Zora cast acknowledge D4 completion ($01A6).
+  ; Pre-D4: Guitarist ($08), non-$A2 Citizen ($09, e.g. Fishing Village $A0/$A1),
+  ; and Docker ($0B, $99 Quay) give the Flippers hint ($01A5) only while Link
+  ; lacks Flippers; otherwise show pre-D4 plea ($01A4) instead of spoiling $01A6.
+  TAY
+  LDA.l Crystals : AND.b #$20 : BNE .msg_1a6
+  CPY.b #!Sub_SeaZora_Elder    : BEQ .msg_1a4
+  CPY.b #!Sub_SeaZora_Sentinel : BEQ .msg_1a4
+  LDA.l Flippers : BEQ .msg_1a5
 .msg_1a4
-  %ShowSolicitedMessage($01A4) ; $0C Elder / $0A Deep-Sea Sentinel
-  RTS
+  LDA.b #$A4 : BRA .show_msg
 .msg_1a5
-  %ShowSolicitedMessage($01A5) ; $08 Guitarist / $0B Docker
+  LDA.b #$A5 : BRA .show_msg
+.msg_1a6
+  LDA.b #$A6
+.show_msg
+  LDY.b #$01
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
   RTS
 }
 
@@ -411,18 +423,17 @@ SeaZoraCast_SelectPoseAndFlip:
   RTS
 
 .elder ; $0C: Front=0, Side=1 (raw $42 faces RIGHT so Left=2 flips!)
-  LDA.w SprMiscA, X : AND.b #$03 : BEQ .elder_front
-  CMP.b #$02 : BEQ .elder_flip_left
-    STZ.b $04
-    LDA.b #$01
-    RTS
-.elder_flip_left
-  LDA.b #$40 : STA.b $04
-  LDA.b #$01
-  RTS
-.elder_front
+  LDY.b #$00 : BRA .right_facing_pair
+.citizen ; $09: Front=4, Side=5 (raw $48 faces RIGHT so Left=2 flips!)
+  LDY.b #$04
+.right_facing_pair
   STZ.b $04
-  LDA.b #$00
+  LDA.w SprMiscA, X : AND.b #$03 : BEQ .rfp_done
+  INY
+  CMP.b #$02 : BNE .rfp_done
+    LDA.b #$40 : STA.b $04
+.rfp_done
+  TYA
   RTS
 
 .guitar ; $08: F0=2 / F1=3 (facing 2=Left H-flips)
@@ -433,21 +444,6 @@ SeaZoraCast_SelectPoseAndFlip:
   LDA.b #$40 : STA.b $04
 .guitar_frame
   LDA.w SprFrame, X : AND.b #$01 : CLC : ADC.b #$02
-  RTS
-
-.citizen ; $09: Front=4, Side=5 (raw $48 faces RIGHT so Left=2 flips!)
-  LDA.w SprMiscA, X : AND.b #$03 : BEQ .cit_front
-  CMP.b #$02 : BEQ .cit_flip_left
-    STZ.b $04
-    LDA.b #$05
-    RTS
-.cit_flip_left
-  LDA.b #$40 : STA.b $04
-  LDA.b #$05
-  RTS
-.cit_front
-  STZ.b $04
-  LDA.b #$04
   RTS
 
 .sentinel ; $0A: MiscB==0 => Patrol=6 (symmetric); MiscB!=0 => Swimmer=7 (raw $4C faces LEFT so Right=1 flips!)
@@ -790,6 +786,6 @@ assert IndigoGoZoras_PaletteEnd-IndigoGoZoras_PaletteStart == 30, "IndigoGoZoras
 
 SeaZoraCast_Bank67End:
 print "SeaZoraCast Bank $67 end PC: ", pc, " (", dec(SeaZoraCast_Bank67End-SeaZoraCast_Bank67Start), " bytes)"
-assert pc() <= $67B800, "SeaZoraCast overlapped CourageGate at $67B800"
+assert pc() <= $679610, "SeaZoraCast overlapped WindTribe Bank $67 slice ($679610)"
 
 pullpc
