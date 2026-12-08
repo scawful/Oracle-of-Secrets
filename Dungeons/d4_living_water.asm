@@ -1008,6 +1008,144 @@ DiveGate_Room45_Tick:
   RTL
 }
 
+; ------------------------------------------------------------------------------
+; SeaUrchin_D4_* Bank $6F helpers (keeps Bank $30 headroom intact)
+; All routines use 24-bit WRAM accesses (Bank $6F does NOT mirror LowRAM).
+; ------------------------------------------------------------------------------
+SeaUrchin_D4_RequestVram_Long:
+{
+  LDA.l $7E001B : BEQ .skip
+  LDA.l $7E040C : CMP.b #$16 : BNE .skip
+  LDA.l $7E00A0 : STA.l SeaUrchin_LastRoom
+  LDA.b #$80 : STA.l SeaUrchin_VramState
+.skip
+  RTL
+}
+
+SeaUrchin_D4_EnsureVram_Long:
+{
+  LDA.l $7E001B : BEQ .skip
+  LDA.l $7E040C : CMP.b #$16 : BNE .skip
+  LDA.l SeaUrchin_VramState : BEQ .need
+  LDA.l $7E00A0 : CMP.l SeaUrchin_LastRoom : BNE .need
+.skip
+  RTL
+.need
+  JMP SeaUrchin_D4_RequestVram_Long
+}
+
+; Entry: M=8, X=8, Y = frame index (0..7). Preserves X, Y, DBR.
+; Exit : C=0 -> $06 = CHR ($CC/$CE in D4, $EA/$EC elsewhere); C=1 -> D4 DMA pending (skip draw).
+SeaUrchin_D4_ResolveChr_Long:
+{
+  LDA.l $7E001B : BEQ .ow
+  LDA.l $7E040C : CMP.b #$16 : BNE .ow
+    LDA.l SeaUrchin_VramState : CMP.b #$01 : BEQ .d4
+      SEC
+      RTL
+  .d4
+    TYA : AND.b #$01 : ASL A : CLC : ADC.b #$CC : STA.b $06
+    CLC
+    RTL
+  .ow
+  TYA : AND.b #$01 : ASL A : CLC : ADC.b #$EA : STA.b $06
+  CLC
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SeaUrchin_D4_NmiUpload: 1-frame 256B NMI VRAM streamer -> $5CC0/$5DC0 ($CC)
+; and $5CE0/$5DE0 ($CE) in D4 Zora Temple ($0034/$0035, spriteset $11, Slot 3 $C6).
+; Eliminates both the missing SeaUrchin sheet in $11 and the $EA collision with
+; CheepCheep_Blooper ($AB: $C8/$CA/$E8/$EA), leaving CrystalSwitch ($E4) and
+; SpikeBlock ($E6) untouched. Tail-called from Garo_NmiUpload before NmiArbiter_RunSlot1.
+; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80. Bank $6F does NOT mirror LowRAM.
+; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
+; ------------------------------------------------------------------------------
+SeaUrchin_D4_NmiUpload:
+{
+  PHP : PHA
+  LDA.l SeaUrchin_VramState : BPL .fast_exit
+
+  ; Upload only during active indoor gameplay ($11 == 0, $10 == $07, $1B != 0)
+  LDA.b $1B : BEQ .fast_exit
+  LDA.b $11 : BNE .fast_exit
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+.fast_exit
+  PLA : PLP
+  if defined("NMI_ARBITER_DEFINED")
+    JML NmiArbiter_RunSlot1
+  else
+    RTL
+  endif
+
+.mod_ok
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .fast_exit
+endif
+  PHX : PHY
+  LDA.b #SeaUrchin_D4_GfxStart>>16 : STA.w $4304
+
+  LDX.w #$5CC0 : LDY.w #SeaUrchin_D4_F0Top : JSR .dma_row
+  LDX.w #$5DC0 : LDY.w #SeaUrchin_D4_F0Bot : JSR .dma_row
+  LDX.w #$5CE0 : LDY.w #SeaUrchin_D4_F1Top : JSR .dma_row
+  LDX.w #$5DE0 : LDY.w #SeaUrchin_D4_F1Bot : JSR .dma_row
+  LDA.b #$01 : STA.l SeaUrchin_VramState
+
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX : PLA : PLP
+  if defined("NMI_ARBITER_DEFINED")
+    JML NmiArbiter_RunSlot1
+  else
+    RTL
+  endif
+
+.dma_row
+  STX.w $2116
+  STY.w $4302
+  REP #$20
+  LDA.w #$0040 : STA.w $4305
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+  RTS
+}
+
+; Verbatim 1:1 Sheet 0x8C SeaUrchin tiles ($EA/$EB/$FA/$FB & $EC/$ED/$FC/$FD), 3bpp->4bpp (bp3=0).
+SeaUrchin_D4_GfxStart:
+SeaUrchin_D4_F0Top:
+  db $00,$00,$61,$00,$59,$00,$2F,$08,$17,$00,$1F,$00,$7E,$02,$8D,$04
+  db $00,$00,$61,$00,$79,$00,$3F,$00,$1F,$00,$1F,$00,$7F,$00,$FF,$00
+  db $80,$00,$43,$00,$4D,$00,$FA,$08,$F4,$00,$F8,$00,$D8,$D0,$2E,$08
+  db $80,$00,$C3,$00,$CF,$00,$FE,$00,$FC,$00,$F8,$00,$F8,$00,$FE,$00
+SeaUrchin_D4_F0Bot:
+  db $7D,$04,$1D,$04,$1E,$02,$37,$10,$4F,$00,$B2,$00,$C2,$00,$01,$00
+  db $7F,$00,$1F,$00,$1F,$00,$3F,$00,$7F,$00,$F3,$00,$C3,$00,$01,$00
+  db $2D,$08,$2E,$08,$D8,$D0,$F8,$00,$F4,$00,$8A,$00,$86,$00,$00,$00
+  db $FF,$00,$FE,$00,$F8,$00,$F8,$00,$FC,$00,$8E,$00,$86,$00,$00,$00
+SeaUrchin_D4_F1Top:
+  db $01,$00,$C2,$00,$B2,$00,$4F,$00,$37,$10,$1E,$02,$1D,$04,$7D,$04
+  db $01,$00,$C3,$00,$F3,$00,$7F,$00,$3F,$00,$1F,$00,$1F,$00,$7F,$00
+  db $00,$00,$86,$00,$8A,$00,$F4,$00,$F8,$00,$D8,$D0,$2E,$08,$2D,$08
+  db $00,$00,$86,$00,$8E,$00,$FC,$00,$F8,$00,$F8,$00,$FE,$00,$FF,$00
+SeaUrchin_D4_F1Bot:
+  db $8D,$04,$7E,$02,$1F,$00,$17,$00,$2F,$08,$59,$00,$61,$00,$00,$00
+  db $FF,$00,$7F,$00,$1F,$00,$1F,$00,$3F,$00,$79,$00,$61,$00,$00,$00
+  db $2E,$08,$D8,$D0,$F8,$00,$F4,$00,$FA,$08,$4D,$00,$43,$00,$80,$00
+  db $FE,$00,$F8,$00,$F8,$00,$FC,$00,$FE,$00,$CF,$00,$C3,$00,$80,$00
+SeaUrchin_D4_GfxEnd:
+assert SeaUrchin_D4_GfxEnd-SeaUrchin_D4_GfxStart == $0100, "SeaUrchin D4 GFX must be 256 bytes (2 x 16x16)"
+assert (SeaUrchin_D4_GfxStart>>16) == ((SeaUrchin_D4_GfxEnd-1)>>16), "SeaUrchin D4 DMA source crossed bank"
+
 D4LivingWater_Bank6FEnd:
 assert pc() <= $6FD000, "Dungeons/d4_living_water.asm exceeded Bank $6F WSR3 reservation ($6FD000)"
 pullpc

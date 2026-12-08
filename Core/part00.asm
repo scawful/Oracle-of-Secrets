@@ -306,6 +306,9 @@ HouseVillager_LoadSheet:
       STA.l AbyssGbcEnm_VariantsVramState
       STA.l AbyssGbcEnm_PoesStage
     endif
+    if defined("SEA_URCHIN_D4_WRAM_DEFINED")
+      STA.l SeaUrchin_VramState
+    endif
     if defined("NMI_ARBITER_DEFINED")
       JSL Slot1_InvalidateAll|$800000
     endif

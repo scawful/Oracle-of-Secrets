@@ -248,7 +248,9 @@ Garo_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  if defined("NMI_ARBITER_DEFINED")
+  if defined("SEA_URCHIN_D4_NMI_UPLOAD")
+    JML SeaUrchin_D4_NmiUpload
+  elseif defined("NMI_ARBITER_DEFINED")
     JML NmiArbiter_RunSlot1
   else
     RTL
@@ -288,7 +290,9 @@ endif
   LDA.w $0ADC : STA.w $4302
   SEP #$20
   PLA : PLP
-  if defined("NMI_ARBITER_DEFINED")
+  if defined("SEA_URCHIN_D4_NMI_UPLOAD")
+    JML SeaUrchin_D4_NmiUpload
+  elseif defined("NMI_ARBITER_DEFINED")
     JML NmiArbiter_RunSlot1
   else
     RTL
