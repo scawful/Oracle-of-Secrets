@@ -822,12 +822,13 @@ def run_wayward_horse_shadow_perf(rt: LakeSnesRuntime, out_dir: Path | None, run
         *DEFAULT_POST_INTRO_KALYXO,
         {"addr": SRAM_SIDE_QUEST2, "value": 0x01},  # RanchGirl cured -> Milk Cart spawns on OW $23 h=10..16
         {"addr": SRAM_FLUTE, "value": 0x02},
-        {"addr": WRAM_TIME_HOURS, "value": 9},
+        {"addr": WRAM_TIME_HOURS, "value": 12},
     ])
     rt.load_overworld(0x00FE, 0x23)
-    # Walk to the Wayward east-road milk stand ($0930, $0AD8) and bump clock to 12:00 so Milk Cart + MalonMarket spawn natively
+    # 12:00: Milk Cart + MalonMarket spawn natively. Walking to the east-road milk stand ($0930, $0AD8) leaves
+    # them off-camera; the 16-frame rescan brings them back. (From 09:00 the pack-2 villagers would stay live at
+    # the stand and the pack guard would keep the cart out until they leave the screen.)
     _walk_to_wayward_stand(rt, 0x0AD8)
-    rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(20)
     s_cart = ctx.sweep("milk_cart_foot", "", 30, fail_on_lag=False)
     p_cart = ctx.check_lit_playable("milk_cart_foot", expected_modules=(0x09,))
@@ -1383,11 +1384,11 @@ def run_malon_driver_ow11(rt: LakeSnesRuntime, out_dir: Path | None, run_label: 
     for _ in range(12):
         rt.tap("A", 4, 20)
 
-    # OW $23 at 12:00: parked cart + standing Malon at the east-road stand (unchanged).
-    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 9}])
+    # OW $23 at 12:00: parked cart + standing Malon at the east-road stand (unchanged; the rescan
+    # brings them back on camera after the walk; from 09:00 pack 2 would stay live at the stand).
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 12}])
     rt.load_overworld(0x00FE, 0x23)
     _walk_to_wayward_stand(rt, 0x0AD8)
-    rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(24)
     village23 = sorted(s["subtype"] for s in wayward())
     pack23 = rt.u8(0x7F57F1)
@@ -1459,6 +1460,21 @@ def _wayward_art_box(spr: dict[str, int]) -> tuple[int, int, int, int]:
     return spr["x"] + x0, spr["x"] + x1, spr["y"] + y0, spr["y"] + y1
 
 
+def _wayward_settle(rt: LakeSnesRuntime, max_frames: int = 400) -> dict[str, int] | None:
+    """Wait until Link is free (module $09/$00, no message, no item-get/cutscene lock), tapping A
+    through any message a talk chained (shop results, item gets). Returns the stuck state, or None."""
+    for _ in range(max_frames // 4):
+        mod, sub = rt.u8(WRAM_MODULE), rt.u8(0x7E0011)
+        if mod == 0x09 and sub == 0 and rt.u8(WRAM_MSG_SUB) == 0 and rt.u8(0x7E02E4) == 0 and rt.u8(0x7E005D) == 0:
+            return None
+        if mod == 0x0E:
+            rt.tap("A", 4, 2)
+        else:
+            rt.step(4)
+    return {"module": rt.u8(WRAM_MODULE), "submodule": rt.u8(0x7E0011), "msg": rt.u8(WRAM_MSG_SUB),
+            "02E4": rt.u8(0x7E02E4), "5D": rt.u8(0x7E005D)}
+
+
 def _wayward_probe_npc(rt: LakeSnesRuntime, ctx: ScenarioCtx, spr: dict[str, int], tag: str) -> dict[str, Any]:
     """Walk Link into the villager from all four sides, talk, then start him inside its box.
 
@@ -1474,9 +1490,13 @@ def _wayward_probe_npc(rt: LakeSnesRuntime, ctx: ScenarioCtx, spr: dict[str, int
         "west": (ax0 - 40, spr["y"], "RIGHT"),
         "east": (ax1 + 24, spr["y"], "LEFT"),
     }
-    out: dict[str, Any] = {"subtype": sub, "slot": slot, "x": spr["x"], "y": spr["y"], "sides": {}, "escape": {}}
+    out: dict[str, Any] = {"subtype": sub, "slot": slot, "x": spr["x"], "y": spr["y"], "sides": {}, "escape": {},
+                           "stuck": {}}
     _walk_noclip_to(rt, cx, ay1 + 24, y_first=False, max_steps=200, settle_frames=4)
     for side, (px, py, btn) in sides.items():
+        stuck = _wayward_settle(rt)
+        if stuck:
+            out["stuck"][side] = stuck
         rt.w8(WRAM_LINK_WALL_CHEAT, 1)
         rt.set_link_pos(px, py, _LINK_FACE[btn])
         rt.step(6)
@@ -1508,6 +1528,9 @@ def _wayward_probe_npc(rt: LakeSnesRuntime, ctx: ScenarioCtx, spr: dict[str, int
                               "in_art": in_art, "talk": talked}
     # Inside-box escape with real collision: Link starts on the sprite anchor (where an hour-tick
     # spawn or an Epona dismount leaves him) and must be able to walk out.
+    stuck = _wayward_settle(rt)
+    if stuck:
+        out["stuck"]["escape"] = stuck
     for btn in ("UP", "DOWN", "LEFT", "RIGHT"):
         rt.set_link_pos(spr["x"], spr["y"] - 4, _LINK_FACE[btn])
         rt.step(4)
@@ -1553,8 +1576,9 @@ def run_wayward_villager_collision(rt: LakeSnesRuntime, out_dir: Path | None, ru
             res["set"] = tag
             results.append(res)
 
-    # 1. OW $11 17:00: Malon drives the cart. First the real trap: Link stands on her spawn
-    #    point when the clock reaches 17:00 and she appears on top of him.
+    # 1. OW $11 17:00: Malon drives the cart. First the real hazard: Link stands on her spawn
+    #    point when the clock reaches 17:00. She must wait until he steps away (and if a
+    #    build does spawn her on him, he must at least be able to walk out).
     rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 16}])
     rt.load_overworld(0x0008, 0x11)
     rt.step(12, "DOWN")
@@ -1565,18 +1589,23 @@ def run_wayward_villager_collision(rt: LakeSnesRuntime, out_dir: Path | None, ru
     rt.step(24)
     spawn_on_link = [s for s in _wayward_live(rt) if s["subtype"] == 0x13]
     tick_escape: dict[str, int] = {}
-    for btn in ("UP", "LEFT", "DOWN", "RIGHT"):
-        x0, y0 = rt.u16(WRAM_LINK_X), rt.u16(WRAM_LINK_Y)
-        rt.step(40, btn)
-        tick_escape[btn] = abs(rt.u16(WRAM_LINK_X) - x0) + abs(rt.u16(WRAM_LINK_Y) - y0)
-    ctx.capture("ow11_tick_spawn", f"driver={[(hex(s['x']), hex(s['y'])) for s in spawn_on_link]} escape={tick_escape}")
+    if spawn_on_link:
+        for btn in ("UP", "LEFT", "DOWN", "RIGHT"):
+            x0, y0 = rt.u16(WRAM_LINK_X), rt.u16(WRAM_LINK_Y)
+            rt.step(40, btn)
+            tick_escape[btn] = abs(rt.u16(WRAM_LINK_X) - x0) + abs(rt.u16(WRAM_LINK_Y) - y0)
+    _walk_noclip_to(rt, 0x0330, 0x0570, y_first=False, max_steps=160, settle_frames=4)
+    rt.step(24)
+    spawn_after_leave = [s for s in _wayward_live(rt) if s["subtype"] == 0x13]
+    ctx.capture("ow11_tick_spawn", f"on_link={[(hex(s['x']), hex(s['y'])) for s in spawn_on_link]} "
+                f"escape={tick_escape} after_leave={[(hex(s['x']), hex(s['y'])) for s in spawn_after_leave]}")
     probe_set("ow11_h17")
 
-    # 2. OW $23 at 12:00 (pack 0: cart + standing Malon), entered at 09:00 like wayward_day_night.
-    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 9}])
+    # 2. OW $23 at 12:00 (pack 0: cart + standing Malon); the walk to the stand culls them and the
+    #    rescan brings them back. (From 09:00, pack 2 would stay live at the stand by design.)
+    rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 12}])
     rt.load_overworld(0x00FE, 0x23)
     _walk_to_wayward_stand(rt, 0x0AD8)
-    rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(24)
     probe_set("ow23_h12")
 
@@ -1599,32 +1628,44 @@ def run_wayward_villager_collision(rt: LakeSnesRuntime, out_dir: Path | None, ru
         rt.step(18, "DOWN")
         probe_set(f"ow00_h{hour:02d}")
 
-    # 6. The plaza villagers only resync on an hour change near them: stand between their
-    #    spots, then turn the clock (pack 2: granny/MC elder; pack 1: peddler/postman/elder).
+    # 6. Plaza villagers, the way a player meets them: enter OW $23 by the east road at the
+    #    scheduled hour (their spots are off-camera there, so the engine culls them) and walk
+    #    over with the clock unchanged; the 16-frame rescan must bring each one in.
     #    Last, and the peddler last within its set: after its shop dialogue LakeSnes leaves
     #    the overworld in module $08 on master too, so nothing may run after it.
-    for tag, before, hour, (sx, sy) in (("ow23_plaza_h21", 12, 21, (0x0760, 0x0A60)),
-                                        ("ow23_plaza_h15", 12, 15, (0x0720, 0x0980))):
-        rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": before}])
+    plaza_missing: dict[str, list[str]] = {}
+    for tag, hour, (sx, sy), want_subs in (("ow23_plaza_h21", 21, (0x0760, 0x0A60), (0x0B, 0x11)),
+                                           ("ow23_plaza_h15", 15, (0x0720, 0x0980), (0x02, 0x03, 0x0F))):
+        rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": hour}])
         rt.load_overworld(0x00FE, 0x23)
+        rt.step(24)
         _walk_noclip_to(rt, 0x0720, 0x0948, y_first=False, max_steps=340, settle_frames=4)
         _walk_noclip_to(rt, sx, sy, y_first=True, max_steps=340, settle_frames=4)
-        rt.w8(WRAM_TIME_HOURS, hour)
-        rt.step(24)
+        rt.step(40)
+        live_subs = {s["subtype"] for s in _wayward_live(rt)}
+        plaza_missing[tag] = [hex(s) for s in want_subs if s not in live_subs]
         probe_set(tag)
 
     covered = sorted({r["subtype"] for r in results})
     ctx.metrics.update({"sets": sets, "overlaps": overlaps, "results": results, "covered_subtypes": covered,
-                        "tick_spawn_driver": spawn_on_link, "tick_spawn_escape": tick_escape})
-    if not spawn_on_link:
-        ctx.add_finding("tick_spawn_missing", "error", "No $30/$13 spawned on OW $11 at 17:00", location="area:0x11")
-    elif max(tick_escape.values()) < 8:
-        ctx.add_finding("tick_spawn_trap", "error", f"Driver spawned on Link at 17:00 and he cannot walk out: {tick_escape}", location="area:0x11")
+                        "tick_spawn_driver": spawn_on_link, "tick_spawn_escape": tick_escape,
+                        "tick_spawn_after_leave": spawn_after_leave, "plaza_missing": plaza_missing})
+    for tag, missing in plaza_missing.items():
+        if missing:
+            ctx.add_finding("plaza_villager_missing", "error", f"{tag}: walked over at the scheduled hour, still missing {missing}", location=tag)
+    if spawn_on_link:
+        ctx.add_finding("tick_spawn_on_link", "error", f"Driver spawned on Link at 17:00 (escape {tick_escape})", location="area:0x11")
+        if max(tick_escape.values()) < 8:
+            ctx.add_finding("tick_spawn_trap", "error", f"Driver spawned on Link at 17:00 and he cannot walk out: {tick_escape}", location="area:0x11")
+    if not spawn_after_leave:
+        ctx.add_finding("tick_spawn_missing", "error", "No $30/$13 on OW $11 at 17:00 after Link left her spawn point", location="area:0x11")
     for tag, pairs in overlaps.items():
         if pairs:
             ctx.add_finding("villager_overlap", "error", f"{tag}: art boxes overlap {pairs}", location=tag)
     for r in results:
         loc = f"{r['set']}:sub${r['subtype']:02X}"
+        if r["stuck"]:
+            ctx.add_finding("probe_unsettled", "warning", f"Link still locked before probe steps: {r['stuck']}", location=loc)
         if max(r["escape"].values()) < 8:
             ctx.add_finding("villager_trap", "error", f"Link started on the anchor cannot walk out: {r['escape']}", location=loc)
         for side, s in r["sides"].items():
@@ -1637,7 +1678,7 @@ def run_wayward_villager_collision(rt: LakeSnesRuntime, out_dir: Path | None, ru
     if missing:
         ctx.add_finding("villager_not_covered", "warning", f"Subtypes never live in the probe sets: {missing}; sets={sets}")
     talks = sum(1 for r in results for s in r["sides"].values() if s["talk"])
-    return ctx.finalize(f"{len(results)} villagers {[hex(s) for s in covered]}, {talks} talks, tick-spawn escape={tick_escape}")
+    return ctx.finalize(f"{len(results)} villagers {[hex(s) for s in covered]}, {talks} talks, spawn on Link={len(spawn_on_link)} after leaving={len(spawn_after_leave)}")
 
 
 SCENARIOS: list[ScenarioDef] = [
