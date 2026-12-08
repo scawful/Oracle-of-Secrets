@@ -334,13 +334,41 @@ Ganondorf_Main:
     LDA.w SprTimerD, X : BNE .contact_done
       JSL Sprite_CheckDamageToPlayer
     .contact_done
+    ; Keep $012C Close-Range Dark Repulse Punishment: if Link crowds inside < $3C px
+    ; while Ganondorf is unstunned (outside post-warp grace), counter immediately with
+    ; a telegraphed Dark Repulse slam + radial shockwave + cross-arena Feint-Warp!
+    LDA.w SprTimerD, X : BNE .check_timer
+    JSR Ganondorf_IsKeepRoom : BCC .check_timer
+      JSR Ganondorf_GetLaunchGap
+      REP #$20
+      LDA.b $0C : CMP.w #$003C
+      SEP #$20
+      BCS .check_timer
+        JSR Ganondorf_StartStomp
+        RTS
+    .check_timer
     LDA.w SprTimerA, X : BNE .wait
       JSR Ganondorf_HasActiveHazards : BCC .ready_cast
         LDA.b #$0C : STA.w SprTimerA, X ; wait for bats/shards to clear
         RTS
       .ready_cast
       JSR Ganondorf_GetLaunchGap
+      ; Soft camera-aware cast leash in 512x512 Keep $012C: if Ganondorf roamed across
+      ; the chamber outside Link's viewport (|dx| >= $74 or |dy| >= $5C), smoothly
+      ; glide back into Link's frame before raising his hand (never cast off-screen!).
+      JSR Ganondorf_IsKeepRoom : BCC .chk_min_gap
+        REP #$20
+        LDA.b $08 : CMP.w #$0074 : BCS .pull_in_frame
+        LDA.b $0A : CMP.w #$005C : BCC .chk_min_gap_16
+        .pull_in_frame
+        SEP #$20
+        LDA.b #$12 : STA.b $0E
+        JSR Ganondorf_ApplyFloatVelocity
+        JSR Ganondorf_MoveClamped
+        RTS
+      .chk_min_gap
       REP #$20
+      .chk_min_gap_16
       LDA.b $0C : CMP.w #$0028
       SEP #$20
       BCC .wait ; keep receding calmly if Link is right underneath
@@ -388,8 +416,17 @@ Ganondorf_Main:
       RTS
     .release
     ; Commit the cast instead of aborting into a Float cancel-loop.
-    ; If Link rushed point-blank (<$1C px) in Phase 2/3, counter-rush with a stomp.
+    ; If Link rushed close (<$34 px in Keep $012C any phase, or <$1C px in Sanctum P2/P3),
+    ; punish immediately with a Dark Repulse stomp counter!
     JSR Ganondorf_GetLaunchGap
+    JSR Ganondorf_IsKeepRoom : BCC .sanctum_rush
+      REP #$20
+      LDA.b $0C : CMP.w #$0034
+      SEP #$20
+      BCS .commit_ball
+        JSR Ganondorf_StartStomp
+        RTS
+    .sanctum_rush
     REP #$20
     LDA.b $0C : CMP.w #$001C
     SEP #$20
@@ -734,11 +771,11 @@ Ganondorf_Chase:
     .ccw
       DEC A : AND.b #$07 : ORA.b #$80 : STA.w SprMiscA, X
   .apply_vel
-  LDA.b #$0A
+  LDA.b #$0C
   LDY.w SprMiscF, X : CPY.b #$07 : BCS .spd_ok
-    LDA.b #$0C
+    LDA.b #$0F
     CPY.b #$04 : BCS .spd_ok
-      LDA.b #$0E
+      LDA.b #$12
   .spd_ok
   STA.b $0E
   JSR Ganondorf_ApplyFloatVelocity
@@ -755,9 +792,9 @@ Ganondorf_Chase:
   ; Sanctum $0000 1-quadrant waypoints
   .wp_x : db $74, $94, $98, $88, $74, $60, $50, $54
   .wp_y : db $68, $74, $84, $98, $9C, $98, $84, $74
-  ; Keep $012C 512x512 central sanctuary patrol ring (centered at $0100, $0100)
-  .keep_wp_x : dw $0100, $0130, $013C, $012C, $0100, $00D4, $00C4, $00D0
-  .keep_wp_y : dw $00C8, $00DC, $0100, $0124, $0134, $0124, $0100, $00DC
+  ; Keep $012C 512x512 full-octagon sweeping patrol ring (all 4 crimson carpet arms & quadrants)
+  .keep_wp_x : dw $0100, $015C, $0178, $0158, $0100, $00A4, $0088, $00A8
+  .keep_wp_y : dw $0088, $00A4, $0100, $0150, $0158, $0150, $0100, $00A4
 }
 
 ; Launch position matches SpawnBall exactly, including the hovering height.
@@ -935,61 +972,41 @@ Ganondorf_MoveClamped:
     LDA.w #$0070 : STA.b $04
     BRA .chk_x
   .keep_x_bounds
-    ; Full 512x512 Keep $012C: central sanctuary [X0+$00B0..X0+$0150] AND visible camera [$E2+$20..$E2+$D0]
-    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$00B0 : STA.b $02
-    LDA.w #$00A0 : STA.b $04
+    ; Full 512x512 Keep $012C wide octagonal arena: [X0+$0070 .. X0+$0190] (span $0120)
+    LDA.b $22 : AND.w #$FE00 : CLC : ADC.w #$0070 : STA.b $02
+    LDA.w #$0120 : STA.b $04
   .chk_x
   LDA.b $00 : CMP.b $02 : BCS .x_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .x_max
-  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .x_cam
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .x_store
     STA.b $00
     LDA.w #$0001 : STA.b $08
-  .x_cam
-  SEP #$20
-  PLP : PHP
-  BCC .x_store
-    REP #$20
-    LDA.b $E2 : CLC : ADC.w #$0020 : CMP.b $00 : BCC .x_cam_max
-      STA.b $00
-    .x_cam_max
-    LDA.b $E2 : CLC : ADC.w #$00D0 : CMP.b $00 : BCS .x_store
-      STA.b $00
   .x_store
   SEP #$20
   LDA.b $00 : STA.w SprX, X
   LDA.b $01 : STA.w SprXH, X
   LDA.w SprY, X : STA.b $00
   LDA.w SprYH, X : STA.b $01
-  PLP : PHP
+  PLP
   REP #$20
   BCS .keep_y_bounds
     LDA.b $20 : AND.w #$FF00 : ORA.w #$0058 : STA.b $02
     LDA.w #$0060 : STA.b $04
     BRA .chk_y
   .keep_y_bounds
-    ; Full 512x512 Keep $012C: central sanctuary [Y0+$00BC..Y0+$0144] AND visible playfield below HUD [$E8+$48..$E8+$B8]
-    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$00BC : STA.b $02
-    LDA.w #$0088 : STA.b $04
+    ; Full 512x512 Keep $012C wide octagonal arena: [Y0+$0078 .. Y0+$0168] (span $00F0)
+    LDA.b $20 : AND.w #$FE00 : CLC : ADC.w #$0078 : STA.b $02
+    LDA.w #$00F0 : STA.b $04
   .chk_y
   LDA.b $00 : CMP.b $02 : BCS .y_max
     LDA.b $02 : STA.b $00
     LDA.w #$0001 : STA.b $08
   .y_max
-  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .y_cam
+  LDA.b $02 : CLC : ADC.b $04 : CMP.b $00 : BCS .y_store
     STA.b $00
     LDA.w #$0001 : STA.b $08
-  .y_cam
-  SEP #$20
-  PLP
-  BCC .y_store
-    REP #$20
-    LDA.b $E8 : CLC : ADC.w #$0048 : CMP.b $00 : BCC .y_cam_max
-      STA.b $00
-    .y_cam_max
-    LDA.b $E8 : CLC : ADC.w #$00B8 : CMP.b $00 : BCS .y_store
-      STA.b $00
   .y_store
   SEP #$20
   LDA.b $00 : STA.w SprY, X
@@ -1210,9 +1227,9 @@ Ganondorf_Relocate:
   ; Sanctum $0000 1-quadrant perches
   .x : db $70, $58, $90, $70
   .y : db $74, $84, $84, $94
-  ; Keep $012C 512x512 central sanctuary perches (centered at $0100, $0100)
-  .kx : dw $0100, $00C4, $013C, $0100
-  .ky : dw $00D0, $0100, $0100, $0130
+  ; Keep $012C 512x512 cross-octagon Feint-Warp perches (N/W/E/S carpet arms)
+  .kx : dw $0100, $0088, $0178, $0100
+  .ky : dw $008C, $0100, $0100, $0150
 }
 
 Ganondorf_StartStomp:
@@ -1221,15 +1238,12 @@ Ganondorf_StartStomp:
   STZ.w SprMiscG, X
   STZ.w SprMiscB, X
   STZ.w SprTimerD, X
-  LDA.b #$24 ; P1: 24f rise to $28 + 12f aerial apex lock-in hold
+  LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan ; unmistakable Dark Repulse rise surge!
+  LDA.b #$1E ; crisp 18-20f rise + apex telegraph
   LDY.w SprMiscF, X : CPY.b #$07 : BCS .timer_ok
-    LDA.b #$2C ; P2/P3: 32f rise to $30 + 12f aerial apex lock-in hold
-    STA.w SprTimerA, X
-    LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
-    BRA .stomp_pose
+    LDA.b #$24 ; P2/P3: higher $30 leap + apex lock-in hold
   .timer_ok
   STA.w SprTimerA, X
-  .stomp_pose
   LDA.b #!Ganon_FrameCast : STA.w SprFrame, X
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
   RTS
@@ -1272,12 +1286,16 @@ Ganondorf_Stomp:
   LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
   JSR Ganondorf_SpawnSmashPlumes
   JSR Ganondorf_SpawnFloorCollapse
-  ; Phase 2 (hits 4..6): 4-way diagonal shockwave ring; Phase 3 (1..3): 8-way ring!
-  LDA.w SprMiscF, X : CMP.b #$07 : BCS .done
-    CMP.b #$04 : BCS .wave4
-      LDA.b #$08 : JSR Ganondorf_SpawnStompWave
-      RTS
-    .wave4
+  ; Dark Repulse radial shockwave: Keep $012C fires 4-way in P1/P2 & 8-way in P3;
+  ; Sanctum $0000 preserves P1 parity (0 in P1, 4 in P2, 8 in P3).
+  LDA.w SprMiscF, X : CMP.b #$04 : BCC .wave8
+  CMP.b #$07 : BCC .wave4
+    JSR Ganondorf_IsKeepRoom : BCC .done
+    BRA .wave4
+  .wave8
+    LDA.b #$08 : JSR Ganondorf_SpawnStompWave
+    RTS
+  .wave4
     LDA.b #$04 : JSR Ganondorf_SpawnStompWave
   RTS
   .recover
@@ -1307,17 +1325,23 @@ Ganondorf_Stomp:
   .mode_ready
   STA.w SprCustom, X
   %GotoAction(1)
-  ; Phase 2/3 Telegraphed Teleport Feint after stomp recovery (never mid-volley!)
-  LDA.w SprMiscF, X : CMP.b #$07 : BCS .p1_cd
-    PHA
+  ; Telegraphed Cross-Arena Teleport Feint after stomp recovery (ALL phases in Keep $012C;
+  ; P2/P3 in Sanctum $0000) — creates real full-room spacing & forces pit-leaping!
+  LDA.w SprMiscF, X : CMP.b #$07 : BCC .do_feint
+    JSR Ganondorf_IsKeepRoom : BCC .p1_cd
+  .do_feint
     LDA.b #$05 : JSR GanonMagic_Spawn ; decoy afterimage at stomp site
     JSR Ganondorf_Relocate
     LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
-    PLA : CMP.b #$04 : BCS .p2_cd
-      LDA.b #$40 : STA.w SprTimerA, X
+    LDA.w SprMiscF, X : CMP.b #$04 : BCC .p3_cd
+    CMP.b #$07 : BCC .p2_cd
+      LDA.b #$48 : STA.w SprTimerA, X
+      RTS
+    .p3_cd
+      LDA.b #$38 : STA.w SprTimerA, X
       RTS
     .p2_cd
-    LDA.b #$4C : STA.w SprTimerA, X
+    LDA.b #$44 : STA.w SprTimerA, X
     RTS
   .p1_cd
   LDA.b #$58 : STA.w SprTimerA, X
