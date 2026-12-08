@@ -2371,6 +2371,9 @@ Overworld_ReloadSubscreenOverlay_Interupt:
                     LDA.w #$0016 : STA.b $1C
                     SEP #$30 ; Set A, X, and Y in 8bit mode.
                     STZ.b $9A ; No overlay means no backdrop color addition.
+                    if defined("OOSV_ENABLED")
+                    JSL Oracle_OverlayHdma_Disable
+                    endif
 
                     ; Submodule 0x18 (Module09_18:) of Module 0x0B
                     ; (Overworld Mode (special overworld))
@@ -2449,7 +2452,12 @@ endif
     STZ.w $0418 : STZ.w $0410 : STZ.w $0416
         
     SEP #$30 ; Set A, X, and Y in 8bit mode.
-        
+
+    if defined("OOSV_ENABLED")
+    ; Table-driven OOSV v1 Unified Overlay Profile dispatch ($5D:E080):
+    ; Sets $1C=$16, $99=profile.cgwsel, A=profile.cgadsub, Y=$01/$00.
+    JSL.l Oracle_OOSV_ResolveReloadPpu
+    else
     ; Color +/- buffered register.
     LDA.b #$82 : STA.b $99
         
@@ -2496,6 +2504,7 @@ endif
         LDX.b $11 : CPX.b #$23 : BEQ .loadOverlay
                     CPX.b #$2C : BEQ .loadOverlay
             LDY.b #$00
+    endif
 
     .loadOverlay
 
@@ -2927,6 +2936,9 @@ OverlayDrift_FogOrSnow:
     .summit
         JML RedRock_SkyPosition
     .notSummit
+    if defined("OOSV_ENABLED")
+        JML.l Oracle_OOSV_ApplyOverlayDrift
+    else
     CPX.b #$97 : BNE .checkSnow
         LDA.w $0622 : CLC : ADC.w #$2000 : STA.w $0622
         LDA.b $E6   :       ADC.w #$0000 : STA.b $E6
@@ -2945,6 +2957,7 @@ OverlayDrift_FogOrSnow:
         .applyX
         CLC : ADC.w $0620 : STA.w $0620
         LDA.b $E0   : ADC.w #$0000 : STA.b $E0
+    endif
     .done
     RTL
 }
@@ -4137,7 +4150,19 @@ endif
         JMP.w .subscreenOnAndReturn
     
     .notRain
-    
+    if defined("OOSV_ENABLED")
+    CMP.w #$00FF : BNE .oosvBgProfile
+        SEP #$30 ; Set A, X, and Y in 8bit mode.
+        STZ.b $9A
+        JSL.l Oracle_OverlayHdma_Disable
+        LDA.b $11 : CMP.b #$23 : BEQ .inWarp
+            STZ.b $1D
+        .inWarp
+        INC.b $15
+        RTL
+    .oosvBgProfile
+    JSL.l Oracle_OOSV_ApplyBgColorProfile
+    else
     ; Change the fixed color depending on our sub screen overlay.
     ; Check for lost woods?, skull woods, and pyramid area.
     CMP.w #$009D : BEQ .noCustomFixedColor
@@ -4196,6 +4221,7 @@ endif
         ; Set the fixed color addition color values.
         STX.b $9C
         STY.b $9D
+    endif
     
     .noCustomFixedColor
     

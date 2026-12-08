@@ -640,6 +640,15 @@ GbcMech_CurrentRipple       = $7EDD87 ; 1B: active water-current zone latch/cade
 GbcMech_WramEnd             = $7EDD88
 assert GbcMech_WramStart == Minecart_RubbleParking+$40 && GbcMech_WramEnd <= $7EDE00, "GbcMech WRAM overlapped Minecart_RubbleParking or $7EDE00"
 
+; Lens-Safe Overworld Overlay HDMA Ch2/Ch3 WRAM ($7EDD88..$7EDD97, 16 bytes)
+; Strictly after GbcMech_WramEnd ($7EDD88) and strictly below KingDodongo ($7EDE00).
+!OVERLAY_HDMA_WRAM_DEFINED  = 1
+OverlayHdma_WramStart       = $7EDD88
+OverlayHdma_Bg1Table        = $7EDD88 ; 13B ($7EDD88..$7EDD94): 4x3B Mode-2 BG1HOFS HDMA table + $00
+OverlayHdma_ActivePreset    = $7EDD95 ; 1B: currently armed hdma_preset (0=off, 1=BG1HOFS, 2=COLDATA)
+OverlayHdma_WramEnd         = $7EDD98
+assert OverlayHdma_WramStart == GbcMech_WramEnd && OverlayHdma_WramEnd <= $7EDE00, "OverlayHdma WRAM overlapped GbcMech or $7EDE00"
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this

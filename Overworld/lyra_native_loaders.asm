@@ -172,8 +172,16 @@ Lyra_ReadByScreen_End:
 
 ; M16/X16 original pointer ABI. Sub-overlays select their actual one-page
 ; request, independently of the map currently hosting the overlay.
-macro LyraCurrentPointer(name, old, selected)
+; When OOSV v1 is active, dispatch to Bank $5D while preserving the exact
+; 40-byte ($28) slot extent in $46C000..$46CC37 so all downstream reader
+; call targets remain byte-identical.
+macro LyraCurrentPointer(name, old, selected, oosv_target)
 <name>:
+if defined("OOSV_ENABLED")
+    JML <oosv_target>
+    NOP #36
+assert pc() == <name>+$28, "OOSV sub-overlay trampoline drifted from 40-byte slot"
+else
     PHP
     TXA : CMP.w #(!LYRA_CURRENT_FIRST*3) : BCC ?legacy
     CMP.w #(!LYRA_CURRENT_END*3) : BCS ?legacy
@@ -186,10 +194,11 @@ macro LyraCurrentPointer(name, old, selected)
     LDA.l <old>, X : STA.b $C8
     LDA.l <old>+1, X : STA.b $C9
     RTL
+endif
 <name>_End:
 endmacro
-%LyraCurrentPointer(Lyra_SubHigh, $02F94D, !LYRA_CURRENT_TABLE_map32_high)
-%LyraCurrentPointer(Lyra_SubLow, $02FB2D, !LYRA_CURRENT_TABLE_map32_low)
+%LyraCurrentPointer(Lyra_SubHigh, $02F94D, !LYRA_CURRENT_TABLE_map32_high, Oracle_OOSV_SubHigh_Impl)
+%LyraCurrentPointer(Lyra_SubLow, $02FB2D, !LYRA_CURRENT_TABLE_map32_low, Oracle_OOSV_SubLow_Impl)
 
 ; The native full loader ALWAYS requests 8A+[0,1,8,9], even for small/wide/
 ; tall maps and at BF. Classify its BASE 8A, then map the requested quadrant

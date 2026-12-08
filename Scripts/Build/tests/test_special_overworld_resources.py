@@ -285,6 +285,72 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'SKY_OVERLAY_' + reason + '_MISMATCH'):
                     R.plan_saved_native_terrain(changed, self.seal(value))
 
+    def test_sky_host_reads_relocated_oosv_streams_independently_of_reclaimed_maps(self):
+        exported = self.sky_overlay_export(selected=0x94, host=0x87)
+        image = bytearray(self.source)
+        _, _, entries = R.native.read_native_directory(self.source)
+        # Populate Map32 index 1 -> Tile16 (5, 5, 5, 5) and index 2 -> Tile16 (6, 6, 6, 6)
+        # in the 4 Map32 quadrant tables (entries 401..404, group 0 slots 1 and 2),
+        # then reinstall the fixture directory so entry 401..404 CRCs match.
+        for q in range(4):
+            base = R.native.pc(entries[401 + q][0])
+            image[base + 1] = 5
+            image[base + 2] = 6
+        self.fixture.image = image
+        installed_rom = self.fixture.installed()
+        image = bytearray(installed_rom)
+        value = self.make_export(installed_rom)['native_source']
+        # Write minimal OOSV v1 header at $5D:E000 with relocated streams for $94 (Map32=1) and $9F (Map32=2).
+        hdr_pc = R.native.pc(0x5DE000)
+        hi_tbl_snes, lo_tbl_snes, prof_snes = 0x5DE020, 0x5DE050, 0x5DE080
+        image[hdr_pc:hdr_pc + 4] = b'OOSV'
+        struct.pack_into('<HHHHH', image, hdr_pc + 4, 1, 16, 0x0090, 8, 1)
+        image[hdr_pc + 0x10:hdr_pc + 0x13] = hi_tbl_snes.to_bytes(3, 'little')
+        image[hdr_pc + 0x14:hdr_pc + 0x17] = lo_tbl_snes.to_bytes(3, 'little')
+        image[hdr_pc + 0x18:hdr_pc + 0x1B] = prof_snes.to_bytes(3, 'little')
+        # LC-LZ2 repeat-byte stream: cmd 7 (extended) + cmd 1 (byte fill), len 256 -> (0xE4, 0xFF, val, 0xFF)
+        s94_hi, s94_lo = 0x5DE100, 0x5DE110
+        s9f_hi, s9f_lo = 0x5DE120, 0x5DE130
+        for snes, val in ((s94_hi, 0), (s94_lo, 1), (s9f_hi, 0), (s9f_lo, 2)):
+            pc = R.native.pc(snes)
+            image[pc:pc + 4] = bytes([0xE4, 0xFF, val, 0xFF])
+        for ov, hi_snes, lo_snes in ((0x94, s94_hi, s94_lo), (0x9F, s9f_hi, s9f_lo)):
+            slot = ov - 0x90
+            hi_pc = R.native.pc(hi_tbl_snes) + slot * 3
+            lo_pc = R.native.pc(lo_tbl_snes) + slot * 3
+            image[hi_pc:hi_pc + 3] = hi_snes.to_bytes(3, 'little')
+            image[lo_pc:lo_pc + 3] = lo_snes.to_bytes(3, 'little')
+        # Deliberately diverge legacy map32_high[0x94] and overwrite live tiles[0x94]/[0x9F]
+        # to prove OOSV decouples overlays from reclaimed playable map slots.
+        legacy = {name: (address, width) for name, address, _, _, width
+                  in R.native.CURRENT_TABLE_SPECS}
+        image[R.native.pc(legacy['map32_high'][0]) + 0x94 * 3] ^= 1
+        changed = bytes(image)
+        value['source_rom_sha256'] = R._sha(changed)
+        for page in value['pages']:
+            if page['map_id'] in (0x94, 0x9F):
+                page['tiles'] = [9] * 1024
+        plan = R.plan_saved_native_terrain(changed, self.seal(value))
+        host = next(area for area in plan['areas'] if area['maps'] == [0x87])
+        overlay_rows = {(r['overlay_map_id'], r['tile16_id']) for r in host['overlay_remaps']}
+        self.assertEqual(overlay_rows, {(0x94, 5), (0x9F, 6)})
+        # Also verify oosv_overlay_dir fallback on a base ROM without embedded OOSV header.
+        with tempfile.TemporaryDirectory() as tmp:
+            ov_dir = Path(tmp)
+            for ov, val in ((0x94, 1), (0x9F, 2)):
+                (ov_dir / f'ov_{ov:02x}_high.bin').write_bytes(bytes([0xE4, 0xFF, 0, 0xFF]))
+                (ov_dir / f'ov_{ov:02x}_low.bin').write_bytes(bytes([0xE4, 0xFF, val, 0xFF]))
+            image_no_oosv = bytearray(changed)
+            image_no_oosv[hdr_pc:hdr_pc + 4] = b'\x00\x00\x00\x00'
+            base_bytes = bytes(image_no_oosv)
+            value2 = copy.deepcopy(value)
+            value2['source_rom_sha256'] = R._sha(base_bytes)
+            plan2 = R.plan_saved_native_terrain(
+                base_bytes, self.seal(value2), oosv_overlay_dir=ov_dir)
+            host2 = next(area for area in plan2['areas'] if area['maps'] == [0x87])
+            overlay_rows2 = {(r['overlay_map_id'], r['tile16_id']) for r in host2['overlay_remaps']}
+            self.assertEqual(overlay_rows2, {(0x94, 5), (0x9F, 6)})
+
     def test_overlay862_is_separate_from_bridge862_and_blank_entire_timeline(self):
         read, _ = R._source_sheets(self.source)
         blank = bytes(64)

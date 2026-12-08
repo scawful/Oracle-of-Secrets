@@ -5,20 +5,25 @@ assert !LYRA_CURRENT_MODE == 1 && !LYRA_CURRENT_EVENTS_ENABLED == 1
 assert !LYRA_CURRENT_EVENTS_BOUND == 1, "Current tail events require a reviewed saved-source binding"
 assert !LYRA_CURRENT_EVENT_BASE == Oracle_LyraCurrentTailFlags
 assert !LYRA_CURRENT_EVENT_VERSION == Oracle_LyraCurrentTailVersion
+assert Oracle_SpecialEventVersion == $7EF49F
+assert Oracle_SpecialEventFlags == $7EF4A0
+assert Oracle_SpecialEventFlags+$20 == !LYRA_CURRENT_EVENT_BASE
 assert !LYRA_CURRENT_EVENT_BASE >= $7EF412 && !LYRA_CURRENT_EVENT_BASE+$20 <= $7EF4FE
 assert !LYRA_CURRENT_EVENT_VERSION >= $7EF412 && !LYRA_CURRENT_EVENT_VERSION < $7EF4FE
 assert !LYRA_CURRENT_EVENT_VERSION < !LYRA_CURRENT_EVENT_BASE || !LYRA_CURRENT_EVENT_VERSION >= !LYRA_CURRENT_EVENT_BASE+$20
 assert !LYRA_CURRENT_EVENT_MARKER > 0 && !LYRA_CURRENT_EVENT_MARKER <= $FF
 
-; Stores and most loads enter M8; the hidden-item read at1BC902 is M16 and
-; immediately masks with0002. Keep each caller's A width, X/Y, DBR and D;
+; Stores and most loads enter M8; the hidden-item read at $1BC902 is M16 and
+; immediately masks with $0002. Keep each caller's A width, X/Y, DBR and D;
 ; loads set N/Z from the selected byte/word and stores preserve flags.
 ; REP/PLP only widens X temporarily; an X8 caller's high byte is already zero.
+; Areas $80-$9F map to SpecialEventFlags ($7EF4A0-$7EF4BF) and $A0-$BF map to
+; LyraCurrentTailFlags ($7EF4C0-$7EF4DF), contiguous at !LYRA_CURRENT_EVENT_BASE-$A0, X.
 Oracle_Lyra_TailEvent_Load:
 Lyra_TailEvent_Load:
 {
   PHP : REP #$10
-  CPX.w #$00A0 : BCC .legacy
+  CPX.w #$0080 : BCC .legacy
   CPX.w #$00C0 : BCS .legacy
     PLP
     LDA.l !LYRA_CURRENT_EVENT_BASE-$A0, X
@@ -33,7 +38,7 @@ Oracle_Lyra_TailEvent_Store:
 Lyra_TailEvent_Store:
 {
   PHP : REP #$10
-  CPX.w #$00A0 : BCC .legacy
+  CPX.w #$0080 : BCC .legacy
   CPX.w #$00C0 : BCS .legacy
     PLP
     STA.l !LYRA_CURRENT_EVENT_BASE-$A0, X
@@ -47,8 +52,14 @@ Lyra_TailEvent_Store:
 ; File-load/Continue migration runs before the ordinary spawn selector.
 ; Preserve full A/X and P, including hidden B, for every caller width.
 ; The existing vanilla save copy/checksum/new-file clear owns these bytes.
+; Keep exact 39-byte ($27) slot extent in $46C000..$46CC37 via Bank $5D trampoline.
 Oracle_Lyra_TailEvent_MigrateSave:
 Lyra_TailEvent_MigrateSave:
+if defined("OOSV_ENABLED")
+  JML Oracle_OOSV_TailEvent_MigrateSave_Impl
+  NOP #35
+assert pc() == Lyra_TailEvent_MigrateSave+$27, "OOSV migrate trampoline drifted from 39-byte slot"
+else
 {
   PHP : REP #$30 : PHA : PHX
   SEP #$20
@@ -65,6 +76,7 @@ Lyra_TailEvent_MigrateSave:
   REP #$30 : PLX : PLA : PLP
   RTL
 }
+endif
 
 pushpc
 
