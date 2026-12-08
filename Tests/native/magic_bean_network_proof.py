@@ -53,8 +53,10 @@ if "MESEN2_OOS_ROOT" not in os.environ:
             break
 
 sys.path.insert(0, str(REPO / "Scripts" / "Mesen2"))
+sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
 from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 from mesen2_client_lib.oracle_cheats import OracleCheats  # noqa: E402
+from scene_director import ow_pathfind  # noqa: E402
 
 LAUNCHER = REPO / "Scripts" / "Mesen2" / "mesen2_launch_instance.sh"
 HEAVY_LOCK = REPO / "Scripts" / "Agents" / "heavy_lock.py"
@@ -83,7 +85,18 @@ SPR_ACTION, SPR_FRAME, SPR_STATE = 0x7E0D80, 0x7E0D90, 0x7E0DD0
 SPR_MISCC, SPR_TIMERC, SPR_ID = 0x7E0DE0, 0x7E0E10, 0x7E0E20
 SPR_SUB, SPR_MISCD, SPR_MISCE = 0x7E0E30, 0x7E0E90, 0x7E0EB0
 
-WALK_ATTRS = {0x00, 0x04, 0x09, 0x22, 0x40, 0x48}
+WALK_ATTRS = ow_pathfind.WALK_ATTRS
+
+
+def OverworldTiles(runner: "MagicBeanProof", rom_bytes: bytes) -> ow_pathfind.OverworldTiles:
+    """The shared router (Scripts/Agents/scene_director/ow_pathfind.py) over live WRAM.
+
+    Tile tables come from the .sym the build wrote beside --rom.
+    """
+    tables = getattr(runner, "ow_tables", None)
+    if tables is None:
+        tables = runner.ow_tables = ow_pathfind.TileTables.for_rom(runner.rom)
+    return ow_pathfind.OverworldTiles.from_reader(rom_bytes, tables, runner.r16, runner.b.read_block)
 
 
 def identity(pid: int) -> str:
@@ -91,93 +104,6 @@ def identity(pid: int) -> str:
         ["ps", "-o", "lstart=,command=", "-p", str(pid)],
         text=True, capture_output=True, check=False,
     ).stdout.strip()
-
-
-class OverworldTiles:
-    def __init__(self, runner: "MagicBeanProof", rom_bytes: bytes):
-        def pc(snes: int) -> int:
-            return ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
-
-        def long_at(snes: int) -> int:
-            o = pc(snes)
-            return rom_bytes[o + 1] | (rom_bytes[o + 2] << 8) | (rom_bytes[o + 3] << 16)
-
-        self.data = rom_bytes
-        self.map16 = pc(long_at(0x5180D9))
-        self.tiles = pc(long_at(0x3495C1))
-        self.v0708 = runner.r16(0x7E0708)
-        self.v070A = runner.r16(0x7E070A)
-        self.v070C = runner.r16(0x7E070C)
-        self.v070E = runner.r16(0x7E070E)
-        self.buf = runner.b.read_block(0x7E2000, 0x2000)
-
-    def attr(self, px: int, py: int) -> int:
-        x8 = px >> 3
-        off = ((((py - self.v0708) & self.v070A) << 3) | ((x8 - self.v070C) & self.v070E)) & 0x1FFF
-        m = self.buf[off] | (self.buf[off + 1] << 8)
-        o = self.map16 + ((m << 2) | ((py & 8) >> 2) | (x8 & 1)) * 2
-        if o + 1 >= len(self.data):
-            return 0x01
-        return self.data[self.tiles + ((self.data[o] | (self.data[o + 1] << 8)) & 0x1FF)]
-
-    def route(self, start: tuple[int, int], goal: tuple[int, int], bounds: tuple[int, int, int, int], nearest: bool = True, blocked: tuple = ()):
-        x0, y0, x1, y1 = bounds
-
-        def ok(x: int, y: int) -> bool:
-            if any(bx0 <= x + 14 and x + 1 <= bx1 and by0 <= y + 22 and y + 9 <= by1 for bx0, by0, bx1, by1 in blocked):
-                return False
-            return all(self.attr(x + dx, y + dy) in WALK_ATTRS for dx in (1, 14) for dy in (9, 22))
-
-        s = (start[0] // 4 * 4, start[1] // 4 * 4)
-        g = (goal[0] // 4 * 4, goal[1] // 4 * 4)
-        prev: dict[tuple[int, int], tuple[int, int] | None] = {s: None}
-        q = collections.deque([s])
-        best = s
-        while True:
-            while q:
-                c = q.popleft()
-                if abs(c[0] - g[0]) + abs(c[1] - g[1]) < abs(best[0] - g[0]) + abs(best[1] - g[1]):
-                    best = c
-                if c == g:
-                    best = c
-                    break
-                for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4)):
-                    n = (c[0] + dx, c[1] + dy)
-                    if n not in prev and x0 <= n[0] <= x1 and y0 <= n[1] <= y1 and ok(*n):
-                        prev[n] = c
-                        q.append(n)
-            if len(prev) > 1 or best == g:
-                break
-            seeds = [
-                (s[0] + dx, s[1] + dy)
-                for dx in range(-12, 13, 4) for dy in range(-12, 13, 4)
-                if (dx or dy) and x0 <= s[0] + dx <= x1 and y0 <= s[1] + dy <= y1 and ok(s[0] + dx, s[1] + dy)
-            ]
-            if not seeds:
-                break
-            seeds.sort(key=lambda p: abs(p[0] - s[0]) + abs(p[1] - s[1]))
-            for seed in seeds[:4]:
-                prev[seed] = s
-                q.append(seed)
-        target = g if g in prev else (best if nearest else None)
-        if g not in prev:
-            print(f"    [diag] route g={g} unreachable from s={s}; best={best} visited={len(prev)}")
-        if target is None:
-            return None
-        path = []
-        while target is not None:
-            path.append(target)
-            target = prev[target]
-        path.reverse()
-        out = [path[0]]
-        for i in range(1, len(path) - 1):
-            p = path[i]
-            turn = not (path[i - 1][0] == p[0] == path[i + 1][0] or path[i - 1][1] == p[1] == path[i + 1][1])
-            if turn or abs(p[0] - out[-1][0]) + abs(p[1] - out[-1][1]) >= 64:
-                out.append(p)
-        if len(path) > 1:
-            out.append(path[-1])
-        return out
 
 
 class MagicBeanProof:

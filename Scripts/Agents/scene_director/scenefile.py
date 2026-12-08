@@ -8,6 +8,7 @@ A scene is one JSON object:
       "steps": [
         {"load": {"srm": "save.srm", "fixtures": ["grant.json"], "entrance": "0x2A"}},
         {"walk_to": {"x": 120, "y": 200}},
+        {"ow_walk_to": {"x": 380, "y": 450, "area": "0x23"}},
         {"face": "up"},
         {"equip": "0x1C"},
         {"poke": {"writes": [{"addr": "0x7E0DD0", "type": "u8", "value": 0, "count": 16}]}},
@@ -35,7 +36,25 @@ Steps:
               room base. Optional: allow_doors, allow_hazard_edge, blocked [[col,row]...],
               clearance_px (room-local margin for controller stopping tolerance).
               The walker stops within 2 px (goron97 axis() tolerance).
-  face        up|down|left|right: a one-frame D-pad tap (sets $2F; may nudge Link 1-2 px).
+              Underworld only (module 7); outdoors use ow_walk_to.
+  ow_walk_to  Overworld (module 9) walk to area-local Link (x, y): world $22/$20 minus
+              the area origin (campaign_atlas.overworld_origin; a large area's origin
+              is its top-left screen, so x/y run 0..1023). Optional "area" ("0x23") names
+              the area the point is in (default: the current one); when it is another
+              area, Link is routed to the shared edge, pushed across, and re-planned
+              in each new area until the goal area is reached. Routing is BFS on a 4 px
+              lattice over the live map16 buffer $7E2000 and the ROM Tile16/Tile8
+              tables (scene_director/ow_pathfind.py, shared with
+              Tests/native/magic_bean_network_proof.py): only the bean proof's walkable
+              Tile8 behaviors count, so walls, ledges, deep water and door tiles are
+              avoided. Waypoints are smoothed into diagonal two-axis holds where the
+              whole diagonal is clear. Link moves in 1-4 frame D-pad holds; 12 still
+              frames mark a stall, which blocks the 16 px ahead and re-plans.
+              Options: "tolerance" (px, default 4), "nearest" (accept the closest
+              reachable point, default false), "smooth" (default true),
+              "max_replans" (default 16), "max_frames" (default 7200). result.json
+              "walks" gets the legs, crossings and stalls.
+  face      up|down|left|right: a one-frame D-pad tap (sets $2F; may nudge Link 1-2 px).
   equip       Item id (e.g. "0x1C" Bombchu): Start, Right until $0202 is the item, Start
               (new_items_prototype.equip by controller, so the HUD updates natively).
   poke        {"writes": [{"addr", "type"?, "value", "count"?}]}: fixture-format RAM
@@ -84,7 +103,7 @@ from pathlib import Path
 
 BUTTONS = frozenset({"A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"})
 DIRECTIONS = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
-STEP_KINDS = ("load", "walk_to", "face", "equip", "poke", "press", "wait_until", "check", "hold", "record",
+STEP_KINDS = ("load", "walk_to", "ow_walk_to", "face", "equip", "poke", "press", "wait_until", "check", "hold", "record",
               "snap", "walk_path", "fight", "rocs_cape_jump", "rocs_cape_glide", "gust_jar_suck",
               "gust_jar_fire", "face_target")
 NAMES = frozenset({"room", "lx", "ly", "x", "y", "z", "pit", "nmi", "cape_state", "gust_state",
@@ -330,6 +349,20 @@ def _normalize(index, kind, raw, base: Path):
                 "allow_hazard_edge": bool(raw.get("allow_hazard_edge", False)),
                 "clearance_px": _int(raw.get("clearance_px", 0), where + ".clearance_px", 0, 511),
                 "blocked": [tuple(c) for c in blocked]}
+    if kind == "ow_walk_to":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected {{'x': .., 'y': ..}}")
+        unknown = set(raw) - {"x", "y", "area", "tolerance", "nearest", "smooth", "max_replans", "max_frames"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        area = raw.get("area")
+        return {"x": _int(raw.get("x"), where + ".x", 0, 1023), "y": _int(raw.get("y"), where + ".y", -8, 1023),
+                "area": None if area is None else _int(_hex(area, where + ".area"), where + ".area", 0, 0xBF),
+                "tolerance": _int(raw.get("tolerance", 4), where + ".tolerance", 1, 64),
+                "nearest": bool(raw.get("nearest", False)),
+                "smooth": bool(raw.get("smooth", True)),
+                "max_replans": _int(raw.get("max_replans", 16), where + ".max_replans", 0, 200),
+                "max_frames": _int(raw.get("max_frames", 7200), where + ".max_frames", 1, MAX_FRAMES)}
     if kind == "face":
         value = raw.get("dir") if isinstance(raw, dict) else raw
         if value not in DIRECTIONS:
