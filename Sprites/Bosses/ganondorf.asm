@@ -35,9 +35,9 @@ Ganon_SetupActionHitbox = $06F57E ; SetupActionHitbox_long (Link's weapon box ->
 !Ganon_BallSpeedMid = $14
 !Ganon_BallSpeedEnd = $18
 !Ganon_BallSpeedMax = $30
-!Ganon_GlideSpeed   = $08
-!Ganon_GlideSpeedP2 = $0C
-!Ganon_GlideSpeedP3 = $10
+!Ganon_GlideSpeed   = $06
+!Ganon_GlideSpeedP2 = $08
+!Ganon_GlideSpeedP3 = $0A
 !Ganon_BatSpeed     = $18
 !Ganon_BatLifetime  = $60
 
@@ -517,7 +517,19 @@ Ganondorf_Main:
       .reloc_now
       JSR Ganondorf_Relocate
       LDA.b #$10 : STA.w SprHeight, X
-      JSR Ganondorf_StartStomp
+      ; Return to Float with a clean breather instead of chaining into Stomp.
+      LDA.w SprCustom, X : AND.b #$03 : INC A : CMP.b #$03 : BCC .bat_mode_ok
+        LDA.b #$00
+      .bat_mode_ok
+      STA.w SprCustom, X
+      %GotoAction(1)
+      LDA.b #$58
+      LDY.w SprMiscF, X : CPY.b #$07 : BCS .bat_cd_ok
+        LDA.b #$4C
+        CPY.b #$04 : BCS .bat_cd_ok
+          LDA.b #$40
+      .bat_cd_ok
+      STA.w SprTimerA, X
     RTS
   }
 
@@ -717,8 +729,8 @@ Ganondorf_GetSpacingBand:
   STZ.b $0B
   RTS
 
-  .minimum : db $38, $40, $48
-  .maximum : db $70, $78, $80
+  .minimum : db $50, $58, $58
+  .maximum : db $88, $90, $90
 }
 
 ; Carry set only when the current launch gap is in the inclusive stage band.
@@ -972,16 +984,21 @@ Ganondorf_SpawnBall:
         LDA.b #!Ganon_BallSpeedEnd : STA.w SprMiscE, Y
     .speed_ready
     TXA : STA.w SprMiscD, Y ; parent slot
-    ; Phase-escalated rally returns: P1 = 1-3, P2 = 2-3, P3 = 2-4.
+    ; Phase-escalated rally returns: P1 = 1-2, P2 = 2-3, P3 = 2-4.
     JSL GetRandomInt : AND.b #$03 : BNE .returns_base
       INC A
     .returns_base
     PHA
-    LDA.w SprMiscF, X : CMP.b #$07 : BCS .returns_done
+    LDA.w SprMiscF, X : CMP.b #$07 : BCS .returns_p1
       CMP.b #$04 : BCS .returns_p2
         ; Phase 3: add +1 (2..4 returns)
         PLA : INC A : PHA
         BRA .returns_done
+      .returns_p1
+      ; Phase 1: cap at 2 returns (1..2) to teach the volley rhythm cleanly
+      PLA : CMP.b #$03 : BCC .returns_push
+        LDA.b #$02
+      BRA .returns_push
       .returns_p2
       ; Phase 2: floor at 2 returns (2..3)
       PLA : CMP.b #$02 : BCS .returns_push
@@ -1028,6 +1045,12 @@ Ganondorf_VolleyMove:
 {
   STZ.w SprTimerD, X
   LDA.w SprTimerC, X : BNE .done
+  ; Hold standoff distance during a live rally so Ganondorf doesn't crowd Link.
+  JSR Ganondorf_GetLaunchGap
+  REP #$20
+  LDA.b $0C : CMP.w #$0048
+  SEP #$20
+  BCC .done
   LDA.b #!Ganon_GlideSpeed
   LDY.w SprMiscF, X : CPY.b #$07 : BCS .speed_ok
     LDA.b #!Ganon_GlideSpeedP2
@@ -1152,6 +1175,7 @@ Ganondorf_Stomp:
   LDA.b #!Ganon_FrameHurt : STA.w SprFrame, X
   LDA.b #$07 : STA.w $012D ; vanilla Ganon landing thud
   LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
+  JSR Ganondorf_SpawnSmashPlumes
   JSR Ganondorf_SpawnFloorCollapse
   ; Phase 2 (hits 4..6): 4-way diagonal shockwave ring; Phase 3 (1..3): 8-way ring!
   LDA.w SprMiscF, X : CMP.b #$07 : BCS .done
@@ -1195,16 +1219,57 @@ Ganondorf_Stomp:
     JSR Ganondorf_Relocate
     LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
     PLA : CMP.b #$04 : BCS .p2_cd
-      LDA.b #$2C : STA.w SprTimerA, X
+      LDA.b #$40 : STA.w SprTimerA, X
       RTS
     .p2_cd
-    LDA.b #$38 : STA.w SprTimerA, X
+    LDA.b #$4C : STA.w SprTimerA, X
     RTS
   .p1_cd
-  LDA.b #$50 : STA.w SprTimerA, X
+  LDA.b #$58 : STA.w SprTimerA, X
   RTS
 
   .shake : dw 1, -1
+}
+
+; Spawn twin expanding 16x16 ground-smash shockwave/dust plumes at Ganondorf's feet.
+; Uses action=2 (harmless dissipation) with SprMiscE=$02 and SprSubtype=0(L)/1(R). Keeps X.
+Ganondorf_SpawnSmashPlumes:
+{
+  LDA.b #$01 : STA.b $0D ; 1 = right plume (H-flip), 0 = left plume
+  .next
+    LDA.b #Sprite_GanonBall : JSL Sprite_SpawnDynamically : BPL .spawned
+      RTS
+    .spawned
+    LDA.b $0D : BNE .right_pos
+      LDA.w SprX, X : SEC : SBC.b #$0C : STA.w SprX, Y
+      LDA.w SprXH, X : SBC.b #$00 : STA.w SprXH, Y
+      LDA.b #$EE : STA.w SprXSpeed, Y ; drift left
+      BRA .common
+    .right_pos
+      LDA.w SprX, X : CLC : ADC.b #$0C : STA.w SprX, Y
+      LDA.w SprXH, X : ADC.b #$00 : STA.w SprXH, Y
+      LDA.b #$12 : STA.w SprXSpeed, Y ; drift right
+    .common
+    LDA.w SprY, X : CLC : ADC.b #$04 : STA.w SprY, Y
+    LDA.w SprYH, X : ADC.b #$00 : STA.w SprYH, Y
+    LDA.w SprFloor, X : STA.w SprFloor, Y
+    LDA.b #$00
+    STA.w SprHeight, Y : STA.w SprYSpeed, Y
+    STA.w SprXRound, Y : STA.w SprYRound, Y
+    STA.w SprFlash, Y : STA.w SprPause, Y
+    STA.w SprDeath, Y : STA.w SprDmgTaken, Y : STA.w SprRecoil, Y
+    LDA.b #$FF : STA.w SprMiscD, Y
+    LDA.b #$02 : STA.w SprAction, Y : STA.w SprMiscE, Y
+    LDA.b $0D : STA.w SprSubtype, Y
+    LDA.b #$0E : STA.w SprTimerA, Y
+    LDA.b #$C0 : STA.w SprGfxProps, Y
+    LDA.b #$46 : STA.w SprDefl, Y
+    LDA.b #$40 : STA.w SprHitbox, Y
+    LDA.b #$80 : STA.w SprNbrOAM, Y ; 1 tile, harmless
+    DEC.b $0D : BMI .done
+      JMP .next
+  .done
+  RTS
 }
 
 ; Spawn A (4 = diagonals, 8 = diagonals + cardinals) radial dark-magic shockwave
@@ -1813,7 +1878,7 @@ Ganondorf_NmiUpload:
   SEC : RTL
 
 .beast
-  ; --- Beast Ganon ($C0..$D7: 24 x $0100 B = 6,144 B) ---
+  ; --- Beast Ganon ($C0..$DF: 32 x $0100 B = 8,192 B -> VRAM $5000..$5FFF) ---
   AND.b #$3F
   REP #$20
   AND.w #$003F : XBA                 ; stage * $0100 (ROM bytes)
@@ -1822,7 +1887,7 @@ Ganondorf_NmiUpload:
   SEP #$20
   LDA.b #BeastGraphics>>16 : STA.w $4304
   JSR .fire_dma
-  LDA.w BossReinject : INC A : CMP.b #$D8 : BCC .store_done
+  LDA.w BossReinject : INC A : CMP.b #$E0 : BCC .store_done
     LDA.b #$00
   BRA .store_done
 

@@ -25,7 +25,7 @@ class PackingLayoutTest(unittest.TestCase):
         sheet = art.indexed((256, 144), palette)
         frames = []
         for index, name in enumerate(art.SOURCE_IDS):
-            effect = name.startswith(('ball_', 'bat_'))
+            effect = name.startswith(('ball_', 'bat_', 'spark_', 'smash_'))
             column, row = index % 8, index // 8
             # Aligning body row3 makes its one pixel share the effect's cell.
             sheet.putpixel((column * 32 + 3, row * 48 + (0 if effect else 3)), 1)
