@@ -76,14 +76,16 @@ GreatFairy_Long:
     RTL
 
 .vanilla
-  ; Act III Quarter Magic (1/4) Great Fairy Fountain blessing:
-  ; In Fairy Fountain rooms ($0008, $002C, $0115), after the main emerald Great
-  ; Fairy ($0EB0,X == 0) finishes her healing ceremony (SprAction,X == 1 and
-  ; $02E4 == 0), upgrade 1/2 Magic ($7EF37B == 1) -> Quarter Magic ($5B -> 2)
-  ; once Link has reached Eon Abyss / Act III (GameState >= 2).
+  ; Run vanilla BigFairy ($1DC21A) first, then check if the healing ceremony
+  ; just released Link ($02E4 == 0, SprAction != 0) — vanilla BigFairy clears
+  ; $02E4 and despawns ($0DD0,X = 0) in the same frame inside !GreatFairy_VanillaMain,
+  ; so checking after JSL !GreatFairy_VanillaMain catches the exact completion frame.
+  PLB
+  JSL !GreatFairy_VanillaMain
+  PHB : PHK : PLB
   JSR GreatFairy_TryQuarterMagicFountain
   PLB
-  JML !GreatFairy_VanillaMain
+  RTL
 }
 
 ; ------------------------------------------------------------------------------
@@ -178,9 +180,9 @@ GreatFairy_TryQuarterMagicFountain:
   ; Only the main Great Fairy (not the spawned sparkle helper with $0EB0,X != 0)
   LDA.w $0EB0, X : BNE .skip
 
-  ; Wait until the healing ceremony has started (SprAction == 1) and finished
+  ; Wait until the healing ceremony has started (SprAction != 0) and finished
   ; releasing Link ($02E4 == 0, not busy)
-  LDA.w SprAction, X : CMP.b #$01 : BNE .skip
+  LDA.w SprAction, X : BEQ .skip
   LDA.w $02E4 : BNE .skip
   JSL CheckIfLinkIsBusy : BCS .skip
 
