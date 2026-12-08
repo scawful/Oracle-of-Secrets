@@ -55,12 +55,12 @@ BossFinalBattle:
     %SetTempo(100)
     %EchoVBits($0E, $18, $18)
     %EchoParams($02, $1A, $02)
-    %SetInstrument($0A) ; Low Strings B (warm, tight bass)
-    %SetChannelVolume($A0)
+    %SetInstrument($0A) ; Low Strings B (growling, defined bass)
+    %SetChannelVolume($D4)
     %SetPan($0A)
-    %SetDurationN(!4th, $6E)
+    %SetDurationN(!4th, $7C)
     db C2, Tie, Tie, Tie,  C2s, Tie, Tie, Tie
-    %SetDurationN(!8th, $6A)
+    %SetDurationN(!8th, $7C)
     %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose($FB) : %CallSubroutine(.bass_bar+!ARAMC, 1)
     %ChannelTranspose($00)
@@ -78,10 +78,10 @@ BossFinalBattle:
 
   .Intro2_Choir
     %Choir()
-    %SetChannelVolume($54)
+    %SetChannelVolume($3C)
     %SetPan($06)
-    %ChannelVolumeFade($C0, $88) ; Smooth ominous crescendo
-    %SetDurationN(!4th, $6E)
+    %ChannelVolumeFade($C0, $5C) ; Subtle eerie gothic halo behind bass/lead
+    %SetDurationN(!4th, $64)
     db C4, Tie, Tie, Tie,  C4s, Tie, Tie, Tie
     db D4s, Tie, D4, Tie,  B3, Tie, Tie, Tie
     db $00
@@ -125,7 +125,7 @@ BossFinalBattle:
   ; Section 1: 16-Bar Main Loop (64 quarter notes / ch)
   ; -------------------------------------------------------
   .Main0_Bass
-    %SetDurationN(!8th, $6A)
+    %SetDurationN(!8th, $7C)
     ; A: Cm-Bb-Ab-G x2 (8 bars)
     %CallSubroutine(.bass_a+!ARAMC, 2)
     ; B1: Fm-Gm-Ab-Bb (4 bars)
@@ -207,15 +207,15 @@ BossFinalBattle:
     db Rest, Rest, Rest, Rest
     db $00
 
-  .bass_bar ; 1 bar driving octave 8ths on C2/C3
-    db C2, C3, C2, C3, C2, C2, C3, C2
+  .bass_bar ; 1 bar syncopated Oracle bassline (root, oct, 5th, root, m3, oct, 5th, b7)
+    db C2, C3, G2, C2, D2s, C3, G2, A2s
     db $00
 
-  .bass_a ; 4 bars: Cm - Bb - Ab - G
-    db C2, C3, C2, C3, C2, C2, C3, C2
-    db A1s, A2s, A1s, A2s, A1s, A1s, A2s, A1s
-    db G1s, G2s, G1s, G2s, G1s, G1s, G2s, G1s
-    db G1, G2, G1, G2, G1, G1, G2, G1
+  .bass_a ; 4 bars with melodic bass character: Cm - Bb - Ab - G (chromatic push)
+    db C2, C3, G2, C2, D2s, C3, G2, A2s
+    db A1s, A2s, F2, A1s, D2, A2s, F2, G2s
+    db G1s, G2s, D2s, G1s, C2, G2s, D2s, F2s
+    db G1, G2, D2, G1, B1, D2, F2, F2s
     db $00
 
   .lead_a1 ; 3 bars of Oracle Ganon hook (Cm - Bb - Ab)
