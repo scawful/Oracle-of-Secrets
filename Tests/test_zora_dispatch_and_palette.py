@@ -99,6 +99,7 @@ ROOM         = $7E00A0
 WORLDFLAG    = $7E0FFF
 Flippers     = $7EF356
 Crystals     = $7EF37A
+!Crystal_D4_ZoraTemple = $20
 Pendants     = $7EF374
 !Pendant_Wisdom  = $01
 !Pendant_Power   = $02

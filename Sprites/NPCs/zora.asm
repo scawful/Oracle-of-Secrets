@@ -227,7 +227,7 @@ Zora_HandleDialogue:
   .keeper_after_gift
     ; Once the Shrine of Wisdom Keeper has given Link the Flippers, never
     ; fall through to the side-facing $01A5 ("You can't swim, can you?").
-    LDA.l Crystals : AND.b #$20 : BEQ .keeper_pre_d4
+    LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BEQ .keeper_pre_d4
       %ShowSolicitedMessage($01A6)
       RTS
     .keeper_pre_d4
