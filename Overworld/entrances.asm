@@ -322,9 +322,33 @@ endif
     JMP FindEntrance
   .not_courage_right
 
-  ; Mt. Crenel crimson caves ($36, entrance $1B at $0E04 and $5E at $01A6):
-  ; The crimson art uses $04F6/$04FF in the registered mouth row.
-  ; Funnel either half into the normal entrance and follower lookup.
+  ; Mt. Crenel stone-lintel portals ($36): $FF3/$FF4/$FF5 over $FF6/$FF7/$FF8
+  ; at west [2..4, 28..29] (Ent $1B, registered $0E04) and north [18..20, 3..4]
+  ; (Ent $5E, registered $01A6). $FF7's bottom half is solid, so Link stops in
+  ; the row below and the probe lands on the portal's bottom row. Accept Link
+  ; centered under the dark arch: Y on $FF7 with X low nibble < 8, or Y on $FF6
+  ; with X low nibble >= 8. Each cell is guarded by $FF7 in the live map16.
+  LDA.w $040A : CMP.w #$0036 : BNE .not_crenel_lintel
+    LDA.b $22 : AND.w #$0008 : BNE .crenel_lintel_jamb
+      CPY.w #$0E86 : BEQ .crenel_lintel_west
+      CPY.w #$0226 : BEQ .crenel_lintel_north
+      BRA .not_crenel_lintel
+    .crenel_lintel_jamb
+      CPY.w #$0E84 : BEQ .crenel_lintel_west
+      CPY.w #$0224 : BNE .not_crenel_lintel
+    .crenel_lintel_north
+      LDA.l $7E2226 : CMP.w #$0FF7 : BNE .not_crenel_lintel
+      LDY.w #$01A6
+      JMP FindEntrance
+    .crenel_lintel_west
+      LDA.l $7E2E86 : CMP.w #$0FF7 : BNE .not_crenel_lintel
+      LDY.w #$0E04
+      JMP FindEntrance
+  .not_crenel_lintel
+
+  ; Legacy Mt. Crenel crimson caves ($36, entrance $1B at $0E04 and $5E at $01A6):
+  ; maps that still carry the 2x2 crimson art use $04F6/$04FF in the registered
+  ; mouth row. Funnel either half into the normal entrance and follower lookup.
   LDA.w $040A : CMP.w #$0036 : BNE .not_crenel_cave
     CPY.w #$0E04 : BEQ .crenel_check_left
     CPY.w #$01A6 : BNE .crenel_check_right
