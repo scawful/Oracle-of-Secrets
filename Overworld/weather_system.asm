@@ -55,9 +55,11 @@ Weather_IsBoatRain:
 ; Exit:  M=8, X/Y/DBR preserved, RTL.
 Weather_UnderworldRainSFX:
 {
-  JSR Weather_IsBoatRain : BCC .done
+  JSR Weather_IsBoatRain : BCC .ambient
     LDA.b #$03 : STA.l $7E012D ; SFX1.03 muffled indoor rain
-  .done
+    RTL
+  .ambient
+  JSL Weather_UnderworldAmbientSFX_Long
   RTL
 }
 

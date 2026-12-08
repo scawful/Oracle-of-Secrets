@@ -14,10 +14,12 @@ class TestTier2SpcAudio(unittest.TestCase):
     def test_spc_tier2_patch_hooks_and_blocks(self) -> None:
         src = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
         # Must assert original Block 0 bytes before patching
+        self.assertIn("assert read1($1A8661) == $60 && read2($1A8662) == $1ACD", src)
         self.assertIn("assert read1($1A89CA) == $3F && read2($1A89CB) == $12C3", src)
         self.assertIn("assert read1($1A897E) == $3F && read2($1A897F) == $0C66", src)
         self.assertIn("assert read1($1A8B18) == $CD && read1($1A8B19) == $00", src)
-        # Must patch all 3 hooks cleanly
+        # Must patch all 4 hooks cleanly
+        self.assertIn("org $1A8661\n  db $5F : dw Tier2_AllocUpperVoice", src)
         self.assertIn("org $1A89CA\n  db $3F : dw Tier2_SfxEchoGuard", src)
         self.assertIn("org $1A897E\n  db $3F : dw Tier2_ResumeCleanup", src)
         self.assertIn("org $1A8B18\n  db $5F : dw Tier2_ChangeSfxInstrument", src)
@@ -51,6 +53,13 @@ class TestTier2SpcAudio(unittest.TestCase):
         # All 5 ambient loops are 1-voice (SFX1_Accomp = $00)
         for acc in ("$1A8BC9", "$1A8BCB", "$1A8BCC", "$1A8BCD", "$1A8BCE"):
             self.assertRegex(amb, rf"org {re.escape(acc)}\s*:\s*db \$00")
+
+    def test_dungeon_drips_wired_in_underworld_weather(self) -> None:
+        wd = (REPO_ROOT / "Overworld" / "weather_dynamic.asm").read_text(encoding="utf-8")
+        ws = (REPO_ROOT / "Overworld" / "weather_system.asm").read_text(encoding="utf-8")
+        self.assertIn("Weather_UnderworldAmbientSFX_Long:", wd)
+        self.assertIn("JSL Weather_UnderworldAmbientSFX_Long", ws)
+        self.assertIn("LDA.b #$1E : STA.l $7E012D", wd)
 
     def test_shadow_duel_wired_for_dark_link_and_twinrova(self) -> None:
         dark_link = (REPO_ROOT / "Sprites" / "Bosses" / "dark_link.asm").read_text(encoding="utf-8")

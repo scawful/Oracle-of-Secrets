@@ -10,6 +10,7 @@
 ;   - $3EE1..$3F1F: 7 SFX hardware-noise & echo instruments ($19..$1F, 63 B)
 ;
 ; Engine hooks patched in Block 0 ($19FBCA -> ARAM $0800..$179D):
+;   - ROM $1A8661 (ARAM $1293): SFX2/3 voice alloc -> jmp Tier2_AllocUpperVoice (V4..V7 cap)
 ;   - ROM $1A89CA (ARAM $15FC): call $12C3 -> call Tier2_SfxEchoGuard
 ;   - ROM $1A897E (ARAM $15B0): call $0C66 -> call Tier2_ResumeCleanup
 ;   - ROM $1A8B18 (ARAM $174A): SFXControl.change_instrument -> jmp Tier2_ChangeSfxInstrument
@@ -27,6 +28,7 @@ pushpc
 ; -----------------------------------------------------------------------------
 ; 1. Verify & patch 3-byte hooks inside Block 0 ($19FBCA -> ARAM $0800..$179D)
 ; -----------------------------------------------------------------------------
+assert read1($1A8661) == $60 && read2($1A8662) == $1ACD, "SPC SFX2/3 voice allocator moved"
 assert read1($1A89CA) == $3F && read2($1A89CB) == $12C3, "SPC SFXControl echo call moved"
 assert read1($1A897E) == $3F && read2($1A897F) == $0C66, "SPC ResumeMusic E0 call moved"
 assert read1($1A8B18) == $CD && read1($1A8B19) == $00,   "SPC SFXControl.change_instrument moved"
@@ -167,6 +169,31 @@ Tier2_ResumeCleanup:
   pop A
   jmp $0C66 ; vanilla TrackCommand_E0_ChangeInstrument
 
+Tier2_AllocUpperVoice:
+  ; Cap SFX2/SFX3 voice-stealing to Voices 4..7 ($10..$80) so BGM core
+  ; Voices 0..3 (melody/bass/chords) are never interrupted during combat.
+  mov.b A, #$80
+  mov.w $03C1, A
+  mov.b Y, #$0E
+.scan_loop:
+  mov.w A, $03C1
+  and.b A, $1A
+  beq .found
+  cmp.b Y, #$08
+  beq .recycle_v4
+  dec Y
+  dec Y
+  lsr.w $03C1
+  bra .scan_loop
+.recycle_v4:
+  ; All 4 SFX voices (V4..V7) busy -> recycle Voice 4 ($10) cleanly
+  mov.b A, #$10
+  tclr.w $03CB, A
+  tclr.w $03CD, A
+  tclr.w Tier2_SfxEchoMask, A
+.found:
+  jmp $12A8 ; SFX3_HandleEcho.enabled
+
   base off
   arch 65816
 Tier2SpcCodeEnd:
@@ -211,8 +238,11 @@ Tier2BgmInstEnd:
 assert pc() <= $6C8700, "Tier2SpcPatchChain overruns Weather_UpdateBiomeAmbiance at $6C8700"
 
 ; -----------------------------------------------------------------------------
-; 3. Patch the 3 engine call/jump sites in Block 0 ($19FBCA)
+; 3. Patch the 4 engine call/jump sites in Block 0 ($19FBCA)
 ; -----------------------------------------------------------------------------
+org $1A8661
+  db $5F : dw Tier2_AllocUpperVoice
+
 org $1A89CA
   db $3F : dw Tier2_SfxEchoGuard
 

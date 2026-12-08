@@ -521,6 +521,7 @@ Weather_UpdateBiomeAmbiance_Long:
   CMP.b #$1A : BEQ .can_manage
   CMP.b #$1C : BEQ .can_manage
   CMP.b #$1D : BEQ .can_manage
+  CMP.b #$1E : BEQ .can_manage
   CMP.b #$1F : BEQ .can_manage
 .done_early
   RTL
@@ -562,6 +563,36 @@ Weather_UpdateBiomeAmbiance_Long:
     LDA.b #$80
 .queue
   STA.w $012D
+.done
+  RTL
+}
+
+; Called via JSL from Weather_UnderworldRainSFX on underworld room load when
+; Weather_IsBoatRain is clear. Entry/exit: M=8, X/Y/DBR preserved, D=0.
+Weather_UnderworldAmbientSFX_Long:
+{
+  LDA.l GameState : CMP.b #$02 : BCC .done
+  LDA.l $7E012D : BNE .done
+  LDA.l $7E0131
+  BEQ .can_manage
+  CMP.b #$05 : BEQ .can_manage
+  CMP.b #$1E : BEQ .can_manage
+  RTL
+
+.can_manage
+  LDA.l $7E040C                          ; DUNGEON ID
+  BEQ .want_drips                        ; $00 = Sewers
+  CMP.b #$0A : BEQ .want_drips           ; $0A = D2 Tail Palace (Swamp)
+  CMP.b #$12 : BEQ .want_drips           ; $12 = D6 Ice Palace
+  CMP.b #$16 : BEQ .want_drips           ; $16 = D4 Zora Temple
+  ; Not a damp dungeon: fade out drips if they were active
+  LDA.l $7E0131 : CMP.b #$1E : BNE .done
+  LDA.b #$80 : STA.l $7E012D
+  RTL
+
+.want_drips
+  LDA.l $7E0131 : CMP.b #$1E : BEQ .done
+  LDA.b #$1E : STA.l $7E012D             ; !AmbientSfx_DungeonDrips
 .done
   RTL
 }
