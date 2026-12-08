@@ -609,7 +609,7 @@
     {
       "global_sheet": "0xFC",
       "source": "redrock_crenel/gFC_slot1.txt",
-      "decoded_sha256": "2fa022ff9886a1477367868e623e301879b366cfb74fc87c08dc70b7c92bad36",
+      "decoded_sha256": "58633f7640cc95e0050fbf38c93ef306833f320502922ef5d163a077dbcf756a",
       "why": "Red Rock Desert ($36-$3F, world 0) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices. Goron Coast W2 uses the same art as $E8.",
       "worlds": [
         0

@@ -322,22 +322,39 @@ endif
     JMP FindEntrance
   .not_courage_right
 
-  ; Mt. Crenel crimson caves ($36, entrance $1B at $0E04 and $5E at $01A6):
-  ; The crimson art uses $04F6/$04FF in the registered mouth row.
-  ; Funnel either half into the normal entrance and follower lookup.
+  ; Mt. Crenel caves (parent $36 = OW $36/$37/$3E/$3F). Either cave style works
+  ; at any registered cell; register each entrance at the cave's top-left tile:
+  ; - Crimson 2x2 (vanilla art): mouth row $04F6/$04FF, registered on $04F6.
+  ;   Probe on $04F6 -> Y; probe on $04FF -> Y-2.
+  ; - Stone lintel 3x2: $FF3/$FF4/$FF5 over $FF6/$FF7/$FF8, registered on $FF3.
+  ;   $FF7's bottom half is solid, so Link stops in the row below and the probe
+  ;   lands on the portal's bottom row. Accept Link centered under the dark arch:
+  ;   Y on $FF7 (Y+2 = $FF8) with X low nibble < 8 (-> Y-$82), or Y on $FF6
+  ;   (Y+2 = $FF7) with X low nibble >= 8 (-> Y-$80).
+  ; A probe that matches no registration falls through FindEntrance's benign
+  ; not-found exit, so decorative copies of either style never warp.
   LDA.w $040A : CMP.w #$0036 : BNE .not_crenel_cave
-    CPY.w #$0E04 : BEQ .crenel_check_left
-    CPY.w #$01A6 : BNE .crenel_check_right
-    .crenel_check_left
-      TYX : LDA.l $7E2000, X : CMP.w #$04F6 : BNE .not_crenel_cave
-      JMP FindEntrance
-    .crenel_check_right
-    CPY.w #$0E06 : BEQ .crenel_check_right_tile
-    CPY.w #$01A8 : BNE .not_crenel_cave
-    .crenel_check_right_tile
-      TYX : LDA.l $7E2000, X : CMP.w #$04FF : BNE .not_crenel_cave
+    TYX : LDA.l $7E2000, X
+    CMP.w #$04F6 : BEQ .crenel_enter
+    CMP.w #$04FF : BNE .crenel_lintel_probe
       DEY : DEY
-      JMP FindEntrance
+      BRA .crenel_enter
+    .crenel_lintel_probe
+    ; Lintel portal: match the bottom Tile8 door words of the cell at Y+2
+    ; ($00/$02, flips masked), the same contract as the $B0 shrine arches.
+    LDA.b $22 : AND.w #$0008 : BNE .crenel_lintel_jamb
+      ; Y on dark arch $FF7, Y+2 on east jamb $FF8 (chars $0EA/$0E9).
+      LDA.b $00 : CMP.w #$00EA : BNE .not_crenel_cave
+      LDA.b $02 : CMP.w #$00E9 : BNE .not_crenel_cave
+      TYA : SEC : SBC.w #$0082 : TAY
+      BRA .crenel_enter
+    .crenel_lintel_jamb
+      ; Y on west jamb $FF6, Y+2 on dark arch $FF7 (chars $0F5/$0F5).
+      LDA.b $00 : CMP.w #$00F5 : BNE .not_crenel_cave
+      LDA.b $02 : CMP.w #$00F5 : BNE .not_crenel_cave
+      TYA : SEC : SBC.w #$0080 : TAY
+    .crenel_enter
+    JMP FindEntrance
   .not_crenel_cave
 
   ; Goron Mines & Storage doors ($36, entrance $27 at $0EA0 and $5F at $188E):

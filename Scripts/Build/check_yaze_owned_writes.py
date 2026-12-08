@@ -288,7 +288,16 @@ def build_audited_tables(
                 tables.append(AuditedTable(f"dungeon_stream.{stream_name}.pointer_table", s, e))
         for reg in manifest.get("graphics_sheet_regions", {}).get("allocation_regions", []):
             s, e = snes_to_pc(reg["start"]), snes_to_pc(reg["end"])
-            tables.append(AuditedTable(f"gfx_alloc[{reg['start']}..{reg['end']}]", s, e))
+            allow = (
+                (AllowlistSpan(
+                    0x2EE000, 0x2EFC00,
+                    "Overworld/oosv_overlays.asm",
+                    "OOSV v1 relocated subscreen overlay Map32 streams & Unified Overlay Profile Table ($5DE000-$5DFBFF; Config/allocation_ownership.json)",
+                ),)
+                if s == 0x2EE000 and e == 0x2EFC00
+                else ()
+            )
+            tables.append(AuditedTable(f"gfx_alloc[{reg['start']}..{reg['end']}]", s, e, allowlist=allow))
 
     return [t for t in tables if 0 <= t.start_pc < t.end_pc <= rom_len]
 
