@@ -33,7 +33,6 @@ or "oos<digits>".
 from __future__ import annotations
 
 import argparse
-import collections
 import hashlib
 import json
 import os
@@ -47,8 +46,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'Scripts' / 'Mesen2'))
+sys.path.insert(0, str(REPO / 'Scripts' / 'Agents'))
 from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 from mesen2_client_lib.oracle_cheats import OracleCheats  # noqa: E402
+from scene_director import ow_pathfind  # noqa: E402
 
 LAUNCHER = REPO / 'Scripts' / 'Mesen2' / 'mesen2_launch_instance.sh'
 
@@ -84,63 +85,19 @@ def identity(pid: int) -> str:
                           capture_output=True, check=False).stdout.strip()
 
 
-class OverworldTiles:
-    """Tile attribute of any pixel in the loaded overworld area (WRAM map16 at $7E2000 ->
-    ROM map16 -> tile table -> attribute) and a 4 px BFS route for Link's body.
-    Same as Scripts/Validate/scenarios/discord_quick_fixes.py."""
-    WALK = (0x00, 0x48)
+class _GoronTiles(ow_pathfind.OverworldTiles):
+    # This scenario's walk set (plain ground, grass), narrower than ow_pathfind.WALK_ATTRS.
+    walk_attrs = frozenset((0x00, 0x48))
 
-    def __init__(self, run, rom: Path):
-        data = rom.read_bytes()
 
-        def pc(snes):
-            return ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
-
-        def long_at(snes):
-            o = pc(snes)
-            return data[o + 1] | data[o + 2] << 8 | data[o + 3] << 16
-        self.data = data
-        self.map16, self.tiles = pc(long_at(0x008864)), pc(long_at(0x00886E))
-        self.v0708, self.v070A = run.r16(0x7E0708), run.r16(0x7E070A)
-        self.v070C, self.v070E = run.r16(0x7E070C), run.r16(0x7E070E)
-        self.buf = run.b.read_block(0x7E2000, 0x2000)
-
-    def attr(self, px, py):
-        x8 = px >> 3
-        off = ((((py - self.v0708) & self.v070A) << 3) | ((x8 - self.v070C) & self.v070E)) & 0x1FFF
-        m = self.buf[off] | self.buf[off + 1] << 8
-        o = self.map16 + ((m << 2) | ((py & 8) >> 2) | (x8 & 1)) * 2
-        if o + 1 >= len(self.data):
-            return 0x01
-        return self.data[self.tiles + ((self.data[o] | self.data[o + 1] << 8) & 0x1FF)]
-
-    def route(self, start, goal, bounds, blocked=()):
-        x0, y0, x1, y1 = bounds
-
-        def ok(x, y):
-            if any(bx0 <= x + 14 and x + 1 <= bx1 and by0 <= y + 22 and y + 9 <= by1
-                   for bx0, by0, bx1, by1 in blocked):
-                return False
-            return all(self.attr(x + dx, y + dy) in self.WALK for dx in (1, 14) for dy in (9, 22))
-        start = (start[0] // 4 * 4, start[1] // 4 * 4)
-        goal = (goal[0] // 4 * 4, goal[1] // 4 * 4)
-        prev, queue = {start: None}, collections.deque([start])
-        while queue:
-            c = queue.popleft()
-            if c == goal:
-                path = []
-                while c:
-                    path.append(c)
-                    c = prev[c]
-                path.reverse()
-                return [p for i, p in enumerate(path) if i in (0, len(path) - 1) or
-                        not (path[i - 1][0] == p[0] == path[i + 1][0] or path[i - 1][1] == p[1] == path[i + 1][1])]
-            for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4)):
-                n = (c[0] + dx, c[1] + dy)
-                if n not in prev and x0 <= n[0] <= x1 and y0 <= n[1] <= y1 and ok(*n):
-                    prev[n] = c
-                    queue.append(n)
-        return None
+def OverworldTiles(run: 'Run', rom: Path) -> ow_pathfind.OverworldTiles:
+    """The shared overworld router (Scripts/Agents/scene_director/ow_pathfind.py) over
+    live WRAM. Tile tables come from the .sym the build wrote beside --rom (the private
+    copy in the run directory has none); `rom` is that copy, byte-identical to --rom."""
+    cache = getattr(run, 'ow_cache', None)
+    if cache is None:
+        cache = run.ow_cache = (rom.read_bytes(), ow_pathfind.TileTables.for_rom(Path(run.args.rom)))
+    return _GoronTiles.from_reader(cache[0], cache[1], run.r16, run.b.read_block)
 
 
 class Run:
@@ -339,7 +296,8 @@ class Run:
         blocked = []
         for _ in range(5):
             here = tuple(self.link())
-            path = OverworldTiles(self, self.rom).route(here, goal, AREA_BOUNDS, blocked=blocked)
+            path = OverworldTiles(self, self.rom).route(here, goal, AREA_BOUNDS, nearest=False,
+                                                      blocked=blocked)
             if not path:
                 self.event('no route', at=list(here), goal=list(goal), blocked=[list(b) for b in blocked])
                 return False

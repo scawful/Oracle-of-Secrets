@@ -32,7 +32,7 @@ from types import SimpleNamespace
 
 from dataclasses import replace
 
-from . import checkpoints, detectors, pathfind, promo
+from . import checkpoints, detectors, ow_pathfind, pathfind, promo
 from .scenefile import Scene, SceneError, load_fixture
 
 REPO = Path(__file__).resolve().parents[3]
@@ -822,6 +822,191 @@ def _walk_path(s: SceneSession, step):
 
 
 DIRECTION_BUTTON = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
+OW_STALL_FRAMES = 12   # frames without movement (submodule 0) before a re-plan
+OW_PUSH_FRAMES = 120   # edge push budget before the scroll must start
+OW_SCROLL_FRAMES = 900  # scroll + area load budget back to module 9, submodule 0
+
+
+def _ow_ready(v) -> bool:
+    return v["module"] == 9 and v["submodule"] == 0 and not v["indoors"]
+
+
+def _ow_tiles(s: SceneSession) -> ow_pathfind.OverworldTiles:
+    if s.ow_tables is None:
+        s.ow_tables = ow_pathfind.TileTables.for_rom(s.rom_path)
+    return ow_pathfind.OverworldTiles.from_reader(s.rom_bytes, s.ow_tables, lambda addr: s.read(addr, 2),
+                                                  s.block, probes=ow_pathfind.BODY_PROBES)
+
+
+def _ow_seek(s: SceneSession, target, frame_cap: int) -> str:
+    """Short D-pad holds toward world point `target`.
+
+    Returns arrived | stalled | transition (submodule left 0) | module (left module 9) | timeout.
+    """
+    still = 0
+    while True:
+        v = s.last
+        if v["module"] != 9:
+            return "module"
+        if v["submodule"] != 0:
+            return "transition"
+        buttons, frames = ow_pathfind.dpad_toward((v["x"], v["y"]), target)
+        if not buttons:
+            return "arrived"
+        if (s.frame_count or 0) >= frame_cap:
+            return "timeout"
+        here = (v["x"], v["y"])
+        s.advance(buttons, frames)
+        moved = (s.last["x"], s.last["y"]) != here
+        still = 0 if moved or s.last["submodule"] != 0 else still + s.last_advance
+        if still >= OW_STALL_FRAMES:
+            return "stalled"
+
+
+def _ow_cross(s: SceneSession, side: str, frame: ow_pathfind.AreaFrame, frame_cap: int) -> str:
+    """Hold toward `side` until the scroll starts, then until play resumes in a new area.
+
+    Returns crossed | stalled | module | timeout.
+    """
+    button = DIRECTION_BUTTON[side]
+    spent, still = 0, 0
+    while _ow_ready(s.last):
+        if spent >= OW_PUSH_FRAMES or (s.frame_count or 0) >= frame_cap:
+            return "stalled" if spent >= OW_PUSH_FRAMES else "timeout"
+        here = (s.last["x"], s.last["y"])
+        s.advance(button, 4)
+        spent += s.last_advance
+        still = 0 if (s.last["x"], s.last["y"]) != here else still + s.last_advance
+        if still >= OW_STALL_FRAMES and _ow_ready(s.last):
+            return "stalled"
+    spent = 0
+    while not _ow_ready(s.last):
+        if s.last["indoors"]:
+            return "module"
+        if spent >= OW_SCROLL_FRAMES:
+            return "timeout"
+        s.advance(button, 1)
+        spent += s.last_advance
+    after = ow_pathfind.OverworldTiles.read_frame(lambda addr: s.read(addr, 2))
+    return "crossed" if after.origin != frame.origin else "stalled"
+
+
+def _ow_walk_to(s: SceneSession, step):
+    """Route Link across overworld areas to area-local (x, y); see scenefile ow_walk_to."""
+    a = step.args
+    v = s.last
+    if not _ow_ready(v):
+        raise SceneFailed(f"{step.label()}: ow_walk_to needs overworld play (module 9, submodule 0, "
+                          f"outdoors); got module {v['module']:02X} sub {v['submodule']:02X} "
+                          f"indoors {v['indoors']}")
+    frame = ow_pathfind.OverworldTiles.read_frame(lambda addr: s.read(addr, 2))
+    ox, oy = ow_pathfind.area_origin(a["area"]) if a["area"] is not None else frame.origin
+    goal = (ox + a["x"], oy + a["y"])
+    start_frame = s.frame_count or 0
+    frame_cap = start_frame + a["max_frames"]
+    report = {"step": step.index, "kind": "ow_walk_to", "from": [v["x"], v["y"]],
+              "start_area": f"{s.r8(0x7E008A):02X}", "goal": list(goal),
+              "goal_local": [a["x"], a["y"]], "legs": [], "crossings": [], "stalls": []}
+    s.result["walks"].append(report)
+    blocked: list = []
+    replans = 0
+
+    def fail(why):
+        report.update(arrived=[s.last["x"], s.last["y"]], frames=(s.frame_count or 0) - start_frame)
+        raise SceneFailed(f"{step.label()}: {why} (at {s.last['x']},{s.last['y']}, goal {goal})")
+
+    def replan(why, box=None):
+        nonlocal replans
+        replans += 1
+        report["stalls"].append({"at": [s.last["x"], s.last["y"]], "why": why, "box": box})
+        if replans > a["max_replans"]:
+            fail(f"{replans - 1} re-plans used up; last: {why}")
+        if box is not None:
+            blocked.append(box)
+
+    while True:
+        try:
+            tiles = _ow_tiles(s)
+        except ow_pathfind.NoRouteError as error:
+            fail(str(error))
+        frame = tiles.frame
+        bounds = frame.link_bounds()
+        here = (s.last["x"], s.last["y"])
+        side = frame.exit_side(*goal)
+        if side is None:
+            path = tiles.route(here, goal, bounds, nearest=True, blocked=tuple(blocked), log=None)
+            if path and path[-1] != goal and tiles.fits(*goal, blocked) \
+                    and tiles.clear_line(path[-1], goal, blocked):
+                path.append(goal)
+        else:
+            path = tiles.route_to_edge(here, side, goal, bounds, blocked=tuple(blocked))
+        if not path:
+            if blocked:
+                blocked.clear()
+                replan(f"no route with {len(report['stalls'])} stall boxes; cleared them")
+                continue
+            dump = s.work / f"ow_step{step.index}_map16.bin"
+            dump.write_bytes(tiles.buf)
+            dump.with_suffix(".json").write_text(json.dumps(
+                {"frame": [frame.v0708, frame.v070A, frame.v070C, frame.v070E], "link": list(here),
+                 "goal": list(goal), "side": side, "blocked": blocked}))
+            fail(f"no route {'to the ' + side + ' edge' if side else 'to the goal'} "
+                 f"in area origin {frame.origin} size {frame.size}; map16 buffer saved to {dump}")
+        if a["smooth"]:
+            path = tiles.smooth(path, blocked)
+        report["legs"].append({"origin": list(frame.origin), "size": list(frame.size), "exit": side,
+                               "waypoints": [list(p) for p in path]})
+        status, waypoint = "arrived", here
+        for waypoint in path[1:] if len(path) > 1 else path:
+            status = _ow_seek(s, waypoint, frame_cap)
+            if status != "arrived":
+                break
+        if status == "stalled":
+            replan(f"stalled toward {waypoint}",
+                   ow_pathfind.blocking_box((s.last["x"], s.last["y"]), waypoint))
+            continue
+        if status == "transition" and side is not None:
+            status = "arrived"  # the scroll started before the last edge node; _ow_cross waits it out
+        if status == "transition":
+            # An edge we did not aim for (or a scripted scroll): finish it, then re-plan.
+            settled = 0
+            while not _ow_ready(s.last) and settled < OW_SCROLL_FRAMES and s.last["module"] == 9:
+                s.advance("", 1)
+                settled += s.last_advance
+            if not _ow_ready(s.last):
+                fail(f"unplanned transition did not settle (module {s.last['module']:02X} "
+                     f"sub {s.last['submodule']:02X})")
+            blocked.clear()
+            replan("unplanned area transition")
+            continue
+        if status == "module":
+            fail(f"left overworld play (module {s.last['module']:02X}); a door or warp tile?")
+        if status == "timeout":
+            fail(f"max_frames {a['max_frames']} spent")
+        if side is not None:
+            before = frame.origin
+            crossed = _ow_cross(s, side, frame, frame_cap)
+            if crossed == "crossed":
+                after = ow_pathfind.OverworldTiles.read_frame(lambda addr: s.read(addr, 2))
+                report["crossings"].append({"side": side, "from_origin": list(before),
+                                            "to_origin": list(after.origin),
+                                            "area": f"{s.r8(0x7E008A):02X}",
+                                            "at": [s.last["x"], s.last["y"]], "frame": s.frame_count})
+                blocked.clear()
+                continue
+            if crossed in ("module", "timeout"):
+                fail(f"edge crossing {side}: {crossed}")
+            replan(f"edge push {side} did not scroll",
+                   ow_pathfind.edge_box(bounds, side, (s.last["x"], s.last["y"])))
+            continue
+        arrived = (s.last["x"], s.last["y"])
+        miss = max(abs(arrived[0] - goal[0]), abs(arrived[1] - goal[1]))
+        report.update(arrived=list(arrived), area=f"{s.r8(0x7E008A):02X}", replans=replans,
+                      frames=(s.frame_count or 0) - start_frame, miss_px=miss)
+        if miss > a["tolerance"] and not a["nearest"]:
+            fail(f"goal unreachable; nearest reachable point is {miss} px off "
+                 f"(set nearest: true to accept it)")
+        return
 
 
 def _fight(s: SceneSession, step):
@@ -876,6 +1061,8 @@ def _run_step(s: SceneSession, step):
     a = step.args
     if step.kind == "walk_to":
         _walk_to(s, step)
+    elif step.kind == "ow_walk_to":
+        _ow_walk_to(s, step)
     elif step.kind == "walk_path":
         _walk_path(s, step)
     elif step.kind == "fight":
@@ -1211,6 +1398,9 @@ def _execute_scene(
             output=work,
         )
         session = SceneSession(args, bridge, work / "frames.jsonl")
+        session.rom_bytes = Path(rom).read_bytes()  # ow_walk_to reads Tile16/Tile8 tables
+        session.rom_path = Path(rom)  # ow_walk_to resolves those tables from the .sym beside it
+        session.ow_tables = None
         session.pending_recorder = None
         session.watch = scene.watch or {}
         session.promo = scene.promo or promo.PromoConfig()
