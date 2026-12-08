@@ -80,43 +80,48 @@
 !Malice_QueueMax      = $00E4 ; last $1000 value that still fits one 24-byte entry
 !Malice_WarnTime      = 60
 
-; ---- Beast tuning ----
+; ---- Beast tuning (D8 Gyorg Pair-inspired deliberate pacing & lock-in telegraphs) ----
 !Beast_CoreHits      = 6
 !Beast_EnterTime     = 96
 !Beast_EnterBlink    = 48
 !Beast_StalkMin      = 84
 !Beast_StalkMax      = 136
-!Beast_StandoffDist  = $34   ; 52 px Manhattan standoff so Beast doesn't bulldoze Link
-!Beast_RecoverPause  = 34    ; grounded recovery breath after Hit/Dazed
-!Beast_ThrowTimeP1   = 38
-!Beast_ThrowTimeP2   = 30
-!Beast_ThrowTimeP3   = 22
+!Beast_StandoffDist  = $38   ; 56 px Manhattan standoff so Beast doesn't bulldoze Link
+!Beast_RecoverDazed  = 36    ; grounded breather after Beast_Dazed expires
+!Beast_RecoverHit    = 44    ; grounded breather after Beast_Hit flinch
+!Beast_RecoverTrid   = 20    ; brief grounded breather after Beast_Trident
+!Beast_ThrowTimeP1   = 36    ; 24f hoist + 12f lock-in glint hold
+!Beast_ThrowTimeP2   = 32    ; 20f hoist + 12f lock-in glint hold
+!Beast_ThrowTimeP3   = 28    ; 16f hoist + 12f lock-in glint hold
+!Beast_ThrowLock     = 12    ; 12f lock-in aim hold + sparkle glint before release
 !Beast_ThrowFollow   = 14    ; frames holding trident_throw follow-through
-!Beast_TridentTime   = 132
+!Beast_TridentTime   = 136
 !Beast_TridentOut    = 40
-!Beast_TridentApex   = 10    ; brief energized hover-spin at apex before recall
+!Beast_TridentApex   = 12    ; 12f energized hover-spin at apex before recall
 !Beast_TridentSpeed  = $40   ; 4 px per frame after >>4
 !Beast_TridentBackP1 = 4     ; px per axis per frame on return (Phase 1)
 !Beast_TridentBackP2 = 5     ; faster return (Phase 2/3)
-!Beast_RoarTimeP1    = 54
-!Beast_RoarTimeP2    = 44
-!Beast_RoarTimeP3    = 36
-!Beast_ChargeTime    = 64    ; fallback if the clamp never blocks the charge
+!Beast_RoarTimeP1    = 36    ; Beat 1 roar + quake (before 16f lock-in crouch)
+!Beast_RoarTimeP2    = 32
+!Beast_RoarTimeP3    = 28
+!Beast_ChargeLock    = 16    ; Beat 2 horn-lower crouch with fixed aim + hoof-scrape
+!Beast_ChargeTime    = 68    ; fallback if the clamp never blocks the charge
 !Beast_SlamRebound   = 12    ; inward rebound px on wall slam so Dazed stays inside safe ring
 !Beast_DazedTimeP1   = 160
-!Beast_DazedTimeP2   = 140
+!Beast_DazedTimeP2   = 145
 !Beast_DazedTimeP3   = 130
 !Beast_HitTime       = 40
 !Beast_DeadTime      = $C0
-!Beast_WarpTime      = $54   ; 84 frames total: 32 vanish, relocate @ $34, 52 materialize
+!Beast_WarpTime      = $50   ; 80f: 28f vanish, reloc @ $34, 36f shimmer, arrive @ $10, 16f poise
 !Beast_WarpReloc     = $34
-!Beast_WalkSpeedP1   = $0A
-!Beast_WalkSpeedP2   = $0E
-!Beast_WalkSpeedP3   = $11
-!Beast_ChargeSpeedP1 = $20
-!Beast_ChargeSpeedP2 = $26
-!Beast_ChargeSpeedP3 = $28
-!Beast_HandX         = -18   ; left raised hand origin for trident_up
+!Beast_WarpArrive    = $10
+!Beast_WalkSpeedP1   = $08
+!Beast_WalkSpeedP2   = $0A
+!Beast_WalkSpeedP3   = $0C
+!Beast_ChargeSpeedP1 = $1C
+!Beast_ChargeSpeedP2 = $20
+!Beast_ChargeSpeedP3 = $24
+!Beast_HandX         = -16   ; left raised hand origin for trident_up
 !Beast_HandY         = -28
 
 ; OAM entries (see header).
@@ -449,32 +454,39 @@ Beast_StepWalkAnim:
   LDA.w .frames, Y : STA.w SprFrame, X
   RTS
 
-  .step_ticks : db 12, 10, 8
+  .step_ticks : db 14, 12, 10
   .frames     : db !BeastFrame_walk_l, !BeastFrame_idle, !BeastFrame_walk_r, !BeastFrame_idle
 }
 
 ; Phase 3 Cloak-Warp Ambush (sub-mode of Stalk, SprMiscA bit 6 = $40).
-; Vanish in cloak shroud -> relocate to safe ambush perch -> unmistakable shimmer
-; arrival telegraph (no contact damage!) -> unleash flanking bats + immediate attack.
+; 3-beat fair ambush: 28f cloak_billow vanish -> relocate @ $34 -> 36f materialize
+; shimmer (0 contact damage!) -> arrival thud + flanking bats @ $10 -> 16f grounded
+; idle poise beat before starting Throw or Roar.
 Beast_CloakWarp:
 {
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
-  JSR Beast_SetCloakFrame
   LDA.w SprTimerD, X : BEQ .ambush
-  CMP.b #!Beast_WarpReloc : BNE .wait
-    ; Relocate cleanly to a safe inner-arena perch opposite Link's current quadrant half.
-    JSR Beast_ChooseWarpPerch
-    LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
-  .wait
-  RTS
+  CMP.b #!Beast_WarpArrive : BCC .poise_beat
+  BEQ .arrive_beat
+    JSR Beast_SetCloakFrame
+    CMP.b #!Beast_WarpReloc : BNE .wait
+      ; Relocate cleanly to a safe inner-arena perch opposite Link's current quadrant half.
+      JSR Beast_ChooseWarpPerch
+      LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
+    .wait
+    RTS
+  .arrive_beat
+    LDA.b #$04 : STA.w SprTimerE, X ; arrival micro-quake
+    LDA.b #$07 : STA.w $012D        ; heavy arrival landing thud
+    JSR Beast_SpawnBatPair
+  .poise_beat
+    LDA.b #!BeastFrame_idle : STA.w SprFrame, X
+    RTS
 
   .ambush
   LDA.w SprMiscA, X : AND.b #$BF : STA.w SprMiscA, X
-  LDA.b #$04 : STA.w SprTimerE, X ; arrival micro-quake
-  LDA.b #$07 : STA.w $012D        ; heavy arrival landing thud
-  JSR Beast_SpawnBatPair
-  ; Alternate ambush follow-up between rapid Trident Throw and fierce Bull-Charge.
+  ; Alternate ambush follow-up between Boomerang Trident and Locked-In Bull-Charge.
   LDA.w SprMiscA, X : AND.b #$01 : BNE .ambush_roar
     JMP Beast_StartThrow
   .ambush_roar
@@ -528,31 +540,41 @@ Beast_StartRoar:
   .roar_time : db !Beast_RoarTimeP1, !Beast_RoarTimeP2, !Beast_RoarTimeP3
 }
 
-; 10: telegraphed trident hoist, then throw. Enters state 11 in the release frame
-; so the core is open from the moment the trident leaves.
+; 10: 2-beat telegraphed trident hoist -> 12f lock-in aim hold + sparkle glint ->
+; release. Enters state 11 in the release frame so the core is open immediately.
 Beast_Throw:
 {
   LDA.b #!BeastFrame_trident_up : STA.w SprFrame, X
   JSL Sprite_CheckDamageToPlayer
-  LDA.w SprTimerA, X : BNE .wait
-    LDA.w SprX, X : CLC : ADC.b #!Beast_HandX : STA.w SprMiscC, X
-    LDA.w SprY, X : CLC : ADC.b #!Beast_HandY : STA.w SprMiscD, X
+  LDA.w SprTimerA, X : BEQ .release
+  CMP.b #!Beast_ThrowLock : BNE .wait
+    ; Lock in throw trajectory 12 frames before release + crisp glint cue!
     LDA.b #!Beast_TridentSpeed : JSL Sprite_ApplySpeedTowardsPlayer
     LDA.w SprXSpeed, X : JSR Beast_Speed16 : STA.w SprMiscE, X
     LDA.w SprYSpeed, X : JSR Beast_Speed16 : STA.w SprMiscG, X
-    ORA.w SprMiscE, X : BNE .trident_vel_ok
+    ORA.w SprMiscE, X : BNE .lock_ok
       LDA.b #$04 : STA.w SprMiscG, X ; guard against zero velocity when Link overlaps anchor
-    .trident_vel_ok
+    .lock_ok
     STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
-    LDA.b #$01 : STA.w SprMiscB, X
-    LDA.b #!Beast_TridentOut : STA.w SprTimerC, X
-    LDA.b #!Beast_ThrowFollow : STA.w SprTimerD, X
-    LDA.b #!Beast_ActTrident : STA.w SprAction, X
-    LDA.b #!Beast_TridentTime : STA.w SprTimerA, X
-    LDA.b #!BeastFrame_trident_throw : STA.w SprFrame, X
-    LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
+    LDA.b #$05 : JSL SpriteSFX_QueueSFX2WithPan ; metallic lock-in glint cue
   .wait
+  RTS
+
+  .release
+  LDA.w SprX, X : CLC : ADC.b #!Beast_HandX : STA.w SprMiscC, X
+  LDA.w SprY, X : CLC : ADC.b #!Beast_HandY : STA.w SprMiscD, X
+  ; Safety guard if Double-Sweep or external entry skipped lock frame
+  LDA.w SprMiscE, X : ORA.w SprMiscG, X : BNE .vel_ready
+    LDA.b #$04 : STA.w SprMiscG, X
+  .vel_ready
+  LDA.b #$01 : STA.w SprMiscB, X
+  LDA.b #!Beast_TridentOut : STA.w SprTimerC, X
+  LDA.b #!Beast_ThrowFollow : STA.w SprTimerD, X
+  LDA.b #!Beast_ActTrident : STA.w SprAction, X
+  LDA.b #!Beast_TridentTime : STA.w SprTimerA, X
+  LDA.b #!BeastFrame_trident_throw : STA.w SprFrame, X
+  LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
   RTS
 }
 
@@ -594,13 +616,13 @@ Beast_Trident:
     LDA.w SprMiscA, X : AND.b #$40 : BNE .to_stalk
       LDA.w SprMiscA, X : ORA.b #$40 : STA.w SprMiscA, X
       LDA.b #!Beast_ActThrow : STA.w SprAction, X
-      LDA.b #$18 : STA.w SprTimerA, X
+      LDA.b #$1A : STA.w SprTimerA, X ; 14f hoist + 12f lock-in glint hold
       LDA.b #!BeastFrame_trident_up : STA.w SprFrame, X
       LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
       RTS
     .to_stalk
     LDA.w SprMiscA, X : AND.b #$BF : STA.w SprMiscA, X
-    STZ.w SprTimerD, X
+    LDA.b #!Beast_RecoverTrid : STA.w SprTimerD, X
     JSR Beast_GotoStalk
   .wait
   RTS
@@ -617,26 +639,49 @@ Beast_SetCorePulseFrame:
   RTS
 }
 
-; 12: roar telegraph (quake), then lowered-horn bull-charge (charge_lean) until
-; wall slam. Phase 2/3 wall slam erupts 4 diagonal dark-magic sparks before Dazed!
+; 12: 3-beat bull-charge:
+;   Beat 1 (bits 7..6 = 00): Roar + room quake (36/32/28f)
+;   Beat 2 (bit 6 = $40):    16f lock-in horn-lower crouch (fixed aim + hoof-scrape)
+;   Beat 3 (bit 7 = $80):    2-frame gallop bull-charge -> wall slam + inward rebound
+;                            (+ 4 diagonal embers in P2/P3) -> Beast_Dazed!
 Beast_Roar:
 {
   JSL Sprite_CheckDamageToPlayer
   LDA.w SprMiscA, X : BMI .charge
+  BIT.b #$40 : BNE .crouch_lock
+    ; Beat 1: Roar + quake
     LDA.b #!BeastFrame_roar : STA.w SprFrame, X
     JSR Ganondorf_Quake
     LDA.w SprTimerA, X : BNE .wait
       JSR Ganondorf_StopQuake
-      LDA.w SprMiscA, X : ORA.b #$80 : STA.w SprMiscA, X
+      ; Lock in charge trajectory now for 16f horn-lower crouch telegraph!
       JSR Beast_GetPhase
       LDA.w .charge_speed, Y : JSL Sprite_ApplySpeedTowardsPlayer
-      LDA.b #!Beast_ChargeTime : STA.w SprTimerA, X
+      LDA.w SprXSpeed, X : STA.w SprMiscE, X
+      LDA.w SprYSpeed, X : STA.w SprMiscG, X
+      STZ.w SprXSpeed, X
+      STZ.w SprYSpeed, X
+      LDA.w SprMiscA, X : ORA.b #$40 : STA.w SprMiscA, X
+      LDA.b #!Beast_ChargeLock : STA.w SprTimerA, X
       LDA.b #!BeastFrame_charge_lean : STA.w SprFrame, X
-      LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
+      LDA.b #$03 : STA.w SprTimerE, X ; hoof-scrape shudder
+      LDA.b #$07 : STA.w $012D        ; heavy hoof-scrape cue
     .wait
     RTS
+
+  .crouch_lock
+    ; Beat 2: 16f locked-in horn-lower crouch before launching
+    LDA.b #!BeastFrame_charge_lean : STA.w SprFrame, X
+    LDA.w SprTimerA, X : BNE .wait
+      LDA.w SprMiscA, X : AND.b #$BF : ORA.b #$80 : STA.w SprMiscA, X
+      LDA.w SprMiscE, X : STA.w SprXSpeed, X
+      LDA.w SprMiscG, X : STA.w SprYSpeed, X
+      LDA.b #!Beast_ChargeTime : STA.w SprTimerA, X
+      LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
+      RTS
+
   .charge
-  ; 2-frame bull-charge gallop animation (charge_lean <-> charge_stride every 4f)
+  ; Beat 3: 2-frame bull-charge gallop (charge_lean <-> charge_stride every 4f)
   LDA.b $1A : AND.b #$04 : BNE .charge_stride
     LDA.b #!BeastFrame_charge_lean : BRA .set_charge_frame
   .charge_stride
@@ -647,7 +692,7 @@ Beast_Roar:
   JSR Beast_ClampSafeArena : BCS .wall_slam
   LDA.w SprTimerA, X : BNE .wait
   .wall_slam
-  LDA.w SprMiscA, X : AND.b #$7F : STA.w SprMiscA, X
+  LDA.w SprMiscA, X : AND.b #$3F : STA.w SprMiscA, X
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   JSR Beast_ReboundInward
@@ -768,7 +813,7 @@ Beast_Dazed:
   LDA.b #!BeastFrame_dazed_slump : STA.w SprFrame, X
   JSR Beast_TryCoreHit : BCS .exit
   LDA.w SprTimerA, X : BNE .exit
-    LDA.b #!Beast_RecoverPause : STA.w SprTimerD, X
+    LDA.b #!Beast_RecoverDazed : STA.w SprTimerD, X
     JSR Beast_GotoStalk
   .exit
   RTS
@@ -784,7 +829,7 @@ Beast_Hit:
   .set_hit_frame
   STA.w SprFrame, X
   LDA.w SprTimerA, X : BNE .wait
-    LDA.b #!Beast_RecoverPause : STA.w SprTimerD, X
+    LDA.b #!Beast_RecoverHit : STA.w SprTimerD, X
     JSR Beast_GotoStalk
   .wait
   RTS
@@ -843,6 +888,7 @@ Beast_GotoStalk:
   JSR Beast_GetPhase
   CPY.b #$02 : BNE .normal_march
   LDA.w SprSubtype, X : BNE .normal_march ; don't cloak-warp mid-malice-warning
+  LDA.w SprTimerD, X : CMP.b #!Beast_RecoverHit : BEQ .normal_march ; never warp right out of hit-flinch
     LDA.w SprMiscA, X : EOR.b #$20 : STA.w SprMiscA, X
     AND.b #$20 : BEQ .normal_march
       LDA.w SprMiscA, X : ORA.b #$40 : STA.w SprMiscA, X
@@ -1016,7 +1062,9 @@ Beast_Draw:
   .not_enter
   CMP.b #!Beast_ActStalk : BNE .not_stalk
     LDA.w SprMiscA, X : AND.b #$40 : BEQ .draw
-    ; Cloak-Warp Ambush: always draw golden arrival/vanish glint, flicker body!
+    ; Cloak-Warp Ambush: during final grounded poise beat (< $10), draw solid idle!
+    LDA.w SprTimerD, X : CMP.b #!Beast_WarpArrive : BCC .draw
+    ; Vanish / materialize shimmer: draw dark coalescing orb, flicker body cleanly.
     JSL Sprite_PrepOamCoord
     JSR Beast_DrawWarpGlint
     ; Hide body briefly right at the relocation beat ($2C..$3C around $34), flicker edges.
@@ -1028,7 +1076,7 @@ Beast_Draw:
     .skip_early
     JMP Beast_DrawSafeRing
   .not_stalk
-  CMP.b #!Beast_ActHit : BEQ .blink
+  ; Beast_Hit stays solidly visible (recoil shake + palette flash, no full-body blink-out!)
   CMP.b #!Beast_ActDead : BNE .draw
     LDA.w SprTimerA, X : CMP.b #$30 : BCS .draw
   .blink
@@ -1039,7 +1087,7 @@ Beast_Draw:
   ; Shifted palette XOR mask (bits 3..1 only; never corrupts nametable bit 0).
   LDA.w SprFlash, X : ASL A : AND.b #$0E : STA.b $0F
   LDA.w SprAction, X : CMP.b #!Beast_ActHit : BNE .flash_ready
-  LDA.w SprTimerA, X : CMP.b #$18 : BCC .flash_ready
+  LDA.w SprTimerA, X : CMP.b #$10 : BCC .flash_ready
     LDA.b $1A : ASL A : AND.b #$0E : STA.b $0F
   .flash_ready
   REP #$20
@@ -1186,22 +1234,22 @@ Beast_DrawSafeRing:
     db $83, $C7, $80, $B7 ; vanilla Page 0 8x8 sparkle frames (GarnishSparkle)
 }
 
-; Pulsing energy glint at the raised trident tip during Beast_Throw wind-up
-; (OAM entry 14, reusing reserved Ganondorf energy-orb cells $6A/$6C).
+; Crisp 8x8 metallic sparkle glint at the raised trident tip during Beast_Throw's
+; 12f lock-in aim hold (OAM entry 14, vanilla Page-0 sparkle, never a volley orb!).
 Beast_DrawWindupGlint:
 {
-  LDA.b $1A : AND.b #$04 : BEQ .done
+  LDA.w SprTimerA, X : CMP.b #!Beast_ThrowLock+1 : BCS .done
   REP #$20
-  LDA.b $00 : SEC : SBC.w #$0018 : STA.b $06
-  LDA.b $02 : SEC : SBC.w #$002C : STA.b $08
+  LDA.b $00 : SEC : SBC.w #$0014 : STA.b $06
+  LDA.b $02 : SEC : SBC.w #$002A : STA.b $08
   SEP #$20
-  JMP Beast_WriteGlintOam
+  JMP Beast_WriteSparkleOam
   .done
   RTS
 }
 
-; Orbiting stun sparkle around Beast's slumped head during Beast_Dazed (OAM entry 14)
-; so the 150-frame exposed-core punish window reads unmistakably at a glance.
+; Crisp 8x8 orbiting stun star high above Beast's slumped crown during Beast_Dazed
+; (OAM entry 14, vanilla Page-0 sparkle $83/$C7/$80/$B7, Pal 5, small size bit 0).
 Beast_DrawDazedGlint:
 {
   LDA.b $1A : LSR #2 : AND.b #$07 : ASL A : TAY
@@ -1209,11 +1257,38 @@ Beast_DrawDazedGlint:
   LDA.b $00 : CLC : ADC.w .ox, Y : STA.b $06
   LDA.b $02 : CLC : ADC.w .oy, Y : STA.b $08
   SEP #$20
-  JMP Beast_WriteGlintOam
+  JMP Beast_WriteSparkleOam
 
-  ; 8-point elliptical crown orbit around slumped head (center ~$00, -$26).
-  .ox : dw $0010, $000B, $0000, $FFF5, $FFF0, $FFF5, $0000, $000B
-  .oy : dw $FFDA, $FFE0, $FFE2, $FFE0, $FFDA, $FFD4, $FFD2, $FFD4
+  ; 8-point elliptical halo high above slumped crown (center +$04, -$28).
+  .ox : dw $0012, $000E, $0004, $FFFA, $FFF6, $FFFA, $0004, $000E
+  .oy : dw $FFD8, $FFDC, $FFDE, $FFDC, $FFD8, $FFD4, $FFD2, $FFD4
+}
+
+; In: $06/$08 = 16-bit screen X/Y. Draws one crisp 8x8 vanilla Page-0 sparkle
+; (Pal 5, priority 2) in OAM entry 14.
+Beast_WriteSparkleOam:
+{
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$0008 : CMP.w #$0108 : BCS .off
+  LDA.b $08 : CLC : ADC.w #$0008 : CMP.w #$00F0 : BCS .off
+  SEP #$20
+  LDY.b #(!Beast_GlintEntry*4)
+  LDA.b $06 : STA.b ($90), Y : INY
+  LDA.b $08 : STA.b ($90), Y : INY
+  PHX
+  LDA.b $1A : LSR #2 : AND.b #$03 : TAX
+  LDA.w .chr, X
+  PLX
+  STA.b ($90), Y : INY
+  LDA.b #$2A : STA.b ($90), Y ; Pal 5 ($0A), priority 2 ($20), Page 0
+  LDY.b #!Beast_GlintEntry
+  LDA.b $07 : AND.b #$01 : STA.b ($92), Y ; 8x8 small tile (bit 1 = 0), X8 bit 0
+  RTS
+  .off
+  SEP #$20
+  RTS
+
+  .chr : db $83, $C7, $80, $B7
 }
 
 ; Pulsing shimmer orb at Ganon Beast's warp vanish/materialize center (OAM entry 14).
@@ -1226,7 +1301,7 @@ Beast_DrawWarpGlint:
   JMP Beast_WriteGlintOam
 }
 
-; In: $06/$08 = 16-bit screen X/Y. Draws one 16x16 pulsing orb in OAM entry 14.
+; In: $06/$08 = 16-bit screen X/Y. Draws one 16x16 pulsing dark orb in OAM entry 14.
 Beast_WriteGlintOam:
 {
   REP #$20
@@ -1242,7 +1317,7 @@ Beast_WriteGlintOam:
     LDA.b #$6A
   .orb_chr
   STA.b ($90), Y : INY
-  LDA.b #$3D : STA.b ($90), Y
+  LDA.b #$2D : STA.b ($90), Y ; Pal 6, priority 2, Page 1
   LDY.b #!Beast_GlintEntry
   LDA.b $07 : AND.b #$01 : ORA.b #$02 : STA.b ($92), Y
   RTS

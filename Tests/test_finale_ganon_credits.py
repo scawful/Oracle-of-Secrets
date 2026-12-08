@@ -292,7 +292,7 @@ class GanonBeastArtTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("cells 51+5 reserved", proc.stdout)
+        self.assertIn("cells 53+5 reserved", proc.stdout)
 
     def test_tilesheet_frames_budget_and_palette_richness(self) -> None:
         proj = json.loads((ART_DIR / "project.json").read_text(encoding="utf-8"))
@@ -449,7 +449,7 @@ class CompiledFinaleAndCreditsTests(unittest.TestCase):
             h.call("Beast_GotoStalk", x=2)
             self.assertEqual(h.spr("SprMiscA", slot=2) & 0x40, 0x40)
             self.assertEqual(h.spr("SprFrame", slot=2), 10)  # cloak pose
-            self.assertEqual(h.spr("SprTimerD", slot=2), 0x54)
+            self.assertEqual(h.spr("SprTimerD", slot=2), 0x50)
 
             # Wall-slam sparks spawn 4 diagonal dark shards (Sprite_GanonBall=$46, SprAction=1)
             h.ram[0x0DD0:0x0DE0] = b"\x00" * 16
