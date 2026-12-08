@@ -37,6 +37,16 @@ GfxSheet_WindowBank = $5DFC00
 GfxSheet_WindowHigh = $5DFC80
 GfxSheet_WindowLow  = $5DFD00
 
+; Lyra plane: a 32-row override window for the Lyra Sea tail maps $A0..$BF.
+; It uses the same $80 plane stride as the v1 tables, so the rows sit at
+; GfxSheet_WindowBank/High/Low + $180 + slot ($5DFD80 / $5DFE00 / $5DFE80).
+; A row with bank byte $00 or $FF is unclaimed and the map falls back to the
+; World 2 (Special) row, so maps that do not claim a Lyra row are unchanged.
+; Header flags bit 0 marks the plane; header +$1C points at its bank row.
+!OOSG_FLAG_LYRA_PLANE = $01
+!OOSG_LYRA_IDX_BASE   = $0180
+GfxSheet_LyraPlane     = GfxSheet_WindowBank+!OOSG_LYRA_IDX_BASE
+
 pushpc
 
 org $23FC00
@@ -163,8 +173,10 @@ GfxSheet_SetEmptyDP:
 }
 
 ; Input: M=8, X=16, A = global sheet ID ($DF..$FE).
-; World rules: $1B != 0 -> 3 (Dungeon); else $8A: $00..$3F->0, $40..$7F->1, $80..$BF->2, $C0+->fallback.
-; Output: Carry=0 -> X = (world<<5)|(sheet-$DF); Carry=1 -> fail-safe fallback X = global_sheet.
+; World rules: $1B != 0 -> 3 (Dungeon); else $8A: $00..$3F->0, $40..$7F->1, $80..$9F->2,
+; $A0..$BF -> Lyra plane row if claimed (bank byte not $00/$FF), else 2; $C0+->fallback.
+; Output: Carry=0 -> X = (world<<5)|(sheet-$DF) or $180|(sheet-$DF) for a Lyra row;
+; Carry=1 -> fail-safe fallback X = global_sheet.
 GfxSheet_WindowIdx:
 {
   PHA
@@ -172,7 +184,19 @@ GfxSheet_WindowIdx:
   PHA
   LDA.l $7E001B : BNE .dungeon
   LDA.l $7E008A : CMP.b #$C0 : BCS .fallback
+  CMP.b #$A0 : BCS .lyra
   LSR : AND.b #$60
+  BRA .combine
+.lyra
+  LDA $01,S : ORA.b #(!OOSG_LYRA_IDX_BASE&$FF)
+  XBA : LDA.b #(!OOSG_LYRA_IDX_BASE>>8) : XBA : TAX
+  LDA.l GfxSheet_WindowBank,X : BEQ .lyra_inherit
+  CMP.b #$FF : BEQ .lyra_inherit
+  PLA : PLA
+  CLC
+  RTS
+.lyra_inherit
+  LDA.b #$40
   BRA .combine
 .dungeon
   LDA.b #$60
@@ -270,8 +294,9 @@ GfxSheet_Low:
   endwhile
 assert pc() == $240000, "Gfx sheet pointer arrays must end at the bank boundary"
 
-; Initialize OOSG v1 metadata ($0F:FED0..$0F:FEEF) and 4-world $DF..$FE window
-; pointer tables ($5D:FC00..$5D:FD7F) only if not already staged on the base ROM,
+; Initialize OOSG v1 metadata ($0F:FED0..$0F:FEEF), 4-world $DF..$FE window
+; pointer tables ($5D:FC00..$5D:FD7F) and the Lyra plane rows ($5D:FD80..$5D:FD9F,
+; $5D:FE00..$5D:FE1F, $5D:FE80..$5D:FE9F) only if not already staged on the base ROM,
 ; so Yaze-authored free-slot edits persist across builds.
 if read4(!OOSG_META_ADDR) != $47534F4F
   !oosg_chk = 0
@@ -286,13 +311,13 @@ if read4(!OOSG_META_ADDR) != $47534F4F
     db !OOSG_WINDOW_BASE            ; +0x06: $DF
     db !OOSG_WINDOW_COUNT           ; +0x07: 32 ($DF..$FE)
     db !OOSG_WORLD_COUNT            ; +0x08: 4 (0=LW, 1=DW, 2=Special, 3=Dungeon)
-    db $00                          ; +0x09: flags
+    db !OOSG_FLAG_LYRA_PLANE        ; +0x09: flags (bit 0: Lyra plane present)
     dw !OOSG_PLANE_STRIDE           ; +0x0A: 128 ($0080)
     dl GfxSheet_WindowBank : db $00 ; +0x0C: $005DFC00
     dl GfxSheet_Bank       : db $00 ; +0x10: $0023FD00
     dl GfxSheet_High       : db $00 ; +0x14: $0023FE00
     dl GfxSheet_Low        : db $00 ; +0x18: $0023FF00
-    dd $00000000                    ; +0x1C: reserved
+    dl GfxSheet_LyraPlane  : db $00 ; +0x1C: Lyra plane bank row ($005DFD80)
     assert pc() == $0FFEF0
 
   macro GfxSheetWindowEmit(shift)
@@ -332,6 +357,15 @@ if read4(!OOSG_META_ADDR) != $47534F4F
     assert pc() == GfxSheet_WindowLow
     %GfxSheetWindowEmit(0)
     assert pc() == $5DFD80
+  ; Lyra plane rows start unclaimed (every Lyra map inherits World 2).
+  assert GfxSheet_LyraPlane == $5DFD80, "OOSG Lyra plane moved"
+  org $5DFD80
+    fillbyte $00 : fill 32
+  org $5DFE00
+    fillbyte $00 : fill 32
+  org $5DFE80
+    fillbyte $00 : fill 32
+    assert pc() == $5DFEA0
 else
   assert read2(!OOSG_META_ADDR+4) == !OOSG_VERSION, "Unsupported OOSG header version on base ROM"
   assert read1(!OOSG_META_ADDR+6) == !OOSG_WINDOW_BASE, "Unexpected OOSG window_base on base ROM"
@@ -339,6 +373,13 @@ else
   assert read1(!OOSG_META_ADDR+8) == !OOSG_WORLD_COUNT, "Unexpected OOSG world_count on base ROM"
   assert read2(!OOSG_META_ADDR+10) == !OOSG_PLANE_STRIDE, "Unexpected OOSG plane_stride on base ROM"
   assert read3(!OOSG_META_ADDR+12) == GfxSheet_WindowBank, "Staged OOSG header window table pointer mismatch (expected $5DFC00)"
+  ; A staged base keeps its rows (yaze edits persist); declare the Lyra plane.
+  assert (read1(!OOSG_META_ADDR+9)&$FE) == $00, "Unknown OOSG flags on base ROM"
+  assert read4(!OOSG_META_ADDR+$1C) == $00000000 || read3(!OOSG_META_ADDR+$1C) == GfxSheet_LyraPlane, "Staged OOSG header +$1C is not the Lyra plane"
+  org $0FFED9
+    db (read1(!OOSG_META_ADDR+9)|!OOSG_FLAG_LYRA_PLANE)
+  org $0FFEEC
+    dl GfxSheet_LyraPlane : db $00
 endif
 
 ; Row patchers check this define: asar resolves labels in every pass, but

@@ -57,6 +57,7 @@ ASM_SCAN_DIRS = (
 ALLOWLISTED_BASE_CONTAINERS = (
     (0x11FD00, 0x120000),  # Bank $23 relocated sheet table ($23FD00..$23FFFF)
     (0x2EFC00, 0x2EFD80),  # Bank $5D OOSG v1 per-world window table ($5DFC00..$5DFD7F)
+    (0x2EFD80, 0x2EFEA0),  # Bank $5D OOSG Lyra plane rows ($5DFD80..$5DFE9F)
     (0x103000, 0x10643F),  # Bank $20 OW song upload chain ($20B000..$20E43F)
 )
 

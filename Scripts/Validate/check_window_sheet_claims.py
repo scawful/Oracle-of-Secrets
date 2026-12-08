@@ -6,7 +6,8 @@ a `Data/graphics/source_sprite_sheets.json` entry for world 2 replaces that
 sheet ID for every area $80-$BF. Each entry's maps are declared in
 `Data/graphics/window_sheet_claims.json` as `"W<world> $<sheet>": ["B0", ...]`.
 
-For every json entry and each overworld world it lists (0, 1, 2), this lists
+For every json entry and each overworld world it lists (0, 1, 2, and 4 = the
+Lyra plane read only by tail maps $A0-$BF), this lists
 the maps of that world whose area header loads the sheet (static slots 0-15
 and the sheets of the spritesets of all three phases) and fails when a map
 outside the claim loads it, or when a used row has no claim. World 3 (dungeon
@@ -36,7 +37,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "Data/graphics/source_sprite_sheets.json"
 CLAIMS = ROOT / "Data/graphics/window_sheet_claims.json"
 WINDOW = range(0xDF, 0xFF)
-OVERWORLD_WORLDS = (0, 1, 2)
+LYRA_WORLD = 4
+LYRA_MAPS = range(0xA0, 0xC0)
+OVERWORLD_WORLDS = (0, 1, 2, LYRA_WORLD)
 SPRITE_SHEET_OFFSET = 0x73
 
 
@@ -77,8 +80,21 @@ def window_rows(spec: dict, disabled: frozenset[str] = frozenset()) -> dict[tupl
     return rows
 
 
-def users(loads: dict[int, set[int]], world: int, sheet: int) -> list[int]:
-    return sorted(m for m, s in loads.items() if m >> 6 == world and sheet in s)
+def users(loads: dict[int, set[int]], world: int, sheet: int,
+          lyra_rows: frozenset[int] = frozenset()) -> list[int]:
+    """Maps whose header loads `sheet` and resolve it through this world's row.
+
+    World 4 is the Lyra plane: only tail maps $A0-$BF read it. A tail map reads
+    the World 2 row only when no World 4 row claims that sheet (lyra_rows).
+    """
+    if world == LYRA_WORLD:
+        return sorted(m for m, s in loads.items() if m in LYRA_MAPS and sheet in s)
+    return sorted(m for m, s in loads.items() if m >> 6 == world and sheet in s
+                  and not (world == 2 and m in LYRA_MAPS and sheet in lyra_rows))
+
+
+def lyra_sheets(rows) -> frozenset[int]:
+    return frozenset(sheet for world, sheet in rows if world == LYRA_WORLD)
 
 
 def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
@@ -89,12 +105,14 @@ def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
     for flag in sorted(disabled):
         off = [e["global_sheet"] for e in spec["sheets"] if e.get("flag") == flag]
         notes.append(f"!{flag} is off: skipped rows {' '.join(off)}")
-    for (world, sheet), sources in sorted(window_rows(spec, disabled).items()):
+    rows = window_rows(spec, disabled)
+    lyra = lyra_sheets(rows)
+    for (world, sheet), sources in sorted(rows.items()):
         key = claim_key(world, sheet)
         if world not in OVERWORLD_WORLDS:
             notes.append(f"{key}: dungeon rooms, skipped")
             continue
-        found = users(loads, world, sheet)
+        found = users(loads, world, sheet, lyra)
         if key not in claims:
             if found:
                 errors.append(f"{key} ({', '.join(sources)}): loaded by "
@@ -117,9 +135,11 @@ def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]],
 
 def seed(spec: dict, loads: dict[int, set[int]]) -> dict[str, list[str]]:
     out = {}
-    for world, sheet in sorted(window_rows(spec)):
+    rows = window_rows(spec)
+    lyra = lyra_sheets(rows)
+    for world, sheet in sorted(rows):
         if world in OVERWORLD_WORLDS:
-            found = users(loads, world, sheet)
+            found = users(loads, world, sheet, lyra)
             if found:
                 out[claim_key(world, sheet)] = [f"{m:02X}" for m in found]
     return out
