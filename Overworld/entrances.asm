@@ -590,9 +590,7 @@ FindEntrance:
   LDA.l Overworld_ExpandedEntranceID, X
 
   .commit_entrance_id
-if !DISABLE_DUNGEON == 0
-  JSL D3Prison_WingEntranceAllowed : BCC .no_entrance_found
-endif
+  JSL OverworldEntrance_GateAllowed : BCC .no_entrance_found ; D3 prison wing + Ganondorf Keep gates
 if defined("EON_JABU_QUEST")
   CMP.b #$3D : BNE .not_offering_grotto
   PHA

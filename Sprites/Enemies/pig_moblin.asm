@@ -1122,7 +1122,7 @@ PigMoblin_SiegeIsActive:
 
 ; Spawn the next unspawned siege Moblin ($9C) for the current Light World siege area visit.
 ; Auto-arms !MakuTree_SiegeActive (and !MakuTree_OldMakuDead when post-D7 Master Sword /
-; Keep $0020 Ganondorf defeat / 8 Essences) on GameState >= 3 entry to LW $0B/$23.
+; Keep $012C Ganondorf defeat / 8 Essences) on GameState >= 3 entry to LW $0B/$23.
 ; Tracks per-visit spawns via PigMoblin_SiegeArea/PigMoblin_SiegeMask so each wave entry
 ; spawns strictly once per area visit (no infinite Blue Elite Captain respawn loop).
 ; Entry: M=8, X=8. Exit: C=1 and Y = spawned slot on spawn; C=0 if inactive/full/no slot.
@@ -1151,7 +1151,7 @@ PigMoblin_SiegeCheckAndSpawn:
     BIT.b #!MakuTree_OldMakuDead : BNE .chk_active
     LDA.l Sword : CMP.b #$02 : BCS .arm_maku
     LDA.l Crystals : CMP.b #$FF : BEQ .arm_maku
-    LDA.l $7EF041 : BIT.b #$08 : BEQ .chk_active
+    LDA.l GanondorfKeepBossSram : BIT.b #!GanondorfKeep_Won : BEQ .chk_active
   .arm_maku
     LDA.l MakuTreeQuest : ORA.b #!MakuTree_OldMakuDead : STA.l MakuTreeQuest
 

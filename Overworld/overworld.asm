@@ -380,6 +380,8 @@ Overworld_ClampScrollTarget:
 }
 
   incsrc "Overworld/door_pattern_lookup.asm"
+  incsrc "Overworld/ganondorf_keep_gate.asm"
+  print "Bank6C overworld slice free ($6CA800): ", dec($6CA800-pc()), " bytes"
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"

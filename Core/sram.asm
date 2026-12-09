@@ -297,6 +297,13 @@ MakuTreeQuest           = $7EF3D4
 ; Reserved for future story flags
 ReservedStory           = $7EF3D5
 
+; Ganondorf Keep ($012C) boss defeated: room $012C SRAM high byte, bit 3
+; ($0403 $80 >> 4). Set by Ganondorf_Dead (Sprites/Bosses/ganondorf.asm,
+; !Ganondorf_KeepBossSramHi). Read by the Keep entrance and D9 gates
+; (Overworld/finale_breach_portal.asm) and the Old Maku crisis arming.
+GanondorfKeepBossSram   = $7EF259
+!GanondorfKeep_Won      = $08
+
 ; ---------------------------------------------------------
 ; Map Guidance ($7EF3C7)
 ; ---------------------------------------------------------
