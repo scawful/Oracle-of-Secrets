@@ -4,12 +4,20 @@ Read-only review sheet for a dungeon room proposal. It renders the room with the
 graphics of the entrance the player actually uses, so wall and floor art match the
 game, and puts before/after, contact crops, plane views and a self-check on one PNG.
 
+## Scale gate and setup
+
+- Output is **>=2x**: `--scale` (default 2, minimum 2) zooms 512px room panels by integer nearest-neighbor, contact crops are 12x (64px of room -> 768px), labels are 24px. A panel or sheet under **768px wide** aborts with a non-zero exit and no `sheet.png`; `manifest.json` carries `scale_gate` (status, panel widths, panel count vs the 4-panel limit). Repo rule: AGENTS.md rule 4.
+- `--native` takes the path of an existing native 256x224 frame PNG. Omit the flag when there is no capture (`--native true` is an error).
+- The script imports `oracle_render` from `Scripts/Tools`. Copy both `Scripts/Rooms` and `Scripts/Tools` when staging a copy (`git archive <rev> Scripts/Rooms Scripts/Tools | tar -x`).
+- A native ROM needs `--project-context` of a `project.yaze` whose `[rom] expected_hash` is that ROM's SHA-1. For a scratch or variant ROM build one with `python3 Scripts/Rooms/proposal_context.py --rom variant.sfc --out ctx_variant.yazeproj` (prints the `project.yaze` path; symlinks the live bundle read-only; rebuild after every ROM write). Pass `--before-project-context` for `--before-rom`.
+- Run z3ed from `~/.local/bin/z3ed` (daily channel), never a bare `z3ed`: an old `~/src/hobby/yaze/build/bin/z3ed` can come first on PATH and rejects OOSG v2 world key `4`.
+
 The sheet uses the channel selected by `oracle-render which`. A bundle ROM uses its adjacent project. Supply the matching `--project-context` for a scratch copy. A compiled Build/Test ROM uses the build’s project and `--compiled-build-receipt <output.build.json>`. The manifest records the actual z3ed and inputs.
 
 ## Outputs (in `--out`)
 
-- `sheet.png`: title + graphics provenance, BEFORE and AFTER at 1x with callouts
-  (lower floor, upper floor, mouth, arrival), a 2x crop per `--contact`, derived
+- `sheet.png`: title + graphics provenance, BEFORE and AFTER at 2x with callouts
+  (lower floor, upper floor, mouth, arrival), a 12x (768px) crop per `--contact`, derived
   BG1/BG2 plane views when `.tiles.json` is given, a native panel when `--native`
   is given, the auto metric, and the reviewer's self-check sentence.
 - `manifest.json`: sha256 of every input (ROM, z3ed, PNGs, tiles), render mode,
@@ -65,4 +73,4 @@ python3 Scripts/Rooms/render_review_sheet.py --room 0xCD --rom <base.sfc> --proj
 Callout and contact coordinates are 8x8 tile units (0-63) in the 512x512 room image.
 Run the sheet once, look at it, then rerun with `--self-check "<one sentence>"`.
 
-Test: `python3 -m unittest Tests.test_render_review_sheet`.
+Tests: `python3 -m unittest Tests.test_render_review_sheet Tests.test_proposal_context`.

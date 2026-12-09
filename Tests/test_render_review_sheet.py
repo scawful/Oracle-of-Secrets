@@ -127,6 +127,49 @@ class RenderReviewSheet(unittest.TestCase):
         self.assertEqual(flat["status"], "LUMA_STEP_ABSENT")
         self.assertEqual(sheet.height_metric(img, None, {"lower": (1, 1)})["status"], "NOT_MEASURED")
 
+    def test_sheet_is_at_least_2x_and_768px_per_panel(self):
+        rc, manifest = self.run_sheet("--room", "0x11", "--graphics-entrance", "0x81", "--before-header",
+                                      "--contact", "edge:0,0")
+        self.assertEqual(rc, 0)
+        gate = manifest["scale_gate"]
+        self.assertEqual(gate["status"], "PASS")
+        self.assertTrue(all(w >= 768 for w in gate["panel_widths"]), gate)
+        self.assertEqual(gate["panel_widths"][:2], [1024, 1024])  # 512px render at integer 2x
+        self.assertGreaterEqual(Image.open(self.dir / "out/sheet.png").width, 768)
+        self.assertEqual(Image.open(self.dir / "out/sheet.png").width, manifest["scale_gate"]["sheet_width"])
+
+    def test_scale_below_2_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            self.run_sheet("--room", "0x11", "--scale", "1")
+
+    def test_scale_gate_fails_closed_below_768px_and_leaves_no_sheet(self):
+        narrow = Image.new("RGB", (532, 100))
+        wide = Image.new("RGB", (1024, 100))
+        with self.assertRaisesRegex(sheet.ReviewError, "768"):
+            sheet.scale_gate([[narrow, wide]], wide, 2)
+        with self.assertRaisesRegex(sheet.ReviewError, "768"):
+            sheet.scale_gate([[wide]], narrow, 2)
+        self.assertEqual(sheet.scale_gate([[wide, wide]], wide, 2)["status"], "PASS")
+        out = self.dir / "out"
+        out.mkdir()
+        (out / "sheet.png").write_bytes(b"stale")
+        with mock.patch.object(sheet, "MIN_PANEL_PX", 5000), \
+                mock.patch.object(sheet, "scale_gate", side_effect=sheet.ReviewError("fail")):
+            rc, _ = self.run_sheet("--room", "0x11")
+        self.assertEqual(rc, 2)
+        self.assertFalse((out / "sheet.png").exists(), "failed gate must not leave a stale sheet")
+
+    def test_zoom_factor_reaches_768_for_narrow_panels(self):
+        self.assertEqual(sheet.zoom_factor(512, 2), 2)
+        self.assertEqual(sheet.zoom_factor(256, 2), 3)   # native frame
+        self.assertEqual(sheet.zoom_factor(1024, 2), 1)  # already >= 768 and not a 1x render
+        crop = sheet.contact_crop(Image.new("RGB", (512, 512)), 0, 0)
+        self.assertGreaterEqual(crop.width, 768)
+
+    def test_native_must_be_a_png_path(self):
+        rc, _ = self.run_sheet("--room", "0x11", "--graphics-entrance", "0x81", "--native", "true")
+        self.assertEqual(rc, 2)
+
     def test_bad_callout_role_is_rejected(self):
         rc, _ = self.run_sheet("--room", "0x11", "--callout", "floor:1,1")
         self.assertEqual(rc, 2)
