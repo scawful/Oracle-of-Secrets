@@ -108,6 +108,22 @@ class BuilderTests(unittest.TestCase):
             report = save_audit.audit(built, tracker(), stop[0])
             self.assertEqual(report["errors"], [], stop[0])
 
+    def test_boots_grant_the_dash_ability_bit(self):
+        # The Boots receipt ($4B) sets $7EF379 & $04 in game; a stop save without it cannot dash.
+        t = tracker()
+        t["entries"].append({"id": "boots", "name": "Boots", "beat": "B04_D2", "kind": "required",
+                             "sram": "$7EF355", "location": "Bug Net Kid (Wayward)"})
+        base = dict(D1_GOOD, x7EF379=0xFA)
+        built, _ = ss.build_stop(block(**base), t, save_audit.stop_index("D3"), {})
+        self.assertEqual((built[0x355], built[0x379]), (1, 0xFE))
+        self.assertEqual(save_audit.audit(built, t, "D3")["errors"], [])
+        before, _ = ss.build_stop(block(**dict(base, x7EF379=0xFE)), t, save_audit.stop_index("D1"), {})
+        self.assertEqual((before[0x355], before[0x379]), (0, 0xFA))
+        no_bit = bytearray(built)
+        no_bit[0x379] = 0xFA
+        no_bit[0x4FE:0x500] = ((0x5A5A - ss.srm.word_sum(no_bit[:0x4FE] + b"\0\0")) & 0xFFFF).to_bytes(2, "little")
+        self.assertIn("$7EF379", {r["addr"] for r in save_audit.audit(bytes(no_bit), t, "D3")["errors"]})
+
     def test_songs_set_the_active_bit(self):
         built, _ = ss.build_stop(block(**D1_GOOD), tracker(), save_audit.stop_index("D2"), {})
         self.assertEqual(built[0x3B1], 0x81)
