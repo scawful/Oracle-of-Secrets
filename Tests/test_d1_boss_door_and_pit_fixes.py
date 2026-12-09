@@ -74,10 +74,10 @@ class D1BossDoorAndPitFixesTests(unittest.TestCase):
         )
         self.assertIsNotNone(m)
         self.assertIn("$0009", m.group(1), "Room $0009 must be in RoomsWithPitDamage_Ext")
-        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 87", asm)
-        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 84", asm)
-        self.assertIn("protected_size=174 name=RoomsWithPitDamageExt", asm)
-        self.assertIn("protected_size=168 name=RoomsWithPitDamageExt", asm)
+        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 88", asm)
+        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 85", asm)
+        self.assertIn("protected_size=176 name=RoomsWithPitDamageExt", asm)
+        self.assertIn("protected_size=170 name=RoomsWithPitDamageExt", asm)
 
     def test_stretch_mushroom_fixes_present(self) -> None:
         asm = (REPO / "Sprites/Objects/stretch_mushroom.asm").read_text()

@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 87
+  !PIT_DAMAGE_EXT_WORDS = 88
 else
-  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009 + Garrison $0147 + LW Keep $012C + $2A $0015 + Sanctum $0000.
-  !PIT_DAMAGE_EXT_WORDS = 84
+  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe + D1 $0009 + Garrison $0147 + LW Keep $012C + $2A $0015 + Sanctum $0000 + D9 $005C.
+  !PIT_DAMAGE_EXT_WORDS = 85
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -66,9 +66,9 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=174 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=176 name=RoomsWithPitDamageExt
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=168 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=170 name=RoomsWithPitDamageExt
 endif
 for pit_byte = $33F860..($33F860+!PIT_DAMAGE_EXT_BYTES)
   assert read1(!pit_byte) == 0, "Extended pit table in bank $33 is not free"
@@ -117,6 +117,10 @@ endif
   ; respawn Link in $0000, like the Keep's $012C; its holewarp ($10) would drop
   ; Link out of the finale to the Fortress shaft (finale proof 2026-12-09).
   dw $0000
+  ; D9 Fortress Portal Rod hall $005C: holewarp $00 dropped Link into the Sanctum
+  ; arena from the rod-gate pit ring and the SW bombable floor. A fall costs one
+  ; heart and respawns Link in $5C, which also refills its magic pots.
+  dw $005C
 RoomsWithPitDamage_Ext_end:
 assert pc() <= $340000, "Extended pit-damage table overflows bank $33"
 assert pc() == $33F860+!PIT_DAMAGE_EXT_BYTES, "Extended pit-damage table size mismatch; update protected_size and the LDX"
