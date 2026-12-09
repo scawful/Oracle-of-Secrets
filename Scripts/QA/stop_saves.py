@@ -79,6 +79,8 @@ MAX_HP, HP, MAGIC = 0x7EF36C, 0x7EF36D, 0x7EF36E
 BOMBS, ARROWS, RUPEES, RUPEES_SHOWN = 0x7EF343, 0x7EF377, 0x7EF360, 0x7EF362
 FLUTE = 0x7EF34C
 SONG_BITS, SONG_ACTIVE = 0x7EF3B1, 0x80
+# Receipt $4B also ORs the dash bit into AbilityFlags ($09:8654); the other ability bits stay as in the base.
+ABILITY, ABILITY_DASH = 0x7EF379, 0x04
 CUR_KEYS, KEYS_BASE = 0x7EF36F, 0x7EF37C
 COMPASS, BIGKEY, DMAP = 0x7EF364, 0x7EF366, 0x7EF368
 D7_STOP_INDEX = 8  # GameState 3 (Farore rescued) after D7
@@ -93,6 +95,7 @@ def parse_grants(entry: dict) -> list[tuple[int, int, str]]:
         # game keeps it in the bow slot; SlingshotBowFlags $7EF3C3 bit $01 = slingshot, $02 = Full Bow
         "slingshot": [(0x7EF340, 1, "set"), (0x7EF3C3, 0x01, "or")],
         "ocarina_epona": [(FLUTE, 1, "set"), (SONG_BITS, 0x20, "or")],
+        "boots": [(0x7EF355, 1, "set"), (ABILITY, ABILITY_DASH, "or")],
     }
     if entry["id"] in special:
         return special[entry["id"]]
@@ -167,7 +170,7 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
             put(a, 0)
     or_addrs = {a for e in tracker["entries"] for a, _, m in parse_grants(e) if m == "or"}
     for a in or_addrs:
-        put(a, 0)
+        put(a, get(a) & ~ABILITY_DASH if a == ABILITY else 0)
 
     earned = earned_entries(tracker, stop_index)
     granted = []
