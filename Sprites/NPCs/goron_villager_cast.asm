@@ -78,10 +78,9 @@
 !D6Msg_ForemanHasHammer      = $01E1 ; fallback
 !D6Msg_ForemanGoronMask      = $01E2 ; fallback
 !D6Msg_ForemanCleared        = $01E4 ; fallback
-!D6Msg_B2CrewNeedHammer      = $02C3
-!D6Msg_B2CrewHasHammer       = $01E2 ; fallback
-!D6Msg_B2CrewGoronMask       = $01E1 ; fallback
-!D6Msg_B2CrewCleared         = $01E4 ; fallback
+!D6Msg_CrewRescued           = $02C3 ; trapped crewman: "You came for us!" (rescue)
+; Not yet approved (text pack ASK, scawful): returned-crew hub lines and the
+; Foreman's 1/3, 2/3, all-3 progress lines. Returned crew stay silent.
 !GoronMsg_OutsideMinesOpen      = $02B8
 !GoronMsg_OutsideMinesHammer    = $01E1 ; fallback
 !GoronMsg_OutsideMinesGoronMask = $01B2 ; fallback
@@ -431,8 +430,9 @@ GoronCast_ShowPunchTrainerMsg:
 }
 
 ; ------------------------------------------------------------------------------
-; D6 Entry Hall ($98) Shift Foreman room predicates. Keeps Slot 1 clean for
-; Minecart ($A3) in $98/$D7/$D9 so D6 Goron crew renders natively via Slot 2 ($85).
+; D6 crew room predicates: $98 Entry Hall (Foreman + returned crew) and the
+; trapped-crew rooms $87 / $B8 ($D7/$D9 come from D6ChuActor_IsRoom). Keeps
+; Slot 1 clean for Minecart ($A3) so the crew renders natively via Slot 2 ($85).
 ; Entry/exit: M=8, X=8, preserves caller P/X/Y/DBR, returns Carry Set iff $0098.
 ; ------------------------------------------------------------------------------
 GoronCast_IsD6CrewRoom:
@@ -441,7 +441,10 @@ GoronCast_IsD6CrewRoom:
   SEP #$20
   LDA.b $1B : BEQ .no
   LDA.b $A1 : BNE .no
-  LDA.b $A0 : CMP.b #$98 : BNE .no
+  LDA.b $A0 : CMP.b #$98 : BEQ .yes
+  CMP.b #$87 : BEQ .yes ; F1 Quarry Brakeman (trapped)
+  CMP.b #$B8 : BNE .no  ; B1 Lift Engineer (trapped)
+.yes
   PLP
   SEC
   RTL
@@ -457,7 +460,10 @@ GoronCast_IsD6CrewLoadedRoom:
   SEP #$20
   LDA.b $1B : BEQ .no
   LDA.l $7E048F : BNE .no
-  LDA.l $7E048E : CMP.b #$98 : BNE .no
+  LDA.l $7E048E : CMP.b #$98 : BEQ .yes
+  CMP.b #$87 : BEQ .yes
+  CMP.b #$B8 : BNE .no
+.yes
   PLP
   SEC
   RTL
@@ -467,54 +473,7 @@ GoronCast_IsD6CrewLoadedRoom:
   RTL
 }
 
-; ------------------------------------------------------------------------------
-; D6 indoor crew Main hook ($98 Entry Foreman + $D7/$D9 B2 Deep Rail Crew).
-; Entry: M=8, X=8, X=sprite slot. Reuses KalyxoGoron Slot 2 draw + idle/eager
-; vertical bob (SprMiscC) with zero Slot 1 NMI DMA interference.
-; ------------------------------------------------------------------------------
-GoronCast_D6CrewMainHook:
-{
-  PHB : PEA.w $0000 : PLB : PLB
-  SEP #$30
-
-  STZ.w SprFrame, X
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .calm_bob
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .fast_bob
-  LDA.l Hammer : BEQ .calm_bob
-.fast_bob
-    LDA.b $1A : LSR #4 : AND.b #$01 : BRA .set_bob
-.calm_bob
-  LDA.b $1A : LSR #5 : AND.b #$01
-.set_bob
-  STA.w SprMiscC, X
-
-  ; Both crews react in the same priority order. Select the role row,
-  ; then the cleared / transformed / hammer / entry message within it.
-  PHX
-  LDX.b #0
-  LDA.b $A0 : CMP.b #$98 : BNE .role_ready
-  LDX.b #8
-.role_ready
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
-  LDA.w $02B2 : CMP.b #$0B : BEQ .transformed
-  LDA.l Hammer : BNE .hammer
-  BRA .show
-.cleared
-  INX : INX
-.transformed
-  INX : INX
-.hammer
-  INX : INX
-.show
-  REP #$20 : LDA.l .messages,X : SEP #$20
-  XBA : TAY : XBA
-  PLX
-  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
-  PLB : RTL
-.messages
-  dw !D6Msg_B2CrewNeedHammer, !D6Msg_B2CrewHasHammer, !D6Msg_B2CrewGoronMask, !D6Msg_B2CrewCleared
-  dw !D6Msg_ForemanEntry, !D6Msg_ForemanHasHammer, !D6Msg_ForemanGoronMask, !D6Msg_ForemanCleared
-}
+; D6 crew Main / visibility hooks live in Sprites/NPCs/goron_d6_crew.asm (Bank $79).
 
 ; ------------------------------------------------------------------------------
 ; OW $36 foreman beside the entrance. React to current equipment and D6 progress.

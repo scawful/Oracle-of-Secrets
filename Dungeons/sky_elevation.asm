@@ -841,6 +841,10 @@ SkyElev_TryUpperDrop_Near:
   SEP #$10
   CMP.b #$20 : BEQ .no           ; open sky void below -> real pit
   CMP.b #$E3 : BEQ .no           ; forced drop chute below -> real pit
+  ; $27 fills $013B's Map B under the open sky north of the upper bridge;
+  ; landing in it on $EE=1 embedded Link with no way out (3F softlock D1,
+  ; 2026-12-09). Fall as a real pit instead (pit damage + respawn).
+  CMP.b #$27 : BEQ .no
   JSR SkyElev_IsSolidTile_Near : BCS .no
 
   ; Walkable lower deck below -> soft drop to $EE=1!

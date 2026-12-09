@@ -830,7 +830,9 @@ CsScript_Sky4F_LoomiRescue:
   %cs_sfx(2, $1B)                       ; solved chime
   %cs_hop(!CsAct_Primary, 1)            ; 14px joyful relief hop!
   %cs_wait(8)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0281)                       ; approved 4F Loomi rescue text
+  %cs_lock(1)
   %cs_set_sram($F484, $01)              ; SkyQuestFlags |= !SkyQuest_Rescued4F
   %cs_sfx(1, $2C)                       ; medallion sparkle chime
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 36)
@@ -847,7 +849,9 @@ CsScript_Sky129_TempestHarp:
   %cs_face(!CsAct_Link, !CsDir_Up)
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 32)
   %cs_hop(!CsAct_Primary, 0)            ; Elder Gentari excited greeting hop
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0282)                       ; approved Harp ceremony speech
+  %cs_lock(1)
   %cs_sfx(2, $0F)                       ; item fanfare
   %cs_sfx(1, $2C)                       ; medallion shimmer
   %cs_flash(14, $7F)                    ; warm gold COLDATA blessing pulse
@@ -856,7 +860,9 @@ CsScript_Sky129_TempestHarp:
   %cs_set_sram($F45D, $01)              ; TempestHarpOwned = $01
   %cs_set_sram($F484, $02)              ; SkyQuestFlags |= !SkyQuest_HarpGifted
   %cs_wait(36)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0283)                       ; approved Harp item-get message
+  %cs_lock(1)
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 28)
   %cs_end()
 }
@@ -868,7 +874,9 @@ CsScript_Sky87_FaroreUnseal:
   %cs_emote(!CsAct_Primary, !CsEmote_Exclaim, 28)
   %cs_hop(!CsAct_Primary, 0)
   %cs_wait(8)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0285)                       ; approved Farore unseal reaction
+  %cs_lock(1)
   %cs_emote(!CsAct_Primary, !CsEmote_Sparkle, 32)
   %cs_end()
 }

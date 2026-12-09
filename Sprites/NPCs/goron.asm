@@ -84,6 +84,13 @@ Sprite_Goron_Prep:
   endif
   BRA .ordinary_prep
   .d6_crew_prep
+  if defined("GORON_CAST_NMI_UPLOAD")
+    ; 3-Goron rescue: trapped crew leave once freed; hub crew appear then.
+    JSL GoronCast_D6CrewPrepVisible : BCS .crew_present
+      STZ.w SprState,X
+      PLB : RTL
+    .crew_present
+  endif
     LDA.b #$04 : JSR Goron_SetOamSlots
     LDA.w $0E60,X : ORA.b #$40 : STA.w $0E60,X
     LDA.w SprDefl,X : ORA.b #$80 : STA.w SprDefl,X

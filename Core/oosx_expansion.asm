@@ -39,6 +39,15 @@
 ; Row 81 ($51): Royal Garrison Wind-Bell Gallery room $0147 -> OW $83/$8B Gatehouse Arch
 ; (Ent $8B, tile16 (15..16,33) cell $109E; lands at $06F8, $0220 facing south).
 !OOSX_GARRISON_BELL_EXIT   = 81
+; Row 82 ($52): Loomi Temple room $0129 -> OW $84 temple door (Ent $89, tile16 (15..16,7)
+; cell $039E; lands at $08F8, $0080 facing south). Only once $0129 has a header
+; (OOSR v1 ptr $22:8252 != 0); otherwise the row stays unused ($FFFF).
+!OOSX_LOOMI_TEMPLE_EXIT    = 82
+if read2($228252) != $0000
+  !OOSX_LOOMI_ROW = !OOSX_LOOMI_TEMPLE_EXIT
+else
+  !OOSX_LOOMI_ROW = $FFFF
+endif
 !OOSX_VANILLA_HOLES  = 19
 
 ; Stage A Overworld Exit SOA tables ($68:A040..$68:B73F = 5,888 B)
@@ -117,6 +126,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0126
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $0147
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $0129
       else
         dw $FFFF
       endif
@@ -137,6 +148,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         db $AD
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         db $83
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        db $84
       else
         db $00
       endif
@@ -161,6 +174,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0810
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $0810
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $0190
       else
         dw $0000
       endif
@@ -185,6 +200,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0B0C
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $01D0
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $0030
       else
         dw $0000
       endif
@@ -209,6 +226,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0A80
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $0680
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $0880
       else
         dw $0000
       endif
@@ -233,6 +252,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0B5C
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $0220
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $0080
       else
         dw $FFFF
       endif
@@ -257,6 +278,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0AF8
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $06F8
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $08F8
       else
         dw $FFFF
       endif
@@ -281,6 +304,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0B7B
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $023F
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $009F
       else
         dw $0000
       endif
@@ -305,6 +330,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
         dw $0AFF
       elseif !oosx_i == !OOSX_GARRISON_BELL_EXIT
         dw $06FF
+      elseif !oosx_i == !OOSX_LOOMI_ROW
+        dw $08FF
       else
         dw $0000
       endif
@@ -594,8 +621,13 @@ OOSX_CheckExpandedExit_NotCredits:
   LDA.l OOSX_ExitXScroll, X
   STA.b $E0 : STA.b $E2 : STA.w $011E : STA.w $0120
 
-  LDA.l OOSX_ExitYPlayer, X : STA.b $20
-  LDA.l OOSX_ExitXPlayer, X : STA.b $22
+  ; Also seed Link_Main's start-of-frame position cache ($0FC2/$0FC4). It still
+  ; holds the dungeon position: Link_Main does not run during the load or the
+  ; door walk-out, and the transition refusal that ends the walk-out restores
+  ; $20/$22 from it (Link landed off-map at the room coords and fell; Loomi
+  ; Temple $0129 -> $84, LakeSnes 2026-12-09).
+  LDA.l OOSX_ExitYPlayer, X : STA.b $20 : STA.l $7E0FC4
+  LDA.l OOSX_ExitXPlayer, X : STA.b $22 : STA.l $7E0FC2
 
   LDA.l OOSX_ExitVram, X : STA.b $84
   SEC : SBC.w #$0400 : AND.w #$0F80 : ASL A : XBA : STA.b $88
@@ -791,6 +823,27 @@ OOSD_CheckCompass_Long:
 .no
   LDA.w #$0000
   PLX : PLP : ORA.w #$0000 : RTL
+}
+
+; Big chest key hook ($01:EC19). Wind Tribe Tower rooms have no dungeon id
+; ($040C >= $40), so their big chest (2F $012E Roc's Cape) opens without a key
+; (scawful 2026-12-09: "Big chest, no key"). Every other room and both menus
+; keep OOSD_CheckCompass_Long unchanged. Entry/exit as OOSD_CheckCompass_Long.
+OOSD_BigChestKeyCheck_Long:
+{
+  PHP
+  LDA.l $7E040C : AND.w #$00FF : CMP.w #$0040 : BCC .compass
+  LDA.l $7E00A0
+  CMP.w #$00F7 : BEQ .keyless
+  CMP.w #$012E : BEQ .keyless
+  CMP.w #$013B : BEQ .keyless
+  CMP.w #$013F : BEQ .keyless
+.compass
+  PLP
+  JML OOSD_CheckCompass_Long
+.keyless
+  LDA.w #$0001
+  PLP : ORA.w #$0000 : RTL
 }
 
 OOSD_CheckBigKey_Long:

@@ -361,6 +361,9 @@ CsDir_FrameTick:
   ; 5. Tick active bytecode script
   LDA.l CsDir_Active : BNE + : JMP .exit : +
   LDA.l CsDir_LockLink : BEQ .no_lock
+  ; While a %cs_text box is open (WaitMode 2) the message engine needs the
+  ; joypad: InCutScene=1 makes Player2JoypadReturn ($0083F8) zero $F0-$FA.
+  LDA.l CsDir_WaitMode : CMP.b #$02 : BEQ .no_lock
     LDA.b #$01 : STA.l InCutScene
     STZ.b $27 : STZ.b $28
 .no_lock
@@ -553,6 +556,9 @@ CsDir_StepScript:
   ; Temporarily allow message engine to take over cleanly
   JSL $05E219 ; Sprite_ShowMessageUnconditional
   LDA.b #$02 : STA.l CsDir_WaitMode
+  ; Release the input clamp so [K]/[V] waits can be answered; the next tick
+  ; after the box closes re-applies CsDir_LockLink (4F rescue hang, 2026-12-09).
+  LDA.b #$00 : STA.l InCutScene
   RTS
 
 .op_sfx
@@ -653,11 +659,13 @@ CsDir_StepScript:
   RTS
 
 .op_set_sram
-  JSR CsDir_ReadByte : STA.b $00
-  JSR CsDir_ReadByte : STA.b $01
-  LDA.b #$7E : STA.b $02
-  JSR CsDir_ReadByte : STA.b $03
-  LDA.b [$00] : ORA.b $03 : STA.b [$00]
+  ; CsDir_ReadByte uses $00-$02 as the script pointer, so build the target in
+  ; $04-$06 (the old $00 pointer ORed into the script itself: $7EF484 never set).
+  JSR CsDir_ReadByte : STA.b $04
+  JSR CsDir_ReadByte : STA.b $05
+  JSR CsDir_ReadByte : STA.b $07
+  LDA.b #$7E : STA.b $06
+  LDA.b [$04] : ORA.b $07 : STA.b [$04]
   RTS
 
 .op_lock
