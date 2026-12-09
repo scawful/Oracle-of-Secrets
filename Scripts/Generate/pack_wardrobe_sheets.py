@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic Wardrobe 4BPP sheet & SP-7 palette packer.
 
-Reads Data/wardrobe_roster.json and packs 8 custom Human Link outfits into
-free LoROM/FastROM Banks $75..$7A and $FE..$FF (PC $3F0000..$3FFFFF):
+Reads Data/wardrobe_roster.json and packs 5 custom Human Link outfits into
+free LoROM/FastROM Banks $75, $77, $78, $7A and $FF (Banks $76, $79, $FE freed 2026-12-08):
   - $XX:8000..$XX:EFFF (28,672 B = $7000): full 4BPP Link graphics sheet
   - $XX:F000..$XX:F01F (32 B): Green Mail SP-7 palette (word 0 = $0000 + 15 BGR555)
   - $XX:F020..$XX:F03F (32 B): Blue Mail  SP-7 palette (word 0 = $0000 + 15 BGR555)
@@ -13,7 +13,7 @@ vanilla SP-7 palettes (0 extra banks). Bank $6E, Banks $6F..$74, Banks $7B..$7D
 (reserved for future Masks #7-#9), and Bank $55 remain untouched.
 
 Outputs:
-  - Core/Generated/wardrobe/<id:02d>_<slug>.4bpp   (8 x 28,672 B)
+  - Core/Generated/wardrobe/<id:02d>_<slug>.4bpp   (5 x 28,672 B)
   - Core/Generated/wardrobe_sheets.asm             (Asar include with assertions)
 """
 from __future__ import annotations
@@ -35,8 +35,8 @@ LINK_SHEET_BYTES = 0x7000  # 28,672 bytes (28x8 16x16 4BPP Link cells)
 MAIL_PAL_RAW_BYTES = 30    # 15 BGR555 words per mail tier (indices 1..15)
 MAIL_TIERS = ("Green", "Blue", "Red")
 ALLOWED_MENU_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .:-")
-EXPECTED_OUTFIT_COUNT = 9
-EXPECTED_CUSTOM_BANKS = (0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0xFE, 0xFF)
+EXPECTED_OUTFIT_COUNT = 6
+EXPECTED_CUSTOM_BANKS = (0x75, 0x77, 0x78, 0x7A, 0xFF)
 RESERVED_BANKS = frozenset({
     0x55,
     0x6E, 0x6F, 0x70, 0x71, 0x72, 0x73, 0x74,
@@ -247,7 +247,7 @@ def build_or_check(
         expected_files.add(f"{oid:02d}_{entry['slug']}.4bpp")
 
     asm_text = render_asm(roster, extracted)
-    bank_summary = "$75..$7A, $FE..$FF"
+    bank_summary = "$75, $77, $78, $7A, $FF"
 
     if check:
         errors: list[str] = []

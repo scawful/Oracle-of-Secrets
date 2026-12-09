@@ -4746,7 +4746,7 @@
       "size": 1,
       "status": "shared",
       "condition": {},
-      "lifetime": "Persistent per-file: 0 = Default Minish Cap Link (Bank $10), 1..8 = Custom Wardrobe outfits in Banks $75..$7A and FastROM $FE..$FF. Out-of-range values (>= 9) clamp to 0. Leaves $7EF457..$7EF458 clear for agy/maple-event-20261122.",
+      "lifetime": "Persistent per-file: 0 = Default Minish Cap Link (Bank $10), 1..5 = Custom Wardrobe outfits in Banks $75, $77, $78, $7A and FastROM $FF. Out-of-range values (>= 6) clamp to 0. Leaves $7EF457..$7EF458 clear for agy/maple-event-20261122.",
       "reset": "Vanilla new-file clear ($0CC321) zeros $7EF459 inside FreeBlock_Dreams.",
       "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
       "provenance": [
