@@ -228,6 +228,10 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
     # Impa + Business Scrub shield continue the Bank $2E far tail right after
     # the Manhandla helpers; both blocks assert pc() <= $2EB000.
     ("Sprites/all_sprites.asm", "Manhandla_FarHelpersEnd", 0x2E),
+    # Bank $79 sprite overflow slices (Helmet ChuChu, Night Poe) continue
+    # from org $798000 in include order; each slice asserts pc() <= $79F060.
+    ("Sprites/all_sprites.asm", "Bank79SpriteOverflow_KeeseEnd", 0x79),
+    ("Sprites/all_sprites.asm", "Bank79SpriteOverflow_HelmetChuchuEnd", 0x79),
     # Core/patches.asm resolves these one-byte rewards inside the bounded
     # $01E96E chest table and asserts each big-chest room and original item.
     ("Core/patches.asm", "!ShrinePowerChest", 0x01),

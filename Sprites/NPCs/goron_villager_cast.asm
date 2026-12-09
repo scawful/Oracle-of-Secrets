@@ -52,7 +52,7 @@
 !GoronRole_ContractPlaque = $0B ; SW $BA court: invisible solid read point on the Garrison plaque (BG art) -> RedRock bit $20
 
 ; Message IDs. Each speaker's default line is its own approved line $02B8..$02C3
-; (scawful 2026-12-08, OPTIONS.md Option 1; text in Core/goron_dialogue_pack.asm).
+; (scawful 2026-12-08, OPTIONS.md Option 1; text in Data/dialogue/expanded_messages.json, placed by the message overflow slots).
 ; Progression variants ("fallback") keep their earlier shared IDs until scawful
 ; approves lines for them. The Amphitheater Elder keeps $01E0..$01E4.
 !GoronMsg_ElderPreMines   = $01E0
