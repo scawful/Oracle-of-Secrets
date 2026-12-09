@@ -45,6 +45,20 @@ def _discover_features(macros_path: Path) -> tuple[list[str], dict[str, int]]:
     return features, defaults
 
 
+# Flags that must be 0 in a shipping (1.0) build. The release profile starts
+# from the Util/macros.asm defaults, turns these off, and refuses --enable of any.
+RELEASE_FORCED_OFF = (
+    "ENABLE_BETA1_TEMP_UNLOCKS",  # [BETA1_TEMP_REMOVE_FOR_1_0] tester grants
+    "ENABLE_DEBUG_TOOLS",         # L+R+X kit grant and warp dispatcher
+    "ENABLE_RNG_PIN",             # replay-only RNG pin
+)
+
+
+def release_violations(values: dict[str, int]) -> list[str]:
+    """Return the release-forbidden flags that are on in values."""
+    return [name for name in RELEASE_FORCED_OFF if int(values.get(name, 0))]
+
+
 def _normalize(name: str) -> str:
     key = name.strip().upper().replace("-", "_")
     if not key:
@@ -76,9 +90,12 @@ def main() -> int:
     parser.add_argument("--enable", default="", help="Comma-separated features to enable (e.g. water_gate_hooks)")
     parser.add_argument(
         "--profile",
-        choices=["all-on", "all-off", "defaults"],
+        choices=["all-on", "all-off", "defaults", "release"],
         default="defaults",
-        help="Apply a preset profile (defaults to Util/macros.asm values)",
+        help=(
+            "Apply a preset profile (defaults to Util/macros.asm values). "
+            "release = defaults with " + ", ".join(RELEASE_FORCED_OFF) + " forced off"
+        ),
     )
     parser.add_argument("--list", action="store_true", help="List discovered !ENABLE_* features and exit")
     parser.add_argument("--dry-run", action="store_true", help="Print output without writing file")
@@ -100,6 +117,10 @@ def main() -> int:
         values = {f: 0 for f in features}
     else:
         values = dict(defaults)
+    if args.profile == "release":
+        for name in RELEASE_FORCED_OFF:
+            if name in values:
+                values[name] = 0
 
     def apply_list(raw: str, target: int) -> None:
         if not raw:
@@ -114,6 +135,10 @@ def main() -> int:
 
     apply_list(args.disable, 0)
     apply_list(args.enable, 1)
+    if args.profile == "release":
+        bad = release_violations(values)
+        if bad:
+            raise SystemExit(f"release profile refuses: {', '.join(bad)} (these must stay 0 in a shipping build)")
 
     output = Path(args.output)
     content = _render(features, values)

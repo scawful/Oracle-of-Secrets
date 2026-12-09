@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $(basename "$0") <version> [asar_binary] [--reload] [--no-symbols] [--mesen-sync] [--skip-tests] [--fast-asm] [--asar=<path>] [--enable <csv>] [--disable <csv>] [--profile <defaults|all-on|all-off>] [--persist-flags] [--experimental-page-tile16] [--help]" >&2
+  echo "Usage: $(basename "$0") <version> [asar_binary] [--reload] [--no-symbols] [--mesen-sync] [--skip-tests] [--fast-asm] [--asar=<path>] [--enable <csv>] [--disable <csv>] [--profile <defaults|release|all-on|all-off>] [--persist-flags] [--experimental-page-tile16] [--help]" >&2
   echo "Base ROM: OOS_BASE_ROM, then YAZE_PROJECT_ROM, then Roms/oos<version>.sfc." >&2
   echo "  An explicit base must match the active Yaze project ROM when both are set." >&2
   echo "  Backward compat: Roms/oos<version>_test2.sfc is used only when the standard base is absent." >&2
@@ -14,7 +14,8 @@ usage() {
   echo "Feature flag overrides:" >&2
   echo "  --enable  <csv>   Comma-separated feature names to enable (e.g. water_gate_hooks, ENABLE_WATER_GATE_HOOKS)." >&2
   echo "  --disable <csv>   Comma-separated feature names to disable." >&2
-  echo "  --profile <name>  Preset profile (defaults|all-on|all-off) applied before enable/disable lists." >&2
+  echo "  --profile <name>  Preset profile (defaults|release|all-on|all-off) applied before enable/disable lists." >&2
+  echo "                    release = shipping build: defaults with beta1_temp_unlocks/debug_tools/rng_pin off." >&2
   echo "  --persist-flags   Keep the generated Config/feature_flags.asm (otherwise it is restored after build)." >&2
   echo "  --experimental-page-tile16  Explicit revision5 semantic Build; requires the selected Yaze project and managed export." >&2
   echo "Verification: OOS_REQUIRE_CHECKS=analysis,smoke,... requires named checks even when skipped/unavailable." >&2
@@ -300,6 +301,11 @@ if [[ "$base_rom" -ef "$patched_rom" ]]; then
   exit 1
 fi
 echo "Using base ROM: $base_rom"
+
+if [[ "$feat_profile" == "release" && ( "$emit_symbols" != "1" || "$fast_asm" == "1" ) ]]; then
+  echo "ERROR: --profile release is a shipping build; it cannot use --no-symbols or --fast-asm." >&2
+  exit 1
+fi
 
 if [[ -n "$feat_enable" || -n "$feat_disable" || "$feat_profile" != "defaults" ]]; then
   if [[ -f "$feature_flags_path" ]]; then
@@ -712,6 +718,14 @@ check_bank_headroom
 receipt artifact --name output_rom --path "$patched_rom"
 if [[ "$emit_symbols" == "1" ]]; then
   receipt artifact --name symbols --path "$symbols_path"
+fi
+
+# Shipping builds: prove from the compiled ROM + .sym (not the flags file) that
+# beta unlocks, debug tools and the RNG pin are not compiled in.
+if [[ "$feat_profile" == "release" ]]; then
+  current_stage="release_flags"
+  run_check release_flags 1 python3 "$repo_root/Scripts/Build/check_release_flags.py" \
+    --rom "$patched_rom" --sym "$symbols_path"
 fi
 # Asar metadata is rebuilt from the active include graph on every build.
 if [[ "$fast_asm" == "1" ]]; then

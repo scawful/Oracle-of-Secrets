@@ -32,6 +32,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lakesnes_cache import Cpu, load_lakesnes_lib  # noqa: E402
+from _test_rom import selected_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LIVE_ROM = Path(
@@ -89,17 +90,17 @@ def find_z3ed() -> str | None:
 
 
 def resolve_live_rom() -> Path:
+    # OOS_TEST_ROM (the runner's selected ROM) wins; OOS_LIVE_ROM is kept for
+    # ad-hoc runs. In release mode (OOS_TEST_ROM_REQUIRED=1) there is no fallback.
+    fallbacks = []
     env_rom = os.environ.get("OOS_LIVE_ROM", "").strip()
     if env_rom:
-        p = Path(env_rom).expanduser()
-        if p.is_file():
-            return p
-    if DEFAULT_LIVE_ROM.is_file():
-        return DEFAULT_LIVE_ROM
+        fallbacks.append(Path(env_rom).expanduser())
     fallback = ROOT / "Roms" / "oos168.sfc"
-    if fallback.is_file():
-        return fallback
-    raise FileNotFoundError(f"Live ROM not found at {DEFAULT_LIVE_ROM} or {fallback}")
+    rom = selected_rom(*fallbacks, DEFAULT_LIVE_ROM, fallback)
+    if rom is None:
+        raise FileNotFoundError(f"Live ROM not found at {DEFAULT_LIVE_ROM} or {fallback}")
+    return rom
 
 
 def lorom_pc(addr: int) -> int:

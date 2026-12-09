@@ -592,6 +592,7 @@ class TestPackageBetaBps(unittest.TestCase):
 
             manifest = pbps.package_beta_release(
                 label="test-v0.1",
+                profile="beta",
                 out_dir=out_dir,
                 vanilla_path=base_rom,
                 rom_path=target_rom,

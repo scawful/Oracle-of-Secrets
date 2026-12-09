@@ -5,7 +5,7 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: run_fast_tests.sh [--rom <path>] [--verbose] [--help]
+Usage: run_fast_tests.sh [--rom <path>] [--release] [--verbose] [--help]
 
 Runs fast static guardrails and LakeSNES/unit regression suites (~5-10s):
   1. Scripts/Build/check_asm_hygiene.py
@@ -21,6 +21,15 @@ Advisory checks (named, reported as PASS/WARN, never change the exit status):
   8. rule_ledger           Scripts/Agents/rule_ledger.py check --strict (+ its tests)
   9. savestate_guard       Scripts/QA/tests/test_savestate_guard*.py
 
+Every step, including the unittest suites, reads the resolved ROM: the runner
+exports OOS_TEST_ROM=<resolved_rom> (and OOS_LIVE_ROM for older tests).
+
+--release (shipping candidate; requires --rom):
+  - adds release_flags: Scripts/Build/check_release_flags.py on <rom> + <rom>.sym
+  - OOS_TEST_ROM_REQUIRED=1: a test that cannot find the ROM fails, no fallback
+  - unittest steps run through Scripts/QA/strict_unittest.py: any skip fails
+  Advisory steps stay advisory (their status is still reported).
+
 ROM resolution order (read-only):
   1. --rom <path>
   2. $OOS_LIVE_PROJECT_ROM (default: $HOME/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom)
@@ -33,6 +42,7 @@ repo_root="$(cd "$script_dir/../.." && pwd -P)"
 
 explicit_rom=""
 verbose=0
+release_mode=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -58,6 +68,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -v|--verbose)
       verbose=1
+      shift
+      ;;
+    --release)
+      release_mode=1
       shift
       ;;
     *)
@@ -91,6 +105,23 @@ if [[ "$resolved_rom" != /* ]]; then
   resolved_rom="$(cd "$(dirname "$resolved_rom")" && pwd -P)/$(basename "$resolved_rom")"
 fi
 
+if [[ $release_mode -eq 1 && -z "$explicit_rom" ]]; then
+  echo "ERROR: --release needs --rom <candidate.sfc>; it never falls back to a workstation ROM." >&2
+  exit 2
+fi
+release_sym="${resolved_rom%.*}.sym"
+if [[ $release_mode -eq 1 && ! -f "$release_sym" ]]; then
+  echo "ERROR: --release needs the candidate's symbols beside it: $release_sym" >&2
+  exit 2
+fi
+
+# One ROM for every step: unit tests read OOS_TEST_ROM before any fallback.
+export OOS_TEST_ROM="$resolved_rom"
+export OOS_LIVE_ROM="$resolved_rom"
+if [[ $release_mode -eq 1 ]]; then
+  export OOS_TEST_ROM_REQUIRED=1
+fi
+
 now_ms() {
   python3 -c 'import time; print(int(time.monotonic() * 1000))'
 }
@@ -112,7 +143,7 @@ passed_count=0
 failed_count=0
 warned_count=0
 
-total_plan=9
+total_plan=$((9 + release_mode))
 # step_required=0 marks an advisory step: a failure is reported as WARN and
 # does not change the suite result. Promoting one to required is a gated call.
 step_required=1
@@ -157,7 +188,15 @@ suite_start_ms="$(now_ms)"
 echo "Oracle of Secrets Fast Verification"
 echo "Repo: $repo_root"
 echo "ROM:  $resolved_rom (read-only)"
+if [[ $release_mode -eq 1 ]]; then
+  echo "Mode: release (skips fail; no ROM fallback)"
+fi
 echo ""
+
+if [[ $release_mode -eq 1 ]]; then
+  run_step "release_flags" \
+    python3 "$repo_root/Scripts/Build/check_release_flags.py" --rom "$resolved_rom" --sym "$release_sym"
+fi
 
 run_step "asm_hygiene" \
   python3 "$repo_root/Scripts/Build/check_asm_hygiene.py" --root "$repo_root"
@@ -170,7 +209,11 @@ run_step "allocation_ownership" \
 
 ow_args=(--root "$repo_root" --rom "$resolved_rom")
 vram_args=(--root "$repo_root" --rom "$resolved_rom")
-unittest_args=(-m unittest)
+if [[ $release_mode -eq 1 ]]; then
+  unittest_args=("$repo_root/Scripts/QA/strict_unittest.py")
+else
+  unittest_args=(-m unittest)
+fi
 if [[ $verbose -eq 1 ]]; then
   ow_args+=(--verbose)
   vram_args+=(--verbose)

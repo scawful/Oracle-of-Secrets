@@ -11,7 +11,9 @@ rev5 authoring_bundle_build.py + static gates + flips round-trip verification +
 3-slot showcase .srm + release manifest + Discord draft).
 
 Options:
-  --label LABEL     Release label (default: oos<version>-beta-<YYYYMMDD_HHMMSS>)
+  --profile NAME    beta (default: temp unlocks on + showcase .srm) or release
+                    (shipping 1.0: unlocks off, no showcase, compiled flags verified)
+  --label LABEL     Release label (default: oos<version>-<profile>-<YYYYMMDD_HHMMSS>)
   --out-dir DIR     Output directory (default: build/releases)
   --skip-build      Package an existing ROM (--rom or Roms/oos<version>x.sfc)
                     instead of running an isolated rev5 authoring build first
@@ -48,6 +50,7 @@ PROJECT_PATH=""
 ENABLE_FLAGS=""
 DISABLE_FLAGS=""
 FLIPS_PATH=""
+PROFILE="beta"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
@@ -61,6 +64,10 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --profile)
+      PROFILE="$2"
+      shift 2
+      ;;
     --label)
       LABEL="$2"
       shift 2
@@ -120,11 +127,12 @@ done
 
 if [[ -z "${LABEL}" ]]; then
   STAMP="$(date +%Y%m%d_%H%M%S)"
-  LABEL="oos${VERSION}-beta-${STAMP}"
+  LABEL="oos${VERSION}-${PROFILE}-${STAMP}"
 fi
 
 CMD=(
   python3 "${PACKAGER}"
+  --profile "${PROFILE}"
   --label "${LABEL}"
   --version "${VERSION}"
   --out-dir "${OUT_DIR}"

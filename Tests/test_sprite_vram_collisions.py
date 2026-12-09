@@ -21,6 +21,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _test_rom import selected_rom  # noqa: E402
 
 import check_sprite_vram_collisions as audit  # noqa: E402
 
@@ -41,11 +43,11 @@ ASM_FILES = (
 
 
 def _target_rom() -> Path:
-    if LIVE_ROM.exists():
-        return LIVE_ROM
-    if BASE_ROM.exists():
-        return BASE_ROM
-    raise unittest.SkipTest("Neither live .yazeproj ROM nor Roms/oos168.sfc is present")
+    # OOS_TEST_ROM first; in release mode (OOS_TEST_ROM_REQUIRED=1) no fallback.
+    rom = selected_rom(LIVE_ROM, BASE_ROM)
+    if rom is None:
+        raise unittest.SkipTest("Neither live .yazeproj ROM nor Roms/oos168.sfc is present")
+    return rom
 
 
 def _stage_temp_root(replacements: dict[str, tuple[str, str]] | None = None) -> tempfile.TemporaryDirectory[str]:
