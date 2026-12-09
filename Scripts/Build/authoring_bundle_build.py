@@ -120,7 +120,7 @@ def prepare_source_graphics(project: Path, base_rom: Path, *,
         sys.path.pop(0)
 
 
-def build_project(project: Path, *, enable: str = "", disable: str = "") -> int:
+def build_project(project: Path, *, enable: str = "", disable: str = "", profile: str = "") -> int:
     project = project.resolve(strict=True)
     root = project.parent
     config = configparser.ConfigParser(interpolation=None)
@@ -203,6 +203,8 @@ def build_project(project: Path, *, enable: str = "", disable: str = "") -> int:
     command = ["bash", str(script), match[1]]
     # Forward explicit CSV selections; build_rom.sh owns feature validation,
     # normalization and precedence. Empty selections keep the default command.
+    if profile:
+        command.extend(["--profile", profile])
     if enable:
         command.extend(["--enable", enable])
     if disable:
@@ -218,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--enable", default="", help="Comma-separated features for build_rom.sh to enable")
     parser.add_argument("--disable", default="", help="Comma-separated features for build_rom.sh to disable")
+    parser.add_argument("--profile", default="", help="build_rom.sh feature profile (e.g. release); empty keeps the default")
     parser.add_argument("--prepare-source-graphics", action="store_true",
                         help="Refresh saved source sheets after compiler flag selection")
     parser.add_argument("--base-rom", type=Path,
@@ -228,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.base_rom is None:
                 raise ValueError("Source graphics preparation requires --base-rom")
             return prepare_source_graphics(args.project, args.base_rom)
-        return build_project(args.project, enable=args.enable, disable=args.disable)
+        return build_project(args.project, enable=args.enable, disable=args.disable, profile=args.profile)
     except (OSError, ValueError, configparser.Error) as error:
         print(error, file=sys.stderr)
         return 2

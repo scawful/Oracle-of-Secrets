@@ -11,9 +11,16 @@ and emits a complete release bundle:
   - oracle-of-secrets-<label>.manifest.json
   - oracle-of-secrets-<label>-discord.md
 
+Profiles (--profile is required):
+  beta     Tester bundle: DEFAULT_BETA_ENABLE_FLAGS (temp unlocks on) + showcase .srm.
+  release  Shipping 1.0 bundle: build_rom.sh --profile release (temp unlocks, debug
+           tools and RNG pin off), no showcase .srm, and check_release_flags.py must
+           pass on the exact ROM + .sym being packaged.
+
 Usage:
-  python3 Scripts/Build/package_beta_bps.py --label v0.9.0-beta1 --out-dir build/releases
-  python3 Scripts/Build/package_beta_bps.py --rom /tmp/built.sfc --label dryrun --out-dir /tmp/out
+  python3 Scripts/Build/package_beta_bps.py --profile beta --label v0.9.0-beta1 --out-dir build/releases
+  python3 Scripts/Build/package_beta_bps.py --profile release --label v1.0.0-rc1 --out-dir build/releases
+  python3 Scripts/Build/package_beta_bps.py --profile beta --rom /tmp/built.sfc --label dryrun --out-dir /tmp/out
 """
 from __future__ import annotations
 
@@ -36,6 +43,7 @@ _BUILD_DIR = str(ROOT / "Scripts" / "Build")
 if _BUILD_DIR not in sys.path:
     sys.path.insert(0, _BUILD_DIR)
 
+import check_release_flags  # noqa: E402
 import generate_showcase_srm as showcase_srm  # noqa: E402
 
 # Canonical Vanilla US ALTTP 1.0 (unheadered 1 MiB LoROM)
@@ -66,6 +74,8 @@ DEFAULT_BETA_ENABLE_FLAGS = (
     "sky_overworld_route,"
     "sky_room_sky"
 )
+
+PACKAGE_PROFILES = ("beta", "release")
 
 
 def file_hashes(path: Path) -> tuple[int, str, str]:
@@ -309,6 +319,7 @@ def run_isolated_rev5_build(
     repo_root: Path = ROOT,
     environment: dict[str, str] | None = None,
     omit_source_symlinks: bool = False,
+    build_profile: str = "",
 ) -> tuple[Path, Path]:
     """Run an isolated rev5 beta build in sandbox_dir via authoring_bundle_build.py.
 
@@ -392,6 +403,8 @@ def run_isolated_rev5_build(
         "--project",
         str(sandbox_project),
     ]
+    if build_profile:
+        cmd.extend(["--profile", build_profile])
     if enable_flags:
         cmd.extend(["--enable", enable_flags])
     if disable_flags:
@@ -421,25 +434,36 @@ def render_discord_draft(manifest: dict[str, Any]) -> str:
     rom_stem = f"oracle-of-secrets-{label}"
     patch_file = manifest["bps_patch"]["file"]
     patch_kb = manifest["bps_patch"]["size"] / 1024.0
-    srm_file = manifest["showcase_srm"]["file"]
+    srm_meta = manifest.get("showcase_srm")
+    srm_file = srm_meta["file"] if srm_meta else None
     vanilla = manifest["vanilla_base"]
     target = manifest["target_rom"]
     gates = manifest["gates"]
     passed_count = sum(1 for g in gates if g["status"] == "passed")
     skipped_count = sum(1 for g in gates if g["status"] == "skipped")
 
+    is_release = manifest.get("profile") == "release"
+    kind = "Release" if is_release else "Feature Beta"
     lines = [
-        f"# Oracle of Secrets — Feature Beta `{label}` (Discord Draft — Review Before Posting)",
+        f"# Oracle of Secrets — {kind} `{label}` (Discord Draft — Review Before Posting)",
         "",
         f"> **Patch file:** `{patch_file}` ({patch_kb:.1f} KiB, BPS format)",
-        f"> **Optional Showcase Save:** `{srm_file}` (8 KiB SNES SRAM — 3 pre-built tour slots)",
+    ]
+    if srm_file:
+        lines.append(f"> **Optional Showcase Save:** `{srm_file}` (8 KiB SNES SRAM — 3 pre-built tour slots)")
+    lines += [
         "",
-        "## What's Inside This Feature Beta",
-        "- **Kalyxo Overworld & Wayward Village:** Day/Night cycle (Song of Time), Village Dogs, Business Scrubs, X-button dual item bindings, Minish Cap-style Gust Jar, Masks & Magic Rings.",
-        "- **Special Overworld & Lyra Sea:** Kalyxo Boat ferry (`Docks <-> Sea Zora Quay`), Zora Coast, Deku Grove, Goron Coast, Courage Island, Sky Islands, and Song of Soaring / Sky Soaring.",
-        "- **Eon Abyss (Dark World):** GBC shield & room styling, Breach Portal (`DW $4B <-> LW $0B`), Twin Brothers (`$00F5`), and Endgame Finale pacing.",
-        "- *Note:* This is a **Feature Beta** focused on gameplay systems, exploration, and overworld feel — story/dialogue stitching is still WIP in several later zones.",
-        "",
+    ]
+    if not is_release:
+        lines += [
+            "## What's Inside This Feature Beta",
+            "- **Kalyxo Overworld & Wayward Village:** Day/Night cycle (Song of Time), Village Dogs, Business Scrubs, X-button dual item bindings, Minish Cap-style Gust Jar, Masks & Magic Rings.",
+            "- **Special Overworld & Lyra Sea:** Kalyxo Boat ferry (`Docks <-> Sea Zora Quay`), Zora Coast, Deku Grove, Goron Coast, Courage Island, Sky Islands, and Song of Soaring / Sky Soaring.",
+            "- **Eon Abyss (Dark World):** GBC shield & room styling, Breach Portal (`DW $4B <-> LW $0B`), Twin Brothers (`$00F5`), and Endgame Finale pacing.",
+            "- *Note:* This is a **Feature Beta** focused on gameplay systems, exploration, and overworld feel — story/dialogue stitching is still WIP in several later zones.",
+            "",
+        ]
+    lines += [
         "## Required Base ROM (Do NOT share copyrighted ROMs)",
         "Patch **only** against an unheadered vanilla **US A Link to the Past (1.0)** ROM:",
         f"- **Expected Size:** `{vanilla['size']:,}` bytes (1 MiB, unheadered `.sfc`)",
@@ -453,16 +477,21 @@ def render_discord_draft(manifest: dict[str, Any]) -> str:
         f"   - Run `flips --apply {patch_file} alttp_usa.sfc {rom_stem}.sfc` (or use the Flips GUI -> *Apply Patch*).",
         f"3. **Optional — Verify Patched Output SHA-256:** `{target['sha256']}` (CRC32 `{target['crc32']}`).",
         "",
-        "## Optional Showcase Save (`" + srm_file + "`)",
-        "1. Close the game. Use a separate beta save folder or profile to preserve any existing playthrough.",
-        f"2. For the ROM `{rom_stem}.sfc`, copy `{srm_file}` into your emulator's battery-save folder as `{rom_stem}.srm`. If your patcher chose another ROM name, use that same name before `.srm`.",
-        "3. Start the ROM from the title screen with auto-resume off. At file select, look for **LINK**, **LYRA**, and **ABYSS**.",
-        "4. To play a fresh **New Game**, start the ROM in a separate empty save folder or profile. All three showcase slots are occupied.",
-        "",
-        "- **Slot 1 (`LINK`):** Light World Kalyxo & Full Kit — Wayward Village / Link's House spawn with Gust Jar (Y), Ocarina + all 6 songs (X), Garo Mask (R), all masks/bottles/rings, Master Sword + Red Mail + Mirror Shield, all Kalyxo soaring spots unlocked.",
-        "- **Slot 2 (`LYRA`):** Special Overworld & Lyra Sea Tour — spawns outdoors in East Kalyxo with Ocarina (Y), Gust Jar (X), Zora Mask (R), Boat & Special/Sky Soaring ready immediately.",
-        "- **Slot 3 (`ABYSS`):** Eon Abyss GBC Tour — Dark World spawn chooser outside Abyss Windmill (`$63`) with GBC Mirror Shield, Golden Sword, full kit, Breach Portal & Twin Brothers ready.",
-        "",
+    ]
+    if srm_file:
+        lines += [
+            "## Optional Showcase Save (`" + srm_file + "`)",
+            "1. Close the game. Use a separate beta save folder or profile to preserve any existing playthrough.",
+            f"2. For the ROM `{rom_stem}.sfc`, copy `{srm_file}` into your emulator's battery-save folder as `{rom_stem}.srm`. If your patcher chose another ROM name, use that same name before `.srm`.",
+            "3. Start the ROM from the title screen with auto-resume off. At file select, look for **LINK**, **LYRA**, and **ABYSS**.",
+            "4. To play a fresh **New Game**, start the ROM in a separate empty save folder or profile. All three showcase slots are occupied.",
+            "",
+            "- **Slot 1 (`LINK`):** Light World Kalyxo & Full Kit — Wayward Village / Link's House spawn with Gust Jar (Y), Ocarina + all 6 songs (X), Garo Mask (R), all masks/bottles/rings, Master Sword + Red Mail + Mirror Shield, all Kalyxo soaring spots unlocked.",
+            "- **Slot 2 (`LYRA`):** Special Overworld & Lyra Sea Tour — spawns outdoors in East Kalyxo with Ocarina (Y), Gust Jar (X), Zora Mask (R), Boat & Special/Sky Soaring ready immediately.",
+            "- **Slot 3 (`ABYSS`):** Eon Abyss GBC Tour — Dark World spawn chooser outside Abyss Windmill (`$63`) with GBC Mirror Shield, Golden Sword, full kit, Breach Portal & Twin Brothers ready.",
+            "",
+        ]
+    lines += [
         "## Release Integrity Receipt",
         f"- **BPS Round-Trip Verified:** `PASS` (`flips --apply` matches target ROM SHA-256 byte-for-byte)",
         f"- **Static Gates:** `{passed_count}` passed, `{skipped_count}` skipped, `0` failed",
@@ -481,21 +510,35 @@ def package_beta_release(
     symbols_path: Path | None = None,
     project_yaze: Path = DEFAULT_YAZE_PROJECT,
     version: int = 168,
-    enable_flags: str = DEFAULT_BETA_ENABLE_FLAGS,
+    profile: str,
+    enable_flags: str | None = None,
     disable_flags: str = "",
     flips_bin: Path | None = None,
     skip_gates: bool = False,
     allow_custom_vanilla: bool = False,
     repo_root: Path = ROOT,
 ) -> dict[str, Any]:
-    """End-to-end beta BPS packaging pipeline returning the generated manifest."""
+    """End-to-end BPS packaging pipeline returning the generated manifest.
+
+    profile "beta" keeps the tester defaults (DEFAULT_BETA_ENABLE_FLAGS, showcase
+    .srm). profile "release" builds with build_rom.sh --profile release, ships no
+    showcase save, and refuses to package unless check_release_flags.py passes on
+    the exact ROM and .sym.
+    """
+    if profile not in PACKAGE_PROFILES:
+        raise ValueError(f"profile must be one of {PACKAGE_PROFILES}, got {profile!r}")
+    is_release = profile == "release"
+    if enable_flags is None:
+        enable_flags = "" if is_release else DEFAULT_BETA_ENABLE_FLAGS
+    if is_release and skip_gates:
+        raise ValueError("release profile cannot skip gates")
     resolved_flips = find_flips_bin(flips_bin)
     vanilla_info = verify_vanilla_rom(vanilla_path, allow_custom=allow_custom_vanilla)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"oracle-of-secrets-{label}"
     patch_out = out_dir / f"{stem}.bps"
-    srm_out = out_dir / f"{stem}-showcase.srm"
+    srm_out = None if is_release else out_dir / f"{stem}-showcase.srm"
     manifest_out = out_dir / f"{stem}.manifest.json"
     discord_out = out_dir / f"{stem}-discord.md"
 
@@ -514,7 +557,17 @@ def package_beta_release(
                 enable_flags=enable_flags,
                 disable_flags=disable_flags,
                 repo_root=repo_root,
+                build_profile="release" if is_release else "",
             )
+
+        release_flags: dict[str, Any] | None = None
+        if is_release:
+            if target_sym is None or not target_sym.is_file():
+                raise RuntimeError("release profile needs the ROM's .sym (pass --symbols) to verify compiled flags")
+            release_flags = check_release_flags.check(target_rom, target_sym)
+            if not release_flags["release_clean"]:
+                bad = ", ".join(v["flag"] for v in release_flags["violations"])
+                raise RuntimeError(f"Release ROM has forbidden features compiled in ({bad}); refusing to package .bps")
 
         if skip_gates:
             gate_results: list[dict[str, Any]] = []
@@ -531,11 +584,22 @@ def package_beta_release(
 
         bps_info = create_and_verify_bps(resolved_flips, vanilla_path, target_rom, patch_out)
 
-    # Generate and validate Showcase .srm
-    srm_bytes = showcase_srm.build_showcase_srm()
-    srm_out.write_bytes(srm_bytes)
-    srm_meta = showcase_srm.validate_showcase_srm(srm_bytes)
-    srm_meta["file"] = srm_out.name
+        # Release bundles keep the exact symbols of the packaged ROM (crash
+        # records and debugging map back to the shipped bytes). Not for players.
+        symbols_info: dict[str, Any] | None = None
+        if is_release and target_sym is not None:
+            sym_out = out_dir / f"{stem}.sym"
+            shutil.copyfile(target_sym, sym_out)
+            sym_size, sym_sha, _ = file_hashes(sym_out)
+            symbols_info = {"file": sym_out.name, "size": sym_size, "sha256": sym_sha}
+
+    # Generate and validate Showcase .srm (beta only; release players start from a blank save)
+    srm_meta: dict[str, Any] | None = None
+    if srm_out is not None:
+        srm_bytes = showcase_srm.build_showcase_srm()
+        srm_out.write_bytes(srm_bytes)
+        srm_meta = showcase_srm.validate_showcase_srm(srm_bytes)
+        srm_meta["file"] = srm_out.name
 
     manifest: dict[str, Any] = {
         "schema_version": 2,
@@ -545,6 +609,9 @@ def package_beta_release(
         "git": git_metadata(repo_root),
         "flips_bin": str(resolved_flips),
         "build_mode": "isolated_rev5_authoring_bundle" if rom_path is None else "prebuilt_rom",
+        "profile": profile,
+        "release_flags": release_flags,
+        "symbols": symbols_info,
         "beta_enable_flags": enable_flags.split(",") if enable_flags else [],
         "beta_disable_flags": disable_flags.split(",") if disable_flags else [],
         "vanilla_base": vanilla_info,
@@ -578,6 +645,12 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--label", required=True, help="Release label, e.g. v0.9.0-beta1")
+    ap.add_argument(
+        "--profile",
+        required=True,
+        choices=PACKAGE_PROFILES,
+        help="beta = tester defaults (temp unlocks on, showcase .srm); release = shipping 1.0 build",
+    )
     ap.add_argument("--out-dir", type=Path, default=ROOT / "build" / "releases", help="Output release bundle dir")
     ap.add_argument(
         "--vanilla",
@@ -589,7 +662,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=Path, help="Optional .sym file for check_zscream_overlap.py and check_bank_overlap.py")
     ap.add_argument("--project", type=Path, default=DEFAULT_YAZE_PROJECT, help="Path to .yazeproj/project.yaze")
     ap.add_argument("--version", type=int, default=168, help="Numeric ROM version (default: 168)")
-    ap.add_argument("--enable", default=DEFAULT_BETA_ENABLE_FLAGS, help="CSV feature flags to enable")
+    ap.add_argument(
+        "--enable",
+        default=None,
+        help="CSV feature flags to enable (default: DEFAULT_BETA_ENABLE_FLAGS for beta, none for release)",
+    )
     ap.add_argument("--disable", default="", help="CSV feature flags to disable")
     ap.add_argument("--flips", type=Path, help="Explicit path to flips binary")
     ap.add_argument("--skip-gates", action="store_true", help="Skip static release gates (testing only)")
@@ -609,6 +686,7 @@ def main(argv: list[str] | None = None) -> int:
             symbols_path=args.symbols,
             project_yaze=args.project,
             version=args.version,
+            profile=args.profile,
             enable_flags=args.enable,
             disable_flags=args.disable,
             flips_bin=args.flips,
@@ -624,7 +702,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[+] Packaged Oracle of Secrets beta bundle in {args.out_dir}:")
     print(f"    BPS Patch    : {bps['file']} ({bps['size']:,} bytes / {bps['size'] / 1024:.1f} KiB) sha256={bps['sha256'][:16]}...")
     print(f"    Round-Trip   : VERIFIED byte-exact SHA-256={manifest['round_trip_sha256']}")
-    print(f"    Showcase SRM : {manifest['showcase_srm']['file']} ({manifest['showcase_srm']['size']} bytes)")
+    print(f"    Profile      : {manifest['profile']}")
+    if manifest["showcase_srm"]:
+        print(f"    Showcase SRM : {manifest['showcase_srm']['file']} ({manifest['showcase_srm']['size']} bytes)")
+    else:
+        print("    Showcase SRM : none (release profile)")
+    if manifest["release_flags"]:
+        print("    Release flags: PASS (no beta unlocks, debug tools or RNG pin in ROM/.sym)")
     print(f"    Manifest     : {stem}.manifest.json")
     print(f"    Discord Draft: {manifest['discord_draft_file']}")
     for g in manifest["gates"]:

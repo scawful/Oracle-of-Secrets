@@ -22,9 +22,11 @@ import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-LIVE_ROM = Path(
-    "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
-)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _test_rom import LIVE_PROJECT_ROM, rom_required, selected_rom  # noqa: E402
+
+# The ROM the runner selected (OOS_TEST_ROM), else the live project ROM.
+LIVE_ROM = selected_rom(LIVE_PROJECT_ROM) or LIVE_PROJECT_ROM
 
 for _rel in ("Scripts/Build", "Scripts/Tools"):
     _p = str(REPO_ROOT / _rel)
@@ -134,7 +136,7 @@ class TestAsmHygieneGuardrail(unittest.TestCase):
             self.assertEqual(report["violation_count"], 0)
 
 
-@unittest.skipUnless(LIVE_ROM.is_file(), f"Live ROM not found at {LIVE_ROM}")
+@unittest.skipUnless(LIVE_ROM.is_file() or rom_required(), f"Live ROM not found at {LIVE_ROM}")
 class TestOverworldOverlayAndDoorsGuardrail(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

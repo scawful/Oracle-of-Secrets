@@ -14,7 +14,9 @@ This repo has accumulated scripts over time. The goal is to keep a small “gold
 - Launch isolated Mesen2 instance: `Scripts/Mesen2/mesen2_launch_instance.sh`
 - Run manifest-based tests: `Scripts/Validate/run_regression_tests.sh regression`
 - Test runner (socket backend): `Scripts/Validate/test_runner.py`
-- Package a verified beta `.bps` + showcase `.srm` bundle: `Scripts/Build/beta_patch.sh` / `Scripts/Build/package_beta_bps.py`
+- Package a verified beta `.bps` + showcase `.srm` bundle: `Scripts/Build/beta_patch.sh` / `Scripts/Build/package_beta_bps.py --profile beta`
+- Package a 1.0 candidate (temp unlocks, debug tools, RNG pin off; no showcase; keeps `.sym`): `package_beta_bps.py --profile release` (build: `build_rom.sh 168 --profile release`)
+- Verify a candidate's compiled flags: `Scripts/Build/check_release_flags.py --rom <rc.sfc>`; full fast suite on it, skips fail: `Scripts/QA/run_fast_tests.sh --release --rom <rc.sfc>` (needs `<rc>.sym` beside it)
 - Generate the 3-slot beta showcase `.srm`: `Scripts/Build/generate_showcase_srm.py`
 - 192-map overworld seam & arrival auditor: `Scripts/Build/check_overworld_seams.py`
 - Stitched overworld diagnostic region board (with optional Yaze `--diff-rom`): `Scripts/Tools/overworld_region_board.py`
