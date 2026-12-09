@@ -221,6 +221,21 @@ class SoftlockLoaderTests(unittest.TestCase):
         self.assertIn(("unreachable_room", 0x20, "fact", False), rules(found))
         self.assertFalse(any(item.rule == "one_way_trap" for item in found), found)
 
+    def test_pit_damage_room_does_not_drop(self):
+        rom = bytearray(sl.PIT_DAMAGE_EXT_PC + 8)
+        rom[9] = 0x05  # hole byte outside the set
+        rom[sl.PIT_DAMAGE_EXT_PC:sl.PIT_DAMAGE_EXT_PC + 6] = bytes([0x0B, 0x00, 0x20, 0x00, 0x00, 0x00])
+        self.assertEqual(sl.pit_damage_rooms(bytes(rom)), frozenset({0x0B, 0x20}))
+        spec = sl.DungeonSpec("T", "Test", {0x20, 0x30}, 0x30)
+        payloads = {
+            0x20: {"objects": [{"object_id": "0x0A4"}], "inspection": {"room_header_pc": "0x0"}},
+            0x30: {"doors": [{"direction": "South", "type_id": "0x0A", "position": 7}]},
+        }
+        built = sl.graph_from_room_payloads(spec, payloads, bytes(rom))
+        self.assertFalse(any(item.rule == "hole_leaves_set" for item in built.notes), built.notes)
+        forced = sl.graph_from_room_payloads(spec, payloads, bytes(rom), {0x20: {"forced_drop_cells": 4}})
+        self.assertTrue(any(item.rule == "hole_leaves_set" for item in forced.notes), forced.notes)
+
 
 if __name__ == "__main__":
     unittest.main()

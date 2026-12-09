@@ -6,6 +6,10 @@ Data/dungeons/expanded_dungeons.json. Doors, chests, pots, sprite keys, stairs
 and hole bytes are not in those files; they are read from a ROM with read-only
 z3ed commands. This script never writes a ROM.
 
+Pits in RoomsWithPitDamage(_Ext) rooms cost a heart and do not drop, unless
+the room has warp tiles, $E3 ForcedDropPit tiles (both read the hole byte) or
+custom collision (which can hold $E3 cells this reader does not see).
+
 Rules, per dungeon:
   key_deficit        obtainable small keys < unique small-key doors
   key_behind_lock    a small-key door is never opened; its keys sit behind it
@@ -79,6 +83,18 @@ SPRITE_SMALL_KEY = 0xE4
 SPRITE_BIG_KEY = 0xE5
 BIG_CHEST_OBJECT = 0xFB1
 LEDGE_RIM_SUSPECT = 16
+# Rooms whose pits cost a heart and respawn Link in-room instead of using the
+# hole byte. Dungeons/sky_pit_damage.asm moves the table to $33:F860 (zero
+# terminated in the free bank); an unpatched ROM keeps 57 words at $00:990C.
+PIT_DAMAGE_EXT_PC = 0x19F860
+PIT_DAMAGE_BASE_PC = 0x00190C
+PIT_DAMAGE_BASE_WORDS = 57
+PIT_DAMAGE_MAX_WORDS = 128
+# Sky rooms list pit damage but their $E3 ForcedDropPit tiles still drop.
+FORCED_DROP_PIT_TILE = 0xE3
+# Warp tiles read the same hole byte and skip the pit-damage test.
+WARP_TILE = 0x4B
+WARP_OBJECTS = frozenset(oid for oid, bucket in OBJECT_BUCKET_MAP.items() if bucket == "warp_tile")
 MAX_SEARCH_STATES = 250_000
 DEFAULT_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168x.sfc")
 GAP_RULES = frozenset({
@@ -499,9 +515,37 @@ def _holewarp(payload: dict[str, Any], rom: bytes | None, room: int) -> int | No
     return hole
 
 
+def pit_damage_rooms(rom: bytes | None) -> frozenset[int]:
+    """RoomsWithPitDamage(_Ext) from the ROM: pits there do not use the hole byte."""
+    if not rom:
+        return frozenset()
+
+    def words(pc: int, count: int, stop_at_zero: bool) -> list[int]:
+        out: list[int] = []
+        for index in range(count):
+            at = pc + index * 2
+            if at + 2 > len(rom):
+                break
+            value = rom[at] | (rom[at + 1] << 8)
+            if stop_at_zero and value == 0:
+                break
+            out.append(value)
+        return out
+
+    ext = words(PIT_DAMAGE_EXT_PC, PIT_DAMAGE_MAX_WORDS, True)
+    # The moved table starts with the base table's first entry ($000B).
+    if ext and ext[0] == 0x000B and all(value < 0x200 for value in ext):
+        return frozenset(ext)
+    base = words(PIT_DAMAGE_BASE_PC, PIT_DAMAGE_BASE_WORDS, False)
+    if base and base[0] == 0x000B and all(value < 0x200 for value in base):
+        return frozenset(base)
+    return frozenset()
+
+
 def summarize_tiles(payload: dict[str, Any]) -> dict[str, Any]:
     """Pit-cell count and per-side rim ledge counts from dungeon-tile-types."""
     pit_layers: list[int] = []
+    forced_drop = 0
     rims = {"north": 0, "south": 0, "west": 0, "east": 0}
     for layer in payload.get("layers") or []:
         grid: list[list[int]] = []
@@ -510,6 +554,7 @@ def summarize_tiles(payload: dict[str, Any]) -> dict[str, Any]:
         if len(grid) < 64 or any(len(row) < 64 for row in grid[:64]):
             continue
         pit_layers.append(sum(cell == PIT_TILE for row in grid[:64] for cell in row[:64]))
+        forced_drop = max(forced_drop, sum(cell in (FORCED_DROP_PIT_TILE, WARP_TILE) for row in grid[:64] for cell in row[:64]))
         north = south = west = east = 0
         for x in range(64):
             if grid[0][x] == LEDGE_NORTH or grid[1][x] == LEDGE_NORTH:
@@ -527,6 +572,7 @@ def summarize_tiles(payload: dict[str, Any]) -> dict[str, Any]:
         rims["east"] = max(rims["east"], east)
     return {
         "pit_cells": max(pit_layers) if pit_layers else 0,
+        "forced_drop_cells": forced_drop,
         "rims": rims,
         "custom_collision": bool(payload.get("has_custom_collision")),
     }
@@ -581,6 +627,7 @@ def graph_from_room_payloads(
         graph.goals.add(spec.boss_room)
     errors = describe_errors or {}
     tiles = tile_summaries or {}
+    damage_rooms = pit_damage_rooms(rom)
 
     @dataclass
     class Portal:
@@ -685,6 +732,17 @@ def graph_from_room_payloads(
 
         hole = _holewarp(payload, rom, room)
         summary = tiles.get(room) or {}
+        warp_objects = any(_as_int(obj.get("object_id")) in WARP_OBJECTS for obj in payload.get("objects") or [])
+        if (
+            hole is not None
+            and room in damage_rooms
+            and not warp_objects
+            and not int(summary.get("forced_drop_cells") or 0)
+            and not summary.get("custom_collision")
+        ):
+            # A fall costs a heart and respawns Link in this room; no warp
+            # tile or forced-drop pit reads the hole byte.
+            hole = None
         pit_cells = int(summary.get("pit_cells") or 0)
         pit_objects = any(_as_int(obj.get("object_id")) in PIT_OBJECTS for obj in payload.get("objects") or [])
         pit_tiles_trusted = pit_cells > 0 and not summary.get("custom_collision")
