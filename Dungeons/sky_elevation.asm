@@ -826,16 +826,27 @@ SkyElev_CornerDY: db 8,  8, 19, 19
 ; ------------------------------------------------------------------------------
 SkyElev_TryUpperDrop_Near:
 {
-  LDA.b $1B : BEQ .no
-  LDA.b $EE : BNE .no
-  LDA.l Elev_LayerGrace : BNE .no
-  LDA.l Elev_Flags : BIT.b #!ElevFlag_ForcedDropE3 : BNE .no
+  LDA.b $1B : BEQ .no_near
+  LDA.b $EE : BNE .no_near
+  LDA.l Elev_LayerGrace : BNE .no_near
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_ForcedDropE3 : BNE .no_near
   BIT.b #!ElevFlag_DualTierSky : BNE .dual_ok
-  LDA.l $7E0414 : CMP.b #$03 : BNE .no
+  LDA.l $7E0414 : CMP.b #$03 : BNE .no_near
+  ; $0414 == 3 rooms outside SkyRoom_DualTierList: a Map B $1C cell is the
+  ; vanilla BG1 overlay mask, not a deck, so the pit is a real fall (Kydreeok
+  ; room $0002's post-Healing plate -> holewarp $00 Ganondorf, finale proof
+  ; 2026-12-09).
+  JSR SkyElev_ProbeCenter_Near   ; M=8, X=16, X = cell offset
+  LDA.l $7F3000,X
+  SEP #$10
+  CMP.b #$1C : BNE .probed       ; overlay mask, no deck below -> real pit
+.no_near
+  CLC : RTS
 .dual_ok
   JSR SkyElev_ProbeCenter_Near   ; M=8, X=16, X = cell offset
   LDA.l $7F3000,X
   SEP #$10
+.probed
   CMP.b #$20 : BEQ .no           ; open sky void below -> real pit
   CMP.b #$E3 : BEQ .no           ; forced drop chute below -> real pit
   JSR SkyElev_IsSolidTile_Near : BCS .no
