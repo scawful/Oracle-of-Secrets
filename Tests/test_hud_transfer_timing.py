@@ -325,7 +325,8 @@ class HudTransferTimingTests(unittest.TestCase):
 
 
     def test_05_hud_paths_rearm_dma0_vram_mode_after_skipped_sprite_block(self) -> None:
-        """D4 RC e5323c73: keys 0->1 reached $7EC856 but VRAM $635D kept $2490 because
+        """D4 RC e5323c73: keys 0->1 reached $7EC856 but VRAM $635D kept $2490, and X/Y item
+        icons showed the new item's top tiles over the old item's bottom tiles, because
         staged $12/$13 inherited DMA0=$0400 (OAM) and wrote $2104. Every DMA0 trigger
         from the $008B82 dispatcher must target $2118 in mode $01."""
         stage = self._sym("HudTransfer_Stage")
@@ -352,6 +353,11 @@ class HudTransferTimingTests(unittest.TestCase):
                 if f.get(0x16) == 0:
                     break
                 dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+                for (va, _, _, _), mode in zip(dmas, f.dma0_modes):
+                    if va == 0x6090:
+                        self.assertEqual(mode, (0x01, 0x18), "HUD rows 2-4 (X/Y icon bottom tiles, Y stand) went to OAM")
+                    if va == 0x635C:
+                        self.assertEqual(mode, (0x01, 0x18), "Row 26 key icon+digit went to OAM")
                 assert_vram_mode(f, f"staged frame {step_idx}")
                 for va, _, sz, _ in dmas:
                     seen[va] = sz
