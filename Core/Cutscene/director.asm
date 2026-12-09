@@ -653,11 +653,12 @@ CsDir_StepScript:
   RTS
 
 .op_set_sram
-  JSR CsDir_ReadByte : STA.b $00
-  JSR CsDir_ReadByte : STA.b $01
-  LDA.b #$7E : STA.b $02
-  JSR CsDir_ReadByte : STA.b $03
-  LDA.b [$00] : ORA.b $03 : STA.b [$00]
+  ; CsDir_ReadByte uses $00-$02 as the script pointer, so build the target in $04-$06.
+  JSR CsDir_ReadByte : STA.b $04
+  JSR CsDir_ReadByte : STA.b $05
+  JSR CsDir_ReadByte : STA.b $07
+  LDA.b #$7E : STA.b $06
+  LDA.b [$04] : ORA.b $07 : STA.b [$04]
   RTS
 
 .op_lock
