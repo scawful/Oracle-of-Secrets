@@ -146,18 +146,33 @@ def snes_addr(pc: int) -> str:
     return f"${pc >> 15:02X}:{0x8000 | (pc & 0x7FFF):04X}"
 
 
-def run_inventory(rom: Path) -> dict:
+def find_z3ed() -> Path:
+    """The z3ed the build uses (Scripts/Build/z3ed_locator.sh): OOS_Z3ED_BIN,
+    else the OOS_YAZE_CHANNEL release (Daily by default), never a bare PATH
+    lookup that can pick up a stale local yaze/build copy."""
+    tools = str(REPO_ROOT / "Scripts" / "Tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from oracle_render import resolve_tool
+    try:
+        return resolve_tool()
+    except (OSError, ValueError) as exc:
+        sys.exit(f"z3ed not found for gfx-sheet-inventory: {exc}")
+
+
+def run_inventory(rom: Path, z3ed: Path | None = None) -> dict:
     """Run z3ed on a temp copy; the source ROM must be unchanged afterwards."""
+    z3ed = z3ed or find_z3ed()
     before = sha256(rom)
     with tempfile.TemporaryDirectory(prefix="gfx_ledger_") as tmp:
         copy = Path(tmp) / "rom.sfc"
         shutil.copyfile(rom, copy)
         out = Path(tmp) / "inv.json"
         proc = subprocess.run(
-            ["z3ed", "gfx-sheet-inventory", f"--rom={copy}", "--out", str(out),
+            [str(z3ed), "gfx-sheet-inventory", f"--rom={copy}", "--out", str(out),
              "--format", "json"], capture_output=True, text=True)
         if not out.exists():
-            sys.exit(f"z3ed gfx-sheet-inventory failed:\n{proc.stdout}\n{proc.stderr}")
+            sys.exit(f"z3ed gfx-sheet-inventory failed ({z3ed}):\n{proc.stdout}\n{proc.stderr}")
         inv = json.loads(out.read_text())
     if sha256(rom) != before:
         sys.exit(f"source ROM changed during the run: {rom}")

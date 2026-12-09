@@ -287,5 +287,43 @@ class AsmAndJsonLoaders(unittest.TestCase):
             g.read_oosg_window_ptrs(rom)
 
 
+
+class Z3edSelection(unittest.TestCase):
+    """gfx-sheet-inventory must use the build's z3ed, not whatever is first on PATH."""
+
+    def test_explicit_override_wins_over_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            chosen = Path(tmp) / "chosen" / "z3ed"
+            decoy = Path(tmp) / "decoy" / "z3ed"
+            for exe in (chosen, decoy):
+                exe.parent.mkdir()
+                exe.write_text("#!/bin/sh\nexit 0\n")
+                exe.chmod(0o755)
+            env = {"OOS_Z3ED_BIN": str(chosen), "PATH": f"{decoy.parent}:/usr/bin:/bin"}
+            with mock.patch.dict("os.environ", env):
+                self.assertEqual(g.find_z3ed(), chosen.resolve())
+
+    def test_inventory_invokes_the_resolved_binary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "rom.sfc"
+            rom.write_bytes(b"\0" * 16)
+            calls = []
+
+            def fake_run(cmd, **_kw):
+                calls.append(cmd)
+                out = Path(cmd[cmd.index("--out") + 1])
+                out.write_text(json.dumps({"areas": []}))
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(g.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(g, "add_tail_areas"):
+                g.run_inventory(rom, z3ed=Path("/opt/chosen/z3ed"))
+            self.assertEqual(calls[0][0], "/opt/chosen/z3ed")
+
+    def test_no_bare_z3ed_invocation(self):
+        source = Path(g.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('["z3ed",', source)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -63,6 +63,11 @@ class BuildPipelineReceiptTest(unittest.TestCase):
         self.write('Scripts/Build/check_overlay_tile16.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_tile16_pins.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_vram_layout.py', 'import sys\nsys.exit(0)\n')
+        # Required source/ROM guardrails build_rom.sh runs before assembly; each
+        # has its own suite, so the receipt fixture stubs them as passing.
+        for name in ('check_asm_hygiene.py', 'check_overworld_overlay_and_doors.py',
+                     'check_sprite_vram_collisions.py', 'check_sprite_sheet_compat.py'):
+            self.write(f'Scripts/Build/{name}', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Validate/check_window_sheet_claims.py', 'import sys\nsys.exit(0)\n')
         self.assembler = self.write('tools/fake-asar', f'#!{sys.executable}\n' + '''import json,hashlib,os,pathlib,sys
 sys.exit(int(os.environ['FIXTURE_ASM_EXIT'])) if os.getenv('FIXTURE_ASM_EXIT') else None
