@@ -91,7 +91,10 @@ def prepare_source_graphics(project: Path, base_rom: Path, *,
         spec, items = sheets.build(spec_path, rom, code, rom_role="editable_base")
         frame_source = code / sheets.FRAME_SOURCE
         frames = frame_source.read_bytes() if frame_source.is_file() else None
-        files = sheets.generated_files(items, frames)
+        # Same outputs as sheet_overrides.py main(): the window-world select table
+        # is part of the generated include once the spec declares window_worlds.
+        worlds = sheets.window_worlds(spec) if "window_worlds" in spec else None
+        files = sheets.generated_files(items, frames, worlds)
         # Validate every destination before reading stale bytes or publishing any
         # stream. A canonical output root alone does not protect nested parents.
         for name in files:

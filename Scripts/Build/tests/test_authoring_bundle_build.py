@@ -437,6 +437,19 @@ class AuthoringBundleBuildTest(unittest.TestCase):
         checked = subprocess.run(check_command, capture_output=True, text=True)
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_source_save_keeps_window_world_select_table(self):
+        # A spec with window_worlds generates the world-select table too; the
+        # project Build's refresh must write what the ordinary check expects.
+        self.source_graphics_fixture()
+        self.source_spec['window_worlds'] = [dict(map='0xBE', world=4, why='fixture')]
+        self.saved_graphics_spec()
+        self.assertEqual(self.prepare_graphics(), 0)
+        checked = subprocess.run([sys.executable, '-B', str(Path(self.sheets.__file__)),
+            '--root', str(self.code), '--base-rom', str(self.rom),
+            '--rom-role', 'editable_base', '--check', '--respect-flags'],
+            capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_current_or_unselected_graphics_never_publish_generated_files(self):
         self.source_graphics_fixture()
         self.prepare_graphics()
