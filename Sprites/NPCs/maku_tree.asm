@@ -779,7 +779,7 @@ MakuTree_GetOldMakuState:
 
 ; Prep SW $80 Old/Reborn Maku music & SprMiscE state tag (0=alive, 1=fallen, 2=reborn, 3=dying-seed).
 ; Also auto-arms !MakuTree_OldMakuDead on post-D7 (GameState >= 3) entry when Siege is active,
-; Master Sword is held, LW Keep ($0020) Ganondorf is defeated ($7EF041 bit 3), or 8 Essences held.
+; Master Sword is held, LW Keep ($012C) Ganondorf is defeated (GanondorfKeepBossSram bit 3), or 8 Essences held.
 ; Entry/Exit: M=8, X=8, X preserved, DBR preserved.
 MakuTree_PrepSw80State:
 {
@@ -791,7 +791,7 @@ MakuTree_PrepSw80State:
     LDA.l MakuTreeQuest : BIT.b #!MakuTree_SiegeActive : BNE .arm_fallen
     LDA.l Sword : CMP.b #$02 : BCS .arm_fallen
     LDA.l Crystals : CMP.b #$FF : BEQ .arm_fallen
-    LDA.l $7EF041 : BIT.b #$08 : BEQ .state_ready
+    LDA.l GanondorfKeepBossSram : BIT.b #!GanondorfKeep_Won : BEQ .state_ready
   .arm_fallen
     LDA.l MakuTreeQuest : ORA.b #!MakuTree_OldMakuDead : STA.l MakuTreeQuest
   .state_ready
