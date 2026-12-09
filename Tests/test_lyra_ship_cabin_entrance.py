@@ -169,6 +169,9 @@ class LyraShipCabinEntranceTests(unittest.TestCase):
         self.assertEqual(cpu.get16(0x040A), 0x00AD)
         self.assertEqual(cpu.get16(0x0022), 0x0AF8)
         self.assertEqual(cpu.get16(0x0020), 0x0B5C)
+        # Link_Main's position cache must hold the landing, not the room coords.
+        self.assertEqual(cpu.get16(0x0FC2), 0x0AF8)
+        self.assertEqual(cpu.get16(0x0FC4), 0x0B5C)
         self.assertEqual(cpu.get16(0x00E0), 0x0A80)
         self.assertEqual(cpu.get16(0x00E2), 0x0A80)
         self.assertEqual(cpu.get16(0x00E6), 0x0B0C)

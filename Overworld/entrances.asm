@@ -792,6 +792,22 @@ if read2($0F8116) == $0000 && read2($0F9E16) == $FFFF
   pullpc
 endif
 
+; OW $84 Loomi Temple door (tile16 (15..16,7), cell $039E) -> Ent $89 -> room $0129.
+; Ent $89 (bank $0F rows) and the $0129 room are Yaze-owned: written natively with
+; z3ed (dungeon-set-entrance, room header/objects/sprites), never from ASM. This
+; block only fills expanded OW entrance slot #6 ($5E:8000 table, ASM-initialized
+; while OOSX is absent) once $0129 has a header (OOSR v1 ptr $22:8252 != 0), so a
+; base ROM without the room keeps the door inert. OOSX Exit row $52 returns to $84.
+if read2($228252) != $0000
+  if read4($68A000) != $58534F4F && read2($5E800C) == $FFFF && read2($5E810C) == $FFFF && read1($5E8206) == $FF
+    pushpc
+    org $5E800C : dw $0084                               ; slot #6 screen
+    org $5E810C : dw $039E                               ; slot #6 cell (left door half)
+    org $5E8206 : db $89                                 ; slot #6 -> Ent $89
+    pullpc
+  endif
+endif
+
 ; Abyss Volcanic Cave System ($2A, ExtendedDungeonKeys $7EF470): fix legacy
 ; Turtle Rock ($18), Hyrule Castle ($08), and Ice Palace ($16) dungeon_id bytes
 ; on Ent $18/$19/$24/$2D -> $2A. Conditional-init yields automatically once Yaze

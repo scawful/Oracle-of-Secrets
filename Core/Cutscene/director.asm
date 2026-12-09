@@ -659,14 +659,11 @@ CsDir_StepScript:
   RTS
 
 .op_set_sram
-  ; CsDir_ReadByte clobbers $00-$02, so read all three operands before
-  ; building the pointer in $04-$06 (the old $00 pointer ORed into the script
-  ; itself and never set the flag: 4F rescue $7EF484 stayed 0, 2026-12-09).
-  JSR CsDir_ReadByte : PHA                ; addr lo
-  JSR CsDir_ReadByte : PHA                ; addr hi
-  JSR CsDir_ReadByte : STA.b $07          ; mask
-  PLA : STA.b $05
-  PLA : STA.b $04
+  ; CsDir_ReadByte uses $00-$02 as the script pointer, so build the target in
+  ; $04-$06 (the old $00 pointer ORed into the script itself: $7EF484 never set).
+  JSR CsDir_ReadByte : STA.b $04
+  JSR CsDir_ReadByte : STA.b $05
+  JSR CsDir_ReadByte : STA.b $07
   LDA.b #$7E : STA.b $06
   LDA.b [$04] : ORA.b $07 : STA.b [$04]
   RTS

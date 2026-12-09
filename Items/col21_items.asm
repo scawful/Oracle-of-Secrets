@@ -1571,6 +1571,10 @@ Col21Items_FrameTick:
   LDA.l Col21_Magic   : CMP.b #(!Col21_MagicWord&$FF) : BNE .full
   LDA.l Col21_Magic+1 : CMP.b #(!Col21_MagicWord>>8)  : BNE .full
   LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : ORA.l Lens_HoleShown : BNE .full
+if defined("SKY_D8_GATE_DEFINED")
+  ; Sky ceremony halo / $87 shatter timers outlive the Harp song: keep ticking them.
+  LDA.l SkyD8Gate_ShatterTmr : ORA.l SkyD8Gate_CeremonyTmr : BNE .full
+endif
   PLA : PLP
   RTL
 .full
