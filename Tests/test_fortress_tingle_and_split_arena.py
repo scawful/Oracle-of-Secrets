@@ -760,7 +760,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
             for raw, want in (
                 ((0x1830, 0x0450), (0x1870, 0x0478)),  # NW corner clamp
                 ((0x19C0, 0x0590), (0x1990, 0x0568)),  # SE corner clamp
-                ((0x1900, 0x04F0), (0x1900, 0x04F0)),  # Prep anchor stays put
+                ((0x1900, 0x0560), (0x1900, 0x0560)),  # Prep anchor stays put
             ):
                 put_pos(*raw)
                 h.put(0x7E0D50 + slot, 0x00)
@@ -804,8 +804,9 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(
                 (h.get(0x7E0D10 + 2) | (h.get(0x7E0D30 + 2) << 8),
                  h.get(0x7E0D00 + 2) | (h.get(0x7E0D20 + 2) << 8)),
-                (0x1900, 0x04F0),
-                "Keep $012C anchor = room origin ($1800,$0400) + ($0100,$00F0)",
+                (0x1900, 0x0560),
+                "Keep $012C anchor = room origin ($1800,$0400) + ($0100,$0160): "
+                "inside the entry camera (top Y0+$110) for the arrival",
             )
             self.assertEqual(h.get(0x7E0D80 + 2), 0x00)  # Human Intro
             self.assertEqual(h.get(0x7E0EC0 + 2), 0x09)  # SprMiscF = !Ganon_TotalHits

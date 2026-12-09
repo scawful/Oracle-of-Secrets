@@ -161,15 +161,19 @@ Sprite_Ganondorf_Prep:
     PLB
     RTL
   .prep_alive
-  ; Keep $012C (full 512x512): anchor Ganondorf dead-center on the Eye sanctuary
-  ; ($0100, $00F0) from Frame 0 so Intro never spawns at an un-clamped SprYH=$04.
+  ; Keep $012C (full 512x512): anchor Ganondorf at ($0100, $0160) from Frame 0
+  ; so Intro never spawns at an un-clamped SprYH=$04. The arrival plays inside
+  ; the entry camera: Link comes in at the south door (Y0+$1C0) and the camera
+  ; top is Y0+$110, so Y0+$160 puts his whole body (and raised height) in view
+  ; (Y0+$F0 played 32 px above the screen; Mesen run5, 2026-12-08). The fight
+  ; then roams the 512 box from there.
   ; Room origin from the room ID, not Link's $20/$22: on the $0030 curtain door
   ; the sprites load while $20 still holds $0030's Y, which anchored him at
   ; Y=$06F0, below the room (Mesen run4, 2026-12-09). $0200 px per room.
   JSR Ganondorf_IsKeepRoom : BCC .prep_pos_ok
     REP #$20
     LDA.b $A0 : AND.w #$000F : XBA : ASL A : CLC : ADC.w #$0100 : STA.b $00 ; X0 + $0100
-    LDA.b $A0 : AND.w #$00F0 : ASL #5 : CLC : ADC.w #$00F0 : STA.b $02     ; Y0 + $00F0
+    LDA.b $A0 : AND.w #$00F0 : ASL #5 : CLC : ADC.w #$0160 : STA.b $02     ; Y0 + $0160
     SEP #$20
     LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
     LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
