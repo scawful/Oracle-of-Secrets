@@ -543,10 +543,13 @@ class TestGoronD6Integration(unittest.TestCase):
         self.assertEqual(h.get(gvc.SPR_MISCC), 0)
         self.assertEqual(h.msg_log[-1], 0x01E4)
 
-        # 2) B2 Deep Rail Crew ($00D7): $0B shows $01E1 (vs $01B1 without mask/hammer)
+        # 2) Trapped B2 Blast Veteran ($00D7): the approved rescue line $02C3 in
+        #    every form, and it frees him (D6CrewFlags $7EF448 bit3).
         setup_common(0x00D7, mask=0x0B)
+        h.put(0x7EF448, 0x00)
         h.run_jsl(self.cast_labels["GoronCast_D6CrewMainHook"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log[-1], 0x01E1)
+        self.assertEqual(h.msg_log[-1], 0x02C3)
+        self.assertEqual(h.get(0x7EF448), 0x08)
 
         # The outdoor foreman reacts to Goron Mask ($0B -> !GoronMsg_OutsideMinesGoronMask = $01B2).
         setup_common(0x00D8, mask=0x0B)
