@@ -22,8 +22,17 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
-import oracle_render
+# Scripts/Tools holds oracle_render. Resolve it next to this file and fail with the
+# fix if a copied-out Scripts/Rooms (the proposal workflow's tools/ folder) lacks it.
+TOOLS_DIR = Path(__file__).resolve().parents[1] / "Tools"
+sys.path.insert(0, str(TOOLS_DIR))
+try:
+    import oracle_render
+except ImportError as exc:  # pragma: no cover - exercised only on a partial copy
+    raise SystemExit(
+        f"render_review_sheet: cannot import oracle_render from {TOOLS_DIR} ({exc}). "
+        "Copy Scripts/Tools beside Scripts/Rooms (git archive <rev> Scripts/Rooms Scripts/Tools) "
+        "or run the script from the repo checkout.")
 
 
 ROLES = ("lower", "upper", "mouth", "arrival")
@@ -31,7 +40,11 @@ ROLE_COLORS = {"lower": (40, 120, 255), "upper": (255, 140, 0),
                "mouth": (230, 30, 200), "arrival": (0, 200, 90)}
 TILE = 8
 ROOM_PX = 512
-CONTACT_TILES = 8          # 64 px window, drawn at 2x
+CONTACT_TILES = 8          # 64 px window; zoomed until the panel reaches MIN_PANEL_PX
+MIN_PANEL_PX = 768         # agent_rules §3 / repo rule 4: every panel >= 768 px wide
+DEFAULT_SCALE = 2          # integer nearest-neighbour zoom of a 512 px room render
+LABEL_PX = 24              # rule 4: crisp labels >= 24 px
+PANEL_LIMIT = 4            # rule 4: <= 4 panels (recorded, not enforced; see scale_gate)
 LUMA_THRESHOLD = 20.0      # a-priori; not tuned on any control
 NATIVE_HUD_ROWS = 48       # native frames: skip HUD rows when matching
 NATIVE_SEARCH = 24         # +/- px around the camera guess
@@ -201,36 +214,58 @@ def align_native(native: Image.Image, render_img: Image.Image, guess: tuple[int,
 
 # -------------------------------------------------------------- drawing --
 
-def annotate(img: Image.Image, callouts: dict, notes: dict) -> Image.Image:
+def zoom(img: Image.Image, factor: int) -> Image.Image:
+    """Integer nearest-neighbour zoom; factor 1 returns the image unchanged."""
+    img = img.convert("RGB")
+    return img if factor == 1 else img.resize((img.width * factor, img.height * factor), Image.NEAREST)
+
+
+def zoom_factor(width: int, scale: int, min_px: int = MIN_PANEL_PX) -> int:
+    """Integer factor for a panel `width` px wide: at least `scale` for a 1x room render,
+    and enough to reach `min_px` for anything narrower."""
+    base = scale if width <= ROOM_PX else 1
+    return max(base, -(-min_px // width))
+
+
+def annotate(img: Image.Image, callouts: dict, notes: dict, scale: int = 1) -> Image.Image:
+    """Draw callouts on an already-zoomed image (`scale` is the zoom applied to it)."""
     out = img.convert("RGB").copy()
     draw = ImageDraw.Draw(out)
-    f = font(11)
+    f = font(max(11, LABEL_PX if scale > 1 else 11))
+    ring = 13 * scale
     for role, (tx, ty, _) in callouts.items():
-        cx, cy = tx * TILE + 4, ty * TILE + 4
+        cx, cy = (tx * TILE + 4) * scale, (ty * TILE + 4) * scale
         color = ROLE_COLORS.get(role, (255, 255, 0))
-        draw.ellipse((cx - 13, cy - 13, cx + 13, cy + 13), outline=color, width=3)
+        draw.ellipse((cx - ring, cy - ring, cx + ring, cy + ring), outline=color, width=3 * scale)
         label = role + (f": {notes[role]}" if notes.get(role) else "")
         tw = draw.textlength(label, font=f)
-        lx = min(max(2, cx + 16), out.width - tw - 4)
-        draw.rectangle((lx - 2, cy - 8, lx + tw + 2, cy + 7), fill=(0, 0, 0))
-        draw.text((lx, cy - 7), label, fill=color, font=f)
+        th = f.size if hasattr(f, "size") else 11
+        lx = min(max(2, cx + ring + 3 * scale), out.width - tw - 4)
+        draw.rectangle((lx - 2, cy - th // 2 - 2, lx + tw + 2, cy + th // 2 + 3), fill=(0, 0, 0))
+        draw.text((lx, cy - th // 2 - 1), label, fill=color, font=f)
     return out
 
 
-def contact_crop(img: Image.Image, tx: int, ty: int) -> Image.Image:
-    """2x crop around a tile; a thin crosshair marks the contact tile."""
+def contact_crop(img: Image.Image, tx: int, ty: int, min_px: int = MIN_PANEL_PX) -> Image.Image:
+    """Zoomed crop around a tile (nearest neighbour, >= min_px wide even at a room edge);
+    a thin box marks the contact tile."""
     half = CONTACT_TILES * TILE // 2
     cx, cy = tx * TILE + 4, ty * TILE + 4
-    box = (max(0, cx - half), max(0, cy - half), min(img.width, cx + half), min(img.height, cy + half))
+    # Slide the window inside the image so edge contacts keep the full 64 px width.
+    x0 = min(max(0, cx - half), max(0, img.width - 2 * half))
+    y0 = min(max(0, cy - half), max(0, img.height - 2 * half))
+    box = (x0, y0, min(img.width, x0 + 2 * half), min(img.height, y0 + 2 * half))
     crop = img.convert("RGB").crop(box)
-    crop = crop.resize((crop.width * 2, crop.height * 2), Image.NEAREST)
+    factor = max(2, -(-min_px // crop.width))
+    crop = zoom(crop, factor)
     draw = ImageDraw.Draw(crop)
-    mx, my = (cx - box[0]) * 2, (cy - box[1]) * 2
-    draw.rectangle((mx - 9, my - 9, mx + 8, my + 8), outline=(255, 255, 0))
+    mx, my = (cx - box[0]) * factor, (cy - box[1]) * factor
+    r = 4 * factor
+    draw.rectangle((mx - r, my - r, mx + r, my + r), outline=(255, 255, 0), width=max(1, factor // 4))
     return crop
 
 
-def plane_view(img: Image.Image, tiles: dict, layer: int) -> Image.Image:
+def plane_view(img: Image.Image, tiles: dict, layer: int, scale: int = 1) -> Image.Image:
     """Derived view: full colour where this BG has an object tile, hatched where its collision != 0."""
     base = img.convert("RGB")
     out = Image.blend(base, Image.new("RGB", base.size, (0, 0, 0)), 0.65)
@@ -245,14 +280,15 @@ def plane_view(img: Image.Image, tiles: dict, layer: int) -> Image.Image:
             out.paste(base.crop((x, y, x + TILE, y + TILE)), (x, y))
         if len(attrs) > offset + i and attrs[offset + i]:
             draw.line((x, y + TILE - 1, x + TILE - 1, y), fill=tint)
-    return out
+    return zoom(out, scale)
 
 
 def labelled(img: Image.Image, title: str) -> Image.Image:
-    f = font(13)
-    out = Image.new("RGB", (img.width, img.height + 20), (24, 24, 28))
-    ImageDraw.Draw(out).text((4, 3), title, fill=(235, 235, 235), font=f)
-    out.paste(img.convert("RGB"), (0, 20))
+    f = font(LABEL_PX)
+    bar = LABEL_PX + 12
+    out = Image.new("RGB", (img.width, img.height + bar), (24, 24, 28))
+    ImageDraw.Draw(out).text((6, 5), title, fill=(235, 235, 235), font=f)
+    out.paste(img.convert("RGB"), (0, bar))
     return out
 
 
@@ -268,27 +304,28 @@ def compose(rows: list[list[Image.Image]], header: list[str], footer: list[str])
             canvas.paste(i, (x, 0))
             x += i.width + gap
         row_imgs.append(canvas)
-    f = font(14)
+    f = font(LABEL_PX)
+    line_h = LABEL_PX + 8
     width = max(r.width for r in row_imgs) + 2 * gap
-    text_h = 20 * (len(header) + len(footer)) + 2 * gap
+    text_h = line_h * (len(header) + len(footer)) + 2 * gap
     sheet = Image.new("RGB", (width, sum(r.height for r in row_imgs) + gap * (len(row_imgs) + 1) + text_h),
                       (24, 24, 28))
     draw = ImageDraw.Draw(sheet)
     y = gap
     for line in header:
         draw.text((gap, y), line, fill=(255, 255, 255), font=f)
-        y += 20
+        y += line_h
     y += gap
     for r in row_imgs:
         sheet.paste(r, (gap, y))
         y += r.height + gap
     for line in footer:
         draw.text((gap, y), line, fill=(255, 230, 120), font=f)
-        y += 20
+        y += line_h
     return sheet
 
 
-def wrap(lines: list[str], width_px: int, char_px: int = 9) -> list[str]:
+def wrap(lines: list[str], width_px: int, char_px: int = 15) -> list[str]:
     cols = max(40, width_px // char_px)
     out = []
     for line in lines:
@@ -303,9 +340,28 @@ def wrap(lines: list[str], width_px: int, char_px: int = 9) -> list[str]:
 
 # ---------------------------------------------------------------- main --
 
+def scale_gate(rows: list[list[Image.Image]], sheet: Image.Image, scale: int,
+               min_px: int = MIN_PANEL_PX) -> dict:
+    """Fail closed when any panel or the sheet is narrower than min_px (repo rule 4).
+
+    Panel count above PANEL_LIMIT is recorded as `panel_limit: EXCEEDED` so the caller can
+    trim optional panels (--no-planes, fewer --contact); it is not an error.
+    """
+    widths = [p.width for row in rows for p in row]
+    narrow = [w for w in widths if w < min_px]
+    if narrow or sheet.width < min_px:
+        raise ReviewError(
+            f"sheet fails the >={min_px}px gate: panel widths {widths}, sheet width {sheet.width}. "
+            f"Rule 4 needs integer nearest-neighbour panels >= {min_px}px (use --scale >= 2).")
+    return {"status": "PASS", "min_panel_px": min_px, "scale": scale, "panel_widths": widths,
+            "sheet_width": sheet.width, "panel_count": len(widths),
+            "panel_limit": "OK" if len(widths) <= PANEL_LIMIT else "EXCEEDED"}
+
+
 def build(args: argparse.Namespace) -> dict:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    (out / "sheet.png").unlink(missing_ok=True)  # a failed gate must not leave a stale sheet behind
     room = parse_hex(args.room)
     entrance = parse_hex(args.graphics_entrance) if args.graphics_entrance else None
     manifest: dict = {"schema_version": 1, "room": f"0x{room:03X}", "title": args.title,
@@ -407,11 +463,14 @@ def build(args: argparse.Namespace) -> dict:
     manifest["missing_callouts"] = [r for r in ROLES if r not in callouts]
     manifest["contacts"] = [{"name": n, "tile": [x, y], "note": note} for n, x, y, note in contacts]
 
+    scale = args.scale
     rows = []
     top = []
     if before is not None:
-        top.append(labelled(before, f"BEFORE 1x  [{before_info['mode']}]"))
-    top.append(labelled(annotate(after, callouts, notes), f"AFTER 1x  [{after_info['mode']}]"))
+        fb = zoom_factor(before.width, scale)
+        top.append(labelled(zoom(before, fb), f"BEFORE {fb}x  [{before_info['mode']}]"))
+    fa = zoom_factor(after.width, scale)
+    top.append(labelled(annotate(zoom(after, fa), callouts, notes, fa), f"AFTER {fa}x  [{after_info['mode']}]"))
     rows.append(top)
     for name, x, y, note in contacts:
         pair = []
@@ -422,8 +481,8 @@ def build(args: argparse.Namespace) -> dict:
 
     tiles = after_tiles
     if tiles and not args.no_planes:
-        rows.append([labelled(plane_view(after, tiles, 1), "BG1 plane (derived: object tiles lit, collision hatched)"),
-                     labelled(plane_view(after, tiles, 2), "BG2 plane (derived: object tiles lit, collision hatched)")])
+        rows.append([labelled(plane_view(after, tiles, 1, fa), "BG1 plane (derived: tiles lit, collision hatched)"),
+                     labelled(plane_view(after, tiles, 2, fa), "BG2 plane (derived: tiles lit, collision hatched)")])
         manifest["bg_views"] = {"available": True, "method": "derived from .tiles.json object words and "
                                 "per-layer collision; not a per-layer pixel render"}
     else:
@@ -431,6 +490,9 @@ def build(args: argparse.Namespace) -> dict:
                                 "z3ed dungeon-render exposes no per-layer output"}
 
     if args.native:
+        if not Path(args.native).is_file():
+            raise ReviewError(f"--native takes the path of a native 256x224 frame PNG, got {args.native!r}; "
+                              "omit the flag when there is no native capture")
         native = Image.open(args.native).convert("RGB")
         if args.native_origin:
             guess = tuple(int(v) for v in args.native_origin.split(","))
@@ -440,14 +502,15 @@ def build(args: argparse.Namespace) -> dict:
         else:
             raise ReviewError("--native needs --native-origin when the entrance is not direct")
         result = {"png": args.native, "png_sha256": sha256(Path(args.native)), "camera_guess": list(guess)}
-        native_row = [labelled(native, "NATIVE frame")]
+        fn = zoom_factor(native.width, scale)
+        native_row = [labelled(zoom(native, fn), f"NATIVE frame {fn}x")]
         for name, img in (("after", after), ("before", before)):
             if img is None:
                 continue
             fit = align_native(native, img, guess)
             result[name] = fit
             crop = img.crop((fit["x"], fit["y"], fit["x"] + native.width, fit["y"] + native.height))
-            native_row.append(labelled(crop, f"{name} @native {fit['match']:.1%}"))
+            native_row.append(labelled(zoom(crop, fn), f"{name} @native {fit['match']:.1%}"))
         manifest["native"] = result
         rows.append(native_row)
 
@@ -467,7 +530,8 @@ def build(args: argparse.Namespace) -> dict:
     if manifest["missing_callouts"] and callouts:
         footer.append("Missing callouts: " + ", ".join(manifest["missing_callouts"]))
     width = 20 + sum(i.width for i in top) + 10 * (len(top) - 1)
-    sheet = compose(rows, header, wrap(footer, width))
+    sheet = compose(rows, wrap(header, width), wrap(footer, width))
+    manifest["scale_gate"] = scale_gate(rows, sheet, scale)
     sheet_path = out / "sheet.png"
     sheet.save(sheet_path)
     manifest["sheet"] = {"png": str(sheet_path), "sha256": sha256(sheet_path)}
@@ -502,16 +566,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--contact", action="append", default=[], help="name:x,y[:note]; 2x crop around tile")
     p.add_argument("--native", help="native 256x224 frame to align against the renders")
     p.add_argument("--native-origin", help="room-local px x,y of the native frame's top-left (guess)")
-    p.add_argument("--no-planes", action="store_true")
+    p.add_argument("--no-planes", action="store_true", help="drop the derived BG1/BG2 panels")
+    p.add_argument("--scale", type=int, default=DEFAULT_SCALE,
+                   help=f"integer nearest-neighbour zoom of a 512px room render (default {DEFAULT_SCALE}, min 2; "
+                   f"every panel must reach {MIN_PANEL_PX}px or the run fails)")
     p.add_argument("--title")
     p.add_argument("--self-check", help="one sentence: is the height change visible? (after looking)")
     args = p.parse_args(argv)
+    if args.scale < 2:
+        p.error("--scale must be an integer >= 2 (rule 4: panels are >=2x)")
     try:
         manifest = build(args)
     except (ReviewError, ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"render_review_sheet: {error}", file=sys.stderr)
         return 2
     print(json.dumps({"sheet": manifest["sheet"]["png"], "binding": manifest["graphics_binding"]["status"],
+                      "scale_gate": {k: manifest["scale_gate"][k] for k in ("status", "sheet_width", "panel_count", "panel_limit")},
                       "auto_check": manifest["auto_check"].get("status"),
                       "native": {k: v for k, v in manifest.get("native", {}).items() if k in ("after", "before")}}))
     return 0
