@@ -48,7 +48,7 @@
 ;   - Add post-rescue states (8+) for Hall of Secrets NPC ($B6 = 3)
 ;   - Beat 25 Master Sword pedestal handoff controller implemented below
 ;     (Farore_Beat25Pedestal_Prep_Long / Farore_Beat25Pedestal_Main_Long;
-;      uses safe existing placeholder !FaroreMsg_Beat25Handoff until prose approved)
+;      text pack #1 messages $02C8 / $02C9, scawful 2026-12-09)
 ;   - IDEA: Branching dialogue if Link possesses the "Oracle Secrets" item.
 ; =========================================================
 ; Farore
@@ -82,10 +82,10 @@
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
 ; Beat 25 Master Sword Pedestal handoff (post-D7 + 3 Pendants, OW $40 pedestal).
-; Safe existing placeholder message until scawful approves exact Beat 25 prose.
+; Text pack #1 B25-1 / B25-2 (scawful "Approve all" 2026-12-09).
 !FarorePedestal_Area        = $40
-!FaroreMsg_Beat25Handoff    = $0138
-!FaroreMsg_Beat25Post       = $0138
+!FaroreMsg_Beat25Handoff    = $02C8
+!FaroreMsg_Beat25Post       = $02C9
 !FaroreAction_PedestalWait  = $09
 !FaroreAction_PedestalChan  = $0A
 !FaroreAction_PedestalDone  = $0B
@@ -630,14 +630,17 @@ GladeAmbush_TickCameraPan_Long:
 ; Post-D7 (GameState >= !GameState_FaroreRescued) + all 3 Pendants ($7EF374 & $07 == $07).
 ; Farore reclaims her power from the Meadow Blade; Link pulls the Master Sword
 ; (SwordStoryBlade = 4 once Sword >= 4, preserving SwordSlotFlags heavy sword).
-; Safe placeholder message constants (!FaroreMsg_Beat25Handoff / Post) until
-; scawful signs off exact Beat 25 prose.
+; Messages !FaroreMsg_Beat25Handoff ($02C8) and !FaroreMsg_Beat25Post ($02C9),
+; text pack #1 (scawful 2026-12-09).
 ; Entry/Exit: M = 8, X = 8, DBR preserved ($30 from Sprite_Farore_*).
 ; =========================================================
 Farore_Beat25Pedestal_Prep_Long:
 {
   LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCC .despawn
   LDA.l Pendants : AND.b #$07 : CMP.b #$07 : BNE .despawn
+    ; Harmless at the pedestal: a harmful Farore knocks Link back on contact
+    ; ($4D=1), so the solicited Beat 25 talk never fires (LakeSNES 2026-12-09).
+    %SetHarmless(1)
     LDA.l StoryProgress : AND.b #!Story_MasterSword : BNE .already_done
       LDA.b #!FaroreAction_PedestalWait : STA.w SprAction, X
       STZ.w SprFrame, X

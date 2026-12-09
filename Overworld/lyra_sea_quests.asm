@@ -36,8 +36,8 @@
 ;         $7EF35C..$7EF35F == $00, else Whisp Ring ($59) if unowned, else +100r.
 ;   Q4. $A2 -> $A3 -> $AC -> $AB -> $A2 KoRL Wind-Run Regatta:
 ;       - Hooks existing $A2 (14,23) $B8 Sea Zora Citizen (0 new NPC slots).
-;       - Pre-KoRL: Act II hint. Post-KoRL: Regatta offer (works with both
-;         placeholder $01A4 and approved [CH2I] Race / Not now via $1CE8).
+;       - Pre-KoRL: Act II hint ($02E6). Post-KoRL: Regatta offer with
+;         [CH2I] Race / Not now ($02E7, answer read from $1CE8).
 ;       - 45s countdown (2700 frames), pauses cleanly on $10 == $0E overlay,
 ;         aborts if leaving Lyra Sea ($A0..$BF) or going indoors.
 ;       - Must pass Gates 0..3 while KORL_Mounted != 0. Passing Gate 3 ($A2)
@@ -46,8 +46,8 @@
 ;           Gold win (<30s, 2nd+) -> Whisp Ring ($59) ($7EF488|$02)
 ;           Repeat win            -> +100 Rupees + win message.
 ;
-; Dialogue gate: uses placeholder-safe message IDs ($00B6/$01A4/$01A6) until
-; scawful approves final copy for Messages.org (0x289+). Zero prose commits.
+; Dialogue: approved text pack #1 IDs $02E1-$02E9 (scawful 2026-12-09);
+; $00B6 stays the undeciphered-glyph line.
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
@@ -99,18 +99,18 @@ assert LyraQuest_WramStart == $7ED240 && LyraQuest_WramEnd <= $7ED260, "LyraQues
 !LyraQuest_MagicMarker = $514C ; 'LQ'
 
 ; -----------------------------------------------------------------------------
-; Placeholder Message IDs (ZERO canon prose until scawful approves 0x289+)
+; Message IDs: text pack #1 $02E1-$02E9 (scawful "Approve all" 2026-12-09)
 ; -----------------------------------------------------------------------------
 !LyraQ1_Msg_SteleUnread    = $00B6 ; Undeciphered Ancient Hylian glyphs
-!LyraQ1_Msg_SteleRead      = $01A4 ; Twins' chronicle & bearings placeholder
-!LyraQ1_Msg_SteleCapstone  = $01A4 ; Capstone placeholder
-!LyraQ2_Msg_DryBasin       = $01A4 ; Dry salt spring placeholder
-!LyraQ2_Msg_FilledSpring   = $01A4 ; Filled creek / Frog Stone placeholder
-!LyraQ3_Msg_FrostSealed    = $01A4 ; Glacier frost hint placeholder
-!LyraQ4_Msg_PreKorl        = $01A6 ; Sea Zora Citizen Act II hint placeholder
-!LyraQ4_Msg_RegattaOffer   = $01A4 ; Regatta offer placeholder
-!LyraQ4_Msg_RegattaWin     = $01A4 ; Regatta win placeholder
-!LyraQ4_Msg_RegattaTimeout = $01A4 ; Regatta timeout placeholder
+!LyraQ1_Msg_SteleRead      = $02E1 ; LY-1 Twins' chronicle and the three wrecks
+!LyraQ1_Msg_SteleCapstone  = $02E2 ; LY-2 capstone (Mana Ring award)
+!LyraQ2_Msg_DryBasin       = $02E3 ; LY-3 dry salt basin
+!LyraQ2_Msg_FilledSpring   = $02E4 ; LY-4 filled spring, Frog Stone
+!LyraQ3_Msg_FrostSealed    = $02E5 ; LY-5 frost wreck (Bottle #3 hint)
+!LyraQ4_Msg_PreKorl        = $02E6 ; LY-6 $A2 Sea Zora before the King
+!LyraQ4_Msg_RegattaOffer   = $02E7 ; LY-7 Regatta offer ([CH2I])
+!LyraQ4_Msg_RegattaWin     = $02E8 ; LY-8 Regatta repeat win
+!LyraQ4_Msg_RegattaTimeout = $02E9 ; LY-9 Regatta timeout
 
 ; -----------------------------------------------------------------------------
 ; Reward Receipt IDs (Vanilla + OOSI Extended Receipts)
@@ -915,7 +915,7 @@ LyraQ3_InWreckBox:
 
 ; Public Entry 3: LyraQ4_TrySeaZoraTalk
 ; Hooked from Sprites/NPCs/sea_zora_cast.asm ($09 Sea Zora Citizen tail, M=8, X=8, DBR=$00, X=slot).
-; On $A2 outdoors: pre-KoRL shows $01A6 hint; post-KoRL offers Regatta ($01A4 + choice latch).
+; On $A2 outdoors: pre-KoRL shows the $02E6 hint; post-KoRL offers Regatta ($02E7 + choice latch).
 ; On all other maps / indoors: runs standard Citizen %ShowSolicitedMessage($01A6) cleanly.
 ; Out: C=1 if $A2 Regatta handler ran, C=0 if default $01A6 Citizen fallback ran.
 LyraQ4_TrySeaZoraTalk:
@@ -931,7 +931,7 @@ LyraQ4_TrySeaZoraTalk:
 
   JSR LyraQuest_EnsureInit
 
-  ; Pre-KoRL (Act II): maritime hint to $BD / $B3
+  ; Pre-KoRL (Act II): maritime hint to the $BD stele (LY-a: $BD only)
   LDA.l KORL_Unlocked : AND.b #!KORL_Flag_Unlocked : BNE .post_korl
     LDA.b #!LyraQ4_Msg_PreKorl&$FF
     LDY.b #!LyraQ4_Msg_PreKorl>>8
@@ -945,7 +945,7 @@ LyraQ4_TrySeaZoraTalk:
   JSL LyraQuest_ShowMsgSolicit
   BCC .handled
     LDA.l LyraQuest_RegattaState : BNE .handled
-      LDA.b #$00 : STA.l $7E1CE8 ; DBR-proof default 0 for placeholder $01A4; [CH2I] overwrites 0/1
+      LDA.b #$00 : STA.l $7E1CE8 ; DBR-proof default 0; [CH2I] in $02E7 overwrites 0/1
       LDA.b #$01 : STA.l LyraQuest_RegattaChoice
 
 .handled

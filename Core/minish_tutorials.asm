@@ -65,6 +65,18 @@ MinishTutorialPointers:
   ; points every expanded message that spilled past Bank $2F at its overflow
   ; slot (Data/dialogue/expanded_messages.json "overflow.slots").
   JSL MessageOverflow_InstallPointers
+  ; Text pack #1 (scawful 2026-12-09): the D4-D6 maidens keep vanilla IDs
+  ; $0135-$0137 but read the approved text from expanded $2EB-$2ED. Runs after
+  ; the overflow install, which is what points $2EB-$2ED at their slot.
+  REP #$20
+  LDA.l $7F71C0+($2EB*3) : STA.l $7F71C0+($135*3)
+  LDA.l $7F71C0+($2EC*3) : STA.l $7F71C0+($136*3)
+  LDA.l $7F71C0+($2ED*3) : STA.l $7F71C0+($137*3)
+  SEP #$20
+  LDA.l $7F71C2+($2EB*3) : STA.l $7F71C2+($135*3)
+  LDA.l $7F71C2+($2EC*3) : STA.l $7F71C2+($136*3)
+  LDA.l $7F71C2+($2ED*3) : STA.l $7F71C2+($137*3)
+  REP #$20
 if !ENABLE_MINISH_WORLD_CONTENT == 1
   JSL MinishWorld_InstallMessagePointers
 endif

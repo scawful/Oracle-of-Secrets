@@ -17,7 +17,7 @@ Covers:
      - Pre-melt A hint, Fire Rod Ancilla ($0C4A==$02) melt + fireball halt + SFX2.$2A/SFX3.$1B
      - Re-entry persistence (thawed vs opened), 3-way reward fallback
   5. Q4 ($A2 -> $A3 -> $AC -> $AB -> $A2 KoRL Wind-Run Regatta):
-     - $A2 $B8 Citizen Sea Zora pre-KoRL hint vs post-KoRL offer (placeholder $01A4 & [CH2I] $1CE8)
+     - $A2 $B8 Citizen Sea Zora pre-KoRL hint vs post-KoRL offer ($02E6 hint, $02E7 offer & [CH2I] $1CE8)
      - 45s countdown, $10=$0E pause, off-sea/indoor abort, timeout
      - Mounted-only gates 0..3, KORL_DockAtShore-before-Link_ReceiveItem invariant
      - Charge Ring ($58) 1st win, Whisp Ring ($59) Gold (<30s), +100r repeat win
@@ -450,14 +450,14 @@ incsrc "{QUESTS_ASM}"
             self.assertFalse(carry)
             self.assertEqual(h.events, [])
 
-            # 5. Book of Secrets at $BD Stele deciphers ($7EF487|$01, $037A=$20, SFX3.$1B, msg $01A4)
+            # 5. Book of Secrets at $BD Stele deciphers ($7EF487|$01, $037A=$20, SFX3.$1B, msg $02E1)
             h.put(0x8A, 0xBD)
             _, carry = h.call_jsl("LyraQ1_TryBookOfSecrets", check_regs=True)
             self.assertTrue(carry)
             self.assertEqual(h.get(0x037A), 0x20)
             self.assertEqual(h.get(0x012F), 0x1B)
             self.assertEqual(h.get(SRAM_FLAGS1), 0x01)
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E1)])
 
             # 5b. Book pose $037A stays $20 while $02E4!=0, and MUST clear (&= $DF) on next live OW frame!
             h.put(0x02E4, 0x01)
@@ -531,7 +531,7 @@ incsrc "{QUESTS_ASM}"
             h.events.clear()
             _, carry = h.call_jsl("LyraQ1_TryBookOfSecrets", check_regs=True)
             self.assertTrue(carry)
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E1)])
         finally:
             h.close()
 
@@ -606,7 +606,7 @@ incsrc "{QUESTS_ASM}"
             h.put16(0x20, 0x0AFC)  # center Y = $0B08
             h.put(0xF6, 0x80)
             h.call_jsl("LyraQuests_FrameTick")
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E4)])
 
             h.events.clear()
             h.put(0xFE, 0x01)  # SongFlag = Song of Healing
@@ -633,7 +633,7 @@ incsrc "{QUESTS_ASM}"
             h.put16(0x0A, 0x7777)
             h.put(0xF6, 0x80)
             h.call_jsl("LyraQuests_FrameTick")
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E5)])
             self.assertEqual(h.get(SRAM_FLAGS2), 0x00)
 
             # 2. Fire Rod Ancilla ($0C4A=$02) hits wreck (17,15 -> $0D10, $0CF0) -> halts fireball + melts + draws thawed tile
@@ -724,12 +724,12 @@ incsrc "{QUESTS_ASM}"
             self.assertEqual(h.events, [("msg_solicit", 0x01A6, 3, True)])
             h.events.clear()
 
-            # 2. Pre-KoRL $A2 Citizen shows Act II hint ($01A6), does NOT arm choice
+            # 2. Pre-KoRL $A2 Citizen shows Act II hint ($02E6), does NOT arm choice
             h.put(0x0E30 + 3, 0x09)
             h.put(SRAM_KORL_UNLOCKED, 0x00)
             _, carry = h.call_jsl("LyraQ4_TrySeaZoraTalk", x=3, check_regs=False)
             self.assertTrue(carry)
-            self.assertEqual(h.events, [("msg_solicit", 0x01A6, 3, True)])
+            self.assertEqual(h.events, [("msg_solicit", 0x02E6, 3, True)])
             self.assertEqual(h.get(WRAM_REG_CHOICE), 0)
 
             # 3. Post-KoRL $A2 Citizen resets stale $1CE8=1 to 0 & arms choice latch
@@ -808,7 +808,7 @@ incsrc "{QUESTS_ASM}"
             h.put(KORL_MOUNTED, 1)
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get16(SRAM_RUPEES), 300)
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E8)])
 
             # Timeout at timer=1 -> buzz $3C + timeout msg; off-sea abort -> buzz $3C
             h.events.clear()
@@ -818,7 +818,7 @@ incsrc "{QUESTS_ASM}"
             h.call_jsl("LyraQuests_FrameTick")
             self.assertEqual(h.get(WRAM_REG_STATE), 0)
             self.assertEqual(h.get(0x012E), 0x3C)
-            self.assertEqual(h.events, [("msg_uncond", 0x01A4)])
+            self.assertEqual(h.events, [("msg_uncond", 0x02E9)])
 
             h.events.clear()
             h.put(0x012E, 0x00)

@@ -101,7 +101,7 @@ class Wave2SourceContractTests(unittest.TestCase):
     def test_beat25_pedestal_handoff_source_contracts(self) -> None:
         farore = (ROOT / "Sprites/NPCs/farore.asm").read_text(encoding="utf-8")
         self.assertIn("!FarorePedestal_Area        = $40", farore)
-        self.assertIn("!FaroreMsg_Beat25Handoff    = $0138", farore)
+        self.assertIn("!FaroreMsg_Beat25Handoff    = $02C8", farore)
         self.assertIn("Farore_Beat25Pedestal_Prep_Long:", farore)
         self.assertIn("Farore_Beat25Pedestal_Main_Long:", farore)
         self.assertIn("assert pc() <= $6DDF00", farore)
@@ -344,10 +344,10 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0DD0 + slot), 0x09)
             self.assertEqual(h.get(0x7E0D80 + slot), 0x09)  # !FaroreAction_PedestalWait
 
-            # Wait state: player talks -> triggers $0138 and enters Channel ($0A)
+            # Wait state: player talks -> triggers $02C8 and enters Channel ($0A)
             talk_grant = True
             h.call("Farore_Beat25Pedestal_Main_Long", x=slot, long_return=True, db=0x30)
-            self.assertEqual(talk_msgs, [0x0138])
+            self.assertEqual(talk_msgs, [0x02C8])
             self.assertEqual(h.get(0x7E0D80 + slot), 0x0A)
             self.assertEqual(h.get(0x7E0DF0 + slot), 0x28)  # SprTimerA
 
@@ -382,7 +382,7 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             h.put(0x7E012F, 0x00)
             talk_msgs.clear()
             h.call("Farore_Beat25Pedestal_Main_Long", x=slot, long_return=True, db=0x30)
-            self.assertEqual(talk_msgs, [0x0138])
+            self.assertEqual(talk_msgs, [0x02C9])
             self.assertEqual(h.get(0x7E012F), 0x00)
         finally:
             h.close()

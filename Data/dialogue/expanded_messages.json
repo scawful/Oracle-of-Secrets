@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 315,
+    "expanded": 353,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -608,7 +608,7 @@
     {
       "bank": "expanded",
       "id": 120,
-      "text": "[W:02][S:03]Keep the seal,[2]Captain. This blade[3]is its key.[K]"
+      "text": "[W:02][S:03]Keep the seal,[2]Captain. Let nothing[3]leave the Abyss.[K]"
     },
     {
       "bank": "expanded",
@@ -1579,6 +1579,196 @@
       "bank": "expanded",
       "id": 314,
       "text": "You were humming![2]Better than snoring.[3]That's a start.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 315,
+      "text": "[S:02]All three Pendants, [L].[2]The sword in that stone will[3]answer you now.[K][V]First, the Meadow Blade. My[V]power has hidden in it long[V]enough. I take it back.[K][V]The blade stays with me. The[V]sword in the stone is yours.[V]Draw it.[K][V]Meet me above the clouds.[V]The eighth Essence waits[V]there."
+    },
+    {
+      "bank": "expanded",
+      "id": 316,
+      "text": "[S:02]My power is my own again.[2]The Master Sword is yours,[3][L]. I will see you above[K][V]the clouds."
+    },
+    {
+      "bank": "expanded",
+      "id": 317,
+      "text": "[W:02]One of our people rode the[2]wind up the Wind Tribe's tower[3]and has not come back.[K][V]If you climb it, look for[V]them at the very top."
+    },
+    {
+      "bank": "expanded",
+      "id": 318,
+      "text": "[W:02]Play the Tempest Harp before[2]the Tower of the Triforce.[3]Its seal will hear the gale."
+    },
+    {
+      "bank": "expanded",
+      "id": 319,
+      "text": "[W:02]The seal is broken, and the[2]Oracle has gone below.[3]Go to her, [L]."
+    },
+    {
+      "bank": "expanded",
+      "id": 320,
+      "text": "[W:02]The eighth Essence shines[2]again. The Loomi will not[3]forget you, [L]."
+    },
+    {
+      "bank": "expanded",
+      "id": 321,
+      "text": "[W:02]Hello, tall friend! Few big[2]folk ever reach the clouds.[3]Our Elder keeps the temple."
+    },
+    {
+      "bank": "expanded",
+      "id": 322,
+      "text": "[W:02]The Elder gave you our Harp?[2]Then the great tower will[3]have to listen now!"
+    },
+    {
+      "bank": "expanded",
+      "id": 323,
+      "text": "[W:02]Did you hear the wind change?[2]The tower is open. Be careful[3]down there!"
+    },
+    {
+      "bank": "expanded",
+      "id": 324,
+      "text": "[W:02]The clouds are calm again![2]Come back and visit, tall[3]friend!"
+    },
+    {
+      "bank": "expanded",
+      "id": 325,
+      "text": "[W:02]Our tower stands above the[2]clouds. Climb it, if the[3]wind will let you."
+    },
+    {
+      "bank": "expanded",
+      "id": 326,
+      "text": "[W:02]You brought the little Loomi[2]down from our spire? The[3]wind favors you."
+    },
+    {
+      "bank": "expanded",
+      "id": 327,
+      "text": "[W:02]The Loomi gave you their[2]Harp? Then go east, where[3]the great tower waits."
+    },
+    {
+      "bank": "expanded",
+      "id": 328,
+      "text": "[W:02]The gale over the great[2]tower has broken. Even our[3]wind feels lighter."
+    },
+    {
+      "bank": "expanded",
+      "id": 329,
+      "text": "[W:02]A roar shook the clouds, then[2]quiet. The sky is ours[3]again. Thank you."
+    },
+    {
+      "bank": "expanded",
+      "id": 330,
+      "text": "[W:02]Ride the updrafts up our[2]tower. A prize waits at the[3]top for the bold.[K][V]A Loomi was blown up there,[V]too. Bring them down if[V]you can."
+    },
+    {
+      "bank": "expanded",
+      "id": 331,
+      "text": "[W:02]The little Loomi is home[2]safe. Our tower thanks you."
+    },
+    {
+      "bank": "expanded",
+      "id": 332,
+      "text": "[W:02]Roc's Cape suits you. Keep[2]it close in the great tower[3]to the east."
+    },
+    {
+      "bank": "expanded",
+      "id": 333,
+      "text": "[W:02]The seal is down. The great[2]tower's winds will test your[3]cape."
+    },
+    {
+      "bank": "expanded",
+      "id": 334,
+      "text": "[W:02]You came back! Our tower is[2]yours to climb whenever you[3]like."
+    },
+    {
+      "bank": "expanded",
+      "id": 335,
+      "text": "[W:02]The winds up here are strong.[2]Keep your footing, stranger."
+    },
+    {
+      "bank": "expanded",
+      "id": 336,
+      "text": "[W:02]The little one is safe. The[2]Loomi and the Wind Tribe[3]both owe you."
+    },
+    {
+      "bank": "expanded",
+      "id": 337,
+      "text": "[W:02]That Harp has slept a long[2]time. Wake it gently."
+    },
+    {
+      "bank": "expanded",
+      "id": 338,
+      "text": "[W:02]Loomi and Wind Tribe kept[2]the eighth Essence safe. Now[3]it waits for you below."
+    },
+    {
+      "bank": "expanded",
+      "id": 339,
+      "text": "[W:02]The tower is quiet. Our long[2]guard is over."
+    },
+    {
+      "bank": "expanded",
+      "id": 340,
+      "text": "[S:02]Two sisters, flame and frost,[2]raised storms across this sea.[3]Ships sank in their quarrels.[K][V]One wreck lies beneath this[V]stone, two in the northern[V]waters. Dive to find them."
+    },
+    {
+      "bank": "expanded",
+      "id": 341,
+      "text": "[S:02]Three wrecks found. The sea[2]gives back a little of what[3]the sisters took."
+    },
+    {
+      "bank": "expanded",
+      "id": 342,
+      "text": "[S:02]A dry basin, crusted white[2]with salt. No rain has[3]touched it in a long while."
+    },
+    {
+      "bank": "expanded",
+      "id": 343,
+      "text": "[S:02]Rain fills the spring. A frog[2]carved in stone sits at its[3]edge, mouth open, silent.[K][V]It seems to be waiting for[V]a gentle song."
+    },
+    {
+      "bank": "expanded",
+      "id": 344,
+      "text": "[S:02]Old frost seals this wreck.[2]It has outlasted every[3]summer. Only fire could[K][V]break it. Something glints[V]under the ice."
+    },
+    {
+      "bank": "expanded",
+      "id": 345,
+      "text": "[S:02]Our young ones race the[2]currents around these isles.[3]Swimmers never keep up.[K][V]Old sailors swore a stone in[V]the far southeast tells where[V]their ships went down."
+    },
+    {
+      "bank": "expanded",
+      "id": 346,
+      "text": "[S:02]A boat that sails itself![2]Race the wind with us? Loop[3]the isles east and come back[K][V]here before 45 seconds pass.[V]    > Race![V]       Not now[CH2I]"
+    },
+    {
+      "bank": "expanded",
+      "id": 347,
+      "text": "[S:02]Back already? The wind likes[2]you. Take 100 Rupees for[3]the run!"
+    },
+    {
+      "bank": "expanded",
+      "id": 348,
+      "text": "[S:02]Too slow! The wind turned[2]before you made it home.[3]Talk to me to try again."
+    },
+    {
+      "bank": "expanded",
+      "id": 349,
+      "text": "Oho! An Ocarina, and no Song[2]of Time? Nights in the Abyss[3]run long without it.[K][V]Here, I'll hum it for you.[V]Play it to move from day to[V]night, and back again. Heh!"
+    },
+    {
+      "bank": "expanded",
+      "id": 350,
+      "text": "[S:02][P:01][W:02][L], your actions here have[2]cast a hopeful light upon our[3]troubled waters. Thank you.[K][V]River and Sea both feared the[V]worst of each other. A river[V]guard kept our princess safe.[K][V]The essence you carry is one[V]of seven. Together they keep[V]the Abyss sealed.[K][V]Ask at the settlement for the[V]song that calls storms. The[V]old channels will answer it.[K][V] [...] [...] [...] [...] [...][SFX:2D]"
+    },
+    {
+      "bank": "expanded",
+      "id": 351,
+      "text": "[S:02][P:01][W:02][L], because of you, I can[2]escape from the curse of the[3]evil witch Twinrova. Thank you![K][V]The witches hunted essences[V]to finish what their failed[V]revival of Ganon began.[K][V]With them gone, Kydrog carries[V]their work on. The essences[V]you hold keep the Abyss[K][V]sealed. Do not let him take[V]them[...]"
+    },
+    {
+      "bank": "expanded",
+      "id": 352,
+      "text": "[S:02][P:01][W:02][L], because of you, I am[2]finally freed from Kydrog's[3]evil forces. Thank you![K][V]These mines once rang with[V]miners from across Kalyxo,[V]but the Pirate King's[K][V]tremors ended any hope of[V]work in these caves.[K][V]Kydrog holds Farore aboard[V]his Dragon Ship, off the[V]coast of Kalyxo[...]"
     }
   ],
   "overflow": {

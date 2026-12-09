@@ -1052,7 +1052,7 @@ Hey [L], did you come from
 [V]in the eyes of our people.
 [V] [...] [...] [...] [...] [...][SFX:2D]
 
-** 135 - Maiden Zora Temple
+** 135 - Maiden Zora Temple (text pack #1 2026-12-09: in game reads expanded $2EB via pointer alias in Core/minish_tutorials.asm; vanilla text below is unused)
 [S:02][P:01][W:02][L], your actions here have
 [2]cast a hopeful light upon our
 [3]troubled waters. Thank you.[K]
@@ -1080,7 +1080,7 @@ Hey [L], did you come from
 [V]our highest cliff to find it.
 [V] [...] [...] [...] [...] [...][SFX:2D]
 
-** 136 - Maiden Glacia Estate
+** 136 - Maiden Glacia Estate (text pack #1 2026-12-09: in game reads expanded $2EC via pointer alias; vanilla text below is unused)
 [S:02][P:01][W:02][L], because of you, I can
 [2]escape from the curse of the
 [3]evil witch Twinrova. Thank you![K]
@@ -1092,7 +1092,7 @@ Hey [L], did you come from
 [V]drew attention to her presence[K]
 [V]on the island[...]
 
-** 137 - Maiden Goron Mines
+** 137 - Maiden Goron Mines (text pack #1 2026-12-09: in game reads expanded $2ED via pointer alias; vanilla text below is unused)
 [S:02][P:01][W:02][L], because of you, I am
 [2]finally freed from Kydrog's
 [3]evil forces. Thank you![K]
