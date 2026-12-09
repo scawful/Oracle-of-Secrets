@@ -1907,6 +1907,61 @@ BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA = {
 }
 
 
+# Overworld/aux_palette_extension.asm (!ENABLE_OW_AUX_EXTENSION) reads its
+# Main ($45F400-$45F85F), Aux ($45F900-$45FE3F), Anim ($45FE40-$45FF1F) and
+# PalSet ($45FF20-$45FFFF) records from the input ROM and assembles nothing at
+# or above $45F400 ("The input ROM owns the tables; rebuilding must never
+# overwrite edited colors"). Yaze writes these colors, so exactly these PC
+# extents are editor-managed; $45F860-$45F8FF and the code below stay ASM-owned.
+OW_PALETTE_TABLE_RANGES = (
+    ("ow_palette_main_records", 0x22F400, 0x22F860),
+    ("ow_palette_aux_anim_palset_records", 0x22F900, 0x230000),
+)
+
+
+# Every assembled emitter in bank $45 ends at or below $45F400 by an
+# assembler-enforced assert. Each entry: (source, physical address) ->
+# (maximum end, required assert lines). Anything else in the bank keeps the
+# ordinary refusal.
+BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES = {
+    ("Dungeons/Data/kits/kits.asm", 0x458000): (
+        0x45B100, (r"assert\s+pc\(\)\s*<=\s*\$45B100\b",),
+    ),
+    ("Dungeons/Data/mc_kits/d8_spire_marble/d8_spire_door_patterns.asm", 0x45B100): (
+        0x45B700, (r"assert\s+pc\(\)\s*<=\s*\$45B700\b",),
+    ),
+    ("Dungeons/Data/mc_kits/hos_timber_a/hos_timber_a_door_patterns.asm", 0x45B700): (
+        0x45BE00, (r"assert\s+pc\(\)\s*<=\s*\$45BE00\b",),
+    ),
+    ("Dungeons/Data/mc_kits/glacia_estate_first_floor/upper_estate_patterns.asm", 0x45BE00): (
+        0x45C000, (r"assert\s+pc\(\)\s*<=\s*\$45C000\b",),
+    ),
+    ("Dungeons/abyss_gbc_interiors.asm", 0x45C000): (
+        0x45F000, (r"assert\s+pc\(\)\s*<=\s*\$45F000\b",),
+    ),
+    ("Overworld/aux_palette_extension.asm", 0x45F000): (
+        0x45F400, (r"assert\s+pc\(\)\s*<=\s*\$45F400\b",),
+    ),
+}
+
+
+def _bounded_before_ow_palette_tables(
+    root: Path,
+    hook: HookEntry,
+    physical: int,
+    region_start: int,
+    region_end: int,
+) -> bool:
+    """Return True only for a named bank-$45 hook proven below $45F400."""
+    if (region_start, region_end) not in {
+        (start, end) for _, start, end in OW_PALETTE_TABLE_RANGES
+    }:
+        return False
+    return _bounded_by_named_asserts(
+        root, hook, physical, region_start, BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES
+    )
+
+
 def _bounded_before_native_authoring_metadata(
     root: Path,
     hook: HookEntry,
@@ -1920,8 +1975,22 @@ def _bounded_before_native_authoring_metadata(
         NATIVE_AUTHORING_METADATA_END_PC,
     ):
         return False
+    return _bounded_by_named_asserts(
+        root, hook, physical, region_start,
+        BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA,
+    )
+
+
+def _bounded_by_named_asserts(
+    root: Path,
+    hook: HookEntry,
+    physical: int,
+    region_start: int,
+    bounds: dict,
+) -> bool:
+    """Admit a listed hook whose declared end and source asserts stay below region_start."""
     source = hook.source.rpartition(":")[0]
-    bound = BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA.get((source, physical))
+    bound = bounds.get((source, physical))
     if bound is None:
         return False
     maximum_end, required_asserts = bound
@@ -2115,8 +2184,13 @@ def _oost_editor_ranges(data: bytes) -> list[tuple[str, int, int]]:
 
 def derive_editor_managed_regions(
     dev_rom_path: Path, *, experimental_page_tile16: bool = False,
+    ow_palette_tables: bool = False,
 ) -> list[dict]:
-    """Derive exact dungeon metadata and collision ranges from the dev ROM."""
+    """Derive exact dungeon metadata and collision ranges from the dev ROM.
+
+    With ow_palette_tables (!ENABLE_OW_AUX_EXTENSION == 1), the input-ROM
+    overworld palette records in bank $45 are editor-managed as well.
+    """
     try:
         data = dev_rom_path.read_bytes()
     except OSError as exc:
@@ -2235,6 +2309,10 @@ def derive_editor_managed_regions(
     named_regions.extend(_oost_editor_ranges(data))
     named_regions.extend(_native_editor_ranges(
         dev_rom_path, experimental_page_tile16=experimental_page_tile16))
+    # A dev ROM too small to hold bank $45 has no palette records to edit;
+    # granting nothing there is the conservative outcome.
+    if ow_palette_tables and len(data) >= OW_PALETTE_TABLE_RANGES[-1][2]:
+        named_regions.extend(OW_PALETTE_TABLE_RANGES)
     _validate_disjoint_named_ranges(named_regions, "editor-managed regions")
 
     return [
@@ -2279,6 +2357,10 @@ def _validate_expanded_hooks_disjoint_from_editor_regions(
             if _bounded_before_oost(root, hook, physical, region_start, region_end, semantic_defines):
                 continue
             if _bounded_before_native_authoring_metadata(
+                root, hook, physical, region_start, region_end
+            ):
+                continue
+            if _bounded_before_ow_palette_tables(
                 root, hook, physical, region_start, region_end
             ):
                 continue
@@ -2849,7 +2931,8 @@ def generate_manifest(
             dev_rom_path
         )
         editor_regions = derive_editor_managed_regions(
-            dev_rom_path, experimental_page_tile16=experimental_page_tile16)
+            dev_rom_path, experimental_page_tile16=experimental_page_tile16,
+            ow_palette_tables=defines.get("ENABLE_OW_AUX_EXTENSION") == 1)
         if exact_mode:
             # Exact spans: check every byte, in every bank, against every
             # range Yaze writes.
@@ -2879,6 +2962,12 @@ def generate_manifest(
             ),
             "regions": editor_regions,
         }
+        if any(region["start"] == "0x45F400" for region in editor_regions):
+            manifest["editor_managed_regions"]["description"] += (
+                " The overworld palette extension's input-ROM Main/Aux/Anim/"
+                "PalSet records ($45F400-$45F85F, $45F900-$45FFFF) are "
+                "editor-managed."
+            )
 
     if experimental_page_tile16 and "editor_managed_regions" in manifest:
         manifest["editor_managed_regions"]["description"] += (
