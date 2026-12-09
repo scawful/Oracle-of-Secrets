@@ -123,6 +123,7 @@ Sprite_EonOwl_Prep:
   LDA.b $8A : CMP.b #$0E : BNE .NotGaebora
     LDA.b #$20 : STA.w SprTimerA, X
     LDA.b #$03 : STA.w SprAction, X
+    STZ.w SprMiscB, X ; tellings this screen entry (KaeporaGaebora)
   .NotGaebora
   ; Second Abyss appearance (msg $E6): Forest of Dreams north ($50, scawful
   ; 2026-11-28). Requires Moon Pearl; once per save; hidden once Link has the
@@ -187,6 +188,7 @@ Sprite_EonOwl_Main:
   EonOwl_Idle:
   {
     %PlayAnimation(0,1,16)
+    JSR EonOwl_CarrySetIfLinkFree : BCC .not_too_close
     JSR EonOwl_CarrySetIfLinkNear : BCC .not_too_close
       %GotoAction(1)
     .not_too_close
@@ -244,8 +246,16 @@ Sprite_EonOwl_Main:
   KaeporaGaebora:
   {
     %PlayAnimation(0,0,1)
+    ; Tester 2026-12-09 (b95): each "Nope, tell me again" reopened $146 after
+    ; one frame of control, so Link crept 1-2 px per box; at the door the box
+    ; opened during the entry spotlight (module $0F) and the game hit BRK.
+    ; Talk only in normal overworld play, and at most twice per screen entry
+    ; (the telling and one retelling); then wait silently for the next entry.
+    JSR EonOwl_CarrySetIfLinkFree : BCC .not_ready
+    LDA.w SprMiscB, X : CMP.b #$02 : BCS .not_ready
     JSR EonOwl_DistToPlayer : CMP.b #$50 : BCC .not_ready
       LDA.w SprTimerA, X : BNE .not_ready
+        INC.w SprMiscB, X
         %ShowUnconditionalMessage($146)
         %GotoAction(4)
     .not_ready
@@ -354,6 +364,21 @@ endif
     .wait
     RTS
   }
+}
+
+; Carry set only in normal overworld play (module $09, submodule $00). A box
+; opened in any other module (door spotlight $0F, area load, transition)
+; returns to a broken module state; from $0F it crashed the game.
+; M=8, keeps X.
+EonOwl_CarrySetIfLinkFree:
+{
+  LDA.b $10 : CMP.b #$09 : BNE .busy
+  LDA.b $11 : BNE .busy
+    SEC
+    RTS
+  .busy
+  CLC
+  RTS
 }
 
 ; Carry set when Link is within !EonOwl_TalkDistance px of the Owl on both
