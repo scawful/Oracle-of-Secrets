@@ -1503,63 +1503,82 @@
     {
       "bank": "expanded",
       "id": 299,
-      "text": ""
+      "text": "The railhead caved in on my[2]crew! Shift that rubble and[3]we can dig them out."
     },
     {
       "bank": "expanded",
       "id": 300,
-      "text": ""
+      "text": "This trail runs south to the[2]mines. Watch for hooded Garo[3]after dark, traveler."
     },
     {
       "bank": "expanded",
       "id": 301,
-      "text": ""
+      "text": "Our camp keeps the coast road.[2]The Shrine of Power waits[3]past the lava ridge."
     },
     {
       "bank": "expanded",
       "id": 302,
-      "text": ""
+      "text": "The big Gorons say the Shrine[2]makes you super strong![3]I'm gonna go when I'm big!"
     },
     {
       "bank": "expanded",
       "id": 303,
-      "text": ""
+      "text": "Mmf? I'm not a boulder![2]Just napping in the sun.[3]Roll along, friend."
     },
     {
       "bank": "expanded",
       "id": 304,
-      "text": ""
+      "text": "Hooded watchmen haunt the[2]valley past the gorge. They[3]vanish in a burst of flame."
     },
     {
       "bank": "expanded",
       "id": 305,
-      "text": ""
+      "text": "Hup! Hah! Bare hands won't[2]budge that mine rubble. Try[3]the Shrine of Power."
     },
     {
       "bank": "expanded",
       "id": 306,
-      "text": ""
+      "text": "Now that's a grip! Go show[2]the mine rubble who's boss!"
     },
     {
       "bank": "expanded",
       "id": 307,
-      "text": ""
+      "text": "From up here you can see the[2]whole coast. Old stairs climb[3]the northeast mesa."
     },
     {
       "bank": "expanded",
       "id": 308,
-      "text": ""
+      "text": "You can see me? My spirit is[2]bound to this altar. Ease my[3]grief, and let me rest."
     },
     {
       "bank": "expanded",
       "id": 309,
-      "text": ""
+      "text": "My crew is trapped below![2]Get them out, and we'll get[3]this line running again."
     },
     {
       "bank": "expanded",
       "id": 310,
-      "text": ""
+      "text": "You came for us! The rails[2]past here are buried deep.[3]Watch your step, friend."
     }
   ],
+  "overflow": {
+    "primary_tail_reserve": 600,
+    "slots": [
+      {
+        "before_label": "Manta_CarryRiderOrbs_Long",
+        "end": "0x76EFFF",
+        "name": "bank76_freed_wardrobe",
+        "owner": "Freed by the wardrobe cut (73653c041); Config/allocation_ownership.json message_overflow_bank76. $76F000-$76F05F unassigned; Twin Cloud Mantas tail (Sprites/Bosses/boss_bank_tails.asm org $76F060) follows",
+        "start": "0x768000"
+      },
+      {
+        "before_label": "AbyssGbcSpr_Bank6AStart",
+        "end": "0x6A87FF",
+        "name": "bank6a_goron_region",
+        "owner": "goron-region lane: Items/heavy_sword.asm asserts pc() <= $6A8380; AbyssGbcSpr_Bank6AStart (abyss_gbc_sprites_data.asm) starts at $6A8800",
+        "start": "0x6A8380"
+      }
+    ]
+  },
   "version": 1
 }

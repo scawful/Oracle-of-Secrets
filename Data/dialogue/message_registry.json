@@ -484,7 +484,7 @@
       "status": "occupied",
       "expected_content": "authored",
       "owner": "goron-cast-dialogue",
-      "purpose": "Kalyxo Goron cast lines, one per speaker, approved by scawful 2026-12-08 ('Use the drafts', handoffs/goron_dialogue_fix_2026-12-08/OPTIONS.md): 0x2B8 Mine Foreman ($36); 0x2B9 Desert Guide; 0x2BA Outpost Camp Elder; 0x2BB Young Goron; 0x2BC Curled Boulder; 0x2BD Garo-rumor Scout; 0x2BE/0x2BF Punch Trainer (no Glove / Glove); 0x2C0 Cliff Scout; 0x2C1 Darmani spirit; 0x2C2 D6 Foreman ($98); 0x2C3 D6 B2 crew. Hosted in the Bank $6A goron-region slice (Core/goron_dialogue_pack.asm, $6A8380..$6A87FF) and installed into $7F71C0+($2B8..$2C3)*3 via MinishTutorialPointers to preserve Bank $2F headroom."
+      "purpose": "Kalyxo Goron cast lines, one per speaker, approved by scawful 2026-12-08 ('Use the drafts', handoffs/goron_dialogue_fix_2026-12-08/OPTIONS.md): 0x2B8 Mine Foreman ($36); 0x2B9 Desert Guide; 0x2BA Outpost Camp Elder; 0x2BB Young Goron; 0x2BC Curled Boulder; 0x2BD Garo-rumor Scout; 0x2BE/0x2BF Punch Trainer (no Glove / Glove); 0x2C0 Cliff Scout; 0x2C1 Darmani spirit; 0x2C2 D6 Foreman ($98); 0x2C3 D6 B2 crew. Text lives in expanded_messages.json like any other expanded message; message-source-sync keeps the IDs that no longer fit Bank $2F in the overflow slots (overflow.slots) and MessageOverflow_InstallPointers points them there (2026-12-08; replaced Core/goron_dialogue_pack.asm)."
     }
   ]
 }
