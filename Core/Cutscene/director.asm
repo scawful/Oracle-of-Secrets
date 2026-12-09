@@ -72,6 +72,8 @@ CsDir_LinkPoseTmr = $7FF79A ; byte: countdown holding Link $02DA pose
 CsDir_LinkPoseVal = $7FF79B ; byte: Link $02DA pose value (e.g. 1=item raise)
 CsDir_EmoteAny    = $7FF79C ; byte: non-zero when >=1 emote slot active
 CsDir_LastMod     = $7FF79D ; byte: $10 module sanity check (auto-cancel on warp)
+CsDir_HitStopTmr  = $7FF79E ; byte: global sprite-freeze frames; CineFx_FrameTick
+                            ; (Sprites/Bosses/ganondorf_cinema.asm) re-arms $0FC1
 
 ; Two independent floating OAM emote slots ($7FF7A0..$7FF7AF, 8 bytes each):
 ;   +0 = type (0=free, 1=Exclaim, 2=Note, 3=Sparkle, 4=Sweat)
