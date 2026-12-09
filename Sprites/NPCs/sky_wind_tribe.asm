@@ -86,13 +86,6 @@ Sprite_WindTribe_Prep:
     PLB : RTL
 
   .allowed
-if defined("SKY_D8_GATE_DEFINED")
-  ; 1.0: every Wind Tribe line is placeholder $013B -> hidden unless ENABLE_SKY_TALKERS.
-  JSL SkyTalker_ShouldHide|$800000 : BCC +
-    STZ.w SprState, X
-    PLB : RTL
-  +
-endif
   JSL WindTribe_EnsureVramLoaded
   ; If SprSubtype was already set nonzero (e.g. UW b0/b1 subtype or test), honor it.
   LDA.w SprSubtype, X : BEQ +

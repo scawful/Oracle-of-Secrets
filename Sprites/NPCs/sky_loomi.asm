@@ -164,13 +164,6 @@ endif
   STA.w SprSubtype, X
 
   .have_subtype
-if defined("SKY_D8_GATE_DEFINED")
-  ; 1.0: no placeholder Sky talkers; one Elder (temple or OW $86).
-  JSL SkyTalker_ShouldHide|$800000 : BCC +
-    STZ.w SprState, X
-    PLB : RTL
-  +
-endif
 if !ENABLE_MINISH_WORLD_CONTENT == 1
   JSL MinishWorld_NormalizeSubtype
 else

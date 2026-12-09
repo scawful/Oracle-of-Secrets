@@ -792,40 +792,18 @@ if read2($0F8116) == $0000 && read2($0F9E16) == $FFFF
   pullpc
 endif
 
-; Expanded Entrance $89: OW $84 Loomi Temple door (tile16 (15..16,7), cell $039E)
-; -> Loomi Temple room $0129 (Elder Gentari: Tempest Harp + Roc's Cape Lv2).
-; Single-screen NW quadrant (layout=0, south door at (14,26)); OOSX Exit row $52
-; returns to $84. Only once $0129 exists (OOSR v1 header ptr $22:8252 != 0), so a
-; base ROM without the room keeps the door inert. Expanded slot #6 holds the cell.
-; Conditional-init yields once Yaze saves Ent $89 / slot #6 in the base ROM.
+; OW $84 Loomi Temple door (tile16 (15..16,7), cell $039E) -> Ent $89 -> room $0129.
+; Ent $89 (bank $0F rows) and the $0129 room are Yaze-owned: written natively with
+; z3ed (dungeon-set-entrance, room header/objects/sprites), never from ASM. This
+; block only fills expanded OW entrance slot #6 ($5E:8000 table, ASM-initialized
+; while OOSX is absent) once $0129 has a header (OOSR v1 ptr $22:8252 != 0), so a
+; base ROM without the room keeps the door inert. OOSX Exit row $52 returns to $84.
 if read2($228252) != $0000
   if read4($68A000) != $58534F4F && read2($5E800C) == $FFFF && read2($5E810C) == $FFFF && read1($5E8206) == $FF
     pushpc
     org $5E800C : dw $0084                               ; slot #6 screen
     org $5E810C : dw $039E                               ; slot #6 cell (left door half)
     org $5E8206 : db $89                                 ; slot #6 -> Ent $89
-    pullpc
-  endif
-  if read2($0F8112) == $0000 && read2($0F9E12) == $FFFF
-    pushpc
-    org $0F8112 : dw $0129                               ; Room ($0F:8000 + $89*2)
-    org $0F8648 : db $24, $24, $24, $25, $12, $12, $12, $13 ; ScrollEdge ($0F:8200 + $89*8, NW quad)
-    org $0F8B12 : dw $1200                               ; XScroll ($0F:8A00 + $89*2)
-    org $0F8D12 : dw $2410                               ; YScroll ($0F:8C00 + $89*2)
-    org $0F8F12 : dw $24D8                               ; YPos ($0F:8E00 + $89*2)
-    org $0F9112 : dw $1278                               ; XPos ($0F:9000 + $89*2)
-    org $0F9312 : dw $0087                               ; CamY ($0F:9200 + $89*2)
-    org $0F9512 : dw $007F                               ; CamX ($0F:9400 + $89*2)
-    org $0F9689 : db read1($220000|(read2($228252)+2)) ; Blockset ($0F:9600 + $89) = $0129 header byte 2
-    org $0F9789 : db $00                                 ; Floor ($0F:9700 + $89)
-    org $0F9889 : db $FF                                 ; Dungeon ($0F:9800 + $89 = none)
-    org $0F9989 : db $01                                 ; Door ($0F:9900 + $89 = walk up from south door)
-    org $0F9A89 : db $00                                 ; LadderBG ($0F:9A00 + $89)
-    org $0F9B89 : db $00                                 ; Scrolling ($0F:9B00 + $89)
-    org $0F9C89 : db $00                                 ; ScrollQuad ($0F:9C00 + $89 = NW quad)
-    org $0F9E12 : dw $0000                               ; Exit ($0F:9D00 + $89*2)
-    org $0F9F89 : db $1B                                 ; Music ($0F:9F00 + $89, Wind Tribe temple)
-    org $0FA089 : db $00                                 ; Extra ($0F:A000 + $89)
     pullpc
   endif
 endif
