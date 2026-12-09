@@ -250,6 +250,9 @@ endif
 if read2($228000+$276) >= $8000
   assert read1(($220000|read2($228000+$276))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$276))+1)*4)) == $02, "room $13B header no longer matches kit d8_aether_sandstone"
 endif
+if read2($228000+$27E) >= $8000
+  assert read1(($220000|read2($228000+$27E))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$27E))+1)*4)) == $02, "room $13F header no longer matches kit d8_aether_sandstone"
+endif
 assert read1($00E0C3) == $00, "kit d8_aether_sandstone slot 0 source is not sheet $00"
 assert read1($00E0C5) == $11, "kit d8_aether_sandstone slot 2 source is not sheet $11"
 
