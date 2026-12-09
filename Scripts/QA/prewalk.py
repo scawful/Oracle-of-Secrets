@@ -874,7 +874,8 @@ def inspect_tile(args, room: str, x: int, y: int) -> dict:
                         "Dungeons/d3_prison_checkpoint.asm also checks capture state in $65.")
     if 0xFB1 in ids:
         handlers.append("Oracle big chest: Treasure Key (Compass bit), Dungeons/keyblock.asm "
-                        "at $01EC19 calls OOSD_CheckCompass_Long. Check the compiled cartridge.")
+                        "at $01EC19 calls OOSD_BigChestKeyCheck_Long (keyless in Wind Tribe Tower $00F7/$012E/"
+                        "$013B/$013F, else OOSD_CheckCompass_Long). Check the compiled cartridge.")
     if hashlib.sha256(args.rom.read_bytes()).hexdigest() != digest:
         raise ValueError("ROM changed during inspection")
     return {"room": room, "room_name": desc["room_name"], "tile8": [x, y], "rom_sha256": digest, "project": str(args.project_context or ""),

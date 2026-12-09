@@ -67,7 +67,7 @@
 ; group d6_goron_lower -> d6_goron_faceted: 069 0A8 0A9 0B8 0B9 0C8 0D7 0D8 0D9 0DA
 ; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B 12A 12B
 ; group d8_aether_spire -> d8_spire_marble: 090 091 092 093 094 095 096 0A0 0A6 0A7 0B0
-; group wind_tribe_temple -> d8_aether_sandstone: 0F7 12E 13B
+; group wind_tribe_temple -> d8_aether_sandstone: 0F7 12E 13B 13F
 ; group hall_of_secrets_timber -> hos_timber_a: 011 012 021 022 040 041 042 135 136 137 138 139 13A
 ; group d3_kalyxo_prison -> d3_kalyxo_prison: 054 055 070 080
 ; group d3_kalyxo_throne_059 -> d3_kalyxo_throne_059: 059
@@ -147,7 +147,7 @@ WallSel_RoomProfile:
   db $06, $26, $25, $25, $25, $28, $25, $25, $26, $25, $11, $0A, $11, $29, $2B, $25
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
   db $21, $27, $2C, $04, $11, $04, $25, $13, $25, $00, $0A, $0A, $1A, $00, $0B, $03
-  db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
+  db $00, $00, $00, $00, $00, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $0B
   db $00, $00, $00, $00, $00, $00, $00, $25, $25, $00, $00, $00, $00, $2E, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
@@ -2609,7 +2609,7 @@ WallSel_RoomSyncStyle:
   db $00, $A1, $A0, $A0, $A0, $A3, $A0, $A0, $A1, $A0, $8C, $85, $8C, $A4, $A7, $A0
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
   db $9D, $A2, $A8, $00, $8C, $00, $A0, $8E, $A0, $00, $85, $85, $92, $00, $86, $81
-  db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
+  db $00, $00, $00, $00, $00, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $86
   db $00, $00, $00, $00, $00, $00, $00, $A0, $A0, $00, $00, $00, $00, $AA, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
