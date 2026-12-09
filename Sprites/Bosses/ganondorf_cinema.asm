@@ -44,9 +44,13 @@
 ;   (3 is a dissipating bat, which must stay put).
 ; They share OBJ palette 6, so they darken, bleach and fade with the body.
 ; Spawns stop at !GCine_FxCap live sprites; a full room skips the effect.
+; CPU budget (Mesen frame-ready profile, Keep $012C, 2026-12-08): the fight
+; frame already uses ~210 of 262 scanlines with Ganondorf alone, and each live
+; spark adds ~7. At 9-12 sparks the phase change and death dropped frames
+; (tripwire lag), so at most 6 live sprites (Ganondorf + 5) and 4-spark rings.
 ; =========================================================
 
-!GCine_FxCap = 12
+!GCine_FxCap = 6
 !GCine_Spark = $06
 
 GanonCine_Bank2BStart:
@@ -550,15 +554,24 @@ GanonCine_SpawnDir:
   .vy   : db $00, $16, $20, $16, $00, $EA, $E0, $EA
 }
 
-; Y = mode (see GanonCine_SpawnDir). All eight directions. Keeps X.
+; Y = mode (see GanonCine_SpawnDir). Four cardinal sparks in opposite pairs
+; (E+W, then S+N), so a ring the sprite cap cuts short stays symmetric. Keeps X.
 GanonCine_SpawnRing:
 {
-  LDA.b #$07
+  LDA.b #$03
   .next
-    JSR GanonCine_SpawnDir : BCC .done
+    PHA
+    PHY
+    TAY : LDA.w .dirs, Y
+    PLY
+    JSR GanonCine_SpawnDir
+    PLA
+    BCC .done
     DEC A : BPL .next
   .done
   RTS
+
+  .dirs : db 6, 2, 4, 0 ; read from index 3 down: E, W, S, N
 }
 
 ; A rising spark from a random point on the lower robe.

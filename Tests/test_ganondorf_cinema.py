@@ -185,17 +185,20 @@ class GanondorfCinemaCompiledTests(unittest.TestCase):
             self.assertEqual(h.get(SPR_MISC_E + slot), kind)
             self.assertEqual(h.get(SPR_XSPEED + slot), 0)
         self.assertEqual(h.get(SPR_STATE + 5), 0x06, "Keese pop")
-        # Radial burst: eight moving sparks.
+        # Radial burst: the bat, shard and Keese are still live (4 with Ganondorf),
+        # so the 6-sprite cap leaves room for the first opposite pair, east + west.
         sparks = [s for s, t in h.spawns if t == GANON_BALL]
-        self.assertEqual(len(sparks), 8)
+        self.assertEqual(len(sparks), 2)
         for s in sparks:
             self.assertEqual(h.get(SPR_ACTION + s), 2)
             self.assertEqual(h.get(SPR_MISC_E + s), 0x06)
+        self.assertEqual(sorted((h.get(SPR_XSPEED + s), h.get(SPR_YSPEED + s)) for s in sparks),
+                         [(0x20, 0x00), (0xE0, 0x00)])
 
     def test_fx_spawns_respect_the_sprite_cap(self) -> None:
         h = self.h
         self.ganondorf(action=4, misc_f=3)
-        for slot in range(1, 12):  # 12 live sprites with Ganondorf
+        for slot in range(1, 6):  # 6 live sprites with Ganondorf: the cap (CPU budget)
             h.put(SPR_STATE + slot, 0x09)
             h.put(SPR_TYPE + slot, 0x01)
         self.call("GanonCine_OnHit")
@@ -261,7 +264,10 @@ class GanondorfCinemaCompiledTests(unittest.TestCase):
         self.ganondorf(action=6)
         h.put(SPR_TIMER_A + SLOT, 0x70)
         self.call("GanonCine_DeathTick")
-        self.assertEqual(len(h.spawns), 8)
+        # Four cardinal sparks flying out (CPU budget: Ganondorf + 5 at most).
+        self.assertEqual(len(h.spawns), 4)
+        self.assertEqual(sorted((h.get(SPR_XSPEED + s), h.get(SPR_YSPEED + s)) for s, _ in h.spawns),
+                         [(0x00, 0x20), (0x00, 0xE0), (0x20, 0x00), (0xE0, 0x00)])
 
     # --- stun sparks -------------------------------------------------------
     def test_stun_sparks_use_oam_slot_6(self) -> None:
