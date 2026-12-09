@@ -621,8 +621,13 @@ OOSX_CheckExpandedExit_NotCredits:
   LDA.l OOSX_ExitXScroll, X
   STA.b $E0 : STA.b $E2 : STA.w $011E : STA.w $0120
 
-  LDA.l OOSX_ExitYPlayer, X : STA.b $20
-  LDA.l OOSX_ExitXPlayer, X : STA.b $22
+  ; Also seed Link_Main's start-of-frame position cache ($0FC2/$0FC4). It still
+  ; holds the dungeon position: Link_Main does not run during the load or the
+  ; door walk-out, and the transition refusal that ends the walk-out restores
+  ; $20/$22 from it (Link landed off-map at the room coords and fell; Loomi
+  ; Temple $0129 -> $84, LakeSnes 2026-12-09).
+  LDA.l OOSX_ExitYPlayer, X : STA.b $20 : STA.l $7E0FC4
+  LDA.l OOSX_ExitXPlayer, X : STA.b $22 : STA.l $7E0FC2
 
   LDA.l OOSX_ExitVram, X : STA.b $84
   SEC : SBC.w #$0400 : AND.w #$0F80 : ASL A : XBA : STA.b $88
