@@ -101,6 +101,7 @@ STEP_REGISTRY: tuple[StepReg, ...] = (
         "Run review-board publication and evidence tests",
         "run_yaml",
     ),
+    StepReg("manifest-tests.yml", "test", "Run gfx review flag-server tests", "run_yaml"),
     StepReg(
         "manifest-tests.yml",
         "test",
