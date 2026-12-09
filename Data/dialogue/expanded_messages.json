@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 311,
+    "expanded": 315,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1559,6 +1559,26 @@
       "bank": "expanded",
       "id": 310,
       "text": "You came for us! The rails[2]past here are buried deep.[3]Watch your step, friend."
+    },
+    {
+      "bank": "expanded",
+      "id": 311,
+      "text": "[W:02][S:03]I am still in here. The[2]prison only wears my shape.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 312,
+      "text": "[W:02][S:03]Bring both heads down at once.[2]When I stop fighting, lower[3]your sword.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 313,
+      "text": "[W:02][S:03]Then play the Song of Healing.[2]Let me hear it.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 314,
+      "text": "You were humming![2]Better than snoring.[3]That's a start.[K]"
     }
   ],
   "overflow": {

@@ -35,6 +35,12 @@
 ; DreamPower_Script_wisdom. Its actors: the Captain's men ($D5-$D7) and
 ; Kydrog's black silhouette ($D8, his own sheet $42 in slot 1).
 ;
+; The engine also runs the Courage dream (Dream 3 "The Healing Revelation",
+; room $31; decisions.org "DECIDED Courage dream text approved: the Captain's
+; three plain lines", 2026-10-19): DreamCourage_Stage places the Captain
+; inside Kydrog's black silhouette and an unseen director that shows C1-C3
+; ($2C4-$2C6, DreamPower_Script_courage); Maple says $2C7 in the hut.
+;
 ; !ENABLE_DREAM_BED_WAKE: the script's end leaves the wake word, and the hut
 ; reload tucks Link into Maple's bed (DreamWake_TuckIntoBed); Maple sits him
 ; up and says the dream's line (maple.asm). Off, the line plays at the door.
@@ -58,6 +64,18 @@
 !DP_WalkSpeed       = $F8     ; 0.5 px per frame up
 !DP_Watchdog        = 1200    ; active frames the director holds the timer (scene ~264)
 !DreamMsg_PowerFirst = $0206  ; D2.01; D2.02-D2.05 follow
+; Courage (Dream 3): C1 ($2C4); C2 and C3 follow. OpLine adds its argument
+; to the low byte of !DreamMsg_PowerFirst, so all three stay in page $02.
+!DreamMsg_CourageFirst = $02C4
+assert (!DreamMsg_CourageFirst+2)>>8 == !DreamMsg_PowerFirst>>8, "Courage lines must share the Power lines' page"
+; In-room spots (room $31, base $0200,$0600; camera at the base from
+; DreamRoom_CourageStage, so screen x/y = these). The silhouette spans
+; x-8..x+23, y-12..y+35; the Captain (frame 3) x-4..x+19, y-10..y+13.
+!DC_SilhouetteX     = $0078   ; screen 112-143, centred on 128
+!DC_SilhouetteY     = $0050   ; screen 68-115
+!DC_CaptainX        = $0078   ; inside it, centred on 128
+!DC_CaptainY        = $005C   ; screen 82-105: his chest, inside the shape
+!DC_LinkScreenY     = $0030   ; hidden Link at screen y 48: boxes at the bottom
 
 ; Script ops: two bytes each (op, argument).
 !DP_OpWait          = $00     ; hold for argument frames
@@ -136,6 +154,20 @@ DreamPower_Script:
   db !DP_OpFlash, $00
   db !DP_OpWait, $40
   db !DP_OpEnd, $00
+; Courage (Dream 3, room $31). DreamCourage_Stage places two Captains; the
+; first op turns the later one into Kydrog's black silhouette, so the knight
+; stands inside the prison's shape before the fade-in ends. C1-C3 are the
+; Captain's lines ($2C4-$2C6 = !DreamMsg_PowerFirst + $BE..$C0).
+.courage
+  db !DP_OpFall, $00                      ; the prison's shape around him
+  db !DP_OpWait, $40                      ; the tableau after the fade-in
+  db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst   ; C1
+  db !DP_OpWait, $18
+  db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+1 ; C2
+  db !DP_OpWait, $18
+  db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+2 ; C3
+  db !DP_OpWait, $30
+  db !DP_OpEnd, $00
 .end
 assert DreamPower_Script_end-DreamPower_Script < $FF, "dream scripts must fit an 8-bit index"
 
@@ -209,6 +241,81 @@ DreamPower_Stage:
 }
 
 ; ---------------------------------------------------------
+; JSL from DreamRoom_Stage (dream_rooms.asm), Courage only, after
+; DreamRoom_CourageStage and before DreamRoom_LoadSheets (so ClearPPU uploads
+; the blank HUD). M = 8, X = 8, DB = $09 on entry; M = 8, X = 8 on exit.
+; Actors, in slot order: the Captain ($D1, drawn only), a second Captain
+; that the script's first op turns into Kydrog's black silhouette (OpFall
+; takes the highest slot), and the unseen director ($D4, DreamPower_Prep
+; starts it at DreamPower_Script_courage). Fewer than three free slots: no
+; staging; the landing and the 8 s return as before.
+DreamCourage_Stage:
+{
+  PHB : PHK : PLB
+  LDX.b #$00 : LDY.b #$00
+  .count
+    LDA.w SprState, X : BNE +
+      INY
+    +
+    INX : CPX.b #$10 : BCC .count
+  CPY.b #$03 : BCS .stage
+    PLB
+    RTL
+
+  .stage
+  LDY.b #$00                              ; actor
+  LDX.b #$00                              ; slot
+  .find
+    LDA.w SprState, X : BNE .busy
+      LDA.b #$08 : STA.w SprState, X      ; init: Prep runs in Sprite_Main
+      LDA.b #Sprite_Farore : STA.w SprType, X
+      LDA.w .subtype, Y : STA.w SprSubtype, X
+      STZ.w SprFloor, X
+      LDA.w .x_lo, Y : STA.w SprX, X
+      LDA.w .x_hi, Y : CLC : ADC.w $0FB0 : STA.w SprXH, X
+      LDA.w .y_lo, Y : STA.w SprY, X
+      LDA.w .y_hi, Y : CLC : ADC.w $0FB1 : STA.w SprYH, X
+      LDA.b #$FF : STA.w $0BC0, X         ; no room death bit
+      STZ.w $0CBA, X                      ; no key drop
+      INY : CPY.b #$03 : BCS .actors_done
+    .busy
+    INX : CPX.b #$10 : BCC .find
+  .actors_done
+
+  ; Link hidden and frozen, as in the Power scene (DreamPower_Stage).
+  REP #$20
+  LDA.b $E8 : CLC : ADC.w #!DC_LinkScreenY : STA.b $20
+  LDA.w #!DW_Live : STA.l DreamWisdom_Marker
+  LDA.w #$0000 : STA.l DreamWisdom_Watchdog
+  SEP #$20
+  STZ.b $30 : STZ.b $31                   ; no movement: the camera holds
+  STZ.b LinkState : STZ.b $5C             ; drop Link_WarpToRoom's pit state
+  LDA.b #$0C : STA.b $4B                  ; Link invisible
+  LDA.b #$01
+  STA.w $02E4                             ; frozen
+  STA.w $0FFC                             ; no menu
+  STA.w $037B                             ; no damage
+  STA.w $02F9                             ; follower not drawn
+  STZ.w $04A0                             ; no floor indicator
+  LDA.b #$00 : STA.l SongTintTimer        ; a running tint repaints the BG palette
+  STA.l DreamWisdom_Flash
+  JSR DreamWisdom_BlankHUD
+  PLB
+  RTL
+
+  .subtype ; the Captain, the Captain who becomes the silhouette, the director
+  db !DreamWisdom_SubCaptain, !DreamWisdom_SubCaptain, !DreamPower_SubFarore
+  .x_lo
+  db !DC_CaptainX&$FF, !DC_SilhouetteX&$FF, !DC_SilhouetteX&$FF
+  .x_hi
+  db !DC_CaptainX>>8, !DC_SilhouetteX>>8, !DC_SilhouetteX>>8
+  .y_lo
+  db !DC_CaptainY&$FF, !DC_SilhouetteY&$FF, !DC_SilhouetteY&$FF
+  .y_hi
+  db !DC_CaptainY>>8, !DC_SilhouetteY>>8, !DC_SilhouetteY>>8
+}
+
+; ---------------------------------------------------------
 ; JMP from Sprite_HyruleDream_Prep (subtype >= $D3). X = slot, DB = $30.
 ; Sprite init (SpritePrep_ResetProperties) has cleared the timers, SprAction,
 ; SprMiscA/B/D and SprFrame; only the subtype tells the actors apart.
@@ -225,6 +332,12 @@ DreamPower_Prep:
     LDA.w $0E40, X : AND.b #$E0 : ORA.b #$03 : STA.w $0E40, X
     RTS
   .farore
+  ; Courage: an unseen director that starts at the .courage script.
+  LDA.w CurrentDream : CMP.b #$02 : BNE .power_farore
+    LDA.b #DreamPower_Script_courage-DreamPower_Script : STA.w SprAction, X
+    LDA.b #!DP_FrameEmpty : STA.w SprFrame, X
+    RTS
+  .power_farore
   LDA.b #!DP_FrameBack : STA.w SprFrame, X
   RTS
     .man

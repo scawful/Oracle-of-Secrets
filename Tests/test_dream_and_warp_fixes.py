@@ -6,8 +6,8 @@ Covers the 4 tracked Dream / Opening / Post-Kydrog Warp technical bugs:
      Blanket_UseBedColors writes $739C/$56B5 to PAL_SPR6A + PALB_SPR6A on both
      sleep and DreamWake_TuckIntoBed).
   2. DREAM-LINK: Link hidden ($4B=$0C) in Link_WarpToRoom during Module07_15
-     fade-out, restored by Part00_RoomSprites (staying visible for Courage,
-     re-hidden by Wisdom/Power stage hooks), and kept hidden through
+     fade-out, restored by Part00_RoomSprites (re-hidden by the Wisdom,
+     Power and Courage stage hooks), and kept hidden through
      DreamReturn_Begin until DreamWisdom_ReleaseLink on Dream Hut reload.
   3. Part 0 storm bit decoupling (Overworld/storm.asm):
      - Active strictly on Kalyxo Light World ($8A < $40), excluding both Eon
@@ -580,7 +580,8 @@ class DreamAndWarpFixesTests(unittest.TestCase):
                 fx.close()
 
     def test_dream_link_part00_room_sprites_visibility_by_dream(self) -> None:
-        # Courage (CurrentDream=2, room $31): Part00_RoomSprites unhides Link ($4B=0)
+        # Courage (CurrentDream=2, room $31): Part00_RoomSprites unhides Link,
+        # DreamCourage_Stage (the Captain's scene) re-hides him ($4B=$0C)
         fx = TraceFixture(self._lib, self._dream_rom, self._dream_labels)
         try:
             fx.ram[0x10] = 0x07
@@ -592,7 +593,8 @@ class DreamAndWarpFixesTests(unittest.TestCase):
             fx.write_w(0x048E, 0x0031)
             fx.put(0x7EF3C5, 0x02)  # GameState != 0 (skip Part00 villager)
             fx.call_jsl(self._dream_labels["Call_Part00_RoomSprites"], db=0x09)
-            self.assertEqual(fx.ram[0x4B], 0x00)
+            self.assertEqual(fx.ram[0x4B], 0x0C)
+            self.assertEqual(fx.ram[0x02E4], 0x01)  # frozen for the scene
             self.assertEqual(fx.ram[0x1FF5], 0x00)
         finally:
             fx.close()
