@@ -3,7 +3,9 @@
 ; ==============================================================================
 ; GameyFireBro EoW Poe + Lantern (Data/graphics/sprites/gameyfirebro/eow_poe_lantern)
 ; wired onto unused vanilla sprite slot $B4 (0 OW / 0 Dungeon placements).
-; Bank-neutral in Bank $32 (PHB/PHK/PLB, outward calls are JSL).
+; Lives in the bank $79 sprite overflow (Sprites/all_sprites.asm). Bank $79 does
+; not mirror low WRAM, so the entries set DBR = $00 and local tables are read
+; long; outward calls are JSL.
 ;
 ; Design goals:
 ;   - Zero-lag nighttime Overworld enemy alongside Epona: no tile-collision
@@ -65,7 +67,9 @@ NightPoe_CodeStart:
 ; ------------------------------------------------------------------------------
 Sprite_NightPoe_Prep:
 {
-  PHB : PHK : PLB
+  ; Bank $79 does not mirror low WRAM: run with DBR = $00 and read this
+  ; file's tables with long addressing.
+  PHB : PEA.w $0000 : PLB : PLB
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   LDA.l $7EF3CA : CMP.b #$40 : BNE +
     JSR NightPoe_PopulateDmgTable
@@ -108,13 +112,13 @@ endif
 ; Fighter Sword = 2 dmg (3 hits vs 6 HP), Master/Arrow/Bomb = 4 dmg (2 hits),
 ; L3+ Sword/Hammer/Rods/Medallions/Silver Arrow = 1 hit, Boomerang/Hookshot = stun,
 ; Powder = immune (no slime morph over custom Poe VRAM).
-; Entry: M=8, X=8, DBR=Bank $32. Preserves X.
+; Entry: M=8, X=8, any DBR (the row is read long). Preserves X.
 NightPoe_PopulateDmgTable:
 {
   PHX
   LDX.b #$0F
 .dmg_loop
-  LDA.w .dmg_row, X
+  LDA.l .dmg_row, X
   STA.l !NightPoe_DmgTableRow, X
   DEX : BPL .dmg_loop
   PLX
@@ -171,7 +175,7 @@ if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
     JML AbyssGbcEnm_NightPoe_Long
 +
 endif
-  PHB : PHK : PLB
+  PHB : PEA.w $0000 : PLB : PLB ; DBR = $00, see Sprite_NightPoe_Prep
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
     JSR Sprite_NightPoe_Draw
 .dying
@@ -317,10 +321,13 @@ Sprite_NightPoe_Draw:
   SEP #$20
 
   ; 8-step vertical ghost float bob (-2..+2 px)
-  LDA.w SprMiscC, X : LSR #3 : AND.b #$07 : TAY
-  LDA.w .bob_y, Y : STA.b $04
+  LDA.w SprMiscC, X : LSR #3 : AND.b #$07
+  PHX
+  TAX ; the tables are in bank $79 (DBR = $00): index them with X
+  LDA.l .bob_y, X : STA.b $04
+  PLX
   STZ.b $05
-  BPL .bob_pos
+  BIT.b $04 : BPL .bob_pos
     DEC.b $05
 .bob_pos
   REP #$20
@@ -348,8 +355,12 @@ Sprite_NightPoe_Draw:
 
   ; --- OAM Slot 1: Swinging Lantern (CHR $EE, 16x16) ---
   ; Positioned 9 px ahead of facing direction and +4 + sway px below body top.
-  LDA.w SprMiscC, X : LSR #4 : AND.b #$03 : TAY
-  LDA.w .sway_y, Y : CLC : ADC.b #$04 : STA.b $04
+  LDA.w SprMiscC, X : LSR #4 : AND.b #$03
+  PHX
+  TAX
+  LDA.l .sway_y, X
+  PLX
+  CLC : ADC.b #$04 : STA.b $04
   STZ.b $05
   LDA.w SprMiscA, X : BNE .lantern_right
     LDA.b #$F7 : STA.b $06 ; -9 px (left)

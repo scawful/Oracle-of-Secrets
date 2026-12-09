@@ -52,7 +52,9 @@ Sprite_Keese_Long:
   LDA.w ROOM+1 : BNE .legacy_d4
   JML D4Warden_Long
   .legacy_d4
-  PHB : PHK : PLB
+  ; Bank $79 does not mirror low WRAM: run with DBR = $00 and read this
+  ; file's tables (and vampire_bat.asm's) with long addressing.
+  PHB : PEA.w $0000 : PLB : PLB
   LDA.w SprSubtype, X : CMP.b #$02 : BEQ .vampire_bat
     ; Keep drawing Keese while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
     ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
@@ -90,7 +92,7 @@ Sprite_Keese_Prep:
   LDA.w ROOM+1 : BNE .legacy_d4
   JML D4Warden_Prep
   .legacy_d4
-  PHB : PHK : PLB
+  PHB : PEA.w $0000 : PLB : PLB ; DBR = $00, see Sprite_Keese_Long
   JSL D4Warden_RestoreKeeseDamageTable_Long
   LDA.b #$80 : STA.w SprDefl, X
   LDA.b #$30 : STA.w SprTimerC, X
@@ -211,9 +213,14 @@ Keese_NextLeg:
     RTS
   .wander
   STZ.w SprMiscE, X
-  JSL GetRandomInt : AND.b #$07 : TAY
-  LDA.w .wander_x, Y : STA.w SprXSpeed, X
-  LDA.w .wander_y, Y : STA.w SprYSpeed, X
+  JSL GetRandomInt : AND.b #$07
+  PHX
+  TAX ; heading 0-7 (the tables are in bank $79: index them with X)
+  LDA.l .wander_y, X : TAY
+  LDA.l .wander_x, X
+  PLX
+  STA.w SprXSpeed, X
+  TYA : STA.w SprYSpeed, X
   ; 32 to 63 frames
   JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #$20 : STA.w SprTimerA, X
   RTS
@@ -260,7 +267,10 @@ Sprite_Keese_Draw:
     LDA.b #$00
   .frame_ok
   TAY ; Animation Frame
-  LDA .start_index, Y : STA $06
+  PHX
+  TYX ; the tables are in bank $79: index them with X
+  LDA.l .start_index, X : STA $06
+  PLX
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
     LDA.w SprFlash, X : ASL A : BRA .apply_flash
   .dying_flash
@@ -273,7 +283,7 @@ Sprite_Keese_Draw:
   +
 
   PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
+  TYX : LDA.l .nbr_of_tiles, X : TAX ;amount of tiles -1
   LDY.b #$00
   .nextTile
 
@@ -287,10 +297,10 @@ Sprite_Keese_Draw:
 
   REP #$20
 
-  LDA $00 : CLC : ADC .x_offsets, X : STA ($90), Y
+  LDA $00 : CLC : ADC.l .x_offsets, X : STA ($90), Y
   AND.w #$0100 : STA $0E
   INY
-  LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
+  LDA $02 : CLC : ADC.l .y_offsets, X : STA ($90), Y
   CLC : ADC #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_screen_y
@@ -304,19 +314,19 @@ Sprite_Keese_Draw:
 
   ; If SprMiscA != 0, then use 4th sheet
   LDA.b $09 : BEQ +
-    LDA .chr_2, X : STA ($90), Y
+    LDA.l .chr_2, X : STA ($90), Y
     JMP ++
   +
-  LDA .chr, X : STA ($90), Y
+  LDA.l .chr, X : STA ($90), Y
   ++
   INY
-  LDA .properties, X : EOR $08 : STA ($90), Y
+  LDA.l .properties, X : EOR $08 : STA ($90), Y
 
   PHY
 
   TYA : LSR #2 : TAY
 
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
+  LDA.l .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
 
   PLY : INY
 

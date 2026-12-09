@@ -671,6 +671,22 @@
       "source_set": "shared",
       "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
     },
+    "shared:Sprites/Enemies/helmet_chuchu.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/helmet_chuchu.asm"
+    },
+    "shared:Sprites/Enemies/keese.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/keese.asm"
+    },
+    "shared:Sprites/Bosses/vampire_bat.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/vampire_bat.asm"
+    },
+    "shared:Sprites/Enemies/night_poe.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/night_poe.asm"
+    },
     "shared:Dungeons/gbc_dungeon_mechanics.asm": {
       "source_set": "shared",
       "path": "Dungeons/gbc_dungeon_mechanics.asm"
@@ -4908,26 +4924,30 @@
       ]
     },
     {
-      "id": "wardrobe_sheet_bank79",
-      "owner": "Wardrobe Slot 05 (TP ZELDA) 4BPP sheet + 3x32 B SP-7 mail palettes ($798000-$79F05F)",
+      "id": "sprite_overflow_bank79",
+      "owner": "Sprite code overflow for banks $30-$32: Keese + Vampire Bat, Helmet ChuChu, Night Poe ($798000-$79F05F; freed by the wardrobe cut, scawful 2026-12-08)",
       "space": "snes_rom",
       "base": 7962624,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
-        "DISABLE_MENU": 0
+        "DISABLE_SPRITES": 0
       },
-      "lifetime": "Read-only ROM Bank $79 (PC 0x3C8000..0x3CFFFF): $7000 B 4BPP Link graphics sheet at $798000..$79EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $79F000..$79F05F.",
-      "reset": "Read-only ROM.",
+      "lifetime": "Read-only code and tables in ROM bank $79 (PC 0x3C8000..0x3CF05F). Slices chain in include order from Bank79SpriteOverflow_Start; each slice asserts pc() <= $79F060. Bank $79 does not mirror low WRAM: entries set DBR = $00 and read their own tables long.",
+      "reset": "Bounded by assert pc() <= $79F060 ($79F060..$79FFFF is d8_boss_storm_bank79_tail).",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Core/Generated/wardrobe_sheets.asm"
+        "shared:Sprites/all_sprites.asm",
+        "shared:Sprites/Enemies/keese.asm",
+        "shared:Sprites/Bosses/vampire_bat.asm",
+        "shared:Sprites/Enemies/helmet_chuchu.asm",
+        "shared:Sprites/Enemies/night_poe.asm"
       ],
       "aliases": [],
       "anchors": [
         "org $798000 ; @manifest-org-bank=$79",
-        "WardrobeSheet_05_tp_zelda:",
-        "WardrobePal_05_tp_zelda:"
+        "Bank79SpriteOverflow_Start:",
+        "Bank79SpriteOverflow_End:"
       ]
     },
     {
