@@ -53,6 +53,7 @@ SRAM_OW36_FLAG = 0x7EF280 + 0x36
 SRAM_HAMMER = 0x7EF34B
 SRAM_GLOVES = 0x7EF354
 SRAM_CRYSTALS = 0x7EF37A
+D6_CREW_FLAGS = 0x7EF448
 SRAM_ROCK_MEAT = 0x7EF38F
 SRAM_GARO_MASK = 0x7EF3AF
 SRAM_GORON_MASK = 0x7EF466
@@ -191,6 +192,7 @@ incsrc "Sprites/Enemies/deku_baba.asm"
 
 org $2C8000
 incsrc "Sprites/NPCs/goron.asm"
+incsrc "Sprites/NPCs/goron_d6_crew.asm"
 
 org $00DB00
 MmDeku_ArbiterStage:
@@ -1174,13 +1176,90 @@ class GoronVillagerCastTests(unittest.TestCase):
 
         hd7.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
         self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
-        for ham, crys, exp_msg in ((0, 0x76, 0x02C3), (1, 0x76, 0x01E2), (1, 0x77, 0x01E4)):
+        self.assertEqual(hd7.get(SPR_STATE), 0x09)
+        # The trapped Blast Veteran always says the approved rescue line $02C3;
+        # hearing it frees him (D6CrewFlags bit3) with one chime.
+        for ham, crys, exp_msg in ((0, 0x76, 0x02C3), (1, 0x76, 0x02C3), (1, 0x77, 0x02C3)):
             hd7.put(SRAM_HAMMER, ham)
             hd7.put(SRAM_CRYSTALS, crys)
             hd7.msg_log.clear()
+            hd7.put(0x012F, 0x00)
             hd7.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
             self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
             self.assertEqual(hd7.msg_log, [exp_msg])
+            self.assertEqual(hd7.get(D6_CREW_FLAGS), 0x08)
+            self.assertEqual(hd7.get(0x012F), 0x1B if ham == 0 else 0x00)
+        # Next load: he has left for the hub.
+        hd7.put(SPR_STATE, 0x09)
+        hd7.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(hd7.get(SPR_STATE), 0x00)
+
+    def test_d6_crew_rescue_hub_return_and_lever(self):
+        """$98 Foreman marks bit0; returned crew appear per bit and stay silent; $87 Brakeman frees bit1; ch3 lever follows bit1."""
+        def hub(sub, flags):
+            h = self.make_h()
+            for addr, val in ((0x10, 0x07), (0x1B, 0x01), (0xA1, 0x00), (0xA0, 0x98),
+                              (0x048F, 0x00), (0x048E, 0x98), (WORLDFLAG, 0x00),
+                              (SPR_STATE, 0x09), (SPR_SUBTYPE, sub), (D6_CREW_FLAGS, flags)):
+                h.put(addr, val)
+            h.put16(CAM_X, 0x1000)
+            h.put16(CAM_Y, 0x1200)
+            h.set_spr_pos(0x1170, 0x1390, slot=0)
+            h.put16(LINK_X, 0x1170)
+            h.put16(LINK_Y, 0x13A0)
+            h.talk_accept = True
+            h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+            return h
+
+        # Foreman (subtype 0) always present; his $02C2 records the briefing.
+        h = hub(0x00, 0x00)
+        self.assertEqual(h.get(SPR_STATE), 0x09)
+        h.put(SRAM_CRYSTALS, 0x76)
+        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+        self.assertEqual(h.msg_log, [0x02C2])
+        self.assertEqual(h.get(D6_CREW_FLAGS), 0x01)
+
+        # Returned crew: absent until rescued, then present and silent.
+        for sub, bit in ((0x04, 0x02), (0x06, 0x04), (0x02, 0x08)):
+            self.assertEqual(hub(sub, 0x0F & ~bit).get(SPR_STATE), 0x00, hex(sub))
+            h = hub(sub, bit)
+            self.assertEqual(h.get(SPR_STATE), 0x09, hex(sub))
+            h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+            self.assertEqual(h.msg_log, [])
+            self.assertEqual(h.get(D6_CREW_FLAGS), bit)
+
+        # $87 Quarry Brakeman and $B8 Lift Engineer: rescue sets their bits.
+        for room, bit in ((0x87, 0x02), (0xB8, 0x04)):
+            h = self.make_h()
+            for addr, val in ((0x10, 0x07), (0x1B, 0x01), (0xA1, 0x00), (0xA0, room),
+                              (0x048F, 0x00), (0x048E, room), (WORLDFLAG, 0x00),
+                              (SPR_STATE, 0x09), (SPR_SUBTYPE, 0x00), (D6_CREW_FLAGS, 0x01)):
+                h.put(addr, val)
+            h.put16(CAM_X, 0x1000)
+            h.put16(CAM_Y, 0x1200)
+            h.set_spr_pos(0x1170, 0x1390, slot=0)
+            h.put16(LINK_X, 0x1170)
+            h.put16(LINK_Y, 0x13A0)
+            h.talk_accept = True
+            h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+            self.assertEqual(h.get(SPR_STATE), 0x09)
+            self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+            h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+            self.assertEqual(h.msg_log, [0x02C3])
+            self.assertEqual(h.get(D6_CREW_FLAGS), 0x01 | bit)
+            h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+            self.assertEqual(h.get(SPR_STATE), 0x00)
+
+        # Hub lever ch3 in $98 follows bit1; other channels and rooms ignore it.
+        for room, sub, flags, keep in ((0x98, 3, 0x00, 0), (0x98, 3, 0x02, 1),
+                                       (0x98, 2, 0x00, 1), (0x87, 3, 0x00, 1)):
+            h = self.make_h()
+            h.put(0x048F, 0x00)
+            h.put(0x048E, room)
+            h.put(SPR_SUBTYPE, sub)
+            h.put(D6_CREW_FLAGS, flags)
+            h.run_jsl(self.labels["GoronCast_D6HubLeverVisible"], x=0)
+            self.assertEqual(int(bool(h.cpu.c)), keep, (hex(room), sub, flags))
 
     def test_darmani_lens_reveal_and_song_of_healing(self):
         for button in ("Y", "X"):
