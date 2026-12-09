@@ -7,16 +7,17 @@ exits 1 when any bank is below the fail floor or a bank line is missing.
 A bank below the warn floor still passes, with WARN in the summary.
 
 Banks $2B (Items), $2C (Dungeons) and $2D (Menu page 3) print the same line
-before their limit asserts. They are reported, never failed: they are packed
-up to fixed owners, and the assert already stops an overflow. A report bank
-that a flag set leaves out is skipped.
+before their limit asserts, and so does the bank $79 sprite overflow
+($798000-$79F05F, Sprites/all_sprites.asm). They are reported, never failed:
+they are packed up to fixed owners, and the assert already stops an overflow.
+A report bank that a flag set leaves out is skipped.
 """
 import argparse
 import re
 import sys
 
 BANKS = ("30", "31", "32")
-REPORT_BANKS = ("2B", "2C", "2D", "34")
+REPORT_BANKS = ("2B", "2C", "2D", "34", "79")
 WARN_BELOW = 512
 FAIL_BELOW = 64
 LINE = re.compile(r"^Bank([0-9A-Fa-f]{2}) Free Space: (-?\d+) bytes\s*$")

@@ -104,12 +104,14 @@ Sprite_VampireBat_Draw:
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA.w SprFrame, X : TAY ;Animation Frame
-  LDA .start_index, Y : STA $06
+  ; Runs from bank $79 with DBR = $00 (Sprite_Keese_Long): read the tables
+  ; with long addressing, indexed by X.
   LDA.w SprFlash, X : STA $08
-
+  LDA.w SprFrame, X ;Animation Frame
   PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
+  TAX
+  LDA.l .start_index, X : STA $06
+  LDA.l .nbr_of_tiles, X : TAX ;amount of tiles -1
   LDY.b #$00
   .nextTile
 
@@ -123,10 +125,10 @@ Sprite_VampireBat_Draw:
 
   REP #$20
 
-  LDA $00 : CLC : ADC .x_offsets, X : STA ($90), Y
+  LDA $00 : CLC : ADC.l .x_offsets, X : STA ($90), Y
   AND.w #$0100 : STA $0E
   INY
-  LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
+  LDA $02 : CLC : ADC.l .y_offsets, X : STA ($90), Y
   CLC : ADC #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_screen_y
@@ -137,15 +139,15 @@ Sprite_VampireBat_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : STA ($90), Y
+  LDA.l .chr, X : STA ($90), Y
   INY
-  LDA .properties, X : ORA $08 : STA ($90), Y
+  LDA.l .properties, X : ORA $08 : STA ($90), Y
 
   PHY
 
   TYA : LSR #2 : TAY
 
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
+  LDA.l .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
 
   PLY : INY
 
