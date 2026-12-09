@@ -45,6 +45,26 @@ class BankHeadroomTest(unittest.TestCase):
         self.assertIn("$2C 600 B", summary)
         self.assertNotIn("$2D", summary)
 
+    def test_trailing_text_after_bytes_is_parsed(self):
+        # Real prints from Overworld/overworld.asm and Core/quest_bank6b.asm.
+        text = (L13.replace("Bank30 Free Space: 24", "Bank30 Free Space: 900")
+                + "Bank34 Free Space: 20 bytes (before Wayward slice $34BC00)\n"
+                + "Bank6B Free Space: 141 bytes (before Weather $6BB600)\n")
+        code, summary = bh.evaluate(bh.parse(text))
+        self.assertEqual(code, 0)
+        self.assertIn("$34 20 B LOW", summary)
+        self.assertIn("$6B 141 B LOW", summary)
+
+    def test_prefixed_and_hex_lines_are_ignored(self):
+        free = bh.parse("OOSI Bank69 Free Space: 4569 bytes\n"
+                        "ExpandedObjects Bank73 Free Space ($73D000): 11508 bytes\n"
+                        "Bank07 Free Space: 07FF3A\n")
+        self.assertEqual(free, {})
+
+    def test_summary_says_editor_banks_are_not_checked(self):
+        _, summary = bh.evaluate({"30": 900, "31": 900, "32": 900})
+        self.assertIn("editor-owned banks not checked", summary)
+
 
 if __name__ == "__main__":
     unittest.main()

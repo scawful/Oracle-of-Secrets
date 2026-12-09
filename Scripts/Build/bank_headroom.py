@@ -6,21 +6,30 @@ This reads those lines from the assembler log, prints one summary line, and
 exits 1 when any bank is below the fail floor or a bank line is missing.
 A bank below the warn floor still passes, with WARN in the summary.
 
-Banks $2B (Items), $2C (Dungeons) and $2D (Menu page 3) print the same line
-before their limit asserts, and so does the bank $79 sprite overflow
-($798000-$79F05F, Sprites/all_sprites.asm). They are reported, never failed:
-they are packed up to fixed owners, and the assert already stops an overflow.
-A report bank that a flag set leaves out is skipped.
+Banks $2B (Items), $2C (end of Sprites/all_sprites.asm), $2D (Menu page 3),
+$34 (Overworld, before the Wayward slice) and $6B (quest bank, before Weather)
+print the same line before their limit asserts, and so does the bank $79
+sprite overflow ($798000-$79F05F, Sprites/all_sprites.asm). They are reported,
+never failed: they are packed up to fixed owners, and the assert already stops
+an overflow. A report bank that a flag set leaves out is skipped. Text after
+"bytes", such as "(before Weather $6BB600)", is allowed.
+
+Only bare "BankNN Free Space:" lines are read. Prefixed lines such as
+"OOSI Bank69 ..." or "ExpandedObjects Bank73 ..." are not.
+
+Editor-owned banks ($20, $25-$28, $3E/$3F: maps, Tile32, collision, rooms)
+are not read here. Their headroom belongs to yaze data and is not code space.
 """
 import argparse
 import re
 import sys
 
 BANKS = ("30", "31", "32")
-REPORT_BANKS = ("2B", "2C", "2D", "34", "79")
+REPORT_BANKS = ("2B", "2C", "2D", "34", "6B", "79")
 WARN_BELOW = 512
 FAIL_BELOW = 64
-LINE = re.compile(r"^Bank([0-9A-Fa-f]{2}) Free Space: (-?\d+) bytes\s*$")
+LINE = re.compile(r"^Bank([0-9A-Fa-f]{2}) Free Space: (-?\d+) bytes\b.*$")
+EDITOR_NOTE = "editor-owned banks not checked (yaze data, not code)"
 
 
 def parse(text):
@@ -54,7 +63,7 @@ def evaluate(free, warn_below=WARN_BELOW, fail_below=FAIL_BELOW):
             parts.append(f"${bank} {n} B" + (" LOW" if n < warn_below else ""))
     verdict = "FAIL" if failed else ("WARN" if warned else "OK")
     summary = (f"bank headroom {verdict}: " + ", ".join(parts)
-               + f" (warn <{warn_below} B, fail <{fail_below} B)")
+               + f" (warn <{warn_below} B, fail <{fail_below} B; {EDITOR_NOTE})")
     return (1 if failed else 0), summary
 
 
