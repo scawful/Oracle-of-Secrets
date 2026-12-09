@@ -1052,7 +1052,11 @@ class FortressCompiled65816Tests(unittest.TestCase):
                 [0] * 15,
                 "Ganondorf_Intro must black live $7EC6C2 before fade-in",
             )
-            # Run 16 fade steps (even frames) -> live $7EC6C2 reaches exact GanondorfPalette!
+            # Skip the hidden gather beat (SprMiscA 1) to the materialize beat
+            # (SprMiscA 2, ganondorf_cinema.asm). Run 16 fade steps (even frames)
+            # -> live $7EC6C2 reaches exact GanondorfPalette!
+            h.put(0x7E0DA0 + slot, 0x02)
+            h.put(0x7E0DF0 + slot, 0x40)
             h.put(0x7E001A, 0x00)
             for _ in range(16):
                 h.call("Ganondorf_Intro", x=slot, db=0x2A, long_call=False)
