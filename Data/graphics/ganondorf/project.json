@@ -134,8 +134,8 @@
         16,
         16
       ],
-      "pixel_sha256": "d232d489befa92467aca312fabaefce35709ae8300e1e6bfe774f1275e71926a",
-      "approved_input_sha256": "66629dded646833def44445f496647b7ce76a511757d795f995e4c29a4f41b2d"
+      "pixel_sha256": "f97415e0c4cbae615af7960797d6aea48ffd0f0fb5869be7b59540a198e630e8",
+      "approved_input_sha256": "f97415e0c4cbae615af7960797d6aea48ffd0f0fb5869be7b59540a198e630e8"
     },
     {
       "id": "ball_b",
@@ -148,8 +148,8 @@
         16,
         16
       ],
-      "pixel_sha256": "cb6c640b66bfb12db018d7494261af2d3c2360817504dacd7b323a1b145bb750",
-      "approved_input_sha256": "ac7f32277d4d07ed66c929a43136f21accec7b9753c058af7bccb35aa3e5b8c7"
+      "pixel_sha256": "9b4d4ff4a2c292b1bd5be85f46981566f19fb10276e4c98877ffdfddfd96870a",
+      "approved_input_sha256": "9b4d4ff4a2c292b1bd5be85f46981566f19fb10276e4c98877ffdfddfd96870a"
     },
     {
       "id": "cast_ready",
@@ -318,6 +318,48 @@
       ],
       "pixel_sha256": "2e731323840f80b0a24f23d6cc072e09ea89d2b41f1729d52dd812d917f85c3f",
       "approved_input_sha256": "3b2325d60a7eda60eb9a321bc0bf3891b78b12e59e2af27b8b5b44fc7e2b1065"
+    },
+    {
+      "id": "spark_a",
+      "kind": "effect",
+      "cell": [
+        5,
+        2
+      ],
+      "size": [
+        16,
+        16
+      ],
+      "pixel_sha256": "36e114b136bae3293d0932077ef1f233d33151d0a3b66d9088215453974c574a",
+      "approved_input_sha256": "36e114b136bae3293d0932077ef1f233d33151d0a3b66d9088215453974c574a"
+    },
+    {
+      "id": "spark_b",
+      "kind": "effect",
+      "cell": [
+        6,
+        2
+      ],
+      "size": [
+        16,
+        16
+      ],
+      "pixel_sha256": "fc469611a4146696c3052dfb8f020dfe7dd0dae6ca1550f1ae39973b2f7d331e",
+      "approved_input_sha256": "fc469611a4146696c3052dfb8f020dfe7dd0dae6ca1550f1ae39973b2f7d331e"
+    },
+    {
+      "id": "smash_a",
+      "kind": "effect",
+      "cell": [
+        7,
+        2
+      ],
+      "size": [
+        16,
+        16
+      ],
+      "pixel_sha256": "4c6aec68b7920a738514408958ea2208aeb437ece4f13889e6ff2ad4b505a054",
+      "approved_input_sha256": "4c6aec68b7920a738514408958ea2208aeb437ece4f13889e6ff2ad4b505a054"
     }
   ],
   "runtime": {
@@ -343,7 +385,10 @@
       "recover_half",
       "bat_up",
       "bat_mid",
-      "bat_down"
+      "bat_down",
+      "spark_a",
+      "spark_b",
+      "smash_a"
     ],
     "body_offset": [
       -8,

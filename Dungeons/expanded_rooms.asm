@@ -360,8 +360,8 @@ OOSR_DoorOverrides:
   dw $0038 : db !OOSR_DOOR_WEST                      : dw $012A : dw $0000 ; 0x038 W0 Upper -> 0x12A E6 (keeps W2->0x037)
   dw $0147 : db !OOSR_DOOR_NORTH                     : dw $0148 : dw $0000 ; 0x147 N0 Shutter -> 0x148 S6 Vault
   dw $0148 : db !OOSR_DOOR_SOUTH                     : dw $0147 : dw $0000 ; 0x148 S6 Door -> 0x147 N0 Gallery
-  dw $0030 : db !OOSR_DOOR_NORTH                     : dw $012C : dw $0000 ; 0x030 N0 Curtain -> 0x12C S6 Shutter (LW Ganondorf)
-  dw $012C : db !OOSR_DOOR_SOUTH                     : dw $0030 : dw $0000 ; 0x12C S6 Shutter -> 0x030 N0 Curtain
+  dw $0030 : db !OOSR_DOOR_NORTH|!OOSR_DOOR_ANY_QUAD : dw $012C : dw $0000 ; 0x030 N1 Curtain -> 0x12C S7 Shutter (LW Ganondorf)
+  dw $012C : db !OOSR_DOOR_SOUTH|!OOSR_DOOR_ANY_QUAD : dw $0030 : dw $0000 ; 0x12C S7 Shutter -> 0x030 N1 Curtain
   ; 9 reserved expansion slots + terminator (65 bytes)
   fillbyte $FF : fill 65
 

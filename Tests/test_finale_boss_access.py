@@ -1,9 +1,11 @@
 """Final Boss Sequences (Lane D) source and compiled ROM contract tests.
 
 Verifies:
-1. Sprite_Ganondorf_Prep guards Final Boss song $1F ($012C) with LDA.w $0136
-   (underworld song bank loaded) matching Sprite_Kydreeok_Prep, so an overworld
-   song bank cannot crash the SPC driver and hang Module19_02_LoadMusicAndScreen.
+1. Sprite_Ganondorf_Prep guards its $012C write with LDA.w $0136 (underworld
+   song bank loaded) matching Sprite_Kydreeok_Prep, so an overworld song bank
+   cannot crash the SPC driver and hang Module19_02_LoadMusicAndScreen. Prep now
+   fades to silence ($F1) for the arrival (ganondorf_cinema.asm) and
+   Ganondorf_PlayTheme brings in Keep $0C / Sanctum $08 behind the same guard.
 2. Ganondorf_DoorGate scans for a live Sprite_Ganondorf ($D3, covering human
    Ganondorf actions 0..7 and Ganon Beast actions 8..15) before checking
    FinaleBeat, and re-arms FinaleBeat = #$40 when Kydreeok's saved kill flag
@@ -53,17 +55,31 @@ def load_symbols(sym_path: Path) -> dict[str, int]:
 
 
 class FinaleBossAccessContractTests(unittest.TestCase):
-    def test_ganondorf_prep_guards_song_1f_on_underworld_song_bank(self) -> None:
+    def test_ganondorf_prep_and_play_theme_guard_underworld_song_bank(self) -> None:
         text = GANONDORF_ASM.read_text(encoding="utf-8")
         m = re.search(r"Sprite_Ganondorf_Prep:\s*\{(.*?)^\}", text, re.M | re.S)
         self.assertIsNotNone(m, "Sprite_Ganondorf_Prep block not found")
         body = m.group(1)
         guard_pos = body.find("LDA.w $0136 : BEQ .keep_song")
-        song_pos = body.find("LDA.b #$1F : STA.w $012C")
+        song_pos = body.find("LDA.b #$F1 : STA.w $012C")  # SPC fade: the arrival starts silent
         label_pos = body.find("\n  .keep_song")
         self.assertGreater(guard_pos, 0)
         self.assertGreater(song_pos, guard_pos)
         self.assertGreater(label_pos, song_pos)
+
+        m = re.search(r"Ganondorf_PlayTheme:\s*\{(.*?)^\}", text, re.M | re.S)
+        self.assertIsNotNone(m, "Ganondorf_PlayTheme block not found")
+        body = m.group(1)
+        guard_pos = body.find("LDA.w $0136 : BEQ .keep_song")
+        keep_pos = body.find("LDA.b #$0C")
+        finale_pos = body.find("LDA.b #$08")
+        store_pos = body.find("STA.w $012C")
+        label_pos = body.find("\n  .keep_song")
+        self.assertGreater(guard_pos, 0)
+        self.assertGreater(keep_pos, guard_pos)
+        self.assertGreater(finale_pos, keep_pos)
+        self.assertGreater(store_pos, finale_pos)
+        self.assertGreater(label_pos, store_pos)
 
     def test_ganondorf_door_gate_recovers_stale_fight_and_cleared_beat(self) -> None:
         text = GANONDORF_ASM.read_text(encoding="utf-8")
@@ -126,10 +142,13 @@ class FinaleBossAccessContractTests(unittest.TestCase):
         vanilla_lookup = sym("Overworld_GetPitDestination")
         self.assertEqual(rom[resolve_pc:resolve_pc + 4], b"\x22" + vanilla_lookup.to_bytes(3, "little"))
 
-        # 3. Sprite_Ganondorf_Prep song bank guard: AD 36 01 F0 05 A9 1F 8D 2C 01
+        # 3. Sprite_Ganondorf_Prep song bank guard: AD 36 01 F0 05 A9 F1 8D 2C 01
+        #    (fade to silence; Ganondorf_PlayTheme starts the theme on the reveal)
         prep_pc = snes_to_pc(sym("Sprite_Ganondorf_Prep"))
-        prep_slice = rom[prep_pc:prep_pc + 0xE0]
-        self.assertIn(bytes([0xAD, 0x36, 0x01, 0xF0, 0x05, 0xA9, 0x1F, 0x8D, 0x2C, 0x01]), prep_slice)
+        prep_slice = rom[prep_pc:prep_pc + 0x100]
+        self.assertIn(bytes([0xAD, 0x36, 0x01, 0xF0, 0x05, 0xA9, 0xF1, 0x8D, 0x2C, 0x01]), prep_slice)
+        theme_pc = snes_to_pc(sym("Ganondorf_PlayTheme"))
+        self.assertEqual(rom[theme_pc:theme_pc + 4], bytes([0xAD, 0x36, 0x01, 0xF0]))
 
 
 if __name__ == "__main__":

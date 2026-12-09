@@ -25,12 +25,16 @@ GanonBall_Main:
   LDA.w SprState, Y : BEQ .kill_now
   LDA.w SprType, Y : CMP.b #Sprite_Ganondorf : BNE .kill_now
   JSR GanonBall_InsideArena : BCS .kill_now
-  LDA.w SprMiscB, X : BNE .to_ganondorf
+  LDA.w SprMiscB, X : BEQ .outgoing
+  CMP.b #$02 : BEQ .catching
+  BRL .to_ganondorf
 
+  .outgoing
   JSL Sprite_Move
   JSR GanonBall_CheckBackground : BEQ .outgoing_clear
     JMP GanonBall_Impact
   .outgoing_clear
+  JSR GanonMagic_TryBallTrail
   JSR GanonBall_CheckSwordReflect : BCS .exit
   JSL Sprite_CheckDamageToPlayer : BCC .exit
     JMP GanonBall_StartDissipation
@@ -39,28 +43,24 @@ GanonBall_Main:
   .exit
   RTS
 
-  .to_ganondorf
-  JSR GanonBall_AimAtGanondorf
-  JSL Sprite_Move
-  JSR GanonBall_CheckBackground : BEQ .return_clear
-    JMP GanonBall_Impact
-  .return_clear
-  JSL Sprite_SetupHitBox_Alt
-  PHX
-  LDA.w SprMiscD, X : TAX
-  JSL Sprite_SetupHitBox
-  PLX
-  JSL CheckIfHitBoxesOverlap : BCC .exit
-
+  ; SprMiscB == 2: Caught in Ganondorf's hand for 8f backhand windup before whipping back!
+  .catching
   LDY.w SprMiscD, X
-  LDA.w SprMiscC, X : BEQ .stun_ganondorf
+  LDA.w SprX, Y : STA.w SprX, X
+  LDA.w SprXH, Y : STA.w SprXH, X
+  LDA.w SprY, Y : SEC : SBC.w SprHeight, Y : STA.b $00
+  LDA.w SprYH, Y : SBC.b #$00 : STA.b $01
+  LDA.b $00 : SEC : SBC.b #$08 : STA.w SprY, X
+  LDA.b $01 : SBC.b #$00 : STA.w SprYH, X
+  LDA.w SprTimerC, X : BNE .exit
+    ; Release the backhand return toward Link!
     DEC.w SprMiscC, X
     STZ.w SprMiscB, X
     JSR GanonBall_SpeedUp
-    LDA.w SprMiscE, X : JSL Sprite_ApplySpeedTowardsPlayer
+    JSR GanonBall_AimAtLink
     JSR GanonBall_SetReturnFacing
-    ; Phase 3 Desperate Surge (parent SprMiscF <= 3): unleash twin flanking
-    ; dark-magic bolts alongside the returned golden rally orb!
+    ; Phase 3 Desperate Surge: twin flanking bolts ONLY on Ganondorf's final return stroke.
+    LDA.w SprMiscC, X : BNE .no_flank
     LDY.w SprMiscD, X
     LDA.w SprMiscF, Y : CMP.b #$04 : BCS .no_flank
       JSR GanonBall_SpawnReturnFlanks
@@ -69,6 +69,54 @@ GanonBall_Main:
     LDA.b #$29 : JSL SpriteSFX_QueueSFX3WithPan
     RTS
 
+  .to_ganondorf
+  ; 4f deflect hit-stop: hold the orb briefly on Link's blade before rocketing back.
+  LDA.w SprTimerC, X : BNE .exit
+  JSR GanonBall_AimAtGanondorf
+  JSL Sprite_Move
+  JSR GanonBall_CheckBackground : BEQ .return_clear
+    JMP GanonBall_Impact
+  .return_clear
+  JSR GanonMagic_TryBallTrail
+  ; Tight 16-bit center proximity catch: orb flies ALL THE WAY into Ganondorf's hands
+  ; (|ball_X - ganon_X| <= $0A && |ball_Y - (ganon_Y - height - 8)| <= $0C) before bounce/stun!
+  LDY.w SprMiscD, X
+  LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
+  LDA.w SprX, Y : STA.b $02 : LDA.w SprXH, Y : STA.b $03
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $02 : BPL .dx_ok
+    EOR.w #$FFFF : INC A
+  .dx_ok
+  CMP.w #$000B
+  SEP #$20
+  BCS .ret_exit
+  LDA.w SprY, Y : SEC : SBC.w SprHeight, Y : STA.b $02
+  LDA.w SprYH, Y : SBC.b #$00 : STA.b $03
+  LDA.b $02 : SEC : SBC.b #$08 : STA.b $02
+  LDA.b $03 : SBC.b #$00 : STA.b $03
+  LDA.w SprY, X : STA.b $00 : LDA.w SprYH, X : STA.b $01
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $02 : BPL .dy_ok
+    EOR.w #$FFFF : INC A
+  .dy_ok
+  CMP.w #$000D
+  SEP #$20
+  BCS .ret_exit
+
+  LDY.w SprMiscD, X
+  LDA.w SprMiscC, X : BEQ .stun_ganondorf
+    ; Catch the orb in hand for an 8-frame backhand swing telegraph!
+    LDA.b #$02 : STA.w SprMiscB, X
+    LDA.b #$08 : STA.w SprTimerC, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    LDA.b #$01 : STA.w SprMiscB, Y
+    LDA.b #$14 : STA.w SprTimerC, Y
+    LDA.b #!Ganon_FrameWindup : STA.w SprFrame, Y
+    LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
+  .ret_exit
+  RTS
+
   .stun_ganondorf
   LDA.w SprAction, Y : CMP.b #$03 : BNE .kill
     LDA.b #$04 : STA.w SprAction, Y
@@ -76,8 +124,10 @@ GanonBall_Main:
     LDA.b #!Ganon_HitsPerStun : STA.w SprMiscA, Y
     LDA.b #$02 : STA.w SprFrame, Y
     LDA.b #$00 : STA.w SprHeight, Y
+    LDA.b #$10 : STA.w SprFlash, Y
     LDA.w SprGfxProps, Y : AND.b #$BF : STA.w SprGfxProps, Y
     LDA.b #$FF : STA.w SprMiscD, Y
+    LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
     LDA.b #$09 : JSL SpriteSFX_QueueSFX3WithPan
   .kill
   STZ.w SprState, X
@@ -103,9 +153,18 @@ GanonBall_ShardMain:
 
 GanonBall_DissipateMain:
 {
-  LDA.w SprTimerA, X : BNE .exit
-    STZ.w SprState, X
-  .exit
+  LDA.w SprTimerA, X : BEQ .kill
+    ; Expanding ground-smash plumes (SprMiscE == $02) and cinema sparks
+    ; (SprMiscE == $06, ganondorf_cinema.asm) drift as they fade. A dissipating
+    ; bat (SprMiscE == $03) keeps still.
+    LDA.w SprMiscE, X : CMP.b #$02 : BEQ .move
+    CMP.b #$06 : BNE .exit
+    .move
+      JSL Sprite_Move
+    .exit
+    RTS
+  .kill
+  STZ.w SprState, X
   RTS
 }
 
@@ -299,6 +358,13 @@ GanonBall_StartDissipation:
   RTS
 }
 
+; Long form for GanonCine_ClearHazards (bank $2B). X = the ball/bat slot.
+GanonBall_StartDissipationL:
+{
+  JSR GanonBall_StartDissipation
+  RTL
+}
+
 GanonBall_SpawnShard:
 {
   LDA.b #Sprite_GanonBall : JSL Sprite_SpawnDynamically : BPL .spawned
@@ -422,7 +488,13 @@ GanonBall_Draw:
   LDA.w SprAction, X : CMP.b #$03 : BNE .orb
     JMP GanonBat_Draw
   .orb
-  ; The two authored orb poses pulse faster as the exchange accelerates.
+  ; The two authored orb poses pulse faster as the exchange accelerates;
+  ; shimmer at double speed when returning the finishing stun shot (SprMiscC == 0).
+  LDA.w SprAction, X : BNE .speed_pulse
+  LDA.w SprMiscB, X : BEQ .speed_pulse
+  LDA.w SprMiscC, X : BNE .speed_pulse
+    LDA.b $1A : LSR A : BRA .pulse
+  .speed_pulse
   LDA.w SprMiscE, X : CMP.b #$20 : BCC .slow_pulse
     LDA.b $1A : LSR #2 : BRA .pulse
   .slow_pulse
@@ -447,34 +519,49 @@ GanonBall_Draw:
   RTS
 }
 
+; Draw a full 16x16 centered dark-magic spark (GanonSpark_TileA/B) or, when
+; SprAction == 2 && SprMiscE == 2, a 16x16 expanding ground-smash shockwave plume
+; (GanonSmash_Tile, H-flipped when SprSubtype != 0).
 GanonBall_DrawSmall:
 {
   JSL Sprite_PrepOamCoord
   JSR Ganon_AllocateOam
   LDY.b #$00
   REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004 : STA.b ($90), Y
+  LDA.b $00 : STA.b ($90), Y
   PHA
   AND.w #$0100 : STA.b $0E
-  PLA : CLC : ADC.w #$0008 : CMP.w #$0108 : BCS .hide
-  LDA.b $02 : CLC : ADC.w #$0004
+  PLA : CLC : ADC.w #$0010 : CMP.w #$0110 : BCS .hide
+  LDA.b $02
   PHA
-  CLC : ADC.w #$0008 : CMP.w #$0100 : BCS .hide_y
+  CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .hide_y
   PLA
   SEP #$20
   INY : STA.b ($90), Y
   INY
-  LDA.b $1A : AND.b #$08 : BEQ .tile_a
-    LDA.b #GanonBall_TileB
+  LDA.w SprAction, X : CMP.b #$02 : BNE .spark
+  LDA.w SprMiscE, X : CMP.b #$02 : BNE .spark
+    LDA.b #GanonSmash_Tile : STA.b ($90), Y
+    INY
+    LDA.w SprSubtype, X : BNE .smash_right
+      LDA.b #$3D : BRA .write_prop
+    .smash_right
+    LDA.b #$7D ; H-flip right-side shockwave plume
+    BRA .write_prop
+  .spark
+  LDA.b $1A : AND.b #$04 : BEQ .tile_a
+    LDA.b #GanonSpark_TileB
     BRA .tile_ready
   .tile_a
-    LDA.b #GanonBall_TileA
+    LDA.b #GanonSpark_TileA
   .tile_ready
   STA.b ($90), Y
   INY
-  LDA.b #$3D : STA.b ($90), Y
+  LDA.b #$3D
+  .write_prop
+  STA.b ($90), Y
   LDY.b #$00
-  LDA.b $0F : STA.b ($92), Y ; x-high only; 8px size bit stays clear
+  LDA.b $0F : ORA.b #$02 : STA.b ($92), Y ; 16x16 size bit set
   RTS
   .hide_y
   PLA

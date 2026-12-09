@@ -500,7 +500,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
         try:
             slot = 1
             # 1a. Keep $012C: 4 stomps spawn 4 symmetric 2x2 Garnish $03 crumbling pit pockets
-            #     strictly inside the Agahnim octagon, staggered 1 sub-tile every 4 frames
+            #     around the Eye sanctuary of the 512x512 arena, staggered 1 sub-tile every 4 frames
             #     (T=$18 impact + T=$14/$10/$0C recover) so <=1 24 B tilemap stripe fires per VBlank!
             h.put(0x7E00A0, KEEP_ROOM & 0xFF)
             h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
@@ -537,17 +537,19 @@ class FortressCompiled65816Tests(unittest.TestCase):
             spawned = set()
             for g in range(0x1E):
                 if h.get(0x7FF800 + g) == 0x03:
-                    gx = h.get(0x7FF83C + g)
-                    gy = h.get(0x7FF81E + g) - 0x10  # undo +$10 SpawnFallingTile bias
-                    self.assertEqual(h.get(0x7FF878 + g), 0x18)
-                    self.assertEqual(h.get(0x7FF85A + g), 0x05)
+                    # 16-bit room coordinates: the 512x512 Keep pockets cross the
+                    # $0100 quadrant seams, so XH/YH vary per pocket.
+                    gx = h.get(0x7FF83C + g) | (h.get(0x7FF878 + g) << 8)
+                    gy = (h.get(0x7FF81E + g) | (h.get(0x7FF85A + g) << 8)) - 0x10  # undo +$10 SpawnFallingTile bias
                     self.assertEqual(h.get(0x7FF90E + g), 0x1F)
                     spawned.add((gx, gy))
+            # Room origin ($22/$20 AND $FE00) = ($1800, $0400); pockets at
+            # keep_x/keep_y ($0090|$0150, $0090|$0150), each 2x2 16 px sub-tiles.
             want_pockets = {
-                (0x40, 0x50), (0x50, 0x50), (0x40, 0x60), (0x50, 0x60),  # NW (8..11, 42..45)
-                (0xA0, 0x50), (0xB0, 0x50), (0xA0, 0x60), (0xB0, 0x60),  # NE (20..23, 42..45)
-                (0x40, 0x90), (0x50, 0x90), (0x40, 0xA0), (0x50, 0xA0),  # SW (8..11, 50..53)
-                (0xA0, 0x90), (0xB0, 0x90), (0xA0, 0xA0), (0xB0, 0xA0),  # SE (20..23, 50..53)
+                (0x1890, 0x490), (0x18A0, 0x490), (0x1890, 0x4A0), (0x18A0, 0x4A0),  # NW
+                (0x1950, 0x490), (0x1960, 0x490), (0x1950, 0x4A0), (0x1960, 0x4A0),  # NE
+                (0x1890, 0x550), (0x18A0, 0x550), (0x1890, 0x560), (0x18A0, 0x560),  # SW
+                (0x1950, 0x550), (0x1960, 0x550), (0x1950, 0x560), (0x1960, 0x560),  # SE
             }
             self.assertEqual(spawned, want_pockets)
 
@@ -602,7 +604,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0DD0 + slot), 0x06, "Keep $012C defeat must trigger Sprite_Dying puff burst")
             self.assertEqual(h.get(0x7E0DF0 + slot), 0x20)
             self.assertEqual(h.get(0x7E012C), 0x10, "Keep $012C defeat must restore Kalyxo Castle BGM ($10)")
-            self.assertEqual(h.get(0x7E012E), 0x22, "Boss defeat explosion SFX expected")
+            self.assertEqual(h.get(0x7E012E), 0x0C, "Boss defeat explosion SFX2 $0C expected (854a08a4f)")
             self.assertEqual(h.get(0x7E012F), 0x1B, "Victory shutter-unlock chime expected")
             self.assertTrue(h.get(0x7E0403) & 0x80, "Live boss-defeated flag $0403 bit 7 expected")
             self.assertTrue(h.get(KEEP_BOSS_SRAM_HI) & 0x08, "SRAM boss-defeated flag $7EF259 bit 3 expected")
@@ -711,8 +713,10 @@ class FortressCompiled65816Tests(unittest.TestCase):
     def test_keep_012c_ganon_ball_zero_frame1_shatter_across_arena(self) -> None:
         h = self._new(db=0x2A)
         try:
-            # Build actual $012C COLMAPA grid + canonical clean perimeter baseline (same walls as $0000)
-            grid_clean = [0x00 if (4 <= x <= 27 and 38 <= y <= 57) else 0x01 for y in range(64) for x in range(64)]
+            # scawful's 512x512 Keep $012C: the whole 64x64 COLMAPA is one room. Without a
+            # tile_types_0x012C.json dump, use a clean floor with an 8-tile ($40 px) wall
+            # margin on every side, outside Ganondorf_MoveClamped's box.
+            grid_clean = [0x00 if (8 <= x <= 55 and 8 <= y <= 55) else 0x01 for y in range(64) for x in range(64)]
             import json as _json
             tt_env = os.environ.get("OOS_SANCTUM_TILE_TYPES_JSON")
             tt_path = Path(tt_env) if tt_env else (ROM_PATH.parent.parent / "tile_types_0x012C.json")
@@ -741,32 +745,38 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.put(0x7E0021, 0x05)  # SW quadrant YH = $05 (tile_y 32..63 -> y_hi=$05, y_lo=$00..$FF)
             h.put(0x7E0F20 + slot, 0x00)  # upper layer
 
-            # Verify Ganondorf_MoveClamped clamps $012C strictly to octagonal safe box X=$48..$A8, Y=$68..$B8
-            for raw_x, raw_y, want_x, want_y in (
-                (0x30, 0x50, 0x48, 0x68),
-                (0xC0, 0xD0, 0xA8, 0xB8),
+            # Ganondorf_MoveClamped keeps him in the wide 512x512 box: room origin
+            # ($22/$20 AND $FE00) = ($1800, $0400); X0+$70..X0+$190, Y0+$78..Y0+$168.
+            def put_pos(x16: int, y16: int) -> None:
+                h.put(0x7E0D10 + slot, x16 & 0xFF)
+                h.put(0x7E0D30 + slot, x16 >> 8)
+                h.put(0x7E0D00 + slot, y16 & 0xFF)
+                h.put(0x7E0D20 + slot, y16 >> 8)
+
+            def get_pos() -> tuple[int, int]:
+                return (h.get(0x7E0D10 + slot) | (h.get(0x7E0D30 + slot) << 8),
+                        h.get(0x7E0D00 + slot) | (h.get(0x7E0D20 + slot) << 8))
+
+            for raw, want in (
+                ((0x1830, 0x0450), (0x1870, 0x0478)),  # NW corner clamp
+                ((0x19C0, 0x0590), (0x1990, 0x0568)),  # SE corner clamp
+                ((0x1900, 0x0560), (0x1900, 0x0560)),  # Prep anchor stays put
             ):
-                h.put(0x7E0D10 + slot, raw_x)
-                h.put(0x7E0D30 + slot, 0x18)
-                h.put(0x7E0D00 + slot, raw_y)
-                h.put(0x7E0D20 + slot, 0x05)
+                put_pos(*raw)
                 h.put(0x7E0D50 + slot, 0x00)
                 h.put(0x7E0D40 + slot, 0x00)
                 h.call("Ganondorf_MoveClamped", x=slot, db=0x2A, long_call=False)
-                self.assertEqual((h.get(0x7E0D10 + slot), h.get(0x7E0D00 + slot)), (want_x, want_y))
+                self.assertEqual(get_pos(), want, f"MoveClamped from {raw[0]:#06x},{raw[1]:#06x}")
 
             shatters = []
-            # Sweep entire $012C octagonal Ganondorf_MoveClamped box (SprX=$48..$A8, SprY=$68..$B8, SprHeight=$10)
-            # against real octagonal tile_types_0x012C.json: ZERO Frame-1 rally-ball shatters!
+            # Sweep the whole MoveClamped box (SprHeight=$10, ball cast $20 above him)
+            # against the $012C floor: ZERO Frame-1 rally-ball shatters.
             h.ram[0x12000:0x13000] = bytes(grid_12c)
-            for spr_x in range(0x48, 0xA9, 8):
-                for spr_y in range(0x68, 0xB9, 8):
+            for spr_x in range(0x1870, 0x1991, 0x10):
+                for spr_y in range(0x0478, 0x0569, 0x10):
                     ball_y = spr_y - 0x10 - 0x20
                     for vx, vy in ((0x20, 0x20), (0xE0, 0x20), (0x00, 0x20)):
-                        h.put(0x7E0D10 + slot, spr_x)
-                        h.put(0x7E0D30 + slot, 0x18)
-                        h.put(0x7E0D00 + slot, ball_y)
-                        h.put(0x7E0D20 + slot, 0x05)
+                        put_pos(spr_x, ball_y)
                         h.put(0x7E0D50 + slot, vx)
                         h.put(0x7E0D40 + slot, vy)
                         h.put(0x7E0E70 + slot, 0x00)
@@ -774,7 +784,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
                         c_12c = h.get(0x7E0E70 + slot)
                         if c_12c != 0:
                             shatters.append((hex(spr_x), hex(spr_y), hex(vx), hex(vy), hex(c_12c)))
-            self.assertEqual(shatters, [], f"Frame-1 rally-ball shatter(s) in octagonal $012C: {shatters[:10]}")
+            self.assertEqual(shatters, [], f"Frame-1 rally-ball shatter(s) in 512x512 $012C: {shatters[:10]}")
         finally:
             h.close()
 
@@ -786,10 +796,26 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.put(0x7E00A1, (KEEP_ROOM >> 8) & 0xFF)
             h.put(0x7E0136, 0x15)
             h.put(GANONDORF_FIGHT, 0x03)
+            # Sprites load on the $0030 curtain door while Link's $20/$22 still hold
+            # $0030 coordinates; the anchor must come from the room ID ($A0).
+            h.put16(0x7E0022, 0x00F9)
+            h.put16(0x7E0020, 0x0630)
             h.call("Sprite_Ganondorf_Prep", x=2, db=0x2A, long_call=True)
+            self.assertEqual(
+                (h.get(0x7E0D10 + 2) | (h.get(0x7E0D30 + 2) << 8),
+                 h.get(0x7E0D00 + 2) | (h.get(0x7E0D20 + 2) << 8)),
+                (0x1900, 0x0560),
+                "Keep $012C anchor = room origin ($1800,$0400) + ($0100,$0160): "
+                "inside the entry camera (top Y0+$110) for the arrival",
+            )
             self.assertEqual(h.get(0x7E0D80 + 2), 0x00)  # Human Intro
             self.assertEqual(h.get(0x7E0EC0 + 2), 0x09)  # SprMiscF = !Ganon_TotalHits
-            self.assertEqual(h.get(0x7E012C), 0x1F)
+            # The arrival starts in silence (SPC fade $F1); Ganondorf_PlayTheme
+            # brings in the Keep theme $0C on the reveal (ganondorf_cinema.asm).
+            self.assertEqual(h.get(0x7E012C), 0xF1)
+            h.put(0x7E012C, 0x00)
+            h.call("Ganondorf_PlayTheme", x=2, db=0x2A, long_call=True)
+            self.assertEqual(h.get(0x7E012C), 0x0C)
 
             # DoorGate in $012C immediately opens (CLC) without spawning
             h.call("Ganondorf_DoorGate", db=0x01, long_call=True)
@@ -849,7 +875,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
 
             # A. Sanctum Direct-Beast ($0000, GanondorfFight == $03, bright display $13=$0F):
             #    must skip Human 8 KiB DMA, emit ZERO $2100 forced blank & ZERO mid-frame DMAs,
-            #    and arm BossReinject = $C0 for 24-frame (256 B/VBlank) VBlank streaming.
+            #    and arm BossReinject = $C0 for 32-frame (256 B/VBlank) VBlank streaming.
             h.clear_hw_log()
             h.put(0x7E001B, 0x01)
             h.put(0x7E0013, 0x0F)
@@ -871,10 +897,10 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0D80 + 1), 0x08)
             self.assertEqual(h.get(0x7E0DF0 + 1), 0x05)
 
-            # Stream all 24 Beast stages (256 B/VBlank) via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
+            # Stream all 32 Beast stages (256 B/VBlank) via Ganondorf_NmiUpload (M=8, X=16, DBR=$00).
             # ApplyBeastPalette sets $15 = 1 (512 B CGRAM DMA), so the first NMI must defer
             # Ganondorf_NmiUpload (C=0, 0 DMAs, BossReinject preserved at $C0) to stay within
-            # the VBlank budget, then stream all 24 stages once $14 == $15 == 0.
+            # the VBlank budget, then stream all 32 stages once $14 == $15 == 0.
             if arbiter_active and frame_spent and budget_rem:
                 h.put(arbiter_active, 1)
                 h.put16(frame_spent, 0)
@@ -892,20 +918,21 @@ class FortressCompiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(BOSS_REINJECT), 0xC0)
             self.assertEqual(h.dmas, [])
             h.put(0x7E0014, 0x00)
-            for stage in range(24):
+            # 4-page 8 KiB Beast sheet: 32 stages $C0..$DF -> VRAM $5000..$5FFF.
+            for stage in range(32):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Beast VBlank stage {stage} must return C=1")
-                expected_next = 0x00 if stage == 23 else (0xC0 + stage + 1)
+                expected_next = 0x00 if stage == 31 else (0xC0 + stage + 1)
                 self.assertEqual(h.get(BOSS_REINJECT), expected_next)
             self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
-            self.assertEqual(len(h.dmas), 24)
+            self.assertEqual(len(h.dmas), 32)
             for stage, dma in enumerate(h.dmas):
                 self.assertEqual(dma["vram"], 0x5000 + stage * 0x0080)
                 self.assertEqual(dma["src"], beast_gfx + stage * 0x0100)
                 self.assertEqual(dma["size"], 0x0100)
                 self.assertEqual((dma["vmain"], dma["dmap"], dma["bbad"]), (0x80, 0x01, 0x18))
             if arbiter_active and frame_spent:
-                self.assertEqual(h.get16(frame_spent), 24 * 256)
+                self.assertEqual(h.get16(frame_spent), 32 * 256)
 
             # B. Keep ($012C) Human Ganondorf on bright display ($13=$0F):
             #    arms BossReinject = $80, streams 24x256 B GanondorfGraphics ($5000..$5B80)
@@ -955,6 +982,11 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.put(0x7E0DF0 + 2, 0x12)
             h.call("Sprite_Ganondorf_Long", x=2, db=0x2A, long_call=True)
             self.assertEqual(h.get(0x7E0DF0 + 2), 0x40, ".streaming must hold SprTimerA=$40 during Intro")
+            # The 8 KiB Beast stream in A spent the whole 8192 B test budget; NMI
+            # re-arms it every frame, so re-arm it before the Keep stream.
+            if arbiter_active and frame_spent and budget_rem:
+                h.put16(frame_spent, 0)
+                h.put16(budget_rem, 8192)
             for stage in range(32):
                 h.call("Ganondorf_NmiUpload", db=0x00, mf=True, xf=False, long_call=True)
                 self.assertTrue(bool(h.cpu.c), f"Ganondorf VBlank stage {stage} must return C=1")
@@ -999,7 +1031,7 @@ class FortressCompiled65816Tests(unittest.TestCase):
             h.call("ApplyBeastGraphics", db=0x2A, long_call=False)
             self.assertEqual(h.get(BOSS_REINJECT), 0x00)
             self.assertEqual([w for w in h.hw_writes if w[0] == 0x2100], [])
-            self.assertEqual([(d["vram"], d["size"]) for d in h.dmas], [(0x5000, 0x1800)])
+            self.assertEqual([(d["vram"], d["size"]) for d in h.dmas], [(0x5000, 0x2000)])  # 4-page 8 KiB sheet
         finally:
             h.close()
 
@@ -1052,7 +1084,11 @@ class FortressCompiled65816Tests(unittest.TestCase):
                 [0] * 15,
                 "Ganondorf_Intro must black live $7EC6C2 before fade-in",
             )
-            # Run 16 fade steps (even frames) -> live $7EC6C2 reaches exact GanondorfPalette!
+            # Skip the hidden gather beat (SprMiscA 1) to the materialize beat
+            # (SprMiscA 2, ganondorf_cinema.asm). Run 16 fade steps (even frames)
+            # -> live $7EC6C2 reaches exact GanondorfPalette!
+            h.put(0x7E0DA0 + slot, 0x02)
+            h.put(0x7E0DF0 + slot, 0x40)
             h.put(0x7E001A, 0x00)
             for _ in range(16):
                 h.call("Ganondorf_Intro", x=slot, db=0x2A, long_call=False)

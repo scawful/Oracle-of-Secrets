@@ -2128,6 +2128,7 @@ if defined("MAPLE_EVENT_NMI_DEFINED")
 endif
 if defined("CUTSCENE_DIRECTOR_DEFINED")
   JSL CsDir_FrameTick|$800000
+  JSL CineFx_FrameTick|$800000 ; hit-stop $0FC1 + flash colour math, after layer effects
 endif
   PLB
   %m16()

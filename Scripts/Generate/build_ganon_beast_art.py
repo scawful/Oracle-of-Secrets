@@ -22,17 +22,21 @@ OUT_BIN = ROOT / 'Sprites/Bosses/ganon_beast.bin'
 OUT_PAL = ROOT / 'Sprites/Bosses/ganon_beast.pal'
 OUT_ASM = ROOT / 'Sprites/Bosses/ganon_beast_frames.asm'
 GANONDORF_BIN = ROOT / 'Sprites/Bosses/ganondorf.bin'
-SHEET_W, SHEET_H, CELLS = 128, 96, 48
-BASE_PROPERTIES = 0x3D  # OBJ palette 6, priority 3, second name table
+SHEET_W, SHEET_H, CELLS = 128, 128, 64
+BASE_PROPERTIES = 0x2D  # OBJ palette 6, priority 2 (standard sprite layer), second name table
 BODY = (
     'idle',
     'walk_l',
     'walk_r',
     'roar',
     'charge_lean',
+    'charge_stride',
     'core_open',
     'core_pulse',
+    'dazed_slump',
+    'hit_recoil',
     'cloak',
+    'cloak_billow',
     'trident_up',
     'trident_throw',
 )
@@ -125,7 +129,7 @@ def pack(image, frames):
                             hit = (idx, h0 ^ hf, v0 ^ vf)
                 if hit is None:
                     if not free:
-                        raise ValueError('more than 43 unique cells')
+                        raise ValueError('more than 59 unique cells')
                     idx = len(stored)
                     stored.append((free.pop(0), cell))
                     keys[cell.tobytes()] = (idx, False, False)
@@ -219,7 +223,7 @@ def main():
     stored, reserved, pieces = pack(image, frames)
     sheet = make_sheet(stored, reserved)
     sheet_bin = encode_4bpp(sheet)
-    assert len(sheet_bin) == 0x1800
+    assert len(sheet_bin) == 0x2000
     pal = b''.join(w.to_bytes(2, 'little') for w in words)
     canon_sha = hashlib.sha256((SRC / project['image']).read_bytes()).hexdigest()
     asm, t = make_asm(pieces, canon_sha, len(stored))

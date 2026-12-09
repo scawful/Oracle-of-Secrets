@@ -19,7 +19,8 @@ FastRom_BootInit:
   ; InitializeMemoryAndSRAM clears $7E0000-$7E1FFF only; zero !LyraStripe_Req
   ; ($7F80BE/$7F80BF) before NMI enable so non-zero RAM power-on cannot trigger
   ; Lyra_StripeStashFill/Commit before the first stripe scroll.
-  LDA.b #$00 : STA.l $7F80BE : STA.l $7F80BF
+  ; Same for CsDir_HitStopTmr ($7FF79E): a stale count would freeze sprites.
+  LDA.b #$00 : STA.l $7F80BE : STA.l $7F80BF : STA.l $7FF79E
   LDA.b #$81 : STA.l $004200
   RTL
 }
