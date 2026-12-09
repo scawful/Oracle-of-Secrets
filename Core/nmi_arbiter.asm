@@ -934,8 +934,15 @@ HUD_RequestClockOnly_Long:
 ; 2. When HudTransfer_Stage == 0 and $16 == $02 (pure clock-minute tick, clean):
 ;    stream ONLY the 12-byte HudClockBuffer ($7EC858 -> VRAM $634D).
 ; 3. Otherwise (fades/overlays/unit tests): tail-call native HUD_NMIUpload.
+; DMA0 mode: vanilla sets DMA0MODE=$1801 only in the sprite-update block
+; ($0089EF). NmiArbiter_BeginVBlank skips that block on every $16 frame and
+; $0710!=0 skips it too, leaving $4300=$0400 (OAM) from the previous NMI's OAM
+; DMA ($008BB3). Re-arm VRAM mode here so all three paths write $2118, not
+; $2104 (HUD key digit / rupees / clock / rows 2-4 stayed stale in VRAM).
+; X is free here: every path below reloads X/Y, and vanilla $008B87.. does too.
 HUD_NMIUpload_Dispatch:
 {
+  LDX.w #$1801 : STX.w $4300
   LDA.l HudTransfer_Stage : CMP.b #$10 : BCC .unstaged
     JML HUD_NMIUpload_Staged|$800000
 .unstaged

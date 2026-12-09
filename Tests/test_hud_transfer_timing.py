@@ -5,6 +5,9 @@
     -> $12 170B -> $13 row26+done)
   - FormHud_NmiUploadStep_Long (<=64B/frame X/Y/Header CHR step)
   - TradingQuest_NmiMenuChr_Long invalidating HudActionChrCache on Journal load
+  - DMA0 B-bus target: every HUD path writes VRAM ($2118) even when channel 0
+    still holds the previous NMI's OAM setup ($4300=$0400), as it does whenever
+    NmiArbiter_BeginVBlank skips the vanilla sprite block ($0089EF) on $16 frames
 """
 from __future__ import annotations
 
@@ -27,6 +30,19 @@ def _lorom_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
 
 
+class BBusNmiDmaFixture(NmiDmaFixture):
+    """NmiDmaFixture that also records DMA0's ($4300, $4301) at each $420B trigger."""
+
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        super().__init__(lib, rom, labels)
+        self.dma0_modes: list[tuple[int, int]] = []
+
+    def write(self, a: int, v: int) -> None:
+        if (a >> 16) in (0x00, 0x80) and (a & 0xFFFF) == 0x420B and (v & 0x01):
+            self.dma0_modes.append((self.hw_regs.get(0x4300, 0), self.hw_regs.get(0x4301, 0)))
+        super().write(a, v)
+
+
 class HudTransferTimingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -40,8 +56,8 @@ class HudTransferTimingTests(unittest.TestCase):
         self.assertIsNotNone(addr, f"Missing symbol {name}")
         return addr
 
-    def _fx(self) -> NmiDmaFixture:
-        f = NmiDmaFixture(self.lib, self.rom, self.syms)
+    def _fx(self) -> BBusNmiDmaFixture:
+        f = BBusNmiDmaFixture(self.lib, self.rom, self.syms)
         f.put(0x10, 0x09)
         f.put(0x11, 0x00)
         f.put(0x12, 0x01)
@@ -74,13 +90,20 @@ class HudTransferTimingTests(unittest.TestCase):
             f.lib.cpu_runOpcode(f.p)
         raise AssertionError(f"HudTransfer_FrameReady did not reach $008034 (at ${cpu.k:02X}:{cpu.pc:04X})")
 
-    def _run_hud_nmi_dispatch(self, f: NmiDmaFixture) -> list[tuple[int, int, int, bytes]]:
-        """Simulate vanilla $008B6B..$008B81 DMA0 setup and invoke HUD_NMIUpload_Dispatch."""
+    def _run_hud_nmi_dispatch(
+        self, f: BBusNmiDmaFixture, dma0_mode: tuple[int, int] = (0x01, 0x18)
+    ) -> list[tuple[int, int, int, bytes]]:
+        """Simulate vanilla $008B6B..$008B81 DMA0 setup and invoke HUD_NMIUpload_Dispatch.
+
+        Vanilla $008B6B..$008B7F never writes DMA0MODE: it inherits $1801 from the
+        sprite block ($0089EF) or, when that block is skipped, $0400 from the
+        previous NMI's OAM DMA ($008BB3). ``dma0_mode`` is that inherited pair."""
         f.dma_transfers.clear()
-        # Pre-program VMAIN=$80, DMA0=$1801, VMADD=[$0219], src=$7E:C700, len=$014A
+        f.dma0_modes.clear()
+        # Pre-program VMAIN=$80, DMA0 mode, VMADD=[$0219], src=$7E:C700, len=$014A
         f.write(0x002115, 0x80)
-        f.write(0x004300, 0x01)
-        f.write(0x004301, 0x18)
+        f.write(0x004300, dma0_mode[0])
+        f.write(0x004301, dma0_mode[1])
         vaddr = f.get(0x0219) | (f.get(0x021A) << 8)
         f.write(0x002116, vaddr & 0xFF)
         f.write(0x002117, (vaddr >> 8) & 0xFF)
@@ -300,6 +323,83 @@ class HudTransferTimingTests(unittest.TestCase):
         finally:
             f.close()
 
+
+    def test_05_hud_paths_rearm_dma0_vram_mode_after_skipped_sprite_block(self) -> None:
+        """D4 RC e5323c73: keys 0->1 reached $7EC856 but VRAM $635D kept $2490, and X/Y item
+        icons showed the new item's top tiles over the old item's bottom tiles, because
+        staged $12/$13 inherited DMA0=$0400 (OAM) and wrote $2104. Every DMA0 trigger
+        from the $008B82 dispatcher must target $2118 in mode $01."""
+        stage = self._sym("HudTransfer_Stage")
+
+        def assert_vram_mode(f: BBusNmiDmaFixture, label: str) -> None:
+            self.assertTrue(f.dma0_modes, f"{label}: no DMA0 trigger recorded")
+            for mode in f.dma0_modes:
+                self.assertEqual(mode, (0x01, 0x18), f"{label}: DMA0 ($4300,$4301)={mode}, want VRAM $1801")
+
+        # A. Warm staged pass (rows 0-4 + row 26 keys) on inherited OAM setup.
+        f = self._fx()
+        try:
+            f.put(0x7EC73A, 0x20)
+            f.put(0x02B2, 0x00)
+            f.put(0x7EE000, 12)
+            f.put(self._sym("HudChrCache"), 0x05)
+            f.put(self._sym("HudActionChrCache"), 0xE0)
+            f.put(self._sym("HudChrContext"), 0x09)
+            f.put(self._sym("HudNmiLastSub"), 0x00)
+            f.put(0x16, 1)
+            seen: dict[int, int] = {}
+            for step_idx in range(6):
+                self._run_frame_ready(f)
+                if f.get(0x16) == 0:
+                    break
+                dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+                for (va, _, _, _), mode in zip(dmas, f.dma0_modes):
+                    if va == 0x6090:
+                        self.assertEqual(mode, (0x01, 0x18), "HUD rows 2-4 (X/Y icon bottom tiles, Y stand) went to OAM")
+                    if va == 0x635C:
+                        self.assertEqual(mode, (0x01, 0x18), "Row 26 key icon+digit went to OAM")
+                assert_vram_mode(f, f"staged frame {step_idx}")
+                for va, _, sz, _ in dmas:
+                    seen[va] = sz
+                if f.get(stage) == 0:
+                    break
+            self.assertEqual(f.get(stage), 0)
+            for exp_va, exp_sz in ((0x6040, 160), (0x6090, 170), (0x6342, 10), (0x635C, 4), (0x634D, 12)):
+                self.assertEqual(seen.get(exp_va), exp_sz, f"VRAM ${exp_va:04X}: {seen}")
+        finally:
+            f.close()
+
+        # B. Native unstaged path (Stage 0, $16=1: fades / $0710!=0 frames).
+        f = self._fx()
+        try:
+            f.put(0x7EC73A, 0x20)
+            f.put(stage, 0x00)
+            f.put(0x16, 0x01)
+            self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+            assert_vram_mode(f, "native HUD_NMIUpload")
+        finally:
+            f.close()
+
+        # C. Clock-only minute tick ($16=2, clean buffer, same mode/sub/hide).
+        f = self._fx()
+        try:
+            f.put(0x7EC73A, 0x20)
+            f.put(0x10, 0x09)
+            f.put(0x11, 0x00)
+            f.put(0x17, 0x00)
+            f.put(stage, 0x00)
+            f.put(self._sym("HudBufferDirty"), 0x00)
+            f.put(self._sym("HudNmiLastMode"), 0x09)
+            f.put(self._sym("HudNmiLastSub"), 0x00)
+            f.put(self._sym("HudNmiLastHide"), 0x20)
+            f.put(self._sym("HudChrCache"), 0x05)
+            f.put(0x7EE001, 7)
+            f.put(0x16, 0x02)
+            dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+            self.assertEqual([(va, sz) for va, _, sz, _ in dmas], [(0x634D, 12)])
+            assert_vram_mode(f, "clock-only")
+        finally:
+            f.close()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
