@@ -99,6 +99,26 @@ def _four_bpp(pixels):
 # Window rows that Core/gfx_sheet_table.asm GfxSheetWindowEmit always leaves
 # empty for world 2 (no base pointer is kept for them).
 SPECIAL_WORLD_EMPTY_WINDOW_ROWS = frozenset((0xE3, 0xF6, 0xF7, 0xF8))
+SPECIAL_WORLD = 2
+
+
+def _window_key(sheet, world):
+    """Read key for a BG sheet seen from an OOSG v2 window world.
+
+    World 2 (and every sheet outside the $DF-$FE window) keeps its plain ID, so
+    special-world reads, records and outputs are unchanged. A page that the
+    spec's `window_worlds` moves to another world reads that world's row as
+    (world << 8) | sheet; an unclaimed row there is empty in the ROM.
+    """
+    if world == SPECIAL_WORLD or not sheet_overrides.WINDOW_BASE <= sheet <= 0xFE:
+        return sheet
+    return (world << 8) | sheet
+
+
+class _GraphicsSources(dict):
+    """World-2 window rows by sheet ID, plus other-world rows by _window_key;
+    page_worlds names the window world of each tail page the spec moves."""
+    page_worlds = {}
 
 
 def _color_bytes(colors):
@@ -109,7 +129,7 @@ def _color_bytes(colors):
 def _graphics_sources(value, graphics_root):
     """Authenticate the export's complete selected global-source binding."""
     if 'graphics_source' not in value:
-        return {}
+        return _GraphicsSources()
     _require(graphics_root is not None, 'GRAPHICS_ROOT_REQUIRED')
     provenance = value['graphics_source']
     _require(type(provenance) is dict, 'GRAPHICS_SOURCE_INVALID')
@@ -196,6 +216,24 @@ def _graphics_sources(value, graphics_root):
             source_record.update({key: entry[key] for key in sheet_overrides.COLLISION_FIELDS})
         return row, (raw, grid, source_record)
 
+    # OOSG v2: a tail page that `window_worlds` moves reads that world's rows
+    # (the active flagged entry, else the first unflagged one), like world 2.
+    page_worlds = {}
+    for target, world, flag in sheet_overrides.window_worlds(spec)[0]:
+        if 0x80 <= target < 0xC0 and (flag is None or defines.get(flag)):
+            page_worlds[target] = world
+    others = {}
+    for world in sorted(set(page_worlds.values()) - {SPECIAL_WORLD}):
+        for entry in globals_:
+            if world not in entry.get('worlds', (2,)):
+                continue
+            if entry.get('flag') and defines[entry['flag']] == 0:
+                continue
+            key = _window_key(sheet_overrides.number(entry['global_sheet']), world)
+            if entry.get('flag'):
+                others[key] = entry
+            else:
+                others.setdefault(key, entry)
     expected = [authenticate(sheet, entry)[0] for sheet, entry in sorted(selected.items())]
     _require(set(provenance) == {'spec', 'spec_sha1', 'sheets'}
              and provenance.get('sheets') == expected, 'GRAPHICS_SOURCE_ROWS_MISMATCH')
@@ -205,7 +243,10 @@ def _graphics_sources(value, graphics_root):
     # the base ROM sheet (e.g. $FA/$FB stay the Dragon Ship, not Goron/Tingle).
     # A world-2 entry is bound to the export through spec_sha1 above and its
     # own decoded hash.
-    return {sheet: authenticate(sheet, entry)[1] for sheet, entry in world2.items()}
+    result = _GraphicsSources({sheet: authenticate(sheet, entry)[1] for sheet, entry in world2.items()})
+    result.update({key: authenticate(key & 0xFF, entry)[1] for key, entry in others.items()})
+    result.page_worlds = page_worlds
+    return result
 
 
 def selected_sky_overlay_contexts(value, graphics_root):
@@ -263,13 +304,19 @@ def _source_sheets(source, authenticated=None):
     authenticated = authenticated or {}
 
     def read(sheet):
-        _require(type(sheet) is int and 0 <= sheet < 255, 'SHEET_SELECTOR_INVALID')
+        _require(type(sheet) is int and (0 <= sheet < 255 or (
+            sheet >> 8 in (0, 1, 3, 4)
+            and sheet_overrides.WINDOW_BASE <= sheet & 0xFF <= 0xFE)), 'SHEET_SELECTOR_INVALID')
         if sheet not in cache:
+            # Another world's window row is never read from base bytes.
+            _require(sheet < 0x100 or sheet in authenticated, 'WINDOW_ROW_UNCLAIMED')
             if sheet in authenticated:
                 raw, grid, provenance = authenticated[sheet]
-                records[sheet] = dict(sheet_id=sheet, source_provenance=provenance,
+                records[sheet] = dict(sheet_id=sheet & 0xFF, source_provenance=provenance,
                     decoded_3bpp_sha256=_sha(raw),
                     decoded_indexed8_sha256=_sha(bytes(v for row in grid for v in row)))
+                if sheet >= 0x100:
+                    records[sheet]['window_world'] = sheet >> 8
             else:
                 return read_rom(sheet)
             return cache_grid(sheet, grid)
@@ -1224,9 +1271,11 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
         # A selected donor needs the same authenticated three states as a
         # resident page. It does not become a resident gameplay area.
         required.add(source_page)
+    page_worlds = getattr(authenticated, 'page_worlds', {})
     for page in value['pages']:
         if page['map_id'] not in required:
             continue
+        world = page_worlds.get(page['map_id'], SPECIAL_WORLD)
         states = page.get('resolved_states')
         _require(type(states) is list and len(states) == 3
                  and [s.get('state') for s in states if type(s) is dict] == [0, 1, 2],
@@ -1261,8 +1310,11 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                          and (not empty or sheet == 0), 'SLOT_SOURCE_INVALID')
                 # GfxSheetWindowEmit empties these window rows in world 2
                 # unless a world-2 entry claims them; never read base bytes.
-                _require(empty or sheet not in SPECIAL_WORLD_EMPTY_WINDOW_ROWS
+                _require(empty or world != SPECIAL_WORLD
+                         or sheet not in SPECIAL_WORLD_EMPTY_WINDOW_ROWS
                          or sheet in authenticated, 'SPECIAL_WORLD_WINDOW_ROW_EMPTY')
+                if not empty:
+                    sheet = _window_key(sheet, world)
                 decoded, _ = read_sheet(sheet)
                 _require(slot.get('decoded_sheet_sha256') == _sha(decoded),
                          'SHEET_HASH_MISMATCH')
