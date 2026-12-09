@@ -43,6 +43,16 @@
 
 !SKY_D8_GATE_DEFINED = 1
 
+; Loomi Temple room $0129 is built once its OOSR v1 header pointer ($22:8250 + 2)
+; is non-zero in the base ROM (a Yaze/z3ed room write). Until then the Elder on
+; OW $86 (NW cottage) holds the Harp ceremony; once $0129 exists the Elder moves
+; into the temple and the $86 copy is hidden (Sprites/NPCs/sky_loomi.asm).
+if read2($228252) != $0000
+  !SKY_LOOMI_TEMPLE_LIVE = 1
+else
+  !SKY_LOOMI_TEMPLE_LIVE = 0
+endif
+
 if not(defined("SKY_QUEST_SRAM_DEFINED"))
   !SKY_QUEST_SRAM_DEFINED   = 1
   SkyQuestFlags             = $7EF484
@@ -90,12 +100,14 @@ endif
 ; Optional unapproved hub/reaction slots keep harmless placeholder $013B.
 !SkyMsg_Placeholder       = $013B
 !SkyMsg_Rescue4F          = $0281
-!SkyMsg_ElderBeforeRescue = !SkyMsg_Placeholder
+; 1.0 (decisions.org 2026-12-09): the 4F rescue is no longer a prerequisite,
+; so stage 0 also runs the Harp ceremony; after it the Elder repeats $0282.
+!SkyMsg_ElderBeforeRescue = !SkyMsg_HarpCeremony
 !SkyMsg_HarpCeremony      = $0282
 !SkyMsg_HarpItemGet       = $0283
-!SkyMsg_ElderPostHarp     = !SkyMsg_Placeholder
-!SkyMsg_ElderGateOpen     = !SkyMsg_Placeholder
-!SkyMsg_ElderPostD8       = !SkyMsg_Placeholder
+!SkyMsg_ElderPostHarp     = !SkyMsg_HarpCeremony
+!SkyMsg_ElderGateOpen     = !SkyMsg_HarpCeremony
+!SkyMsg_ElderPostD8       = !SkyMsg_HarpCeremony
 !SkyMsg_LoomiDefault      = !SkyMsg_Placeholder
 !SkyMsg_LoomiPostHarp     = !SkyMsg_Placeholder
 !SkyMsg_LoomiGateOpen     = !SkyMsg_Placeholder
@@ -212,19 +224,28 @@ endif
       PLB : RTL
 
 .check_talk
+  ; Elder Gentari ($07): in Loomi Temple $0129 once built, else on OW $86.
+  LDA.w SprSubtype, X : CMP.b #$07 : BEQ .elder
   LDA.b INDOORS : BNE + : BRL .villager : +
   REP #$20
   LDA.b $A0
   CMP.w #$013F : BNE + : JMP .is_4f_rescue : +
-  CMP.w #$0129 : BEQ + : BRL .villager16 : +
-  SEP #$20
-  LDA.w SprSubtype, X : CMP.b #$07 : BEQ + : BRL .villager : +
+  BRL .villager16
 
-  ; Loomi Temple ($0129) Elder Gentari ($07) progression table (stages 0..4)
+.elder
+  ; Elder Gentari ($07) progression table (stages 0..4)
   JSL SkyQuest_GetStage
+  CMP.b #$02 : BCC .elder_ceremony
+    ; Harp owned: grant Roc's Cape Lv2 once the ceremony is over.
+    PHA
+    JSL SkyElder_TryGrantCape
+    PLA
+    BCC .elder_ceremony
+      PLB : RTL
+.elder_ceremony
 if defined("CUTSCENE_DIRECTOR_DEFINED")
-  CMP.b #$01 : BNE .elder_normal
-    ; Stage 1 Tempest Harp Ceremony: launch choreographed Cutscene Director sequence on [A] near Gentari
+  CMP.b #$02 : BCS .elder_normal
+    ; Stage 0/1 Tempest Harp Ceremony (4F rescue no longer required): launch choreographed Cutscene Director sequence on [A] near Gentari
     LDA.l CsDir_Active : BNE .elder_busy
     LDA.b $F6 : BPL .elder_busy
     LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
@@ -250,7 +271,7 @@ endif
     PLA : PLB : RTL
 .elder_spoke
   PLA
-  CMP.b #$01 : BEQ + : JMP .done : +
+  CMP.b #$02 : BCC + : JMP .done : +
     ; Fallback ceremony when Cutscene Director is disabled
     LDA.b #$01 : STA.l TempestHarpOwned
     LDA.l SkyQuestFlags : ORA.b #!SkyQuest_HarpGifted : STA.l SkyQuestFlags
@@ -830,7 +851,9 @@ CsScript_Sky4F_LoomiRescue:
   %cs_sfx(2, $1B)                       ; solved chime
   %cs_hop(!CsAct_Primary, 1)            ; 14px joyful relief hop!
   %cs_wait(8)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0281)                       ; approved 4F Loomi rescue text
+  %cs_lock(1)
   %cs_set_sram($F484, $01)              ; SkyQuestFlags |= !SkyQuest_Rescued4F
   %cs_sfx(1, $2C)                       ; medallion sparkle chime
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 36)
@@ -847,7 +870,9 @@ CsScript_Sky129_TempestHarp:
   %cs_face(!CsAct_Link, !CsDir_Up)
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 32)
   %cs_hop(!CsAct_Primary, 0)            ; Elder Gentari excited greeting hop
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0282)                       ; approved Harp ceremony speech
+  %cs_lock(1)
   %cs_sfx(2, $0F)                       ; item fanfare
   %cs_sfx(1, $2C)                       ; medallion shimmer
   %cs_flash(14, $7F)                    ; warm gold COLDATA blessing pulse
@@ -856,7 +881,9 @@ CsScript_Sky129_TempestHarp:
   %cs_set_sram($F45D, $01)              ; TempestHarpOwned = $01
   %cs_set_sram($F484, $02)              ; SkyQuestFlags |= !SkyQuest_HarpGifted
   %cs_wait(36)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0283)                       ; approved Harp item-get message
+  %cs_lock(1)
   %cs_emote(!CsAct_Primary, !CsEmote_Note, 28)
   %cs_end()
 }
@@ -868,7 +895,9 @@ CsScript_Sky87_FaroreUnseal:
   %cs_emote(!CsAct_Primary, !CsEmote_Exclaim, 28)
   %cs_hop(!CsAct_Primary, 0)
   %cs_wait(8)
+  %cs_lock(0)                         ; joypad on: $0083F8 zeroes input while InCutScene
   %cs_text($0285)                       ; approved Farore unseal reaction
+  %cs_lock(1)
   %cs_emote(!CsAct_Primary, !CsEmote_Sparkle, 32)
   %cs_end()
 }
@@ -1048,3 +1077,88 @@ print "Sky Cutscene Scripts Bank $66 end PC: ", pc, " (", dec(CsScripts_SkyEnd-C
 assert pc() <= $670000, "Sky Cutscene Director scripts exceeded Bank $66 tail ($66FB00..$66FFFF)"
 pullpc
 endif
+
+; Sky 1.0 helpers (Elder Cape grant, placeholder-talker hide) in the Bank $66 tail
+; after the Sky cutscene scripts. Bank $66 >= $40: callers keep DBR=$00 or use .l.
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  assert CsScripts_SkyEnd <= $66FE00, "Sky cutscene scripts overran the Sky 1.0 helpers at $66FE00"
+endif
+pushpc
+org $66FE00 ; @manifest-org-bank=$66
+SkyD8Gate_Bank66HelpersStart:
+; -----------------------------------------------------------------------------
+; SkyElder_TryGrantCape
+; Entry: M8/X8, DBR=$00, X = Elder sprite slot. Called while the Harp is owned.
+; Once no cutscene, message or receipt is running and Link stands on the ground
+; within the ceremony radius, gives the item $21 receipt. RocsCape_ItemReceiptUpgrade
+; ($09:863E) writes $7EF34D = $02 because Link owns the Feather (set to $01 first
+; when he does not, so one receipt always lands on Lv2). Exit: C=1 when granted.
+; -----------------------------------------------------------------------------
+SkyElder_TryGrantCape:
+{
+  LDA.l $7EF34D : CMP.b #$02 : BCS .no
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  LDA.l CsDir_Active : BNE .no
+endif
+  LDA.b $10 : CMP.b #$07 : BEQ + : CMP.b #$09 : BNE .no : +
+  LDA.b $11 : BNE .no
+  LDA.b $5D : BNE .no
+  LDA.b $4D : BNE .no
+  LDA.w $02DA : BNE .no            ; already holding an item up
+  LDA.l SkyD8Gate_CeremonyTmr : BNE .no
+  LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
+  CMP.b #$22 : BCS .no
+  LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
+  CMP.b #$22 : BCS .no
+    LDA.l $7EF34D : BNE +
+      LDA.b #$01 : STA.l $7EF34D
+    +
+    PHX
+    LDY.b #$21 : STZ.w $02E9
+    JSL Link_ReceiveItem
+    PLX
+    SEC : RTL
+.no
+  CLC : RTL
+}
+
+; -----------------------------------------------------------------------------
+; SkyTalker_ShouldHide
+; Entry: M8/X8, any DBR, X = sprite slot (Loomi $2F or Wind Tribe $3E), SprSubtype set.
+; Exit:  C=1 -> despawn. Preserves X, Y.
+; 1.0 ships no placeholder ($013B) talk: with !ENABLE_SKY_TALKERS == 0 every Sky
+; Wind Tribe member and every Loomi except Elder Gentari ($07) and the 4F $013F
+; emissary (approved $0281) is hidden. The OW $86 Elder is hidden once the
+; Loomi Temple $0129 is built, so only one Elder exists.
+; -----------------------------------------------------------------------------
+SkyTalker_ShouldHide:
+{
+  LDA.l $7E0E20, X : CMP.b #$3E : BEQ .talker   ; Sprite_WindTribe
+  LDA.l $7E0E30, X : CMP.b #$07 : BNE .loomi_villager
+if !SKY_LOOMI_TEMPLE_LIVE == 1
+    LDA.b INDOORS : BEQ .hide                 ; OW $86 Elder copy
+endif
+    CLC : RTL
+.loomi_villager
+  LDA.b INDOORS : BEQ .talker
+  REP #$20
+  LDA.b $A0 : CMP.w #$013F
+  SEP #$20
+  BEQ .show
+.talker
+if !ENABLE_SKY_TALKERS == 0
+.hide
+  SEC : RTL
+endif
+.show
+  CLC : RTL
+if !ENABLE_SKY_TALKERS != 0
+.hide
+  SEC : RTL
+endif
+}
+
+SkyD8Gate_Bank66HelpersEnd:
+print "Sky 1.0 helpers Bank $66 end PC: ", pc, " (", dec($670000-SkyD8Gate_Bank66HelpersEnd), " B free)"
+assert pc() <= $670000, "Sky 1.0 helpers exceeded Bank $66 tail ($66FB00..$66FFFF)"
+pullpc

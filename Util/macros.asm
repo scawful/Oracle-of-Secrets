@@ -85,6 +85,10 @@ endif
 ; (parent $B3); placeholder text, no gates yet (Sprites/NPCs/lyra_talker.asm).
 ; Needs EARLY_GAME_BALANCE (its $BB dispatch).
 !ENABLE_LYRA_TALKERS                = 1
+; Sky talkers: Wind Tribe ($3E) and Loomi villagers ($2F) on OW $84-$8F and rooms
+; $00F7/$0129. Their lines are placeholder $013B until the Sky text pack is approved,
+; so 1.0 hides them (Elder Gentari and the 4F emissary stay). Dungeons/sky_d8_gate.asm.
+!ENABLE_SKY_TALKERS                 = 0
 ; Dev/beta testing harness in Bank $3C (Util/item_cheat.asm): non-destructive
 ; L+R+X kit grant, runtime cache reinit, and WarpDispatcher (including Special
 ; Overworld $80-$BF cached-exit load and dungeon room fall). Default off so
