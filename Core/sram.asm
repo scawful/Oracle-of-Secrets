@@ -1104,7 +1104,14 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
   !Crescent_GuardActive     = $C7
   !Crescent_GuardDone       = $CE
 
-; $7EF448 stays reserved for D6CrewFlags (decisions.org 2026-11-27, D6 3-Goron rescue).
+; D6 Goron Mines 3-Goron rescue (decisions.org 2026-11-24 item 5, beat 20).
+; Inside FreeBlock_Dreams and the five-page checksummed save; zero on new files.
+; Old saves read 0: every crewman starts trapped, today's route is unchanged.
+D6CrewFlags               = $7EF448
+  !D6Crew_CollapseSeen    = $01 ; Foreman in $98 told Link the crew is trapped
+  !D6Crew_F1Rescued       = $02 ; Quarry Brakeman freed in $87 -> hub lever ch3
+  !D6Crew_B1Rescued       = $04 ; Lift Engineer freed in $B8
+  !D6Crew_B2Rescued       = $08 ; Blast Veteran freed in $D7
 ; Red Rock region quests ($7EF449), decisions.org 2026-12-05 "Garo Outpost ... Biggoron".
 ; Inside FreeBlock_Dreams and the five-page checksummed save; zero on new files.
 RedRockQuestFlags         = $7EF449

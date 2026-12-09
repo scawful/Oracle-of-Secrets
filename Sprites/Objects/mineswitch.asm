@@ -55,6 +55,14 @@ Sprite_LeverSwitch_Prep_Ordinary:
 {
   PHB : PHK : PLB
 
+  if defined("GORON_CAST_NMI_UPLOAD")
+    ; D6 $98 hub lever ch3 arrives with the rescued Brakeman (D6CrewFlags).
+    JSL GoronCast_D6HubLeverVisible : BCS .lever_present
+      STZ.w SprState, X
+      PLB : RTL
+    .lever_present
+  endif
+
   LDA.b #$00 : STA.w SprDefl, X
 
   ; Get the subtype of the switch so that we can get its on/off state.

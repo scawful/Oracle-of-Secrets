@@ -582,6 +582,9 @@ org Bank79SpriteOverflow_HelmetChuchuEnd ; @manifest-org-bank=$79
   %log_start("night_poe", !LOG_SPRITES)
   incsrc "Sprites/Enemies/night_poe.asm"
   %log_end("night_poe", !LOG_SPRITES)
+  %log_start("goron_d6_crew", !LOG_SPRITES)
+  incsrc "Sprites/NPCs/goron_d6_crew.asm"
+  %log_end("goron_d6_crew", !LOG_SPRITES)
 Bank79SpriteOverflow_End:
   assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
   print "Bank79 sprite overflow used: ", dec(Bank79SpriteOverflow_End-Bank79SpriteOverflow_Start), " bytes"
