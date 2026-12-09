@@ -86,6 +86,16 @@ class BuildRomFastAsmTests(unittest.TestCase):
         write_rel("Scripts/Generate/gen_wall_profiles.py", "import sys\nsys.exit(0)\n")
         write_rel("Scripts/Build/check_overlay_tile16.py", "import sys\nsys.exit(0)\n")
         write_rel("Scripts/Build/check_vram_layout.py", "import sys\nsys.exit(0)\n")
+        # Guardrails build_rom.sh runs around assembly; each has its own suite.
+        for name in ("check_asm_hygiene.py", "check_overworld_overlay_and_doors.py",
+                     "check_sprite_vram_collisions.py", "check_sprite_sheet_compat.py",
+                     "check_tile16_pins.py", "check_org_overlap.py",
+                     "check_yaze_owned_writes.py"):
+            write_rel(f"Scripts/Build/{name}", "import sys\nsys.exit(0)\n")
+        write_rel("Scripts/Validate/check_window_sheet_claims.py", "import sys\nsys.exit(0)\n")
+        # z3ed_locator.sh asks oracle_render.py which z3ed to use; an empty
+        # answer means no z3ed, so z3ed-backed checks are skipped in the fixture.
+        write_rel("Scripts/Tools/oracle_render.py", "import sys\nsys.exit(0)\n")
         write_rel(
             "Scripts/Build/check_zscream_overlap.py",
             'import pathlib, sys\n'
