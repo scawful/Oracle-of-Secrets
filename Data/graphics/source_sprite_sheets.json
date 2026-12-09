@@ -798,6 +798,27 @@
       "source": "wayward_village/gF5_slot6.txt",
       "decoded_sha256": "cbc0e6c68c9bcc0d2076103b14d2e43454b6b7ec745c755c4f02b3d4f9aa6584",
       "why": "Wayward Village ($23/$24/$2B/$2C) Slot 6 LOW MC red clay/cream stone/timber + reveal safety + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xFC",
+      "worlds": [
+        4
+      ],
+      "source": "glacier_igloo/gFC_slot0.txt",
+      "decoded_sha256": "5e11f4d957fc180ffc29122c638ae9398f8f244688a85a94afb9165bc693b801",
+      "why": "Frost Glacier ($BE/$BF, window world 4) BG slot-0 (HIGH) copy of $3A + literal SePH igloo chars (solid ring on $0E9459 type $01 positions); W4 only, crater sheets $63/$5F untouched."
+    }
+  ],
+  "window_worlds": [
+    {
+      "map": "0xBE",
+      "world": 4,
+      "why": "Frost Glacier parent: reads W4 so the igloo sheet $FC reaches only this Wide area."
+    },
+    {
+      "map": "0xBF",
+      "world": 4,
+      "why": "Frost Glacier child of $BE (Wide): matches its parent."
     }
   ]
 }
