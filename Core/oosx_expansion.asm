@@ -793,6 +793,27 @@ OOSD_CheckCompass_Long:
   PLX : PLP : ORA.w #$0000 : RTL
 }
 
+; Big chest key hook ($01:EC19). Wind Tribe Tower rooms have no dungeon id
+; ($040C >= $40), so their big chest (2F $012E Roc's Cape) opens without a key
+; (scawful 2026-12-09: "Big chest, no key"). Every other room and both menus
+; keep OOSD_CheckCompass_Long unchanged. Entry/exit as OOSD_CheckCompass_Long.
+OOSD_BigChestKeyCheck_Long:
+{
+  PHP
+  LDA.l $7E040C : AND.w #$00FF : CMP.w #$0040 : BCC .compass
+  LDA.l $7E00A0
+  CMP.w #$00F7 : BEQ .keyless
+  CMP.w #$012E : BEQ .keyless
+  CMP.w #$013B : BEQ .keyless
+  CMP.w #$013F : BEQ .keyless
+.compass
+  PLP
+  JML OOSD_CheckCompass_Long
+.keyless
+  LDA.w #$0001
+  PLP : ORA.w #$0000 : RTL
+}
+
 OOSD_CheckBigKey_Long:
 {
   PHP : PHX
