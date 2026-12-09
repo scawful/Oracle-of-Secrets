@@ -154,8 +154,12 @@ GanonBall_ShardMain:
 GanonBall_DissipateMain:
 {
   LDA.w SprTimerA, X : BEQ .kill
-    ; Expanding ground-smash plumes (SprMiscE == $02) drift outward as they fade.
-    LDA.w SprMiscE, X : CMP.b #$02 : BNE .exit
+    ; Expanding ground-smash plumes (SprMiscE == $02) and cinema sparks
+    ; (SprMiscE == $06, ganondorf_cinema.asm) drift as they fade. A dissipating
+    ; bat (SprMiscE == $03) keeps still.
+    LDA.w SprMiscE, X : CMP.b #$02 : BEQ .move
+    CMP.b #$06 : BNE .exit
+    .move
       JSL Sprite_Move
     .exit
     RTS
@@ -352,6 +356,13 @@ GanonBall_StartDissipation:
   STZ.w SprXRound, X
   STZ.w SprYRound, X
   RTS
+}
+
+; Long form for GanonCine_ClearHazards (bank $2B). X = the ball/bat slot.
+GanonBall_StartDissipationL:
+{
+  JSR GanonBall_StartDissipation
+  RTL
 }
 
 GanonBall_SpawnShard:

@@ -126,7 +126,7 @@ Sprite_Ganondorf_Long:
   ; Avoid a 1-frame Castle SP-6 flash on the first post-stream Intro frame:
   ; skip draw until Ganondorf_Intro refreshes ApplyGanondorfPalette + blacks $7EC6C2.
   LDA.w SprAction, X : BNE .draw_now
-  LDA.w SprMiscA, X : BEQ .skip_first_draw
+  JSL GanonCine_IntroVisible : BCC .skip_first_draw
   .draw_now
   JSR Ganondorf_Draw
   .skip_first_draw
@@ -191,18 +191,10 @@ Sprite_Ganondorf_Prep:
   STZ.w SprMiscE, X
   STZ.w SprMiscC, X ; logical return: 0 front, 1 right, 2 left, 3 back
   LDA.b #$40 : STA.w SprTimerA, X
-  ; Final-boss theme $1F only exists in the underworld song bank ($0136 != 0).
-  ; Guard like kydreeok.asm so an overworld song bank cannot crash the SPC driver
-  ; and hang Module19_02_LoadMusicAndScreen at $008891.
-  ; LW Upper Kalyxo Castle Keep ($012C) plays UW $0C (WW Ganondorf);
-  ; Sanctum finale ($0000) plays UW $08 (Final Battle).
+  ; The arrival (GanonCine_Intro) starts in silence and Ganondorf_PlayTheme
+  ; brings the battle theme in on the reveal. $F1 is the SPC fade command.
   LDA.w $0136 : BEQ .keep_song
-    JSR Ganondorf_IsKeepRoom : BCC .finale_song
-      LDA.b #$0C : BRA .play_song
-    .finale_song
-      LDA.b #$08
-    .play_song
-    STA.w $012C
+    LDA.b #$F1 : STA.w $012C
   .keep_song
   STZ.w BossReinject
   ; Sanctum ($0000) direct Beast Ganon entry when GanondorfFight == $03 is
@@ -210,6 +202,7 @@ Sprite_Ganondorf_Prep:
   ; LW Upper Kalyxo Castle Keep ($012C) always runs standalone Human/Phantom Ganondorf.
   LDA.b $A0 : ORA.b $A1 : BNE .human_gfx
   LDA.l GanondorfFight : CMP.b #$03 : BNE .human_gfx
+    JSL Ganondorf_PlayTheme ; the beast has no arrival beat
     JSR Beast_Init
     BRA .prep_done
   .human_gfx
@@ -243,6 +236,25 @@ Ganondorf_PrepBeastDirect:
   LDA.b #$03 : STA.l GanondorfFight
   JSR Beast_Init
   PLB
+  RTL
+}
+
+; Battle theme. Long (GanonCine_Intro's reveal, Prep's direct-beast entry).
+; Final-boss themes only exist in the underworld song bank ($0136 != 0).
+; Guard like kydreeok.asm so an overworld song bank cannot crash the SPC driver
+; and hang Module19_02_LoadMusicAndScreen at $008891.
+; LW Upper Kalyxo Castle Keep ($012C) plays UW $0C (WW Ganondorf);
+; Sanctum finale ($0000) plays UW $08 (Final Battle).
+Ganondorf_PlayTheme:
+{
+  LDA.w $0136 : BEQ .keep_song
+    JSR Ganondorf_IsKeepRoom : BCC .finale_song
+      LDA.b #$0C : BRA .play_song
+    .finale_song
+      LDA.b #$08
+    .play_song
+    STA.w $012C
+  .keep_song
   RTL
 }
 
@@ -286,41 +298,21 @@ Ganondorf_Main:
                    Ganondorf_Dead,
                    Ganondorf_Stomp)
 
-  ; 0: appear (flicker / fade in from black into GanondorfPalette)
+  ; 0: arrival cinematic (gather, strike, materialize, reveal); see ganondorf_cinema.asm
   Ganondorf_Intro:
   {
-    ; Module07_02 room palette load overwrites $7EC4C2/$7EC6C2 after Sprite_Ganondorf_Prep;
-    ; refresh ApplyGanondorfPalette and zero live SP-6 once active post-stream.
-    LDA.w SprMiscA, X : BNE .pal_ready
-      INC.w SprMiscA, X
-      JSL ApplyGanondorfPalette
-      PHX
-      REP #$20
-      LDA.w #$0000
-      LDX.b #$1C
-      .black
-        STA.l $7EC6C2, X
-        DEX : DEX : BPL .black
-      SEP #$20
-      PLX
-      RTS
-    .pal_ready
-    JSR Ganondorf_Bob
-    LDA.b $1A : AND.b #$01 : BNE .hold
-      JSR Ganondorf_FadeIn
-    .hold
-    LDA.w SprTimerA, X : BNE .wait
-      %GotoAction(1)
-      STZ.w SprMiscA, X
-      LDA.b #$40 : STA.w SprTimerA, X
-    .wait
+    JSL GanonCine_Intro
     RTS
   }
 
   ; 1: stately figure-8 hover with regal poise hold before casting.
   ;    Enforces One-Demand-at-a-Time (defers cast while bats/shards are active).
+  ;    GanonCine_FloatSurge owns the phase-change surge and the hit grace.
   Ganondorf_Float:
   {
+    JSL GanonCine_FloatSurge : BCC .live
+      RTS
+    .live
     JSR Ganondorf_Bob
     LDA.w SprTimerA, X : BEQ .hover
     CMP.b #$09 : BCS .hover
@@ -497,13 +489,8 @@ Ganondorf_Main:
     STZ.w SprHeight, X
     JSL Sprite_CheckDamageFromPlayer : BCC .no_hit
       DEC.w SprMiscF, X : BEQ .die
-      ; Unmistakable escalation tell when crossing into Phase 2 (6) or Phase 3 (3).
-      LDA.w SprMiscF, X : CMP.b #$06 : BEQ .phase_shift
-      CMP.b #$03 : BNE .check_stun_hits
-      .phase_shift
-        LDA.b #$25 : JSL SpriteSFX_QueueSFX3WithPan
-        LDA.b #$0C : JSL SpriteSFX_QueueSFX2WithPan
-      .check_stun_hits
+      ; Hit-stop on every hit; hits 6 and 3 become a phase-change event.
+      JSL GanonCine_OnHit : BCS .exit
       DEC.w SprMiscA, X : BEQ .cast_bat
     .no_hit
     LDA.w SprTimerA, X : BNE .exit
@@ -513,11 +500,7 @@ Ganondorf_Main:
     RTS
 
     .die
-    %GotoAction(6)
-    LDA.b #$C0 : STA.w SprTimerA, X
-    LDA.b #$35 : STA.w $012E ; room rumble, same as the arrival
-    LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
-    JSL Sprite_KillFriends
+    JSL GanonCine_StartDeath ; action 6, $FF-frame death scene
     RTS
   }
 
@@ -528,17 +511,7 @@ Ganondorf_Main:
   Ganondorf_CastBat:
   {
     JSR Ganondorf_Bob
-    ; Brief phase-shift rumble at start of recovery when entering Phase 2 (6) or Phase 3 (3).
-    LDA.w SprMiscF, X : CMP.b #$06 : BEQ .shift_quake
-    CMP.b #$03 : BNE .no_shift_quake
-    .shift_quake
-      LDA.w SprTimerA, X : CMP.b #$24 : BCC .stop_shift_quake
-        JSR Ganondorf_Quake
-        BRA .no_shift_quake
-      .stop_shift_quake
-      CMP.b #$23 : BNE .no_shift_quake
-        JSR Ganondorf_StopQuake
-    .no_shift_quake
+    ; Phase changes are their own event now (GanonCine_OnHit), not a bat-cast rumble.
     LDA.w SprTimerA, X : BEQ .recover
     CMP.b #$25 : BCS .ready
     CMP.b #$19 : BCS .windup
@@ -602,11 +575,11 @@ Ganondorf_Main:
     RTS
   }
 
-  ; 6: death scene, $C0 frames. Frozen in the hurt pose the whole time.
-  ;   $C0-$A9 flash white, room rumbles
-  ;   $A8-$30 fade to a black silhouette (one step every other frame)
-  ;   $2F-$01 rumble stops, silhouette flickers out (Ganondorf_Draw)
-  ;   $00     door opens
+  ; 6: death scene, $FF frames after a 30f hit-stop (GanonCine_StartDeath).
+  ;   Frozen in the hurt pose. GanonCine_DeathTick runs the throes, the
+  ;   burn-out to a black silhouette, the $70 climax flash and the white
+  ;   unravel; Ganondorf_Draw flickers him out over the last $30 frames.
+  ;   $00     Keep victory, or the Sanctum beast hand-off
   Ganondorf_Dead:
   {
     LDA.b #$02 : STA.w SprFrame, X
@@ -648,18 +621,7 @@ Ganondorf_Main:
       STZ.w SprState, X
       RTS
     .run
-    CMP.b #$30 : BCC .quiet
-    JSR Ganondorf_Quake
-    LDA.w SprTimerA, X : CMP.b #$A9 : BCC .to_black
-      LDA.b #$00 : JSR Ganondorf_DeathPal
-      RTS
-    .to_black
-    LDA.b $1A : AND.b #$01 : BNE .exit
-      LDA.b #$01 : JSR Ganondorf_DeathPal
-    .exit
-    RTS
-    .quiet
-    JSR Ganondorf_StopQuake
+    JSL GanonCine_DeathTick
     RTS
   }
 }
@@ -1096,6 +1058,7 @@ Ganondorf_Draw:
     LDA.b $1A : AND.b #$02 : BEQ .skip
   .draw
   JSR Ganon_DrawFrame
+  JSL GanonCine_DrawStunFx ; stunned: orbiting sparks in OAM slot 6
   JSL Sprite_DrawShadow
   .skip
   RTS
@@ -2082,111 +2045,14 @@ Ganondorf_NmiUpload:
 }
 
 ; =========================================================
-; Finale palette fades.
-
-; Steps each 5-bit channel of A colors in the live buffer ($7EC500+X) by 2
-; toward the colors at [$00],Y.
-; In: M=16 X=16, DBR=$2A, A=color count, X=buffer offset of the first color,
-;     $00-$02 = long pointer to the target colors. Scratch $04-$0F.
-Finale_PalStepN:
-{
-  STA.b $0E
-  LDY.w #$0000
-  .color
-    LDA.l $7EC500, X : STA.b $04
-    LDA.b [$00], Y : STA.b $06
-    STZ.b $08
-    PHY
-    LDY.w #$0004
-    .channel
-      LDA.b $06 : AND.w .mask, Y : STA.b $0C
-      LDA.b $04 : AND.w .mask, Y
-      CMP.b $0C : BEQ .set
-      BCS .down
-        CLC : ADC.w .step, Y
-        CMP.b $0C : BCC .set
-        BRA .target
-      .down
-        SEC : SBC.w .step, Y : BCC .target
-        CMP.b $0C : BCS .set
-      .target
-      LDA.b $0C
-      .set
-      ORA.b $08 : STA.b $08
-      DEY : DEY : BPL .channel
-    PLY
-    LDA.b $08 : STA.l $7EC500, X
-    INX : INX : INY : INY
-    DEC.b $0E : BNE .color
-  RTS
-
-  .mask : dw $001F, $03E0, $7C00
-  .step : dw $0002, $0040, $0800
-}
-
-; One fade step for the freed Kydreeok: body (BG2 palette 7) and parts
-; (sprite palette 4), colors 1-7. Called every 4th frame by kydreeok.asm.
-; In: A (8-bit) = 0 toward its own colors, nonzero toward white.
-Kydreeok_FinalePal:
-{
-  PHP : PHB : PHK : PLB
-  REP #$30
-  PHX
-  AND.w #$00FF : BEQ .own
-    LDA.w #.white : STA.b $00 : PHA
-    BRA .go
-  .own
-    LDA.w #.parts : PHA
-    LDA.w #.body : STA.b $00
-  .go
-  LDA.w #.body>>16 : STA.b $02
-  LDX.w #$00E2 : LDA.w #$0007 : JSR Finale_PalStepN
-  PLA : STA.b $00
-  LDX.w #$0182 : LDA.w #$0007 : JSR Finale_PalStepN
-  PLX
-  SEP #$20
-  LDA.b #$01 : STA.b $15
-  PLB : PLP
-  RTL
-
-  .body  : dw $7FFF, $319B, $15B6, $369E, $14A5, $7E56, $65CA ; kydreeok.asm ApplyPalette
-  .parts : dw $7FFF, $319B, $1596, $369E, $14A5, $7E56, $65CA ; kydreeok.asm ApplyPartPalette
-  .white : dw $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF
-}
-
-; One fade step for Ganondorf's live row toward GanondorfPalette directly.
-Ganondorf_FadeIn:
-{
-  PHX
-  REP #$30
-  LDA.w #GanondorfPalette+2 : STA.b $00
-  LDA.w #(GanondorfPalette+2)>>16 : STA.b $02
-  LDX.w #$01C2 : LDA.w #$000F : JSR Finale_PalStepN
-  SEP #$30
-  LDA.b #$01 : STA.b $15
-  PLX
-  RTS
-}
+; Finale palette fades (Finale_PalStepN, Kydreeok_FinalePal, GanondorfPalette)
+; live in Bank $2B: Sprites/Bosses/ganondorf_cinema.asm.
 
 ; Death scene palette step for Ganondorf's live row (OBJ palette 6, colors 1-15).
 ; In: M=8 X=8, A=0 step toward white, else toward black. Keeps X.
 Ganondorf_DeathPal:
-{
-  PHX
-  REP #$30
-  AND.w #$00FF : BEQ .white
-    LDA.w #Ganondorf_DeathBlack : BRA .target
-  .white
-  LDA.w #Ganondorf_DeathWhite
-  .target
-  STA.b $00
-  LDA.w #Ganondorf_DeathWhite>>16 : STA.b $02
-  LDX.w #$01C2 : LDA.w #$000F : JSR Finale_PalStepN
-  SEP #$30
-  LDA.b #$01 : STA.b $15
-  PLX
+  JSL Ganondorf_DeathPalL
   RTS
-}
 
 ; Vanilla quake offsets on BG layers, same as Finale_BeatRumble. M=8 X=8, keeps X.
 Ganondorf_Quake:
@@ -2208,13 +2074,6 @@ Ganondorf_StopQuake:
   SEP #$20
   RTS
 }
-
-Ganondorf_DeathWhite:
-  dw $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF
-  dw $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF
-Ganondorf_DeathBlack:
-  dw $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
-  dw $0000, $0000, $0000, $0000, $0000, $0000, $0000
 
 ; OBJ palette 6, colors 1-15. Palette 4 belongs to the vanilla shadows.
 ; Update both live and fade-target buffers;
@@ -2262,9 +2121,6 @@ Ganondorf_RestoreObjPal6:
 
   incsrc "ganon_beast.asm"
 
-GanondorfPalette:
-  incbin ganondorf.pal
-
 GanondorfGraphics:
   incbin ganondorf.bin
 
@@ -2281,4 +2137,13 @@ org $2BE000
 GanondorfFloorGraphics:
   incbin ganondorf_floor.bin
 assert pc() <= $2BE800, "GanondorfFloorGraphics exceeded $2BE800"
+pullpc
+
+; Cinematics, hit-stop, phase surges, stun sparks and the death sequence
+; (Ganondorf human form) plus the finale palette fades: Bank $2B $2BE800..$2BEFFF,
+; between the falling-floor sheet and Sprites/NPCs/dream_entry_fx.asm ($2BF000).
+pushpc
+org $2BE800
+  incsrc "ganondorf_cinema.asm"
+assert pc() <= $2BF000, "Ganondorf cinema reached dream_entry_fx at $2BF000"
 pullpc
