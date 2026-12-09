@@ -624,7 +624,7 @@ RedRock_ContractPlaqueTalk:
 ; Bank $6A split (Act II coordinator, 2026-12-05): $6A82A0-$6A8FFF belongs to
 ; the goron-region lane for Red Rock scout and role code; the escape lane
 ; keeps $6AF800 and up. Code added here must end before $6A9000, where
-; SkyWatchLog_GrantFromGarrisonOwl starts. Goron cast lines take $6A8380..$6A87FF
-; (Core/goron_dialogue_pack.asm, 2026-12-08).
-assert pc() <= $6A8380, "heavy_sword/goron-region code overran $6A837F before the Goron dialogue pack"
+; SkyWatchLog_GrantFromGarrisonOwl starts. $6A8380..$6A87FF is the expanded-message
+; overflow slot bank6a_goron_region (Data/dialogue/expanded_messages.json, 2026-12-08).
+assert pc() <= $6A8380, "heavy_sword/goron-region code overran $6A837F before the message overflow slot"
 pullpc
