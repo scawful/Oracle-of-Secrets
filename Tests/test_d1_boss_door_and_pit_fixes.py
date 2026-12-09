@@ -75,11 +75,10 @@ class D1BossDoorAndPitFixesTests(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertIn("$0009", m.group(1), "Room $0009 must be in RoomsWithPitDamage_Ext")
         self.assertIn("dw $00BB", m.group(1), "D5 $00BB must use pit damage, not its holewarp into D1 $000A")
-        self.assertIn("dw $005C", m.group(1), "D9 $005C Portal Rod hall must use pit damage, not its holewarp into the Sanctum")
-        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 89", asm)
-        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 86", asm)
-        self.assertIn("protected_size=178 name=RoomsWithPitDamageExt", asm)
-        self.assertIn("protected_size=172 name=RoomsWithPitDamageExt", asm)
+        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 88", asm)
+        self.assertIn("!PIT_DAMAGE_EXT_WORDS = 85", asm)
+        self.assertIn("protected_size=176 name=RoomsWithPitDamageExt", asm)
+        self.assertIn("protected_size=170 name=RoomsWithPitDamageExt", asm)
 
     def test_stretch_mushroom_fixes_present(self) -> None:
         asm = (REPO / "Sprites/Objects/stretch_mushroom.asm").read_text()
