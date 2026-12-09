@@ -41,6 +41,7 @@ from generate_hack_manifest import (  # noqa: E402
     SPRITE_TABLE_POINTER_OPERAND_PC,
     ManifestGenerationError,
     BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA,
+    BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES,
     _physical_org_address,
     _validate_expanded_hooks_disjoint_from_editor_regions,
     _pc_to_snes,
@@ -2776,6 +2777,57 @@ class EditorManagedRegionsTest(unittest.TestCase):
             {key: (0x4DD001, original[1])},
         ):
             self._assert_refused(hooks[1:], regions, "past editor range start")
+
+    OW_PALETTE_REGIONS = [
+        {"start": "0x45F400", "end": "0x45F860"},
+        {"start": "0x45F900", "end": "0x468000"},
+    ]
+
+    def test_ow_palette_tables_are_editor_managed_only_when_enabled(self) -> None:
+        rom_path = self.fixture.write_dev_rom(rom_size=0x400000)
+        disabled = derive_editor_managed_regions(rom_path)
+        enabled = derive_editor_managed_regions(rom_path, ow_palette_tables=True)
+        for region in self.OW_PALETTE_REGIONS:
+            self.assertNotIn(region, disabled)
+            self.assertIn(region, enabled)
+        # The gap between the Main and Aux records stays ASM-owned.
+        self.assertNotIn({"start": "0x45F860", "end": "0x45F900"}, enabled)
+        self.assertEqual(len(enabled), len(disabled) + 2)
+
+    def test_ow_palette_tables_not_granted_on_a_rom_without_bank_45(self) -> None:
+        rom_path = self.fixture.write_dev_rom()
+        self.assertEqual(
+            derive_editor_managed_regions(rom_path, ow_palette_tables=True),
+            derive_editor_managed_regions(rom_path),
+        )
+
+    def _bank45_hook_fixture(self) -> tuple[list[HookEntry], list[dict]]:
+        hooks = []
+        for (source, address), (end, _) in BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES.items():
+            self.fixture.write_text(
+                source, f'assert pc() <= ${end:06X}, "bound"\n'
+            )
+            hooks.append(HookEntry(address, source, "data", None, f"{source}:1"))
+        return hooks, list(self.OW_PALETTE_REGIONS)
+
+    def test_bank45_emitters_bounded_below_palette_tables_pass(self) -> None:
+        hooks, regions = self._bank45_hook_fixture()
+        _validate_expanded_hooks_disjoint_from_editor_regions(
+            hooks, regions, self.fixture.root
+        )
+
+    def test_unlisted_bank45_hook_before_palette_tables_is_refused(self) -> None:
+        hooks, regions = self._bank45_hook_fixture()
+        hooks.append(HookEntry(0x45F200, "other", "data", None,
+                               "Overworld/other.asm:1"))
+        self._assert_refused(hooks, regions, "exact end is unknown")
+
+    def test_bank45_emitter_without_bounding_assert_is_refused(self) -> None:
+        hooks, regions = self._bank45_hook_fixture()
+        self.fixture.write_text("Overworld/aux_palette_extension.asm",
+                                "assert pc() <= $45F800\n")
+        aux = [h for h in hooks if h.address == 0x45F000]
+        self._assert_refused(aux, regions, "lost its bounding assert")
 
     def test_manifest_v3_includes_derived_editor_ranges(self) -> None:
         self.fixture.write_dev_rom()

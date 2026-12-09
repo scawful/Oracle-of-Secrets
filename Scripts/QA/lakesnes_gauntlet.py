@@ -214,6 +214,21 @@ class GauntletFrameStats(C.Structure):
         ("active_display_ppu_dma_pc", C.c_uint32),
         ("active_display_ppu_dma_vpos", C.c_uint16),
         ("active_display_ppu_dma_count", C.c_uint16),
+        ("oam_alloc_overrun_pc", C.c_uint32),
+        ("oam_alloc_overrun_addr", C.c_uint16),
+        ("oam_alloc_overrun_base", C.c_uint16),
+        ("oam_alloc_overrun_size", C.c_uint16),
+        ("oam_alloc_overlap_base", C.c_uint16),
+        ("oam_alloc_overlap_size", C.c_uint16),
+        ("oam_alloc_overlap_with", C.c_uint16),
+        ("oam_alloc_overlap_with_size", C.c_uint16),
+        ("oam_alloc_overlap_sprite", C.c_uint16),
+        ("oam_alloc_count", C.c_uint32),
+        ("oam_alloc_overrun_sprite", C.c_uint16),
+        ("oam_alloc_overrun_e40", C.c_uint16),
+        ("oam_alloc_overlap_caller", C.c_uint32),
+        ("oam_alloc_overlap_with_caller", C.c_uint32),
+        ("oam_alloc_overrun_caller", C.c_uint32),
     ]
 
 

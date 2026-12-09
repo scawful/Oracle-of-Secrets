@@ -30,7 +30,7 @@ class NativeDirectoryEmissionTest(unittest.TestCase):
                                   name='Legacy object expansion')])
                         self.assertEqual(not overlaps, accepted)
 
-            for table in (0x5DFC00, 0x5DFC80, 0x5DFD00):
+            for table in (0x5DFC00, 0x5DFCA0, 0x5DFD40):
                 for idx, emitting_source, accepted in (
                         (2 * 32 + (0xE8 - 0xDF), source, True),
                         (3 * 32 + (0xF3 - 0xDF), 'Dungeons/Data/kits/kits.asm', True),
@@ -42,7 +42,7 @@ class NativeDirectoryEmissionTest(unittest.TestCase):
                             + '[source files]\n00000000 00000000 ' + emitting_source + '\n'
                             + '[addr-to-line mapping]\n' + location + ' 00000000:00000001\n')
                         overlaps = C.check_overlaps(path,
-                            [dict(start=0x2EFC00, end=0x2EFD7F,
+                            [dict(start=0x2EFC00, end=0x2EFF01,
                                   name='OOSG window region')])
                         self.assertEqual(not overlaps, accepted)
 

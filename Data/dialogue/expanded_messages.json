@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 299,
+    "expanded": 311,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -138,7 +138,7 @@
     {
       "bank": "expanded",
       "id": 26,
-      "text": "Hey, traveler! These mines[2]are sealed tight. Without[3]Rock Meat, I dont have the[K][V]strength to break through![V]We Gorons need that hearty[V]meat to fuel us[...][K][V]nothing else packs the punch![V]Bring me five, and I'll open[V]the way for you!"
+      "text": "Hey, traveler! These mines[2]are sealed tight. Without[3]Rock Meat, I don't have the[K][V]strength to break through![V]We Gorons need that hearty[V]meat to fuel us[...][K][V]nothing else packs the punch![V]Bring me five, and I'll open[V]the way for you!"
     },
     {
       "bank": "expanded",
@@ -193,7 +193,7 @@
     {
       "bank": "expanded",
       "id": 37,
-      "text": "You planning to head into the[2]Shrine of Power?[3]Heh, good luck![K][V]The floors dont always seem...[V]real, if you catch my drift.[V]And that Rock Meat? [K][V]Heavy as boulders. Without the[V]Power Glove, youre out of luck."
+      "text": "You planning to head into the[2]Shrine of Power?[3]Heh, good luck![K][V]The floors don't always seem[...][V]real, if you catch my drift.[V]And that Rock Meat?[K][V]Heavy as boulders.[V]Without the Power Glove,[V]you're out of luck."
     },
     {
       "bank": "expanded",
@@ -423,27 +423,27 @@
     {
       "bank": "expanded",
       "id": 83,
-      "text": "[W:02][S:03]Our ways arenot for outsiders.[K][2]Unless they prove their[V]respect for the mountain[V]itself.[K][3]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our[K][V]trust.[K]"
+      "text": "[W:02][S:03]Our ways are not for[2]outsiders.[K][3]Unless they prove their[V]respect for the mountain[V]itself.[K][V]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our trust."
     },
     {
       "bank": "expanded",
       "id": 84,
-      "text": "[W:02][S:03]You bring offerings of stone...[K][2]Perhaps you do understand our[V]ways after all, little one.[K][3]Continue, and the heart of the[V]mountain may yet open to you.[K]"
+      "text": "[W:02][S:03]You bring offerings of stone[...][K][2]Perhaps you do understand our[3]ways after all, little one.[K][V]Continue, and the heart of the[V]mountain may yet open to you."
     },
     {
       "bank": "expanded",
       "id": 85,
-      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[V]those who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
+      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[3]those who honor the earth.[K][V]It is my honor to unseal the[V]path. The Goron Mines await."
     },
     {
       "bank": "expanded",
       "id": 86,
-      "text": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most[V]intense heat. You are a[V]brother to the Gorons now.[K]"
+      "text": "[W:02][S:03][L], you have done it![2]You have saved our home and[3]earned the mountain's trust.[K][V]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][V]you from even the most[V]intense heat. You are a[V]brother to the Gorons now."
     },
     {
       "bank": "expanded",
       "id": 87,
-      "text": "[W:02][S:03]Welcome, brother [L].[K][2]Our people were once close with[V]the Zora of the river. But[V]when the Hylians came...[K][3]...trade was broken. Mistrust[V]grew. Perhaps it is time for[V]that to change.[K]"
+      "text": "[W:02][S:03]Welcome, brother [L].[K][2]Our people were once close with[3]the Zora of the river. But[V]when the Hylians came[...][K][V][...]trade was broken. Mistrust[V]grew. Perhaps it is time for[V]that to change."
     },
     {
       "bank": "expanded",
@@ -733,7 +733,7 @@
     {
       "bank": "expanded",
       "id": 145,
-      "text": "All five standing tall? Heh,[2]that's a load off my back![K][V]You did a sentry's work[V]today, traveler. Take this.[V]A Goron never forgets a[V]friend!"
+      "text": "All five standing tall? Heh,[2]that's a load off my back![K][3]You did a sentry's work[V]today, traveler. Take this.[V]A Goron never forgets a friend!"
     },
     {
       "bank": "expanded",
@@ -773,7 +773,7 @@
     {
       "bank": "expanded",
       "id": 153,
-      "text": "FEAST! Hoo, that smell! Every[2]Goron in camp is coming![K][V]Thanks, friend. We won't[V]forget this one. Here's[V]something for your trouble!"
+      "text": "FEAST! Hoo, that smell! Every[2]Goron in camp is coming![K][3]Thanks, friend. We won't[V]forget this one. Here's[V]something for your trouble!"
     },
     {
       "bank": "expanded",
@@ -1499,7 +1499,86 @@
       "bank": "expanded",
       "id": 298,
       "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 299,
+      "text": "The railhead caved in on my[2]crew! Shift that rubble and[3]we can dig them out."
+    },
+    {
+      "bank": "expanded",
+      "id": 300,
+      "text": "This trail runs south to the[2]mines. Watch for hooded Garo[3]after dark, traveler."
+    },
+    {
+      "bank": "expanded",
+      "id": 301,
+      "text": "Our camp keeps the coast road.[2]The Shrine of Power waits[3]past the lava ridge."
+    },
+    {
+      "bank": "expanded",
+      "id": 302,
+      "text": "The big Gorons say the Shrine[2]makes you super strong![3]I'm gonna go when I'm big!"
+    },
+    {
+      "bank": "expanded",
+      "id": 303,
+      "text": "Mmf? I'm not a boulder![2]Just napping in the sun.[3]Roll along, friend."
+    },
+    {
+      "bank": "expanded",
+      "id": 304,
+      "text": "Hooded watchmen haunt the[2]valley past the gorge. They[3]vanish in a burst of flame."
+    },
+    {
+      "bank": "expanded",
+      "id": 305,
+      "text": "Hup! Hah! Bare hands won't[2]budge that mine rubble. Try[3]the Shrine of Power."
+    },
+    {
+      "bank": "expanded",
+      "id": 306,
+      "text": "Now that's a grip! Go show[2]the mine rubble who's boss!"
+    },
+    {
+      "bank": "expanded",
+      "id": 307,
+      "text": "From up here you can see the[2]whole coast. Old stairs climb[3]the northeast mesa."
+    },
+    {
+      "bank": "expanded",
+      "id": 308,
+      "text": "You can see me? My spirit is[2]bound to this altar. Ease my[3]grief, and let me rest."
+    },
+    {
+      "bank": "expanded",
+      "id": 309,
+      "text": "My crew is trapped below![2]Get them out, and we'll get[3]this line running again."
+    },
+    {
+      "bank": "expanded",
+      "id": 310,
+      "text": "You came for us! The rails[2]past here are buried deep.[3]Watch your step, friend."
     }
   ],
+  "overflow": {
+    "primary_tail_reserve": 600,
+    "slots": [
+      {
+        "before_label": "Manta_CarryRiderOrbs_Long",
+        "end": "0x76EFFF",
+        "name": "bank76_freed_wardrobe",
+        "owner": "Freed by the wardrobe cut (73653c041); Config/allocation_ownership.json message_overflow_bank76. $76F000-$76F05F unassigned; Twin Cloud Mantas tail (Sprites/Bosses/boss_bank_tails.asm org $76F060) follows",
+        "start": "0x768000"
+      },
+      {
+        "before_label": "AbyssGbcSpr_Bank6AStart",
+        "end": "0x6A87FF",
+        "name": "bank6a_goron_region",
+        "owner": "goron-region lane: Items/heavy_sword.asm asserts pc() <= $6A8380; AbyssGbcSpr_Bank6AStart (abyss_gbc_sprites_data.asm) starts at $6A8800",
+        "start": "0x6A8380"
+      }
+    ]
+  },
   "version": 1
 }

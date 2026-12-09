@@ -234,7 +234,7 @@ assert DebugMenu_LastMsg+1 <= $7ECA00        ; strictly inside $7EC9E1..$7EC9FF 
 ; Uses 3 volatile bytes ($7EC9F1-$7EC9F3) directly after DebugMenu_LastMsg, strictly < $7ECA00.
 !WARDROBE_WRAM_DEFINED    = 1
 WardrobeMenu_Active       = $7EC9F1          ; 0=inactive, 1=Wardrobe BG3 menu open
-WardrobeMenu_Cursor       = $7EC9F2          ; highlighted outfit slot (0..8)
+WardrobeMenu_Cursor       = $7EC9F2          ; highlighted outfit slot (0..5)
 WardrobeMenu_Status       = $7EC9F3          ; footer status (0=select prompt, 1=equipped)
 assert WardrobeMenu_Status+1 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 ; Safe dungeon room warp state (Menu/menu_debug.asm Bank $6E, shared with Util/item_cheat.asm).

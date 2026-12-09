@@ -5,7 +5,7 @@ Reference for Link's transformation masks, forms, and Wardrobe outfits on `maste
 ## 1. System Architecture
 
 - **`!CurrentMask` (`$02B2`):** Active form ID (`$00` = normal Human Link).
-- **`!LinkGraphics` (`$BC`):** Active player sprite sheet bank (`$10` default, `$75–$7A`/`$FE–$FF` Wardrobe outfits, `$7B–$7D` Extra Masks).
+- **`!LinkGraphics` (`$BC`):** Active player sprite sheet bank (`$10` default, `$75`/`$77`/`$78`/`$7A`/`$FF` Wardrobe outfits, `$7B–$7D` Extra Masks).
 - **3×3 Equipment Masks Grid (`Menu/menu.asm`, `Masks/extra_masks.asm`):** Displays all **9 equippable masks** (`BoundMask` slots `1..9`). Non-bound forms (`Minish`, `GBC`, `Moosh`, `Epona`, `Farore`) are triggered contextually rather than from the 3×3 grid.
 - **Core Routines (`Masks/mask_routines.asm`):** `Link_TransformMask`, `Palette_ArmorAndGloves`, `LinkItem_CheckForSwordSwing_Masks`, `ResetToLinkGraphics`, and `ForceResetMask_GameOver` / `ForceResetMask_SaveAndQuit`.
 
@@ -13,7 +13,7 @@ Reference for Link's transformation masks, forms, and Wardrobe outfits on `maste
 
 | ID | Form / Mask | Grid Slot | SRAM Flag | Sword? | Live Acquisition Status |
 |---|---|---|---|---|---|
-| `$00` | **Human Link** | — | Always | Yes | Default (9 selectable outfits via Link's House Wardrobe) |
+| `$00` | **Human Link** | — | Always | Yes | Default (6 selectable outfits via Link's House Wardrobe) |
 | `$01` | **Deku Mask** | Slot 1 | `DekuMask` (`$7EF349`) | No (spin/bubble/hover) | **Placed:** Tail Pond withered Deku Scrub + Song of Healing (`Sprites/NPCs/deku_scrub.asm`) |
 | `$02` | **Zora Mask** | Slot 2 | `ZoraMask` (`$7EF347`) | Yes (swim + dive) | **Placed:** Zora Princess post-D4 + Song of Healing (`Sprites/NPCs/zora_princess.asm`) |
 | `$03` | **Wolf Mask** | Slot 3 | `WolfMask` (`$7EF358`) | No (dig) | **Placed:** Quest Wolfos (`OW $1B`) + Song of Healing (`Sprites/Bosses/wolfos.asm`) |
@@ -44,4 +44,4 @@ Reference for Link's transformation masks, forms, and Wardrobe outfits on `maste
 
 ## 4. Wardrobe Outfits (`Menu/menu_wardrobe.asm`)
 
-Located in Link's House back room (`WardrobeOutfitID` `$7EF459`, code in Bank `$6C:C000..$6CC707`). Switches between **9 outfits** stored in Banks `$10`, `$75–$7A`, and FastROM `$FE–$FF` without consuming a mask slot.
+Located in Link's House back room (`WardrobeOutfitID` `$7EF459`, code in Bank `$6C:C000..$6CC707`). Switches between **6 outfits** (Minish Link, ALTTP Link, Awakening, NES Link, Classic Zelda, Tingle) stored in Banks `$10`, `$75`, `$77`, `$78`, `$7A` and FastROM `$FF` without consuming a mask slot. Parallel Worlds, TP Zelda and Tetra were cut on 2026-12-08 to free Banks `$76`, `$79` and `$7E` (`$FE`); they remain on `reserve_bench` in `Data/wardrobe_roster.json`.

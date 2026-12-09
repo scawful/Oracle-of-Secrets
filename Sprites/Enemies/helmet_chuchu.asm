@@ -4,7 +4,10 @@
 ; Subtypes:
 ;   00 - Regular Helmet / Mask ChuChu (Gust Jar inhale or Hookshot removes armor)
 ;   01..03 - Giant Helmet ChuChu Miniboss, detached helmet, and spore orbs
-;            (implemented in Bank $32: Sprites/Enemies/giant_helmet_chuchu.asm)
+;            (implemented in Bank $2B: Sprites/Enemies/giant_helmet_chuchu.asm)
+;   04..FF - unassigned: run as the regular ChuChu. The giant code gives them
+;            Prep's 3-slot window but draws the 11-slot miniboss body.
+!HelmetChuchu_FirstUnassignedSub = $04
 ; =========================================================
 
 ; Bind Sheet 0xB0 (raw $3D) into Slot 1 of D1-exclusive dungeon spriteset 43
@@ -49,8 +52,11 @@ pullpc
 
 Sprite_HelmetChuchu_Long:
 {
-  PHB : PHK : PLB
+  ; Bank $79 does not mirror low WRAM: run with DBR = $00 and read this
+  ; file's tables with long addressing.
+  PHB : PEA.w $0000 : PLB : PLB
   LDA.w SprSubtype, X : BEQ .regular
+  CMP.b #!HelmetChuchu_FirstUnassignedSub : BCS .regular
     PLB
     JML Sprite_GiantChuchu_Long
   .regular
@@ -79,16 +85,20 @@ endif
 
 Sprite_HelmetChuchu_Prep:
 {
-  PHB : PHK : PLB
+  PHB : PEA.w $0000 : PLB : PLB ; DBR = $00, see Sprite_HelmetChuchu_Long
   LDA.w SprSubtype, X : BEQ .regular_prep
+  CMP.b #!HelmetChuchu_FirstUnassignedSub : BCS .regular_prep
     PLB
     JML Sprite_GiantChuchu_Prep
   .regular_prep
   LDA.l Sword : BEQ +
     DEC A
   +
-  TAY
-  LDA.w .health, Y : STA.w SprHealth, X
+  PHX
+  TAX
+  LDA.l .health, X
+  PLX
+  STA.w SprHealth, X
   JSL GetRandomInt : AND.b #$02 : STA.w SprAction, X
   STZ.w SprMiscB, X
   STZ.w SprMiscD, X
@@ -230,8 +240,8 @@ HelmetChuchu_SpawnHookshotDrag:
     LDA.b #$80 : STA.w SprTimerA, Y
     LDA.b #$01 : STA.w SprNbrOAM,  Y
     TXA : AND.b #$03 : TAX
-    LDA.w .speed_x, X : STA.w SprXSpeed, Y
-    LDA.w .speed_y, X : STA.w SprYSpeed, Y
+    LDA.l .speed_x, X : STA.w SprXSpeed, Y
+    LDA.l .speed_y, X : STA.w SprYSpeed, Y
   .no_space2
   PLX
   RTS
@@ -341,7 +351,10 @@ Sprite_HelmetChuchu_Draw:
     LDA.b #$00
   .frame_ok
   TAY ; Animation Frame
-  LDA .start_index, Y : STA $06
+  PHX
+  TYX ; the tables are in bank $79: index them with X
+  LDA.l .start_index, X : STA $06
+  PLX
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
     LDA.w SprFlash, X : ASL A : BRA .apply_flash
   .dying_flash
@@ -353,7 +366,7 @@ Sprite_HelmetChuchu_Draw:
   JSL HelmetChuchu_GetChrSlotOffset : STA $09
 
   PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
+  TYX : LDA.l .nbr_of_tiles, X : TAX ;amount of tiles -1
   LDY.b #$00
   .nextTile
 
@@ -369,7 +382,7 @@ Sprite_HelmetChuchu_Draw:
   LDA $00 : STA ($90), Y
   AND.w #$0100 : STA $0E
   INY
-  LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
+  LDA $02 : CLC : ADC.l .y_offsets, X : STA ($90), Y
   CLC : ADC #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_screen_y
@@ -380,9 +393,9 @@ Sprite_HelmetChuchu_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : CLC : ADC $09 : STA ($90), Y
+  LDA.l .chr, X : CLC : ADC $09 : STA ($90), Y
   INY
-  LDA .properties, X : EOR $08 : STA ($90), Y
+  LDA.l .properties, X : EOR $08 : STA ($90), Y
 
   PHY
   TYA : LSR #2 : TAY

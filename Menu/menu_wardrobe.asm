@@ -10,12 +10,12 @@
 ;        leaves $7EF457..$7EF458 clear for agy/maple-event-20261122)
 ;        selects Human Link's sprite sheet & SP-7 mail palettes via Wardrobe_BankTable:
 ;          00      = Default Minish Cap Link (Bank $10, vanilla SP-7 palettes)
-;          01..06  = Banks $75..$7A (ALTTP Link, Parallel Worlds, Awakening, NES Link,
-;                    TP Zelda, Classic Zelda)
-;          07..08  = FastROM Banks $FE..$FF (Tetra PC 0x3F0000, Tingle PC 0x3F8000)
+;          01..04  = Banks $75, $77, $78, $7A (ALTTP Link, Awakening, NES Link, Classic Zelda)
+;          05      = FastROM Bank $FF (Tingle PC 0x3F8000)
+;          (Banks $76, $79, $FE freed 2026-12-08 when Parallel Worlds, TP Zelda, Tetra were cut)
 ;                    ($XX:8000..EFFF = 28 KiB 4BPP sheet,
 ;                     $XX:F000..F05F = Green/Blue/Red Mail 3x32 B SP-7 palettes).
-;      - Out-of-range SRAM values (>= 9) clamp safely to 0.
+;      - Out-of-range SRAM values (>= 6) clamp safely to 0.
 ;      - Respects Tunic_GetWorn (Green/Blue/Red) and outdoor Day/Night tinting
 ;        via Mask_LoadSp7PaletteTimed.
 ;      - Never disturbs Masks ($01..$05, $07..$0A), GBC ($06), Minish ($39),
@@ -31,7 +31,7 @@
 ;      - Zero base-ROM room edits and zero new 2bpp tiles (reuses $150-$179 ASCII
 ;        font & Oracle double frame tiles on BG3 VRAM $6800, leaving gameplay HUD
 ;        at VRAM $6000 untouched).
-;      - Controls: Up/Down select outfit (0..8), A equips immediately ($BC + SP-7
+;      - Controls: Up/Down select outfit (0..5), A equips immediately ($BC + SP-7
 ;        + SRAM + confirm SFX), B / Start closes cleanly restoring BG3 HUD/palette.
 ;
 ; Bank $6C (>= $40) does NOT mirror low WRAM ($0000-$1FFF), so every $7E0100..$7E1FFF
@@ -40,7 +40,7 @@
 ; =========================================================
 
 if not(defined("WARDROBE_OUTFIT_COUNT"))
-  !WARDROBE_OUTFIT_COUNT = 9
+  !WARDROBE_OUTFIT_COUNT = 6
   !WARDROBE_PAL_OFFSET   = $F000
 endif
 
@@ -84,17 +84,17 @@ org $00F88F : db WardrobeMenu_Module0E01Entry>>16
 org $6CC000 ; @manifest-org-bank=$6C
 Wardrobe_Bank6CStart:
 
-; 9-byte outfit-slot -> Link GFX bank table (non-contiguous to avoid $6E..$74 and $7B..$7D):
-;   00 MINISH LINK     ($10) | 01 ALTTP LINK      ($75) | 02 PARALLEL WORLDS ($76)
-;   03 AWAKENING       ($77) | 04 NES LINK        ($78) | 05 TP ZELDA        ($79)
-;   06 CLASSIC ZELDA   ($7A) | 07 TETRA           ($FE) | 08 TINGLE          ($FF)
+; 6-byte outfit-slot -> Link GFX bank table (Data/wardrobe_roster.json). Parallel Worlds,
+; TP Zelda and Tetra were cut 2026-12-08 (scawful) to free Banks $76, $79 and $FE.
+;   00 MINISH LINK     ($10) | 01 ALTTP LINK      ($75) | 02 AWAKENING       ($77)
+;   03 NES LINK        ($78) | 04 CLASSIC ZELDA   ($7A) | 05 TINGLE          ($FF)
 Wardrobe_BankTable:
-  db $10, $75, $76, $77, $78, $79, $7A, $FE, $FF
+  db $10, $75, $77, $78, $7A, $FF
 assert (pc()-Wardrobe_BankTable) == !WARDROBE_OUTFIT_COUNT
 
 ; ---------------------------------------------------------
-; Returns active Human Link GFX bank ($10 or $75..$7A, $FE, $FF) in A.
-; Clamps out-of-range WardrobeOutfitID (>= 9) to 0.
+; Returns active Human Link GFX bank ($10, $75, $77, $78, $7A or $FF) in A.
+; Clamps out-of-range WardrobeOutfitID (>= 6) to 0.
 ; Entry/Exit: M=8; preserves X (16-bit), Y (16-bit), DBR, P (except A).
 ; ---------------------------------------------------------
 Wardrobe_GetHumanBank:
@@ -111,8 +111,8 @@ Wardrobe_GetHumanBank:
 }
 
 ; ---------------------------------------------------------
-; Returns Carry SET (C=1) iff A is one of the 8 custom Wardrobe banks
-; ($75..$7A, $FE, $FF). Returns C=0 for default $10, masks, and all other banks.
+; Returns Carry SET (C=1) iff A is one of the 5 custom Wardrobe banks
+; ($75, $77, $78, $7A, $FF). Returns C=0 for default $10, masks, and all other banks.
 ; Entry: M=8, any X, any DBR; A = bank byte to test.
 ; Exit:  Preserves A, X (16-bit), Y (16-bit), DBR, and caller P (except Carry).
 ; ---------------------------------------------------------
@@ -132,7 +132,7 @@ Wardrobe_IsCustomBank:
 ; Applies active Human Link Wardrobe GFX bank ($BC) + worn-mail SP-7 palette.
 ; Entry: any M/X, any DBR.
 ; Exit:
-;   - Carry SET  (C=1): custom Wardrobe outfit 1..8 applied ($BC=$75..$7A/$FE/$FF,
+;   - Carry SET  (C=1): custom Wardrobe outfit 1..5 applied ($BC=$75/$77/$78/$7A/$FF,
 ;                       SP-7 loaded via Mask_LoadSp7PaletteTimed, $15++).
 ;   - Carry CLEAR (C=0): not custom (either masked !CurrentMask != 0, Bunny
 ;                        $02E0 != 0, Save & Quit $10 == $17, or outfit 0 / OOB -> $BC=$10).
@@ -163,7 +163,7 @@ Wardrobe_ApplyHumanGfxAndPalette:
 
 .custom_slot
   TAX
-  LDA.l Wardrobe_BankTable, X           ; 1..8 -> $75..$7A, $FE, $FF
+  LDA.l Wardrobe_BankTable, X           ; 1..5 -> $75, $77, $78, $7A, $FF
   STA.l $7E00BC                         ; set active Link sprite bank ($BC)
 
 if defined("KORL_MOUNT_DEFINED")
@@ -183,7 +183,7 @@ endif
   CLC : ADC.w #!WARDROBE_PAL_OFFSET     ; $F000 / $F020 / $F040
   TAX                                   ; X = 16-bit source palette offset in outfit bank
   SEP #$20
-  LDA.l $7E00BC                         ; A = 8-bit outfit bank ($75..$7A, $FE, $FF)
+  LDA.l $7E00BC                         ; A = 8-bit outfit bank ($75, $77, $78, $7A, $FF)
   JSL Mask_LoadSp7PaletteTimed          ; Day/Night + Indoor aware SP-7 upload + INC $15
 
   REP #$30 : PLB : PLY : PLX : PLP
@@ -284,7 +284,7 @@ WardrobeMenu_Open_Long:
   STA.l WardrobeMenu_Status
   LDA.b #$01 : STA.l WardrobeMenu_Active
 
-  ; Seed cursor on currently equipped outfit (clamped 0..8)
+  ; Seed cursor on currently equipped outfit (clamped 0..5)
   LDA.l WardrobeOutfitID
   CMP.b #!WARDROBE_OUTFIT_COUNT : BCC .cur_ok
     LDA.b #$00 : STA.l WardrobeOutfitID
@@ -320,7 +320,7 @@ WardrobeMenu_Open_Long:
 
 ; ---------------------------------------------------------
 ; Per-frame input handler while WardrobeMenu_Active == 1.
-; Controls: Up/Down select (0..8), A equips immediately, B/Start closes.
+; Controls: Up/Down select (0..5), A equips immediately, B/Start closes.
 ; Out: SEP #$30, DBR preserved.
 ; ---------------------------------------------------------
 WardrobeMenu_Handler_Long:
@@ -472,7 +472,7 @@ WardrobeMenu_Draw_Long:
 
   ; 3. Draw all 9 outfit rows (rows 7..15, symmetrically centered — zero hidden items!)
   SEP #$30
-  STZ.b $0F                             ; slot index 0..8
+  STZ.b $0F                             ; slot index 0..5
 .row_loop
   REP #$30
   ; Row offset = menu_offset(7 + slot, 0) = (7 + slot) * 64
@@ -690,7 +690,7 @@ pushtable
 cleartable
 
 Wrd_TitleStr:     db "WARDROBE",0
-Wrd_Of09Str:      db "-09",0
+Wrd_Of09Str:      db "-06",0
 Wrd_WornBadgeStr: db "WORN",0
 Wrd_LblWorn:      db "WORN: ",0
 Wrd_LblMail:      db "MAIL: ",0
@@ -705,18 +705,15 @@ Wrd_TunicPtrs:
 .t2 db "RED TUNIC",0
 
 Wardrobe_NamePtrs:
-  dw .n00, .n01, .n02, .n03, .n04, .n05, .n06, .n07, .n08
+  dw .n00, .n01, .n02, .n03, .n04, .n05
 assert (pc()-Wardrobe_NamePtrs) == (!WARDROBE_OUTFIT_COUNT*2)
 
 .n00 db "MINISH LINK",0
 .n01 db "ALTTP LINK",0
-.n02 db "PARALLEL WORLDS",0
-.n03 db "AWAKENING",0
-.n04 db "NES LINK",0
-.n05 db "TP ZELDA",0
-.n06 db "CLASSIC ZELDA",0
-.n07 db "TETRA",0
-.n08 db "TINGLE",0
+.n02 db "AWAKENING",0
+.n03 db "NES LINK",0
+.n04 db "CLASSIC ZELDA",0
+.n05 db "TINGLE",0
 
 pulltable
 

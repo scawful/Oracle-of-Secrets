@@ -164,13 +164,25 @@ incsrc "Sprites/NPCs/korok.asm"
 incsrc "Sprites/NPCs/vasu.asm"
 %log_end("vasu", !LOG_SPRITES)
 
-%log_start("keese", !LOG_SPRITES)
-incsrc "Sprites/Enemies/keese.asm"
-%log_end("keese", !LOG_SPRITES)
+; Bank $79 sprite overflow ($798000-$79F05F, freed by the wardrobe cut;
+; scawful 2026-12-08). Whole modules reached through the long sprite table
+; or JSL. Bank $79 does not mirror low WRAM, so each moved entry sets
+; DBR = $00 and reads its own tables long. The slices chain in include order
+; (Keese, Helmet ChuChu, Night Poe); $79F060+ belongs to d8_boss_storm.asm.
+; Keese + Vampire Bat left bank $30 on 2026-12-08 (111 B free).
+pushpc
+org $798000 ; @manifest-org-bank=$79
+Bank79SpriteOverflow_Start:
+  %log_start("keese", !LOG_SPRITES)
+  incsrc "Sprites/Enemies/keese.asm"
+  %log_end("keese", !LOG_SPRITES)
 
-%log_start("vampire_bat", !LOG_SPRITES)
-incsrc "Sprites/Bosses/vampire_bat.asm"
-%log_end("vampire_bat", !LOG_SPRITES)
+  %log_start("vampire_bat", !LOG_SPRITES)
+  incsrc "Sprites/Bosses/vampire_bat.asm"
+  %log_end("vampire_bat", !LOG_SPRITES)
+Bank79SpriteOverflow_KeeseEnd:
+  assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
+pullpc
 
 %log_start("bottle_vendor", !LOG_SPRITES)
 incsrc "Sprites/NPCs/bottle_vendor.asm"
@@ -279,6 +291,7 @@ org    $318000
 %log_start("Bank 31", !LOG_SPRITES)
 
 incsrc Core/sprite_functions.asm
+incsrc Core/oam_alloc_guard.asm
 
 %log_start("kydrog_boss", !LOG_SPRITES)
 incsrc "Sprites/Bosses/kydrog_boss.asm"
@@ -290,9 +303,16 @@ incsrc "Sprites/NPCs/deku_scrub.asm"
 
 ; anti_kirby moved to Bank $32 (2026-11-21) for Bank $31 headroom.
 
-%log_start("helmet_chuchu", !LOG_SPRITES)
-incsrc "Sprites/Enemies/helmet_chuchu.asm"
-%log_end("helmet_chuchu", !LOG_SPRITES)
+; Helmet ChuChu left bank $31 on 2026-12-08 (70 B free): bank $79 sprite
+; overflow, see the block at Bank79SpriteOverflow_Start.
+pushpc
+org Bank79SpriteOverflow_KeeseEnd ; @manifest-org-bank=$79
+  %log_start("helmet_chuchu", !LOG_SPRITES)
+  incsrc "Sprites/Enemies/helmet_chuchu.asm"
+  %log_end("helmet_chuchu", !LOG_SPRITES)
+Bank79SpriteOverflow_HelmetChuchuEnd:
+  assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
+pullpc
 
 ; booki moved to the bank $35 tail (2026-11-16), see the block after wolfos.
 
@@ -554,10 +574,19 @@ incsrc "Sprites/Enemies/lyra_sea_enemies.asm"
 %log_end("lyra_sea_enemies", !LOG_SPRITES)
 
 ; Nighttime Lantern Poe ($B4, GameyFireBro EoW art): zero-lag ghost enemy for
-; nighttime Epona rides (Subtype 0) or always-on haunts (Subtype 1). Bank $32.
-%log_start("night_poe", !LOG_SPRITES)
-incsrc "Sprites/Enemies/night_poe.asm"
-%log_end("night_poe", !LOG_SPRITES)
+; nighttime Epona rides (Subtype 0) or always-on haunts (Subtype 1).
+; Left bank $32 on 2026-12-08 (75 B free): bank $79 sprite overflow, see the
+; block at Bank79SpriteOverflow_Start. The last slice prints the bank's room.
+pushpc
+org Bank79SpriteOverflow_HelmetChuchuEnd ; @manifest-org-bank=$79
+  %log_start("night_poe", !LOG_SPRITES)
+  incsrc "Sprites/Enemies/night_poe.asm"
+  %log_end("night_poe", !LOG_SPRITES)
+Bank79SpriteOverflow_End:
+  assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
+  print "Bank79 sprite overflow used: ", dec(Bank79SpriteOverflow_End-Bank79SpriteOverflow_Start), " bytes"
+  print "Bank79 Free Space: ", dec($79F060-Bank79SpriteOverflow_End), " bytes"
+pullpc
 
 ; In-place overworld consumable harvesting (Q-OOS-06 Option A: Banana, Seashell,
 ; Honeycomb, Deku Stick). Bank $32; 0 bytes in Bank $2B.

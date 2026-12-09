@@ -71,6 +71,50 @@ class SourceSheets(unittest.TestCase):
     def write_spec(self):
         self.spec_path.write_text(json.dumps(self.spec))
 
+    def test_window_worlds_validation_and_world_select_asm(self):
+        self.spec['schema_version'] = 2
+        self.spec['window_worlds'] = [
+            {'map': '0xBE', 'world': 4, 'why': 'glacier igloo'},
+            {'map': '0x93', 'world': 4, 'flag': 'ENABLE_MINISH_WORLD_CONTENT'},
+            {'room': '0x104', 'world': 4},
+            {'room': '0x0C9', 'world': 0},
+        ]
+        self.write_spec()
+        spec = sheets.read_spec(self.spec_path)
+        maps, rooms = sheets.window_worlds(spec)
+        self.assertEqual(maps, [(0x93, 4, 'ENABLE_MINISH_WORLD_CONTENT'), (0xBE, 4, None)])
+        self.assertEqual(rooms, [(0x0C9, 0, None), (0x104, 4, None)])
+        asm = '\n'.join(sheets.world_select_lines(maps, rooms))
+        self.assertIn('if !GfxSheet_WorldSelectOwned == 1', asm)
+        self.assertIn('org $5DFEA0 : db $04', asm)  # $5DFDE2 + map $BE
+        self.assertIn('if !ENABLE_MINISH_WORLD_CONTENT\norg $5DFE75 : db $04', asm)
+        self.assertLess(asm.index('db $C9, $00, $00'), asm.index('db $04, $01, $04'))
+        self.assertIn('org $5DFDE1 : db !GfxSheet_WorldSelectRoomCount', asm)
+        self.assertEqual(sheets.world_select_lines([], []), [])
+        self.assertEqual((sheets.WORLD_SELECT, sheets.WORLD_SELECT_END), (0x5DFDE0, 0x5DFF02))
+        for bad, message in (
+                ({'map': '0xC0', 'world': 4}, 'out of range'),
+                ({'map': '0x10', 'world': 3}, 'rooms already default'),
+                ({'room': '0x10', 'world': 3}, 'rooms already default'),
+                ({'map': '0x10', 'world': 5}, 'world must be'),
+                ({'map': '0x10', 'room': '0x10', 'world': 0}, 'exactly one'),
+                ({'map': '0x10'}, 'needs world'),
+                ({'map': '0x10', 'world': 0, 'flag': 'MINISH'}, 'ENABLE_'),
+                ({'map': '0x10', 'world': 0, 'note': 'x'}, 'unknown key')):
+            with self.subTest(bad=bad):
+                self.spec['window_worlds'] = [bad]; self.write_spec()
+                with self.assertRaisesRegex(ValueError, message):
+                    sheets.read_spec(self.spec_path)
+        self.spec['window_worlds'] = [{'map': '0x10', 'world': 0}, {'map': '0x10', 'world': 1}]; self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'twice'):
+            sheets.read_spec(self.spec_path)
+        self.spec['window_worlds'] = [{'room': hex(r), 'world': 4} for r in range(33)]; self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'more than 32 rooms'):
+            sheets.read_spec(self.spec_path)
+        self.spec['schema_version'] = 1; self.spec['window_worlds'] = []; self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'schema 2'):
+            sheets.read_spec(self.spec_path)
+
     def test_native_command_vectors_and_overlapping_copy(self):
         vectors=[(b'\x02abc\xff',b'abc'),(b'\x23X\xff',b'XXXX'),
                  (b'\x44ab\xff',b'ababa'),(b'\x63\xfe\xff',bytes([254,255,0,1])),
@@ -250,17 +294,17 @@ class SourceSheets(unittest.TestCase):
         for row in (0x82,0xA6,0xAB,0xAC,0xB3,0xB6,0xBA,0xD7):
             for table in (0x11FD00,0x11FE00,0x11FF00):
                 self.assertTrue(allowed(owner,table+row))
-        for table in (0x2EFC00, 0x2EFC80, 0x2EFD00):
+        for table in (0x2EFC00, 0x2EFCA0, 0x2EFD40):
             self.assertTrue(allowed(owner, table + 3 * 32 + (0xDF - 0xDF)))
             self.assertTrue(allowed(owner, table + 2 * 32 + (0xEB - 0xDF)))
             self.assertTrue(allowed(owner, table + 0 * 32 + (0xFA - 0xDF)))
         self.assertFalse(allowed('Sprites/Bosses/d4_pressure_warden.asm', 0x2EFC00))
         kit_owner='Dungeons/Data/kits/kits.asm'
         for row in (0xEA,0xEB,0xF0,0xF1,0xF2,0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC):
-            for table in (0x2EFC00,0x2EFC80,0x2EFD00):
+            for table in (0x2EFC00,0x2EFCA0,0x2EFD40):
                 self.assertFalse(allowed(kit_owner, table + 3 * 32 + (row - 0xDF)))
         for row in (0xF3,0xF4,0xFD,0xFE):
-            for table in (0x2EFC00,0x2EFC80,0x2EFD00):
+            for table in (0x2EFC00,0x2EFCA0,0x2EFD40):
                 self.assertTrue(allowed(kit_owner, table + 3 * 32 + (row - 0xDF)))
         import gen_wall_profiles
         self.assertEqual(gen_wall_profiles.KIT_SHEETS,set(range(0xF3,0xFF))-{0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC})
@@ -313,7 +357,7 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         _, old_items = sheets.build(self.spec_path, self.base)
         self.spec['schema_version'] = 2
-        for g, ws in ((0xDF, [3]), (0xFE, [0, 2]), (0xFC, [4])):
+        for g, ws in ((0xDF, [3]), (0xFE, [0, 2])):
             self.spec['sheets'].append(dict(global_sheet=hex(g), worlds=ws, source='sheet.txt',
                 decoded_sha256=hashlib.sha256(self.raw).hexdigest(), why='synthetic source preservation vector'))
         self.write_spec()
@@ -338,16 +382,10 @@ class SourceSheets(unittest.TestCase):
                 self.assertIn(f'org ${sheets.NEW_BANK+item["g"]:06X}', include)
             else:
                 for w in item['worlds']:
-                    idx = sheets.window_index(w, item['g'])
+                    idx = w * sheets.WINDOW_COUNT + (item['g'] - sheets.WINDOW_BASE)
                     self.assertIn(f'org ${sheets.WINDOW_BANK+idx:06X}', include)
             self.assertEqual(lz2.decompress(item['stream'], max_output=0x600)[0], self.raw)
         # The normal build checks tracked output and includes it after initialization.
-        # World 4 (Lyra plane) rows land at $5DFD80/$5DFE00/$5DFE80 + slot.
-        self.assertEqual(sheets.window_index(4, 0xFC), 0x180 + (0xFC - 0xDF))
-        self.assertEqual(sheets.window_index(2, 0xFC), 2 * 32 + (0xFC - 0xDF))
-        for table in (0x5DFD80, 0x5DFE00, 0x5DFE80):
-            self.assertIn(f'org ${table + 0xFC - 0xDF:06X}', include)
-        self.assertIn('assert GfxSheet_LyraPlane == $5DFD80', include)
         main = (ROOT/'Oracle_main.asm').read_text()
         self.assertLess(main.index('incsrc "Core/gfx_sheet_table.asm"'),
                         main.index('incsrc "Core/Generated/source_sprite_sheets/sheet_overrides.asm"'))

@@ -86,6 +86,7 @@ Link_CancelDash = $30FE20
 Sprite_Move = $30FE24
 Sprite_InvertSpeed_XY = $30FE28
 Sprite_BounceFromTileCollision = $30FE2C
+Sprite_MoveHoriz = $30FE30
 
 ; Bank $1A stub for ChickenLady's local JSR Sprite_CheckIfActive_Bank1A ($1AF954)
 org $1AF954
@@ -150,6 +151,7 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         h = wt.Harness(self.lib, self.rom, self.labels)
         h.add_stub("Sprite_DirectionToFacePlayer", lambda hh: setattr(hh.cpu, "y", 2))
         h.add_stub("Sprite_Move", lambda _hh: None)
+        h.add_stub("Sprite_MoveHoriz", lambda _hh: None)
         return h
 
     def _stream_pack_8_frames(self, h: wt.Harness, *, module: int = 0x09) -> None:

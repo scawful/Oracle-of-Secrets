@@ -1099,7 +1099,7 @@
         ]
       },
       "text": "One task per session, <=40-line handoff; lanes stop at task done or 2h (not 1st compaction), coordinators hand off at 1st compaction or 2h; pin .oos-task-contract.json.",
-      "quote": "One Task Per Session: <=40-line handoff (scratchpad/handoffs/<lane>/); lanes stop at task done or 2h (not at compaction; scawful 2026-12-06); coordinators hand off at 1st compaction or 2h.",
+      "quote": "One Task Per Session: <=40-line handoff (scratchpad/handoffs/<lane>/); lanes stop at task done or 2h (not at compaction; scawful 2026-12-06); coordinators hand off at 1st compaction or 2h and follow AFS memory/agent_rules.md \"Coordinator lifecycle\".",
       "enforced_by": [
         "~/src/scripts/oos-compaction-tripwire.py",
         "Scripts/Validate/tests/test_agent_hooks.py"

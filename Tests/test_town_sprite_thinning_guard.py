@@ -234,6 +234,7 @@ Sprite_Move                    = $30FE24
 Sprite_InvertSpeed_XY          = $30FE28
 Sprite_BounceFromTileCollision = $30FE2C
 RanchGirl_SellMilk_Long        = $30FE30
+Sprite_MoveHoriz               = $30FE34
 
 org $308000
 incsrc "Core/sprite_new_table.asm"

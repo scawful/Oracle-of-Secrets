@@ -2355,7 +2355,7 @@ Portal_ResolveExitPos_Long:
 
 PortalRod_Bank66End:
 print "Bank66 PortalRod End: ", pc, " (", dec($670000-pc()), " bytes free)"
-assert pc() <= $670000, "Items/portal_rod.asm Bank $66 slice exceeded $66FFFF"
+assert pc() <= $66FB00, "Items/portal_rod.asm Bank $66 slice exceeded $66FAFF (before Cutscene Director scripts at $66FB00)"
 pullpc
 
 %log_end("Items/portal_rod.asm", !LOG_ITEMS)

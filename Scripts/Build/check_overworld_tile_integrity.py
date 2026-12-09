@@ -170,7 +170,6 @@ class OosgHeader:
     win_bank_pc: int = 0
     win_hi_pc: int = 0
     win_lo_pc: int = 0
-    lyra_plane: bool = False  # flags bit 0: Lyra rows at window index $180+slot
     global_bank_pc: int = 0
     global_hi_pc: int = 0
     global_lo_pc: int = 0
@@ -179,7 +178,7 @@ class OosgHeader:
 def parse_oosg_header(rom: bytes) -> OosgHeader:
     """Parse compiled OOSG v1 metadata at $0F:FED0 if present."""
     if PC_OOSG_HEADER + 32 <= len(rom) and rom[PC_OOSG_HEADER:PC_OOSG_HEADER + 4] == b"OOSG":
-        ver, _pad, win_base, win_cnt, world_cnt, flags, stride = struct.unpack_from(
+        ver, _pad, win_base, win_cnt, world_cnt, _flags, stride = struct.unpack_from(
             "<BBBBBBH", rom, PC_OOSG_HEADER + 4
         )
         win_bank_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 12)[0] & 0xFFFFFF
@@ -197,8 +196,6 @@ def parse_oosg_header(rom: bytes) -> OosgHeader:
             win_bank_pc=win_bank_pc,
             win_hi_pc=win_bank_pc + stride,
             win_lo_pc=win_bank_pc + 2 * stride,
-            lyra_plane=bool(flags & 1)
-            and (struct.unpack_from("<I", rom, PC_OOSG_HEADER + 0x1C)[0] & 0xFFFFFF) == win_bank_snes + 0x180,
             global_bank_pc=snes_to_pc(g_bank_snes),
             global_hi_pc=snes_to_pc(g_hi_snes),
             global_lo_pc=snes_to_pc(g_lo_snes),
@@ -450,22 +447,15 @@ class OverworldTileIntegrityAuditor:
             anim = self.rom[sic.PC_ZS_ANIM_GFX_ARR + parent]
         return resolved, anim
 
-    def decode_sheet(self, world: int, sid: int, map_id: int | None = None) -> tuple[list[tuple[int, ...]] | None, str]:
-        """Decompress and decode one BG sheet (honoring OOSG v1 world windows).
-
-        Tail maps $A0-$BF read a claimed OOSG Lyra plane row ($180+slot) first.
-        """
-        if (map_id is not None and 0xA0 <= map_id <= 0xBF and self.oosg.present and self.oosg.lyra_plane
-                and self.oosg.window_base <= sid < self.oosg.window_base + self.oosg.window_count
-                and self.rom[self.oosg.win_bank_pc + 0x180 + sid - self.oosg.window_base] not in (0x00, 0xFF)):
-            world = 4
+    def decode_sheet(self, world: int, sid: int) -> tuple[list[tuple[int, ...]] | None, str]:
+        """Decompress and decode one BG sheet (honoring OOSG v1 world windows)."""
         key = (world, sid)
         cached = self._sheet_cache.get(key)
         if cached is not None:
             return cached
         snes_addr: int
         if self.oosg.present and self.oosg.window_base <= sid < self.oosg.window_base + self.oosg.window_count:
-            idx = (0x180 if world == 4 else world << 5) | (sid - self.oosg.window_base)
+            idx = (world << 5) | (sid - self.oosg.window_base)
             b = self.rom[self.oosg.win_bank_pc + idx]
             h = self.rom[self.oosg.win_hi_pc + idx]
             l = self.rom[self.oosg.win_lo_pc + idx]
@@ -686,7 +676,7 @@ class OverworldTileIntegrityAuditor:
         decoded_slots: list[list[tuple[int, ...]] | None] = []
         sheet_ptrs: list[str] = []
         for slot, sid in enumerate(gfx):
-            chars, info = self.decode_sheet(world, sid, map_id)
+            chars, info = self.decode_sheet(world, sid)
             decoded_slots.append(chars)
             sheet_ptrs.append(info)
             if chars is None:

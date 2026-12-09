@@ -29,6 +29,8 @@ from validate_expanded_message_source import (  # noqa: E402
     _encode_message_text,
     _render_asm_include,
     check_proposed_claim,
+    overflow_tail_reserve,
+    parse_overflow_slots,
     compare_registries_for_collisions,
     main as validate_main,
     validate_contract,
@@ -64,6 +66,8 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
             _render_asm_include(
                 _encode_bundle_messages(bundle),
                 bundle_hash,
+                parse_overflow_slots(bundle),
+                overflow_tail_reserve(bundle),
             ),
             encoding="utf-8",
         )
@@ -340,11 +344,69 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         )
         capacity = MESSAGE_DATA_END - MESSAGE_DATA_START + 1
         bundle["messages"][0]["text"] = " " * capacity
-        self.write_bundle_and_include(root, bundle)
+        # Without declared overflow slots Bank $2F is the only home.
+        bundle.pop("overflow", None)
 
         with self.assertRaisesRegex(
             MessageSourceContractError,
             "exceeds fixed allocation",
+        ):
+            self.write_bundle_and_include(root, bundle)
+            validate_contract(root)
+
+    def test_overflow_slots_take_messages_past_bank_2f(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads((root / BUNDLE_PATH).read_text(encoding="ascii"))
+        self.assertIn("overflow", bundle)
+        # Grow an early message so more of the tail spills.
+        bundle["messages"][0]["text"] += " Extra words." * 20
+        self.write_bundle_and_include(root, bundle)
+
+        contract = validate_contract(root)
+
+        self.assertGreater(contract.spilled_count, 4)
+        include = (root / ASM_INCLUDE_PATH).read_text(encoding="utf-8")
+        self.assertIn("org $6A8380 ; @manifest-org-bank=$6A", include)
+        self.assertIn("MessageOverflow_PointerTable:", include)
+
+    def test_overflow_without_room_names_the_fix(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads((root / BUNDLE_PATH).read_text(encoding="ascii"))
+        bundle["messages"][-1]["text"] = "A" * 4000
+        # No declared slot holds 4000 bytes once the first one is cut to 256.
+        first = bundle["overflow"]["slots"][0]
+        first["end"] = "0x%06X" % (int(first["start"], 16) + 0xFF)
+        with self.assertRaisesRegex(
+            MessageSourceContractError, "declare another slot"
+        ):
+            self.write_bundle_and_include(root, bundle)
+
+    def test_overflow_slot_must_not_overlap_bank_2f(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads((root / BUNDLE_PATH).read_text(encoding="ascii"))
+        bundle["overflow"]["slots"][0]["start"] = "0x2FFD00"
+        bundle["overflow"]["slots"][0]["end"] = "0x2FFDFF"
+        with self.assertRaisesRegex(
+            MessageSourceContractError, "overlaps the primary"
+        ):
+            self.write_bundle_and_include(root, bundle)
+
+    def test_overflow_section_edits_fail_validation(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        include_path = root / ASM_INCLUDE_PATH
+        include_path.write_text(
+            include_path.read_text(encoding="utf-8").replace(
+                "org $768000", "org $768010", 1
+            ),
+            encoding="utf-8",
+        )
+
+        with self.assertRaisesRegex(
+            MessageSourceContractError, "body hash does not match"
         ):
             validate_contract(root)
 

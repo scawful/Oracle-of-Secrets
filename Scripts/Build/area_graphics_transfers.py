@@ -61,6 +61,10 @@ def resident_metadata(source_root):
                         or len(set(slots)) != len(slots)
                         or any(type(s) is not int or not 448 <= s < 480 for s in slots)):
                     raise ValueError(f'Invalid resident animation slots {path}')
+                # The runtime cycles exactly three frames per animated slot
+                # (special_overworld_resident_abi requires frame_count == 3).
+                if len(payloads) != 3:
+                    raise ValueError(f'Invalid resident animation frame count {path}')
                 frame_bytes = [bytes.fromhex(p['payload_hex'] if isinstance(p, dict) else p) for p in payloads]
                 expected_len = len(slots) * 32
                 if any(len(raw) != expected_len for raw in frame_bytes):

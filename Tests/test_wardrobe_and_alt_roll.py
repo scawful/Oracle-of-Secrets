@@ -7,7 +7,7 @@ PC 0x3F0000..0x3FFFFF):
 
   1. Packer determinism & relocated ROM layout:
      - Data/wardrobe_roster.json + Scripts/Generate/pack_wardrobe_sheets.py --check
-     - 9 total outfits (Slot 0 = Default Minish $10 + 8 custom banks $75..$7A, $FE, $FF)
+     - 6 total outfits (Slot 0 = Default Minish $10 + 5 custom banks $75, $77, $78, $7A, $FF)
      - All 8 custom banks carry exact $7000 B 4BPP sheets + 3x32 B Green/Blue/Red SP-7
        palettes ($F000/$F020/$F040) with word 0 == $0000
      - Bank $6C code slice ($6CC000..$6CFFFF); 0 B delta in Bank $2B/$2D/$6E
@@ -112,7 +112,7 @@ STUB_VANILLA_PAL_HITS = 0x7E07F1
 STUB_TINT_HITS = 0x7E07F2
 STUB_KORL_PAL_HITS = 0x7E07F3
 
-CUSTOM_BANKS = (0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0xFE, 0xFF)
+CUSTOM_BANKS = (0x75, 0x77, 0x78, 0x7A, 0xFF)
 ALL_SLOT_BANKS = (0x10, *CUSTOM_BANKS)
 
 
@@ -321,12 +321,12 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
         pc_6e = 0x6E * 0x8000
         self.assertTrue(all(b == 0 for b in self.rom[pc_6e : pc_6e + 0x8000]))
 
-        # 3. All 8 custom banks ($75..$7A, $FE, $FF) have exact $7000 B sheets + 3x32 B palettes
+        # 3. All 5 custom banks ($75, $77, $78, $7A, $FF) have exact $7000 B sheets + 3x32 B palettes
         outfits = self.roster["outfits"]
-        self.assertEqual(len(outfits), 9)
+        self.assertEqual(len(outfits), 6)
         self.assertEqual(
             [e["slug"] for e in self.roster.get("reserve_bench", [])],
-            ["marin", "saria", "bs_boy", "bs_girl"],
+            ["parallel_worlds", "tp_zelda", "tetra", "marin", "saria", "bs_boy", "bs_girl"],
         )
         for idx, entry in enumerate(outfits[1:], start=1):
             self.assertEqual(entry["id"], idx)
@@ -387,7 +387,7 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
         self.assertEqual(c.r8(0x7E07F9), 0x10)
 
         # Out-of-range values (9, 13, 0x55, 0xFF) clamp safely to 0 -> $BC = $10, Carry = 0
-        for bad in (9, 13, 0x55, 0xFF):
+        for bad in (6, 9, 13, 0x55, 0xFF):
             c.w8(WARDROBE_SRAM, bad)
             c.w8(0x7E00BC, 0xFE)
             c.call("Call_Wardrobe_Apply")
@@ -395,10 +395,10 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
             self.assertEqual(c.r8(WARDROBE_SRAM), 0)
             self.assertEqual(c.r8(0x7E00BC), 0x10)
 
-        # Slots 1..8 ($75..$7A, FastROM $FE Tetra, FastROM $FF Tingle) across Green/Blue/Red Mail!
+        # Slots 1..5 ($75, $77, $78, $7A, FastROM $FF Tingle) across Green/Blue/Red Mail!
         # Keep Armor ($7EF35B) at Red (2) and toggle worn tunic via SwordSlotFlags ($7EF3BD)
         c.w8(ARMOR_SRAM, 0x02)
-        for slot in range(1, 9):
+        for slot in range(1, len(ALL_SLOT_BANKS)):
             expected_bank = ALL_SLOT_BANKS[slot]
             c.w8(WARDROBE_SRAM, slot)
             c.call("Call_Wardrobe_GetBank")
@@ -429,9 +429,9 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
                         f"live SP-7 mismatch slot={slot} bank=${expected_bank:02X} mail={worn_mail} idx={idx}",
                     )
 
-        # Outdoors ($1B == 0) routes FastROM $FE (TETRA) & $FF (TINGLE) non-zero colors through Day/Night tinting
+        # Outdoors ($1B == 0) routes $7A (CLASSIC ZELDA) & FastROM $FF (TINGLE) non-zero colors through Day/Night tinting
         c.w8(0x7E001B, 0x00)
-        for slot, bank in ((7, 0xFE), (8, 0xFF)):
+        for slot, bank in ((4, 0x7A), (5, 0xFF)):
             c.w8(WARDROBE_SRAM, slot)
             c.w8(SWORD_SLOT_FLAGS, 0x80 | (1 << 3))  # Green Mail
             c.w8(STUB_TINT_HITS, 0x00)
@@ -452,7 +452,7 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
     def test_03_masks_gbc_minish_epona_and_bunny_untouched(self) -> None:
         c = self.cpu
         c.w8(0x7E001B, 0x01)
-        c.w8(WARDROBE_SRAM, 8)  # TINGLE ($FF)
+        c.w8(WARDROBE_SRAM, 5)  # TINGLE ($FF)
 
         mask_banks = [
             (0x01, 0x35),
@@ -493,7 +493,7 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
         c.call("Call_Wardrobe_Apply")
         self.assertEqual(c.r8(0x7E07F8), 0)
         self.assertEqual(c.r8(0x7E00BC), 0x10)
-        self.assertEqual(c.r8(WARDROBE_SRAM), 8)
+        self.assertEqual(c.r8(WARDROBE_SRAM), 5)
         c.w8(0x7E0010, 0x07)
 
     def test_04_links_house_room_0104_trigger_coordinates_and_guards(self) -> None:
@@ -600,9 +600,9 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
         self.assertEqual(c.r16(0x7EC540), 0x5A5A, "Menu_Palette copy clobbered $7EC540!")
         self.assertEqual(c.r16(0x7EC502), 0x1111)
 
-        # Verify all 9 outfit names rendered cleanly on rows 7..15 + "01-09" header + mail + legend
+        # Verify all 6 outfit names rendered cleanly on rows 7..12 + "01-06" header + mail + legend
         self.assertIn("> WARDROBE <", read_row(c, 2))
-        self.assertIn("01-09", read_row(c, 2))
+        self.assertIn("01-06", read_row(c, 2))
         for entry in self.roster["outfits"]:
             row_txt = read_row(c, 7 + entry["id"])
             self.assertIn(entry["name"], row_txt, f"Missing outfit {entry['name']} on row {7 + entry['id']}")
@@ -612,27 +612,27 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
         self.assertIn("PRESS A TO EQUIP OUTFIT", read_row(c, 23))
         self.assertIn("U.D:MOVE  A:EQUIP  B:EXIT", read_row(c, 25))
 
-        # Up from 0 wraps cleanly to 8 (TINGLE, FastROM $FF) -> "09-09"
+        # Up from 0 wraps cleanly to 5 (TINGLE, FastROM $FF) -> "06-06"
         c.w8(0x7E00F4, 0x08)  # Up
         c.w8(0x7E00F6, 0x00)
         c.w8(0x7E0017, 0x00)
         c.w8(0x7E0710, 0x00)
         c.call("Call_Module0E01")
         self.assertEqual(c.r8(STUB_MENU_ENTRY_HITS), 1, "Menu_Entry ran while Wardrobe active!")
-        self.assertEqual(c.r8(WARDROBE_CURSOR), 8)
+        self.assertEqual(c.r8(WARDROBE_CURSOR), 5)
         self.assertEqual(c.r8(0x7E0017), 1)
         self.assertEqual(c.r8(0x7E0710), 1)
-        self.assertIn("09-09", read_row(c, 2))
+        self.assertIn("06-06", read_row(c, 2))
 
-        # Equip slot 8 (TINGLE, FastROM $FF) immediately -> verify $BC=$FF + Blue Mail SP-7!
+        # Equip slot 5 (TINGLE, FastROM $FF) immediately -> verify $BC=$FF + Blue Mail SP-7!
         c.w8(0x7E00F4, 0x00)
         c.w8(0x7E00F6, 0x80)  # A press
         c.call("Call_Module0E01")
-        self.assertEqual(c.r8(WARDROBE_SRAM), 8)
+        self.assertEqual(c.r8(WARDROBE_SRAM), 5)
         self.assertEqual(c.r8(0x7E00BC), 0xFF)
         self.assertEqual(c.r8(0x7E012F), 0x2B)
         self.assertEqual(c.r8(WARDROBE_STATUS), 1)
-        self.assertIn("WORN", read_row(c, 15))  # Row 7+8
+        self.assertIn("WORN", read_row(c, 12))  # Row 7+5
         self.assertNotIn("WORN", read_row(c, 7))
         self.assertIn("WORN: TINGLE", read_row(c, 20))
         self.assertIn("OUTFIT EQUIPPED", read_row(c, 23))
@@ -640,32 +640,32 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
             expected_color = _read_rom_u16(self.rom, 0xFF, 0xF020 + idx * 2)
             self.assertEqual(c.r16(0x7EC6E0 + idx * 2), expected_color)
 
-        # Up once to slot 7 (TETRA, FastROM $FE) -> "08-09", equip & verify $BC=$FE + Blue Mail SP-7!
-        c.w8(0x7E00F4, 0x08)  # Up -> 7
+        # Up once to slot 4 (CLASSIC ZELDA, $7A) -> "05-06", equip & verify $BC=$7A + Blue Mail SP-7!
+        c.w8(0x7E00F4, 0x08)  # Up -> 4
         c.w8(0x7E00F6, 0x00)
         c.call("Call_Module0E01")
-        self.assertEqual(c.r8(WARDROBE_CURSOR), 7)
-        self.assertIn("08-09", read_row(c, 2))
+        self.assertEqual(c.r8(WARDROBE_CURSOR), 4)
+        self.assertIn("05-06", read_row(c, 2))
 
         c.w8(0x7E00F4, 0x00)
         c.w8(0x7E00F6, 0x80)  # A press
         c.call("Call_Module0E01")
-        self.assertEqual(c.r8(WARDROBE_SRAM), 7)
-        self.assertEqual(c.r8(0x7E00BC), 0xFE)
-        self.assertIn("WORN: TETRA", read_row(c, 20))
+        self.assertEqual(c.r8(WARDROBE_SRAM), 4)
+        self.assertEqual(c.r8(0x7E00BC), 0x7A)
+        self.assertIn("WORN: CLASSIC ZELDA", read_row(c, 20))
         for idx in range(16):
-            expected_color = _read_rom_u16(self.rom, 0xFE, 0xF020 + idx * 2)
+            expected_color = _read_rom_u16(self.rom, 0x7A, 0xF020 + idx * 2)
             self.assertEqual(c.r16(0x7EC6E0 + idx * 2), expected_color)
 
-        # Down twice wraps 7 -> 8 -> 0 (MINISH LINK) -> "01-09"
-        for expected_cur in (8, 0):
+        # Down twice wraps 4 -> 5 -> 0 (MINISH LINK) -> "01-06"
+        for expected_cur in (5, 0):
             c.w8(0x7E00F4, 0x04)  # Down
             c.w8(0x7E00F6, 0x00)
             c.call("Call_Module0E01")
             self.assertEqual(c.r8(WARDROBE_CURSOR), expected_cur)
-        self.assertIn("01-09", read_row(c, 2))
+        self.assertIn("01-06", read_row(c, 2))
 
-        # Press B and Start to verify clean close & full BG3/HUD CGRAM restore (keeping $BC=$FE live!)
+        # Press B and Start to verify clean close & full BG3/HUD CGRAM restore (keeping $BC=$7A live!)
         for close_key in (0x80, 0x10):
             if c.r8(WARDROBE_ACTIVE) == 0:
                 c.call("WardrobeMenu_Open_Long")
@@ -692,7 +692,7 @@ class TestWardrobePackerAndRuntime(unittest.TestCase):
             self.assertEqual(c.r8(0x7E012F), 0x12)
             for i in range(32):
                 self.assertEqual(c.r16(0x7EC500 + i * 2), 0x1000 + i)
-            self.assertEqual(c.r8(0x7E00BC), 0xFE)
+            self.assertEqual(c.r8(0x7E00BC), 0x7A)
 
 
 class TestR1AltSheetTapRoll(unittest.TestCase):
@@ -746,7 +746,7 @@ class TestR1AltSheetTapRoll(unittest.TestCase):
         f.assert_protected_vram_untouched()
 
     def test_02_all_8_wardrobe_banks_roll_skip_mc_dma_and_vflip_mid_tumble(self) -> None:
-        # 1. All 8 custom banks ($75..$7A, FastROM $FE, FastROM $FF) roll, keep speed, & skip MC DMA!
+        # 1. All 5 custom banks ($75, $77, $78, $7A, FastROM $FF) roll, keep speed, & skip MC DMA!
         for bank in CUSTOM_BANKS:
             f = self._new(bank=bank, direction=0x02)
             self._launch_roll(f)
@@ -764,8 +764,8 @@ class TestR1AltSheetTapRoll(unittest.TestCase):
             self.assertEqual(vm, 0x4100)
             f.assert_protected_vram_untouched()
 
-        # 2. Full 4-direction 18-frame + 6-frame kneel OAM & V-flip trace on $76 (PARALLEL WORLDS) & FastROM $FE (TETRA)
-        for test_bank in (0x76, 0xFE):
+        # 2. Full 4-direction 18-frame + 6-frame kneel OAM & V-flip trace on $77 (AWAKENING) & FastROM $FF (TINGLE)
+        for test_bank in (0x77, 0xFF):
             for facing, expect_hflip in ((0x00, 0x00), (0x02, 0x00), (0x04, 0x40), (0x06, 0x00)):
                 f = self._new(bank=test_bank, direction=facing)
                 self._launch_roll(f)
@@ -846,7 +846,7 @@ class TestR1AltSheetTapRoll(unittest.TestCase):
             self.assertFalse(no_a)
             self.assertEqual(f2.get(TAP_STATE), 0)
 
-        # 3. FeatherFlip_ContextEligible remains STRICTLY $BC == $10 across all 8 custom banks!
+        # 3. FeatherFlip_ContextEligible remains STRICTLY $BC == $10 across all 5 custom banks!
         for bank in CUSTOM_BANKS:
             f3 = self._new(bank=bank, direction=0x02)
             f3.put(0x7E005D, 0x02)

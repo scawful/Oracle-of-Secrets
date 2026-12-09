@@ -1,0 +1,555 @@
+{
+  "schema_version": 5,
+  "description": "Verified chapter prerequisites, route chains, exact overworld coordinates, and clean spoiler-safe item overrides grounded in campaign_intro.py, campaign_harbor.py, campaign_origins.py, QuestFlow.md, Dungeons.md, SpecialAreas/index.md, and atlas/index.json.",
+  "beats": {
+    "B01_INTRO": {
+      "safe_title": "Chapter 1",
+      "spoiler_title": "Intro & Eon Abyss Origins",
+      "world_unlock": "kalyxo",
+      "prereq": "Start of game",
+      "route": "Loom Beach -> Wayward Village Hole -> Kalyxo Docks (Ship) -> Forest Glade (Farore) -> Temporal Pyramid (Eon Owl) -> Young Maku Tree (Moon Pearl) -> Forest of Dreams (Sword & Shield)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "33", "world": "kalyxo", "x": 2000, "y": 3184, "label": "Loom Beach (Start / Impa)" },
+        { "map": "23", "world": "kalyxo", "x": 2416, "y": 2864, "label": "Wayward Village Hole" },
+        { "map": "30", "world": "kalyxo", "x": 544, "y": 3216, "label": "Kalyxo Docks (Cave Exit)" },
+        { "map": "30", "world": "kalyxo", "x": 696, "y": 3371, "label": "Docks Ship (Hold -> Deck)" },
+        { "map": "80", "world": "special", "x": 256, "y": 256, "label": "Forest Glade (Farore)" },
+        { "map": "40", "world": "abyss", "x": 704, "y": 536, "label": "Temporal Pyramid (Eon Owl)" },
+        { "map": "5A", "world": "abyss", "x": 1272, "y": 1612, "label": "Young Maku Tree (Moon Pearl)" },
+        { "map": "58", "world": "abyss", "x": 682, "y": 1900, "label": "Forest of Dreams (Sword & Shield)" }
+      ]
+    },
+    "B02_D1": {
+      "safe_title": "Chapter 2",
+      "spoiler_title": "Shallow Root Nexus & D1 Mushroom Grotto",
+      "world_unlock": "kalyxo",
+      "prereq": "Fighter Sword & Shield",
+      "route": "Forest Crossroads -> Maku Tree -> Toadstool Woods Tree Door (Shallow Root Nexus: Gust Jar) -> D1 Mushroom Grotto (Lamp, Slingshot, Mushroom, 1st Essence)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "2A", "world": "kalyxo", "x": 1504, "y": 2768, "label": "Maku Tree Entrance (Forest Crossroads)" },
+        { "map": "80", "world": "special", "x": 256, "y": 256, "label": "Maku Tree (Forest Glade)" },
+        { "map": "18", "world": "kalyxo", "x": 768, "y": 1600, "label": "Toadstool Woods (Shallow Root Nexus: Gust Jar)" },
+        { "map": "10", "world": "kalyxo", "x": 112, "y": 1088, "label": "D1 Mushroom Grotto" }
+      ]
+    },
+    "B03_POST_D1": {
+      "safe_title": "Chapter 3",
+      "spoiler_title": "Post-D1 Ocarina & Deku Chain",
+      "world_unlock": "abyss",
+      "prereq": "D1 clear (Mushroom)",
+      "route": "Potion Shop (Trade Mushroom for Magic Powder) -> Toto Ranch (Ocarina & Epona) -> Tail Pond (Song of Healing & Deku Mask)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "22", "world": "kalyxo", "x": 1152, "y": 2144, "label": "Potion Shop (Magic Powder)" },
+        { "map": "00", "world": "kalyxo", "x": 624, "y": 336, "label": "Toto Ranch (Ocarina & Epona)" },
+        { "map": "2D", "world": "kalyxo", "x": 2672, "y": 2704, "label": "Tail Pond (Song of Healing & Deku Mask)" }
+      ]
+    },
+    "B04_D2": {
+      "safe_title": "Chapter 4",
+      "spoiler_title": "D2 Tail Palace, Church Crypt & Wayward Prep",
+      "world_unlock": "abyss",
+      "prereq": "Deku Mask",
+      "route": "Tail Pond -> Tail Palace Cave -> D2 Tail Palace (Roc's Feather, 2nd Essence) -> Church Crypt (Song of Soaring & Lens of Truth) -> Wayward Village (Pegasus Boots & Library Book of Secrets)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "2D", "world": "kalyxo", "x": 2672, "y": 2704, "label": "Tail Pond" },
+        { "map": "2E", "world": "kalyxo", "x": 3152, "y": 2592, "label": "Tail Palace Cave" },
+        { "map": "2F", "world": "kalyxo", "x": 3904, "y": 2640, "label": "D2 Tail Palace" },
+        { "map": "0E", "world": "kalyxo", "x": 3120, "y": 800, "label": "Church Crypt (Song of Soaring & Lens of Truth)" },
+        { "map": "23", "world": "kalyxo", "x": 1904, "y": 2256, "label": "Wayward Village (Boots & Library Book)" }
+      ]
+    },
+    "B05_D3": {
+      "safe_title": "Chapter 5",
+      "spoiler_title": "D3 Kalyxo Castle & Harbor Opens",
+      "world_unlock": "abyss",
+      "prereq": "Pegasus Boots, Book of Secrets & Lens of Truth",
+      "route": "Wayward Village -> Kalyxo Castle Drawbridge Seal -> D3 Kalyxo Castle (Meadow Blade, Bow, 3rd Essence) -> Hall of Secrets (Magic Mirror)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "23", "world": "kalyxo", "x": 1904, "y": 2256, "label": "Wayward Village" },
+        { "map": "1B", "world": "kalyxo", "x": 1792, "y": 1792, "label": "Castle Drawbridge Seal" },
+        { "map": "0B", "world": "kalyxo", "x": 1968, "y": 848, "label": "D3 Kalyxo Castle" },
+        { "map": "0E", "world": "kalyxo", "x": 3120, "y": 800, "label": "Hall of Secrets (Magic Mirror)" }
+      ]
+    },
+    "B06_HARBOR_S1": {
+      "safe_title": "Chapter 6",
+      "spoiler_title": "Lyra Harbor & S1 Shrine of Wisdom",
+      "world_unlock": "special",
+      "prereq": "D3 clear",
+      "route": "Kalyxo Docks (Boat to Lyra Sea) -> Zora Coast Village -> S1 Shrine of Wisdom (Pendant of Wisdom, Zora Flippers)",
+      "route_world": "island",
+      "route_stops": [
+        { "map": "30", "world": "kalyxo", "x": 688, "y": 3360, "label": "Kalyxo Docks (Boat)" },
+        { "map": "A0", "world": "special", "x": 512, "y": 2304, "label": "Zora Coast Village" },
+        { "map": "91", "world": "special", "x": 720, "y": 1232, "label": "S1 Shrine of Wisdom" }
+      ]
+    },
+    "B07_D4": {
+      "safe_title": "Chapter 7",
+      "spoiler_title": "D4 Zora Temple & Song of Storms",
+      "world_unlock": "special",
+      "prereq": "Zora Flippers",
+      "route": "S1 Shrine of Wisdom -> D4 Zora Temple (Hookshot, Zora Mask, 4th Essence) -> Abyss Windmill (Song of Storms & Abyss Soaring) -> Underwater Mini-Dungeon (Cane of Byrna / Switch Hook)",
+      "route_world": "island",
+      "route_stops": [
+        { "map": "91", "world": "special", "x": 720, "y": 1232, "label": "S1 Shrine of Wisdom" },
+        { "map": "1E", "world": "kalyxo", "x": 3872, "y": 1568, "label": "D4 Zora Temple" },
+        { "map": "63", "world": "abyss", "x": 1984, "y": 2448, "label": "Abyss Windmill (Song of Storms & Abyss Soaring)" }
+      ]
+    },
+    "B08_MID_EXPLORE": {
+      "safe_title": "Chapter 8",
+      "spoiler_title": "Mid-World Exploration & D5 Glacia Estate",
+      "world_unlock": "special",
+      "prereq": "D3 for Root Nexus; D4 for D5 Glacia Estate",
+      "route": "North Cliff Terrace (1/2 Magic) -> Hall of Secrets Root Nexus (Clockwork Beetle, Optional) -> D5 Glacia Estate (Fire Rod, 5th Essence)",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "0D", "world": "kalyxo", "x": 2896, "y": 544, "label": "North Cliff Terrace (1/2 Magic Fairy)" },
+        { "map": "0E", "world": "kalyxo", "x": 3312, "y": 624, "label": "Hall of Secrets Root Nexus (Optional)" },
+        { "map": "06", "world": "kalyxo", "x": 3232, "y": 224, "label": "D5 Glacia Estate" }
+      ]
+    },
+    "B09_S2_D6": {
+      "safe_title": "Chapter 9",
+      "spoiler_title": "S2 Shrine of Power & D6 Goron Mines",
+      "world_unlock": "special",
+      "prereq": "Lens of Truth & Song of Healing (Goron Mask); S2 Power Glove (D6)",
+      "route": "S2 Shrine of Power (Power Glove, Pendant of Power) -> Volcanic Ridge Altar (Lens of Truth + Song of Healing -> Goron Mask) -> D6 Goron Mines (Magic Hammer, Bombchu, 6th Essence)",
+      "route_world": "island",
+      "route_stops": [
+        { "map": "B0", "world": "special", "x": 336, "y": 3408, "label": "S2 Shrine of Power" },
+        { "map": "B0", "world": "special", "x": 768, "y": 3328, "label": "Volcanic Ridge Altar (Goron Mask)" },
+        { "map": "36", "world": "kalyxo", "x": 3328, "y": 3536, "label": "D6 Goron Mines" }
+      ]
+    },
+    "B10_D7": {
+      "safe_title": "Chapter 10",
+      "spoiler_title": "D7 Dread Galleon & Open Seas",
+      "world_unlock": "special",
+      "prereq": "D5 & D6 clear",
+      "route": "Kalyxo Docks -> D7 Dread Galleon (Cane of Somaria, 7th Essence) -> Open Lyra Sea",
+      "route_world": "kalyxo",
+      "route_stops": [
+        { "map": "30", "world": "kalyxo", "x": 688, "y": 3360, "label": "Kalyxo Docks" },
+        { "map": "38", "world": "kalyxo", "x": 384, "y": 3840, "label": "D7 Dread Galleon" }
+      ]
+    },
+    "B11_GARRISON_S3": {
+      "safe_title": "Chapter 11",
+      "spoiler_title": "Royal Garrison & S3 Shrine of Courage",
+      "world_unlock": "special",
+      "prereq": "D7 clear (Cane of Somaria), Magic Hammer & Gust Jar",
+      "route": "Royal Garrison (Wind-Bell Gallery) -> S3 Shrine of Courage (Pendant of Courage, Red Mail) -> Master Sword Pedestal",
+      "route_world": "special",
+      "route_stops": [
+        { "map": "83", "world": "special", "x": 1792, "y": 512, "label": "Royal Garrison (Wind-Bell Gallery)" },
+        { "map": "A6", "world": "special", "x": 3920, "y": 2144, "label": "S3 Shrine of Courage" }
+      ]
+    },
+    "B12_SKY_D8": {
+      "safe_title": "Chapter 12",
+      "spoiler_title": "Sky Islands & D8 The Aether Spire",
+      "world_unlock": "special",
+      "prereq": "Gust Jar & Song of Soaring",
+      "route": "Sky Landing (Song of Soaring) -> Wind Tribe Temple (Tempest Harp) -> D8 The Aether Spire (Mirror Shield, 8th Essence)",
+      "route_world": "special",
+      "route_stops": [
+        { "map": "8C", "world": "special", "x": 2304, "y": 768, "label": "Sky Landing" },
+        { "map": "84", "world": "special", "x": 2848, "y": 160, "label": "Wind Tribe Temple" },
+        { "map": "87", "world": "special", "x": 3824, "y": 144, "label": "D8 The Aether Spire" }
+      ]
+    },
+    "B13_FORTRESS_FINALE": {
+      "safe_title": "Chapter 13",
+      "spoiler_title": "Fortress of Secrets & Finale",
+      "world_unlock": "special",
+      "prereq": "All 8 Essences & Master Sword",
+      "route": "Maku Tree (Maku Seed) -> Fortress of Secrets (Portal Rod, Silver Bow) -> Final Encounter",
+      "route_world": "abyss",
+      "route_stops": [
+        { "map": "80", "world": "special", "x": 256, "y": 256, "label": "Maku Tree (Maku Seed)" },
+        { "map": "5E", "world": "abyss", "x": 3328, "y": 1568, "label": "Fortress of Secrets" },
+        { "map": "57", "world": "abyss", "x": 3952, "y": 1264, "label": "Final Chamber" }
+      ]
+    }
+  },
+  "entries": {
+    "moon_pearl": {
+      "name": "Moon Pearl",
+      "location": "Young Maku Tree Roots (Eon Abyss)",
+      "detail": "Step down the stairs by the young Maku Tree's right root; stabilizes Link's form in the Eon Abyss."
+    },
+    "fighter_gear": {
+      "name": "Fighter Sword & Shield",
+      "location": "Forest of Dreams (Eon Abyss)",
+      "detail": "Claim the sword and shield in the Forest of Dreams to return to Kalyxo."
+    },
+    "bottle1": {
+      "name": "Bottle #1",
+      "location": "Loom Beach Catfish",
+      "detail": "Optional early bottle earned along the southern coast of Loom Beach."
+    },
+    "lamp": {
+      "name": "Lamp",
+      "location": "D1 Mushroom Grotto",
+      "detail": "Lights dark rooms and torches; found in a small chest inside Mushroom Grotto."
+    },
+    "slingshot": {
+      "name": "Slingshot",
+      "location": "D1 Mushroom Grotto",
+      "detail": "First ranged weapon for hitting distant switches and enemies."
+    },
+    "mushroom": {
+      "name": "Mushroom",
+      "location": "D1 Mushroom Grotto",
+      "detail": "Bring this to the Potion Shop in Toadstool Woods to trade for Magic Powder."
+    },
+    "blue_boom": {
+      "name": "Blue Boomerang",
+      "location": "Kalyxo Docks Ship / Coastal Grotto",
+      "detail": "Optional early boomerang hidden aboard the Docks ship / coastal grotto; stuns foes and retrieves distant items."
+    },
+    "maple_t0": {
+      "name": "Maple Encounter (Tier 1)",
+      "location": "Overworld & Eon Abyss (after 30 enemy defeats)",
+      "detail": "Optional roaming encounter that scatters starter supplies (Hearts, Rupees, and Magic)."
+    },
+    "powder": {
+      "name": "Magic Powder",
+      "location": "Potion Shop (East Toadstool Woods)",
+      "detail": "Traded for the Mushroom; reveals creatures hidden under magical curses."
+    },
+    "ocarina_epona": {
+      "name": "Ocarina & Epona's Song",
+      "location": "Toto Ranch",
+      "detail": "Use Magic Powder on the strange Cucco at Toto Ranch to earn the Ocarina and unlock riding Epona across Kalyxo."
+    },
+    "song_soaring": {
+      "name": "Song of Soaring",
+      "beat": "B04_D2",
+      "location": "Kaepora Gaebora (Church Crypt)",
+      "detail": "Fast-travel song taught once you have the Ocarina; talk to the Eon Owl by the Yesterwind Windmill to unlock flying in the Eon Abyss."
+    },
+    "song_healing": {
+      "name": "Song of Healing",
+      "location": "Happy Mask Salesman (Tail Pond)",
+      "detail": "Soothes troubled spirits and seals lingering curses into transformation masks."
+    },
+    "deku_mask": {
+      "name": "Deku Mask",
+      "location": "Tail Pond Cave",
+      "detail": "Play the Song of Healing for the cursed Deku Scrub; grants Deku Flower hovering."
+    },
+    "bunny_hood": {
+      "name": "Bunny Hood",
+      "location": "Toto Ranch (Cucco Roundup Side Quest)",
+      "detail": "Optional speed-boosting mask earned by herding three runaway Cuccos back into the Toto Ranch coop."
+    },
+    "feather": {
+      "name": "Roc's Feather",
+      "location": "D2 Tail Palace",
+      "detail": "Lets Link leap over pits, spikes, and low hazards."
+    },
+    "boots": {
+      "name": "Pegasus Boots",
+      "location": "Wayward Village",
+      "detail": "Dash into trees, shelves, and fragile walls; needed to reach the Book of Secrets."
+    },
+    "book": {
+      "name": "Book of Secrets",
+      "location": "Wayward Village Library",
+      "detail": "Dash the library shelf to knock it down; translates ancient Kalyxian seal plaques, including the castle drawbridge."
+    },
+    "wolf_mask": {
+      "name": "Wolf Mask",
+      "location": "Wolf Den (West Kalyxo Inn Outskirts)",
+      "detail": "Optional transformation mask with a swift claw attack and digging ability."
+    },
+    "power_ring": {
+      "name": "Power Ring",
+      "location": "Archery Minigame",
+      "detail": "Optional ring that boosts sword damage; visit Vasu to appraise found rings."
+    },
+    "meadow_blade": {
+      "name": "Meadow Blade",
+      "location": "D3 Kalyxo Castle",
+      "detail": "Upgraded sword recovered inside Kalyxo Castle."
+    },
+    "bow": {
+      "name": "Bow",
+      "location": "D3 Kalyxo Castle",
+      "detail": "Full bow upgrade with greater reach and power than the Slingshot."
+    },
+    "mirror": {
+      "name": "Magic Mirror",
+      "location": "Hall of Secrets (Post-D3)",
+      "detail": "Ancient artifact granted after clearing Kalyxo Castle; bridges Kalyxo and the Eon Abyss."
+    },
+    "fire_shield": {
+      "name": "Hylian Shield",
+      "kind": "optional",
+      "location": "Kalyxo Castle / Goron Storage",
+      "detail": "Optional shield upgrade capable of blocking fireballs."
+    },
+    "flippers": {
+      "name": "Zora Flippers",
+      "location": "S1 Shrine of Wisdom (Sea Zora Keeper)",
+      "detail": "Allows swimming in deep water across Kalyxo and the calmer Lyra Sea."
+    },
+    "wisdom_pendant": {
+      "name": "Pendant of Wisdom",
+      "location": "S1 Shrine of Wisdom",
+      "detail": "First of the three ancient pendants, guarded in the Shrine of Wisdom."
+    },
+    "song_time": {
+      "name": "Song of Time",
+      "location": "After S1 Shrine of Wisdom",
+      "detail": "Ancient melody recalled after claiming the Pendant of Wisdom."
+    },
+    "fishing_rod": {
+      "name": "Fishing Rod",
+      "location": "Lyra Fishing Village",
+      "detail": "Optional fishing rod for catching coastal treasures and secrets."
+    },
+    "maple_t1": {
+      "name": "Maple Encounter (Tier 2)",
+      "location": "Overworld & Eon Abyss (2nd meeting)",
+      "detail": "Optional roaming encounter that drops a guaranteed Piece of Heart alongside supplies."
+    },
+    "bottle2": {
+      "name": "Bottle #2",
+      "location": "Mountain Cave",
+      "detail": "Optional second bottle hidden inside a mountain cave."
+    },
+    "hookshot": {
+      "name": "Hookshot",
+      "location": "D4 Zora Temple",
+      "detail": "Pulls Link across gaps toward wooden posts, chests, and anchors."
+    },
+    "zora_mask": {
+      "name": "Zora Mask",
+      "location": "D4 Zora Temple",
+      "detail": "Play the Song of Healing inside Zora Temple; grants fast swimming and deep diving."
+    },
+    "song_storms": {
+      "name": "Song of Storms",
+      "location": "Abyss Windmill",
+      "detail": "Summons storms to open Zora Falls and activate Lyra Sea whirlpool passages."
+    },
+    "song_tides": {
+      "name": "Song of Tides",
+      "location": "Lyra Sea",
+      "detail": "Shifts coastal tides and unlocks hidden maritime passages."
+    },
+    "blue_mail": {
+      "name": "Blue Mail",
+      "location": "Behind Zora Falls",
+      "detail": "Optional tunic upgrade reducing damage taken; accessible after opening Zora Falls with the Song of Storms."
+    },
+    "switch_hook": {
+      "name": "Switch Hook",
+      "location": "Underwater Mini-Dungeon (Post-D4)",
+      "detail": "Optional tool that swaps Link's position with targeted blocks or enemies."
+    },
+    "charge_ring": {
+      "name": "Charge Ring",
+      "location": "Eon Abyss Swap Trial",
+      "detail": "Optional ring that speeds up Spin Attack charging."
+    },
+    "frog_mask": {
+      "name": "Frog Mask",
+      "location": "Frog Choir (Zora Riverbank)",
+      "detail": "Optional mask granting a tongue-lash grab and wetland agility."
+    },
+    "lens": {
+      "name": "Lens of Truth",
+      "beat": "B04_D2",
+      "location": "Church Crypt / Graveyard Crypt",
+      "detail": "Earned after D2 Tail Palace; reveals unseen spirits, hidden passages, and cloaked foes using Magic."
+    },
+    "beetle": {
+      "name": "Clockwork Beetle",
+      "location": "Hall of Secrets Root Nexus",
+      "detail": "Optional remote-controlled beetle that scouts ahead and triggers distant switches."
+    },
+    "mana_ring": {
+      "name": "Mana Ring",
+      "location": "Hall of Secrets Root Nexus",
+      "detail": "Optional ring that passively regenerates Magic over time."
+    },
+    "half_magic": {
+      "name": "1/2 Magic Upgrade",
+      "location": "Great Fairy Fountain (North Cliff Terrace west of Church)",
+      "detail": "Optional upgrade that cuts all Magic consumption in half."
+    },
+    "ice_rod": {
+      "name": "Ice Rod",
+      "location": "Wolfos Cave (Snowpeak Outskirts)",
+      "detail": "Optional rod that freezes water and chills enemies."
+    },
+    "fire_rod": {
+      "name": "Fire Rod",
+      "location": "D5 Glacia Estate",
+      "detail": "Launches fireballs to melt ice barriers and light distant braziers."
+    },
+    "maple_t2": {
+      "name": "Maple Encounter (Tier 3)",
+      "location": "Overworld & Eon Abyss (3rd meeting)",
+      "detail": "Optional roaming encounter that drops a guaranteed unfound Magic Ring."
+    },
+    "power_glove": {
+      "name": "Power Glove",
+      "location": "S2 Shrine of Power",
+      "detail": "Lifts heavy boulders and clears mine rubble inside Goron Mines."
+    },
+    "power_pendant": {
+      "name": "Pendant of Power",
+      "location": "S2 Shrine of Power",
+      "detail": "Second of the three ancient pendants, found in the volcanic Shrine of Power."
+    },
+    "goron_mask": {
+      "name": "Goron Mask",
+      "location": "Volcanic Ridge Altar (East of Shrine of Power)",
+      "detail": "Use the Lens of Truth and Song of Healing at the ridge altar; grants heavy punches and a boulder-smashing roll."
+    },
+    "garo_mask": {
+      "name": "Garo Mask",
+      "location": "Garo Ruined Outpost (Southeast Lyra Sea)",
+      "detail": "Optional mask earned by using the Goron roll and Lens of Truth to duel the outpost's guardian."
+    },
+    "hammer": {
+      "name": "Magic Hammer",
+      "location": "D6 Goron Mines",
+      "detail": "Pounds stakes, crushes cracked barriers, and opens the eastern route toward East Kalyxo."
+    },
+    "bombchu": {
+      "name": "Bombchu",
+      "location": "D6 Goron Mines",
+      "detail": "Self-propelled explosive that scurries across floors and walls to hit unreachable switches."
+    },
+    "titans_mitt": {
+      "name": "Titan's Mitt",
+      "location": "Eon Goron Chief (Lupo Mountain)",
+      "detail": "Optional lifting upgrade gifted by the Eon Gorons after their Rock Meat feast."
+    },
+    "red_boom": {
+      "name": "Red Boomerang",
+      "location": "D6 Goron Mines",
+      "detail": "Optional upgrade to the Blue Boomerang with longer range and faster flight."
+    },
+    "whisp_ring": {
+      "name": "Whisp Ring",
+      "location": "Spike Cave (Eon Abyss)",
+      "detail": "Optional ring that protects Link from Bubble and Whisp curses."
+    },
+    "somaria": {
+      "name": "Cane of Somaria",
+      "location": "D7 Dread Galleon",
+      "detail": "Creates solid magical blocks to hold down switches and solve late-game puzzles."
+    },
+    "korl": {
+      "name": "King of Red Lions",
+      "location": "Lyra Sea (Post-D7)",
+      "detail": "Seafaring companion unlocked after clearing the Dread Galleon; sails through rough currents to distant islands."
+    },
+    "greatblade": {
+      "name": "Greatblade",
+      "location": "Reforged at the Smiths' Hut (Post-D6 Side Quest)",
+      "detail": "Optional heavy two-handed sword restored through an extended blacksmith quest."
+    },
+    "bottle3": {
+      "name": "Bottle #3",
+      "location": "Northern Lyra Sea Stash",
+      "detail": "Optional third bottle found across the rough northern currents."
+    },
+    "bottle4": {
+      "name": "Bottle #4",
+      "location": "Graveyard Church (Trading Sequence)",
+      "detail": "Optional fourth bottle earned by completing the Kalyxo trading sequence."
+    },
+    "maple_t3": {
+      "name": "Maple Encounter (Tier 4)",
+      "location": "Eon Abyss (4th+ meeting)",
+      "detail": "Optional late-game roaming encounter that drops a second Piece of Heart and rare refills."
+    },
+    "gust_jar": {
+      "name": "Gust Jar",
+      "beat": "B02_D1",
+      "location": "Shallow Root Nexus (Toadstool Woods Tree Door)",
+      "detail": "Pulls in objects, shreds cobwebs, and launches Stretch-Mushrooms; found in the Shallow Root Nexus before entering D1 Mushroom Grotto."
+    },
+    "stone_mask": {
+      "name": "Stone Mask",
+      "location": "Outside Hyrule Garrison",
+      "detail": "Optional stealth mask earned by helping an unseen soldier with the Lens of Truth and a potion."
+    },
+    "red_mail": {
+      "name": "Red Mail",
+      "kind": "optional",
+      "location": "S3 Shrine of Courage",
+      "detail": "Optional final tunic upgrade offering maximum damage reduction."
+    },
+    "courage_pendant": {
+      "name": "Pendant of Courage",
+      "location": "S3 Shrine of Courage",
+      "detail": "Third and final ancient pendant, completing the set needed to draw the legendary blade."
+    },
+    "master_sword": {
+      "name": "Master Sword",
+      "location": "Master Sword Pedestal",
+      "detail": "Drawn once all three ancient pendants are gathered."
+    },
+    "sky_soaring": {
+      "name": "Sky Soaring",
+      "location": "Garrison Wind-Bell -> Sky Landing",
+      "detail": "Ringing the Wind-Bell with the Gust Jar adds the Sky Islands landing to the Song of Soaring."
+    },
+    "tempest_harp": {
+      "name": "Tempest Harp",
+      "location": "Wind Tribe Temple (Sky Islands)",
+      "detail": "Storm relic claimed in the Wind Tribe Temple; unseals the entrance to The Aether Spire."
+    },
+    "mirror_shield": {
+      "name": "Mirror Shield",
+      "location": "D8 The Aether Spire",
+      "detail": "Reflects beams of light to solve spire puzzles and deflect heavy projectiles."
+    },
+    "rocs_cape": {
+      "name": "Roc's Cape",
+      "location": "Sky Islands",
+      "detail": "Optional upgrade to Roc's Feather that lets Link glide across wide chasms."
+    },
+    "byrna": {
+      "name": "Cane of Byrna",
+      "beat": "B07_D4",
+      "location": "Underwater Mini-Dungeon (Post-D4)",
+      "detail": "Optional staff recovered beneath the waves after D4 that surrounds Link in a protective barrier at the cost of Magic."
+    },
+    "quarter_magic": {
+      "name": "1/4 Magic Upgrade",
+      "location": "Eon Abyss Great Fairy Fountain",
+      "detail": "Optional blessing granted by the Eon Abyss Great Fairy that reduces Magic consumption to one quarter."
+    },
+    "fd_mask": {
+      "name": "Fierce Deity Mask",
+      "location": "Happy Mask Salesman",
+      "detail": "Optional ultimate reward for collecting every other transformation mask."
+    },
+    "portal_rod": {
+      "name": "Portal Rod",
+      "location": "Fortress of Secrets",
+      "detail": "Signature late-game relic recovered inside the Fortress of Secrets."
+    },
+    "silver_bow": {
+      "name": "Silver Bow",
+      "location": "Fortress of Secrets",
+      "detail": "Final bow upgrade capable of piercing the strongest defenses in the endgame."
+    }
+  }
+}

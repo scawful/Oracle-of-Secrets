@@ -39,6 +39,22 @@ GENERATED_BODY_HASH_RE = re.compile(
     r"^; Generated ASM body SHA-256: ([0-9a-f]{64})$", re.MULTILINE
 )
 MESSAGE_LABEL_RE = re.compile(r"^\s*Message_([0-9A-Fa-f]{3}):\s*$")
+MESSAGE_STUB_RE = re.compile(r"^\s*MessageStub_([0-9A-Fa-f]{3}):\s*$")
+OVERFLOW_SECTION_MARKER = "\n; Overflow slots, filled in order."
+
+# Expanded-message overflow (yaze message-source-sync, Data/dialogue/
+# expanded_messages.json "overflow.slots"). Mirrors the generator so this
+# validator can prove the include is the deterministic render of the bundle.
+MESSAGE_POINTER_TABLE = 0x7F71C0
+OVERFLOW_INSTALL_LABEL = "MessageOverflow_InstallPointers"
+OVERFLOW_INSTALL_FIXED_SIZE = 13
+OVERFLOW_INSTALL_PER_RUN_SIZE = 17
+OVERFLOW_SLOT_KEYS = frozenset(
+    {"name", "start", "end", "owner", "after_label", "before_label"}
+)
+OVERFLOW_SLOT_NAME_RE = re.compile(r"^[a-z0-9_]{1,48}$")
+OVERFLOW_ADDRESS_RE = re.compile(r"^0x[0-9A-F]{6}$")
+ASM_LABEL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 ORG_RE = re.compile(r"^\s*org\b", re.IGNORECASE)
 DB_RE = re.compile(r"^\s*db\s+(.+?)\s*$", re.IGNORECASE)
 BYTE_RE = re.compile(r"^\$([0-9A-Fa-f]{2})$")
@@ -118,12 +134,48 @@ class MessageSourceContractError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class OverflowSlot:
+    name: str
+    start: int
+    end: int
+    owner: str
+    after_label: str = ""
+    before_label: str = ""
+
+    @property
+    def capacity(self) -> int:
+        return self.end - self.start + 1
+
+
+@dataclass(frozen=True)
+class MessagePlacement:
+    """Where each message landed, mirroring yaze PlanMessagePlacement."""
+
+    first_spilled_id: int
+    primary_used: int
+    primary_capacity: int
+    primary_tail_reserve: int
+    # message_id -> SNES address of its first text byte
+    addresses: dict[int, int]
+    # message_id -> slot index for spilled messages
+    slot_of: dict[int, int]
+    slot_used: list[int]
+    slot_message_count: list[int]
+    # Runs of consecutive spilled message IDs, [first, last].
+    spilled_runs: list[tuple[int, int]]
+    install_slot: int
+    install_address: int
+
+
+@dataclass(frozen=True)
 class MessageSourceContract:
     message_count: int
     data_size: int
     bundle_sha256: str
     next_append_id: int | None = None
     registry_range_count: int = 0
+    spilled_count: int = 0
+    overflow_slot_count: int = 0
 
 
 def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
@@ -144,10 +196,10 @@ def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
     if not isinstance(bundle, dict):
         raise MessageSourceContractError("canonical bundle must be an object")
     expected_top_level = {"counts", "format", "messages", "version"}
-    if set(bundle) != expected_top_level:
+    if set(bundle) - {"overflow"} != expected_top_level:
         raise MessageSourceContractError(
             "canonical bundle top-level keys must be exactly "
-            f"{sorted(expected_top_level)}"
+            f"{sorted(expected_top_level)} plus optional 'overflow'"
         )
     if bundle["format"] != "yaze-message-bundle":
         raise MessageSourceContractError(
@@ -306,24 +358,350 @@ def _encode_bundle_messages(bundle: dict[str, Any]) -> list[tuple[int, bytes]]:
     ]
 
 
-def _render_asm_body(messages: list[tuple[int, bytes]]) -> str:
+def _canonical_lorom(address: int) -> bool:
+    bank = (address >> 16) & 0xFF
+    return bank not in (0x7E, 0x7F) and bank < 0x80 and (address & 0xFFFF) >= 0x8000
+
+
+def parse_overflow_slots(bundle: dict[str, Any]) -> list[OverflowSlot] | None:
+    """Validate the bundle's optional overflow.slots (same rules as yaze)."""
+    if "overflow" not in bundle:
+        return None
+    overflow = bundle["overflow"]
+    if (
+        not isinstance(overflow, dict)
+        or "slots" not in overflow
+        or not set(overflow) <= {"slots", "primary_tail_reserve"}
+    ):
+        raise MessageSourceContractError(
+            "canonical bundle overflow must hold 'slots' and optional "
+            "'primary_tail_reserve'"
+        )
+    overflow_tail_reserve(bundle)
+    entries = overflow["slots"]
+    if not isinstance(entries, list) or not entries or len(entries) > 16:
+        raise MessageSourceContractError(
+            "canonical bundle overflow.slots must list 1-16 slots"
+        )
+    slots: list[OverflowSlot] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not set(entry) <= OVERFLOW_SLOT_KEYS:
+            raise MessageSourceContractError(
+                f"overflow slot keys must be within {sorted(OVERFLOW_SLOT_KEYS)}"
+            )
+        name = entry.get("name")
+        if not isinstance(name, str) or not OVERFLOW_SLOT_NAME_RE.fullmatch(name):
+            raise MessageSourceContractError(
+                f"overflow slot name {name!r} must be lowercase letters, digits, underscores"
+            )
+        if any(slot.name == name for slot in slots):
+            raise MessageSourceContractError(f"overflow slot {name!r} is declared twice")
+        bounds = []
+        for field in ("start", "end"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not OVERFLOW_ADDRESS_RE.fullmatch(value):
+                raise MessageSourceContractError(
+                    f"overflow slot {name!r} {field} must be a canonical '0xBBAAAA' string"
+                )
+            address = int(value, 16)
+            if not _canonical_lorom(address):
+                raise MessageSourceContractError(
+                    f"overflow slot {name!r} {field} {value} is not mapped LoROM"
+                )
+            bounds.append(address)
+        start, end = bounds
+        if (start >> 16) != (end >> 16) or end < start:
+            raise MessageSourceContractError(
+                f"overflow slot {name!r} must be an ascending range in one bank"
+            )
+        owner = entry.get("owner")
+        if (
+            not isinstance(owner, str)
+            or not owner
+            or len(owner) > 240
+            or any(not (0x20 <= ord(c) <= 0x7E) for c in owner)
+        ):
+            raise MessageSourceContractError(
+                f"overflow slot {name!r} owner must be 1-240 printable ASCII characters"
+            )
+        labels = {}
+        for field in ("after_label", "before_label"):
+            value = entry.get(field, "")
+            if field in entry and (
+                not isinstance(value, str) or not ASM_LABEL_RE.fullmatch(value)
+            ):
+                raise MessageSourceContractError(
+                    f"overflow slot {name!r} {field} must be an Asar label"
+                )
+            labels[field] = value
+        if start <= MESSAGE_DATA_END and MESSAGE_DATA_START <= end:
+            raise MessageSourceContractError(
+                f"overflow slot {name!r} overlaps the primary message range"
+            )
+        for slot in slots:
+            if start <= slot.end and slot.start <= end:
+                raise MessageSourceContractError(
+                    f"overflow slot {name!r} overlaps slot {slot.name!r}"
+                )
+        slots.append(OverflowSlot(name, start, end, owner, **labels))
+    return slots
+
+
+def overflow_tail_reserve(bundle: dict[str, Any]) -> int:
+    """Bytes kept free after the generated stream for hand-written $2F text."""
+    reserve = bundle.get("overflow", {}).get("primary_tail_reserve", 0)
+    capacity = MESSAGE_DATA_END - MESSAGE_DATA_START + 1
+    if (
+        not isinstance(reserve, int)
+        or isinstance(reserve, bool)
+        or not 0 <= reserve < capacity
+    ):
+        raise MessageSourceContractError(
+            f"overflow.primary_tail_reserve must be an integer in [0, {capacity})"
+        )
+    return reserve
+
+
+def install_routine_size(spilled: int, runs: int) -> int:
+    if spilled == 0:
+        return 1
+    return OVERFLOW_INSTALL_FIXED_SIZE + OVERFLOW_INSTALL_PER_RUN_SIZE * runs + 3 * spilled
+
+
+def plan_message_placement(
+    messages: list[tuple[int, bytes]],
+    slots: list[OverflowSlot] | None,
+    reserve: int = 0,
+) -> MessagePlacement:
+    """Mirror yaze PlanMessagePlacement.
+
+    Non-empty messages stay in Bank $2F in ID order until one no longer fits;
+    it and every later non-empty message spill. Empty messages always stay.
+    """
+    capacity = MESSAGE_DATA_END - MESSAGE_DATA_START + 1
+    if slots is not None:
+        capacity -= reserve
+    sizes = [len(encoded) for _, encoded in messages]  # includes $7F
+    count = len(messages)
+    if slots is None:
+        used = sum(sizes) + 1
+        if used > capacity:
+            raise MessageSourceContractError(
+                "generated expanded-message data exceeds fixed allocation: "
+                f"{used} bytes > {capacity} bytes and no overflow slots are declared"
+            )
+        inline = count
+    spilled = [False] * count
+    runs: list[tuple[int, int]] = []
+    if slots is not None:
+        used = 1 + count
+        if used > capacity:
+            raise MessageSourceContractError("primary range cannot hold the stubs")
+        inline = count
+        for index in range(count):
+            if sizes[index] == 1:
+                continue
+            if inline == count and used + sizes[index] - 1 <= capacity:
+                used += sizes[index] - 1
+                continue
+            inline = min(inline, index)
+            spilled[index] = True
+            message_id = messages[index][0]
+            if runs and runs[-1][1] == message_id - 1:
+                runs[-1] = (runs[-1][0], message_id)
+            else:
+                runs.append((message_id, message_id))
+
+    addresses: dict[int, int] = {}
+    address = MESSAGE_DATA_START
+    for index, (message_id, _) in enumerate(messages):
+        addresses[message_id] = address
+        address += 1 if spilled[index] else sizes[index]
+
+    slot_of: dict[int, int] = {}
+    slot_used = [0] * len(slots or [])
+    slot_count = [0] * len(slots or [])
+    install_slot = -1
+    install_address = 0
+    if slots is not None:
+        slot_index = 0
+        for index in range(inline, count):
+            if not spilled[index]:
+                continue
+            while slot_index < len(slots) and (
+                slot_used[slot_index] + sizes[index] > slots[slot_index].capacity
+            ):
+                slot_index += 1
+            if slot_index == len(slots):
+                message_id = messages[index][0]
+                raise MessageSourceContractError(
+                    f"Message_{message_id:03X} does not fit Bank $2F or any "
+                    "declared overflow slot; declare another slot in overflow.slots"
+                )
+            message_id = messages[index][0]
+            slot_of[message_id] = slot_index
+            addresses[message_id] = slots[slot_index].start + slot_used[slot_index]
+            slot_used[slot_index] += sizes[index]
+            slot_count[slot_index] += 1
+        install_size = install_routine_size(sum(spilled), len(runs))
+        for index, slot in enumerate(slots):
+            if slot_used[index] + install_size <= slot.capacity:
+                install_slot = index
+                install_address = slot.start + slot_used[index]
+                slot_used[index] += install_size
+                break
+        if install_slot < 0:
+            raise MessageSourceContractError(
+                f"no overflow slot has {install_size} free bytes for "
+                f"{OVERFLOW_INSTALL_LABEL}"
+            )
+    first_spilled_id = FIRST_MESSAGE_ID + inline
+    return MessagePlacement(
+        first_spilled_id=first_spilled_id,
+        primary_used=used,
+        primary_capacity=capacity,
+        primary_tail_reserve=reserve if slots is not None else 0,
+        addresses=addresses,
+        slot_of=slot_of,
+        slot_used=slot_used,
+        slot_message_count=slot_count,
+        spilled_runs=runs,
+        install_slot=install_slot,
+        install_address=install_address,
+    )
+
+
+def _render_message(message_id: int, encoded: bytes) -> list[str]:
+    lines = [f"Message_{message_id:03X}:"]
+    for offset in range(0, len(encoded), 16):
+        chunk = encoded[offset:offset + 16]
+        lines.append("  db " + ", ".join(f"${value:02X}" for value in chunk))
+    lines.append("")
+    return lines
+
+
+def _render_install_routine(plan: MessagePlacement) -> list[str]:
+    lines = [f"{OVERFLOW_INSTALL_LABEL}:"]
+    if not plan.spilled_runs:
+        return lines + ["  RTL", ""]
+    lines += ["  PHP", "  REP #$30", "  PHA", "  PHX", "  SEP #$20"]
+    table_offset = 0
+    for run, (first, last) in enumerate(plan.spilled_runs):
+        lines += [
+            f"  LDX.w #${first * 3:04X}",
+            f".run{run}",
+            f"  LDA.l MessageOverflow_PointerTable+${table_offset:04X}-${first * 3:04X},X",
+            f"  STA.l ${MESSAGE_POINTER_TABLE:06X},X",
+            "  INX",
+            f"  CPX.w #${(last + 1) * 3:04X}",
+            f"  BCC .run{run}",
+        ]
+        table_offset += (last - first + 1) * 3
+    lines += ["  REP #$30", "  PLX", "  PLA", "  PLP", "  RTL", "", "MessageOverflow_PointerTable:"]
+    spilled_ids = [mid for first, last in plan.spilled_runs for mid in range(first, last + 1)]
+    for offset in range(0, len(spilled_ids), 8):
+        chunk = spilled_ids[offset:offset + 8]
+        lines.append("  dl " + ", ".join(f"Message_{value:03X}" for value in chunk))
+    lines.append(
+        f"assert MessageOverflow_PointerTable+{len(spilled_ids) * 3} == pc(), "
+        '"Message overflow pointer table size drifted"'
+    )
+    lines.append("")
+    return lines
+
+
+def _render_overflow_section(
+    messages: list[tuple[int, bytes]],
+    slots: list[OverflowSlot],
+    plan: MessagePlacement,
+) -> list[str]:
+    lines = [
+        "",
+        "; Overflow slots, filled in order. Each spilled message keeps a $7F",
+        "; stub above so the sequential pointer walk still counts it;",
+        f"; {OVERFLOW_INSTALL_LABEL} replaces the stub pointers.",
+    ]
+    if not plan.spilled_runs:
+        lines.append("; Nothing spills at present.")
+    else:
+        runs = ", ".join(
+            f"Message_{first:03X}" + (f"-Message_{last:03X}" if last != first else "")
+            for first, last in plan.spilled_runs
+        )
+        lines.append(f"; Spilled: {runs} ({len(plan.slot_of)} messages).")
+    if plan.primary_tail_reserve:
+        lines.append(
+            f"assert pc() <= ${MESSAGE_DATA_START + plan.primary_capacity:06X}, "
+            f'"Expanded messages ran into the {plan.primary_tail_reserve}-byte '
+            'primary_tail_reserve"'
+        )
+    lines.append("pushpc")
+    for index, slot in enumerate(slots):
+        lines += [
+            "",
+            f"; Slot {slot.name} ${slot.start:06X}-${slot.end:06X}: "
+            f"{plan.slot_used[index]} of {slot.capacity} bytes, "
+            f"{plan.slot_message_count[index]} messages",
+            f"; Owner: {slot.owner}",
+            f"org ${slot.start:06X} ; @manifest-org-bank=${slot.start >> 16:02X}",
+            f"MessageOverflow_{slot.name}_Start:",
+        ]
+        for message_id, encoded in messages:
+            if plan.slot_of.get(message_id) == index:
+                lines += _render_message(message_id, encoded)
+        if plan.install_slot == index:
+            lines += _render_install_routine(plan)
+        lines += [
+            f"MessageOverflow_{slot.name}_End:",
+            f"assert pc() <= ${slot.end + 1:06X}, \"Message overflow slot "
+            f"{slot.name} overran ${slot.end:06X}\"",
+        ]
+        if slot.after_label:
+            lines.append(
+                f"assert {slot.after_label} <= ${slot.start:06X}, "
+                f"\"{slot.after_label} grew into message overflow slot {slot.name}\""
+            )
+        if slot.before_label:
+            lines.append(
+                f"assert {slot.before_label} > ${slot.end:06X}, "
+                f"\"{slot.before_label} moved into message overflow slot {slot.name}\""
+            )
+    lines.append("pullpc")
+    return lines
+
+
+def _render_asm_body(
+    messages: list[tuple[int, bytes]],
+    slots: list[OverflowSlot] | None = None,
+    plan: MessagePlacement | None = None,
+    reserve: int = 0,
+) -> str:
+    if plan is None:
+        plan = plan_message_placement(messages, slots, reserve)
     lines: list[str] = []
     for message_id, encoded in messages:
-        lines.append(f"Message_{message_id:03X}:")
-        for offset in range(0, len(encoded), 16):
-            chunk = encoded[offset:offset + 16]
-            lines.append(
-                "  db " + ", ".join(f"${value:02X}" for value in chunk)
-            )
-        lines.append("")
+        if message_id not in plan.slot_of:
+            lines += _render_message(message_id, encoded)
+            continue
+        slot = slots[plan.slot_of[message_id]]  # type: ignore[index]
+        lines += [
+            f"MessageStub_{message_id:03X}: ; text in overflow slot {slot.name}",
+            "  db $7F",
+            "",
+        ]
     lines.append("db $FF")
+    if slots is not None:
+        lines += _render_overflow_section(messages, slots, plan)
     return "\n".join(lines) + "\n"
 
 
 def _render_asm_include(
-    messages: list[tuple[int, bytes]], bundle_hash: str
+    messages: list[tuple[int, bytes]],
+    bundle_hash: str,
+    slots: list[OverflowSlot] | None = None,
+    reserve: int = 0,
 ) -> str:
-    body = _render_asm_body(messages)
+    body = _render_asm_body(messages, slots, reserve=reserve)
     body_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
     return (
         f"; Source bundle SHA-256: {bundle_hash}\n"
@@ -338,6 +716,8 @@ def _parse_asm_include(
     include_path: Path,
     expected_bundle_hash: str,
     expected_messages: list[tuple[int, bytes]],
+    slots: list[OverflowSlot] | None = None,
+    reserve: int = 0,
 ) -> tuple[list[int], bytes]:
     try:
         text = include_path.read_bytes().decode("utf-8")
@@ -378,9 +758,21 @@ def _parse_asm_include(
             f"expected {body_hash}, found {found}"
         )
 
+    # The primary (Bank $2F) stream ends at the overflow section; everything
+    # after it is checked by the deterministic re-render below.
+    primary_text = text
+    if slots is not None:
+        marker = text.find(OVERFLOW_SECTION_MARKER)
+        if marker < 0:
+            raise MessageSourceContractError(
+                "canonical bundle declares overflow.slots but the generated "
+                "include has no overflow section"
+            )
+        primary_text = text[:marker]
+    stub_ids: set[int] = set()
     labels: list[tuple[int, int]] = []
     encoded = bytearray()
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    for line_number, line in enumerate(primary_text.splitlines(), start=1):
         source = line.split(";", 1)[0]
         if not source.strip():
             continue
@@ -393,6 +785,12 @@ def _parse_asm_include(
         label_match = MESSAGE_LABEL_RE.match(source)
         if label_match:
             labels.append((int(label_match.group(1), 16), len(encoded)))
+            continue
+        stub_match = MESSAGE_STUB_RE.match(source)
+        if stub_match:
+            stub_id = int(stub_match.group(1), 16)
+            stub_ids.add(stub_id)
+            labels.append((stub_id, len(encoded)))
             continue
 
         db_match = DB_RE.match(source)
@@ -443,12 +841,16 @@ def _parse_asm_include(
             )
         messages.append((message_id, message))
 
-    if messages != expected_messages:
+    expected_primary = [
+        (message_id, b"\x7f" if message_id in stub_ids else message)
+        for message_id, message in expected_messages
+    ]
+    if messages != expected_primary:
         mismatch_index = next(
             (
                 index
                 for index, (actual, expected) in enumerate(
-                    zip(messages, expected_messages)
+                    zip(messages, expected_primary)
                 )
                 if actual != expected
             ),
@@ -467,7 +869,9 @@ def _parse_asm_include(
             f"{len(encoded)} bytes > {capacity} bytes"
         )
 
-    expected_text = _render_asm_include(messages, expected_bundle_hash)
+    expected_text = _render_asm_include(
+        expected_messages, expected_bundle_hash, slots, reserve
+    )
     if text != expected_text:
         raise MessageSourceContractError(
             "generated include is not in deterministic "
@@ -792,8 +1196,11 @@ def validate_contract(root: Path, *, require_registry: bool = True) -> MessageSo
     root = root.resolve()
     bundle, _, bundle_hash = _load_bundle(root / BUNDLE_PATH)
     expected_messages = _encode_bundle_messages(bundle)
+    slots = parse_overflow_slots(bundle)
+    reserve = overflow_tail_reserve(bundle)
+    plan = plan_message_placement(expected_messages, slots, reserve)
     labels, encoded = _parse_asm_include(
-        root / ASM_INCLUDE_PATH, bundle_hash, expected_messages
+        root / ASM_INCLUDE_PATH, bundle_hash, expected_messages, slots, reserve
     )
     _validate_wrapper(root / MESSAGE_WRAPPER_PATH)
     _validate_progression(root / PROGRESSION_PATH)
@@ -810,6 +1217,8 @@ def validate_contract(root: Path, *, require_registry: bool = True) -> MessageSo
         bundle_sha256=bundle_hash,
         next_append_id=next_append_id,
         registry_range_count=range_count,
+        spilled_count=len(plan.slot_of),
+        overflow_slot_count=len(slots or []),
     )
 
 

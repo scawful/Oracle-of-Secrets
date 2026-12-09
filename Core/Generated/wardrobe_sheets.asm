@@ -3,7 +3,7 @@
 ; Source of truth: Data/wardrobe_roster.json
 ; DO NOT EDIT BY HAND.
 ;
-; Packs 8 custom Human Link outfits into Banks $75, $76, $77, $78, $79, $7A, $FE, $FF:
+; Packs 5 custom Human Link outfits into Banks $75, $77, $78, $7A, $FF:
 ;   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet
 ;   $XX:F000..$XX:F01F ($0020 B) -> Green Mail SP-7 palette (word 0 = $0000)
 ;   $XX:F020..$XX:F03F ($0020 B) -> Blue Mail  SP-7 palette (word 0 = $0000)
@@ -13,7 +13,7 @@
 ; ==============================================================================
 
 !WARDROBE_SHEETS_DEFINED = 1
-!WARDROBE_OUTFIT_COUNT   = 9
+!WARDROBE_OUTFIT_COUNT   = 6
 !WARDROBE_PAL_OFFSET     = $F000
 
 pushpc
@@ -35,29 +35,12 @@ WardrobePal_01_alttp_link:
   dw $599D, $1057, $457E, $6DF3, $7EB9, $2A5C, $2227, $7A18
 assert pc() == $75F060, "Wardrobe slot 01 palettes must be $0060 bytes"
 
-; Slot 02: PARALLEL WORLDS (Bank $76, PC 0x3B0000, gfx sha256:5b0a37144099e17b)
-org $768000 ; @manifest-org-bank=$76
-WardrobeSheet_02_parallel_worlds:
-  incbin "wardrobe/02_parallel_worlds.4bpp"
-assert pc() == $76F000, "Wardrobe slot 02 sheet must be $7000 bytes"
-WardrobePal_02_parallel_worlds:
-  ; Green Mail SP-7 ($76:F000)
-  dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
-  dw $5F9D, $5D60, $05A4, $0A4A, $12EF, $1571, $0694, $7A18
-  ; Blue Mail SP-7 ($76:F020)
-  dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
-  dw $5F9D, $5D60, $3500, $4D40, $5D80, $1571, $0694, $7A18
-  ; Red Mail SP-7 ($76:F040)
-  dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
-  dw $5F9D, $5D60, $048D, $0872, $1097, $1571, $0694, $7A18
-assert pc() == $76F060, "Wardrobe slot 02 palettes must be $0060 bytes"
-
-; Slot 03: AWAKENING (Bank $77, PC 0x3B8000, gfx sha256:8a07e7724b957259)
+; Slot 02: AWAKENING (Bank $77, PC 0x3B8000, gfx sha256:8a07e7724b957259)
 org $778000 ; @manifest-org-bank=$77
-WardrobeSheet_03_awakening:
-  incbin "wardrobe/03_awakening.4bpp"
-assert pc() == $77F000, "Wardrobe slot 03 sheet must be $7000 bytes"
-WardrobePal_03_awakening:
+WardrobeSheet_02_awakening:
+  incbin "wardrobe/02_awakening.4bpp"
+assert pc() == $77F000, "Wardrobe slot 02 sheet must be $7000 bytes"
+WardrobePal_02_awakening:
   ; Green Mail SP-7 ($77:F000)
   dw $0000, $7FFF, $037F, $325C, $46DE, $14A5, $253F, $000F
   dw $02BF, $11C0, $1A40, $0C74, $025A, $3ABE, $0936, $7E2B
@@ -67,14 +50,14 @@ WardrobePal_03_awakening:
   ; Red Mail SP-7 ($77:F040)
   dw $0000, $7FFF, $037F, $325C, $46DE, $14A5, $253F, $00CF
   dw $02BF, $0857, $295D, $0512, $025A, $3ABE, $0996, $7E2B
-assert pc() == $77F060, "Wardrobe slot 03 palettes must be $0060 bytes"
+assert pc() == $77F060, "Wardrobe slot 02 palettes must be $0060 bytes"
 
-; Slot 04: NES LINK (Bank $78, PC 0x3C0000, gfx sha256:aa5c98ba8ccc06d4)
+; Slot 03: NES LINK (Bank $78, PC 0x3C0000, gfx sha256:aa5c98ba8ccc06d4)
 org $788000 ; @manifest-org-bank=$78
-WardrobeSheet_04_nes_link:
-  incbin "wardrobe/04_nes_link.4bpp"
-assert pc() == $78F000, "Wardrobe slot 04 sheet must be $7000 bytes"
-WardrobePal_04_nes_link:
+WardrobeSheet_03_nes_link:
+  incbin "wardrobe/03_nes_link.4bpp"
+assert pc() == $78F000, "Wardrobe slot 03 sheet must be $7000 bytes"
+WardrobePal_03_nes_link:
   ; Green Mail SP-7 ($78:F000)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
   dw $0539, $0B50, $1E7F, $00BB, $437F, $2A5C, $1571, $7A18
@@ -84,31 +67,14 @@ WardrobePal_04_nes_link:
   ; Red Mail SP-7 ($78:F040)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
   dw $0539, $00FF, $1E7F, $00BB, $437F, $2A5C, $1571, $7A18
-assert pc() == $78F060, "Wardrobe slot 04 palettes must be $0060 bytes"
+assert pc() == $78F060, "Wardrobe slot 03 palettes must be $0060 bytes"
 
-; Slot 05: TP ZELDA (Bank $79, PC 0x3C8000, gfx sha256:d5ba6f650d23f88a)
-org $798000 ; @manifest-org-bank=$79
-WardrobeSheet_05_tp_zelda:
-  incbin "wardrobe/05_tp_zelda.4bpp"
-assert pc() == $79F000, "Wardrobe slot 05 sheet must be $7000 bytes"
-WardrobePal_05_tp_zelda:
-  ; Green Mail SP-7 ($79:F000)
-  dw $0000, $7BDE, $2258, $11FA, $42DE, $1084, $540F, $0016
-  dw $00EE, $6B9E, $7C96, $1297, $3B5C, $624E, $0175, $3290
-  ; Blue Mail SP-7 ($79:F020)
-  dw $0000, $7BDE, $2258, $11FA, $42DE, $1084, $2900, $0016
-  dw $00EE, $6B9E, $49C0, $1297, $3B5C, $624E, $0175, $3290
-  ; Red Mail SP-7 ($79:F040)
-  dw $0000, $7BDE, $2258, $11FA, $42DE, $1084, $000A, $0016
-  dw $00EE, $6B9E, $0016, $1297, $3B5C, $624E, $0175, $019C
-assert pc() == $79F060, "Wardrobe slot 05 palettes must be $0060 bytes"
-
-; Slot 06: CLASSIC ZELDA (Bank $7A, PC 0x3D0000, gfx sha256:42409918d39d2cfd)
+; Slot 04: CLASSIC ZELDA (Bank $7A, PC 0x3D0000, gfx sha256:42409918d39d2cfd)
 org $7A8000 ; @manifest-org-bank=$7A
-WardrobeSheet_06_classic_zelda:
-  incbin "wardrobe/06_classic_zelda.4bpp"
-assert pc() == $7AF000, "Wardrobe slot 06 sheet must be $7000 bytes"
-WardrobePal_06_classic_zelda:
+WardrobeSheet_04_classic_zelda:
+  incbin "wardrobe/04_classic_zelda.4bpp"
+assert pc() == $7AF000, "Wardrobe slot 04 sheet must be $7000 bytes"
+WardrobePal_04_classic_zelda:
   ; Green Mail SP-7 ($7A:F000)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
   dw $599D, $3647, $3B68, $0A4A, $12EF, $2A5C, $1571, $7A18
@@ -118,31 +84,14 @@ WardrobePal_06_classic_zelda:
   ; Red Mail SP-7 ($7A:F040)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
   dw $599D, $1057, $457E, $6DF3, $7EB9, $2A5C, $2227, $7A18
-assert pc() == $7AF060, "Wardrobe slot 06 palettes must be $0060 bytes"
+assert pc() == $7AF060, "Wardrobe slot 04 palettes must be $0060 bytes"
 
-; Slot 07: TETRA (Bank $FE, PC 0x3F0000, gfx sha256:cbfd177ebb93d4ef)
-org $FE8000 ; @manifest-org-bank=$FE
-WardrobeSheet_07_tetra:
-  incbin "wardrobe/07_tetra.4bpp"
-assert pc() == $FEF000, "Wardrobe slot 07 sheet must be $7000 bytes"
-WardrobePal_07_tetra:
-  ; Green Mail SP-7 ($FE:F000)
-  dw $0000, $7FFF, $5FD3, $1DB2, $2E56, $14A5, $1C9E, $0C33
-  dw $47FD, $458E, $5A13, $3062, $48C3, $2E56, $18EB, $0E93
-  ; Blue Mail SP-7 ($FE:F020)
-  dw $0000, $7FFF, $5FD3, $1DB2, $2E56, $14A5, $1C9E, $0C33
-  dw $47FD, $00B7, $011D, $0860, $14E2, $2E56, $18EB, $0E93
-  ; Red Mail SP-7 ($FE:F040)
-  dw $0000, $7FFF, $5FD3, $1DB2, $2E56, $14A5, $1C9E, $0C33
-  dw $47FD, $521A, $6A9F, $1C8F, $391C, $2E56, $18EB, $0E93
-assert pc() == $FEF060, "Wardrobe slot 07 palettes must be $0060 bytes"
-
-; Slot 08: TINGLE (Bank $FF, PC 0x3F8000, gfx sha256:7d39fba589ce7288)
+; Slot 05: TINGLE (Bank $FF, PC 0x3F8000, gfx sha256:7d39fba589ce7288)
 org $FF8000 ; @manifest-org-bank=$FF
-WardrobeSheet_08_tingle:
-  incbin "wardrobe/08_tingle.4bpp"
-assert pc() == $FFF000, "Wardrobe slot 08 sheet must be $7000 bytes"
-WardrobePal_08_tingle:
+WardrobeSheet_05_tingle:
+  incbin "wardrobe/05_tingle.4bpp"
+assert pc() == $FFF000, "Wardrobe slot 05 sheet must be $7000 bytes"
+WardrobePal_05_tingle:
   ; Green Mail SP-7 ($FF:F000)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14E5, $21FF, $1078
   dw $599D, $3647, $3B68, $3647, $3B68, $2A5C, $1571, $7A18
@@ -152,6 +101,6 @@ WardrobePal_08_tingle:
   ; Red Mail SP-7 ($FF:F040)
   dw $0000, $7FFF, $237E, $11B7, $369E, $14A7, $21FF, $1078
   dw $599D, $3D9A, $625F, $69F9, $76BE, $2A5C, $2227, $7A18
-assert pc() == $FFF060, "Wardrobe slot 08 palettes must be $0060 bytes"
+assert pc() == $FFF060, "Wardrobe slot 05 palettes must be $0060 bytes"
 
 pullpc

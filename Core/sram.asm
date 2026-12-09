@@ -1145,8 +1145,8 @@ assert MapleMeetings < $7EF49F, "Maple Event SRAM escaped FreeBlock_Dreams"
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
 ; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
 ;   $00      = Default Minish Cap Link (Bank $10, vanilla SP-7 palettes)
-;   $01..$08 = Custom Wardrobe outfits in Banks $75..$7A and FastROM $FE..$FF
-; Out-of-range values (>= 9) clamp safely to $00. Read/written by Menu/menu_wardrobe.asm.
+;   $01..$05 = Custom Wardrobe outfits in Banks $75, $77, $78, $7A and FastROM $FF
+; Out-of-range values (>= 6) clamp safely to $00. Read/written by Menu/menu_wardrobe.asm.
 !WARDROBE_SRAM_DEFINED      = 1
 WardrobeOutfitID            = $7EF459
 assert WardrobeOutfitID == $7EF459

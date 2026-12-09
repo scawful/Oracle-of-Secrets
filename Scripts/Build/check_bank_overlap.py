@@ -165,7 +165,7 @@ def check_bank_overlaps(
             continue
         bank = pc >> 15
         for src_a, src_b in combinations(sorted(src_map), 2):
-            if (bank != 0x5D or 0x2EFC00 <= pc < 0x2EFD80) and is_allowed_overlay(bank, src_a, src_b):
+            if (bank != 0x5D or 0x2EFC00 <= pc < 0x2EFF02) and is_allowed_overlay(bank, src_a, src_b):
                 continue
             pair_hits[(bank, src_a, src_b)].append(pc)
 

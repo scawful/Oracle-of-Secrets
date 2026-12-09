@@ -47,25 +47,21 @@ D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
 # Relocated global pointer arrays (Core/gfx_sheet_table.asm); the base ROM table is only read.
 NEW_BANK, NEW_HIGH, NEW_LOW = 0x23FD00, 0x23FE00, 0x23FF00
-# OOSG v1 per-world $DF..$FE window tables (plane-first SOA, 4 worlds x 32 slots).
+# OOSG v2 per-world $DF..$FE window tables (plane-first SOA, 5 worlds x 32 slots)
+# followed by the world-select block (Core/gfx_sheet_table.asm).
 WINDOW_BASE = 0xDF
 WINDOW_COUNT = 0x20
-WORLD_COUNT = 4
-# World 4 is the Lyra plane (Core/gfx_sheet_table.asm): an override window for
-# tail maps $A0..$BF at index $180 + slot (same $80 stride), falling back to
-# the World 2 row when unclaimed.
-LYRA_WORLD = 4
-LYRA_IDX_BASE = 0x180
-WORLD_NAMES = {0: 'LW', 1: 'DW', 2: 'Special', 3: 'Dungeon', LYRA_WORLD: 'Lyra'}
-WINDOW_BANK, WINDOW_HIGH, WINDOW_LOW = 0x5DFC00, 0x5DFC80, 0x5DFD00
+WORLD_COUNT = 5
+DUNGEON_WORLD = 3
+WORLD_NAMES = {0: 'LW', 1: 'DW', 2: 'Special', 3: 'Dungeon', 4: 'Minish'}
 PLANE_STRIDE = WORLD_COUNT * WINDOW_COUNT
-VALID_WORLDS = (*range(WORLD_COUNT), LYRA_WORLD)
-
-
-def window_index(world, global_id):
-    """Byte index into the $5DFC00/$5DFC80/$5DFD00 planes for (world, sheet)."""
-    slot = global_id - WINDOW_BASE
-    return (LYRA_IDX_BASE if world == LYRA_WORLD else world * WINDOW_COUNT) + slot
+WINDOW_BANK = 0x5DFC00
+WINDOW_HIGH, WINDOW_LOW = WINDOW_BANK + PLANE_STRIDE, WINDOW_BANK + 2 * PLANE_STRIDE
+WORLD_SELECT = WINDOW_BANK + 3 * PLANE_STRIDE
+MAP_COUNT, ROOM_CAPACITY = 0xC0, 32
+WORLD_SELECT_MAPS = WORLD_SELECT + 2
+WORLD_SELECT_ROOMS = WORLD_SELECT_MAPS + MAP_COUNT
+WORLD_SELECT_END = WORLD_SELECT_ROOMS + 3 * ROOM_CAPACITY
 SPEC = Path('Data/graphics/source_sprite_sheets.json')
 OUTPUT = Path('Core/Generated/source_sprite_sheets')
 FRAME_SOURCE = Path('Data/graphics/d4_zora/frames.asm')
@@ -108,9 +104,45 @@ def collision_attributes(entry):
     return raw
 
 
+def window_worlds(spec):
+    """Validate the optional OOSG v2 `window_worlds` list (yaze gfx_sheet_source rules).
+
+    Returns (maps, rooms): lists of (id, world, flag-or-None) sorted by id.
+    A map reads world 0, 1, 2 or 4 (never 3, Dungeon); a room reads 0..4.
+    """
+    entries = spec.get('window_worlds', [])
+    require(type(entries) is list, 'window_worlds must be an array')
+    maps, rooms, seen = [], [], set()
+    for entry in entries:
+        require(type(entry) is dict, 'window_worlds entries must be objects')
+        require(('map' in entry) != ('room' in entry), 'window_worlds entry needs exactly one of map, room')
+        require(set(entry) <= {'map', 'room', 'world', 'flag', 'why'}, 'window_worlds entry has unknown key')
+        require('world' in entry, 'window_worlds entry needs world')
+        is_map = 'map' in entry
+        target = number(entry['map' if is_map else 'room'])
+        world = number(entry['world'])
+        require(0 <= target <= (MAP_COUNT - 1 if is_map else 0xFFFE),
+                f'window_worlds {"map" if is_map else "room"} 0x{target:X} is out of range')
+        require(0 <= world < WORLD_COUNT, f'window_worlds world must be 0..{WORLD_COUNT-1}')
+        # yaze accepts room world 3 in the spec, but the ROM block rejects it:
+        # Dungeon is already every room's default.
+        require(world != DUNGEON_WORLD, 'window_worlds maps read lw, dw, special or minish; rooms already default to dungeon')
+        require((is_map, target) not in seen, f'window_worlds names {"map" if is_map else "room"} 0x{target:X} twice')
+        seen.add((is_map, target))
+        flag = entry.get('flag')
+        require(flag is None or (isinstance(flag, str) and re.fullmatch('ENABLE_[A-Z0-9_]+', flag)), 'window_worlds flag must be ENABLE_*')
+        require('why' not in entry or isinstance(entry['why'], str), 'window_worlds why must be a string')
+        (maps if is_map else rooms).append((target, world, flag))
+    require(len(rooms) <= ROOM_CAPACITY, f'window_worlds assigns more than {ROOM_CAPACITY} rooms')
+    return sorted(maps), sorted(rooms)
+
+
 def read_spec(path):
     spec = json.loads(Path(path).read_text())
-    require(type(spec) is dict and set(spec) == {'schema_version', 'start', 'capacity', 'encoding', 'sheets'}, 'invalid source sheet spec keys')
+    require(type(spec) is dict and set(spec) - {'window_worlds'} == {'schema_version', 'start', 'capacity', 'encoding', 'sheets'}, 'invalid source sheet spec keys')
+    if 'window_worlds' in spec:
+        require(spec['schema_version'] == 2, 'window_worlds requires source schema 2')
+        window_worlds(spec)
     require(type(spec['schema_version']) is int and spec['schema_version'] in (1, 2), 'unsupported source sheet schema')
     require((number(spec['start']), number(spec['capacity'])) == (START, CAPACITY), 'only the audited $40:D000-$40:FFFF allocation is supported')
     require(spec['encoding'] in ('lz2', 'stored'), 'encoding must be lz2 or stored')
@@ -128,8 +160,8 @@ def read_spec(path):
             global_id = number(entry['global_sheet'])
             require(WINDOW_BASE <= global_id <= 0xFE, 'source-authored globals must be $DF-$FE; $FF is the default sentinel')
             worlds = entry['worlds']
-            require(type(worlds) is list and worlds and all(type(w) is int and w in VALID_WORLDS for w in worlds) and len(set(worlds)) == len(worlds),
-                    f'global ${global_id:02X}: worlds must be a non-empty list of unique world IDs 0..{WORLD_COUNT-1} or {LYRA_WORLD} (Lyra plane)')
+            require(type(worlds) is list and worlds and all(type(w) is int and 0 <= w < WORLD_COUNT for w in worlds) and len(set(worlds)) == len(worlds),
+                    f'global ${global_id:02X}: worlds must be a non-empty list of unique world IDs 0..{WORLD_COUNT-1}')
             require(isinstance(entry['decoded_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['decoded_sha256']), 'decoded_sha256 must be a full lowercase SHA256')
             flag_key = entry.get('flag')
             if flag_key is None:
@@ -324,7 +356,7 @@ def global_label(item, *, disambiguate_worlds=False):
     return 'SourceGlobalSheet_'+stream_name(item, disambiguate_worlds=disambiguate_worlds)[1:]
 
 
-def asm_text(items):
+def asm_text(items, worlds=None):
     multi_keys = _disambiguate_keys(items)
     def item_disambiguate(item):
         return item['new'] and (item['g'], item.get('flag')) in multi_keys
@@ -403,8 +435,6 @@ def asm_text(items):
         f'assert GfxSheet_Bank == ${NEW_BANK:06X} && GfxSheet_High == ${NEW_HIGH:06X} && GfxSheet_Low == ${NEW_LOW:06X}, "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"',
         f'assert GfxSheet_WindowBank == ${WINDOW_BANK:06X} && GfxSheet_WindowHigh == ${WINDOW_HIGH:06X} && GfxSheet_WindowLow == ${WINDOW_LOW:06X}, "sheet_overrides.asm requires OOSG window tables"',
     ]
-    if any(item['new'] and LYRA_WORLD in item['worlds'] for item in items):
-        lines.append(f'assert GfxSheet_LyraPlane == ${WINDOW_BANK + LYRA_IDX_BASE:06X}, "sheet_overrides.asm requires the OOSG Lyra plane"')
     def comment(item, world=None):
         prefix = f'[{item["flag"]}] ' if item.get('flag') else ''
         if not item['new']:
@@ -439,19 +469,46 @@ def asm_text(items):
         variant = next((i for i in items if not i['new'] and i['g'] == global_id and i.get('flag')), None)
         lines += [comment(i) for i in (base, variant) if i]
         emit_row_pair(((NEW_BANK, 16), (NEW_HIGH, 8), (NEW_LOW, 0)), global_id, base, variant)
-    # Per-world window rows ($DF..$FE): index = world * 32 + (g - $DF) in $5DFC00..$5DFD7F;
-    # Lyra plane rows (world 4): index = $180 + (g - $DF), i.e. $5DFD80/$5DFE00/$5DFE80.
+    # Per-world window rows ($DF..$FE): index = world * 32 + (g - $DF) in $5DFC00..$5DFDDF.
     for w, global_id in window_order:
         matches = [i for i in items if i['new'] and i['g'] == global_id and w in i['worlds']]
         base = next((i for i in matches if not i.get('flag')), None)
         variant = next((i for i in matches if i.get('flag')), None)
         lines += [comment(i, world=w) for i in (base, variant) if i]
-        idx = window_index(w, global_id)
+        idx = w * WINDOW_COUNT + (global_id - WINDOW_BASE)
         emit_row_pair(((WINDOW_BANK, 16), (WINDOW_HIGH, 8), (WINDOW_LOW, 0)), idx, base, variant)
+    if worlds is not None:
+        lines += world_select_lines(*worlds)
     return '\n'.join(lines+['pullpc', ''])
 
 
-def generated_files(items, frame_tables=None):
+def world_select_lines(maps, rooms):
+    """ASM for the spec's window_worlds over Core/gfx_sheet_table.asm's default block.
+
+    Applied only when that file emitted the block (!GfxSheet_WorldSelectOwned);
+    a staged v2 base keeps its own block. Rooms are written in id order and
+    counted at assembly time, so a flag that is off drops its entry and the
+    list stays sorted.
+    """
+    if not maps and not rooms:
+        return []
+    out = [f'assert GfxSheet_WorldSelect == ${WORLD_SELECT:06X} && GfxSheet_WorldSelectRooms == ${WORLD_SELECT_ROOMS:06X}, "sheet_overrides.asm requires the OOSG v2 world-select block"',
+           'if !GfxSheet_WorldSelectOwned == 1']
+    def guarded(flag, body):
+        return ([f'if !{flag}'] + body + ['endif']) if flag else body
+    for target, world, flag in maps:
+        out += guarded(flag, [f'org ${WORLD_SELECT_MAPS + target:06X} : db ${world:02X} ; map ${target:02X} -> world {world} ({WORLD_NAMES[world]})'])
+    if rooms:
+        out += ['!GfxSheet_WorldSelectRoomCount = 0', f'org ${WORLD_SELECT_ROOMS:06X}']
+        for target, world, flag in rooms:
+            out += guarded(flag, [f'db ${target & 0xFF:02X}, ${target >> 8:02X}, ${world:02X} ; room ${target:03X} -> world {world} ({WORLD_NAMES[world]})',
+                                  '!GfxSheet_WorldSelectRoomCount #= !GfxSheet_WorldSelectRoomCount+1'])
+        out += [f'assert pc() <= ${WORLD_SELECT_END:06X}', f'org ${WORLD_SELECT + 1:06X} : db !GfxSheet_WorldSelectRoomCount']
+    out += ['else', '  warn "Staged OOSG v2 base ROM keeps its world-select block; source window_worlds not applied"', 'endif']
+    return out
+
+
+def generated_files(items, frame_tables=None, worlds=None):
     multi_keys = _disambiguate_keys(items)
     files = {}
     for item in items:
@@ -459,7 +516,7 @@ def generated_files(items, frame_tables=None):
         rel = Path('sheets')/f'{stream_name(item, disambiguate_worlds=dis)}.bin'
         require(rel not in files, f'duplicate generated sheet stream filename: {rel}')
         files[rel] = item['stream']
-    files[Path('sheet_overrides.asm')] = asm_text(items).encode()
+    files[Path('sheet_overrides.asm')] = asm_text(items, worlds).encode()
     if frame_tables is not None:
         files[Path('frame_tables.asm')] = frame_tables
     return files
@@ -515,8 +572,6 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
     globals_ = list(dict.fromkeys(number(e['global_sheet']) if 'global_sheet' in e else number(e['sprite_sheet'])+0x73 for e in spec['sheets']))
     global_only = [f'0x{g:02X}' for g in globals_ if g < WINDOW_BASE]
     world_map = {str(w): [] for w in range(WORLD_COUNT)}
-    if any(LYRA_WORLD in e.get('worlds', []) for e in spec['sheets'] if 'global_sheet' in e):
-        world_map[str(LYRA_WORLD)] = []
     for e in spec['sheets']:
         if 'global_sheet' in e:
             gid = f'0x{number(e["global_sheet"]):02X}'
@@ -535,7 +590,8 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 # EXTRA_SPILL_SLOTS stay out of this section: yaze's strict
                 # source_sprite_sheets reader rejects unknown keys, and the
                 # slots are already declared through owned_banks (ASM orgs).
-                window_region=dict(bank='0x5D', start='0x5DFC00', end='0x5DFD80', end_exclusive=True, pc_start='0x2EFC00', pc_end='0x2EFD80', size=WORLD_COUNT*WINDOW_COUNT*3),
+                window_region=dict(bank='0x5D', start=f'0x{WINDOW_BANK:06X}', end=f'0x{WORLD_SELECT_END:06X}', end_exclusive=True,
+                                   pc_start=f'0x{pc(WINDOW_BANK):06X}', pc_end=f'0x{pc(WORLD_SELECT_END):06X}', size=WORLD_SELECT_END-WINDOW_BANK),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 
 
@@ -563,7 +619,8 @@ def main():
         out = args.out_dir or root/selected_output
         frame_source = root/FRAME_SOURCE
         include_frames = spec_path.resolve() == (root/SPEC).resolve() and frame_source.is_file()
-        files = generated_files(items, frame_source.read_bytes() if include_frames else None)
+        files = generated_files(items, frame_source.read_bytes() if include_frames else None,
+                                window_worlds(spec) if 'window_worlds' in spec else None)
         stale = [str(name) for name, data in files.items() if not (out/name).is_file() or (out/name).read_bytes() != data]
         if args.check:
             require(not stale, 'stale generated sprite sheets: '+', '.join(stale))

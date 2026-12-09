@@ -213,7 +213,8 @@ YAZE_GFX_RELOCATION_BANK23_REGIONS = (
     {"start": "0x23D000", "end": "0x23FC00"},
 )
 # Exclude $5D8000-$5D9FFF (dungeon BG overrides), $5DC000-$5DDFFF (b68.1 base-ROM
-# Graveyard/Church/Bean-Vendor sheets $50/$4B/$81), and $5DFC00-$5DFD7F (OOSG tables).
+# Graveyard/Church/Bean-Vendor sheets $50/$4B/$81), and $5DFC00-$5DFFFF (OOSG v2 tables,
+# world-select block and lookup routine).
 YAZE_GFX_RELOCATION_BANK5D_REGIONS = (
     {"start": "0x5DA000", "end": "0x5DC000"},
     {"start": "0x5DE000", "end": "0x5DFC00"},
@@ -227,6 +228,10 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
     # Impa + Business Scrub shield continue the Bank $2E far tail right after
     # the Manhandla helpers; both blocks assert pc() <= $2EB000.
     ("Sprites/all_sprites.asm", "Manhandla_FarHelpersEnd", 0x2E),
+    # Bank $79 sprite overflow slices (Helmet ChuChu, Night Poe) continue
+    # from org $798000 in include order; each slice asserts pc() <= $79F060.
+    ("Sprites/all_sprites.asm", "Bank79SpriteOverflow_KeeseEnd", 0x79),
+    ("Sprites/all_sprites.asm", "Bank79SpriteOverflow_HelmetChuchuEnd", 0x79),
     # Core/patches.asm resolves these one-byte rewards inside the bounded
     # $01E96E chest table and asserts each big-chest room and original item.
     ("Core/patches.asm", "!ShrinePowerChest", 0x01),
@@ -555,7 +560,7 @@ def scan_bank_ownership(
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
-        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DBFFF and $5DE000-$5DFBFF (15 KiB); base ROM Graveyard/Church/Bean sheets ($50/$4B/$81) at $5DC000-$5DDFFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
+        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DBFFF and $5DE000-$5DFBFF (15 KiB); base ROM Graveyard/Church/Bean sheets ($50/$4B/$81) at $5DC000-$5DDFFF; OOSG v2 per-world $DF-$FE window pointer tables at $5DFC00-$5DFDDF and world-select block at $5DFDE0-$5DFF01 (unclaimed slots Yaze-writable), GfxSheet_WindowWorld lookup at $5DFF10",
     }
 
     # Banks that are NOT in the dev ROM at all (asar creates them via ROM expansion)
@@ -1349,10 +1354,7 @@ def _validate_graphics_relocation_regions(
     if has_gfx_sheet_table:
         forbidden.append(("Core/gfx_sheet_table.asm_tables", 0x11FC00, 0x120000))
         forbidden.append(("base_rom_bank5d_graveyard_sheets", 0x2EC000, 0x2EE000))
-        forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2EFD80))
-        forbidden.append(("OOSG_lyra_plane_bank", 0x2EFD80, 0x2EFDA0))
-        forbidden.append(("OOSG_lyra_plane_high", 0x2EFE00, 0x2EFE20))
-        forbidden.append(("OOSG_lyra_plane_low", 0x2EFE80, 0x2EFEA0))
+        forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2F0000))
     if has_dungeon_bg_sheets:
         forbidden.append(("dungeon_bg_sheets", 0x2E8000, 0x2EA000))
     for stream_name, stream_spec in manifest.get("dungeon_stream_regions", {}).items():
@@ -1905,6 +1907,61 @@ BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA = {
 }
 
 
+# Overworld/aux_palette_extension.asm (!ENABLE_OW_AUX_EXTENSION) reads its
+# Main ($45F400-$45F85F), Aux ($45F900-$45FE3F), Anim ($45FE40-$45FF1F) and
+# PalSet ($45FF20-$45FFFF) records from the input ROM and assembles nothing at
+# or above $45F400 ("The input ROM owns the tables; rebuilding must never
+# overwrite edited colors"). Yaze writes these colors, so exactly these PC
+# extents are editor-managed; $45F860-$45F8FF and the code below stay ASM-owned.
+OW_PALETTE_TABLE_RANGES = (
+    ("ow_palette_main_records", 0x22F400, 0x22F860),
+    ("ow_palette_aux_anim_palset_records", 0x22F900, 0x230000),
+)
+
+
+# Every assembled emitter in bank $45 ends at or below $45F400 by an
+# assembler-enforced assert. Each entry: (source, physical address) ->
+# (maximum end, required assert lines). Anything else in the bank keeps the
+# ordinary refusal.
+BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES = {
+    ("Dungeons/Data/kits/kits.asm", 0x458000): (
+        0x45B100, (r"assert\s+pc\(\)\s*<=\s*\$45B100\b",),
+    ),
+    ("Dungeons/Data/mc_kits/d8_spire_marble/d8_spire_door_patterns.asm", 0x45B100): (
+        0x45B700, (r"assert\s+pc\(\)\s*<=\s*\$45B700\b",),
+    ),
+    ("Dungeons/Data/mc_kits/hos_timber_a/hos_timber_a_door_patterns.asm", 0x45B700): (
+        0x45BE00, (r"assert\s+pc\(\)\s*<=\s*\$45BE00\b",),
+    ),
+    ("Dungeons/Data/mc_kits/glacia_estate_first_floor/upper_estate_patterns.asm", 0x45BE00): (
+        0x45C000, (r"assert\s+pc\(\)\s*<=\s*\$45C000\b",),
+    ),
+    ("Dungeons/abyss_gbc_interiors.asm", 0x45C000): (
+        0x45F000, (r"assert\s+pc\(\)\s*<=\s*\$45F000\b",),
+    ),
+    ("Overworld/aux_palette_extension.asm", 0x45F000): (
+        0x45F400, (r"assert\s+pc\(\)\s*<=\s*\$45F400\b",),
+    ),
+}
+
+
+def _bounded_before_ow_palette_tables(
+    root: Path,
+    hook: HookEntry,
+    physical: int,
+    region_start: int,
+    region_end: int,
+) -> bool:
+    """Return True only for a named bank-$45 hook proven below $45F400."""
+    if (region_start, region_end) not in {
+        (start, end) for _, start, end in OW_PALETTE_TABLE_RANGES
+    }:
+        return False
+    return _bounded_by_named_asserts(
+        root, hook, physical, region_start, BOUNDED_HOOKS_BEFORE_OW_PALETTE_TABLES
+    )
+
+
 def _bounded_before_native_authoring_metadata(
     root: Path,
     hook: HookEntry,
@@ -1918,8 +1975,22 @@ def _bounded_before_native_authoring_metadata(
         NATIVE_AUTHORING_METADATA_END_PC,
     ):
         return False
+    return _bounded_by_named_asserts(
+        root, hook, physical, region_start,
+        BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA,
+    )
+
+
+def _bounded_by_named_asserts(
+    root: Path,
+    hook: HookEntry,
+    physical: int,
+    region_start: int,
+    bounds: dict,
+) -> bool:
+    """Admit a listed hook whose declared end and source asserts stay below region_start."""
     source = hook.source.rpartition(":")[0]
-    bound = BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA.get((source, physical))
+    bound = bounds.get((source, physical))
     if bound is None:
         return False
     maximum_end, required_asserts = bound
@@ -2113,8 +2184,13 @@ def _oost_editor_ranges(data: bytes) -> list[tuple[str, int, int]]:
 
 def derive_editor_managed_regions(
     dev_rom_path: Path, *, experimental_page_tile16: bool = False,
+    ow_palette_tables: bool = False,
 ) -> list[dict]:
-    """Derive exact dungeon metadata and collision ranges from the dev ROM."""
+    """Derive exact dungeon metadata and collision ranges from the dev ROM.
+
+    With ow_palette_tables (!ENABLE_OW_AUX_EXTENSION == 1), the input-ROM
+    overworld palette records in bank $45 are editor-managed as well.
+    """
     try:
         data = dev_rom_path.read_bytes()
     except OSError as exc:
@@ -2233,6 +2309,10 @@ def derive_editor_managed_regions(
     named_regions.extend(_oost_editor_ranges(data))
     named_regions.extend(_native_editor_ranges(
         dev_rom_path, experimental_page_tile16=experimental_page_tile16))
+    # A dev ROM too small to hold bank $45 has no palette records to edit;
+    # granting nothing there is the conservative outcome.
+    if ow_palette_tables and len(data) >= OW_PALETTE_TABLE_RANGES[-1][2]:
+        named_regions.extend(OW_PALETTE_TABLE_RANGES)
     _validate_disjoint_named_ranges(named_regions, "editor-managed regions")
 
     return [
@@ -2277,6 +2357,10 @@ def _validate_expanded_hooks_disjoint_from_editor_regions(
             if _bounded_before_oost(root, hook, physical, region_start, region_end, semantic_defines):
                 continue
             if _bounded_before_native_authoring_metadata(
+                root, hook, physical, region_start, region_end
+            ):
+                continue
+            if _bounded_before_ow_palette_tables(
                 root, hook, physical, region_start, region_end
             ):
                 continue
@@ -2847,7 +2931,8 @@ def generate_manifest(
             dev_rom_path
         )
         editor_regions = derive_editor_managed_regions(
-            dev_rom_path, experimental_page_tile16=experimental_page_tile16)
+            dev_rom_path, experimental_page_tile16=experimental_page_tile16,
+            ow_palette_tables=defines.get("ENABLE_OW_AUX_EXTENSION") == 1)
         if exact_mode:
             # Exact spans: check every byte, in every bank, against every
             # range Yaze writes.
@@ -2877,6 +2962,12 @@ def generate_manifest(
             ),
             "regions": editor_regions,
         }
+        if any(region["start"] == "0x45F400" for region in editor_regions):
+            manifest["editor_managed_regions"]["description"] += (
+                " The overworld palette extension's input-ROM Main/Aux/Anim/"
+                "PalSet records ($45F400-$45F85F, $45F900-$45FFFF) are "
+                "editor-managed."
+            )
 
     if experimental_page_tile16 and "editor_managed_regions" in manifest:
         manifest["editor_managed_regions"]["description"] += (
@@ -2921,12 +3012,13 @@ def generate_manifest(
             span
             for span in exact_spans
             if not _span_banks(span.start_pc, span.end_pc) <= owned_bank_numbers
-            # Core/gfx_sheet_table.asm emits the 384-byte OOSG window table only to seed
-            # un-staged base ROMs; keep unclaimed $5DFC00-$5DFD7F slots writable while
-            # protecting every 1-byte ASM-claimed row patch from overrides/kits.
+            # Core/gfx_sheet_table.asm emits the 480-byte OOSG v2 window tables and the
+            # 290-byte world-select block only to seed un-staged base ROMs; keep unclaimed
+            # $5DFC00-$5DFF01 slots writable while protecting every 1-byte ASM-claimed
+            # row patch from overrides/kits (the $5DFF10 lookup stays protected).
             and not (
                 span.start_pc >= 0x2EFC00
-                and span.end_pc <= 0x2EFEA0
+                and span.end_pc <= 0x2EFF02
                 and (span.end_pc - span.start_pc) > 1
             )
             and not _is_oosr_editor_sprite_ptr_seed(span.start_pc, span.end_pc)
@@ -2963,7 +3055,7 @@ def generate_manifest(
     # dedicated shared Bank $5D slices ($5DA000-$5DBFFF 8 KiB + $5DE000-$5DFBFF 7 KiB = 15 KiB),
     # completely isolated from Bank $23 $DF-$FE base streams (Dragon Ship $FA/$FB/$FC),
     # Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF
-    # b68.1 base-ROM Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables.
+    # b68.1 base-ROM Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFFFF OOSG v2 tables.
     # Legacy 2 MiB ROMs and non-OOSG manifests retain Bank $23.
     has_gfx_sheet_table = root / "Core/gfx_sheet_table.asm" in asm_sources
     use_bank5d_relocation = has_gfx_sheet_table and (
@@ -2974,7 +3066,7 @@ def generate_manifest(
             "Dedicated Yaze graphics sheet relocation in shared bank $5D ($5DA000-$5DBFFF + $5DE000-$5DFBFF, 15 KiB); "
             "isolated from Bank $23 $DF-$FE base streams ($FA/$FB/$FC), D3 sheets ($23C000-$23CFFF), "
             "Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF base ROM "
-            "Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables."
+            "Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFFFF OOSG v2 tables."
         )
         gfx_reloc_regions = [dict(r) for r in YAZE_GFX_RELOCATION_BANK5D_REGIONS]
     else:
@@ -3013,24 +3105,19 @@ def generate_manifest(
         manifest[metadata_key] = source_sheets
     if root / "Core/gfx_sheet_table.asm" in asm_sources:
         world_specs = [
-            (0, "LW", "$1B == 0 && $8A in [$00..$3F]"),
-            (1, "DW", "$1B == 0 && $8A in [$40..$7F]"),
-            (2, "Special", "$1B == 0 && $8A in [$80..$BF]"),
-            (3, "Dungeon", "$1B != 0"),
+            (0, "LW", "$1B == 0 && world_select[$8A] == 0 (default $8A in [$00..$3F])"),
+            (1, "DW", "$1B == 0 && world_select[$8A] == 1 (default $8A in [$40..$7F])"),
+            (2, "Special", "$1B == 0 && world_select[$8A] == 2 (default $8A in [$80..$BF])"),
+            (3, "Dungeon", "$1B != 0 && $A0 not in world_select rooms"),
+            (4, "Minish", "world_select[$8A] == 4 or world_select room $A0 == 4"),
         ]
         world_claims: dict[int, list[str]] = {wid: [] for wid, _, _ in world_specs}
-        # World 4 = OOSG Lyra plane (override rows for $A0..$BF). Kept out of
-        # "worlds" (yaze requires exactly 4) and declared by optional keys.
-        lyra_claims: list[str] = []
         for metadata_key in ("source_sprite_sheets", "snowpeak_graphics"):
             meta = manifest.get(metadata_key)
             if not isinstance(meta, dict):
                 continue
             for w_key, sheet_list in meta.get("world_sheet_ids", {}).items():
                 wid = int(w_key)
-                if wid == 4:
-                    lyra_claims.extend(g for g in sheet_list if g not in lyra_claims)
-                    continue
                 for gid in sheet_list:
                     if gid not in world_claims[wid]:
                         world_claims[wid].append(gid)
@@ -3046,18 +3133,18 @@ def generate_manifest(
         manifest["graphics_sheet_window"] = {
             "schema_version": 1,
             "header_magic": "OOSG",
-            "header_version": 1,
+            "header_version": 2,
             "header_snes": "0x0FFED0",
             "header_pc": "0x07FED0",
             "header_size": 32,
             "window_base": "0xDF",
             "window_count": 32,
             "default_sheet_id": "0xFF",
-            "world_count": 4,
-            "plane_stride": 128,
+            "world_count": 5,
+            "plane_stride": 160,
             "window_tables_snes": "0x5DFC00",
             "window_tables_pc": "0x2EFC00",
-            "window_tables_size": 384,
+            "window_tables_size": 480,
             "layout": "plane_soa",
             "worlds": [
                 {
@@ -3069,15 +3156,6 @@ def generate_manifest(
                 for wid, wname, wsel in world_specs
             ],
         }
-        if lyra_claims:
-            manifest["graphics_sheet_window"]["lyra_plane"] = {
-                "flag_bit": 0,
-                "selector": "$1B == 0 && $8A in [$A0..$BF]; unclaimed row falls back to world 2",
-                "bank_snes": "0x5DFD80",
-                "bank_pc": "0x2EFD80",
-                "index_base": "0x180",
-                "reserved_sheets": sorted(lyra_claims, key=lambda s: int(s, 16)),
-            }
     expanded_objects_rel = Path("Data/dungeons/expanded_objects.json")
     expanded_objects_spec = root / expanded_objects_rel
     if expanded_objects_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0:
