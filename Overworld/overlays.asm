@@ -1154,6 +1154,7 @@ Goron_EntranceAnimation:
 Fortress_CheckSeedGate:
 {
   LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BEQ .deny
+  JSL GanondorfKeep_IsWon : BCC .deny ; LW Ganondorf (Keep) comes before D9
   PHX
   LDX.b $8A
   if !SPECIAL_OVERWORLD_NATIVE == 1

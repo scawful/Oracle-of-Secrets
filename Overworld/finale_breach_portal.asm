@@ -5,7 +5,8 @@
 ;
 ; 1. FinaleBreach_IsUnlocked:
 ;    Carry Set once the Finale world-split breach is open:
-;      - MakuTreeQuest ($7EF3D4) bit 1 (!MakuTree_HasSeed), OR
+;      - MakuTreeQuest ($7EF3D4) bit 1 (!MakuTree_HasSeed) once the Keep
+;        Ganondorf ($012C) is won (Overworld/ganondorf_keep_gate.asm), OR
 ;      - OOSPROG ($7EF3D6) bit 7 (!Story_FortressComplete), OR
 ;      - OW event flag for DW $4B ($7EF280+$4B) bit 5 ($20, Fortress open).
 ;
@@ -36,20 +37,7 @@
 !FinaleBreach_MinY    = $03F4
 !FinaleBreach_SpanY   = $0011 ; [$03F4..$0404] (Link feet $03FC..$040C)
 
-; ---------------------------------------------------------
-; Carry Set = Finale breach unlocked; Carry Clear = locked.
-; Entry/Exit: M=8, X=8, DB/X/Y preserved; clobbers A.
-FinaleBreach_IsUnlocked:
-{
-  LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .unlocked
-  LDA.l OOSPROG : AND.b #!Story_FortressComplete : BNE .unlocked
-  LDA.l $7EF280+$4B : AND.b #$20 : BNE .unlocked
-    CLC
-    RTL
-  .unlocked
-  SEC
-  RTL
-}
+; FinaleBreach_IsUnlocked lives in Overworld/ganondorf_keep_gate.asm (bank $6C).
 
 if !ENABLE_FINALE_BREACH_SPOT_WARP == 1
 ; ---------------------------------------------------------
