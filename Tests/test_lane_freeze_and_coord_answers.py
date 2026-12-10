@@ -179,12 +179,17 @@ class CloseDungeonProofGateTests(unittest.TestCase):
                                     steps=["door"], timeline=_settled_timeline(),
                                     room_before=0, room_after=0x56, bright=15,
                                     png_paths=[str(png)], door_crossed=True)
-            (handoff / "dungeon_proof.json").write_text(json.dumps(proof))
-            for sha, expected in (("c" * 64, 1), ("a" * 64, 0)):
+            for sha, topic, proof_step, expected in (("c" * 64, "door_crossed", "door", 1),
+                                                     ("a" * 64, "climb_proven", "door", 1),
+                                                     ("a" * 64, "door_crossed", "climb", 1),
+                                                     ("a" * 64, "door_crossed", "door", 0)):
+                proof.update(steps=[proof_step], door_crossed=proof_step == "door",
+                             climb_proven=proof_step == "climb")
+                (handoff / "dungeon_proof.json").write_text(json.dumps(proof))
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     common = ["--dir", str(root / "coord")]
                     rc = oos_coord.main(common + ["handoff", "--id", "test", "--from", "test",
-                                                  "--next", "review", "--topic", "door_crossed",
+                                                  "--next", "review", "--topic", topic,
                                                   "--summary", "test proof", "--rom-sha256", sha,
                                                   "--handoff-path", str(handoff)])
                     self.assertEqual(rc, 0)

@@ -452,6 +452,7 @@ def _handoff_text_claims_climb_door(*parts: str | None) -> bool:
 
 def _find_passing_dungeon_proof(
     handoff_dir: Path, *, expected_rom_sha: str | None = None, expected_lane: str | None = None,
+    required_markers: tuple[str, ...] = (),
 ) -> tuple[Path | None, list[str]]:
     """Return (path, fail_reasons) for a passing oos.dungeon_proof.v1 under handoff_dir."""
     try:
@@ -503,6 +504,10 @@ def _find_passing_dungeon_proof(
         if expected_lane is not None and data.get("lane") != expected_lane:
             last_reasons = [f"{path}: proof lane does not match {expected_lane}"]
             continue
+        missing = [marker for marker in required_markers if data.get(marker) is not True]
+        if missing:
+            last_reasons = [f"{path}: proof does not establish {', '.join(missing)}"]
+            continue
         verdict = _dungeon_proof.validate_receipt(data)
         if verdict.get("passed"):
             return path, []
@@ -542,8 +547,15 @@ def cmd_close(args: argparse.Namespace) -> int:
                     file=sys.stderr,
                 )
                 return 1
+            claim_text = " ".join((note, result_path, topic_blob))
+            required_markers = []
+            if re.search(r"\bdoor[_ ]?(crossed|proven)\b", claim_text, re.IGNORECASE):
+                required_markers.append("door_crossed")
+            if re.search(r"\b(climb[_ ]?proven|stair[_ ]?(crossed|proven))\b", claim_text, re.IGNORECASE):
+                required_markers.append("climb_proven")
             proof_path, reasons = _find_passing_dungeon_proof(
                 scan_dir, expected_rom_sha=h.get("rom_sha256"),
+                required_markers=tuple(required_markers),
             )
             if proof_path is None:
                 print(
