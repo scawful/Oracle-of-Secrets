@@ -219,15 +219,46 @@ class DirectorTest(unittest.TestCase):
         sample["observer"]["flags"]["map_icon"] = 0
         self.assertIsNone(player.milestone(sample))
 
-    def test_live_recovery_compares_the_pose_before_replaying_the_next_input(self):
-        player = director.CampaignDirector(self.config(), {"recovery": {
-            "inputs": [{"action": "left", "hold_frames": 20, "release_frames": 2, "expected": {"x": 1}},
-                       {"action": "up", "hold_frames": 20, "release_frames": 2, "expected": {"x": 2}}],
-            "objective": "reach an open door", "evidence": {"branches": 5}}})
-        self.assertEqual(player.pending_search(None, 24)["action"], "left")
-        with patch.object(director, "snapshot", return_value={"x": 3}):
-            self.assertIsNone(player.pending_search(None, 24))
-        self.assertNotIn("recovery", player.memory)
+    def test_live_recovery_tries_other_directions_and_stops_at_enclosed_contact(self):
+        player = director.CampaignDirector(self.config(), {})
+        observed = {"module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "indoors": 0,
+                    "area": 0x33, "room": 0, "x": 80, "y": 80}
+        goal = {"x": 180, "y": 80}
+        with patch.object(director, "snapshot", return_value=observed):
+            picks = [player.try_recovery(None, observed, goal, "leave the house", 10, 1) for _ in range(4)]
+        self.assertEqual([p["action"] for p in picks[:3]], ["down", "up", "left"])
+        self.assertIsNone(picks[3])
+        self.assertEqual(player.memory["motor"]["pending"]["purpose"], "live_collision_detour")
+
+    def test_soaring_requires_learned_song_picker_and_released_destination(self):
+        from campaign_soaring import next_input, validate_goal
+        validate_goal({"kind": "fly", "origin": "royal-garrison", "destination": "sky-spire"})
+        with self.assertRaises(ValueError):
+            validate_goal({"kind": "fly", "origin": "royal-garrison", "destination": "other"})
+        values = {0x7EF34C: 6, 0x7EF3B1: 0x80, 0x7EF3B2: 0xA5, 0x7E030F: 3, 0x7E0202: 0x0D}
+        runtime = Mock(spec=["u8"])
+        runtime.u8.side_effect = lambda address: values.get(address, 0)
+        state = {"indoors": 0, "area": 0x83, "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0}
+        memory = {}
+        def step():
+            return next_input(runtime, state, memory, 12)
+        self.assertEqual(step()["status"], "blocked")  # SongBits overrides the legacy level.
+        values[0x7EF3B1] |= 4
+        values[0x7EF3B2] = 0
+        self.assertEqual(step()["status"], "blocked")
+        values[0x7EF3B2] = 0xA5
+        self.assertEqual(step()["action"], "y")
+        values[0x7E02DA] = 1
+        self.assertEqual(step()["action"], "neutral")
+        state.update(module=0x0E, sub=0x0A)
+        values.update({0x7E0200: 5, 0x7EC13D: 2, 0x7E1AF0: 2})
+        self.assertEqual(step()["action"], "right")
+        values[0x7E1AF0] = 7
+        self.assertEqual(step()["action"], "a")
+        state.update(module=9, sub=0, area=0x8C)
+        self.assertEqual(step()["action"], "neutral")  # Still carried by the bird.
+        values[0x7E02DA] = 0
+        self.assertEqual(step()["status"], "reached")
 
     def test_response_profiles_preserve_uninterrupted_ledge_holds(self):
         drop = director.control("down", "village ledge drop", "ledge", "jump", 328, 0)

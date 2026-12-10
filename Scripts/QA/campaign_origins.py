@@ -666,7 +666,8 @@ def seam_path(atlas, state, destination):
 # Since 2026-11-29 the Moon Pearl is in Girl Maku's room $014C. Builds opted in
 # through OOS_CAMPAIGN_HARBOR_ROMS take this path; the pinned harbor ROMs keep
 # the $005 chest above. Leaving $014C by its north mouth lands in forest $60.
-GIRL_MAKU_PEARL_ROMS = EXTRA_HARBOR_ROMS
+FRESH_G_PEARL_SHA = "99fce6a18b87279184e0c5418c60332513c9bdda655629427c73cf03d2c8ee33"
+GIRL_MAKU_PEARL_ROMS = EXTRA_HARBOR_ROMS | {FRESH_G_PEARL_SHA}
 GIRL_MAKU = {"indoors": 0, "area": 0x5A}
 MAKU_ROOM = {"indoors": 1, "room": 0x14C}
 MAKU_SEAMS = ((ABYSS, 0x51), (MINISH_BRIDGE, 0x58), (FOREST, 0x62), ({"indoors": 0, "area": 0x62}, 0x5A))
@@ -680,6 +681,59 @@ CHEST_OPEN = (("up", 90), ("neutral", 4), ("a", 4), ("neutral", 120))
 MOUTH_UP = (("up", 60), ("neutral", 160))
 BUSH_STAGE = 10
 BUSH_PROBE = (("down", 40), ("neutral", 8), ("a", 4), ("neutral", 30), ("down", 40), ("neutral", 8))
+
+
+# Frame-bounded controller segments from Fresh File G's ordinary route. Each
+# segment starts at an observed pose. Omit the failed northern wall probes
+# between frames 39904 and 40318; line up with the recorded east-margin pivot.
+GIRL_MAKU_BUSH_PIVOTS = (
+    ((1040, 2106), (("down", 8), ("neutral", 2), ("right", 8), ("neutral", 2), *BUSH_PROBE)),
+    ((1056, 2233), (("down", 48), ("right", 71), ("down", 56), ("right", 56), ("up", 10))),
+    ((1168, 2314), (("left", 11), ("down", 47), ("right", 64), ("up", 56))),
+    ((1242, 2312), (("right", 16), ("up", 62))),
+    ((1264, 2264), (("left", 16), ("up", 240), ("neutral", 210))),
+)
+
+
+def fresh_g_bush_route(state, live, capacity, walk):
+    """Walk the measured $62 corridor; advance only after an observed pivot."""
+    scope = {"indoors": 0, "area": 0x62}
+    travel = live.get("east_margin")
+    if travel is None:
+        if not matches_scope(state, scope) or not settled(state):
+            return None
+        start = next((i for i, (point, _) in enumerate(GIRL_MAKU_BUSH_PIVOTS)
+                      if near(state, point, 8)), None)
+        if start is None:
+            return None
+        travel = live["east_margin"] = {"stage": start}
+
+    if settled(state) and not matches_scope(state, scope):
+        if travel["stage"] >= len(GIRL_MAKU_BUSH_PIVOTS) - 1 and matches_scope(state, GIRL_MAKU):
+            return {"status": "reached"}
+        return {"status": "blocked", "reason": "maku_pearl_east_margin_unexpected_area"}
+
+    while travel["stage"] < len(GIRL_MAKU_BUSH_PIVOTS):
+        leg = travel["stage"]
+        point, sequence = GIRL_MAKU_BUSH_PIVOTS[leg]
+        if not travel.get("aligned"):
+            if not matches_scope(state, scope) or not settled(state) or not near(state, point, 12):
+                return {"status": "blocked", "reason": "maku_pearl_east_margin_pivot_unobserved"}
+            if not near(state, point, 1):
+                pick = walk({"kind": "waypoint", "x": point[0], "y": point[1], "tolerance": 1, "scope": scope},
+                            "Align with the gap beside the bushes.")
+                if pick.get("status") != "reached":
+                    return pick
+            travel["aligned"] = True
+        if travel.get("cursor", 0) < len(sequence):
+            return timed_pulse(travel, sequence, capacity, "seek the Moon Pearl",
+                               "Take the southern gap and the east side of the northern bushes.",
+                               "Observe the next recorded pivot or the Girl Maku area.")
+        travel.clear()
+        travel["stage"] = leg + 1
+    if matches_scope(state, GIRL_MAKU) and settled(state):
+        return {"status": "reached"}
+    return {"status": "blocked", "reason": "maku_pearl_east_margin_crossing_unobserved"}
 
 
 def girl_maku_pearl(runtime, state, live, atlas, remaining_frames):
@@ -742,6 +796,15 @@ def girl_maku_pearl(runtime, state, live, atlas, remaining_frames):
                 return blocked("maku_pearl_pyramid_landing_missing")
         elif 2 <= stage < 2 + len(MAKU_SEAMS):
             scope, destination = MAKU_SEAMS[stage - 2]
+            if destination == 0x5A and runtime.rom_sha256 == FRESH_G_PEARL_SHA:
+                crossing = fresh_g_bush_route(state, live, remaining_frames, walk)
+                if crossing is not None:
+                    if crossing.get("status") != "reached":
+                        return crossing
+                    live["stage"] = stage + 1
+                    for key in ("cursor", "path", "motor", "east_margin"):
+                        live.pop(key, None)
+                    continue
             if settled(state) and not state["indoors"] and state["area"] == destination and "path" in live:
                 live.pop("path")  # crossed the seam during the walk
                 live["stage"] = stage + 1

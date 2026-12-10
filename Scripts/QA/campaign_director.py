@@ -8,9 +8,10 @@ import json
 from pathlib import Path
 
 import campaign_encounter as encounter
+import campaign_soaring
 import campaign_woods
 from campaign_atlas import CampaignAtlas
-from campaign_motor import choose_action as move_toward, snapshot, validate_goal
+from campaign_motor import cell_key, choose_action as move_toward, settled, snapshot, validate_goal
 from campaign_progression import CREDITS_END, ITEMS, suggest, progression_graph
 from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
@@ -84,6 +85,8 @@ def options(args):
                 if type(waypoint.get("attempts", 8)) is not int or not 1 <= waypoint.get("attempts", 8) <= 100:
                     raise ValueError("Input attempt limit outside 1–100")
                 parse_target(waypoint.get("until", ""))
+            elif waypoint.get("kind") == "fly":
+                campaign_soaring.validate_goal(waypoint)
             elif waypoint.get("kind") in ("equip", "interact", "combat"):
                 encounter.validate_goal(waypoint)
             else:
@@ -229,16 +232,6 @@ class CampaignDirector:
         return control(result["action"], "walk", label, "Approach the target and check the resulting position.",
                        result["hold_frames"], result["release_frames"], result["evidence"])
 
-    def consult_choices(self, runtime, capacity, deadline, schedule):
-        from campaign_search import probe_directions
-        motor_goal = self.memory.get("motor", {}).get("goal")
-        goal = json.loads(motor_goal) if motor_goal else self.memory.get("active_goal")
-        durations = {}
-        if schedule and schedule["hold_frames"] <= 12 and schedule["release_frames"] <= 3:
-            durations = {"hold": schedule["hold_frames"], "release": schedule["release_frames"]}
-        return probe_directions(runtime, goal, lakesnes_dir=self.lakesnes_dir,
-                                capacity=capacity, deadline=deadline, **durations)
-
     def walk(self, runtime, state, goal, label, capacity):
         # Keep an earned route across episodes. A new destination or observed area
         # invalidates the intermediate points, including after an early transition.
@@ -275,45 +268,44 @@ class CampaignDirector:
                 continue
             return pick
 
-    def pending_search(self, runtime, capacity):
-        recovery = self.memory.get("recovery")
-        if not recovery:
-            return None
-        if "expected" in recovery and snapshot(runtime) != recovery.pop("expected"):
-            self.memory.pop("recovery")
-            return None
-        if not recovery["inputs"]:
-            self.memory.pop("recovery")
-            self.memory.pop("motor", None)
-            self.memory.pop("walk_plan", None)
-            return None
-        step = recovery["inputs"][0]
-        if step["hold_frames"] + step["release_frames"] > capacity:
-            # A clipped replay would invalidate every later expected pose.
-            self.memory.pop("recovery")
-            return None
-        recovery["inputs"].pop(0)
-        recovery["expected"] = step["expected"]
-        return control(step["action"], "replay recovery", recovery["objective"],
-                       "Compare the observed pose with the private branch.",
-                       step["hold_frames"], step["release_frames"], recovery["evidence"])
-
     def try_recovery(self, runtime, state, goal, objective, capacity, timeout):
-        from campaign_search import plan
-        attempts = self.memory.setdefault("recovery_attempts", [])
-        key = [state["indoors"], state["room"] if state["indoors"] else state["area"],
-               goal["x"], goal["y"], state["game_state"], state["crystals"]]
-        if key in attempts or timeout < 0.1:
+        """Sample a bounded lateral escape with real inputs in the live room."""
+        observed = snapshot(runtime)
+        if not settled(observed) or capacity < 2 or timeout <= 0:
             return None
-        attempts.append(key)
-        del attempts[:-16]
-        trial = plan(runtime, goal, lakesnes_dir=self.lakesnes_dir, timeout=min(1.5, timeout))
-        self.memory["last_search"] = {"status": trial["status"], **trial["evidence"]}
-        if trial["inputs"]:
-            self.memory["recovery"] = {"inputs": trial["inputs"], "objective": objective,
-                                       "evidence": self.memory["last_search"]}
-            return self.pending_search(runtime, capacity)
-        return None
+        key = [observed["indoors"], observed["room"] if observed["indoors"] else observed["area"],
+               goal["x"], goal["y"]]
+        recovery = self.memory.get("live_detour", {})
+        if recovery.get("goal") != key:
+            recovery = self.memory["live_detour"] = {"goal": key, "attempts": 0, "tried": {}}
+        if recovery["attempts"] >= 8:
+            return None
+        x, y = observed["x"], observed["y"]
+        cell = cell_key(observed, x, y)
+        tried = recovery["tried"].setdefault(cell, [])
+        motor = self.memory.setdefault("motor", {})
+        blocked = motor.get("edges", {}).get(cell, {})
+        dx, dy = goal["x"] - x, goal["y"] - y
+        if abs(dx) >= abs(dy):
+            preferred = ["down", "up"] if dy >= 0 else ["up", "down"]
+            preferred.append("left" if dx > 0 else "right")
+        else:
+            preferred = ["right", "left"] if dx >= 0 else ["left", "right"]
+            preferred.append("up" if dy > 0 else "down")
+        action = next((item for item in preferred if item not in tried and not blocked.get(item)), None)
+        if action is None:
+            return None
+        tried.append(action)
+        recovery["attempts"] += 1
+        hold = min(8, capacity - 1)
+        motor.update(attempts=0, pushing_transition=False, transition_stalls=0,
+                     pending={"before": observed, "action": action, "hold_frames": hold,
+                              "purpose": "live_collision_detour"})
+        self.memory.pop("walk_plan", None)
+        return control(action, "live collision detour", objective,
+                       "Check the next live position before choosing another direction.",
+                       hold, 1, {"origin": [x, y], "blocked_directions": list(blocked),
+                                 "attempt": recovery["attempts"]})
 
     def encounter(self, runtime, goal, label, capacity):
         result = encounter.choose_action(runtime, goal, self.memory.setdefault("encounter", {}),
@@ -522,7 +514,9 @@ class CampaignDirector:
                 "hold_frames": 12 if action in DIRECTIONS else 4, "release_frames": 8}
 
     def milestone(self, capture):
-        if self.target_reached(self.config["until"], capture):
+        flight_pending = (self.memory.get("route_index", 0) < len(self.config["route"])
+                          and self.config["route"][self.memory.get("route_index", 0)]["kind"] == "fly")
+        if not flight_pending and self.target_reached(self.config["until"], capture):
             return {"status": "reached", "reason": self.config["until"]}
         if self.config.get("finish_on_route") and self.memory.get("route_index", 0) >= len(self.config["route"]):
             return {"status": "reached", "reason": "route_complete"}
@@ -542,7 +536,12 @@ class CampaignDirector:
                     self.memory["input_attempts"] = used + 1
                     return control(goal["button"], "interaction", label, f"Observe {goal['until']}.")
             else:
-                if goal["kind"] in ("equip", "interact", "combat"):
+                if goal["kind"] == "fly":
+                    flight = self.memory.setdefault("flight", {})
+                    pick = campaign_soaring.next_input(runtime, capture["state"], flight, capacity)
+                    if pick.get("status") == "reached":
+                        self.memory.pop("flight", None)
+                elif goal["kind"] in ("equip", "interact", "combat"):
                     pick = self.encounter(runtime, goal, label, capacity)
                 elif goal["kind"] == "transition" and all(capture["state"].get(k) == v
                                                           for k, v in goal["destination"].items()):
@@ -694,9 +693,6 @@ class CampaignDirector:
             if module == 0x12:
                 return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
             return control("a", "choose spawn", "Spawn selection is active.", "Load the selected starting point.", 4, 24)
-        replay = self.pending_search(runtime, capacity)
-        if replay:
-            return replay
         if module in (0, 0x14):
             return control("start", "start game", "Title or attract mode.", "Open Player Select.", 3, 35)
         if module in (1, 4):
@@ -711,7 +707,7 @@ class CampaignDirector:
             return control("neutral", "credits", "Staff roll is active.", "Observe the ending.", 240, 0)
         route = self.config["route"]
         index = self.memory.get("route_index", 0)
-        if index < len(route) and route[index]["kind"] in ("equip", "interact", "combat"):
+        if index < len(route) and route[index]["kind"] in ("equip", "interact", "combat", "fly"):
             # Inventory and dialogue occupy module $0E. Let the in-flight
             # interaction observe them before the general UI handler advances.
             if self.memory.get("encounter") and (module == 0x0E or module in FLOOR_MODULES):

@@ -39,7 +39,9 @@ def start(owner, purpose, directory, deadline, recording):
 def _observed_origin(run):
     start = run["start"]
     if "runtime_inputs" not in run:
-        return start  # Existing receipts predate runtime input recording.
+        # Older receipts predate runtime auditing. Controller-replayed journeys
+        # always produce that evidence and cannot inherit the old exemption.
+        return None if start.get("kind") == "cold_boot_replayed_controller_inputs" else start
     inputs = run["runtime_inputs"]
     if (not isinstance(inputs, dict) or not isinstance(inputs.get("rom"), dict)
             or inputs["rom"].get("sha256") != run["rom"]["sha256"] or "first_reload" in inputs):
@@ -55,7 +57,7 @@ def _observed_origin(run):
                 or seed.get("kind") != ("state" if checkpoint else "sram")
                 or not seed.get("sha256") or seed["sha256"] != expected.get("sha256")):
             return None
-    elif kind == "cold_boot_blank_sram" and "seed" in inputs:
+    elif kind in ("cold_boot_blank_sram", "cold_boot_replayed_controller_inputs") and "seed" in inputs:
         return None
     return start
 
@@ -102,7 +104,7 @@ def provenance(run, cache):
     else:
         if not isinstance(origin, dict):
             return "unknown"
-        if origin.get("kind") == "cold_boot_blank_sram":
+        if origin.get("kind") in ("cold_boot_blank_sram", "cold_boot_replayed_controller_inputs"):
             result = "fixture" if "first_wram_write" in run.get("runtime_inputs", {}) else "natural"
         elif origin.get("kind") == "placed_lakesnes_fixture":
             placement = origin.get("placement", {})

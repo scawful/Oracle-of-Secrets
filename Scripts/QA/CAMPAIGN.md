@@ -4,6 +4,12 @@ Use the campaign player to watch what a first-time player can discover in Oracle
 
 ## Gameplay cartridge selection
 
+For agent play, start with blank SRAM, register a new file at file select, enter Link’s house and walk through its south door. Reach later areas by ordinary walking, doors, holes, stairs and earned travel. A continuation cold-boots the same cartridge and replays the full controller history, checking each episode’s last native picture, pose and frame. Supplied SRAM, snapshots, fixture placements and runtime memory edits cannot seed a fresh campaign. Archived receipts remain available for inspection.
+
+To walk the village cliff route, run `campaign_series.py --rom "$OOS_CAMPAIGN_ROM" --mode informed --until village-hole --episodes 4 --decisions 180 --max-frames 8000 --timeout 245 --episode-timeout 70 --out "$FRESH_SERIES_DIR"` through `native_session.py run --local --lane lakesnes`. Link leaves room `0x104` for screen `0x33`, crosses Wayward Village and drops into room `0x0FE`. Inspect `steps[].after.state` for each settled crossing and `steps[].evidence` for blocked movement. On ordinary outdoor screens (`0x00..0x7F`), the planner reads Tile16 quadrant collision, checks Link’s body and leading edge on an 8-pixel A* grid, then compares commanded and observed movement. A blocked waypoint triggers replanning. Bounded lateral attempts take place in the live game. Dynamic actors and the special overworld need observed movement. Informed runs capture passive evidence for each new episode and bind it to the completed receipt. Use `--no-capture-overworld-edges` for a throughput control, or `--capture-overworld-edges` in scripted play. The receipt records coverage and observer time even when no crossing occurs. Sampling checks its 16 MiB episode limit every 128 frames and stops after 32,768 observed frames.
+
+An informed `--route` JSON sequence can include `{"kind":"fly","origin":"royal-garrison","destination":"sky-spire"}` after reaching Royal Garrison. The leg checks the earned Ocarina, learned Song of Soaring, unlocked Sky Spire pin and selected song on Y. It presses Y, observes the bird carrying Link, waits for the Lyra Sea picker, selects pin 8, presses A and waits for a bright, settled outdoor `0x8C` after release. A missing prerequisite stops the leg. The controller contract has synthetic tests. An earned native flight needs its own fresh-file receipt.
+
 Run `python3 Scripts/Agents/rom_guard.py current` in the shared Oracle checkout to resolve the verified editor Run. Use `python3 Scripts/Agents/rom_guard.py check --rom "$rom"` before an agent test, including drivers in old worktrees. Stop on a nonzero exit. Native LakeSnes checks the actual bytes before creating the emulator. The Mesen launcher accepts `--check-rom` for a preflight with no emulator. Compare each battery or checkpoint with the route owner's provenance.
 
 The AFS file `scratchpad/operations/gameplay_cartridge.json` binds the descriptor's editable and Run paths to their verified SHA-256s, and retains prior shared records under `history[]`. After an approved live `.yazeproj/rom` save, use `python3 Scripts/Agents/promote_live_rom.py preflight` beforehand and `promote_live_rom.py reconcile --rebuild --apply` afterward to atomically refresh this record (archiving the previous `current` into `history[]`) and log the promotion to `oos_coord.py`. Read-only reviews and playtests pinned to a recorded `current` or `history[]` playable digest may pass `--pinned-sha <sha256>` (or `OOS_PINNED_PLAYABLE_SHA256`) to `rom_guard.py` so mid-flight editable promotions do not abort them; unrecorded ROM bytes still fail closed. Each private entry under `lanes` has an editable path and SHA-256, playable path and SHA-256, evidence, and `based_on` equal to the current shared playable SHA-256. Owners qualify private changes against the current source and saved edit delta before recording a candidate. An explicit private cartridge is recognized by its full digest. Set `OOS_GAMEPLAY_LANE` to its name to resolve it as the default for that process. Copies, renamed files and historical release archives retain their original identity. Release custody and staging remain with the release owner.
@@ -53,11 +59,11 @@ The equivalent developer invocation from the Oracle checkout is
 ```sh
 BARISTA_ORACLE_BINDING="$HOME/.config/barista/oracle-campaign.json" \
 python3 Scripts/QA/campaign_series.py --pinned-rom --mode informed \
-  --until credits --continue-latest --local-model auto --review --consult-model auto --consult-budget 8 \
+  --until credits --continue-latest --local-model auto --review \
   --timeout 480 --episode-timeout 90 --episodes 10 --decisions 140
 ```
 
-Use `--check` to inspect the bound ROM, digest, model choice, and output without starting play. Use `--rom /absolute/path/to/private.sfc` for another cartridge. A fresh run starts at the title on blank SRAM. `--resume-series /path/to/series.json` continues an exact exported checkpoint. `--sram /path/to/save.srm` boots a copy of that save. Each receipt records which starting point it used.
+Use `--check` to inspect the bound cartridge and limits. `--resume-series /path/to/series.json` takes the last completed controller receipt from that series and reproduces it from power-on.
 
 **Informed play** uses the compiled map, observed game state, controller movement, and the local vision planner where a route is unknown. It can seek a named stop with `--until stop:D1` through `stop:D8`, `stop:S0` through `stop:S3`, or `stop:FORTRESS`. A stop records entering its settled room and matching entrance. A prize bit, a story event, and the final credits each use separate conditions. Other targets include `impa`, `village-hole`, `village-exit`, `docks-exit`, `boat-landing`, `farore`, `abyss`, `room:0x104`, `area:0x33`, `crystal:0x02`, and `item:hookshot`.
 
@@ -97,9 +103,7 @@ python3 Scripts/QA/campaign_series.py --rom "$OOS_CAMPAIGN_ROM" \
 
 Open `coverage.md` in the output directory to see visited locations, unvisited stops, the input the player chose, its prediction, and the corresponding frame pair. A directory named `episode-001` contains the first receipt. The area and dungeon rows report captured visits. A dungeon clear, a quest outcome, and a cleared file loaded after the credits each need their own evidence.
 
-Use `--sram /path/to/private.srm` for a cartridge-save starting point, or `--resume-from /path/to/episode/run.json` for an exact exported checkpoint. An unchanged campaign SRAM export alongside its completed `run.json` inherits that run’s origin on the same cartridge. A loose or unmatched SRAM boots with unknown ancestry. Keep both files together. A walk that begins with equipment or crystals already saved cannot establish how the player earned them. A checkpoint ties the ROM digest, runtime fingerprint, emulator state and final keyframe to the next episode.
-
-For a single episode, use `campaign_play.py` with `--mode model --perception vision --export-checkpoint`. It also accepts `--fresh-memory` when resuming for a new first-time experiment, or `--mode scripted --script down,down,a` for a reproducible control. OCR perception uses local Tesseract English data and transcribes text only. LakeSnes can be supplied with `--lakesnes` or `OOS_LAKESNES`.
+Use `--resume-from /path/to/episode/run.json` for a controller-replayed continuation. A standalone `campaign_play.py` episode also supports scripted controls, OCR or a local vision model. Supply LakeSnes through `--lakesnes` or `OOS_LAKESNES`.
 
 ## Review a moment
 
@@ -122,18 +126,12 @@ python3 Scripts/QA/campaign_calibrate.py "$campaign_design/BLIND_RIDE_REVIEW.md"
 
 ## Check one route or the whole game
 
-1. **Reproduce a run.** Run `python3 Scripts/QA/campaign_replay.py "$episode/run.json" --rom "$OOS_CAMPAIGN_ROM"`. It replays the recorded button timings, compares Link's state and each rendered picture, and identifies the first divergence. The first picture of a restored checkpoint comes from its verified parent. Later pictures are rendered by the replay.
-2. **Inspect broad coverage.** Run `python3 Scripts/QA/campaign_survey.py --rom "$OOS_CAMPAIGN_ROM" --out "$fresh_survey"`. It places one private fixture at each registered dungeon, shrine and Fortress entrance and tests one controller input. Each trial begins at the same placement as a 20-frame idle control. The output includes both endpoint deltas, inherited state, and two keyframes per supported stop. Use `--stops D2,D8,FORTRESS` to select a subset. These rows measure play after placement. A continuous campaign records how Link actually got there.
+1. **Reproduce a run.** Run `python3 Scripts/QA/campaign_replay.py "$episode/run.json" --rom "$OOS_CAMPAIGN_ROM"`. It replays the recorded button timings, compares Link's state and each rendered picture, and identifies the first divergence. Each comparison uses the fresh emulator’s rendered picture.
+2. **Inspect broad coverage.** Read recorded surveys as historical diagnostics. For new campaign evidence, use a named destination and publish its observed crossing.
 3. **Compare two players.** Run `python3 Scripts/QA/campaign_report.py --compare "$first/run.json" "$second/run.json" --out "$new_report"`. The report groups compatible starts and surfaces observed health changes, Game Over, stationary directional inputs and revisited cells. Separate starts stay identifiable.
 4. **Review a moment automatically.** Add `--review` to a series. The local judge inspects up to three windows with measurable changes or stalled inputs. It must cite the two endpoints for a verified movement or scene claim. For other interpretations the report preserves the model's text for inspection.
 
-For Claude's per-stop SRAMs, run two stops with one private worker per stop. Each worker checks its ROM and SRAM against the supplied manifest, loads the save, enters the verified room, and compares a short movement with an equal-duration idle control. The runner switches to sequential workers below 25% free memory or when the reading is unavailable. The saved inventory and dungeon flags are the starting conditions for both controls.
-
-```sh
-python3 Scripts/QA/campaign_survey_pair.py --rom "$OOS_CAMPAIGN_ROM" \
-  --seed-manifest "$campaign_design/stop-saves-b72/manifest.json" \
-  --stops D1,D8 --out "$fresh_pair"
-```
+Earlier per-stop surveys used placed SRAM fixtures. Their receipts remain diagnostic evidence. To reproduce an archived fixture intentionally, follow the diagnostic-only `--fixture-diagnostic` help in `campaign_survey.py` or `campaign_survey_pair.py`.
 
 ## Test a boss fight
 
@@ -150,13 +148,7 @@ python3 Scripts/QA/combat_lab.py batch --profile d1_manhandla --rom "$ROM" \
 
 ## Recover from a stall
 
-Informed play remembers repeated conversations and failed approaches. On a stalled route it can search small controller branches in a second emulator, using at most 24 branches, 768 emulated frames and 8 MiB of retained checkpoints per search. It checks each predicted pose on the playing emulator before issuing the next input. If the normal route still stalls, a configured local vision model can investigate another visible passage. The failure receipt includes the last reached state.
-
-For local help with an informed movement decision, use `--consult-model auto`. The runner tries four directions from the same private checkpoint, with an equal-duration idle control. It keeps movements that stay in the same settled scene at the same height and health. One viable direction needs no inference. With several viable directions, Oracle Tools 7B can select an observed move or abstain. The run receipt compares the predicted displacement with what Link actually did. The runner loads the registered model on demand under a temporary ID and releases that ID after the choice. A failed request keeps the original plan.
-
-By default, consultation starts after three stationary movement decisions or when the informed controller has no route. The CLI allows two consultations across a continuing policy. The Dock entry allows eight. `--consult-on-beat-start` also checks a chapter's first walk. An explicit `--consult-model "$LOCAL_ADVISOR_ID"` uses a caller-owned model at a loopback endpoint. `campaign_consult.py --help` describes the separate Markdown packet for a human agent.
-
-For a dungeon camera regression in `paired_replay.py`, start file select with the exterior save and use `setup.from_file_select: true`. Align Link with the doorway using controller steps, then use `{"kind":"walk_dungeon_entrance","entrance":"$27","room":"$98"}`. The step checks the entrance selected by the game, the settled room and Link's position on screen. At a minecart border, wait for the first scroll to settle and use `{"kind":"check_dungeon_camera","room":"$89"}` there and again at dismount. Keep the recording and checkpoint paired with the cartridge hash. Moving Link across a room quadrant by writing coordinates can leave the scroll quadrant behind.
+The motor records blocked directions by scene and cell, replans around failed waypoints, and samples a bounded live detour. If those attempts run out, retain the last settled screen, intended destination, blocked directions and first unresolved action from the receipt. A named local advisor can suggest an input from observed history.
 
 For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When the installed `z3ed` cannot describe interior door geometry, the player records the diagnostic and can use vision. A compatible existing executable can be supplied through `OOS_Z3ED_BIN`.
 
@@ -220,10 +212,7 @@ A ROM mismatch, observed WRAM write or missing completed receipt returns nonzero
 
 New campaign receipts and bookmarks keep the main console’s inputs under `runtime_inputs`. Bookmark search shows driver writes for the episode. A driver WRAM write on a natural route changes its bookmark to fixture and follows its verified descendants. Older bookmarks retain their existing provenance and show driver writes as unrecorded.
 
-Open a LakeSnes bookmark with
-`python3 Scripts/QA/campaign_series.py --rom "$ROM" --mode informed --until credits --resume-bookmark "$BOOKMARK"`.
-The command checks the ROM, runtime, receipt, state and screenshot. For Mesen,
-use the matching ROM and Mesen2-OOS runtime to load the bookmark’s `.mss`.
+For a new agent run, pass a completed fresh-file `run.json` to `campaign_series.py --resume-from`. Explore historical bookmark metadata through `campaign_sessions.py --find`.
 
 To add a bookmark to an existing campaign receipt, run
 `python3 Scripts/QA/campaign_sessions.py --owner "$AGENT_NAME" --out "$FRESH_AFS_DIR" --bookmark "Forest Owl before the sword" "$EPISODE/run.json"`.

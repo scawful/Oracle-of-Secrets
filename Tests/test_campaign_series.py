@@ -81,12 +81,12 @@ class CampaignSeriesTest(unittest.TestCase):
                 run["start"] = {"kind": source}
                 receipt.write_text(json.dumps(run))
                 manifest["receipt_sha256"] = artifact(receipt)["sha256"]
-                with patch("lakesnes_gauntlet.find_lakesnes", return_value=self.root), \
-                     patch("campaign_play.fingerprint_runtime", return_value=runtime):
+                with patch("Scripts.QA.lakesnes_gauntlet.find_lakesnes", return_value=self.root), \
+                     patch("Scripts.QA.campaign_play.fingerprint_runtime", return_value=runtime):
                     path.write_text(json.dumps(manifest))
-                    args = self.args("--resume-bookmark", str(path))
-                    self.assertEqual(args.resume_from, receipt)
-                    self.assertIsNone(args.warmup_frames)
+                    self.assertEqual(series.campaign_sessions.resolve_bookmark(path, rom), receipt)
+                    with patch("sys.stderr"), self.assertRaises(SystemExit):
+                        self.args("--resume-bookmark", str(path))
                     for field, value in (
                         ("rom", {**manifest["rom"], "sha256": "0" * 64}),
                         ("runtime_sha256", "0" * 64),
@@ -96,8 +96,8 @@ class CampaignSeriesTest(unittest.TestCase):
                     ):
                         with self.subTest(mismatch=field), patch("sys.stderr"):
                             path.write_text(json.dumps({**manifest, field: value}))
-                            with self.assertRaises(SystemExit):
-                                self.args("--resume-bookmark", str(path))
+                            with self.assertRaises((ValueError, OSError)):
+                                series.campaign_sessions.resolve_bookmark(path, rom)
 
     def test_mesen_bookmark_fails_with_matching_engine_instruction(self):
         bookmark = self.root / "mss-bookmark.json"
@@ -107,12 +107,14 @@ class CampaignSeriesTest(unittest.TestCase):
                 try:
                     self.args("--resume-bookmark", str(path))
                 finally:
-                    self.assertIn("matching Mesen2-OOS runtime and ROM", "".join(x.args[0] for x in err.write.call_args_list))
+                    self.assertIn("requires a fresh file", "".join(x.args[0] for x in err.write.call_args_list))
         with patch("sys.stderr"), self.assertRaises(SystemExit):
             self.args("--resume-bookmark", str(bookmark), "--resume-from", str(self.root / "run.json"))
 
     def test_chains_receipts_without_resetting_player_history(self):
-        args = self.args("--sram", str(self.root / "source.srm"), "--warmup-frames", "1500")
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            self.args("--sram", str(self.root / "source.srm"))
+        args = self.args("--warmup-frames", "1500")
         commands = []
 
         def play(command, log, deadline):
@@ -136,10 +138,10 @@ class CampaignSeriesTest(unittest.TestCase):
         self.assertEqual((session["state"], session["lane"]), ("done", "lakesnes"))
         self.assertEqual(session["recording"]["path"], str(self.out / "series.json"))
         self.assertNotIn("--resume-from", commands[0])
-        self.assertIn("--sram", commands[0])
+        self.assertNotIn("--sram", commands[0])
         self.assertEqual(commands[0][commands[0].index("--warmup-frames") + 1], "1500")
         for number, command in enumerate(commands, 1):
-            self.assertIn("--export-checkpoint", command)
+            self.assertNotIn("--export-checkpoint", command)
             self.assertIn("--export-sram", command)
             self.assertNotIn("--fresh-memory", command)
             if number > 1:

@@ -126,11 +126,7 @@ class CampaignPlayTest(unittest.TestCase):
 
         director.informed.side_effect = plan
         state = dict.fromkeys(play.STATE_KEYS, 0) | {"module": 9, "area": 0x23, "bright_q": 15}
-        director.consult_choices.return_value = [
-            {"action": "up", "hold_frames": 12, "release_frames": 2, "dx": 0, "dy": -18},
-            {"action": "left", "hold_frames": 12, "release_frames": 2, "dx": -18, "dy": 0},
-        ]
-        answer = {"choice": "route1"}
+        answer = {"action": "up", "cue": "The wall blocks the path.", "expectation": "Check the upper opening."}
         with patch.object(self.runtime, "probe", return_value=state), \
              patch.object(campaign_model, "chat_json", return_value=answer) as chat:
             play.execute_loop(self.runtime, self.out, run, director=director,
@@ -141,8 +137,8 @@ class CampaignPlayTest(unittest.TestCase):
         self.assertEqual(director.memory["baseline_probes"], 1)
         self.assertEqual(chat.call_count, 1)
         self.assertTrue((self.out / AUDIT_NAME).is_file())
-        self.assertIn((12, "UP"), self.runtime.inputs)
-        director.consult_choices.assert_called_once()
+        self.assertIn((6, "UP"), self.runtime.inputs)
+        director.consult_choices.assert_not_called()
 
     def test_switching_advisors_retains_earned_route_and_resets_only_the_advisor(self):
         from campaign_director import policy_key

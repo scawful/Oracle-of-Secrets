@@ -178,6 +178,53 @@ class GirlMakuPearlTest(unittest.TestCase):
                          "maku_pearl_no_walk_to_5a_after_bushes")
         self.assertEqual(live["stage"], 5)
 
+    def test_fresh_g_62_east_margin_uses_measured_pivots_and_settled_5a(self):
+        from campaign_origins import fresh_g_bush_route
+        state = {"indoors": 0, "area": 0x62, "room": 5, "module": 9, "sub": 0, "bright_q": 15,
+                 "msg_sub": 0, "game_state": 2, "x": 1040, "y": 2106}
+        live = {}
+        # Native Fresh File G observations: frames 39335, 39485, 39726,
+        # 39904, 40318, 40396, 40732 (scrolling), 40862 (settled).
+        def walk(goal, _label):
+            return {"status": "running", "waypoint": (goal["x"], goal["y"])}
+        def emit(count):
+            return [(p["action"], p["hold_frames"]) for p in
+                    (fresh_g_bush_route(state, live, 600, walk) for _ in range(count))]
+        self.assertEqual(sum(n for _, n in emit(10)), 150)
+        state.update(x=1056, y=2233)
+        self.assertEqual(emit(5), [("down",48),("right",71),("down",56),("right",56),("up",10)])
+        state.update(x=1168, y=2314)
+        self.assertEqual(emit(4), [("left",11),("down",47),("right",64),("up",56)])
+        state.update(x=1248, y=2312)
+        self.assertEqual(fresh_g_bush_route(state, live, 30, walk)["waypoint"], (1242, 2312))
+        state.update(x=1242, y=2312)
+        self.assertEqual(emit(2), [("right",16), ("up",62)])
+        state.update(x=1264, y=2264)
+        self.assertEqual(emit(2), [("left",16), ("up",240)])
+        state.update(area=0x5A, sub=22, x=1240, y=2032)
+        self.assertEqual(emit(1), [("neutral",210)])
+        state.update(sub=0, y=2016)
+        self.assertEqual(fresh_g_bush_route(state, live, 60, walk)["status"], "reached")
+        state.update(area=0x58)
+        self.assertEqual(fresh_g_bush_route(state, live, 60, walk)["status"], "blocked")
+        self.assertIsNone(fresh_g_bush_route({**state, "area": 0x62, "x": 1400}, {}, 60, walk))
+
+    def test_fresh_g_director_takes_measured_control_before_atlas_false_stop(self):
+        runtime = Runtime()
+        runtime.rom_sha256 = campaign_origins.FRESH_G_PEARL_SHA
+        campaign_origins.GIRL_MAKU_PEARL_ROMS = {runtime.rom_sha256}
+        state = {"indoors": 0, "area": 0x62, "room": 5, "module": 9, "sub": 0, "bright_q": 15,
+                 "msg_sub": 0, "game_state": 2, "x": 1056, "y": 2233}
+        live = {"stage": 5, "bush_passed": True}
+        move = campaign_origins.girl_maku_pearl(runtime, state, live, NoRoute(), 12)
+        self.assertEqual((move["action"], move["hold_frames"]), ("down", 12))
+        self.assertEqual(live["east_margin"]["elapsed"], 12)
+        # Unknown coordinates keep the conservative blocked result.
+        state.update(x=1490, y=2200)
+        live = {"stage": 5, "bush_passed": True}
+        result = campaign_origins.girl_maku_pearl(runtime, state, live, NoRoute(), 12)
+        self.assertEqual(result["reason"], "maku_pearl_no_walk_to_5a_after_bushes")
+
     def test_chest_needs_the_pearl_and_a_settled_message(self):
         runtime = Runtime()
         room = {"indoors": 1, "area": 0, "room": 0x14C, "x": 0x18E8, "y": 0x2968,

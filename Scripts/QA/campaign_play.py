@@ -385,8 +385,6 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                         alternate, receipt = next_decision(
                             director.config, director.memory, run["steps"], before, baseline=pick,
                             out=out, seconds_left=deadline - time.monotonic(),
-                            choices=lambda: director.consult_choices(
-                                runtime, capacity, min(deadline - 1.0, time.monotonic() + 1.5), planned),
                         )
                         if receipt is not None:
                             detail["consultation"] = {**receipt, "source_selected": alternate is not None}
@@ -489,6 +487,7 @@ def worker(args: argparse.Namespace, out: Path) -> int:
     run = campaign_journal.recover(out)
     started = time.monotonic()
     runtime = None
+    edge_recorder = None
     try:
         from campaign_sessions import live_journal
         journal = live_journal(run.get("session_id"), out, campaign_journal.write)
@@ -521,28 +520,39 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 raise ValueError("Loaded LakeSnes ROM differs from the campaign cartridge")
             if run.get("runtime_sha256") and fingerprint_runtime(find_lakesnes(args.lakesnes)) != run["runtime_sha256"]:
                 raise ValueError("LakeSnes sources changed while preparing the checkpoint")
+            if args.sram:
+                raise ValueError("Campaign play requires a fresh file at file select")
             if args.resume_from:
-                ckpt_path = args.rom.with_name(CHECKPOINT_NAME)
-                savestate_guard.require_matching_savestate(
-                    ckpt_path,
-                    rom_path=args.rom,
-                    rom_sha256=runtime.rom_sha256,
-                )
-                state = ckpt_path.read_bytes()
-                reference = runtime.save_state()
-                if len(reference) != len(state) or state_version(reference) != state_version(state):
-                    raise ValueError("Checkpoint size or version does not match the active emulator")
-                runtime.load_state(state, state_path=ckpt_path)
-                initial_png = args.rom.with_name("resume.png").read_bytes()
-                expected_state = json.loads(args.rom.with_name("resume-probe.json").read_text())
+                from campaign_controller_replay import EpisodeClock, bound_parent, chain, replay
+                parent = bound_parent(run["start"])
+                episodes = chain(parent, runtime.rom_sha256, run["runtime_sha256"])
+                replay(runtime, episodes, ACTIONS, deadline=args._wall_deadline)
+                runtime = EpisodeClock(runtime)
             else:
-                if args.sram and not runtime.load_sram(args.sram.read_bytes()):
-                    raise ValueError("LakeSnes rejected the supplied SRAM size or cartridge type")
                 runtime.reset(hard=True)
-            if args.resume_from or args.sram:
-                expected = run["start"]["checkpoint" if args.resume_from else "sram"]
-                if runtime.input_evidence["seed"]["sha256"] != expected["sha256"]:
-                    raise ValueError("Loaded LakeSnes seed differs from the campaign start")
+            if getattr(args, "capture_overworld_edges", False):
+                from overworld_edges import OverworldEdgeRecorder
+                edge_recorder = OverworldEdgeRecorder(runtime, out / "overworld-edges")
+                # Keep receipt-local cost and coverage observable, including
+                # quiet episodes. Stop sampling at the resource limit, while
+                # preserving the live controller route and partial evidence.
+                capture_stats = {"report": "overworld-edges/edges.json", "clock": "episode_frame",
+                                 "replayed_prefix_frames_excluded": run["start"]["timeline_frame"],
+                                 "status": "recording", "frames_observed": 0, "observer_seconds": 0.0}
+                run["overworld_edges"] = capture_stats
+                def observe_edge(rt, stats, buttons):
+                    start = time.perf_counter()
+                    edge_recorder.observe(rt, stats, buttons)
+                    capture_stats["frames_observed"] += 1
+                    capture_stats["observer_seconds"] += time.perf_counter() - start
+                    if capture_stats["frames_observed"] % 128 == 0:
+                        size = sum(f.stat().st_size for f in edge_recorder.out.iterdir() if f.is_file())
+                        if size >= 16 * 1024**2 or capture_stats["frames_observed"] >= 32768:
+                            capture_stats["status"] = "coverage_limit"
+                            runtime.frame_observer = None
+                runtime.frame_observer = observe_edge
+            else:
+                run["overworld_edges"] = {"status": "disabled"}
             initial_sram = runtime.read_sram() if args.export_sram else None
             pictures = {}
             hard_deadline = args._wall_deadline if args._wall_deadline is not None else started + args.timeout
@@ -592,6 +602,8 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                         "sha256": hashlib.sha256(saved).hexdigest(), "bytes": len(saved),
                         "changed_since_start": saved != initial_sram,
                     }
+        from campaign_controller_replay import require_fresh_inputs
+        require_fresh_inputs(run["runtime_inputs"], run["rom"]["sha256"])
         run.update(tripwires_mod.receipt_summary(monitor))
         if tripwires_mod.tripped(monitor):
             run.update(status="failed", stop_reason=f"tripwire:{monitor.first_hit.name}",
@@ -620,7 +632,17 @@ def worker(args: argparse.Namespace, out: Path) -> int:
         from campaign_consult import AUDIT_NAME
         if (out / AUDIT_NAME).is_file():
             run["consultation_audit"] = AUDIT_NAME
+        if edge_recorder is not None:
+            if capture_stats["status"] == "recording":
+                capture_stats["status"] = "complete" if run["status"] == "complete" else "partial"
+            capture_stats["observer_seconds"] = round(capture_stats["observer_seconds"], 6)
         campaign_journal.write(out, run, "final")
+        if edge_recorder is not None:
+            try:
+                edge_recorder.close(run_path=out / "run.json" if run["status"] == "complete" else None)
+            except (OSError, ValueError) as exc:
+                run.update(status="failed", stop_reason="edge_capture_binding", error=str(exc))
+                campaign_journal.write(out, run, "final")
     return 0 if run["status"] == "complete" else 1
 
 
@@ -630,7 +652,8 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
     rom_record = source_record(args.rom, rom_bytes)
     if args.expected_rom_sha256 and rom_record["sha256"] != args.expected_rom_sha256:
         raise ValueError("The input ROM changed after pin verification")
-    sram_bytes = read_source(args.sram, 1024 * 1024) if args.sram else None
+    if args.sram:
+        raise ValueError("Campaign play requires a fresh file at file select")
     from campaign_director import options, policy_key
     config = options(args) if args.mode in ("first-time", "informed") else None
     from campaign_consult import config_from_args
@@ -640,24 +663,19 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
     key = policy_key(config) if config else None
     memory = {}
     history = []
-    resume_data = None
-    lakesnes = None
-    runtime_sha = None
-    start = {"kind": "cold_boot_supplied_sram" if args.sram else "cold_boot_blank_sram",
-             "warmup_frames": args.warmup_frames, "timeline_frame": 0}
-    if args.sram:
-        start["sram"] = source_record(args.sram, sram_bytes)
-        parent = sram_parent(args.sram, start["sram"], rom_record["sha256"])
-        if parent:
-            start["prior_run"] = parent
-    if args.export_checkpoint or args.resume_from:
-        lakesnes = find_lakesnes(args.lakesnes).resolve()
-        runtime_sha = fingerprint_runtime(lakesnes)
+    lakesnes = find_lakesnes(args.lakesnes).resolve()
+    runtime_sha = fingerprint_runtime(lakesnes)
+    start = {"kind": "cold_boot_blank_sram", "warmup_frames": args.warmup_frames, "timeline_frame": 0}
     if args.resume_from:
-        prior_policy = {}
-        start, state, png, probe, prior_history = load_prior_run(args.resume_from, rom_bytes, runtime_sha,
-                                                                policy_context=prior_policy)
-        resume_data = state, png, probe
+        from campaign_controller_replay import START_KIND, chain
+        parent_path, prior = chain(args.resume_from, rom_record["sha256"], runtime_sha)[-1]
+        tail = prior["steps"][-1]["after"] if prior["steps"] else prior["initial"]
+        start = {"kind": START_KIND, "warmup_frames": 0, "timeline_frame": tail["timeline_frame"],
+                 "prior_run": {**source_record(parent_path, read_source(parent_path, 32 * 1024**2)),
+                               "run_id": prior["run_id"]}}
+        prior_history = [history_entry(item) for item in prior["player_history"][-HISTORY_LIMIT:]]
+        prior_policy = {"mode": prior["mode"], "key": prior.get("policy_key"), "config": prior.get("policy"),
+                        "verdict": prior.get("policy_result", {}), "memory": prior.get("policy_memory", {})}
         fresh = args.fresh_memory or (prior_policy["mode"] == "informed_control" and args.mode != "informed")
         history = [] if fresh else prior_history
         if config and not fresh:
@@ -702,17 +720,6 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
                    "--out", str(out), "--rom", str(rom)]
         if lakesnes is not None:
             command.extend(("--lakesnes", str(lakesnes)))
-        if args.sram:
-            sram = Path(staging) / "campaign.srm"
-            sram.write_bytes(sram_bytes)
-            command.extend(("--sram", str(sram)))
-        if resume_data is not None:
-            state, png, probe = resume_data
-            staged_ckpt = rom.with_name(CHECKPOINT_NAME)
-            staged_ckpt.write_bytes(state)
-            savestate_guard.stamp_savestate_sidecar(staged_ckpt, rom_path=rom)
-            rom.with_name("resume.png").write_bytes(png)
-            rom.with_name("resume-probe.json").write_text(json.dumps(probe))
         # A series starts this supervisor as its own group leader and owns
         # cleanup of every child in that group, including shim compilers.
         series_group = os.environ.get("OOS_CAMPAIGN_SERIES_PGID")
@@ -756,13 +763,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--label", help="Name this standalone session and its saved state")
     parser.add_argument("--lakesnes", type=Path, help="LakeSnes source checkout")
     parser.add_argument("--expected-rom-sha256", help="Require the staged cartridge to match this digest")
-    parser.add_argument("--sram", type=Path, help="Optional caller-supplied cartridge SRAM")
+    parser.add_argument("--sram", type=Path, help="Legacy seed argument; agent campaigns require blank SRAM")
+    parser.add_argument("--capture-overworld-edges", action=argparse.BooleanOptionalAction, default=None,
+                        help="Passively record outdoor crossings during this episode and bind them to its controls")
     parser.add_argument("--export-checkpoint", action="store_true",
                         help="Retain a local LakeSnes checkpoint and its compatible receipt")
     parser.add_argument("--resume-from", type=Path, metavar="RUN_JSON",
-                        help="Restore the verified checkpoint exported by a previous run")
+                        help="Replay a previous fresh-file campaign from power-on using its recorded controls")
     parser.add_argument("--fresh-memory", action="store_true",
-                        help="Resume state with empty player history as a separate experiment")
+                        help="Start a new player history after replaying the controller route")
     parser.add_argument("--export-sram", action="store_true",
                         help="Retain actual cartridge SRAM from the end of the run")
     from campaign_director import add_options
@@ -784,6 +793,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--_session-id", help=argparse.SUPPRESS)
     parser.add_argument("--_wall-deadline", type=float, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.capture_overworld_edges is None:
+        args.capture_overworld_edges = args.mode == "informed"
+    if args.sram:
+        parser.error("Agent campaign play requires blank SRAM and a new file at file select")
     if args.resume_from and (args.sram or args.warmup_frames is not None):
         parser.error("--resume-from excludes --sram and --warmup-frames")
     if args.fresh_memory and (not args.resume_from or args.mode == "scripted"):
@@ -832,8 +845,8 @@ def main() -> int:
             args.out = (args.out or DEFAULT_OUTPUT / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")).resolve()
             if args.out.exists():
                 raise FileExistsError(f"Campaign output already exists: {args.out}")
-            args.export_checkpoint = args.export_sram = True
-            argv = [*argv, "--export-checkpoint", "--export-sram"]
+            args.export_sram = True
+            argv = [*argv, "--export-sram"]
             session = campaign_sessions.start(args.owner, args.label or "Campaign episode", args.out,
                                               args.timeout, args.out / "run.json")
             args._session_id = session

@@ -43,7 +43,7 @@ def resume_receipt(series_path: Path):
     series_path = series_path.resolve(strict=True)
     series = json.loads(series_path.read_text())
     if series.get("schema") != "oracle.campaign-series.v1" or not series.get("resume_receipt"):
-        raise ValueError("The series has no resumable checkpoint to continue")
+        raise ValueError("The series has no completed controller receipt to continue")
     relative = Path(series["resume_receipt"])
     receipt = (series_path.parent / relative).resolve(strict=True)
     if relative.is_absolute() or not receipt.is_relative_to(series_path.parent):
@@ -64,7 +64,8 @@ def recent_resume(parent: Path, args):
             continue
         receipt = resume_receipt(path)
         run = json.loads(receipt.read_text())
-        if run["rom"]["sha256"] == sha and run.get("checkpoint"):
+        if run["rom"]["sha256"] == sha and run.get("start", {}).get("kind") in (
+                "cold_boot_blank_sram", "cold_boot_replayed_controller_inputs"):
             return receipt
     return None
 # The episode worker joins this new process group. Campaign Play retains its
@@ -148,12 +149,13 @@ def _run_play(arguments: list[str], log: Path, deadline: float) -> int:
 def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
                   budget: float, *, first: bool) -> list[str]:
     command = [
-        "--rom", str(args.rom), "--out", str(out), "--export-checkpoint", "--export-sram",
+        "--rom", str(args.rom), "--out", str(out), "--export-sram",
         "--mode", args.mode, "--perception", args.perception,
         "--endpoint", args.endpoint, "--model", args.model,
         "--decisions", str(args.decisions), "--max-frames", str(args.max_frames),
         "--timeout", str(budget), "--model-timeout", str(min(args.model_timeout, budget)),
     ]
+    command.append("--capture-overworld-edges" if args.capture_overworld_edges else "--no-capture-overworld-edges")
     from campaign_consult import forward_args
     command.extend(forward_args(args))
     if args.expected_rom_sha256:
@@ -169,8 +171,6 @@ def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
         if first and args.fresh_memory:
             command.append("--fresh-memory")
     else:
-        if args.sram is not None:
-            command.extend(("--sram", str(args.sram)))
         if args.warmup_frames is not None:
             command.extend(("--warmup-frames", str(args.warmup_frames)))
     if args.lakesnes is not None:
@@ -261,12 +261,12 @@ def _record_series(args, out, session):
                 series.update(status="failed", stop_reason="episode_exit",
                               error=f"Episode {index} exited with status {code}")
                 break
-            if run is None or run["status"] != "complete" or not run.get("checkpoint"):
-                raise ValueError(f"Episode {index} did not produce a complete checkpoint receipt")
+            if run is None or run["status"] != "complete":
+                raise ValueError(f"Episode {index} did not produce a complete controller receipt")
             previous = receipt
             series["resume_receipt"] = f"{name}/run.json"
             write_series(out, series)
-            if run.get("initial"):
+            if run.get("checkpoint"):
                 bookmark = episode_dir / "bookmark.json"
                 try:
                     reached = run.get("policy_result", {}).get("status") == "reached"
@@ -358,6 +358,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--local-model", choices=("auto", "2b", "4b"), help="Load and release a cached local vision model")
     parser.add_argument("--review", action="store_true", help="Generate a local evidence review in the same session")
     parser.add_argument("--review-windows", type=int, choices=(1, 2, 3), default=3)
+    parser.add_argument("--capture-overworld-edges", action=argparse.BooleanOptionalAction, default=None,
+                        help="Capture passive, controller-bound outdoor edge traces within each episode")
     parser.add_argument("--storage-mib", type=int, default=128, help="Stop before another episode after this many MiB")
     parser.add_argument("--owner", default=os.environ.get("AFS_AGENT_NAME") or os.environ.get("AGENT_NAME") or "Campaign Playtester",
                         help="Agent or player shown in Oracle Emulator Sessions")
@@ -376,20 +378,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--resume-from", type=Path)
     source.add_argument("--resume-bookmark", type=Path,
-                        help="Continue from a verified LakeSnes bookmark from Emulator Sessions")
+                        help="Legacy snapshot input; use --resume-from with a fresh-file controller receipt")
     source.add_argument("--sram", type=Path)
     source.add_argument("--resume-series", type=Path, help="Continue the most recent completed episode in this series")
     source.add_argument("--continue-latest", action="store_true", help="Continue a compatible unfinished AFS campaign or start fresh")
     args = parser.parse_args(argv)
+    if args.capture_overworld_edges is None:
+        args.capture_overworld_edges = args.mode == "informed"
+    if args.sram or args.resume_bookmark:
+        parser.error("Agent campaign series requires a fresh file; use --resume-from with a fresh-file controller receipt")
     args.expected_rom_sha256 = None
     try:
         if args.pinned_rom:
             args.rom, args.expected_rom_sha256 = bound_rom(Path(os.environ.get("BARISTA_ORACLE_BINDING", "~/.config/barista/oracle-campaign.json")).expanduser())
         if args.resume_series:
             args.resume_from = resume_receipt(args.resume_series)
-        if args.resume_bookmark:
-            from campaign_sessions import resolve_bookmark
-            args.resume_from = resolve_bookmark(args.resume_bookmark, args.rom, args.lakesnes)
     except (KeyError, OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
     if args.out is None:
@@ -408,7 +411,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.continue_latest and args.route:
         parser.error("Use --resume-series to continue a named route")
     if args.continue_latest and args.warmup_frames is not None:
-        parser.error("--continue-latest selects cold warmup or checkpoint restore automatically")
+        parser.error("--continue-latest selects cold warmup or replaying fresh-file controls automatically")
     if navigation and not (args.resume_from or args.continue_latest) and args.warmup_frames is None:
         args.warmup_frames = 1500
     if (bool(args.endpoint) != bool(args.model) or (args.local_model and args.endpoint)

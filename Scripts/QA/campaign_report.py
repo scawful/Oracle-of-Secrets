@@ -22,7 +22,7 @@ else:
 SCHEMA = "oracle.campaign-play.v1"
 STATUSES = ("running", "complete", "failed", "timed_out")
 MODES = ("scripted_control", "model_control", "informed_control")
-STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint", "placed_lakesnes_fixture")
+STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint", "placed_lakesnes_fixture", "cold_boot_replayed_controller_inputs")
 PHASES = (
     "Title / attract screen",
     "File select",
@@ -142,10 +142,11 @@ def load_run(path: Path) -> dict:
                     and number(placement.get("emulator_frame")), "start.placement")
             require(placement.get("provenance", "fixture") in ("fixture", "warp"), "start.placement.provenance")
             require(start.get("timeline_frame") == 0 and start["warmup_frames"] == 0, "start.fixture_frame")
-        if start["kind"] == "resumed_lakesnes_checkpoint":
+        if start["kind"] in ("resumed_lakesnes_checkpoint", "cold_boot_replayed_controller_inputs"):
             source_record(start.get("prior_run"), "start.prior_run")
             require(number(start.get("timeline_frame")), "start.timeline_frame")
-            require(isinstance(start.get("checkpoint"), dict), "start.checkpoint")
+            if start["kind"] == "resumed_lakesnes_checkpoint":
+                require(isinstance(start.get("checkpoint"), dict), "start.checkpoint")
             require(start.get("memory") in ("continued", "fresh_experiment"), "start.memory")
             require(number(start.get("inherited_history_count")), "start.inherited_history_count")
         require(isinstance(run.get("limits"), dict), "limits")
@@ -156,7 +157,7 @@ def load_run(path: Path) -> dict:
         require(number(run.get("decision_count")) and run["decision_count"] == len(steps),
                 "decision_count")
         initial = run.get("initial")
-        timeline_start = start.get("timeline_frame", 0) if start["kind"] == STARTS[2] else 0
+        timeline_start = start.get("timeline_frame", 0) if start["kind"] in (STARTS[2], "cold_boot_replayed_controller_inputs") else 0
         if initial is not None:
             validate_capture(path, initial, "initial", timeline_start)
             require(initial["frame"] == start["warmup_frames"], "initial.frame")
@@ -386,6 +387,8 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                 method = "Debug warp" if placement.get("provenance") == "warp" else "Fixture placement"
                 boot = (f"{method} through entrance `0x{placement['entrance']:02X}` into "
                         f"room `0x{placement['room']:03X}` at setup frame {placement['emulator_frame']}")
+            elif start["kind"] == "cold_boot_replayed_controller_inputs":
+                boot = f"Fresh file; replayed controller inputs to frame {start['timeline_frame']}"
             elif start["kind"] == "resumed_lakesnes_checkpoint":
                 prior = start["prior_run"]
                 boot = (f"Restored checkpoint at timeline frame {start['timeline_frame']}. "
@@ -460,8 +463,30 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
 
 
 def comparison_key(path: Path, run: dict) -> tuple | None:
-    """Group only verified-checkpoint receipts with comparable objectives."""
+    """Group matching controller origins or historical checkpoint inputs by objective."""
     start = run["start"]
+    if start["kind"] == "cold_boot_replayed_controller_inputs":
+        from campaign_controller_replay import bound_parent, chain, require_fresh_inputs
+        policy = run.get("policy") or {}
+        if not run.get("initial") or run["status"] == "running" or not policy.get("until") or policy.get("finish_on_route"):
+            return None
+        rom = run["rom"]["sha256"]
+        runtime = run.get("runtime_sha256")
+        try:
+            require_fresh_inputs(run.get("runtime_inputs"), rom)
+            parent_path, parent = chain(bound_parent(start), rom, runtime)[-1]
+            tail = parent["steps"][-1]["after"] if parent["steps"] else parent["initial"]
+            if start["timeline_frame"] != tail["timeline_frame"] or run["initial"]["state"] != tail["state"]:
+                return None
+            with capture_path(path, run["initial"]).open("rb") as image:
+                initial_sha = hashlib.file_digest(image, "sha256").hexdigest()
+            with capture_path(parent_path, tail).open("rb") as image:
+                if hashlib.file_digest(image, "sha256").hexdigest() != initial_sha:
+                    return None
+        except (ValueError, OSError, KeyError):
+            return None
+        return (rom, start["prior_run"]["sha256"], runtime, initial_sha, start["kind"], start["timeline_frame"],
+                start["memory"], start["inherited_history_count"], policy["until"], json.dumps(tail["state"], sort_keys=True))
     if (start["kind"] != "resumed_lakesnes_checkpoint" or not run.get("initial")
             or run["status"] == "running"):
         return None
@@ -574,8 +599,9 @@ def render_comparison(episodes: list[tuple[Path, dict]], base: Path) -> str:
             continue
         sha, checkpoint = key[:2]
         target = key[-2]
+        origin_label = "Starting controller receipt" if group[0][2]["start"]["kind"] == "cold_boot_replayed_controller_inputs" else "Starting checkpoint"
         lines.extend(("", f"## Matched start · target {literal(target)}", "",
-                      f"ROM `{sha}`. Starting checkpoint `{checkpoint}`.", "",
+                      f"ROM `{sha}`. {origin_label} `{checkpoint}`.", "",
                       "| Episode | Control | Result | Frames | Decisions | Stationary | Revisits | Game Over | HP lost / recovered |",
                       "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |"))
         details = []

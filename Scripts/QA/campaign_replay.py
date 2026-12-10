@@ -12,21 +12,12 @@ import tempfile
 
 from PIL import Image
 
-from campaign_play import (ACTIONS, SRAM_CRYSTALS, fingerprint_runtime, find_lakesnes, load_prior_run,
+from campaign_play import (ACTIONS, SRAM_CRYSTALS, fingerprint_runtime, find_lakesnes,
                            read_source, source_record)
 import campaign_sessions
 from campaign_progression import capture_observer
 from campaign_report import capture_path, load_run
 from lakesnes_gauntlet import LakeSnesRuntime
-
-try:
-    import savestate_guard
-except ImportError:
-    _sg_qa_dir = str(Path(__file__).resolve().parent)
-    if _sg_qa_dir not in sys.path:
-        sys.path.insert(0, _sg_qa_dir)
-    import savestate_guard
-
 
 def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=False):
     path = path.resolve()
@@ -41,6 +32,10 @@ def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=Fals
     stamp = fingerprint_runtime(library)
     if run.get("runtime_sha256", stamp) != stamp:
         raise ValueError("LakeSnes runtime differs from the recording")
+    if sram is not None:
+        raise ValueError("Campaign replay starts at file select with blank SRAM")
+    from campaign_controller_replay import EpisodeClock, chain, replay, require_fresh_inputs
+    episodes = chain(path, run["rom"]["sha256"], stamp)
     report = {"receipt": str(path), "rom_sha256": run["rom"]["sha256"], "runtime_sha256": stamp,
               "status": "verified", "inputs_matched": 0, "pictures_matched": 0}
     def mismatch(capture, field):
@@ -82,56 +77,13 @@ def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=Fals
     monitor = tripwires_mod.make_monitor(tripwires)
     try:
         with LakeSnesRuntime(rom_bytes, lakesnes_dir=library, tripwires=monitor) as runtime:
-            resumed = start["kind"] == "resumed_lakesnes_checkpoint"
-            if resumed:
-                prior_path = Path(start["prior_run"]["source"])
-                encoded = read_source(prior_path, 32 * 1024**2)
-                if source_record(prior_path, encoded)["sha256"] != start["prior_run"]["sha256"]:
-                    raise ValueError("The parent receipt has changed")
-                prior_start, saved, image, _, _ = load_prior_run(prior_path, rom_bytes, stamp)
-                if image != capture_path(path, run["initial"]).read_bytes():
-                    raise ValueError("The inherited first picture differs from the parent checkpoint")
-                prior_doc = json.loads(encoded)
-                prior_ckpt = prior_path.parent / prior_start["checkpoint"]["path"]
-                prior_meta = {
-                    "rom_sha256": prior_doc["rom"]["sha256"],
-                    "state_sha256": prior_start["checkpoint"]["sha256"],
-                }
-                savestate_guard.require_matching_savestate(
-                    prior_ckpt,
-                    rom_sha256=runtime.rom_sha256,
-                    metadata=prior_meta,
-                )
-                runtime.load_state(saved, state_path=prior_ckpt, metadata=prior_meta)
-            elif start["kind"] == "placed_lakesnes_fixture":
-                # The zero-input fixture defines a starting point. The setup is
-                # recorded separately in its survey. Only its saved state is checked here.
-                if run["steps"] or not run.get("checkpoint"):
-                    raise ValueError("A fixture origin requires a zero-input placement checkpoint")
-                fix_start, saved, _, _, _ = load_prior_run(path, rom_bytes, stamp)
-                fix_ckpt = path.parent / fix_start["checkpoint"]["path"]
-                fix_meta = {
-                    "rom_sha256": run["rom"]["sha256"],
-                    "state_sha256": fix_start["checkpoint"]["sha256"],
-                }
-                savestate_guard.require_matching_savestate(
-                    fix_ckpt,
-                    rom_sha256=runtime.rom_sha256,
-                    metadata=fix_meta,
-                )
-                runtime.load_state(saved, state_path=fix_ckpt, metadata=fix_meta)
-                resumed = True
-                report["scope"] = "restored fixture observation"
+            if len(episodes) > 1:
+                replay(runtime, episodes[:-1], ACTIONS)
+                runtime = EpisodeClock(runtime)
             else:
-                if start["kind"] == "cold_boot_supplied_sram":
-                    seed = read_source(sram or Path(start["sram"]["source"]), 1024**2)
-                    if hashlib.sha256(seed).hexdigest() != start["sram"]["sha256"] or not runtime.load_sram(seed):
-                        raise ValueError("The supplied starting SRAM differs from the recording")
-                elif start["kind"] != "cold_boot_blank_sram":
-                    raise ValueError("Unsupported campaign replay starting point")
                 runtime.reset(hard=True)
-                runtime.step(start["warmup_frames"])
-            if not match(runtime, run["initial"], rendered=not resumed):
+            runtime.step(start["warmup_frames"])
+            if not match(runtime, run["initial"]):
                 return report
             if progress:
                 progress(0, run, run["initial"])
@@ -150,6 +102,7 @@ def verify(path, rom, *, lakesnes=None, sram=None, progress=None, tripwires=Fals
                 count = report["inputs_matched"]
                 if progress and (count % 64 == 0 or count == len(run["steps"])):
                     progress(count, run, event["after"])
+            require_fresh_inputs(runtime.input_evidence, runtime.rom_sha256)
     finally:
         report.update(tripwires_mod.receipt_summary(monitor))
         if tripwires_mod.tripped(monitor):
