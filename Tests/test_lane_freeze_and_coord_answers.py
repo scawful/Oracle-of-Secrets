@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -56,6 +58,33 @@ class LaneFreezeTests(unittest.TestCase):
             encoding="utf-8",
         )
         return project, editable, playable, selection
+
+    def test_lane_status_rejects_other_rom_and_lane_proofs(self) -> None:
+        from Tests.test_dungeon_proof import _png_rgb, _settled_timeline, dp
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project, editable, playable, selection = self._bundle(root)
+            handoff = root / "handoff"
+            handoff.mkdir()
+            (handoff / "FREEZE.md").write_text("test freeze")
+            png = handoff / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            gameplay_cartridge.record_lane(name="demo-lane", project=project,
+                                          editable=editable, playable=playable, path=selection)
+            for sha, lane, expected in (("a" * 64, "demo-lane", False),
+                                        (_sha(playable.read_bytes()), "old-lane", False),
+                                        (_sha(playable.read_bytes()), "demo-lane", True)):
+                proof = dp.build_receipt(lane=lane, rom_sha=sha, srm_sha="b" * 64,
+                                        steps=["door"], timeline=_settled_timeline(),
+                                        room_before=0, room_after=0x56, bright=15,
+                                        png_paths=[str(png)], door_crossed=True)
+                (handoff / "dungeon_proof.json").write_text(json.dumps(proof))
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    rc = oos_coord.main(["lane-status", "--name", "demo-lane", "--selection",
+                                         str(selection), "--handoff-dir", str(handoff), "--json"])
+                self.assertEqual(rc, 0)  # Lane validity and proof status remain separate.
+                self.assertEqual(json.loads(output.getvalue())["dungeon_proof"]["ok"], expected)
 
     def test_record_lane_and_invalidate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,6 +167,30 @@ class CoordAnswersTests(unittest.TestCase):
 
 
 class CloseDungeonProofGateTests(unittest.TestCase):
+    def test_close_binds_proof_to_handoff_rom(self) -> None:
+        from Tests.test_dungeon_proof import _png_rgb, _settled_timeline, dp
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            handoff = root / "handoff"
+            handoff.mkdir()
+            png = handoff / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            proof = dp.build_receipt(lane="test-lane", rom_sha="a" * 64, srm_sha="b" * 64,
+                                    steps=["door"], timeline=_settled_timeline(),
+                                    room_before=0, room_after=0x56, bright=15,
+                                    png_paths=[str(png)], door_crossed=True)
+            (handoff / "dungeon_proof.json").write_text(json.dumps(proof))
+            for sha, expected in (("c" * 64, 1), ("a" * 64, 0)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    common = ["--dir", str(root / "coord")]
+                    rc = oos_coord.main(common + ["handoff", "--id", "test", "--from", "test",
+                                                  "--next", "review", "--topic", "door_crossed",
+                                                  "--summary", "test proof", "--rom-sha256", sha,
+                                                  "--handoff-path", str(handoff)])
+                    self.assertEqual(rc, 0)
+                    rc = oos_coord.main(common + ["close", "--id", "test", "--owner", "test"])
+                self.assertEqual(rc, expected)
+
     def test_close_refuses_climb_claim_without_proof(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

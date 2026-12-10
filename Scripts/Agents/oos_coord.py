@@ -450,7 +450,9 @@ def _handoff_text_claims_climb_door(*parts: str | None) -> bool:
     return bool(_CLIMB_DOOR_CLAIM_RE.search(blob))
 
 
-def _find_passing_dungeon_proof(handoff_dir: Path) -> tuple[Path | None, list[str]]:
+def _find_passing_dungeon_proof(
+    handoff_dir: Path, *, expected_rom_sha: str | None = None, expected_lane: str | None = None,
+) -> tuple[Path | None, list[str]]:
     """Return (path, fail_reasons) for a passing oos.dungeon_proof.v1 under handoff_dir."""
     try:
         qa = Path(__file__).resolve().parents[1] / "QA"
@@ -463,6 +465,8 @@ def _find_passing_dungeon_proof(handoff_dir: Path) -> tuple[Path | None, list[st
     handoff_dir = handoff_dir.expanduser()
     if not handoff_dir.is_dir():
         return None, [f"handoff dir missing: {handoff_dir}"]
+    if not isinstance(expected_rom_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_rom_sha):
+        return None, ["proof lookup requires the target ROM SHA-256 (handoff --rom-sha256 or registered lane)"]
 
     candidates: list[Path] = []
     for name in (
@@ -492,6 +496,12 @@ def _find_passing_dungeon_proof(handoff_dir: Path) -> tuple[Path | None, list[st
             last_reasons = [f"{path}: {exc}"]
             continue
         if not isinstance(data, dict) or data.get("schema") != "oos.dungeon_proof.v1":
+            continue
+        if str(data.get("rom_sha", "")).lower() != expected_rom_sha.lower():
+            last_reasons = [f"{path}: proof ROM SHA does not match target {expected_rom_sha}"]
+            continue
+        if expected_lane is not None and data.get("lane") != expected_lane:
+            last_reasons = [f"{path}: proof lane does not match {expected_lane}"]
             continue
         verdict = _dungeon_proof.validate_receipt(data)
         if verdict.get("passed"):
@@ -532,7 +542,9 @@ def cmd_close(args: argparse.Namespace) -> int:
                     file=sys.stderr,
                 )
                 return 1
-            proof_path, reasons = _find_passing_dungeon_proof(scan_dir)
+            proof_path, reasons = _find_passing_dungeon_proof(
+                scan_dir, expected_rom_sha=h.get("rom_sha256"),
+            )
             if proof_path is None:
                 print(
                     "QA-016: refusing close — " + "; ".join(reasons),
@@ -994,7 +1006,9 @@ def cmd_lane_status(args: argparse.Namespace) -> int:
             problems = list(status.get("problems") or [])
             problems.append(f"missing FREEZE.md: {freeze}")
             status["problems"] = problems
-        proof_path, reasons = _find_passing_dungeon_proof(handoff_dir)
+        proof_path, reasons = _find_passing_dungeon_proof(
+            handoff_dir, expected_rom_sha=status.get("playable_sha256"), expected_lane=args.name,
+        )
         if proof_path is None:
             warnings.append("no passing oos.dungeon_proof.v1 under handoff dir")
             status["dungeon_proof"] = {"ok": False, "reasons": reasons}

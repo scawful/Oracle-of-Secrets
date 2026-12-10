@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,32 @@ def _settled_timeline(room: int = 0x56) -> list[dict]:
 
 
 class VerifyClaimDungeonProofGateTests(unittest.TestCase):
+    def test_cli_binds_attached_proof_to_claim_rom_and_lane(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            png = root / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            proof = dp.build_receipt(
+                lane="test-lane", rom_sha=ROM_SHA, srm_sha=SRM_SHA,
+                steps=["door"], timeline=_settled_timeline(), room_before=0,
+                room_after=0x56, bright=15, png_paths=[str(png)], door_crossed=True,
+            )
+            (root / "dungeon_proof.json").write_text(json.dumps(proof))
+            path = root / "receipt.json"
+            for sha, lane, expected in (("c" * 64, "test-lane", 1),
+                                         (ROM_SHA, "other-lane", 1),
+                                         (ROM_SHA, "test-lane", 0),
+                                         (None, "test-lane", 1)):
+                with self.subTest(sha=sha, lane=lane):
+                    path.write_text(json.dumps({"passed": True, "door_crossed": True,
+                                                "rom_sha256": sha, "lane": lane}))
+                    result = subprocess.run(
+                        [sys.executable, str(REPO / "Scripts/QA/verify_claim_receipt.py"),
+                         "--receipt", str(path), "--json"], capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["passed"], expected == 0)
+
     def test_claim_without_proof_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

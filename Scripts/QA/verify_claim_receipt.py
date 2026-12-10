@@ -708,6 +708,22 @@ def check_dungeon_proof(
         )
 
     assert proof_obj is not None
+    expected_shas = [raw_data.get("rom_sha256"), raw_data.get("rom_sha")]
+    checked_rom = report.checked_rom or {}
+    expected_shas.extend(checked_rom.get(key) for key in ("actual_rom_sha256", "build_output_sha256"))
+    expected_shas = [sha for sha in expected_shas if sha is not None]
+    if not expected_shas:
+        report.fail("QA-016: claim must identify its ROM SHA-256 before attaching a dungeon proof")
+    for expected in expected_shas:
+        if not isinstance(expected, str) or not SHA256_RE.fullmatch(expected):
+            report.fail("QA-016: claim ROM SHA-256 must be 64 hexadecimal characters")
+        elif str(proof_obj.get("rom_sha", "")).lower() != expected.lower():
+            report.fail(f"QA-016: dungeon proof ROM SHA mismatch: proof={proof_obj.get('rom_sha')} claim={expected}")
+    if raw_data.get("lane") and proof_obj.get("lane") != raw_data["lane"]:
+        report.fail("QA-016: dungeon proof lane does not match claim lane")
+    for marker in ("climb_proven", "door_crossed"):
+        if raw_data.get(marker) is True and proof_obj.get(marker) is not True:
+            report.fail(f"QA-016: attached dungeon proof does not establish {marker}")
     verdict = _dungeon_proof.validate_receipt(proof_obj)
     if not verdict.get("passed"):
         reasons = verdict.get("fail_reasons") or ["validation failed"]
