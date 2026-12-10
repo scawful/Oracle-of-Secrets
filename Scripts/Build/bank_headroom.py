@@ -14,8 +14,9 @@ never failed: they are packed up to fixed owners, and the assert already stops
 an overflow. A report bank that a flag set leaves out is skipped. Text after
 "bytes", such as "(before Weather $6BB600)", is allowed.
 
-Only bare "BankNN Free Space:" lines are read. Prefixed lines such as
-"OOSI Bank69 ..." or "ExpandedObjects Bank73 ..." are not.
+Named D8 boss slices are reported separately from bank-level lines. Several
+slices can share a bank, including the storm tail above the $79 sprite pool.
+They retain their assembler limit assertions and do not affect the exit code.
 
 Editor-owned banks ($20, $25-$28, $3E/$3F: maps, Tile32, collision, rooms)
 are not read here. Their headroom belongs to yaze data and is not code space.
@@ -29,16 +30,24 @@ REPORT_BANKS = ("2B", "2C", "2D", "34", "6B", "79")
 WARN_BELOW = 512
 FAIL_BELOW = 64
 LINE = re.compile(r"^Bank([0-9A-Fa-f]{2}) Free Space: (-?\d+) bytes\b.*$")
+BOSS_SLICE = re.compile(
+    r"^Bank([0-9A-F]{2}) (D8 [\w+ ]+|BossFx\+D8Fx) End:\s*"
+    r"[0-9A-Fa-f]{6} \((-?\d+) B free\b[^)]*\)$"
+)
 EDITOR_NOTE = "editor-owned banks not checked (yaze data, not code)"
 
 
 def parse(text):
-    """Return {bank: bytes}. The last line per bank wins (reassembly reruns)."""
+    """Return bytes by bank or named slice, using the last print for each."""
     free = {}
     for line in text.splitlines():
         m = LINE.match(line.strip())
         if m:
             free[m.group(1).upper()] = int(m.group(2))
+            continue
+        m = BOSS_SLICE.fullmatch(line.strip())
+        if m:
+            free[f"{m[1]} {m[2]}"] = int(m[3])
     return free
 
 
@@ -61,6 +70,11 @@ def evaluate(free, warn_below=WARN_BELOW, fail_below=FAIL_BELOW):
         if bank in free:
             n = free[bank]
             parts.append(f"${bank} {n} B" + (" LOW" if n < warn_below else ""))
+            if bank == "79":
+                parts[-1] += " (sprite overflow)"
+    for name, n in free.items():
+        if " " in name:
+            parts.append(f"${name} {n} B")
     verdict = "FAIL" if failed else ("WARN" if warned else "OK")
     summary = (f"bank headroom {verdict}: " + ", ".join(parts)
                + f" (warn <{warn_below} B, fail <{fail_below} B; {EDITOR_NOTE})")

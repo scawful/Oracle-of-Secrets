@@ -61,6 +61,21 @@ class BankHeadroomTest(unittest.TestCase):
                         "Bank07 Free Space: 07FF3A\n")
         self.assertEqual(free, {})
 
+    def test_boss_slices_keep_distinct_owners_and_do_not_change_gate(self):
+        log = ("Bank30 Free Space: 900 bytes\nBank31 Free Space: 900 bytes\n"
+               "Bank32 Free Space: 900 bytes\nBank79 Free Space: 25019 bytes\n"
+               "Bank79 D8 storm End: 79FFF9 (7 B free in Bank $79 tail)\n"
+               "Bank2E D8 core slot End: 2EBFFE (2 B free before $2EC000)\n"
+               "Bank2E D8 art+draw End: 2EFFF1 (15 B free in Bank $2E)\n"
+               "Bank79 D8 storm End: 79FFFA (6 B free in Bank $79 tail)\n")
+        code, summary = bh.evaluate(bh.parse(log))
+        self.assertEqual(code, 0)
+        self.assertIn("$79 25019 B (sprite overflow)", summary)
+        self.assertIn("$79 D8 storm 6 B", summary)
+        self.assertNotIn("$79 D8 storm 7 B", summary)
+        self.assertIn("$2E D8 core slot 2 B", summary)
+        self.assertIn("$2E D8 art+draw 15 B", summary)
+
     def test_summary_says_editor_banks_are_not_checked(self):
         _, summary = bh.evaluate({"30": 900, "31": 900, "32": 900})
         self.assertIn("editor-owned banks not checked", summary)
