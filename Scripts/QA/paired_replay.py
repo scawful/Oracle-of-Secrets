@@ -1958,6 +1958,7 @@ def _execute_worker(
         "title": scenario["title"],
         "mode": scenario["mode"],
         "srm_seed": str(srm_seed),
+        "eligible_for_campaign_proof": False,
         "seed_audit": seed_audit,
         "ok": overall_ok,
         "comparison_strip": strip_info,
@@ -2011,7 +2012,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
+    ap.add_argument("--fixture-diagnostic", action="store_true",
+                    help="Run a scoped seeded scenario. Use campaign_replay.py for fresh controller-route proof.")
     args = ap.parse_args(argv)
+    if not args.validate_only and not args.fixture_diagnostic:
+        ap.error("Paired scenarios use prepared starts. Use campaign_replay.py for new agent route qualification.")
 
     scenario_path = args.scenario.expanduser().resolve()
     try:
@@ -2097,6 +2102,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.executable,
         str(Path(__file__).resolve()),
         "--_worker",
+        "--fixture-diagnostic",
         "--landed-rom",
         str(landed_rom),
         "--scenario",

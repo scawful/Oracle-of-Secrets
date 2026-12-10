@@ -19,6 +19,12 @@ def entrance(entrance_id, room_id, map_id):
 
 
 class CampaignSurveyTest(unittest.TestCase):
+    def test_default_agent_run_rejects_fixture_before_rom_access(self):
+        with self.assertRaises(SystemExit) as stopped, patch.object(survey, "survey") as worker:
+            survey.main(["--rom", "unopened.sfc", "--out", "unused"])
+        self.assertEqual(stopped.exception.code, 2)
+        worker.assert_not_called()
+
     def setUp(self):
         self.graph = {"dungeon_item_timeline": {
             "D3_kalyxo": {"name": "Kalyxo Castle", "entrance_room": "0x56", "overworld_map": "0x0B"},
@@ -62,7 +68,7 @@ class CampaignSurveyTest(unittest.TestCase):
             rom = path / "rom.sfc"
             rom.write_bytes(b"wrong source bytes")
             with patch.object(survey, "LakeSnesRuntime") as runtime:
-                code = survey.main(["--rom", str(rom), "--rom-sha256", "0" * 64,
+                code = survey.main(["--fixture-diagnostic", "--rom", str(rom), "--rom-sha256", "0" * 64,
                                     "--out", str(path / "new")])
             self.assertEqual(code, 1)
             runtime.assert_not_called()

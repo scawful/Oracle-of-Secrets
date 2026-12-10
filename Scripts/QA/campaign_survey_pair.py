@@ -73,7 +73,7 @@ def batch(args, stops, seeds, out, rom_hash, started, deadline, report) -> None:
             budget = int(deadline - time.monotonic() - CLEANUP_SECONDS)
             if budget < 1:
                 raise TimeoutError("No wall time remains for a stop")
-            command = [sys.executable, str(SURVEY), "--rom", str(args.rom),
+            command = [sys.executable, str(SURVEY), "--fixture-diagnostic", "--rom", str(args.rom),
                        "--rom-sha256", rom_hash, "--stops", stop, "--out", str(out / stop),
                        "--timeout", str(budget)]
             if args.lakesnes:
@@ -132,7 +132,11 @@ def main(argv=None) -> int:
     seeds = parser.add_mutually_exclusive_group()
     seeds.add_argument("--seed-manifest", type=Path)
     seeds.add_argument("--resume-from", type=Path)
+    parser.add_argument("--fixture-diagnostic", action="store_true",
+                        help="Run paired fixture diagnostics. Use campaign_play.py for ordinary agent playtests.")
     args = parser.parse_args(argv)
+    if not args.fixture_diagnostic:
+        parser.error("Paired surveys use placed fixtures. Use campaign_play.py for fresh agent playtests.")
     if not 5 <= args.timeout <= MAX_WALL_SECONDS:
         parser.error(f"--timeout must be 5–{MAX_WALL_SECONDS} seconds")
     try:
@@ -161,7 +165,7 @@ def main(argv=None) -> int:
         mode = "parallel"
     started = time.monotonic()
     deadline = started + args.timeout
-    report = {"schema": "oracle.campaign-survey-pair.v1", "rom_sha256": rom_hash,
+    report = {"schema": "oracle.campaign-survey-pair.v1", "eligible_for_campaign_proof": False, "rom_sha256": rom_hash,
               "mode": mode, "memory_free_percent": free, "minimum_free_percent": MIN_FREE_PERCENT,
               "timeout_seconds": args.timeout, "workers": {}, "status": "incomplete"}
 

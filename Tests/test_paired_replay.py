@@ -318,7 +318,7 @@ class PairedReplayTest(unittest.TestCase):
             return {"success": True}
         bridge.send_command.side_effect = command
         bridge.screenshot.return_value = _make_frame(self.tmp / "frame.png", (4, 5, 6)).read_bytes()
-        args = ["--_worker", "--scenario", str(scenario), "--landed-rom", str(rom),
+        args = ["--fixture-diagnostic", "--_worker", "--scenario", str(scenario), "--landed-rom", str(rom),
                 "--out-dir", str(self.tmp / "run")]
         if seed:
             args += ["--srm-seed", str(seed)]

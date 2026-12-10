@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "source": "Reference route from Data/guide/beta_guide_overrides.json and the Oracle Planning Board item tracker, December 10 2026. Typical capacity uses Scripts/QA/stop_saves.py HEARTS. Two hearts either side are sensitivity scenarios, clipped to 3..20. Current HP and magic include depleted arrivals. Alternate mail tiers include earlier equipment for comparison. Same-beat optional items require their own acquisition. The model assumes earlier listed dungeons were cleared.",
+  "actions": [
+    {"name":"Clockwork Beetle launch","item":"beetle","magic_cost":[2,2,2],"repetition_limit":64,"source":"Items/col21_items.asm Col21_BeetleMpCost, meter-only budget across launches"},
+    {"name":"Hurricane additional revolution","item":"greatblade","magic_cost":[16,8,8],"repetition_limit":4,"source":"Items/heavy_sword.asm HeavySword_HurricaneEndCheck, one charged spin"},
+    {"name":"Tempest Harp invocation","item":"tempest_harp","magic_cost":[6,6,6],"repetition_limit":21,"source":"Items/col21_items.asm Col21_TempestMpCost, meter-only budget across invocations"}
+  ],
+  "stops": {
+    "S1": {
+      "name": "Shrine of Wisdom",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod"],
+      "earned_inside": ["flippers", "wisdom_pendant"],
+      "capacity_hearts": [4,6,8],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green"],
+      "magic_upgrades": ["normal"]
+    },
+    "S2": {
+      "name": "Shrine of Power",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring"],
+      "earned_inside": ["power_glove", "power_pendant"],
+      "capacity_hearts": [6,8,10],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue"],
+      "magic_upgrades": ["normal", "half"]
+    },
+    "S3": {
+      "name": "Shrine of Courage",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod", "power_glove", "power_pendant", "goron_mask", "hammer", "bombchu", "somaria", "master_sword"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring", "titans_mitt", "red_boom", "greatblade", "stone_mask"],
+      "earned_inside": ["red_mail", "courage_pendant"],
+      "capacity_hearts": [9,11,13],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue"],
+      "magic_upgrades": ["normal", "half"]
+    },
+    "FORT": {
+      "name": "Fortress of Secrets",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod", "power_glove", "power_pendant", "goron_mask", "hammer", "bombchu", "somaria", "master_sword", "red_mail", "courage_pendant", "sky_soaring", "tempest_harp", "mirror_shield"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring", "titans_mitt", "red_boom", "greatblade", "stone_mask", "quarter_magic", "fd_mask"],
+      "earned_inside": ["portal_rod", "silver_bow"],
+      "capacity_hearts": [11,13,15],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue", "red"],
+      "magic_upgrades": ["normal", "half", "quarter"]
+    },
+    "D1": {
+      "name": "Mushroom Grotto",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar"],
+      "optional_items": ["bottle1"],
+      "earned_inside": ["lamp", "slingshot", "mushroom"],
+      "capacity_hearts": [3,3,5],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green"],
+      "magic_upgrades": ["normal"]
+    },
+    "D2": {
+      "name": "Tail Palace",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood"],
+      "earned_inside": ["feather"],
+      "capacity_hearts": [3,4,6],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green"],
+      "magic_upgrades": ["normal"]
+    },
+    "D3": {
+      "name": "Kalyxo Castle",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring"],
+      "earned_inside": ["meadow_blade", "bow"],
+      "capacity_hearts": [3,5,7],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green"],
+      "magic_upgrades": ["normal"]
+    },
+    "D4": {
+      "name": "Zora Temple",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time"],
+      "earned_inside": ["hookshot", "zora_mask"],
+      "capacity_hearts": [4,6,8],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green"],
+      "magic_upgrades": ["normal"]
+    },
+    "D5": {
+      "name": "Glacia Estate",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod"],
+      "earned_inside": ["fire_rod"],
+      "capacity_hearts": [5,7,9],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue"],
+      "magic_upgrades": ["normal", "half"]
+    },
+    "D6": {
+      "name": "Goron Mines",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod", "power_glove", "power_pendant", "goron_mask"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring"],
+      "earned_inside": ["hammer", "bombchu"],
+      "capacity_hearts": [7,9,11],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue"],
+      "magic_upgrades": ["normal", "half"]
+    },
+    "D7": {
+      "name": "Dread Galleon",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod", "power_glove", "power_pendant", "goron_mask", "hammer", "bombchu"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring", "titans_mitt", "red_boom", "greatblade"],
+      "earned_inside": ["somaria"],
+      "capacity_hearts": [8,10,12],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue"],
+      "magic_upgrades": ["normal", "half"]
+    },
+    "D8": {
+      "name": "Aether Spire",
+      "available_items": ["fighter_gear", "moon_pearl", "gust_jar", "lamp", "slingshot", "powder", "ocarina_epona", "song_healing", "deku_mask", "feather", "boots", "book", "lens", "song_soaring", "meadow_blade", "bow", "mirror", "flippers", "wisdom_pendant", "hookshot", "zora_mask", "song_storms", "fire_rod", "power_glove", "power_pendant", "goron_mask", "hammer", "bombchu", "somaria", "master_sword", "red_mail", "courage_pendant", "sky_soaring", "tempest_harp"],
+      "optional_items": ["bottle1", "blue_boom", "bunny_hood", "wolf_mask", "power_ring", "fire_shield", "bottle2", "fishing_rod", "song_time", "song_tides", "blue_mail", "switch_hook", "charge_ring", "frog_mask", "byrna", "beetle", "mana_ring", "half_magic", "ice_rod", "garo_mask", "whisp_ring", "titans_mitt", "red_boom", "greatblade", "stone_mask", "quarter_magic", "fd_mask"],
+      "earned_inside": ["mirror_shield"],
+      "capacity_hearts": [10,12,14],
+      "minimum_current_hp": 1,
+      "magic_meter": [0,128],
+      "mail": ["green", "blue", "red"],
+      "magic_upgrades": ["normal", "half", "quarter"]
+    }
+  }
+}

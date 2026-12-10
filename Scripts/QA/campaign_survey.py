@@ -337,7 +337,8 @@ def survey(args) -> int:
                       "prior_run": setup["prior_run"], "checkpoint_sha256": hashlib.sha256(base).hexdigest()}
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    report = {"schema": SCHEMA, "rom": source_record(source, rom), "runtime_sha256": runtime,
+    report = {"schema": SCHEMA, "eligible_for_campaign_proof": False,
+              "rom": source_record(source, rom), "runtime_sha256": runtime,
               "graph": source_record(GRAPH_PATH, graph_bytes),
               "named_checkpoints": source_record(CHECKPOINTS, checkpoint_bytes),
               "base": base_setup, "stops": rows, "status": "running",
@@ -402,6 +403,8 @@ def survey(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture-diagnostic", action="store_true",
+                        help="Run the isolated historical fixture diagnostic. For agent playtests use campaign_play.py.")
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="Fresh output directory")
     parser.add_argument("--stops", help="Comma-separated stop IDs (default all mapped stops)")
@@ -416,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--owner", default=os.environ.get("AGENT_NAME") or "campaign-survey")
     args = parser.parse_args(argv)
+    if not args.fixture_diagnostic:
+        parser.error("This survey injects a fixture. Start an agent playtest with campaign_play.py on blank SRAM.")
     if not 1 <= args.timeout <= MAX_WALL_SECONDS:
         parser.error(f"--timeout must be 1–{MAX_WALL_SECONDS} seconds")
     try:
