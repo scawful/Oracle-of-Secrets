@@ -98,10 +98,12 @@ org $0EDE29
   ; dungeon-style Root Nexus entrance (Overworld/entrances.asm, Ent $87).
   dw !MakuArchTriggerChar, !MakuArchTriggerChar, $00AD, $00B9
 
-  ; Retire vanilla's Zora-waterfall stair -> Triforce scene (exit $0189).
-  ; Oracle uses $81 for Korok Cove: its $00B9 stairs are ordinary terrain.
-  ; An impossible area disables only that row; the Cove return table is separate.
-  dw $002A, $0017, $000F, $FFFF
+  ; Retire the legacy cemetery-water -> Zora Falls entry (exit $0182) and
+  ; Zora-waterfall stair -> Triforce entry (exit $0189). Oracle uses $81 for
+  ; Korok Cove, entered through the $17 door above; cemetery $00AD water and
+  ; Cove $00B9 stairs are ordinary terrain. Impossible areas disable only
+  ; those entry rows; the Cove return table remains separate and unchanged.
+  dw $002A, $0017, $FFFF, $FFFF
 
   ; Direction Link will face when he enters the special area
   dw $0008, $0008, $0008, $0008

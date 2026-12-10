@@ -74,8 +74,13 @@ class KorokStairTriggerTests(unittest.TestCase):
         tile = int.from_bytes(self.rom[0x75E29:0x75E2B], "little")
         self.dispatch(0x17, tile, 0x182, 0x81)
 
-    def test_zora_entry_still_enters(self):
-        self.dispatch(0x0F, 0xAD, 0x182)
+    def test_cemetery_water_does_not_enter_legacy_zora_falls(self):
+        self.dispatch(0x0F, 0xAD)
+
+    def test_legacy_water_tile_on_other_maps_does_not_enter(self):
+        for area in (0x07, 0x17, 0x1E, 0x2A, 0x81, 0x82):
+            with self.subTest(area=area):
+                self.dispatch(area, 0xAD)
 
     def test_korok_return_trigger_still_leaves(self):
         m = CpuMachine(self.lib, self.rom, self.labels)
