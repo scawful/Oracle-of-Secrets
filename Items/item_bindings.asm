@@ -144,10 +144,19 @@ ItemBindings_Load:
   LDA.b #$00 : STA.l ItemBindingSavedX
 .valid_x
   LDA.l ItemBindingSavedY
+  BEQ .store_y                         ; zero is a real assignment on a v1 file
 .validate_y
+  JSR ItemBindings_ValidateY : BCC .fallback
+  CMP.l ItemBindingSavedX : BNE .store_y
+  PHA : LDA.b #$00 : STA.l ItemBindingSavedX : PLA ; old duplicate: owned Y wins
+  BRA .store_y
+.fallback
+  LDA.b #$01 : CMP.l ItemBindingSavedX : BEQ .boomerang
   JSR ItemBindings_ValidateY : BCS .store_y
-  LDA.b #$01 : JSR ItemBindings_ValidateY : BCS .store_y
-  LDA.b #$02 : JSR ItemBindings_ValidateY : BCS .store_y
+.boomerang
+  LDA.b #$02 : CMP.l ItemBindingSavedX : BEQ .empty
+  JSR ItemBindings_ValidateY : BCS .store_y
+.empty
   LDA.b #$00
 .store_y
   STA.l ItemBindingSavedY : STA.l ItemBindingCursor
@@ -168,12 +177,17 @@ ItemBindings_SetCursor:
   PLP : CLC : RTL
 }
 
-; Assign current cursor to named button. C=accepted. Neither mutates an active
-; action or other binding. Duplicate assignments intentionally allowed.
+; Assign an owned logical cell. When taking the other button's cell, move
+; the displaced binding across if eligible, otherwise leave that side empty.
+; Compare cells before mapping to shared action IDs. In-flight latches survive.
 ItemBindings_AssignY:
 {
   PHP : SEP #$20
   LDA.l ItemBindingCursor : JSR ItemBindings_Validate : BCC .no
+  CMP.l ItemBindingSavedX : BNE .store
+  LDA.l ItemBindingSavedY : JSR ItemBindings_Displaced
+  STA.l ItemBindingSavedX : LDA.l ItemBindingCursor
+.store
   STA.l ItemBindingSavedY
   PLP : SEC : RTL
 .no
@@ -183,10 +197,25 @@ ItemBindings_AssignX:
 {
   PHP : SEP #$20
   LDA.l ItemBindingCursor : JSR ItemBindings_Validate : BCC .no
+  CMP.l ItemBindingSavedY : BNE .store
+  LDA.l ItemBindingSavedX : JSR ItemBindings_Displaced
+  STA.l ItemBindingSavedY : LDA.l ItemBindingCursor
+.store
   STA.l ItemBindingSavedX
   PLP : SEC : RTL
 .no
   PLP : CLC : RTL
+}
+
+; The destination's former cell may have disappeared since it was bound.
+ItemBindings_Displaced:
+{
+  CMP.l ItemBindingCursor : BEQ .empty
+  JSR ItemBindings_Validate : BCS .done
+.empty
+  LDA.b #$00
+.done
+  RTS
 }
 
 ; A low must be exactly 1: current dispatcher grants starting a new action.

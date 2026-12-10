@@ -6,6 +6,12 @@ Items/item_bindings_dispatch.asm, Menu/menu_hud_codex.asm, Menu_Bindings_Input,
 QuestSongs_Frame, and Ocarina_SongLearned_Long / Ocarina_ValidSong_Long) and
 executes them on LakeSnes's compiled 65816 CPU.
 
+For the five exclusive-binding checks on a complete compiled cartridge, set
+OOS_BINDING_TEST_ROM, OOS_BINDING_TEST_SYM and OOS_BINDING_TEST_SHA256, then run
+`python3 -m unittest discover -s Tests -p test_xbind_extended_items_compiled.py -k exclusive`.
+That CPU control stubs the inventory repaint. The other routines use the
+specified ROM bytes and WLA symbols. The default uses the synthetic harness.
+
 Covers every newly X-bindable item and runtime edge case:
 1. Bottles 1-4 ($06, $0C, $12, $18 -> Action $0B):
    - X binding, X press latches and syncs BottleIndex ($7EF34F) to 1..4.
@@ -53,6 +59,7 @@ Covers every newly X-bindable item and runtime edge case:
 from __future__ import annotations
 
 import ctypes as C
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -144,7 +151,8 @@ def assemble_harness(folder: Path) -> tuple[bytes, dict[str, int]]:
 
     song_learned = extract_block(ocarina_path, "Ocarina_SongLearned_Long")
     valid_song = extract_block(ocarina_path, "Ocarina_ValidSong_Long")
-    menu_bind_input = extract_block(bindings_menu_path, "Menu_Bindings_Input")
+    menu_routines = "\n".join(extract_block(bindings_menu_path, name) for name in
+                              ("Menu_Bindings_Open", "Menu_Bindings_Input", "Menu_Bindings_Close"))
     quest_songs_frame = extract_block(cursor_flow_path, "QuestSongs_Frame")
 
     # Menu_ItemIndex and Menu_AddressIndex tables
@@ -199,6 +207,7 @@ ItemBindingLogical = $7E02B4
 ItemBindingAction = $7E02B5
 ItemBindingButton = $7E02B6
 ItemBindingMenuY = $7E02B7
+MenuFlow_ItemsCursor = $7E02BE
 
 org $0DF741
   ; Vanilla Book HUD icons (entry 0 blank, entry 1 Book of Mudora)
@@ -236,7 +245,7 @@ HudCodex_SpanStart:
 incsrc "{ROOT / 'Menu' / 'menu_hud_codex.asm'}"
 assert pc()-HudCodex_SpanStart <= $200
 
-{menu_bind_input}
+{menu_routines}
 incsrc "{ROOT / 'Items' / 'minish_item_size.asm'}"
 """
     asm_file = folder / "harness.asm"
@@ -309,7 +318,8 @@ class XBindFixture(Fixture):
     def call_jsl(self, name: str, *, a: int = 0, x: int = 0, y: int = 0,
                  m8: bool = True, x8: bool = True, db: int = 0x7E, limit: int = 1200) -> int:
         c = self.cpu
-        entry = self.labels[name]
+        entry = self.addr(name)
+        assert entry is not None, f"Missing compiled entry {name}"
         c.mf = m8; c.xf = x8
         c.a = a; c.x = x; c.y = y; c.db = db; c.dp = 0; c.c = False; c.z = False
         sp = c.sp
@@ -348,7 +358,18 @@ class TestExtendedXBindingsCompiled(unittest.TestCase):
         lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
         assert lib is not None
         cls.lib = lib
-        cls.rom, cls.labels = assemble_harness(d / "build")
+        image, symbols = os.environ.get("OOS_BINDING_TEST_ROM"), os.environ.get("OOS_BINDING_TEST_SYM")
+        if bool(image) != bool(symbols):
+            raise ValueError("Supply both OOS_BINDING_TEST_ROM and its OOS_BINDING_TEST_SYM")
+        if image:
+            cls.rom = Path(image).read_bytes()
+            expected = os.environ.get("OOS_BINDING_TEST_SHA256")
+            if expected and hashlib.sha256(cls.rom).hexdigest() != expected:
+                raise ValueError("Compiled binding test cartridge SHA-256 mismatch")
+            cls.labels = {m[3]: int(m[1] + m[2], 16) for m in re.finditer(
+                r"(?m)^([\da-fA-F]{2}):([\da-fA-F]{4}) (\S+)$", Path(symbols).read_text())}
+        else:
+            cls.rom, cls.labels = assemble_harness(d / "build")
 
     @classmethod
     def tearDownClass(cls):
@@ -660,6 +681,92 @@ class TestExtendedXBindingsCompiled(unittest.TestCase):
         self.assertEqual(f.call_byrna_cancel(), 0x08DCCD, "X press must not cancel Y-cast Byrna")
         f.put(0xF4, 0x40); f.put(0xF6, 0x00)
         self.assertEqual(f.call_byrna_cancel(), 0x08DCC2, "Y press must toggle Y-cast Byrna off")
+
+    def open_items(self, y, x, *, remembered=0, owned=()):
+        f = self.make_fx()
+        f.put(0x7EF340, 0)  # Remove the default fixture Bow unless requested.
+        for address in owned:
+            f.put(address, 1)
+        for field, value in (("SavedY", y), ("SavedX", x)):
+            f.put(ITEM_BINDING_ADDRS[field], value)
+        f.put(0x0202, y)
+        f.put(0x7E02BE, remembered)
+        # UI refresh only. All binding, save, close and field input routines
+        # execute from the assembled bytes, including on the supplied cartridge.
+        refresh = f.addr("Menu_RefreshInventoryScreen_Long")
+        self.assertIsNotNone(refresh)
+        f.stubs[refresh] = "Menu_RefreshInventoryScreen_Long"
+        f.call_jsl("Menu_Bindings_Open", db=0x2D)
+        return f
+
+    def press_items(self, f, cursor, *, y=False, a=False, x=False):
+        f.put(0x0202, cursor)
+        f.put(0xF4, 0x40 if y else 0)
+        f.put(0xF6, (0x80 if a else 0) | (0x40 if x else 0))
+        f.call_jsl("Menu_Bindings_Input", db=0x2D)
+        self.assertEqual(f.get(0x0202), cursor, "Binding must preserve the browsed cursor")
+        return f.get(ITEM_BINDING_ADDRS["MenuY"]), f.get(ITEM_BINDING_ADDRS["SavedX"])
+
+    def test_exclusive_lamp_only_transfer_close_and_actual_x_dispatch(self):
+        f = self.open_items(8, 0, owned=(0x7EF34A,))
+        self.assertEqual(self.press_items(f, 8, x=True), (0, 8))
+        self.assertEqual(f.get(0x012F), 0x20)
+        f.call_jsl("Menu_Bindings_Close", db=0x2D)
+        f.call_jsl("Menu_Bindings_Close", db=0x2D)
+        self.assertEqual((f.get(0x0202), f.get(0x7EF3BA), f.get(0x7EF3BB)), (0, 0, 8))
+        f.call_jsl("ItemBindings_AdapterReset")
+        f.call_jsl("ItemBindings_RestoreY")
+        self.assertEqual(f.get(0x0202), 0)
+        # The complete cartridge also contains the vanilla file-load / HUD
+        # refresh caller, including its fallback search for an owned Y item.
+        if f.addr("SearchForEquippedItem_Override") is not None:
+            f.call_jsl("SearchForEquippedItem_Override", db=0x2D, limit=8000)
+            self.assertEqual(f.get(0x0202), 0, "Refreshing the equipped icon must preserve X-only Lamp")
+        f.put(0xF4, 0); f.put(0xF6, 0x40)
+        self.assertEqual(f.call_jsl("ItemBindings_Route"), 0x09, "Unassigned Y permits X Lamp")
+        self.assertTrue(f.cpu.c)
+        self.assertEqual((f.get(0x7E02B4), f.get(0x7E02B6)), (8, 2))
+
+    def test_exclusive_swaps_both_directions_browse_and_x_clear(self):
+        f = self.open_items(8, 1, remembered=1, owned=(0x7EF340, 0x7EF34A))
+        self.assertEqual((f.get(0x0202), f.get(0x7E02B7)), (1, 8))
+        self.assertEqual(self.press_items(f, 1), (8, 1))
+        self.assertEqual(self.press_items(f, 1, y=True), (1, 8))
+        self.assertEqual(self.press_items(f, 1, x=True), (8, 1))
+        self.assertEqual(self.press_items(f, 1, x=True), (8, 0))
+        self.assertEqual(f.get(0x012F), 0x0C)
+        f.call_jsl("Menu_Bindings_Close", db=0x2D)
+        self.assertEqual((f.get(0x0202), f.get(0x7EF3BA), f.get(0x7EF3BB)), (8, 8, 0))
+        f.put(0xF6, 0x40)
+        self.assertEqual(f.call_jsl("ItemBindings_MapPress"), 0x40, "Clearing X restores field-map input")
+
+    def test_exclusive_active_identity_survives_menu_swap(self):
+        f = self.open_items(8, 1, owned=(0x7EF340, 0x7EF34A))
+        f.put(0xF4, 0x40)
+        f.call_jsl("ItemBindings_TryBegin", a=1)
+        self.assertTrue(f.cpu.c)
+        self.assertEqual(self.press_items(f, 1, y=True), (1, 8))
+        self.assertEqual(tuple(f.get(ITEM_BINDING_ADDRS[k]) for k in ("Logical", "Action", "Button")),
+                         (8, 9, 1), "The running Lamp still belongs to the original Y press")
+
+    def test_exclusive_y_or_a_wins_chord_and_unowned_cells_refused(self):
+        for y, a in ((True, False), (False, True), (True, True)):
+            with self.subTest(y=y, a=a):
+                f = self.open_items(8, 1, owned=(0x7EF340, 0x7EF34A))
+                self.assertEqual(self.press_items(f, 1, y=y, a=a, x=True), (1, 8))
+                self.assertFalse(f.get(0xF6) & 0x40, "Consume X after choosing a Y assignment")
+                self.assertEqual(self.press_items(f, 5, y=True), (1, 8))
+                self.assertEqual(self.press_items(f, 5, x=True), (1, 8))
+
+    def test_exclusive_legacy_saved_pair_and_distinct_bottle_cells(self):
+        f = self.open_items(8, 8, owned=(0x7EF34A,))
+        f.call_jsl("ItemBindings_RestoreY")
+        self.assertEqual((f.get(0x0202), f.get(0x7EF3BB)), (8, 0))
+        f.put(0x7EF3BB, 8)  # Repeat the legacy input through the separate load path.
+        f.call_jsl("ItemBindings_Load")
+        self.assertEqual((f.get(0x7EF3B9), f.get(0x7EF3BA), f.get(0x7EF3BB)), (1, 8, 0))
+        f = self.open_items(6, 0x0C, owned=(0x7EF35C, 0x7EF35D))
+        self.assertEqual(self.press_items(f, 0x0C, a=True), (0x0C, 6))
 
     def test_menu_bindings_input_sfx_and_mask_refusal_compiled(self):
         f = self.make_fx()

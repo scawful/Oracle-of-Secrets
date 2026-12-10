@@ -35,7 +35,9 @@ The `Menu_Entry` routine uses a jump table (`.vectors`) to execute different sub
 
 ### 2.2. Item Selection Screen (Left Page)
 
-This is the primary interactive screen where the player selects their Y-button item.
+On the Items page, move the cursor to browse. Press Y or A to equip the highlighted item on Y. Press X to equip it on X. If the item is already on the other button, the two items swap when the displaced item is valid on that button. With only the Lamp, pressing X moves it from Y to X and leaves Y empty. Press X again on the X-bound item to clear X and restore the field-map button.
+
+Each button holds a distinct inventory slot. Two different bottles can be equipped together, even when they contain the same potion. On older saves that assigned one slot to both buttons, the owned item stays on Y and X clears.
 
 -   **Drawing (`DrawYItems`):** This routine is responsible for rendering all 24 item slots. It reads the SRAM address for each slot from `Menu_AddressIndex` (`menu_select_item.asm`), checks if the player owns the item, and then calls `DrawMenuItem`.
 -   **`DrawMenuItem`:** This generic function is the core of the drawing system. It takes an item's SRAM value (e.g., Sword level 0-4) and uses it to look up the correct 16x16 tile data from a large graphics table in `Menu/menu_gfx_table.asm`. This makes the menu highly data-driven.

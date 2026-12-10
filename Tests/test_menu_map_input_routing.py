@@ -34,9 +34,10 @@ class TestMenuMapInputRoutingContracts(unittest.TestCase):
         self.assertNotIn("BIT.b #$80", hscroll, "A must never close the pause menu")
 
         bindings = _routine_body(BINDINGS, "Menu_Bindings_Input")
-        self.assertIn("LDA.b $F4 : BIT.b #$40 : BNE .bind_y", bindings)
-        self.assertIn("LDA.b $F6 : BIT.b #$80 : BEQ .no_y", bindings)
-        self.assertIn("LDA.b #$80 : TRB.b $F6", bindings)
+        # Menu assigns through the shared owners. The compiled tests press
+        # Y, A, X, and chords and verify results against the saved bindings.
+        self.assertIn("JSL ItemBindings_AssignY", bindings)
+        self.assertIn("JSL ItemBindings_AssignX", bindings)
 
     def test_equipment_quest_and_map_pages_close_on_b_or_start_never_a(self):
         quest = _routine_body(QUEST, "Menu_QuestScreen")

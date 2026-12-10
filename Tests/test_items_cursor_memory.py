@@ -465,16 +465,15 @@ class TestItemsCursorMemory(unittest.TestCase):
         self.assertFalse(m.x8)
         self.assertEqual(len(m.stack), 1)
 
-    def test_bindings_input_accepts_both_a_and_y(self):
-        bind_txt = BINDINGS.read_text(encoding="utf-8")
-        lines = parse_routine(bind_txt, "Menu_Bindings_Input", load_flags())
-        self.assertIn("LDA.b $F4", lines)
-        self.assertIn("BIT.b #$40", lines)
-        self.assertIn("BNE .bind_y", lines)
-        self.assertIn("LDA.b $F6", lines)
-        self.assertIn("BIT.b #$80", lines)
-        self.assertIn("TRB.b $F6", lines)
-        self.assertIn("STA.l ItemBindingMenuY", lines)
+    def test_closing_with_empty_y_preserves_browsed_cursor_and_x(self):
+        m = CursorModel(load_flags())
+        m.w8(0x7E0202, 8)  # Browsed Lamp
+        m.w8(0x7E02BE, 8)
+        m.w8(0x7EF3BB, 8) # X remains assigned
+        m.w8(0x7E02B7, 0)
+        m.run("Menu_Bindings_Close")
+        self.assertEqual((m.r8(0x7E0202), m.r8(0x7EF3BA), m.r8(0x7EF3BB), m.r8(0x7E02BE)),
+                         (0, 0, 8, 8))
 
 
 if __name__ == "__main__":

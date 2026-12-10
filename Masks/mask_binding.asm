@@ -68,6 +68,9 @@ endif
   .choose
   LDX.b #$01
   .scan
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE +
+  TXA : CMP.l ItemBindingSavedX : BEQ .next
+  +
   CPX.b #$1E : BEQ .next
   CPX.b #$13 : BCC .check
   CPX.b #$18 : BCC .next

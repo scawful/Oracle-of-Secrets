@@ -325,40 +325,23 @@ endif
   JSL UpdateFluteSong_Long ; restore/validate the saved song on file load
 
   JSL GoldstarInventory_Migrate
+  ; This entry refreshes the gameplay Y item, while Menu_InitItemScreen
+  ; searches for a browse cursor (which may freely land on the X item).
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .select
+  LDA.l ItemBindingSavedX : BEQ .select
+  LDA.w $0202 : BEQ .ready             ; an intentional empty Y survives a refresh
+  CMP.l ItemBindingSavedX : BNE .select
+  LDA.l ItemBindingSavedY : CMP.l ItemBindingSavedX : BNE .restore
+  LDA.b #$00
+  .restore
+  STA.w $0202 : BEQ .ready
+  .select
   JSR Menu_SplitValidateSelection
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .ready
+  LDA.w $0202 : CMP.l ItemBindingSavedX : BNE .ready
+  STZ.w $0202                          ; search found only the X item
+  .ready
   REP #$30 : PLB : RTL
-  LDY.b #$18
-  .next_check
-  LDX.w Menu_AddressLong-1, Y
-  LDA.l $7EF300, X : CMP.b #$00 : BNE .item_available
-  DEY : BPL .next_check
-
-  ; In this case we have no equippable items
-  STZ $0202 : STZ $0203 : STZ $0204
-
-  .we_have_that_item
-  REP #$30
-  PLB
-  RTL
-
-  .item_available
-  ; Is there an item currently equipped (in the HUD slot)?
-  LDA.w $0202 : BNE .alreadyEquipped
-    ; If not, set the equipped item to the Lamp
-    LDA.b #$08 : STA $0202
-
-  .alreadyEquipped
-  JMP .exit
-  .keep_looking
-    JSR GotoNextItem_Local
-  JSL DoWeHaveThisItem_Override : BCC .keep_looking
-  BCS .we_have_that_item
-  JSR TryEquipNextItem_Override
-  .exit
-
-  REP #$30
-  PLB
-  RTL
 }
 
 ; One ring (decisions.org 2026-09-28): saves from before the rule can hold

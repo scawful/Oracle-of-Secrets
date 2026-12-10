@@ -72,39 +72,21 @@ ItemBindings_Route:
   JSR ItemBindings_Admitted : BCS +
     BRL .decline
   +
-  ; Hydrate once per session: AdapterReset leaves the cursor at zero.
-  ; Load directly (not AdapterLoad): any owned Y item still lets X route.
-  ; Load never writes $0202; the lines below set saved Y and cursor from $0202.
-  LDA.l ItemBindingCursor : BNE .hydrated
-  LDA.l $7E0202 : BNE .load_bindings
-    LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BNE +
-      LDA.l ItemBindingSavedVersion : CMP.b #$01 : BEQ .hydrated
-      BRA .load_bindings
-    +
-    CMP.b #$09 : BEQ .hydrated
-if defined("EXTRA_MASKS_DEFINED")
-    CMP.b #$0D : BEQ .hydrated
-endif
+  ; A zero cursor/Y can persist indefinitely when the only item is on X.
+  ; The version, rather than the cursor, identifies an initialized file.
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BEQ .hydrated
+  LDA.l $7E0202 : BNE +
     BRL .decline
-  .load_bindings
+  +
   JSL ItemBindings_Load
   .hydrated
-  ; The menu equips Y through $0202; keep the saved Y equal to it. Load
-  ; restores $0202 from it (ItemBindings_RestoreY) before the HUD rebuild.
-  ; Mounted Horse ($09) and Fierce Deity ($0D) still route X even when Y ($0202) is unassigned.
-  LDA.l $7E0202 : BNE .save_y
-    LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BEQ .zero_y
-    CMP.b #$09 : BEQ .zero_y
-if defined("EXTRA_MASKS_DEFINED")
-    CMP.b #$0D : BEQ .zero_y
-endif
-    BRL .decline
-  .zero_y
-    LDA.b #$00 : STA.l ItemBindingSavedY
-    BRA .after_y
-  .save_y
+  ; Refresh/cycling can update the live Y slot outside the Items page. An
+  ; incidental selection of X's item cannot overwrite the saved Y binding.
+  LDA.l $7E0202 : BEQ .sync_y
+  CMP.l ItemBindingSavedX : BNE .sync_y
+  LDA.l ItemBindingSavedY : STA.l $7E0202
+  .sync_y
   STA.l ItemBindingSavedY : STA.l ItemBindingCursor
-  .after_y
 
   ; 2. Start permission: reuse the R-binding guards plus sword/bunny.
   LDA.w $0301 : ORA.w $037A : BNE .no_start
@@ -272,30 +254,16 @@ endif
 ; Native, D=0, any widths; full A, X/Y and P preserved.
 ItemBindings_RestoreY:
 {
-  PHP : REP #$30 : PHA : PHX
-  SEP #$30
+  PHP : REP #$20 : PHA : SEP #$20
   LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .done
-  LDA.l ItemBindingSavedY : BEQ .done
-  CMP.b #Menu_ItemIndex_End-Menu_ItemIndex : BCS .done
-  CMP.b #$1E : BEQ .done
-  CMP.b #$13 : BCC .grid
-  CMP.b #$18 : BCC .done                ; Deku..Stone: R binding
-  .grid
-  TAX
-  LDA.l Menu_AddressLong-1, X : PHX
-  CPX.b #$1F : TAX : BCS .sram_f4
-  LDA.l $7EF300, X : BRA .got_val
-.sram_f4
-  LDA.l $7EF400, X
-.got_val
-  PLX
-  CPX.b #$1B : BCC .ordinary
-  CMP.b #$01 : BNE .done                ; logical cells: exactly 1 owns
-  .ordinary
-  CMP.b #$00 : BEQ .done
-  TXA : STA.l $7E0202
+  JSL ItemBindings_Load                  ; reconcile the saved pair once at real file load
+  LDA.l ItemBindingSavedY : BEQ .restore
+  JSR ItemBindings_Validate : BCS .restore
+  LDA.b #$00 : STA.l ItemBindingSavedY
+  .restore
+  STA.l $7E0202
   .done
-  REP #$30 : PLX : PLA : PLP
+  REP #$20 : PLA : PLP
   RTL
 }
 

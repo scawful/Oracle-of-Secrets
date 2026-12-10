@@ -173,7 +173,7 @@ class TestQ330MenuSfx(unittest.TestCase):
         self.assertIsNotNone(m)
         body = m.group(1)
         self.assertNotIn("#$0D", body, "Menu_Bindings_Input must not play SFX3.$0D")
-        self.assertIn("LDA.b #$20 : JSR .changed", body)
+        self.assertIn("JSR .changed", body)
         self.assertIn("LDA.b #$0C", body)
         self.assertIn("LDA.b #$20", body)
         self.assertIn("LDA.b #$3C : STA.w $012E", body)

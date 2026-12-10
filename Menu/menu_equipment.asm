@@ -226,6 +226,9 @@ Menu_Equipment_Select:
   CMP.b #$12 : BCS .supplies
   SEC : SBC.b #$0B : STA.w CurrentSong
   STA.l SavedOcarinaSong              ; survives save/reload ($030F does not)
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE +
+  LDA.l ItemBindingSavedX : CMP.b #$0D : BEQ .sound
+  +
   LDA.b #$0D : STA.w $0202            ; normal Y item, independent of mask
   STA.l ItemBindingMenuY              ; Menu_Bindings_Close restores $0202 from this
 .sound

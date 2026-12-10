@@ -134,14 +134,48 @@ def exercise(lib, rom, labels):
         assert (f.field('SavedY'), f.field('SavedX')) == (2, 0)
     check('current-schema-revalidates-without-grants', current)
 
+    def pair(f):
+        return f.field('SavedY'), f.field('SavedX')
+
     def independent(f):
         f.run('Load'); f.run('SetCursor', 2)
-        assert f.cpu.c and (f.field('SavedY'), f.field('SavedX')) == (1, 2)
-        f.run('AssignY'); assert f.cpu.c and f.field('SavedY') == 2
-        f.run('SetCursor', 1); f.run('AssignX')
-        assert f.cpu.c and (f.field('SavedY'), f.field('SavedX')) == (2, 1)
-        f.run('AssignY'); assert f.field('SavedY') == f.field('SavedX') == 1
-    check('cursor-independent-and-duplicate-binding', independent)
+        assert f.cpu.c and pair(f) == (1, 2)
+        f.run('AssignY'); assert f.cpu.c and pair(f) == (2, 1)
+        f.run('AssignY'); assert f.cpu.c and pair(f) == (2, 1)
+        f.run('AssignX'); assert f.cpu.c and pair(f) == (1, 2)
+        f.run('AssignX'); assert f.cpu.c and pair(f) == (1, 2)
+    check('cursor-browse-and-bidirectional-swap', independent)
+
+    def v1_duplicate(f):
+        f.put(0x7EF34A, 1)  # Lamp
+        f.field('SavedY', 8); f.field('SavedX', 8)
+        f.run('Load')
+        assert pair(f) == (8, 0) and f.field('SavedVersion') == 1
+        f.run('Load'); assert pair(f) == (8, 0)
+        f.field('SavedY', 0); f.field('SavedX', 8)
+        f.run('Load'); assert pair(f) == (0, 8)
+    check('v1-duplicate-normalizes-and-x-only-reloads', v1_duplicate)
+
+    def empty_swap(f):
+        f.field('SavedX', 0); f.run('SetCursor', 1); f.run('AssignX')
+        assert f.cpu.c and pair(f) == (0, 1)
+        f.run('AssignY'); assert f.cpu.c and pair(f) == (1, 0)
+    check('move-sole-item-between-buttons', empty_swap)
+
+    def displaced_y_only(f):
+        f.put(0x7EF349, 1)  # Deku Mask is owned but unavailable on X.
+        f.field('SavedY', 0x13); f.field('SavedX', 1)
+        f.run('SetCursor', 1); f.run('AssignY')
+        assert f.cpu.c and pair(f) == (1, 0)
+    check('unsupported-displaced-y-item-leaves-x-empty', displaced_y_only)
+
+    def shared_action(f):
+        for addr in (0x7EF35C, 0x7EF35D): f.put(addr, 3)
+        f.field('SavedY', 0x06); f.field('SavedX', 0x0C)
+        f.run('Load'); assert pair(f) == (0x06, 0x0C)
+        f.run('SetCursor', 0x0C); f.run('AssignY')
+        assert f.cpu.c and pair(f) == (0x0C, 0x06)
+    check('distinct-bottle-cells-share-dispatch-and-swap', shared_action)
 
     for invalid in (0, 3, 6, 0x1D, 0xFF):
         def refusal(f, invalid=invalid):
@@ -172,7 +206,7 @@ def exercise(lib, rom, labels):
             f.run('SetCursor', item_id)
             assert f.cpu.c and f.field('Cursor') == item_id
             f.run('AssignX')
-            assert f.cpu.c and f.field('SavedX') == item_id
+            assert f.cpu.c and pair(f) == (0, item_id)
             f.put(0xF6, 0x40)
             f.run('TryBegin', 1)
             assert f.cpu.c and [f.field(k) for k in ('Logical', 'Action', 'Button')] == [item_id, action, 2]
@@ -210,6 +244,7 @@ def exercise(lib, rom, labels):
             f.run('TryBegin', 1); assert not f.cpu.c and f.field('Logical') == logical
             f.run('SetCursor', 2 if logical == 1 else 1); f.run('AssignX'); f.run('AssignY')
             assert f.run('GetLogical') == logical
+            assert [f.field(k) for k in ('Logical', 'Action', 'Button')] == [logical, action, button]
             f.put(0xF4, 0); f.put(0xF6, 0); f.put(0xF0, 0); f.put(0xF2, 0)
             assert f.run('GetHeld') == 0 and f.field('Button') == button
             f.run('EndAction')
@@ -294,6 +329,8 @@ def main():
             'X-origin-marked-Y': source.replace('LDA.b #$02 : BRA .commit', 'LDA.b #$01 : BRA .commit'),
             'old-save-X-not-cleared': source.replace('LDA.b #$00 : STA.l ItemBindingSavedX\n  LDA.l $7E0202', 'LDA.b #$02 : STA.l ItemBindingSavedX\n  LDA.l $7E0202'),
         }
+        old_cleanup = 'PHA : LDA.b #$00 : STA.l ItemBindingSavedX : PLA'
+        mutations['version-one-duplicate-retained'] = source.replace(old_cleanup, 'NOP')
         for name, bad in mutations.items():
             assert bad != source
             badrom, badlabels = assemble(folder/name, bad)
@@ -303,7 +340,8 @@ def main():
                 controls.append(name)
             else:
                 raise AssertionError(('mutation escaped', name))
-        result = {'status':'PASS', 'source_base':'025cf964555855c3c7d49278b4559f4d0ef4f311',
+        result = {'status':'PASS', 'source_base': subprocess.check_output(
+                      ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                   'module_sha256': hashlib.sha256(source.encode()).hexdigest(),
                   'cases':cases, 'passed':len(cases), 'mutation_controls_rejected':controls,
                   'limits':['Synthetic addresses only; no production allocation',
