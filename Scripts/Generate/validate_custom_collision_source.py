@@ -12,10 +12,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from dungeon_room_layout import RoomLayout, V2_BASE
+
 
 SOURCE_PATH = Path("Data/dungeons/custom_collision.json")
 
-NUMBER_OF_ROOMS = 296
 COLLISION_MAP_WIDTH = 64
 COLLISION_MAP_HEIGHT = 64
 COLLISION_MAP_TILES = COLLISION_MAP_WIDTH * COLLISION_MAP_HEIGHT
@@ -100,10 +101,10 @@ def _load_source(source_path: Path) -> tuple[CollisionRooms, bytes, str]:
                 "hex room_id"
             )
         room_id = int(room_text, 16)
-        if not 0 <= room_id < NUMBER_OF_ROOMS:
+        if not 0 <= room_id < V2_BASE:
             raise CustomCollisionSourceContractError(
                 f"canonical source room_id {room_text} is outside "
-                f"0x000..0x{NUMBER_OF_ROOMS - 1:03X}"
+                f"0x000..0x{V2_BASE - 1:03X}"
             )
         if room_text != f"0x{room_id:02X}":
             raise CustomCollisionSourceContractError(
@@ -288,7 +289,11 @@ def _decode_rom(rom_path: Path) -> tuple[CollisionRooms, str]:
             f"cannot read ROM {rom_path}: {exc}"
         ) from exc
 
-    pointer_table_end = POINTER_TABLE_START + (NUMBER_OF_ROOMS * 3)
+    try:
+        room_count = min(RoomLayout.read(data).count, V2_BASE)
+    except ValueError as exc:
+        raise CustomCollisionSourceContractError(str(exc)) from exc
+    pointer_table_end = POINTER_TABLE_START + (room_count * 3)
     if len(data) < WATER_FILL_TABLE_END_EXCLUSIVE or len(data) < pointer_table_end:
         raise CustomCollisionSourceContractError(
             f"ROM {rom_path} is too small for the Oracle custom-collision "
@@ -296,7 +301,7 @@ def _decode_rom(rom_path: Path) -> tuple[CollisionRooms, str]:
         )
 
     rooms: CollisionRooms = {}
-    for room_id in range(NUMBER_OF_ROOMS):
+    for room_id in range(room_count):
         pointer_offset = POINTER_TABLE_START + (room_id * 3)
         snes_pointer = int.from_bytes(
             data[pointer_offset : pointer_offset + 3], "little"

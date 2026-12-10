@@ -11,6 +11,7 @@ GENERATE_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = GENERATE_DIR.parents[1]
 sys.path.insert(0, str(GENERATE_DIR))
 
+from dungeon_room_layout import METADATA_PC  # noqa: E402
 from validate_custom_collision_source import (  # noqa: E402
     COLLISION_DATA_START,
     POINTER_TABLE_START,
@@ -44,6 +45,8 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
         self,
         root: Path,
         room_tiles: dict[int, list[tuple[int, int]]],
+        *,
+        expanded: bool = False,
     ) -> Path:
         streams: dict[int, bytes] = {}
         for room_id, tiles in room_tiles.items():
@@ -53,14 +56,18 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
                 encoded.append(value)
             encoded.extend(b"\xFF\xFF")
             streams[room_id] = bytes(encoded)
-        return self.write_raw_rom(root, streams)
+        return self.write_raw_rom(root, streams, expanded=expanded)
 
     def write_raw_rom(
         self,
         root: Path,
         room_streams: dict[int, bytes],
+        *,
+        expanded: bool = False,
     ) -> Path:
         data = bytearray(WATER_FILL_TABLE_END_EXCLUSIVE)
+        if expanded:
+            data[METADATA_PC : METADATA_PC + 8] = b"OOSR\x01\x00\x40\x01"
         cursor = COLLISION_DATA_START
         for room_id, stream in sorted(room_streams.items()):
             snes_pointer = ((cursor >> 15) << 16) | (cursor & 0x7FFF) | 0x8000
@@ -93,11 +100,11 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
     def test_repository_source_is_complete(self) -> None:
         contract = validate_contract(REPO_ROOT)
 
-        self.assertEqual(contract.room_count, 43)
-        self.assertEqual(contract.tile_count, 5600)
+        self.assertEqual(contract.room_count, 47)
+        self.assertEqual(contract.tile_count, 5942)
         self.assertEqual(
             contract.source_sha256,
-            "91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9",
+            "7c57a72b7d8c45f655348bf7f29008296e42d692d07a008beb8a958f14c0951f",
         )
 
     def test_repository_source_forces_exact_export_bytes(self) -> None:
@@ -116,9 +123,9 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn("source: 42 rooms, 5,593 explicit tiles", readme)
+        self.assertIn("source: 47 rooms, 5,942 explicit tiles", readme)
         self.assertIn(
-            "91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9",
+            "7c57a72b7d8c45f655348bf7f29008296e42d692d07a008beb8a958f14c0951f",
             readme,
         )
 
@@ -352,6 +359,21 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
             with self.assertRaisesRegex(
                 CustomCollisionSourceContractError,
                 r"room 0x25 differs.*1 tile",
+            ):
+                validate_contract(root, rom_path)
+
+    def test_rom_checks_last_contiguous_collision_slot(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_source(root, [{"room_id": "0x13F", "tiles": [[5, 224]]}])
+
+            rom_path = self.write_rom(root, {0x13F: [(5, 224)]}, expanded=True)
+            self.assertEqual(validate_contract(root, rom_path).tile_count, 1)
+
+            rom_path = self.write_rom(root, {0x13F: [(5, 9)]}, expanded=True)
+            with self.assertRaisesRegex(
+                CustomCollisionSourceContractError,
+                r"room 0x13F differs.*1 tile",
             ):
                 validate_contract(root, rom_path)
 

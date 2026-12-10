@@ -2199,7 +2199,8 @@ def derive_editor_managed_regions(
         ) from exc
 
     try:
-        header_table_snes = RoomLayout.read(data).primary_header_address(data)
+        room_layout = RoomLayout.read(data)
+        header_table_snes = room_layout.primary_header_address(data)
     except ValueError as exc:
         raise ManifestGenerationError(str(exc)) from exc
     header_table_pc = _strict_lorom_to_pc(header_table_snes, "Room-header pointer-table operand")
@@ -2254,8 +2255,9 @@ def derive_editor_managed_regions(
         "dungeon room message IDs",
     )
 
+    collision_room_count = min(room_layout.count, V2_BASE)
     collision_pointer_table_end = (
-        CUSTOM_COLLISION_POINTER_TABLE_PC + DUNGEON_ROOM_COUNT * 3
+        CUSTOM_COLLISION_POINTER_TABLE_PC + collision_room_count * 3
     )
     _require_rom_span(
         data,
@@ -2269,7 +2271,7 @@ def derive_editor_managed_regions(
         CUSTOM_COLLISION_DATA_END_PC - CUSTOM_COLLISION_DATA_START_PC,
         "custom-collision data region",
     )
-    for room_id in range(DUNGEON_ROOM_COUNT):
+    for room_id in range(collision_room_count):
         raw_pointer = _read_u24(
             data,
             CUSTOM_COLLISION_POINTER_TABLE_PC + room_id * 3,

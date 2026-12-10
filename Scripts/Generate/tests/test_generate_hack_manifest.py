@@ -2861,16 +2861,23 @@ class EditorManagedRegionsTest(unittest.TestCase):
         self,
     ) -> None:
         rom_path = self.fixture.write_dev_rom()
+        data = bytearray(rom_path.read_bytes())
+        data[METADATA_PC : METADATA_PC + 8] = b"OOSR\x01\x00\x40\x01"
+        rom_path.write_bytes(data)
+        self.assertIn(
+            {"start": "0x258090", "end": "0x258450"},
+            derive_editor_managed_regions(rom_path),
+        )
         self.fixture.write_rom_value(
             rom_path,
-            CUSTOM_COLLISION_POINTER_TABLE_PC,
+            CUSTOM_COLLISION_POINTER_TABLE_PC + 0x13F * 3,
             _pc_to_snes(CUSTOM_COLLISION_DATA_END_PC),
             3,
         )
 
         with self.assertRaisesRegex(
             ManifestGenerationError,
-            "custom-collision pointer for room 0x000.*outside the "
+            "custom-collision pointer for room 0x13F.*outside the "
             "editor-owned region",
         ):
             derive_editor_managed_regions(rom_path)
