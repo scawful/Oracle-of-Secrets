@@ -1245,7 +1245,7 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
     def test_swamp_bog_tile8_override_scoped_strictly_to_deku_swamp(self) -> None:
         tt_addr = self.syms["SkyTileType"]
 
-        for area in (0x2E, 0x2F, 0xA8, 0xA9):
+        for area in (0x2E, 0xA8, 0xA9):
             with self.subTest(swamp_area=f"0x{area:02X}"):
                 def setup_sw(fx: Fixture, a=area) -> None:
                     fx.ram[0x001B] = 0x00  # outdoors
@@ -1254,8 +1254,8 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
                 _, r = _run_jsl(self.lib, self.rom, self.syms, tt_addr, x=0x0153, m16=True, x16=True, setup=setup_sw)
                 self.assertEqual(r["a"] & 0xFF, 0x08, f"Tile8 $0153 on $0x{area:02X} must map to $08 Deep Water")
 
-        # Outside the 4 swamp maps ($2D) OR indoors ($1B=1) -> untouched vanilla $02
-        for label, area, indoors in (("ow2d", 0x2D, 0), ("indoors_a8", 0xA8, 1)):
+        # The palace bush and indoor tiles retain their native solid type.
+        for label, area, indoors in (("ow2d", 0x2D, 0), ("palace_bush", 0x2F, 0), ("indoors_a8", 0xA8, 1)):
             with self.subTest(non_swamp=label):
                 def setup_other(fx: Fixture, a=area, ind=indoors) -> None:
                     fx.ram[0x001B] = ind

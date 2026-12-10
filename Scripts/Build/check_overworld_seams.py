@@ -236,7 +236,7 @@ def effective_tile8_type(map_id: int, char_id: int, table: list[int]) -> int:
             if map_id in (0x8D, 0x8E) and ch in (0x01D, 0x081):
                 return 0x01
             return sky_tables["sky"][ch]
-    if ch == 0x0153 and map_id in (0x2E, 0x2F, 0xA8, 0xA9):
+    if ch == 0x0153 and map_id in (0x2E, 0xA8, 0xA9):
         return 0x08
     if 0x90 <= map_id < 0xC0:
         if 0x018C <= ch <= 0x018F:

@@ -46,7 +46,7 @@ SIDES = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 OVERWORLD_TILE_TYPES = 0x0E9459  # vanilla OverworldTileTypes (SNES $0E9459 / $8E9459)
 MAP16_SYMBOL = "Oracle_Map16Definitions"
 AREA_TYPE_SYMBOLS = {0x23: "Oracle_WaywardTileTypes"}
-SWAMP_AREAS, SWAMP_BOG_TILE8, DEEP_WATER = (0x2E, 0x2F), 0x153, 0x08
+SWAMP_BOG_TILE8, DEEP_WATER = 0x153, 0x08
 _SYM_LINE = re.compile(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)")
 
 
@@ -344,7 +344,7 @@ class OverworldTiles(TileRouter):
         self.area = area
         self.map16 = tables.map16
         self.tiles = tables.area_types.get(area, tables.types)
-        self.swamp = area in SWAMP_AREAS
+        self.swamp = area == 0x2E
         self.frame = frame
         self.v0708, self.v070A, self.v070C, self.v070E = frame.v0708, frame.v070A, frame.v070C, frame.v070E
         self.buf = bytes(buf)

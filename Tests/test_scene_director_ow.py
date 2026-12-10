@@ -144,7 +144,8 @@ class LiveAttr(unittest.TestCase):
     def test_swamp_bog_tile_is_deep_water(self):
         frame = owp.AreaFrame(v0708=2560, v070A=0x1F0, v070C=3072 >> 3, v070E=0x3E)
         words = {9: [0x153, 0x153, 0x153, 0x153]}
-        self.assertEqual(self.make(frame, {0: 9}, words, {0x53: 0x00}, area=0x2E).attr(3072, 2560), 0x08)
+        self.assertEqual(self.make(frame, {0: 9}, words, {0x153: 0x02}, area=0x2E).attr(3072, 2560), 0x08)
+        self.assertEqual(self.make(frame, {0: 9}, words, {0x153: 0x02}, area=0x2F).attr(3072, 2560), 0x02)
         self.assertEqual(self.make(frame, {0: 9}, words, {}, area=0x2D).attr(3072, 2560),
                          0x00)  # elsewhere $153 reads the type table
 

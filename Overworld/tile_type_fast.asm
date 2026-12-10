@@ -103,7 +103,7 @@ Overworld_GetTileTypeAtLocation_Fast:
   endif
 .maybe_swamp_bog
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
-  LDA.l $7E008A : AND.w #$00FE : CMP.w #$002E : BNE .fast_vanilla_tt
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$002E : BNE .fast_vanilla_tt
   LDA.w #$0008
   BRA .have_tt
 }

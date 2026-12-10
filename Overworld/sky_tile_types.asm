@@ -49,7 +49,7 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
   RTL
 +
   CPX.w #$0153 : BEQ + : BRL .vanilla_table : +
-  AND.w #$00FE : CMP.w #$002E : BNE + : BRL .swamp_bog_water : +
+  CMP.w #$002E : BNE + : BRL .swamp_bog_water : +
   BRL .vanilla_table
 .upper
 endif
@@ -165,7 +165,7 @@ endif
 endif
 endif
 .check_swamp_upper
-  ; Deku Swamp bog surface (Tile8 $0153 on upper SW $A8/$A9; $2E/$2F handled in fast_lower).
+  ; Deku Swamp bog surface (Tile8 $0153 on upper SW $A8/$A9; $2E handled below; $2F retains native solid bush collision).
   CPX.w #$0153 : BNE .check_lyra_currents
   LDA.l $7E008A : AND.w #$00FE
   CMP.w #$00A8 : BNE .to_vanilla
@@ -333,7 +333,7 @@ SkyTileType_FastLower:
   LDA.l $7E008A : AND.w #$00FF : EOR.w #$0023 : BEQ .fast_wayward
   TXA : EOR.w #$0153 : BNE .fast_vanilla
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
-  LDA.l $7E008A : AND.w #$00FE : EOR.w #$002E : BNE .fast_vanilla
+  LDA.l $7E008A : AND.w #$00FF : EOR.w #$002E : BNE .fast_vanilla
   LDA.w #$0008
   RTL
 .fast_wayward
