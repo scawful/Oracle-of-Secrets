@@ -1,6 +1,7 @@
 # Oracle of Secrets agent router
 
 Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratchpad/{inbox,agent_handoff}.md`, `memory/{agent_rules,design_taste}.md`, `knowledge/planning/decisions.org`; L1=goal).
+After inbox line 1, use `scratchpad/CURRENT.md` to find the current dungeon owner, beta integration target, or ROM capacity evidence. Search the named room or symbol in that source before opening longer logs.
 
 ## 6 Non-Negotiable Rules
 1. **Native Yaze/`z3ed` Only — ZERO Python Stagers:** Never write `stage_*.py`/`apply_*.py`, `python3 -c` patches, or procedural batchers (incl. scratch). `build_rom.sh` Python is frozen legacy — never copy. Missing op -> **stop & add/report `z3ed` C++ handler**.
