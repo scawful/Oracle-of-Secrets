@@ -994,7 +994,7 @@ HudTransfer_Bank6CStart:
 ;      during steady gameplay ($11==0, $0710==0).
 ;   2. Deferring HUD ($16) off any frame with $15/$14/$17/$18/$19 active.
 ;   3. Staging full gameplay HUD refreshes across clean VBlanks (<= 170 B/frame:
-;      Stage $10 CHR <=64B/f -> $11 upper 160B -> $12 upper 170B -> $13 row26+done).
+;      Stage $10 CHR <=64B/f -> $11 prefix 112B -> $12 icons 170B -> $13 tail + row26).
 ; Idle frames exit in 4 instructions. Forced blank / fades / overlays / $0710!=0
 ; flush immediately via native HUD_NMIUpload.
 ; ---------------------------------------------------------
@@ -1240,30 +1240,40 @@ endif
   LDA.b #$7E : STA.w $4304
   LDX.w $0219 : STX.w $2116
   LDX.w #$C700 : STX.w $4302
-  LDX.w #$00A0 : STX.w $4305
+  ; End immediately before the X icon's top row. Stage $12 publishes both
+  ; rows of both 2x2 icons together, even if another bind queues a repeat.
+  LDX.w #$0070 : STX.w $4305
   LDA.b #$01 : STA.w $420B
   LDA.b #$12 : STA.l HudTransfer_Stage
   LDA.b #$01 : RTL
 
 .stage_upper2
   REP #$20
-  LDA.w $0219 : CLC : ADC.w #$0050 : STA.w $2116
+  LDA.w $0219 : CLC : ADC.w #$0038 : STA.w $2116
   SEP #$20
   LDA.b #$7E : STA.w $4304
-  LDX.w #$C7A0 : STX.w $4302
+  LDX.w #$C770 : STX.w $4302
   LDX.w #$00AA : STX.w $4305
   LDA.b #$01 : STA.w $420B
   LDA.b #$13 : STA.l HudTransfer_Stage
   LDA.b #$01 : RTL
 
 .stage_row26
+  ; Last 48 bytes of the $014A-byte upper tilemap. Even a cold mounted
+  ; refresh totals only 158 bytes here (48 + 26 + 20 + 64).
+  REP #$20
+  LDA.w $0219 : CLC : ADC.w #$008D : STA.w $2116
+  SEP #$20
+  LDA.b #$7E : STA.w $4304
+  LDX.w #$C81A : STX.w $4302
+  LDY.w #$0030 : STY.w $4305
+  LDA.b #$01 : STA.w $420B
   assert HudClockBuffer == HudCornerBufferEnd
   LDX.w #HudCornerBuffer&$FFFF
   LDA.l $7EC73A : CMP.b #$7F : BNE .r26_shown
     LDX.w #$C700
 .r26_shown
   STX.w $4302
-  LDA.b #$7E : STA.w $4304
   LDY.w #$6342 : STY.w $2116                    ; BG3 row 26, cols 2-6 (rupees)
   LDY.w #$000A : STY.w $4305
   LDA.b #$01 : STA.w $420B

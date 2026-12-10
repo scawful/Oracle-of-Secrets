@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compiled 65816 LakeSNES tests for general staged HUD/CGRAM transfer timing:
   - $00805D HudTransfer_FrameReady hook (Core/nmi_arbiter.asm, Bank $6C)
-  - $008B82 HUD_NMIUpload_Dispatch staged phases ($10 CHR <=64B -> $11 160B
-    -> $12 170B -> $13 row26+done)
+  - $008B82 HUD_NMIUpload_Dispatch staged phases ($10 CHR <=64B -> $11 112B
+    -> $12 170B including both icon rows -> $13 48B + row26)
   - FormHud_NmiUploadStep_Long (<=64B/frame X/Y/Header CHR step)
   - TradingQuest_NmiMenuChr_Long invalidating HudActionChrCache on Journal load
   - DMA0 B-bus target: every HUD path writes VRAM ($2118) even when channel 0
@@ -252,8 +252,9 @@ class HudTransferTimingTests(unittest.TestCase):
                 (0x7820, 32),   # Trading Quest top
                 (0x78A0, 32),   # Trading Quest bot
                 (0x7200, 64),   # Roc's Cape L2
-                (0x6040, 160),  # HUD upper half 1
-                (0x6090, 170),  # HUD upper half 2
+                (0x6040, 112),  # Prefix before the X icon
+                (0x6078, 170),  # Both rows of X and Y
+                (0x60CD, 48),   # Tail of upper tilemap
                 (0x6342, 10),   # Row 26 rupees
                 (0x635C, 4),    # Row 26 keys
                 (0x634D, 12),   # Row 26 clock
@@ -266,7 +267,7 @@ class HudTransferTimingTests(unittest.TestCase):
             self.assertEqual(f.get(self._sym("HudTradeChrCache")), 1)
             self.assertEqual(f.get(self._sym("JournalIconChrCache")), 0)
 
-            # Next steady HUD update (all CHR warm!) completes in exactly 3 tilemap frames (160B, 170B, 26B)
+            # Warm refresh still completes in three tilemap frames.
             f.put(0x16, 1)
             warm_bytes = []
             for _ in range(6):
@@ -277,7 +278,7 @@ class HudTransferTimingTests(unittest.TestCase):
                 warm_bytes.append(sum(sz for _, _, sz, _ in dmas))
                 if f.get(stage) == 0:
                     break
-            self.assertEqual(warm_bytes, [160, 170, 26])
+            self.assertEqual(warm_bytes, [112, 170, 74])
         finally:
             f.close()
 
@@ -354,7 +355,7 @@ class HudTransferTimingTests(unittest.TestCase):
                     break
                 dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
                 for (va, _, _, _), mode in zip(dmas, f.dma0_modes):
-                    if va == 0x6090:
+                    if va == 0x6078:
                         self.assertEqual(mode, (0x01, 0x18), "HUD rows 2-4 (X/Y icon bottom tiles, Y stand) went to OAM")
                     if va == 0x635C:
                         self.assertEqual(mode, (0x01, 0x18), "Row 26 key icon+digit went to OAM")
@@ -364,7 +365,7 @@ class HudTransferTimingTests(unittest.TestCase):
                 if f.get(stage) == 0:
                     break
             self.assertEqual(f.get(stage), 0)
-            for exp_va, exp_sz in ((0x6040, 160), (0x6090, 170), (0x6342, 10), (0x635C, 4), (0x634D, 12)):
+            for exp_va, exp_sz in ((0x6040, 112), (0x6078, 170), (0x60CD, 48), (0x6342, 10), (0x635C, 4), (0x634D, 12)):
                 self.assertEqual(seen.get(exp_va), exp_sz, f"VRAM ${exp_va:04X}: {seen}")
         finally:
             f.close()
@@ -398,6 +399,46 @@ class HudTransferTimingTests(unittest.TestCase):
             dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
             self.assertEqual([(va, sz) for va, _, sz, _ in dmas], [(0x634D, 12)])
             assert_vram_mode(f, "clock-only")
+        finally:
+            f.close()
+
+    def test_06_rebind_publishes_complete_icons_even_when_requeued(self) -> None:
+        # Published tilemap after each VBlank, including both complete X/Y quads.
+        # Give every byte a distinctive value to catch row, source or destination errors.
+        f = self._fx()
+        try:
+            base = 0x6060  # Exercise the movable upper HUD, not fixed VRAM literals.
+            f.word(0x0219, base)
+            f.put(self._sym("HudTransfer_Stage"), 0x11)
+            f.put(0x7EC73A, 0x20)
+            f.put(0x7EE000, 12)
+            f.put(self._sym("HudChrCache"), 0x05)
+            f.put(self._sym("HudActionChrCache"), 0xE0)
+            f.put(self._sym("HudChrContext"), 0x09)
+            original = bytes(0x14A)
+            bound = bytes(i % 251 + 1 for i in range(0x14A))
+            queued = bytes(255 - b for b in bound)
+            published = bytearray(original)
+            for frame, expected in enumerate((original, bound, bound, bound, queued, queued)):
+                if frame in (0, 2):
+                    source = bound if frame == 0 else queued
+                    f.ram[0xC700:0xC84A] = source
+                if frame == 2:
+                    f.put(0x16, 1)  # New request after the first icon commit.
+                self._run_frame_ready(f)
+                dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+                for (dest, src, size, _), mode in zip(dmas, f.dma0_modes):
+                    if base <= dest < base + len(original) // 2:
+                        offset = 2 * (dest - base)
+                        self.assertEqual(mode, (1, 0x18))
+                        self.assertEqual(src, 0x7EC700 + offset)
+                        self.assertLessEqual(offset + size, len(original))
+                        published[offset:offset + size] = f.ram[0xC700 + offset:0xC700 + offset + size]
+                for offset in (0x70, 0x76, 0xB0, 0xB6):
+                    self.assertEqual(published[offset:offset+4], expected[offset:offset+4],
+                                     f"frame {frame}, HUD buffer offset ${offset:02X}")
+            self.assertEqual(published, queued)
+            self.assertEqual(f.get(self._sym("HudTransfer_Stage")), 0)
         finally:
             f.close()
 
