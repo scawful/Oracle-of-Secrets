@@ -721,6 +721,52 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
 
 
 # ------------------------------------------------------------------- build
+def runtime_oosg_remaps(kit: dict) -> list[dict]:
+    """Source-only identity bindings do not need a second runtime dispatch."""
+    return [r for r in kit.get("oosg_remaps", []) if not r.get("preview_only", False)]
+
+
+def validate_preview_binding(kit: dict, entry: dict) -> None:
+    """Prove a preview binding names the ordinary dungeon OOSG source."""
+    import sheet_codec
+
+    label = f"{kit['kit']}: preview_only"
+    if type(entry.get("preview_only", False)) is not bool:
+        raise SystemExit(f"{label} must be a boolean")
+    if not entry.get("preview_only", False):
+        return
+    sid = hx(entry.get("oosg_sheet"))
+    if hx(entry.get("remap_from")) != sid or entry.get("world") != 3:
+        raise SystemExit(f"{label} requires an identity binding in dungeon world 3")
+    rooms = {hx(r) for r in kit.get("rooms", [])}
+    if not rooms:
+        raise SystemExit(f"{label} requires declared rooms")
+    config = json.loads(CONFIG.read_text())
+    bound_rooms = {hx(r) for g in config["groups"] if g["profile"] == kit["profile"]
+                   for r in g["rooms"]}
+    if rooms != bound_rooms:
+        raise SystemExit(f"{label} declared rooms differ from the profile bindings")
+    spec = json.loads((REPO / "Data/graphics/source_sprite_sheets.json").read_text())
+    if any(hx(w.get("room")) in rooms and w.get("world") != 3
+           for w in spec.get("window_worlds", []) if "room" in w):
+        raise SystemExit(f"{label} conflicts with a room world override")
+    candidates = [s for s in spec["sheets"]
+                  if hx(s.get("global_sheet")) == sid and 3 in s.get("worlds", [])]
+    source = entry.get("source")
+    if len(candidates) != 1 or not isinstance(source, str):
+        raise SystemExit(f"{label} needs one registered world-3 source")
+    registered = candidates[0]
+    source_path = (REPO / source).resolve()
+    expected_path = (REPO / "Data/graphics" / registered["source"]).resolve()
+    if (not source_path.is_relative_to(REPO.resolve()) or source_path != expected_path
+            or entry.get("decoded_sha256") != registered.get("decoded_sha256")):
+        raise SystemExit(f"{label} source/hash differs from the OOSG registry")
+    raw = bytes(sheet_codec.grid_to_sheet(sheet_codec.text_to_grid(source_path.read_text())))
+    if len(raw) != 1536 or hashlib.sha256(raw).hexdigest() != entry["decoded_sha256"]:
+        raise SystemExit(f"{label} decoded source hash mismatch (expected packed 3bpp)")
+    entry["_preview_flag"] = registered.get("flag")
+
+
 def load_kits() -> list[dict]:
     """Every registered kit, validated; routed kits sorted by private row."""
     kits = []
@@ -760,6 +806,7 @@ def load_kits() -> list[dict]:
         if oosg_remaps and sync_st is None:
             raise SystemExit(f"{f.name}: oosg_remaps require sync_style")
         for om in oosg_remaps:
+            validate_preview_binding(k, om)
             om_slot = int(om["slot"])
             om_rf = hx(om["remap_from"])
             om_sid = hx(om["oosg_sheet"])
@@ -1277,7 +1324,7 @@ def render() -> str:
         if k["_row"] is not None and s.get("sheet") is None
     )
     sync_remap_count = sum(
-        len(k.get("oosg_remaps") or [])
+        len(runtime_oosg_remaps(k))
         for k in kits
         if k.get("oosg_remaps") and k.get("sync_style") is not None
     )
@@ -1453,6 +1500,22 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E(f";   blocked {b['item']}: {b['reason']}")
     E("")
     E("; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----")
+    for k in kits:
+        previews = [r for r in k.get("oosg_remaps", []) if r.get("preview_only")]
+        if not previews:
+            continue
+        # Staged v2 bases retain their room-world table. Source validation alone
+        # cannot certify those editor-owned bytes, so inspect them at assembly.
+        for flag in sorted({r["_preview_flag"] for r in previews if r["_preview_flag"]}):
+            E(f'assert !{flag} == 1, "{k["kit"]} preview binding requires {flag}"')
+        E("if !GfxSheet_WorldSelectOwned == 0")
+        E("  !wsk_preview = 0")
+        E("  while !wsk_preview < read1(GfxSheet_WorldSelect+1)")
+        for room in k["rooms"]:
+            E(f'    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != ${hx(room):04X} || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "{k["kit"]} preview binding conflicts with staged room world"')
+        E("    !wsk_preview #= !wsk_preview+1")
+        E("  endwhile")
+        E("endif")
     for r, vb in PRIVATE_ROWS.items():
         a = AA2_ROWS + r * 4
         E(f"assert " + " && ".join(f"read1(${a + i:06X}) == ${v:02X}" for i, v in enumerate(vb))
@@ -1598,7 +1661,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             (hx(k["sync_style"]), om)
             for k in kits
             if k.get("oosg_remaps") and k.get("sync_style") is not None
-            for om in k["oosg_remaps"]
+            for om in runtime_oosg_remaps(k)
         ]
         def _sheet_label(k: dict, s: dict) -> str:
             sid = hx(s.get("sheet"))

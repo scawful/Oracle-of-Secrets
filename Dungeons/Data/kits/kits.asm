@@ -57,6 +57,24 @@
 ; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
+assert !ENABLE_SKY_ROOM_SKY == 1, "d8_spire_marble preview binding requires ENABLE_SKY_ROOM_SKY"
+if !GfxSheet_WorldSelectOwned == 0
+  !wsk_preview = 0
+  while !wsk_preview < read1(GfxSheet_WorldSelect+1)
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0090 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0091 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0092 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0093 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0094 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0095 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $0096 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $00A0 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $00A6 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $00A7 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    assert read2(GfxSheet_WorldSelectRooms+(!wsk_preview*3)) != $00B0 || read1(GfxSheet_WorldSelectRooms+(!wsk_preview*3)+2) == 3, "d8_spire_marble preview binding conflicts with staged room world"
+    !wsk_preview #= !wsk_preview+1
+  endwhile
+endif
 assert read1($00DDF3) == $09 && read1($00DDF4) == $00 && read1($00DDF5) == $24 && read1($00DDF6) == $1B, "blockset row $17 is not the vanilla spare row"
 assert read1($00DDF7) == $08 && read1($00DDF8) == $00 && read1($00DDF9) == $22 && read1($00DDFA) == $1B, "blockset row $18 is not the vanilla spare row"
 assert read1($00DDFB) == $09 && read1($00DDFC) == $00 && read1($00DDFD) == $25 && read1($00DDFE) == $1B, "blockset row $19 is not the vanilla spare row"

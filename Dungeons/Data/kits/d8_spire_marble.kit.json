@@ -52,12 +52,52 @@
    "decoded_sha256": "5ea3375d1b849c72e55d1d4bb4537be48e24ea856d67f13c217922019bb925b6"
   },
   {
+   "slot": 3,
+   "remap_from": "0xE9",
+   "preview_only": true,
+   "oosg_sheet": "0xE9",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/mcA-sheet-08.txt",
+   "decoded_sha256": "2a0fa82fc0a06f118a8154c7d76430ee82df02de2047e6b1772f12c9602c50d0",
+   "why": "Authoring preview: project ROM lacks OOSG dungeon-window plane; bind Sky floor/crack sheet $E9 from source."
+  },
+  {
+   "slot": 4,
+   "remap_from": "0xEB",
+   "preview_only": true,
+   "oosg_sheet": "0xEB",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/sky_slot4_clouds_EB.txt",
+   "decoded_sha256": "e0da3abdfd48077948cb71aa8d808122f1b6c4889e4a9e19fb1bf90a7c298131",
+   "why": "Authoring preview: bind Slot-4 cloud sheet $EB when OOSG window is absent from the editable ROM."
+  },
+  {
    "slot": 5,
    "remap_from": "0x22",
    "oosg_sheet": "0xF1",
    "world": 3,
    "source": "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt",
    "decoded_sha256": "6cdb845a262447c319c6692bf86c49551f84ffe7ab1d5d4091ba3bcb5df15fcd"
+  },
+  {
+   "slot": 6,
+   "remap_from": "0xED",
+   "preview_only": true,
+   "oosg_sheet": "0xED",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/sky_slot6_pipes_ED.txt",
+   "decoded_sha256": "ff70bca0da3b15ce857bc9728d69ab2c85bc05d88f0afa271d28c3906267e09f",
+   "why": "Authoring preview: bind Slot-6 pipe sheet $ED from source so dungeon-render matches runtime OOSG dungeon-world art."
+  },
+  {
+   "slot": 0,
+   "remap_from": "0xEE",
+   "preview_only": true,
+   "oosg_sheet": "0xEE",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot0_doors_EE.txt",
+   "decoded_sha256": "519dadc1ae435202ea65f153769eed9215e8b31f2043639e1cc550737559b674",
+   "why": "Authoring preview: door-stamp sheet $EE for DFR1 frames when OOSG window is absent."
   }
  ],
  "sync_streams": [
