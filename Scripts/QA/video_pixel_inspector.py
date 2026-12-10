@@ -1728,6 +1728,17 @@ class VideoPixelInspector:
         frame_anomalies: list[PixelAnomaly] = []
 
         if hud and hud.get("idle_gameplay"):
+            # Outside the menu $0202 is the active Y selection. Older recorder
+            # rows have this field but do not include the persistent Y byte.
+            y_field = "saved_y" if "saved_y" in wram_d else "equipped_y"
+            x_item = wram_d.get("saved_x")
+            if (wram_d.get("binding_version") == 1 and type(x_item) is int
+                    and 0 < x_item <= 0xFF and x_item == wram_d.get(y_field)):
+                self._emit(frame_anomalies, frame_index=frame_index,
+                           kind="duplicate_item_binding", severity="error",
+                           message=f"X and Y both hold logical item ${x_item:02X}",
+                           phase=phase, label=label, emu_frame=emu_frame, frame_path=frame_path,
+                           details={"logical_item": x_item, "y_field": y_field})
             for button, halves in hud["slots"].items():
                 for half, sample in halves.items():
                     if sample["source_hex"] != sample["uploaded_hex"]:
@@ -2128,7 +2139,8 @@ class TelemetryRecorder:
         wram = dict(module=low[0x10], submodule=low[0x11], brightness=low[0x13],
                     room=int.from_bytes(low[0xA0:0xA2], "little"), area=low[0x8A],
                     link_z=low[0x24], link_state=low[0x5D], jump_timer=low[0x46],
-                    binding_version=save[0x3B9], saved_x=save[0x3BB], equipped_y=low[0x202],
+                    binding_version=save[0x3B9], saved_y=save[0x3BA], saved_x=save[0x3BB],
+                    equipped_y=low[0x202],
                     action=low[0x2B5], action_button=low[0x2B6],
                     ancilla_types=list(low[0xC4A:0xC54]), hud_stage=low[0x23A],
                     hud_update=low[0x16])

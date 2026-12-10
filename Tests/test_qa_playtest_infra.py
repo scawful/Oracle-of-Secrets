@@ -775,6 +775,26 @@ class TestPixelInspectionDetectors(unittest.TestCase):
         self.assertFalse(any(f.kind == "hud_item_tilemap_mismatch" for f in findings))
 
 
+    def test_duplicate_item_report_uses_logical_bindings_in_settled_gameplay(self):
+        inspector = vpi.VideoPixelInspector()
+        img = make_textured_frame()
+        base = {"binding_version": 1, "saved_x": 8, "equipped_y": 8}
+        cases = [
+            (base, True, "equipped_y"),  # Previous format, settled Lamp on both buttons.
+            ({**base, "saved_y": 8}, True, "saved_y"),
+            ({**base, "saved_y": 0}, True, None),
+            ({**base, "saved_x": 0, "saved_y": 0}, True, None),
+            ({**base, "saved_x": 6, "saved_y": 12}, True, None),  # Two distinct bottles.
+            ({**base, "binding_version": 0}, True, None),
+            (base, False, None),  # Menu cursor may be over the X item.
+        ]
+        for wram, idle, expected in cases:
+            with self.subTest(wram=wram, idle=idle):
+                findings = inspector.inspect_frame(1, img, wram=wram,
+                                                   hud={"slots": {}, "idle_gameplay": idle})
+                matches = [f.details["y_field"] for f in findings if f.kind == "duplicate_item_binding"]
+                self.assertEqual(matches, [expected] if expected else [])
+
     def test_clean_frame_passes_all_detectors(self):
         img = make_textured_frame(seed=1)
         draw = ImageDraw.Draw(img)
