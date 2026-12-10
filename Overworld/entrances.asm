@@ -489,7 +489,7 @@ endif
     CPY.w #$0958 : BEQ .no_door
   .not_docks_boat_doors
 
-  ; Wayward Village ($23) R7 P4 doors: MC cottages ($44, $46) and Stone Civic Hall ($42).
+  ; Wayward Village ($23) custom house arches, including the Sick Boy's cottage.
   JSL Wayward_CheckR7Doors_Long : BCS .enter_found
 
   ; Negative X is the original no-match sentinel. FindEntrance initializes
@@ -1045,7 +1045,7 @@ org $6DD780 ; @manifest-org-bank=$6D
 ; arch row does not carry vanilla $00C4/$00C5 ValidDoorTypesExpanded words.
 ; Match any Wayward arch cell directly above an opened house door pair
 ; ($0126/$01A9 at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
-; Output: C=1 if matched; C=0 otherwise (preserves Y).
+; Output: C=1 with Y normalized to the entrance cell; C=0 preserves Y.
 Wayward_OpenDoorPairs:
   dw $0B06, $0BD4
   dw $0126, $01A9
@@ -1055,6 +1055,7 @@ Wayward_CheckR7Doors_Long:
 {
   LDA.l $7E040A : CMP.w #$0023 : BNE .miss
   CPY.w #$1F7E : BCS .miss
+  JSL Wayward_CheckSickBoyDoor : BCS .matched
   TYX
   LDA.l $7E2080, X : PHA
   LDX.w #Wayward_OpenDoorPairs_end-Wayward_OpenDoorPairs-4
@@ -1067,7 +1068,9 @@ Wayward_CheckR7Doors_Long:
 .miss_pla
   PLA
 .miss
-  CLC : RTL
+  CLC
+.matched
+  RTL
 .chk_r
   TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss_pla
   LDA.l Wayward_OpenDoorPairs+2, X : PHX : TYX : CMP.l $7E2082, X : BEQ .match_r

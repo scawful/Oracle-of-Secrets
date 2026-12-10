@@ -79,3 +79,22 @@ OverworldDoor_ExitOpen:
   .skip
   JML $02EF26 ; STZ $0696
 }
+
+; Wayward $23, M=16/X=16. Link can probe the arch or the open row below it
+; at the Sick Boy cottage. Both halves resolve to the registered $40 cell.
+; Only the open palette-7 door pair qualifies. FindEntrance still checks
+; the intro and follower gates. A miss leaves Y unchanged.
+Wayward_CheckSickBoyDoor:
+{
+  CPY.w #$0652 : BEQ .check_open
+  CPY.w #$0654 : BEQ .check_open
+  CPY.w #$06D2 : BEQ .check_open
+  CPY.w #$06D4 : BNE .miss
+.check_open
+  LDA.l $7E26D2 : CMP.w #$03F6 : BNE .miss
+  LDA.l $7E26D4 : CMP.w #$05F5 : BNE .miss
+  LDY.w #$0652
+  SEC : RTL
+.miss
+  CLC : RTL
+}
