@@ -247,16 +247,23 @@ class OverworldEdgeRecorder:
             self.publish()
 
     def bind_controls(self, path):
-        """Bind a finished controller journal only if it covers every recorded frame/input."""
+        self.review.report.update(self.verify_controller_inputs(self.review.report, path))
+
+    @staticmethod
+    def verify_controller_inputs(report, path):
+        """Verify an exported hardware trace against the journal and return its binding."""
         if __package__:
             from .lakesnes_gauntlet import parse_buttons_mask
         else:
             from lakesnes_gauntlet import parse_buttons_mask
+        if report.get("coverage") != "hardware frame observer":
+            raise ValueError("Expected hardware frame observer traces")
+        path = Path(path).resolve()
         raw = path.read_bytes()
         run = json.loads(raw)
         campaign = run.get("schema") == "oracle.campaign-play.v1"
         sha = run["rom"]["sha256"] if campaign else run.get("rom_sha256")
-        if sha != self.review.report["rom_sha256"]:
+        if sha != report["rom_sha256"]:
             raise ValueError("Controller run cartridge mismatch")
         end = run["initial"]["frame"] if campaign else 0
         first = end + 1
@@ -278,7 +285,7 @@ class OverworldEdgeRecorder:
                     masks.append(parse_buttons_mask("" if buttons == "neutral" else buttons))
             if campaign and step["after"]["frame"] != end:
                 raise ValueError("Controller duration differs from observed frame")
-        for edge in self.review.report["edges"]:
+        for edge in report["edges"]:
             data = Path(edge["trace"]).read_bytes()
             if hashlib.sha256(data).hexdigest() != edge["source_sha256"]:
                 raise ValueError("Frame trace changed after capture")
@@ -286,4 +293,4 @@ class OverworldEdgeRecorder:
                 f = row["frame"]
                 if not first <= f <= end or parse_buttons_mask(row["buttons"]) != masks[bisect_left(ends, f)]:
                     raise ValueError(f"Controller run does not match frame {f}")
-        self.review.report.update(run_path=str(path), run_sha256=hashlib.sha256(raw).hexdigest())
+        return dict(run_path=str(path), run_sha256=hashlib.sha256(raw).hexdigest())

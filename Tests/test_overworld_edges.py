@@ -96,6 +96,8 @@ class Edges(unittest.TestCase):
             self.assertIsNone(rt.frame_observer)
             report = json.loads((rec.out/"edges.json").read_text())
             self.assertEqual(report["run_sha256"], hashlib.sha256(run.read_bytes()).hexdigest())
+            binding = OverworldEdgeRecorder.verify_controller_inputs(report, str(run))
+            self.assertEqual(binding, {k: report[k] for k in ("run_path", "run_sha256")})
             e, = report["edges"]
             self.assertIsNone(e["lag_frames"])
             self.assertEqual(e["mosaic_episodes"], 1)
