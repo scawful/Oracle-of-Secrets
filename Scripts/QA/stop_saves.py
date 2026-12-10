@@ -84,6 +84,8 @@ ABILITY, ABILITY_DASH = 0x7EF379, 0x04
 CUR_KEYS, KEYS_BASE = 0x7EF36F, 0x7EF37C
 COMPASS, BIGKEY, DMAP = 0x7EF364, 0x7EF366, 0x7EF368
 D7_STOP_INDEX = 8  # GameState 3 (Farore rescued) after D7
+SAVED_WORLD = 0x7EF3CA
+WORLD_VALUES = {"light": 0x00, "dark": 0x40}
 
 
 def parse_grants(entry: dict) -> list[tuple[int, int, str]]:
@@ -152,7 +154,10 @@ def owner_rooms(keys_json: dict) -> dict[int, list[int]]:
     return groups
 
 
-def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[int, list[int]]) -> tuple[bytes, dict]:
+def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[int, list[int]],
+               *, world: str = "preserve") -> tuple[bytes, dict]:
+    if world not in ("preserve", *WORLD_VALUES):
+        raise ValueError(f"Unknown fixture world: {world}")
     sid, label, beat, anchor, dungeon, _, _, icon, _ = STOPS[stop_index]
     b = bytearray(base_block)
 
@@ -228,6 +233,8 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
             word = int.from_bytes(b[addr - BASE:addr - BASE + 2], "little") & ~bit
             b[addr - BASE:addr - BASE + 2] = word.to_bytes(2, "little")
 
+    base_world = base_block[SAVED_WORLD - BASE]
+    put(SAVED_WORLD, WORLD_VALUES.get(world, base_world))
     b[0x4FE:0x500] = b"\0\0"
     b[0x4FE:0x500] = ((0x5A5A - srm.word_sum(b)) & 0xFFFF).to_bytes(2, "little")
     assert srm.word_sum(b) == 0x5A5A
@@ -236,8 +243,15 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
         "dungeon_id": f"0x{dungeon:02X}", "hearts": hearts, "granted": granted,
         "crystals": f"0x{get(CRYSTALS):02X}", "pendants": f"0x{get(PENDANTS):02X}",
         "game_state": get(GAME_STATE), "reset_rooms": [f"0x{r:03X}" for r in rooms],
+        "world": {"requested": world, "address": "0x7EF3CA", "base": base_world,
+                  "expected": get(SAVED_WORLD), "actual": get(SAVED_WORLD)},
     }
     return bytes(b), info
+
+
+def audit_world(world: dict, actual: int) -> dict:
+    """An explicit fixture world must survive boot and entrance loading."""
+    return {**world, "actual": actual, "ok": actual == world["expected"]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -250,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keys-json", type=Path, required=True, help="z3ed dungeon-key-balance JSON for the target ROM")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--stop", action="append", help="Only these stop ids (default all)")
+    ap.add_argument("--world", choices=("preserve", "light", "dark"), default="preserve",
+                    help="Fixture SavedWorld: preserve the base (default), light=$00, dark/Abyss=$40; not earned travel")
     ap.add_argument("--verify-rom", type=Path, help="Boot each save on this ROM in LakeSnes and check it")
     ap.add_argument("--register", metavar="OWNER",
                     help="With --verify-rom: index the passing stop bookmarks in the AFS session registry")
@@ -293,9 +309,11 @@ def main(argv: list[str] | None = None) -> int:
     for i, stop in enumerate(STOPS):
         if args.stop and stop[0] not in args.stop:
             continue
-        new_block, info = build_stop(block, tracker, i, groups)
+        new_block, info = build_stop(block, tracker, i, groups, world=args.world)
         report = save_audit.audit(new_block, tracker, stop[0])
-        info["audit"] = {"ok": report["ok"], "errors": report["errors"], "warnings": report["warnings"]}
+        world_report = audit_world(info["world"], new_block[SAVED_WORLD - BASE])
+        info["audit"] = {"ok": report["ok"] and world_report["ok"], "errors": report["errors"],
+                         "warnings": report["warnings"], "world": world_report}
         img = bytearray(srm.SRM_SIZE)          # file 1 only; files 2-3 empty
         img[0:srm.BLOCK_SIZE] = new_block
         img[srm.BACKUP_OFFSET:srm.BACKUP_OFFSET + srm.BLOCK_SIZE] = new_block
@@ -310,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
         a = s["audit"]
         print(f"{s['stop']:5} hearts={s['hearts']:2} crystals={s['crystals']} pendants={s['pendants']} "
               f"items={len(s['granted'])} reset_rooms={len(s['reset_rooms'])} "
+              f"world={s['world']['requested']}(${s['world']['actual']:02X}) "
               f"audit={'PASS' if a['ok'] else 'FAIL'} ({len(a['errors'])} errors, {len(a['warnings'])} warnings)")
         for e in a["errors"]:
             print(f"      error {e['field']} {e['addr']} expected {e['expected']}, got {e['actual']}: {e['why']}")
@@ -354,6 +373,7 @@ def write_bookmark(out: Path, stop: dict, rom_path: Path, rom_sha: str, state: b
         "state": _artifact(state_path, format="LakeSnes LSSF"),
         "screenshot": _artifact(shot), "location": label,
         "scene": {"indoors": 1, "room": EXPECTED_ROOM[stop["stop"]], "module": 0x07},
+        "world": stop["world"],
         "cartridge_sram": _artifact(out / stop["file"], file=1),
         "audit": {"stop": stop["stop"], "ok": report["ok"], "atlas_sha256": atlas_sha,
                   "errors": len(report["errors"]), "warnings": [w["why"] for w in report["warnings"]]},
@@ -399,14 +419,17 @@ def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict, tracker_
                 live = save_audit.audit(rt.read_wram_block(BASE, 0x500), tracker, s["stop"], checksum=False)
                 row["live_audit_ok"] = live["ok"]
                 row["live_audit_errors"] = live["errors"]
+                row["boot_world"] = audit_world(s["world"], rt.u8(SAVED_WORLD))
                 row["max_hearts"] = rt.u8(MAX_HP) // 8
                 rt.enter_entrance(ENTRANCES[s["stop"]], EXPECTED_ROOM[s["stop"]])
                 row["room"] = f"0x{rt.u16(g.WRAM_ROOM):03X}"
                 row["module"] = rt.u8(g.WRAM_MODULE)
+                row["entrance_world"] = audit_world(s["world"], rt.u8(SAVED_WORLD))
                 shot = out / f"stop_{s['stop'].lower()}_entry.png"
                 rt.save_screenshot(shot)
                 row["screenshot"] = shot.name
-                row["ok"] = (row["live_audit_ok"] and row["max_hearts"] == s["hearts"]
+                row["ok"] = (row["live_audit_ok"] and row["boot_world"]["ok"]
+                             and row["entrance_world"]["ok"] and row["max_hearts"] == s["hearts"]
                              and rt.u16(g.WRAM_ROOM) == EXPECTED_ROOM[s["stop"]] and row["module"] == 0x07)
                 if row["ok"]:
                     row["bookmark"] = write_bookmark(out, s, rom_path, result["rom_sha256"], rt.save_state(),
