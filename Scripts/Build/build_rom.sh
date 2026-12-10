@@ -690,6 +690,11 @@ run_check native_overworld_preservation 1 python3 "$repo_root/Scripts/Build/lyra
   --rom "$base_rom" --compiled "$patched_rom" \
   --symbols "$symbols_path" "${native_build_args[@]}"
 
+# Assembly installs the OOSV loader streams; the editable map check above cannot
+# catch stale relocated Map32 references introduced by those assembled tables.
+run_check compiled_overworld_overlay_and_doors 1 python3 "$repo_root/Scripts/Build/check_overworld_overlay_and_doors.py" \
+  --root "$repo_root" --rom "$patched_rom"
+
 # Source patches can change palette-set consumers after kits.asm's input-ROM
 # assertions. Verify the final ROM before publishing its artifacts/manifest.
 run_check wall_kit_palette_ownership 1 python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" \

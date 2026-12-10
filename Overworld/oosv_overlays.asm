@@ -95,7 +95,10 @@ OOSV_Map32HighPtrs:
   dl OOSV_Stream_9C_High          ; $9C Lava bg
   dl OOSV_Stream_97_High          ; $9D Fog 2 / Alpine Snow (deduped with $97)
   dl OOSV_Stream_9E_High          ; $9E Tree canopy
-  dl OOSV_Stream_9F_High          ; $9F Rain
+  ; Rain still owns physical $9F. Bind its native saved stream to this build's
+  ; Map32 dictionary; frozen incbins retain indices that native saves repack.
+  ; The runtime-overlay guard checks these selected bytes, not just map $9F.
+  dl read3($02F94D+($9F*3))       ; $9F Rain, current native high stream
 assert pc() == $5DE050
 
 ; 16 x 3-byte 24-bit LoROM pointers to LC-LZ2 compressed Map32 Low streams
@@ -115,7 +118,7 @@ OOSV_Map32LowPtrs:
   dl OOSV_Stream_9C_Low           ; $9C Lava bg
   dl OOSV_Stream_97_Low           ; $9D Fog 2 / Alpine Snow (deduped with $97)
   dl OOSV_Stream_9E_Low           ; $9E Tree canopy
-  dl OOSV_Stream_9F_Low           ; $9F Rain
+  dl read3($02FB2D+($9F*3))       ; $9F Rain, current native low stream
 assert pc() == $5DE080
 
 ; 16 x 8-byte Unified Overlay Profile Table (active runtime source of truth
