@@ -989,6 +989,7 @@ endif
   ; Explicit scawful-approved smooth-scroll pairs (bypass MainPal/Aux/GFX).
   .SmoothScrollBypassPairs:
   db $23, $33   ; Wayward Village <-> Loom Beach (scawful OK 2026-12-07)
+  db $33, $3A   ; Loom Beach SW page $3B <-> Lost Sea, shared coast (2026-12-10)
   db $FF
 
   ; Sorted Light World parent-ID pairs (min, max) verified 0-conflict across

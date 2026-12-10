@@ -638,6 +638,11 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             # Aux sheet 3 (Gfx3) differs on $A3 and must mosaic against $A2.
             f.put(0x7F0600 + 0xA3 * 8 + 3, 0x99)
 
+            # The coast uses different palette sets and an unused graphics slot.
+            # Keep the forest/potion shop boundary as a contrasting resource change.
+            f.put(0x7F1400 + 0x3A, 0x01)
+            f.put(0x7F0600 + 0x3A * 8 + 3, 0x45)
+            f.put(0x7F0600 + 0x18 * 8 + 3, 0x51)
             # (old_parent, new_parent, dir_bit, dir_idx_0418, expect_mosaic)
             # $0418: 0=Up($08), 1=Down($04), 2=Left($02), 3=Right($01)
             cases = [
@@ -649,6 +654,10 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x05, 0x0D, 0x04, 1, True),
                 (0x0D, 0x05, 0x08, 0, True),
                 (0x05, 0x06, 0x01, 3, False),
+                (0x33, 0x3A, 0x02, 2, False),
+                (0x3A, 0x33, 0x01, 3, False),
+                (0x18, 0x22, 0x01, 3, True),
+                (0x22, 0x18, 0x02, 2, True),
                 (0x06, 0x05, 0x02, 2, False),
                 # Docks $9E/$9F overlay mismatches mosaic in both directions.
                 (0x28, 0x30, 0x04, 1, True),

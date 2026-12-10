@@ -50,7 +50,8 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
 
     def test_approved_bypass_and_missing_compiled_guard(self) -> None:
         asm = ROOT / "Overworld" / "special_overworld_transitions.asm"
-        self.assertEqual(cvsm.parse_viewport_safe_pairs(asm, "SmoothScrollBypassPairs"), [(0x23, 0x33)])
+        self.assertEqual(cvsm.parse_viewport_safe_pairs(asm, "SmoothScrollBypassPairs"),
+                         [(0x23, 0x33), (0x33, 0x3A)])
         with self.assertRaisesRegex(ValueError, "missing edge-guard"):
             cvsm._compiled_policy(b"", "", [], [])
 
