@@ -124,6 +124,17 @@ def controller_steps(report, run_path, audit, blank):
     if sha(run_path) != digest(report.get("run_sha256")):
         raise ValueError("Controller journal changed since the edge recording")
     run = read(run_path)
+    bare_tape = run.get("schema") == "oos.controller-tape.v1"
+    if bare_tape or report.get("coverage") == "hardware frame observer":
+        from overworld_edges import OverworldEdgeRecorder
+
+        OverworldEdgeRecorder.verify_controller_inputs(report, Path(run_path))
+    if bare_tape:
+        if audit or blank:
+            raise ValueError("A bare tape has no registration or house observations to certify")
+        # The recorder binds the ROM and all pad frames. The tape has no
+        # per-step poses from which to establish origin or approach metrics.
+        return [], None, None
     if run.get("rom_sha256", run.get("rom", {}).get("sha256")) != rom:
         raise ValueError("Cartridge differs between controller and edge receipts")
     intervals = []
@@ -268,10 +279,6 @@ def ingest(db, path, route, *, journal=None, audit=None, blank=None):
             raise ValueError("Blank SRAM and input audit must belong to the recording directory")
     steps, exited, run_id = controller_steps(report, journal, audit, blank)
     hardware = report.get("coverage") == "hardware frame observer"
-    if hardware and journal:
-        from overworld_edges import OverworldEdgeRecorder
-
-        OverworldEdgeRecorder.verify_controller_inputs(report, Path(journal))
     if "runtime_inputs" in report:
         from campaign_controller_replay import require_fresh_inputs
 

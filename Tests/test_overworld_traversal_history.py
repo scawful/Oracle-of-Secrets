@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import tempfile
@@ -5,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
-from overworld_edges import summarize
+from overworld_edges import parse_buttons_mask, summarize
 from overworld_traversal_history import direction, ingest, open_history, records, sha
 
 
@@ -241,6 +242,43 @@ class TraversalHistoryTest(unittest.TestCase):
         row = records(self.db)[0]
         self.assertEqual(("unknown", 0), (row["input_direction"], row["ranked_crossings"]))
         self.assertEqual("right", direction(["B+RIGHT", "RIGHT"]))
+
+    def test_verified_bare_tape_contributes_only_observed_crossings(self):
+        report, origin = self.fixture()
+        raw = json.loads(report.read_bytes())
+        tape = dict(schema="oos.controller-tape.v1", entries=[["", 3], ["UP", 8]], total_frames=11)
+        path = save(report.parent / "stop.tape.json", tape)
+        pads = bytes(6) + parse_buttons_mask("UP").to_bytes(2, "little") * 8
+        raw.update(
+            run_path=str(path), run_sha256=sha(path),
+            runtime_inputs={"rom": {"sha256": raw["rom_sha256"]}},
+            controller_stream=dict(from_frame_one=True, frames=11,
+                                   pad16le_sha256=hashlib.sha256(pads).hexdigest()),
+        )
+        ingest(self.db, save(report, raw), "bare")
+        row, = records(self.db, "bare")
+        attempt, = row["attempts"]
+        self.assertEqual((1, 0, "up"), (row["observations"], row["ranked_crossings"], row["input_direction"]))
+        self.assertEqual(3, attempt["elapsed_observed_frames"])
+        self.assertFalse(attempt["evidence"]["fresh_house_exit_observed"])
+        self.assertEqual(sha(path), attempt["evidence"]["journal_sha256"])
+        self.assertNotIn("stationary_directional_intervals", attempt)
+        with self.assertRaisesRegex(ValueError, "no registration"):
+            ingest(self.db, report, "invalid", **origin)
+        raw["coverage"] = "saved scene samples"
+        with self.assertRaisesRegex(ValueError, "hardware frame observer"):
+            ingest(self.db, save(report, raw), "invalid")
+        raw["coverage"] = "hardware frame observer"
+        raw["runtime_inputs"]["rom"]["sha256"] = "b" * 64
+        with self.assertRaisesRegex(ValueError, "cartridge mismatch"):
+            ingest(self.db, save(report, raw), "invalid")
+        raw["runtime_inputs"]["rom"]["sha256"] = raw["rom_sha256"]
+        tape["entries"][0][0] = "A"
+        save(path, tape)
+        raw["run_sha256"] = sha(path)
+        with self.assertRaisesRegex(ValueError, "full observed controller"):
+            ingest(self.db, save(report, raw), "invalid")
+        self.assertEqual([], records(self.db, "invalid"))
 
 
 if __name__ == "__main__":
