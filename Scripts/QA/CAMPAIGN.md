@@ -8,6 +8,29 @@ Run `python3 Scripts/Agents/rom_guard.py current` in the shared Oracle checkout 
 
 The AFS file `scratchpad/operations/gameplay_cartridge.json` binds the descriptor's editable and Run paths to their verified SHA-256s, and retains prior shared records under `history[]`. After an approved live `.yazeproj/rom` save, use `python3 Scripts/Agents/promote_live_rom.py preflight` beforehand and `promote_live_rom.py reconcile --rebuild --apply` afterward to atomically refresh this record (archiving the previous `current` into `history[]`) and log the promotion to `oos_coord.py`. Read-only reviews and playtests pinned to a recorded `current` or `history[]` playable digest may pass `--pinned-sha <sha256>` (or `OOS_PINNED_PLAYABLE_SHA256`) to `rom_guard.py` so mid-flight editable promotions do not abort them; unrecorded ROM bytes still fail closed. Each private entry under `lanes` has an editable path and SHA-256, playable path and SHA-256, evidence, and `based_on` equal to the current shared playable SHA-256. Owners qualify private changes against the current source and saved edit delta before recording a candidate. An explicit private cartridge is recognized by its full digest. Set `OOS_GAMEPLAY_LANE` to its name to resolve it as the default for that process. Copies, renamed files and historical release archives retain their original identity. Release custody and staging remain with the release owner.
 
+Register or refresh a private lane with FREEZE sync:
+
+```sh
+python3 Scripts/Agents/oos_coord.py register-lane --name <lane> \
+  --project <project.yaze> --editable <work.sfc> --playable <playable.sfc> \
+  --handoff-dir ~/.context/projects/oracle-of-secrets/scratchpad/handoffs/<lane>/ \
+  --owner coord
+python3 Scripts/Agents/oos_coord.py lane-status --name <lane>
+```
+
+## Private-pass proof quality loop
+
+Hard contract: **Private OK ≠ climb/door proven ≠ live OK**. Black / fade / file-select frames fail. Held-out soft ROMs stay held-out until `COORD_ANSWERS.json` says `fold_allowed:true`.
+
+1. Static pack: `python3 Scripts/Agents/static_room_preflight.py --rom … --rooms … --full-pack`
+2. Freeze SHA via `register-lane` (above)
+3. Proof: `python3 Scripts/QA/dungeon_proof.py build-receipt|validate` (`oos.dungeon_proof.v1`; settle via `Scripts/QA/settle_oracle.py`). Reject force-sub0 for climb/door proven bits. Prefer `native_session.py run --lane mesen --farm-rom`.
+4. Stair claims: `python3 Scripts/Rooms/stair_door_semantic_audit.py --rom … --rooms …`
+5. Visual asks: `python3 Scripts/Rooms/make_visual_ask.py --out … --rooms … --donors … --panel …`
+6. Compiled door writes: `z3ed dungeon-write-compiled-room-doors --room … --room-doors-json … --manifest … [--write]`
+
+Schema: `Data/schemas/dungeon_proof.schema.json`. Fold guards: `Scripts/Agents/coord_answers.py` + AFS `scratchpad/operations/COORD_ANSWERS.json`.
+
 ## Run or continue the campaign
 
 On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. Its dedicated binding selects the verified gameplay cartridge and validates its SHA-256. The player starts a private headless LakeSnes instance and can use a cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.

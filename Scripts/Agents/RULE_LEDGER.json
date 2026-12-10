@@ -847,6 +847,25 @@
       "enforced_where": []
     },
     {
+      "id": "QA-016",
+      "recorded_at": "2026-12-09",
+      "source": {
+        "file": "Scripts/QA/CAMPAIGN.md",
+        "heading": "## Private-pass proof quality loop",
+        "line": 1
+      },
+      "text": "Climb/door private-pass claims require oos.dungeon_proof.v1 receipts (settle oracle; no force-sub0 proven bits; black/fade/file-select fail), lane FREEZE sync, and COORD_ANSWERS fold guards for held-out softs.",
+      "quote": "Private OK ≠ climb/door proven ≠ live OK. Black / fade / file-select frames fail.",
+      "enforced_by": [
+        "Scripts/QA/dungeon_proof.py",
+        "Scripts/QA/settle_oracle.py",
+        "Scripts/Agents/coord_answers.py",
+        "Scripts/Agents/lane_freeze.py",
+        "Scripts/Agents/oos_coord.py register-lane"
+      ],
+      "enforced_where": ["claude", "codex", "cursor"]
+    },
+    {
       "id": "BUILD-001",
       "source": {
         "file": "AFS:memory/agent_rules.md",

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oracle-of-secrets.local/schemas/dungeon_proof.schema.json",
+  "title": "Oracle dungeon proof receipt",
+  "description": "Machine-checked private-pass climb/door/tape proof. Black/fade/file-select frames fail. force_sub0_mode cannot set climb_proven or door_crossed.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "rom_sha",
+    "srm_sha",
+    "lane",
+    "steps",
+    "module_sub_timeline",
+    "room_before",
+    "room_after",
+    "bright",
+    "climb_proven",
+    "door_crossed",
+    "png_paths",
+    "black_frame",
+    "settle_class",
+    "force_sub0_mode",
+    "passed"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "oos.dungeon_proof.v1"
+    },
+    "rom_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "srm_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lane": {
+      "type": "string",
+      "minLength": 1
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["climb", "door", "tape"]
+      },
+      "minItems": 1
+    },
+    "module_sub_timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["module", "submodule", "bright"],
+        "properties": {
+          "module": { "type": "integer" },
+          "submodule": { "type": "integer" },
+          "bright": { "type": "integer" },
+          "room": { "type": ["integer", "null"] },
+          "frame": { "type": ["integer", "null"] },
+          "class": { "type": "string" }
+        }
+      }
+    },
+    "room_before": { "type": ["integer", "null"] },
+    "room_after": { "type": ["integer", "null"] },
+    "bright": { "type": "integer" },
+    "climb_proven": { "type": "boolean" },
+    "door_crossed": { "type": "boolean" },
+    "png_paths": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "black_frame": {
+      "type": "boolean",
+      "description": "Must be false for a passing proof."
+    },
+    "settle_class": {
+      "type": "string",
+      "enum": [
+        "settled",
+        "fade_stall",
+        "wrong_room",
+        "file_select",
+        "mod_1b",
+        "module_27",
+        "timeout",
+        "force_sub0_diagnostic",
+        "not_settled"
+      ]
+    },
+    "force_sub0_mode": { "type": "boolean" },
+    "passed": { "type": "boolean" },
+    "fail_reasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "static_preflight": {
+      "type": ["object", "null"]
+    }
+  }
+}

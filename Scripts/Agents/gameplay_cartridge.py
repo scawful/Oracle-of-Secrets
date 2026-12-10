@@ -195,3 +195,131 @@ def record_promotion(
     tmp.write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, sel_path)
     return selection
+
+
+def record_lane(
+    *,
+    name: str,
+    project: Path,
+    editable: Path,
+    playable: Path,
+    based_on: str | None = None,
+    evidence: Path | str | None = None,
+    registered_by: str | None = None,
+    registered_at: str | None = None,
+    note: str | None = None,
+    merged_sha: str | None = None,
+    proof_sha: str | None = None,
+    supersedes: str | None = None,
+    path: Path | None = None,
+    refresh: bool = False,
+) -> dict:
+    """Atomically upsert a private gameplay lane pinned to shared current.playable_sha256.
+
+    Hashes editable/playable on disk. Requires based_on == current.playable_sha256
+    (or based_on omitted, in which case current is used). Any later byte change at
+    those paths invalidates the lane via selected_cartridge().
+    """
+    if not name or not str(name).strip() or str(name).strip() == "current":
+        raise ValueError("lane name must be a nonempty id other than 'current'")
+    lane_name = str(name).strip()
+    sel_path = path or selection_path()
+    selection = read_selection(sel_path) if sel_path.is_file() else {
+        "version": 1, "current": {}, "lanes": {},
+    }
+    current = selection.get("current")
+    if not isinstance(current, dict) or not current.get("playable_sha256"):
+        raise ValueError(f"No shared current playable cartridge in {sel_path}")
+    live_baseline = _normalize_sha256(str(current["playable_sha256"]))
+    expected_based_on = _normalize_sha256(based_on) if based_on else live_baseline
+    if expected_based_on != live_baseline:
+        raise ValueError(
+            f"lane based_on {expected_based_on} != current.playable_sha256 {live_baseline}"
+        )
+    editable_path = editable.expanduser().resolve()
+    playable_path = playable.expanduser().resolve()
+    if not editable_path.is_file():
+        raise ValueError(f"editable ROM missing: {editable_path}")
+    if not playable_path.is_file():
+        raise ValueError(f"playable ROM missing: {playable_path}")
+    editable_sha = sha256_file(editable_path)
+    playable_sha = sha256_file(playable_path)
+    lanes = dict(selection.get("lanes") or {})
+    prev = lanes.get(lane_name) if isinstance(lanes.get(lane_name), dict) else {}
+    if prev and not refresh and prev.get("playable_sha256") == playable_sha and prev.get(
+        "editable_sha256"
+    ) == editable_sha:
+        # Idempotent re-register of identical bytes.
+        return selection
+    entry = {
+        "project": str(project.expanduser().resolve()),
+        "editable": str(editable_path),
+        "editable_sha256": editable_sha,
+        "playable": str(playable_path),
+        "playable_sha256": playable_sha,
+        "based_on": live_baseline,
+        "live_baseline_sha": live_baseline,
+        "merged_sha": _normalize_sha256(merged_sha) if merged_sha else editable_sha,
+        "proof_sha": _normalize_sha256(proof_sha) if proof_sha else playable_sha,
+    }
+    if evidence is not None:
+        entry["evidence"] = str(evidence)
+    if registered_by:
+        entry["registered_by"] = registered_by
+    if registered_at:
+        entry["registered_at"] = registered_at
+    if note:
+        entry["note"] = note
+    if supersedes:
+        entry["supersedes"] = _normalize_sha256(supersedes)
+    elif prev.get("playable_sha256") and prev.get("playable_sha256") != playable_sha:
+        entry["supersedes"] = prev["playable_sha256"]
+    lanes[lane_name] = entry
+    selection["version"] = 1
+    selection["lanes"] = lanes
+    selection.setdefault("current", current)
+    selection.setdefault("history", selection.get("history") or [])
+    sel_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = sel_path.with_name(f".{sel_path.name}.tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, sel_path)
+    return selection
+
+
+def lane_status(name: str, path: Path | None = None) -> dict:
+    """Return VALID / INVALIDATED / MISSING for a named private lane."""
+    sel_path = path or selection_path()
+    selection = read_selection(sel_path)
+    lanes = selection.get("lanes") or {}
+    entry = lanes.get(name)
+    if not isinstance(entry, dict):
+        return {"lane": name, "status": "MISSING", "selection": str(sel_path)}
+    problems: list[str] = []
+    current = selection.get("current") or {}
+    live = str(current.get("playable_sha256", "")).lower()
+    if entry.get("based_on") != live:
+        problems.append(
+            f"based_on {entry.get('based_on')} != current.playable_sha256 {live}"
+        )
+    for role in ("editable", "playable"):
+        rom_path = Path(str(entry.get(role, ""))).expanduser()
+        expected = str(entry.get(f"{role}_sha256", "")).lower()
+        if not rom_path.is_file():
+            problems.append(f"{role} missing: {rom_path}")
+            continue
+        observed = sha256_file(rom_path)
+        if observed != expected:
+            problems.append(f"{role} changed: disk={observed} freeze={expected}")
+    status = "VALID" if not problems else "INVALIDATED"
+    return {
+        "lane": name,
+        "status": status,
+        "problems": problems,
+        "playable_sha256": entry.get("playable_sha256"),
+        "editable_sha256": entry.get("editable_sha256"),
+        "based_on": entry.get("based_on"),
+        "proof_sha": entry.get("proof_sha"),
+        "merged_sha": entry.get("merged_sha"),
+        "live_baseline_sha": entry.get("live_baseline_sha") or live,
+        "selection": str(sel_path),
+    }

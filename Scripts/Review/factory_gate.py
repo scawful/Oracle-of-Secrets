@@ -294,8 +294,33 @@ def inspect_progression_claims(
     qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
     if qa_dir not in sys.path:
         sys.path.insert(0, qa_dir)
-    from d4_route_regression import evaluate
-    from progression_intent import load_d4_intent
+    from d4_route_regression import evaluate as evaluate_d4
+    from d7_route_regression import evaluate as evaluate_d7
+    from progression_intent import CONTRACTS, load_d4_intent, load_intent
+
+    contract_id = playtest.get("progression_contract")
+    if isinstance(contract_id, str) and contract_id in CONTRACTS:
+        try:
+            contract_checks = set(load_intent(contract_id)["checks"])
+        except (OSError, ValueError):
+            contract_checks = set()
+    else:
+        contract_checks = set()
+    try:
+        d7_checks = set(load_intent("d7_galleon_clear")["checks"])
+    except (OSError, ValueError):
+        d7_checks = set()
+
+    def evaluate_claim(check_id: str, rom_sha256: str, receipt: dict) -> dict:
+        if isinstance(receipt, dict) and receipt.get("schema") == "oos.dungeon_proof.v1":
+            from dungeon_proof import evaluate_dungeon_proof
+
+            return evaluate_dungeon_proof(check_id, rom_sha256, receipt)
+        if contract_id == "d7_galleon_clear" or check_id in d7_checks or (
+            check_id in contract_checks and contract_id == "d7_galleon_clear"
+        ):
+            return evaluate_d7(check_id, rom_sha256, receipt)
+        return evaluate_d4(check_id, rom_sha256, receipt)
 
     errors = []
     results = []
@@ -313,15 +338,16 @@ def inspect_progression_claims(
             receipt = json.loads(receipt_bytes)
             if not isinstance(receipt, dict):
                 raise ValueError("expected a replay receipt object")
-            verdict = evaluate(check_id, lineage["actual_rom_sha256"], receipt)
+            verdict = evaluate_claim(check_id, lineage["actual_rom_sha256"], receipt)
         except (OSError, ValueError) as exc:
             verdict = {"status": "unverified", "reason": str(exc)}
         results.append({"check_id": check_id, **verdict})
         if verdict["status"] != "passed":
             errors.append(f"progression_claims[{index}] {check_id}: {verdict['status']}: {verdict['reason']}")
     if "progression_contract" in playtest:
+        contract_id = playtest["progression_contract"]
         try:
-            intent = load_d4_intent()
+            intent = load_intent(contract_id) if isinstance(contract_id, str) else load_d4_intent()
         except (OSError, ValueError) as exc:
             errors.append(f"progression_contract unverified: {exc}")
             return errors, results
@@ -772,6 +798,27 @@ def evaluate_board(
         or ""
     ).strip().lower()
     checks["declared_baseline_sha256"] = declared_base
+
+    # COORD_ANSWERS fold guards: held-out soft SHAs cannot enter review_all / promote.
+    candidate_for_fold = str(
+        subject.get("candidate_sha256")
+        or board.get("candidate_sha256")
+        or (proposal_entry or {}).get("candidate_sha256")
+        or ""
+    ).strip().lower()
+    if candidate_for_fold:
+        try:
+            agents_dir = Path(__file__).resolve().parents[1] / "Agents"
+            if str(agents_dir) not in sys.path:
+                sys.path.insert(0, str(agents_dir))
+            import coord_answers as _coord_answers
+
+            fold = _coord_answers.check_fold_sha(candidate_for_fold)
+            checks["coord_answers_fold"] = fold
+            if not fold.get("ok", True):
+                errors.append(fold.get("reason") or "candidate SHA is COORD_ANSWERS held-out")
+        except Exception as exc:  # noqa: BLE001 — advisory if store missing
+            checks["coord_answers_fold"] = {"ok": True, "skipped": str(exc)}
 
     if tier == "playable_rom" and strict and (not declared_base or not SHA256_RE.match(declared_base)):
         errors.append("Missing or invalid baseline_sha256 on playable_rom board (required in strict mode)")

@@ -440,11 +440,34 @@ def run_lint(
     recent: int | None = None,
     check_line_text: str | None = None,
     target: str = "inbox",
+    coord_answers_path: Path | None = None,
+    check_coord_answers: bool = False,
 ) -> dict[str, Any]:
     """Run lint checks across files or a single inline line and return summary."""
     results: list[dict[str, Any]] = []
     if check_line_text is not None:
         violations = lint_line(check_line_text, target=target, line_no=1, file_path="<inline>")
+        if check_coord_answers:
+            try:
+                import coord_answers
+            except ImportError:
+                from pathlib import Path as _P
+                import sys as _sys
+                _sys.path.insert(0, str(_P(__file__).resolve().parent))
+                import coord_answers
+            for msg in coord_answers.lint_text_for_held_out_folds(
+                check_line_text, coord_answers_path
+            ):
+                violations.append(
+                    {
+                        "target": target,
+                        "line": 1,
+                        "rule": "coord_answers_fold",
+                        "message": msg,
+                        "preview": check_line_text[:120],
+                        "file": "<inline>",
+                    }
+                )
         results.append(
             {
                 "target": target,
@@ -460,6 +483,43 @@ def run_lint(
             results.append(lint_file(inbox_path, target="inbox", recent=recent))
         if agent_board_path is not None:
             results.append(lint_file(agent_board_path, target="agent_board", recent=recent))
+        if check_coord_answers:
+            try:
+                import coord_answers
+            except ImportError:
+                import sys as _sys
+                _sys.path.insert(0, str(Path(__file__).resolve().parent))
+                import coord_answers
+            ca_violations: list[dict[str, Any]] = []
+            for res in results:
+                path = Path(res["path"])
+                if not path.is_file():
+                    continue
+                text = path.read_text(encoding="utf-8", errors="replace")
+                for msg in coord_answers.lint_text_for_held_out_folds(
+                    text, coord_answers_path
+                ):
+                    ca_violations.append(
+                        {
+                            "target": res["target"],
+                            "line": 0,
+                            "rule": "coord_answers_fold",
+                            "message": msg,
+                            "preview": msg[:120],
+                            "file": str(path),
+                        }
+                    )
+            if ca_violations:
+                results.append(
+                    {
+                        "target": "coord_answers",
+                        "path": str(coord_answers_path or coord_answers.answers_path()),
+                        "exists": True,
+                        "checked_lines": 0,
+                        "violations": ca_violations,
+                        "error": None,
+                    }
+                )
 
     all_violations = [v for res in results for v in res["violations"]]
     errors = [res["error"] for res in results if res.get("error")]
@@ -528,6 +588,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Rule set to apply with --check-line (default: inbox).",
     )
     ap.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
+    ap.add_argument(
+        "--coord-answers",
+        action="store_true",
+        help="Also reject fold/promote of COORD_ANSWERS fold_allowed:false SHAs.",
+    )
+    ap.add_argument(
+        "--coord-answers-path",
+        type=Path,
+        default=None,
+        help="Override COORD_ANSWERS.json path.",
+    )
     args = ap.parse_args(argv)
 
     report = run_lint(
@@ -536,6 +607,8 @@ def main(argv: list[str] | None = None) -> int:
         recent=args.recent,
         check_line_text=args.check_line,
         target=args.target,
+        coord_answers_path=args.coord_answers_path,
+        check_coord_answers=bool(args.coord_answers),
     )
     if args.json:
         print(json.dumps(report, indent=2))

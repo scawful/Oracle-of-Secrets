@@ -29,7 +29,14 @@ REQUIRED_CHECKS = (
     "dungeon-object-validate",
     "dungeon-design-audit",
 )
+# Optional pack members (enabled with --full-pack). Unsupported z3ed cmds skip.
+OPTIONAL_CHECKS = (
+    "dungeon-path-audit",
+    "dungeon-sprite-load-audit",
+    "stair-door-semantic",
+)
 DEFAULT_TIMEOUT_S = 120
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def format_room_id(room_id: int) -> str:
@@ -443,6 +450,128 @@ def _check_dungeon_design_audit(
     }
 
 
+def _check_path_audit(
+    z3ed: Path, rom: Path, rooms: list[int], *, timeout: int
+) -> dict[str, Any]:
+    """Best-effort dungeon-path-audit for scoped rooms."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    runs: list[dict[str, Any]] = []
+    targets = rooms or []
+    if not targets:
+        cmd = [str(z3ed), "dungeon-path-audit", f"--rom={rom}", "--format=json"]
+        rc, out, err = _run_cmd(cmd, timeout=timeout)
+        payload, parse_err = _parse_json_output(out, err)
+        if parse_err or payload is None:
+            errors.append(f"dungeon-path-audit: {parse_err or 'no payload'}")
+        elif int(payload.get("error_count", 0) or 0) > 0 or rc != 0:
+            errors.append(
+                f"dungeon-path-audit errors={payload.get('error_count', rc)}"
+            )
+        runs.append({"rc": rc, "payload": payload})
+    else:
+        for rid in targets:
+            cmd = [
+                str(z3ed),
+                "dungeon-path-audit",
+                f"--rom={rom}",
+                f"--room={format_room_id(rid)}",
+                "--format=json",
+            ]
+            rc, out, err = _run_cmd(cmd, timeout=timeout)
+            payload, parse_err = _parse_json_output(out, err)
+            if parse_err or payload is None:
+                # Some builds want --rooms plural; treat unsupported as skip soft.
+                if "unknown" in (err or "").lower() or rc == 2:
+                    warnings.append(f"path-audit unsupported for room {format_room_id(rid)}")
+                else:
+                    errors.append(f"path-audit {format_room_id(rid)}: {parse_err or err[:120]}")
+            elif int(payload.get("error_count", 0) or 0) > 0:
+                errors.append(
+                    f"path-audit {format_room_id(rid)}: {payload.get('error_count')} errors"
+                )
+            runs.append({"room": format_room_id(rid), "rc": rc, "payload": payload})
+    return {
+        "command": "dungeon-path-audit",
+        "status": "passed" if not errors else "failed",
+        "error_count": len(errors),
+        "warning_count": len(warnings),
+        "errors": errors,
+        "warnings": warnings,
+        "runs": runs,
+    }
+
+
+def _check_sprite_load_audit(
+    z3ed: Path, rom: Path, rooms: list[int], *, timeout: int
+) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    runs: list[dict[str, Any]] = []
+    targets = [format_room_id(r) for r in rooms] if rooms else [None]
+    for room_arg in targets:
+        cmd = [str(z3ed), "dungeon-sprite-load-audit", f"--rom={rom}", "--format=json"]
+        if room_arg:
+            cmd.append(f"--room={room_arg}")
+        rc, out, err = _run_cmd(cmd, timeout=timeout)
+        payload, parse_err = _parse_json_output(out, err)
+        if parse_err or payload is None:
+            if "unknown" in (err or out or "").lower() or rc in (1, 2) and not out:
+                warnings.append(f"sprite-load-audit unsupported ({room_arg or 'all'})")
+            else:
+                errors.append(
+                    f"sprite-load-audit ({room_arg or 'all'}): {parse_err or (err or out)[:160]}"
+                )
+        else:
+            err_count = int(payload.get("error_count", payload.get("errors", 0)) or 0)
+            if isinstance(payload.get("errors"), list):
+                err_count = len(payload["errors"])
+            if err_count > 0 or (rc != 0 and err_count == 0):
+                errors.append(
+                    f"sprite-load-audit ({room_arg or 'all'}): {err_count or rc} error(s)"
+                )
+        runs.append({"room": room_arg or "ALL", "rc": rc, "payload": payload})
+    return {
+        "command": "dungeon-sprite-load-audit",
+        "status": "passed" if not errors else "failed",
+        "error_count": len(errors),
+        "warning_count": len(warnings),
+        "errors": errors,
+        "warnings": warnings,
+        "runs": runs,
+    }
+
+
+def _check_stair_door_semantic(
+    z3ed: Path, rom: Path, rooms: list[int], *, timeout: int
+) -> dict[str, Any]:
+    rooms_dir = REPO_ROOT / "Scripts" / "Rooms"
+    if str(rooms_dir) not in sys.path:
+        sys.path.insert(0, str(rooms_dir))
+    import stair_door_semantic_audit as stair_audit  # type: ignore
+
+    if not rooms:
+        return {
+            "command": "stair-door-semantic",
+            "status": "skipped_no_rooms",
+            "error_count": 0,
+            "warning_count": 1,
+            "errors": [],
+            "warnings": ["stair-door-semantic requires explicit --rooms"],
+        }
+    report = stair_audit.audit(rom=rom, rooms=rooms, z3ed=z3ed, timeout=timeout)
+    return {
+        "command": "stair-door-semantic",
+        "status": "passed" if report.get("passed") else "failed",
+        "error_count": len(report.get("errors") or []),
+        "warning_count": 0,
+        "errors": list(report.get("errors") or []),
+        "warnings": [],
+        "partner_table": report.get("partner_table"),
+        "runs": [report],
+    }
+
+
 def run_preflight(
     *,
     rom: Path,
@@ -450,12 +579,14 @@ def run_preflight(
     z3ed: Path = DEFAULT_Z3ED,
     allow_warnings: bool = True,
     timeout: int = DEFAULT_TIMEOUT_S,
+    full_pack: bool = False,
 ) -> dict[str, Any]:
     """Run supported z3ed static room checks and return a structured gate report."""
     rom_path = rom.expanduser()
     z3ed_path = z3ed.expanduser()
     room_list = list(rooms or [])
     scope_labels = [format_room_id(r) for r in room_list] if room_list else ["ALL"]
+    check_list = list(REQUIRED_CHECKS) + (list(OPTIONAL_CHECKS) if full_pack else [])
 
     pre_errors: list[str] = []
     if not rom_path.is_file():
@@ -474,6 +605,7 @@ def run_preflight(
             "z3ed": str(z3ed_path),
             "rooms": scope_labels,
             "allow_warnings": allow_warnings,
+            "full_pack": full_pack,
             "probe": None,
             "supported_commands": [],
             "skipped_commands": [],
@@ -484,10 +616,12 @@ def run_preflight(
             "checks": {},
         }
 
-    probe = probe_z3ed_commands(z3ed_path, REQUIRED_CHECKS, timeout=timeout)
-    supported_map = probe["supported"]
-    supported_cmds = [cmd for cmd in REQUIRED_CHECKS if supported_map.get(cmd)]
-    skipped_cmds = [cmd for cmd in REQUIRED_CHECKS if not supported_map.get(cmd)]
+    z3ed_probe_cmds = [c for c in check_list if c != "stair-door-semantic"]
+    probe = probe_z3ed_commands(z3ed_path, tuple(z3ed_probe_cmds), timeout=timeout)
+    supported_map = dict(probe["supported"])
+    supported_map["stair-door-semantic"] = True  # Python wrapper always available
+    supported_cmds = [cmd for cmd in check_list if supported_map.get(cmd)]
+    skipped_cmds = [cmd for cmd in check_list if not supported_map.get(cmd)]
 
     checks: dict[str, dict[str, Any]] = {}
     all_errors: list[str] = []
@@ -499,9 +633,12 @@ def run_preflight(
         "dungeon-doctor": _check_dungeon_doctor,
         "dungeon-object-validate": _check_dungeon_object_validate,
         "dungeon-design-audit": _check_dungeon_design_audit,
+        "dungeon-path-audit": _check_path_audit,
+        "dungeon-sprite-load-audit": _check_sprite_load_audit,
+        "stair-door-semantic": _check_stair_door_semantic,
     }
 
-    for cmd in REQUIRED_CHECKS:
+    for cmd in check_list:
         if not supported_map.get(cmd):
             checks[cmd] = {
                 "command": cmd,
@@ -519,7 +656,8 @@ def run_preflight(
         all_errors.extend(res.get("errors", []))
         all_warnings.extend(res.get("warnings", []))
 
-    if not supported_cmds:
+    required_supported = [cmd for cmd in REQUIRED_CHECKS if supported_map.get(cmd)]
+    if not required_supported:
         total_errors += 1
         all_errors.append(
             f"none of {list(REQUIRED_CHECKS)} are supported by {z3ed_path}"
@@ -535,6 +673,7 @@ def run_preflight(
         "z3ed": str(z3ed_path),
         "rooms": scope_labels,
         "allow_warnings": allow_warnings,
+        "full_pack": full_pack,
         "probe": probe,
         "supported_commands": supported_cmds,
         "skipped_commands": skipped_cmds,
@@ -559,10 +698,7 @@ def render_text(report: dict[str, Any]) -> str:
         lines.append(
             f"  Skipped (unsupported): {', '.join(report['skipped_commands'])}"
         )
-    for cmd in REQUIRED_CHECKS:
-        chk = report["checks"].get(cmd)
-        if not chk:
-            continue
+    for cmd, chk in (report.get("checks") or {}).items():
         lines.append(
             f"  - {cmd}: {chk['status']} "
             f"(errors={chk['error_count']}, warnings={chk['warning_count']})"
@@ -611,6 +747,11 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=DEFAULT_TIMEOUT_S,
         help=f"Per-subcommand timeout in seconds (default: {DEFAULT_TIMEOUT_S}).",
+    )
+    ap.add_argument(
+        "--full-pack",
+        action="store_true",
+        help="Also run path-audit, sprite-load-audit, and stair-door-semantic.",
     )
     ap.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     args = ap.parse_args(argv)
@@ -706,6 +847,7 @@ def main(argv: list[str] | None = None) -> int:
         z3ed=args.z3ed,
         allow_warnings=allow_warn,
         timeout=args.timeout,
+        full_pack=bool(args.full_pack),
     )
     if args.json:
         print(json.dumps(report, indent=2))

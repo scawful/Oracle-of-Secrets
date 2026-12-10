@@ -728,6 +728,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_mo.add_argument("--source", default="", help="Handoff or session citation")
     p_mo.add_argument("--backlog-file", help="Override z3ed_missing_ops.jsonl path")
     p_mo.add_argument("--json", action="store_true")
+
+    p_rl = sub.add_parser("register-lane", help="Pin a private gameplay lane + FREEZE.md sync")
+    p_rl.add_argument("--name", required=True)
+    p_rl.add_argument("--project", required=True, type=Path)
+    p_rl.add_argument("--editable", required=True, type=Path)
+    p_rl.add_argument("--playable", required=True, type=Path)
+    p_rl.add_argument("--handoff-dir", type=Path, help="Write FREEZE.md + patch CONTROLLER/PRIVATE_LANE")
+    p_rl.add_argument("--owner", default="coord")
+    p_rl.add_argument("--evidence")
+    p_rl.add_argument("--note")
+    p_rl.add_argument("--merged-sha")
+    p_rl.add_argument("--proof-sha")
+    p_rl.add_argument("--selection", type=Path, help="Override gameplay_cartridge.json")
+    p_rl.add_argument("--refresh", action="store_true")
+    p_rl.add_argument("--json", action="store_true")
+
+    p_ls = sub.add_parser("lane-status", help="VALID / INVALIDATED / MISSING for a gameplay lane")
+    p_ls.add_argument("--name", required=True)
+    p_ls.add_argument("--selection", type=Path)
+    p_ls.add_argument("--json", action="store_true")
+
+    p_bp = sub.add_parser("breakpoint", help="Coord-only FoS/scout BREAKPOINT.json transitions")
+    p_bp.add_argument("breakpoint_action", choices=("get", "set", "sync-md"))
+    p_bp.add_argument("--lane-dir", type=Path, required=True, help="Handoff dir with BREAKPOINT.json")
+    p_bp.add_argument("--state", choices=("FROZEN_SCOUT", "IMPROVE", "RESEAL_PENDING"))
+    p_bp.add_argument("--sealed-sha")
+    p_bp.add_argument("--awaiting-ack", choices=("true", "false"))
+    p_bp.add_argument("--owner", default="coord")
+    p_bp.add_argument("--force-worker", action="store_true", help="Diagnostic only; workers still cannot re-open awaiting_ack")
+    p_bp.add_argument("--json", action="store_true")
     return ap
 
 
@@ -801,6 +831,147 @@ def cmd_missing_op(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_register_lane(args: argparse.Namespace) -> int:
+    import gameplay_cartridge
+    import lane_freeze
+
+    sel = Path(args.selection).expanduser() if args.selection else None
+    selection = gameplay_cartridge.record_lane(
+        name=args.name,
+        project=args.project,
+        editable=args.editable,
+        playable=args.playable,
+        evidence=args.evidence,
+        registered_by=args.owner,
+        registered_at=_now_iso(args.now),
+        note=args.note,
+        merged_sha=args.merged_sha,
+        proof_sha=args.proof_sha,
+        path=sel,
+        refresh=bool(args.refresh),
+    )
+    entry = selection["lanes"][args.name]
+    docs: dict[str, Any] = {}
+    if args.handoff_dir:
+        docs = lane_freeze.sync_lane_docs(args.handoff_dir, entry, lane=args.name)
+    payload = {"ok": True, "lane": args.name, "entry": entry, "docs": docs}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(
+            f"registered lane {args.name} playable={entry['playable_sha256'][:12]}… "
+            f"editable={entry['editable_sha256'][:12]}…"
+        )
+        if docs.get("freeze_md"):
+            print(f"  FREEZE.md -> {docs['freeze_md']}")
+        for p in docs.get("patched") or []:
+            print(f"  patched {p}")
+    return 0
+
+
+def cmd_lane_status(args: argparse.Namespace) -> int:
+    import gameplay_cartridge
+
+    sel = Path(args.selection).expanduser() if args.selection else None
+    status = gameplay_cartridge.lane_status(args.name, path=sel)
+    if args.json:
+        print(json.dumps(status, indent=2))
+    else:
+        print(f"lane {status['lane']}: {status['status']}")
+        for p in status.get("problems") or []:
+            print(f"  - {p}")
+    return 0 if status["status"] == "VALID" else 1
+
+
+BREAKPOINT_STATES = ("FROZEN_SCOUT", "IMPROVE", "RESEAL_PENDING")
+
+
+def _breakpoint_path(lane_dir: Path) -> Path:
+    return lane_dir.expanduser() / "BREAKPOINT.json"
+
+
+def _read_breakpoint(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {
+            "state": "IMPROVE",
+            "sealed_sha": None,
+            "awaiting_ack": True,
+            "updated_by": None,
+            "updated_at": None,
+        }
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("BREAKPOINT.json must be an object")
+    return data
+
+
+def _write_breakpoint_md(lane_dir: Path, data: dict[str, Any]) -> Path:
+    md = lane_dir / "BREAKPOINT.md"
+    ack = "awaiting coord ACK" if data.get("awaiting_ack") else "Coord ACK stands"
+    sealed = data.get("sealed_sha") or "(none)"
+    body = (
+        f"# Breakpoint — machine state\n\n"
+        f"## State\n"
+        f"**{ack}**. state=`{data.get('state')}` sealed=`{sealed}`.\n"
+        f"updated_by=`{data.get('updated_by')}` at `{data.get('updated_at')}`.\n\n"
+        f"Do NOT flip awaiting_ack from worker sessions; use "
+        f"`oos_coord.py breakpoint set` (coord only).\n"
+    )
+    md.write_text(body, encoding="utf-8")
+    return md
+
+
+def cmd_breakpoint(args: argparse.Namespace) -> int:
+    lane_dir = args.lane_dir.expanduser()
+    lane_dir.mkdir(parents=True, exist_ok=True)
+    path = _breakpoint_path(lane_dir)
+    data = _read_breakpoint(path)
+    action = args.breakpoint_action
+    if action == "get":
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(
+                f"state={data.get('state')} awaiting_ack={data.get('awaiting_ack')} "
+                f"sealed={data.get('sealed_sha')}"
+            )
+        return 0
+    if action == "sync-md":
+        md = _write_breakpoint_md(lane_dir, data)
+        print(json.dumps({"ok": True, "md": str(md), **data}, indent=2) if args.json else f"synced {md}")
+        return 0
+    # set
+    if not args.force_worker and args.owner and not str(args.owner).startswith(("coord", "cursor-act23", "scawful")):
+        # Soft role check: worker owners cannot reopen awaiting_ack once cleared.
+        if data.get("awaiting_ack") is False and args.awaiting_ack == "true":
+            print("workers cannot set awaiting_ack=true after ACK", file=sys.stderr)
+            return EXIT_CONFLICT
+    if args.state:
+        if args.state not in BREAKPOINT_STATES:
+            print(f"invalid state {args.state}", file=sys.stderr)
+            return 1
+        data["state"] = args.state
+    if args.sealed_sha:
+        data["sealed_sha"] = args.sealed_sha.strip().lower()
+    if args.awaiting_ack is not None:
+        want = args.awaiting_ack == "true"
+        if data.get("awaiting_ack") is False and want and not (
+            str(args.owner).startswith(("coord", "cursor-act23", "scawful"))
+        ):
+            print("cannot reopen awaiting_ack without coord owner", file=sys.stderr)
+            return EXIT_CONFLICT
+        data["awaiting_ack"] = want
+    data["updated_by"] = args.owner
+    data["updated_at"] = _now_iso(args.now)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    md = _write_breakpoint_md(lane_dir, data)
+    if args.json:
+        print(json.dumps({"ok": True, "path": str(path), "md": str(md), **data}, indent=2))
+    else:
+        print(f"breakpoint {data['state']} awaiting_ack={data['awaiting_ack']} -> {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
@@ -816,6 +987,9 @@ def main(argv: list[str] | None = None) -> int:
         "status": cmd_status,
         "render-board": cmd_status,
         "missing-op": cmd_missing_op,
+        "register-lane": cmd_register_lane,
+        "lane-status": cmd_lane_status,
+        "breakpoint": cmd_breakpoint,
     }[args.cmd](args)
 
 
