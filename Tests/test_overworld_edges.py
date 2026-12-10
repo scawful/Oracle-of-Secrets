@@ -114,6 +114,36 @@ class Edges(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 rec.bind_controls(run)
 
+    def test_bare_tape_binds_all_inputs_including_frames_outside_edges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sha = "a" * 64
+            rt = SimpleNamespace(rom_sha256=sha, frame_observer=None, u8=lambda addr: 0,
+                                 input_evidence={"rom": {"sha256": sha}})
+            rec = OverworldEdgeRecorder(rt, Path(tmp) / "capture")
+            for frame, buttons in enumerate(("", "START", "START", "RIGHT+A"), 1):
+                rt.frames_run = frame
+                rec.observe(rt, None, buttons)
+            path = Path(tmp) / "stop.tape.json"
+            tape = dict(schema="oos.controller-tape.v1", total_frames=4,
+                        entries=[["", 1], ["START", 2], ["A+RIGHT", 1]])
+            path.write_text(json.dumps(tape))
+            rec.close(run_path=path)
+            report = json.loads((rec.out / "edges.json").read_text())
+            self.assertEqual(report["run_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+            tape["entries"][0][0] = "B"
+            path.write_text(json.dumps(tape))
+            with self.assertRaisesRegex(ValueError, "full observed controller"):
+                rec.verify_controller_inputs(report, path)
+            tape["total_frames"] = 3
+            path.write_text(json.dumps(tape))
+            with self.assertRaisesRegex(ValueError, "complete observer"):
+                rec.verify_controller_inputs(report, path)
+            tape["total_frames"] = 4
+            path.write_text(json.dumps(tape))
+            report["runtime_inputs"] = {}
+            with self.assertRaisesRegex(ValueError, "cartridge mismatch"):
+                rec.verify_controller_inputs(report, path)
+
     def test_cross_rom_scene_and_mismatched_controller_state_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = []

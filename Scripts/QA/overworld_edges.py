@@ -10,6 +10,11 @@ import re
 
 from PIL import Image
 
+if __package__:
+    from .lakesnes_gauntlet import parse_buttons_mask
+else:
+    from lakesnes_gauntlet import parse_buttons_mask
+
 SCHEMA = "oracle.overworld-edges.v1"
 
 
@@ -180,6 +185,9 @@ class OverworldEdgeRecorder:
         self.review.report["frame_clock"] = "runtime.frames_run"
         self.last_picture = None
         self.stable_picture = None
+        self.pad_hash = hashlib.sha256()
+        self.pad_frames = 0
+        self.pads_from_boot = True
         runtime.frame_observer = self.observe
 
     def save_picture(self, frame, rgba):
@@ -193,6 +201,8 @@ class OverworldEdgeRecorder:
         report.update(source_sha256=hashlib.sha256(b"".join(digests)).hexdigest(),
                       source_binding="sha256 of ordered binary sha256 digests of per-edge frame traces",
                       runtime_inputs=dict(self.runtime.input_evidence))
+        report["controller_stream"] = dict(frames=self.pad_frames, from_frame_one=self.pads_from_boot,
+                                           pad16le_sha256=self.pad_hash.hexdigest())
         path = self.out / "edges.json"
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.review.report, indent=2) + "\n")
@@ -200,6 +210,9 @@ class OverworldEdgeRecorder:
 
     def observe(self, rt, stats, buttons):
         frame = rt.frames_run
+        self.pad_frames += 1
+        self.pads_from_boot &= frame == self.pad_frames
+        self.pad_hash.update(parse_buttons_mask(buttons).to_bytes(2, "little"))
         module = rt.u8(0x7E0010)
         indoors = rt.u8(0x7E001B)
         if module != 9 or indoors:
@@ -252,28 +265,39 @@ class OverworldEdgeRecorder:
     @staticmethod
     def verify_controller_inputs(report, path):
         """Verify an exported hardware trace against the journal and return its binding."""
-        if __package__:
-            from .lakesnes_gauntlet import parse_buttons_mask
-        else:
-            from lakesnes_gauntlet import parse_buttons_mask
         if report.get("coverage") != "hardware frame observer":
             raise ValueError("Expected hardware frame observer traces")
         path = Path(path).resolve()
         raw = path.read_bytes()
         run = json.loads(raw)
         campaign = run.get("schema") == "oracle.campaign-play.v1"
-        sha = run["rom"]["sha256"] if campaign else run.get("rom_sha256")
+        tape = run.get("schema") == "oos.controller-tape.v1"
+        if tape:
+            # A bare pad tape contains no ROM identity. The observed runtime supplies it.
+            sha = report.get("runtime_inputs", {}).get("rom", {}).get("sha256")
+            stream = report.get("controller_stream", {})
+            count = run.get("total_frames")
+            if (type(count) is not int or count <= 0 or stream.get("from_frame_one") is not True
+                    or count != stream.get("frames")):
+                raise ValueError("Tape needs a complete observer stream from frame one")
+            tape_hash = hashlib.sha256()
+        else:
+            sha = run["rom"]["sha256"] if campaign else run.get("rom_sha256")
         if sha != report["rom_sha256"]:
             raise ValueError("Controller run cartridge mismatch")
         end = run["initial"]["frame"] if campaign else 0
         first = end + 1
         ends, masks = [], []
-        for step in run["steps"]:
+        for step in run["entries"] if tape else run["steps"]:
             if campaign:
                 schedule = step["input"]
                 if step["before"]["frame"] != end:
                     raise ValueError("Discontinuous controller steps")
                 intervals = [(schedule["hold_frames"], schedule["button"]), (schedule["release_frames"], "")]
+            elif tape:
+                if not isinstance(step, list) or len(step) != 2 or not isinstance(step[0], str):
+                    raise ValueError("Expected a controller tape [buttons, frames] pair")
+                intervals = [(step[1], step[0])]
             else:
                 intervals = [(step["frames"], step["buttons"])]
             for length, buttons in intervals:
@@ -282,9 +306,16 @@ class OverworldEdgeRecorder:
                 if length:
                     end += length
                     ends.append(end)
-                    masks.append(parse_buttons_mask("" if buttons == "neutral" else buttons))
+                    mask = parse_buttons_mask("" if buttons == "neutral" and not tape else buttons)
+                    masks.append(mask)
+                    if tape:
+                        if end > count:
+                            raise ValueError("Tape entries exceed total_frames")
+                        tape_hash.update(mask.to_bytes(2, "little") * length)
             if campaign and step["after"]["frame"] != end:
                 raise ValueError("Controller duration differs from observed frame")
+        if tape and (end != count or tape_hash.hexdigest() != stream.get("pad16le_sha256")):
+            raise ValueError("Tape differs from the full observed controller stream")
         for edge in report["edges"]:
             data = Path(edge["trace"]).read_bytes()
             if hashlib.sha256(data).hexdigest() != edge["source_sha256"]:
