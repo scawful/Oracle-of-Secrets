@@ -313,8 +313,12 @@ class PairedReplayTest(unittest.TestCase):
                 elif memory.get(pr.WRAM["SUB"]) == 0x0F:
                     memory.update({pr.WRAM["MOD"]: 7, pr.WRAM["SUB"]: 0})
                 if buttons == "Up":
+                    # Complete the simulated doorway load in room $38's world
+                    # coordinates. Link appears 128 px right and 200 px down.
                     memory.update({pr.WRAM["MOD"]: 7, pr.WRAM["INDOORS"]: 1,
-                                   pr.WRAM["ROOM"]: 0x38, pr.WRAM["ENTRANCE"]: 0x25})
+                                   pr.WRAM["ROOM"]: 0x38, pr.WRAM["ENTRANCE"]: 0x25,
+                                   pr.WRAM["LINK_X"]: 0x10F8, pr.WRAM["LINK_Y"]: 0x07D8,
+                                   pr.WRAM["CAM_X"]: 0x1078, pr.WRAM["CAM_Y"]: 0x0710})
             return {"success": True}
         bridge.send_command.side_effect = command
         bridge.screenshot.return_value = _make_frame(self.tmp / "frame.png", (4, 5, 6)).read_bytes()
