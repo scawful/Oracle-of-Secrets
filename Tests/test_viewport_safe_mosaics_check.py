@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
@@ -37,6 +38,53 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
             p.write_text(".ViewportSafePairs:\n  db $22, $23\n}\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 cvsm.parse_viewport_safe_pairs(p)
+
+    def test_adjacent_parents_exclude_wrap_and_internal_edges(self) -> None:
+        ctx = mock.Mock()
+        ctx.parent_and_size.side_effect = lambda m: (0 if m in (0, 1) else m, 0)
+        pairs = cvsm.adjacent_parents(ctx, 0)
+        self.assertNotIn((0, 0), pairs)
+        self.assertNotIn((7, 8), pairs)
+        self.assertNotIn((63, 64), pairs)
+        self.assertIn((0, 2), pairs)
+
+    def test_approved_bypass_and_missing_compiled_guard(self) -> None:
+        asm = ROOT / "Overworld" / "special_overworld_transitions.asm"
+        self.assertEqual(cvsm.parse_viewport_safe_pairs(asm, "SmoothScrollBypassPairs"), [(0x23, 0x33)])
+        with self.assertRaisesRegex(ValueError, "missing edge-guard"):
+            cvsm._compiled_policy(b"", "", [], [])
+
+    def test_discovery_respects_early_guards_and_direction(self) -> None:
+        def row(pair, *, main=False, overlay=False, explicit=False, exposure=False):
+            side = {"vis_count": 256, "conflict_tiles": int(exposure)}
+            ok = not any((main, overlay, explicit, exposure))
+            return {"pair": [f"0x{x:02X}" for x in pair], "ok": ok,
+                    "main_palette_diff": main, "overlay_diff": overlay,
+                    "overlays": [255, 159 if overlay else 255],
+                    "errors": [] if ok else ["guard or exposure"], "transfer_differences": ["pset"],
+                    "borders": [{"a": "0x01", "b": "0x02", "axis": "H", "explicit_mosaic": explicit,
+                                 "side_a": side, "side_b": side}]}
+        listed = [(1, 2), (2, 3), (3, 4)]
+        bypass = [(4, 5)]
+        candidates = [row((1, 2), main=True), row((2, 3), exposure=True),
+                      row((3, 4), explicit=True), row((4, 5), main=True),
+                      row((5, 6)), row((6, 7), overlay=True)]
+        intro = bytes([0, 1] + [0] * 62)
+        with mock.patch.object(cvsm.g, "GrammarContext"), mock.patch.object(
+            cvsm, "adjacent_parents", return_value=[]
+        ), mock.patch.object(cvsm, "_compiled_policy", return_value=intro), mock.patch.object(
+            cvsm, "verify_pairs", return_value={"pairs": candidates}
+        ):
+            result = cvsm.discover_pairs(b"", listed, bypass, "")
+        self.assertFalse(result["ok"])
+        self.assertEqual([r["classification"] for r in result["pairs"]], [
+            "listed_inactive_early_guard", "listed_exposure", "listed_inactive_early_guard",
+            "approved_bypass", "candidate_needs_camera", "excluded_static_checks"])
+        self.assertEqual(candidates[0]["borders"][0]["earlier_mosaic_guards"], ["main_palette"])
+        self.assertEqual(candidates[3]["borders"][0]["earlier_mosaic_guards"], [])
+        directions = candidates[4]["borders"][0]["directions"]
+        self.assertEqual([(d["heading"], d["part0_guard_allows_departure"]) for d in directions],
+                         [("east", True), ("west", False)])
 
     def test_verify_against_live_or_local_rom_if_present(self) -> None:
         candidates = [

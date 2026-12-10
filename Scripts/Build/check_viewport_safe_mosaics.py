@@ -15,10 +15,12 @@ Usage:
   python3 Scripts/Build/check_viewport_safe_mosaics.py --rom /path/to/rom.sfc
   python3 Scripts/Build/check_viewport_safe_mosaics.py --rom /path/to/rom.sfc --json
   python3 Scripts/Build/check_viewport_safe_mosaics.py --rom /path/to/rom.sfc --extra-pairs 00:11,12:1A
+  python3 Scripts/Build/check_viewport_safe_mosaics.py --rom /path/to/compiled.sfc --discover --json
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 from pathlib import Path
@@ -35,12 +37,12 @@ import check_ow_grammar as g  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
 
-def parse_viewport_safe_pairs(asm_path: Path) -> list[tuple[int, int]]:
+def parse_viewport_safe_pairs(asm_path: Path, label: str = "ViewportSafePairs") -> list[tuple[int, int]]:
     """Extract sorted (min_parent, max_parent) byte pairs from `.ViewportSafePairs:`."""
     text = asm_path.read_text(encoding="utf-8")
-    m = re.search(r"^\s*\.ViewportSafePairs:\s*$", text, re.MULTILINE)
+    m = re.search(rf"^\s*\.{re.escape(label)}:\s*$", text, re.MULTILINE)
     if not m:
-        raise ValueError(f".ViewportSafePairs: label not found in {asm_path}")
+        raise ValueError(f".{label}: label not found in {asm_path}")
     pairs: list[tuple[int, int]] = []
     terminated = False
     for raw_line in text[m.end():].splitlines():
@@ -59,7 +61,7 @@ def parse_viewport_safe_pairs(asm_path: Path) -> list[tuple[int, int]]:
             raise ValueError(f"Expected 2-byte pair in .ViewportSafePairs, got {raw_line!r}")
         pairs.append((nums[0], nums[1]))
     if not terminated:
-        raise ValueError(".ViewportSafePairs missing $FF terminator")
+        raise ValueError(f".{label} missing $FF terminator")
     return pairs
 
 
@@ -263,7 +265,7 @@ def verify_pairs(
         fg = get_full_grid(par)
         diff_slots = {
             s: diff_t8(my["g8"][s], other["g8"][s])
-            for s in range(7)
+            for s in range(8)
             if my["g8"][s] != other["g8"][s]
         }
         anim_diff = my["anim"] != other["anim"]
@@ -271,6 +273,9 @@ def verify_pairs(
         a2_diff = my["a2"] != other["a2"]
         anp_diff = my["anp"] != other["anp"]
         conflicts: set[tuple[int, int]] = set()
+        changed_chr_cells = 0
+        palette_exposure_cells = 0
+        previous_palette_cells = 0
         reasons: Counter[str] = Counter()
         samples: list[dict] = []
         for x, y in sorted(vis):
@@ -293,6 +298,10 @@ def verify_pairs(
                     cell_reasons.add(f"AnimPal({my['anp']:02X}!={other['anp']:02X})")
             if cell_reasons:
                 conflicts.add((x, y))
+                changed_chr_cells += any(r.startswith("GFX_s") for r in cell_reasons)
+                palette_reasons = [r for r in cell_reasons if r.startswith(("Aux", "AnimPal"))]
+                palette_exposure_cells += bool(palette_reasons)
+                previous_palette_cells += any("FF" in r for r in palette_reasons)
                 for r in cell_reasons:
                     reasons[r] += 1
                 if len(samples) < 8:
@@ -300,6 +309,9 @@ def verify_pairs(
         return {
             "vis_count": len(vis),
             "conflict_tiles": len(conflicts),
+            "decoded_chr_difference_cells": changed_chr_cells,
+            "palette_selector_exposure_cells": palette_exposure_cells,
+            "previous_palette_selector_cells": previous_palette_cells,
             "reasons": dict(reasons),
             "samples": samples,
         }
@@ -342,6 +354,10 @@ def verify_pairs(
         if ma["anim"] != mb["anim"]:
             pair_errs.append(f"Animated sheet mismatch: ${ma['anim']:02X} != ${mb['anim']:02X}")
 
+        # The normal allowlist is below MainPalette, whereas the explicit
+        # bypass is above it. Both are below the overlay and directional masks.
+        overlay_diff = ma["ov"] != mb["ov"]
+        main_palette_diff = ma["mp"] != mb["mp"]
         border_reports = []
         passable_borders = 0
         for a, b, axis, p1, p2 in borders:
@@ -366,7 +382,8 @@ def verify_pairs(
                 )
             border_reports.append({
                 "a": f"0x{a:02X}", "b": f"0x{b:02X}", "axis": axis,
-                "crossing_count": len(crossing),
+                "crossing_count": len(crossing), "dry_indices": dry, "water_indices": water,
+                "explicit_mosaic": bool((metas[p1]["mos"] & exp_a) or (metas[p2]["mos"] & exp_b)),
                 "side_a": ca, "side_b": cb, "total_conflicts": tot,
             })
 
@@ -377,6 +394,10 @@ def verify_pairs(
         pair_reports.append({
             "pair": [f"0x{pa:02X}", f"0x{pb:02X}"],
             "ok": len(pair_errs) == 0,
+            "transfer_differences": [key for key in ("pset", "g8", "anim")
+                                     if ma[key] != mb[key]],
+            "overlays": [ma["ov"], mb["ov"]],
+            "main_palette_diff": main_palette_diff, "overlay_diff": overlay_diff,
             "errors": pair_errs,
             "borders": border_reports,
         })
@@ -389,6 +410,123 @@ def verify_pairs(
         "post_d4": post_d4,
         "errors": errors,
         "pairs": pair_reports,
+    }
+
+
+def adjacent_parents(ctx, world: int) -> list[tuple[int, int]]:
+    """Ordinary physical edges within one 8x8 world, excluding parent-internal seams."""
+    pairs = set()
+    for i in range(64):
+        page = 64 * world + i
+        parent, _ = ctx.parent_and_size(page)
+        neighbors = ([page + 1] if i % 8 < 7 else []) + ([page + 8] if i < 56 else [])
+        for neighbor in neighbors:
+            other, _ = ctx.parent_and_size(neighbor)
+            if parent != other:
+                pairs.add(tuple(sorted((parent, other))))
+    return sorted(pairs)
+
+
+def _compiled_policy(rom: bytes, symbols: str, listed, bypass) -> bytes:
+    """Bind the symbols to actual compiled tables and to the instructions reading them."""
+    from check_map_boundaries import compiled_permissions
+    compiled_permissions(rom, symbols)
+    labels = {name: int(bank + addr, 16) for bank, addr, name in
+              re.findall(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", symbols, re.M)}
+
+    def address(name: str) -> int:
+        if name not in labels:
+            raise ValueError(f"Missing compiled symbol {name}")
+        return labels[name]
+
+    dispatch = "Oracle_SpecialOverworld_ShouldMosaic"
+    start = sic.snes_to_pc(address(dispatch))
+    stop = sic.snes_to_pc(address(dispatch + "_SmoothScrollBypassPairs"))
+    code = rom[start:stop]
+    for name, pairs in (("ViewportSafePairs", listed), ("SmoothScrollBypassPairs", bypass)):
+        addr = address(dispatch + "_" + name)
+        pc = sic.snes_to_pc(addr)
+        expected = bytes(n for pair in pairs for n in pair) + b"\xff"
+        if rom[pc:pc + len(expected)] != expected:
+            raise ValueError(f"Compiled {name} does not match source")
+        if (b"\xbf" + addr.to_bytes(3, "little") not in code or
+                b"\xdf" + (addr + 1).to_bytes(3, "little") not in code):
+            raise ValueError(f"Missing compiled references to {name}")
+
+    guard = "Oracle_SpecialOverworldEdgeGuard"
+    addr = address(guard + "_IntroPermissions")
+    pc = sic.snes_to_pc(addr)
+    code = rom[sic.snes_to_pc(address(guard)):pc]
+    intro = rom[pc:pc + 64]
+    if b"\xbf" + addr.to_bytes(3, "little") not in code or len(intro) != 64 or any(v > 15 for v in intro):
+        raise ValueError("Compiled intro edge permissions unavailable")
+    return intro
+
+
+def discover_pairs(rom, listed, bypass, symbols, *, deadzone_tiles=1, post_d4=False):
+    """Survey ordinary parent pairs without changing the two approved dispatch tables."""
+    for table in (listed, bypass):
+        if len(set(table)) != len(table) or any(not (0 <= a < b < 0xC0) for a, b in table):
+            raise ValueError("Duplicate or invalid parent pair in dispatch source")
+    if set(listed) & set(bypass):
+        raise ValueError("Pair declared in both dispatch tables")
+    ctx = g.GrammarContext(rom)
+    ordinary = sorted(set(adjacent_parents(ctx, 0) + adjacent_parents(ctx, 1)))
+    report = verify_pairs(rom, sorted(set(ordinary + listed + bypass)),
+                          deadzone_tiles=deadzone_tiles, post_d4=post_d4)
+    intro = _compiled_policy(rom, symbols, listed, bypass)
+    classified = []
+    for row in report["pairs"]:
+        pair = tuple(int(area, 16) for area in row["pair"])
+        for border in row["borders"]:
+            a, b = (int(border[key], 16) for key in ("a", "b"))
+            direction, reverse, bit, reverse_bit = (("east", "west", 1, 2) if border["axis"] == "H"
+                                                      else ("south", "north", 4, 8))
+            # Forward swaps A's visible cells to B's resources. Reverse swaps B to A.
+            border["directions"] = [
+                {"from": f"0x{src:02X}", "to": f"0x{dst:02X}", "heading": heading,
+                 "visible_tile16s": side["vis_count"], "conflicting_tile16s": side["conflict_tiles"],
+                 "part0_guard_allows_departure": bool(intro[src] & mask) if src < 64 else None}
+                for src, dst, heading, mask, side in ((a, b, direction, bit, border["side_a"]),
+                                                       (b, a, reverse, reverse_bit, border["side_b"]))]
+            early = []
+            if border["explicit_mosaic"]:
+                early.append("explicit_directional_mosaic")
+            if row["overlay_diff"]:
+                early.append("effective_overlay")
+            if pair not in bypass and row["main_palette_diff"]:
+                early.append("main_palette")
+            border["earlier_mosaic_guards"] = early
+        if pair in listed:
+            if row["ok"]:
+                status = "listed_pass"
+            elif row["borders"] and all(b["earlier_mosaic_guards"] for b in row["borders"]):
+                status = "listed_inactive_early_guard"
+            else:
+                status = "listed_exposure"
+        elif pair in bypass:
+            status = "approved_bypass"
+        elif 0x29 in pair:
+            status = "excluded_lost_woods_dispatch"
+        elif row["errors"]:
+            status = "excluded_static_checks"
+        elif any(overlay != 0xFF for overlay in row["overlays"]):
+            status = "excluded_active_overlay"
+        elif not row["transfer_differences"]:
+            status = "already_smooth_by_resource_comparison"
+        else:
+            status = "candidate_needs_camera"
+        row["classification"] = status
+        classified.append(row)
+    return {
+        "ok": not any(row["classification"] == "listed_exposure" for row in classified),
+        "listed_static_checks_ok": all(row["ok"] for row in classified if row["classification"].startswith("listed_")),
+        "visibility_evidence": "Per-side counts separate cells using decoded non-identical CHRs from cells using changed palette selectors. $FF palette selectors may depend on previous loading. Counts are not rendered pixel differences.",
+        "policy": "compiled table bytes, indexed loads and intro edge guard verified",
+        "rom_sha256": hashlib.sha256(rom).hexdigest(), "post_d4": post_d4, "deadzone_tiles": deadzone_tiles,
+        "coverage": "Ordinary Light and Dark World physical edges. Special World resident, sky, puzzle and cross-world dispatch excluded. Indexed edge terrain is a crossing hypothesis. Direction reports describe the static 256x224 viewport, not an observed camera or granted access.",
+        "excluded_special_world_parents": [[f"0x{a:02X}", f"0x{b:02X}"] for a, b in adjacent_parents(ctx, 2)],
+        "counts": dict(Counter(row["classification"] for row in classified)), "pairs": classified,
     }
 
 
@@ -408,6 +546,9 @@ def _parse_extra_pairs(raw: str) -> list[tuple[int, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Verify SpecialOverworld_ShouldMosaic.ViewportSafePairs against a ROM.")
+    ap.add_argument("--discover", action="store_true", help="Survey unlisted ordinary parent seams; report graphics and guard evidence for each direction")
+    ap.add_argument("--require-sha256", help="Refuse any cartridge other than this SHA-256")
+    ap.add_argument("--symbols", type=Path, help="Compiled WLA symbols for discovery (default: ROM sibling .sym)")
     ap.add_argument("--rom", type=Path, default=DEFAULT_ROM, help="Path to target SNES ROM (.sfc / .yazeproj/rom)")
     ap.add_argument("--asm", type=Path, default=DEFAULT_ASM, help="Path to special_overworld_transitions.asm")
     ap.add_argument("--extra-pairs", default="", help="Optional comma-separated extra hex pairs to test (e.g. 00:11,12:1A)")
@@ -419,14 +560,41 @@ def main(argv: list[str] | None = None) -> int:
     if not args.rom.exists():
         print(f"ERROR: ROM not found: {args.rom}", file=sys.stderr)
         return 2
+    rom = args.rom.read_bytes()
+    rom_sha256 = hashlib.sha256(rom).hexdigest()
+    if args.require_sha256 and rom_sha256 != args.require_sha256.lower():
+        print(f"ROM identity mismatch: got {rom_sha256}", file=sys.stderr)
+        return 2
     pairs = parse_viewport_safe_pairs(args.asm)
+    if args.discover:
+        if args.extra_pairs or args.deadzone < 0:
+            ap.error("Discovery enumerates all ordinary pairs; choose a nonnegative deadzone and omit --extra-pairs")
+        symbols = args.symbols or args.rom.with_suffix(".sym")
+        try:
+            bypass = parse_viewport_safe_pairs(args.asm, "SmoothScrollBypassPairs")
+            report = discover_pairs(rom, pairs, bypass, symbols.read_text(),
+                                    deadzone_tiles=args.deadzone, post_d4=args.post_d4)
+        except (OSError, ValueError) as exc:
+            print(f"Cannot bind discovery to the compiled cartridge: {exc}", file=sys.stderr)
+            return 2
+        report.update(rom=str(args.rom), asm=str(args.asm), symbols=str(symbols))
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(f"Matched {report['rom_sha256']}  {report['counts']}")
+            for row in report["pairs"]:
+                if row["classification"] == "candidate_needs_camera":
+                    print(" <-> ".join(row["pair"]), "candidate; ordinary camera pass and return needed")
+            print(report["coverage"])
+        return 0 if report["ok"] else 1
     pairs.extend(_parse_extra_pairs(args.extra_pairs))
     report = verify_pairs(
-        args.rom.read_bytes(),
+        rom,
         pairs,
         deadzone_tiles=args.deadzone,
         post_d4=args.post_d4,
     )
+    report["rom_sha256"] = rom_sha256
     report["rom"] = str(args.rom)
     report["asm"] = str(args.asm)
 
