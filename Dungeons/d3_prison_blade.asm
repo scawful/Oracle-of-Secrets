@@ -105,20 +105,20 @@ D3Prison_BladeMain:
   JSL Sprite_CheckActive : BCC .done
   LDA.b $F6 : AND.b #$80 : BEQ .done ; newly pressed A
   LDA.b $EE : BNE .done             ; the plinth is on layer0
-  LDA.b $2F : BNE .done             ; face up from the reachable south edge
   LDA.b $5D : BNE .done             ; ordinary player control
   LDA.w $02B2 : BNE .done           ; untransformed Link can take the blade
   JSL $07F4D0 : BCS .done           ; native CheckIfLinkIsBusy
 
-  ; The plinth's collision stops Link at Y=$0B90. Use his top/center, not
-  ; his feet (which are another 16px lower), and only admit the south front.
+  ; Room54's grow pad leaves normal Link over the blade at ($0878,$0B78).
+  ; There is no solid south face here: allow A from every nearby approach,
+  ; including that grow position, while retaining the old south reach.
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008
-  SEC : SBC.w #!D3Prison_BladeX : CLC : ADC.w #$0010
-  CMP.w #$0021 : BCS .far
+  SEC : SBC.w #!D3Prison_BladeX : CLC : ADC.w #$0018
+  CMP.w #$0031 : BCS .far
   LDA.b $20 : SEC : SBC.w #!D3Prison_BladeY
-  CMP.w #$0008 : BCC .far
-  CMP.w #$0021 : BCS .far
+  CLC : ADC.w #$0010
+  CMP.w #$0031 : BCS .far
   SEP #$20
   JSL D3Prison_Reclaim : BCC .done
   LDA.b $F6 : AND.b #$7F : STA.b $F6

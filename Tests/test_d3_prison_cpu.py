@@ -885,6 +885,8 @@ class TestD3PrisonCpu(unittest.TestCase):
             ("captured-cell-keeps-keys", 0x65, 0xA1, 0, 3, False),
             ("reclaimed-unfinished-cell-locked", 0x65, 0xA9, 2, 3, False),
             ("other-room-opens", 0x64, 0xA1, 0, 3, True),
+            ("reported-room48-no-key", 0x48, 0x2B, 2, 0, False),
+            ("reported-room48-one-key", 0x48, 0x2B, 2, 1, True),
             ("escaped-cell-opens", 0x65, 0xAB, 2, 3, True),
             ("captured-no-keys-locked", 0x65, 0xA1, 0, 0, False),
         )
@@ -1285,6 +1287,49 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get16(0x7E1CF0), 0xBEEF, "Blade reclaim must be silent (no message!)")
         self.assertIn("DecompressSwordGraphics", m.stub_calls)
         self.assertIn("Palettes_Load_Sword", m.stub_calls)
+
+    def test_06b_blade_reachable_approaches(self) -> None:
+        """b95 grow-pad overlap and side approaches must accept one A press."""
+        cases = [
+            ("grow-pad", 0x878, 0xB78, 2, {}, True),
+            ("south", 0x878, 0xB93, 0, {}, True),
+            ("west", 0x860, 0xB80, 6, {}, True),
+            ("east", 0x890, 0xB80, 4, {}, True),
+            ("north", 0x878, 0xB70, 2, {}, True),
+            ("far-west", 0x85F, 0xB80, 6, {}, False),
+            ("far-east", 0x891, 0xB80, 4, {}, False),
+            ("far-north", 0x878, 0xB6F, 2, {}, False),
+            ("far-south", 0x878, 0xBA1, 0, {}, False),
+            ("minish", 0x878, 0xB78, 2, {0x7E02B2: 5}, False),
+            ("other-floor", 0x878, 0xB78, 2, {0x7E00EE: 1}, False),
+            ("no-A", 0x878, 0xB78, 2, {0x7E00F6: 0}, False),
+            ("other-room", 0x878, 0xB78, 2, {0x7E00A0: 0x55}, False),
+            ("not-captured", 0x878, 0xB78, 2, {FLAGS: 0}, False),
+        ]
+        for name, x, y, facing, changes, allowed in cases:
+            with self.subTest(name=name):
+                m = self._new()
+                values = {0x7E0010: 7, 0x7E0011: 0, 0x7E001B: 1,
+                          0x7E040C: 0x10, 0x7E00A0: 0x54, 0x7E00A1: 0,
+                          FLAGS: 0x21, SWORD: 0, 0x7E00F6: 0x80,
+                          0x7E002F: facing, 0x7E0DDF: 9}
+                for addr, value in (values | changes).items():
+                    m.put(addr, value)
+                m.word(0x7E0022, x)
+                m.word(0x7E0020, y)
+                m.word(0x7E1CF0, 0xBEEF)
+                m.add_stub(0x05DF75, "SpriteDraw")
+                m.add_stub(self._sym("Sprite_CheckActive"), "Sprite_CheckActive",
+                           hook=lambda mach: setattr(mach.cpu, "c", True))
+                m.add_stub(0x07F4D0, "CheckIfLinkIsBusy",
+                           hook=lambda mach: setattr(mach.cpu, "c", False))
+                m.add_stub(0x00D2C8, "DecompressSwordGraphics")
+                m.add_stub(0x1BED03, "Palettes_Load_Sword")
+                m.run(self._sym("D3Prison_BladeMain"), x=15, p=0x34)
+                self.assertEqual(m.get(SWORD), 2 if allowed else 0)
+                self.assertEqual(m.get(FLAGS), 0x29 if allowed else changes.get(FLAGS, 0x21))
+                self.assertEqual(m.get16(0x7E1CF0), 0xBEEF)
+                self.assertEqual(m.cpu.sp, SP)
 
     def test_07_hall_arrest_and_gates(self) -> None:
         # Select, Minish tiny gap (blocks Moosh!), MirrorGate, RecordExit, PendingExitGate
