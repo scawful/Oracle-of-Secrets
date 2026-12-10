@@ -71,7 +71,9 @@ typedef struct GauntletFrameStats {
   uint8_t  fast_mem;
   uint8_t  range_over;
   uint8_t  time_over;
-  uint8_t  reserved1[3];
+  uint8_t  mosaic_size;
+  uint8_t  mosaic_layers;
+  uint8_t  nmi_sampled;
   uint32_t end_pc;
   uint32_t wild_pc;
   uint32_t oam_overflow_pc;
@@ -622,6 +624,7 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
     uint32_t op_pc = ((uint32_t)snes->cpu->k << 16) | snes->cpu->pc;
     if (!nmi_entered && snes->cpu->k == 0 && snes->cpu->pc == ctx->nmi_vector) {
       nmi_entered = true;
+      stats.nmi_sampled = 1;
       in_nmi_handler = true;
       nmi_entry_sp = snes->cpu->sp;
       nmi_start_cycles = snes->cycles;
@@ -739,6 +742,10 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
   stats.tm = pack_layers(snes->ppu, false);
   stats.ts = pack_layers(snes->ppu, true);
   stats.ppu_mode = snes->ppu->mode;
+  stats.mosaic_size = snes->ppu->mosaicSize;
+  for (int i = 0; i < 4; i++) {
+    if (snes->ppu->bgLayer[i].mosaicEnabled) stats.mosaic_layers |= 1u << i;
+  }
   stats.fast_mem = snes->fastMem ? 1 : 0;
   stats.range_over = snes->ppu->rangeOver ? 1 : 0;
   stats.time_over = snes->ppu->timeOver ? 1 : 0;

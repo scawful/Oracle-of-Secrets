@@ -126,9 +126,13 @@ class SceneDump:
 
     @classmethod
     def read(cls, path: Path) -> "SceneDump":
-        doc = json.loads(gzip.decompress(Path(path).read_bytes()))
+        return cls.from_bytes(Path(path).read_bytes())
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> "SceneDump":
+        doc = json.loads(gzip.decompress(data))
         if doc.get("schema") != SCHEMA:
-            raise ValueError(f"{path}: not a {SCHEMA} dump")
+            raise ValueError(f"Not a {SCHEMA} dump")
         raw = {k: base64.b64decode(doc[k]) for k in ("rgba", "vram", "cgram", "oam", "wram", "save")}
         return cls(ppu=doc.get("ppu", {}), meta=doc.get("meta", {}), **raw)
 
@@ -900,6 +904,21 @@ def cmd_selftest(_args) -> int:
     return 0 if unittest.TextTestRunner(verbosity=1).run(suite).wasSuccessful() else 1
 
 
+def cmd_overworld_edges(args):
+    if __package__:
+        from .overworld_edges import review_dumps
+    else:
+        from overworld_edges import review_dumps
+
+    report = review_dumps(args.dumps, args.run)
+    text = json.dumps(report, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text)
+    else:
+        print(text, end="")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -927,6 +946,11 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--invisible", action="append", help="ID[:SUB] (hex ID) that draws nothing by design, e.g. F2:4@1312,3264")
     a.add_argument("--no-placed", action="store_true")
     a.set_defaults(fn=cmd_analyze)
+    e = sub.add_parser("overworld-edges", help="review outdoor area changes in chronological .scene.gz samples")
+    e.add_argument("dumps", nargs="+")
+    e.add_argument("--run", type=Path, help="bind matching numbered fresh-play controller steps")
+    e.add_argument("--out", type=Path, help="write the JSON report")
+    e.set_defaults(fn=cmd_overworld_edges)
     s = sub.add_parser("selftest", help="run Tests/test_scene_check.py")
     s.set_defaults(fn=cmd_selftest)
     args = ap.parse_args(argv)

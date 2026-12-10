@@ -202,7 +202,9 @@ class GauntletFrameStats(C.Structure):
         ("fast_mem", C.c_uint8),
         ("range_over", C.c_uint8),
         ("time_over", C.c_uint8),
-        ("reserved1", C.c_uint8 * 3),
+        ("mosaic_size", C.c_uint8),
+        ("mosaic_layers", C.c_uint8),
+        ("nmi_sampled", C.c_uint8),
         ("end_pc", C.c_uint32),
         ("wild_pc", C.c_uint32),
         ("oam_overflow_pc", C.c_uint32),
@@ -1034,6 +1036,7 @@ class LakeSnesRuntime:
         self.sym_index = SymbolIndex(symbols)
         self.artifacts_dir = artifacts_dir
         self.tripwires = None
+        self.frame_observer = None
         self._ctx: int | None = None
         self._px_buf = (C.c_uint8 * (256 * 224 * 4))()
         self._boot_state: bytes | None = None
@@ -1343,7 +1346,7 @@ class LakeSnesRuntime:
         if frames <= 0:
             return []
         ctx = self._check_open()
-        if self.tripwires is None:
+        if self.tripwires is None and self.frame_observer is None:
             self.set_buttons(buttons)
             arr = (GauntletFrameStats * frames)()
             t0 = time.monotonic()
@@ -1354,7 +1357,7 @@ class LakeSnesRuntime:
                 self.set_buttons("")
             return [arr[i] for i in range(frames)]
 
-        if self.tripwires.tripped:
+        if self.tripwires is not None and self.tripwires.tripped:
             return []
 
         out: list[GauntletFrameStats] = []
@@ -1367,8 +1370,9 @@ class LakeSnesRuntime:
                 self.wall_seconds += time.monotonic() - t0
                 self.frames_run += 1
                 out.append(st)
-                hit = self.tripwires.check_runtime(self, st)
-                if hit is not None:
+                if self.frame_observer is not None:
+                    self.frame_observer(self, st, buttons)
+                if self.tripwires is not None and self.tripwires.check_runtime(self, st) is not None:
                     break
         finally:
             if buttons:
