@@ -30,6 +30,7 @@ from settle_oracle import (  # noqa: E402
     reject_force_sub0_for_proof,
     wait_until_settled,
     Sample,
+    is_playable_settled,
 )
 
 SCHEMA_ID = "oos.dungeon_proof.v1"
@@ -63,7 +64,7 @@ def png_is_black(path: Path) -> bool:
     if details.get("all_black"):
         return True
     reason = str(result.get("reason", ""))
-    return "entire" in reason and "dark/blank" in reason
+    return reason.startswith("invalid PNG:") or ("entire" in reason and "dark/blank" in reason)
 
 
 def timeline_has_reject_class(timeline: list[dict[str, Any]]) -> list[str]:
@@ -84,8 +85,20 @@ def timeline_has_reject_class(timeline: list[dict[str, Any]]) -> list[str]:
 def validate_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
     """Validate oos.dungeon_proof.v1; return report with passed + fail_reasons."""
     reasons: list[str] = []
+    if not isinstance(receipt, dict):
+        return {"schema": SCHEMA_ID, "passed": False, "fail_reasons": ["receipt must be an object"]}
     if receipt.get("schema") != SCHEMA_ID:
         reasons.append(f"schema must be {SCHEMA_ID}")
+    for key in ("climb_proven", "door_crossed", "force_sub0_mode", "black_frame", "passed"):
+        if type(receipt.get(key)) is not bool:
+            reasons.append(f"{key} must be a boolean")
+    if not isinstance(receipt.get("lane"), str) or not receipt["lane"].strip():
+        reasons.append("lane must be a nonempty string")
+    for key in ("room_before", "room_after"):
+        if key not in receipt or (receipt[key] is not None and type(receipt[key]) is not int):
+            reasons.append(f"{key} must be an integer or null")
+    if type(receipt.get("bright")) is not int or receipt["bright"] != 0x0F:
+        reasons.append("bright must be 0x0F for a valid proof")
 
     for key in ("rom_sha", "srm_sha"):
         try:
@@ -97,7 +110,7 @@ def validate_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(steps, list) or not steps:
         reasons.append("steps must be a nonempty list")
     else:
-        bad = [s for s in steps if s not in ALLOWED_STEPS]
+        bad = [s for s in steps if not isinstance(s, str) or s not in ALLOWED_STEPS]
         if bad:
             reasons.append(f"unknown steps: {bad}")
 
@@ -105,12 +118,28 @@ def validate_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(timeline, list) or not timeline:
         reasons.append("module_sub_timeline required")
         timeline = []
+    elif any(
+        not isinstance(row, dict)
+        or any(type(row.get(key)) is not int for key in ("module", "submodule", "bright"))
+        or (row.get("room") is not None and type(row["room"]) is not int)
+        for row in timeline
+    ):
+        reasons.append("timeline rows require integer module, submodule, bright and integer/null room")
     else:
         reasons.extend(timeline_has_reject_class(timeline))
+        # Labels are annotations, not evidence: check the final raw state itself.
+        last = timeline[-1]
+        final = Sample(last["module"], last["submodule"], last["bright"], room=last.get("room"))
+        expected_room = receipt.get("room_after")
+        if not is_playable_settled(final, expected_room=expected_room):
+            reasons.append("final timeline sample is not playable and settled in room_after")
+        if isinstance(steps, list) and any(s in ("climb", "door") for s in steps):
+            if type(expected_room) is not int or final.room != expected_room:
+                reasons.append("climb/door proof requires final room matching integer room_after")
 
-    force_sub0 = bool(receipt.get("force_sub0_mode"))
-    climb = bool(receipt.get("climb_proven"))
-    door = bool(receipt.get("door_crossed"))
+    force_sub0 = receipt.get("force_sub0_mode") is True
+    climb = receipt.get("climb_proven") is True
+    door = receipt.get("door_crossed") is True
     rej = reject_force_sub0_for_proof(
         force_sub0_mode=force_sub0, climb_proven=climb, door_crossed=door
     )
@@ -127,14 +156,22 @@ def validate_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
     if force_sub0:
         reasons.append("force_sub0_mode receipts cannot pass proof validation")
 
-    png_paths = receipt.get("png_paths") or []
-    if not isinstance(png_paths, list):
-        reasons.append("png_paths must be a list")
+    png_paths = receipt.get("png_paths")
+    if not isinstance(png_paths, list) or not png_paths:
+        reasons.append("png_paths must be a nonempty list")
         png_paths = []
     for p in png_paths:
-        path = Path(str(p)).expanduser()
-        if path.is_file() and png_is_black(path):
-            reasons.append(f"black PNG proof frame: {path}")
+        if not isinstance(p, str) or not p:
+            reasons.append("PNG proof paths must be nonempty strings")
+            continue
+        path = Path(p).expanduser()
+        try:
+            if not path.is_file():
+                reasons.append(f"missing PNG proof frame: {path}")
+            elif png_is_black(path):
+                reasons.append(f"black or invalid PNG proof frame: {path}")
+        except (OSError, ValueError) as exc:
+            reasons.append(f"unreadable PNG proof frame: {path}: {exc}")
 
     # Step-specific proven bits
     if isinstance(steps, list):
@@ -204,7 +241,12 @@ def build_receipt(
         "srm_sha": srm_sha,
         "lane": lane,
         "steps": list(steps),
-        "module_sub_timeline": settle.timeline or timeline,
+        # Keep the full observation, including failures after an early settled sample.
+        "module_sub_timeline": [
+            {"module": s.module, "submodule": s.submodule, "bright": s.bright,
+             "room": s.room, "frame": s.frame, "class": row.get("class", "")}
+            for s, row in zip(samples, timeline)
+        ],
         "room_before": room_before,
         "room_after": room_after,
         "bright": int(bright),

@@ -38,6 +38,65 @@ def _settled_timeline(room: int = 0x56) -> list[dict]:
 
 
 class DungeonProofTests(unittest.TestCase):
+    def _receipt(self, png: Path) -> dict:
+        return dp.build_receipt(
+            lane="test-lane", rom_sha=ROM_SHA, srm_sha=SRM_SHA,
+            steps=["door"], timeline=_settled_timeline(),
+            room_before=0, room_after=0x56, bright=15,
+            png_paths=[str(png)], door_crossed=True,
+        )
+
+    def test_reject_missing_or_invalid_media_on_revalidation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            receipt = self._receipt(png)
+            self.assertTrue(receipt["passed"])
+            for paths in ([], [str(png.with_name("missing.png"))], [None]):
+                with self.subTest(paths=paths):
+                    self.assertFalse(dp.validate_receipt({**receipt, "png_paths": paths})["passed"])
+            png.write_bytes(b"not a PNG")
+            self.assertFalse(dp.validate_receipt(receipt)["passed"])
+
+    def test_reject_mislabelled_raw_state_and_missing_room(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            receipt = self._receipt(png)
+            for change in ({"module": 1}, {"submodule": 0x15}, {"bright": 0},
+                           {"room": 0x57}, {"room": None}):
+                with self.subTest(change=change):
+                    timeline = [{**_settled_timeline()[-1], **change}]
+                    verdict = dp.validate_receipt({**receipt, "module_sub_timeline": timeline})
+                    self.assertFalse(verdict["passed"], change)
+
+    def test_reject_schema_type_errors_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            receipt = self._receipt(png)
+            for change in ({"door_crossed": "false"}, {"force_sub0_mode": 0},
+                           {"passed": "true"}, {"bright": 0}, {"lane": ""},
+                           {"room_after": None}, {"steps": [{}]},
+                           {"module_sub_timeline": [None]},
+                           {"module_sub_timeline": [{"module": "invalid"}]}):
+                with self.subTest(change=change):
+                    self.assertFalse(dp.validate_receipt({**receipt, **change})["passed"])
+            self.assertFalse(dp.validate_receipt([])["passed"])
+
+    def test_builder_retains_failure_after_early_settled_sample(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "ok.png"
+            png.write_bytes(_png_rgb(8, 8, (40, 80, 120)))
+            timeline = _settled_timeline() + [{"module": 1, "submodule": 0, "bright": 0}]
+            receipt = dp.build_receipt(
+                lane="test-lane", rom_sha=ROM_SHA, srm_sha=SRM_SHA,
+                steps=["door"], timeline=timeline, room_before=0,
+                room_after=0x56, bright=15, png_paths=[str(png)], door_crossed=True,
+            )
+            self.assertEqual(len(receipt["module_sub_timeline"]), len(timeline))
+            self.assertFalse(receipt["passed"])
+
     def test_pass_door_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             png = Path(tmp) / "ok.png"
