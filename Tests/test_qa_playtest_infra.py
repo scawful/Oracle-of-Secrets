@@ -721,6 +721,60 @@ class TestVideoExportAndTelemetryAudit(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestPixelInspectionDetectors(unittest.TestCase):
+    def test_hud_frame_distinguishes_stale_bottom_tiles_and_records_selected_input(self):
+        low = bytearray(0x2000)
+        low[0x219:0x21B] = (0x6040).to_bytes(2, "little")
+        low[0x10] = 9
+        low[0x13] = 15
+        low[0x24] = 12
+        save = bytearray(0x500)
+        save[0x3B9] = 1
+        save[0x3BB] = 0x11  # selected Feather
+        buffer = bytes(range(0xBA))
+        vram = bytearray(0x10000)
+        vram[0xC080:0xC080 + len(buffer)] = buffer
+        vram[0xC130:0xC134] = bytes(4)  # stale X bottom at VRAM word $6098
+        img = Image.new("RGBA", (256, 224), "black")
+        ImageDraw.Draw(img).rectangle((192, 31, 207, 38), fill="red")
+        ppu = dict(mode=1, brightness=15, forced_blank=False, bg_tilemap_adr=[0, 0, 0x6000, 0], tm=4)
+        scene = dict(rgba=img.tobytes(), ppu=ppu, wram=low, save=save,
+                     vram=vram, oam=bytes(544), cgram=bytes(512))
+
+        def read_buffer(addr, size):
+            self.assertEqual((addr, size), (0x7EC700, len(buffer)))
+            return buffer
+
+        runtime = SimpleNamespace(scene_dump=lambda: scene, read_wram_block=read_buffer,
+                                  frames_run=75, rom_sha256="a" * 64)
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "hud.jsonl"
+            with vpi.TelemetryRecorder(path) as recorder:
+                recorder.sample_lakesnes_hud(runtime, buttons="X", label="synthetic jump")
+            row = json.loads(path.read_text())
+        slots = row["hud"]["slots"]
+        self.assertTrue(slots["X"]["top"]["matches"])
+        self.assertFalse(slots["X"]["bottom"]["matches"])
+        self.assertEqual(slots["X"]["bottom"]["vram_word"], 0x6098)
+        self.assertTrue(all(half["matches"] for half in slots["Y"].values()))
+        self.assertNotEqual(slots["X"]["top"]["rgba_sha256"], slots["X"]["bottom"]["rgba_sha256"])
+        self.assertEqual(row["hud"]["buttons"], "X")
+        self.assertEqual((row["emu_frame"], row["wram"]["saved_x"], row["wram"]["link_z"]),
+                         (75, 0x11, 12))
+        self.assertIn("oam_b64", row)
+        detector = vpi.VideoPixelInspector()
+        findings = detector.inspect_frame(75, img, hud=row["hud"])
+        mismatches = [f for f in findings if f.kind == "hud_item_tilemap_mismatch"]
+        self.assertEqual([f.bbox for f in mismatches], [(192, 31, 208, 39)])
+        low[0x23A] = 0x12  # transient difference while the lower row awaits its turn
+        with tempfile.TemporaryDirectory() as td:
+            with vpi.TelemetryRecorder(Path(td) / "staged.jsonl") as recorder:
+                staged = recorder.sample_lakesnes_hud(runtime, buttons="")
+        self.assertFalse(staged["hud"]["idle_gameplay"])
+        self.assertFalse(staged["hud"]["slots"]["X"]["bottom"]["matches"])
+        findings = detector.inspect_frame(76, img, hud=staged["hud"])
+        self.assertFalse(any(f.kind == "hud_item_tilemap_mismatch" for f in findings))
+
+
     def test_clean_frame_passes_all_detectors(self):
         img = make_textured_frame(seed=1)
         draw = ImageDraw.Draw(img)

@@ -1671,6 +1671,7 @@ class VideoPixelInspector:
         oam_ext: bytes | bytearray | None = None,
         cgram: bytes | bytearray | Sequence[int] | None = None,
         wram: dict[str, Any] | None = None,
+        hud: dict[str, Any] | None = None,
         baseline_image: Image.Image | bytes | bytearray | Path | str | None = None,
         npc_targets: Sequence[dict[str, Any]] | None = None,
         boss_targets: Sequence[dict[str, Any]] | None = None,
@@ -1725,6 +1726,16 @@ class VideoPixelInspector:
             )
 
         frame_anomalies: list[PixelAnomaly] = []
+
+        if hud and hud.get("idle_gameplay"):
+            for button, halves in hud["slots"].items():
+                for half, sample in halves.items():
+                    if sample["source_hex"] != sample["uploaded_hex"]:
+                        self._emit(frame_anomalies, frame_index=frame_index,
+                                   kind="hud_item_tilemap_mismatch", severity="error",
+                                   message=f"{button} {half} HUD tilemap differs from the idle upload buffer",
+                                   bbox=tuple(sample["bbox"]), phase=phase, label=label,
+                                   emu_frame=emu_frame, frame_path=frame_path, details=sample)
 
         if oam_info is not None:
             self._check_oam_holes(
@@ -2054,6 +2065,7 @@ class TelemetryRecorder:
         oam_ext: bytes | bytearray | None = None,
         cgram: bytes | bytearray | None = None,
         wram: dict[str, Any] | None = None,
+        hud: dict[str, Any] | None = None,
         npc_targets: Sequence[dict[str, Any]] | None = None,
         boss_targets: Sequence[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
@@ -2064,6 +2076,8 @@ class TelemetryRecorder:
             "label": label,
             "wram": dict(wram or {}),
         }
+        if hud is not None:
+            row["hud"] = hud
         if oam is not None:
             row["oam_b64"] = base64.b64encode(bytes(oam)).decode("ascii")
         if oam_ext is not None:
@@ -2077,6 +2091,55 @@ class TelemetryRecorder:
         self._fh.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         return row
+
+    def sample_lakesnes_hud(self, runtime: Any, *, buttons: str, label: str = "") -> dict[str, Any]:
+        """Observe the current LakeSnes frame after a recorded controller step.
+
+        Call once per hardware frame for an activation or transfer window. A row
+        describes the current upload buffer and destination, which can legitimately
+        differ during a staged upload. Keep the input tape and the source PNGs.
+        """
+        scene = runtime.scene_dump()
+        ppu = scene["ppu"]
+        low = scene["wram"]
+        save = scene["save"]
+        dest = int.from_bytes(low[0x219:0x21B], "little")
+        hud_buffer = runtime.read_wram_block(0x7EC700, 0xBA)
+        image = Image.frombytes("RGBA", (256, 224), scene["rgba"])
+        slots = {}
+        # Menu/menu_hud_codex.asm and menu_hud.asm use columns 24/27 in
+        # HUD row 1. The second tile row is 32 words below the first.
+        for button, col in (("X", 24), ("Y", 27)):
+            halves = {}
+            for name, row in (("top", 1), ("bottom", 2)):
+                offset = row * 32 + col
+                address = (dest + offset) & 0x7FFF
+                source = hud_buffer[2 * offset:2 * offset + 4]
+                uploaded = scene["vram"][2 * address:2 * address + 4]
+                # Fixed on-screen rectangle of the normal two-slot HUD. Keep
+                # these pixels even on transitions: PPU scroll can move the HUD.
+                x = col * 8
+                y = 23 + 8 * (row - 1)
+                box = (x, y, x + 16, y + 8)
+                halves[name] = dict(vram_word=address, source_hex=source.hex(),
+                                    uploaded_hex=uploaded.hex(), matches=source == uploaded,
+                                    bbox=box, rgba_sha256=hashlib.sha256(image.crop(box).tobytes()).hexdigest())
+            slots[button] = halves
+        wram = dict(module=low[0x10], submodule=low[0x11], brightness=low[0x13],
+                    room=int.from_bytes(low[0xA0:0xA2], "little"), area=low[0x8A],
+                    link_z=low[0x24], link_state=low[0x5D], jump_timer=low[0x46],
+                    binding_version=save[0x3B9], saved_x=save[0x3BB], equipped_y=low[0x202],
+                    action=low[0x2B5], action_button=low[0x2B6],
+                    ancilla_types=list(low[0xC4A:0xC54]), hud_stage=low[0x23A],
+                    hud_update=low[0x16])
+        idle_gameplay = (low[0x10] in (7, 9, 11) and low[0x11] == 0 and low[0x13] == 15
+                         and low[0x16] == 0 and low[0x23A] == 0 and dest == 0x6040
+                         and ppu["brightness"] == 15 and not ppu["forced_blank"]
+                         and ppu["bg_tilemap_adr"][2] == 0x6000 and ppu["tm"] & 4 != 0)
+        hud = dict(rom_sha256=runtime.rom_sha256, buttons=buttons, slots=slots, idle_gameplay=idle_gameplay,
+                   ppu=ppu, viewport_rgba_sha256=hashlib.sha256(scene["rgba"]).hexdigest())
+        return self.write_snapshot(emu_frame=runtime.frames_run, label=label, wram=wram,
+                                   oam=scene["oam"], cgram=scene["cgram"], hud=hud)
 
     def sample_session(
         self,
@@ -2236,7 +2299,7 @@ def audit_video_with_telemetry(
                         oam=oam,
                         oam_ext=oam_ext,
                         cgram=cgram,
-                        wram=row.get("wram"),
+                        wram=row.get("wram"), hud=row.get("hud"),
                         npc_targets=row.get("npc_targets"),
                         boss_targets=row.get("boss_targets"),
                         phase=str(row.get("phase", "")),
