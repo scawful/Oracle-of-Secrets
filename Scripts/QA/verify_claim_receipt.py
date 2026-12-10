@@ -63,6 +63,21 @@ REQUIRED_FALSE_BOOLEANS = frozenset({
     "vblank_overflow",
 })
 
+# Climb/door/stair private-pass claims must attach oos.dungeon_proof.v1 (QA-016).
+DUNGEON_PROOF_SCHEMA = "oos.dungeon_proof.v1"
+CLIMB_DOOR_MARKERS = frozenset({
+    "climb_proven",
+    "door_crossed",
+    "stair_crossed",
+    "transition_proven",
+})
+CLIMB_DOOR_STEP_TOKENS = frozenset({"climb", "door", "stair", "transition"})
+CLIMB_DOOR_TEXT_RE = re.compile(
+    r"\b(climb[_ ]?proven|door[_ ]?(crossed|proven)|stair[_ ]?(crossed|proven)|"
+    r"transition[_ ]?proven)\b",
+    re.IGNORECASE,
+)
+
 # Numeric metrics that MUST equal 0 when present in active receipt data
 MUST_EQUAL_ZERO_KEYS = frozenset({
     "oam_time_over_frames",
@@ -554,6 +569,151 @@ def check_ground_truth(receipt_data: dict[str, Any], report: VerificationReport)
             report.fail(f"ground_truth invalid {sha_key}: {gt[sha_key]!r}")
 
 
+def _truthy_claim_bit(value: Any) -> bool:
+    if value is True:
+        return True
+    if isinstance(value, (int, float)) and value == 1:
+        return True
+    if isinstance(value, str) and value.strip().lower() in {"1", "true", "yes", "passed"}:
+        return True
+    return False
+
+
+def receipt_needs_dungeon_proof(
+    raw_data: dict[str, Any],
+    claims: dict[str, Any] | None = None,
+) -> bool:
+    """True when climb/door/stair proven bits appear on the receipt or claim set."""
+    if raw_data.get("schema") == DUNGEON_PROOF_SCHEMA:
+        return True
+    for key in CLIMB_DOOR_MARKERS:
+        if _truthy_claim_bit(raw_data.get(key)):
+            return True
+    steps = raw_data.get("steps")
+    if isinstance(steps, list):
+        for step in steps:
+            token = str(step).strip().lower()
+            if token in CLIMB_DOOR_STEP_TOKENS:
+                return True
+    claim_type = str(raw_data.get("claim_type") or raw_data.get("kind") or "").lower()
+    if any(tok in claim_type for tok in CLIMB_DOOR_STEP_TOKENS):
+        return True
+    blob = json.dumps(raw_data, sort_keys=True)
+    if CLIMB_DOOR_TEXT_RE.search(blob):
+        # Only trip when a proven/crossed bit is asserted true-ish in prose keys.
+        for key, value in raw_data.items():
+            if str(key).lower() in CLIMB_DOOR_MARKERS and _truthy_claim_bit(value):
+                return True
+    if claims:
+        for key, value in claims.items():
+            k = str(key).lower()
+            if k in CLIMB_DOOR_MARKERS and _truthy_claim_bit(value):
+                return True
+            if any(tok in k for tok in CLIMB_DOOR_STEP_TOKENS) and _truthy_claim_bit(value):
+                return True
+    return False
+
+
+def resolve_dungeon_proof_path(
+    receipt_path: Path,
+    raw_data: dict[str, Any],
+    *,
+    dungeon_proof_path: Path | None = None,
+) -> Path | None:
+    """Locate an oos.dungeon_proof.v1 JSON beside or referenced by the receipt."""
+    if dungeon_proof_path is not None:
+        return dungeon_proof_path.expanduser()
+    for key in ("dungeon_proof_path", "dungeon_proof", "proof_receipt_path"):
+        raw = raw_data.get(key)
+        if isinstance(raw, str) and raw.strip():
+            p = Path(raw).expanduser()
+            if not p.is_file():
+                alt = (receipt_path.parent / raw).expanduser()
+                if alt.is_file():
+                    return alt
+            return p
+    nested = raw_data.get("dungeon_proof_receipt")
+    if isinstance(nested, dict) and nested.get("schema") == DUNGEON_PROOF_SCHEMA:
+        return receipt_path  # embedded; caller validates nested object
+    if raw_data.get("schema") == DUNGEON_PROOF_SCHEMA:
+        return receipt_path
+    base = receipt_path.parent
+    for name in (
+        "dungeon_proof.json",
+        "oos_dungeon_proof.json",
+        "proof_receipt.json",
+        "dungeon_proof_receipt.json",
+    ):
+        cand = base / name
+        if cand.is_file():
+            return cand
+    for cand in sorted(base.glob("**/*dungeon_proof*.json")):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def check_dungeon_proof(
+    report: VerificationReport,
+    receipt_path: Path,
+    raw_data: dict[str, Any],
+    *,
+    dungeon_proof_path: Path | None = None,
+    force: bool = False,
+) -> None:
+    """Fail closed when climb/door claims lack a passing oos.dungeon_proof.v1 receipt."""
+    needs = force or receipt_needs_dungeon_proof(raw_data)
+    if not needs:
+        return
+    try:
+        import dungeon_proof as _dungeon_proof
+    except ImportError:
+        qa_dir = Path(__file__).resolve().parent
+        if str(qa_dir) not in sys.path:
+            sys.path.insert(0, str(qa_dir))
+        import dungeon_proof as _dungeon_proof  # type: ignore
+
+    nested = raw_data.get("dungeon_proof_receipt")
+    proof_obj: dict[str, Any] | None = None
+    if isinstance(nested, dict) and nested.get("schema") == DUNGEON_PROOF_SCHEMA:
+        proof_obj = nested
+    elif raw_data.get("schema") == DUNGEON_PROOF_SCHEMA:
+        proof_obj = raw_data
+    else:
+        path = resolve_dungeon_proof_path(
+            receipt_path, raw_data, dungeon_proof_path=dungeon_proof_path
+        )
+        if path is None or not path.is_file():
+            report.fail(
+                "QA-016: climb/door/stair proven claim requires oos.dungeon_proof.v1 "
+                "(set dungeon_proof_path or place dungeon_proof.json beside the receipt)"
+            )
+            return
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            report.fail(f"QA-016: failed to read dungeon_proof receipt {path}: {exc}")
+            return
+        if not isinstance(loaded, dict):
+            report.fail(f"QA-016: dungeon_proof receipt must be an object: {path}")
+            return
+        proof_obj = loaded
+        report.checked_media.append(
+            {
+                "source_key": "dungeon_proof",
+                "path": str(path),
+                "ok": True,
+                "schema": loaded.get("schema"),
+            }
+        )
+
+    assert proof_obj is not None
+    verdict = _dungeon_proof.validate_receipt(proof_obj)
+    if not verdict.get("passed"):
+        reasons = verdict.get("fail_reasons") or ["validation failed"]
+        report.fail("QA-016 dungeon_proof failed: " + "; ".join(str(r) for r in reasons))
+
+
 def verify_receipt(
     receipt_path: Path,
     *,
@@ -562,6 +722,8 @@ def verify_receipt(
     claims: dict[str, Any] | None = None,
     require_clips: bool = False,
     require_ground_truth: bool = False,
+    require_dungeon_proof: bool = False,
+    dungeon_proof_path: Path | None = None,
 ) -> VerificationReport:
     """Run all mechanical checks against a receipt JSON and its referenced files."""
     report = VerificationReport(receipt_path=str(receipt_path))
@@ -673,6 +835,15 @@ def verify_receipt(
     if require_ground_truth:
         check_ground_truth(raw_data, report)
 
+    # 6. QA-016 climb/door private-pass dungeon_proof gate (auto or forced)
+    check_dungeon_proof(
+        report,
+        receipt_path,
+        raw_data,
+        dungeon_proof_path=dungeon_proof_path,
+        force=require_dungeon_proof,
+    )
+
     return report
 
 
@@ -724,6 +895,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Require live ground_truth block (live_rom_sha256 + decisions.org + story_canon_beat_sheet timestamps)",
     )
+    ap.add_argument(
+        "--require-dungeon-proof",
+        action="store_true",
+        help="Always require a passing oos.dungeon_proof.v1 receipt (QA-016).",
+    )
+    ap.add_argument(
+        "--dungeon-proof",
+        type=Path,
+        default=None,
+        help="Explicit path to oos.dungeon_proof.v1 JSON (else auto-discover beside receipt).",
+    )
     ap.add_argument("--json", action="store_true", help="Emit full JSON verdict to stdout")
     return ap
 
@@ -759,6 +941,8 @@ def main(argv: list[str] | None = None) -> int:
         claims=claims,
         require_clips=args.require_clips,
         require_ground_truth=args.require_ground_truth,
+        require_dungeon_proof=bool(args.require_dungeon_proof),
+        dungeon_proof_path=args.dungeon_proof.expanduser() if args.dungeon_proof else None,
     )
 
     if args.json:

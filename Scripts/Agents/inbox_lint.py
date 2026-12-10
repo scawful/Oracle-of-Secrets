@@ -601,6 +601,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
+    # Auto-enable COORD_ANSWERS fold guards on DONE/LIVE fold/promote lines (QA-016).
+    fold_re = re.compile(
+        r"\b(DONE|LIVE)\b.*\b(fold|promote|soft)\b|\bfold_allowed\b|\bheld-out\b",
+        re.IGNORECASE,
+    )
+    auto_coord = bool(args.coord_answers)
+    if not auto_coord:
+        sample_lines: list[str] = []
+        if args.check_line:
+            sample_lines.append(args.check_line)
+        else:
+            for path in (
+                None if args.no_inbox else args.inbox,
+                None if args.no_agent_board else args.agent_board,
+            ):
+                if path is None:
+                    continue
+                p = path.expanduser()
+                if p.is_file():
+                    try:
+                        sample_lines.extend(p.read_text(encoding="utf-8").splitlines()[-40:])
+                    except OSError:
+                        pass
+        auto_coord = any(fold_re.search(line) for line in sample_lines)
+
     report = run_lint(
         inbox_path=None if args.no_inbox else args.inbox,
         agent_board_path=None if args.no_agent_board else args.agent_board,
@@ -608,7 +633,7 @@ def main(argv: list[str] | None = None) -> int:
         check_line_text=args.check_line,
         target=args.target,
         coord_answers_path=args.coord_answers_path,
-        check_coord_answers=bool(args.coord_answers),
+        check_coord_answers=auto_coord,
     )
     if args.json:
         print(json.dumps(report, indent=2))

@@ -137,6 +137,23 @@ class CoordAnswersTests(unittest.TestCase):
             self.assertTrue(viol)
 
 
+class CloseDungeonProofGateTests(unittest.TestCase):
+    def test_close_refuses_climb_claim_without_proof(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            coord = root / "coord"
+            handoff = root / "handoff"
+            handoff.mkdir()
+            # Seed a climb_proven handoff ticket via handoff create + pickup path
+            # is heavy; call _find_passing_dungeon_proof + cmd_close helpers directly.
+            path, reasons = oos_coord._find_passing_dungeon_proof(handoff)
+            self.assertIsNone(path)
+            self.assertTrue(reasons)
+            self.assertTrue(
+                oos_coord._handoff_text_claims_climb_door("door_crossed private OK")
+            )
+
+
 class BreakpointTests(unittest.TestCase):
     def test_coord_ack_sticky(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

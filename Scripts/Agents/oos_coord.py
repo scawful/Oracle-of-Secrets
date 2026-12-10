@@ -438,14 +438,108 @@ def cmd_pickup(args: argparse.Namespace) -> int:
     return 0
 
 
+_CLIMB_DOOR_CLAIM_RE = re.compile(
+    r"\b(climb[_ ]?proven|door[_ ]?(crossed|proven)|stair[_ ]?(crossed|proven)|"
+    r"transition[_ ]?proven)\b",
+    re.IGNORECASE,
+)
+
+
+def _handoff_text_claims_climb_door(*parts: str | None) -> bool:
+    blob = " ".join(p for p in parts if p)
+    return bool(_CLIMB_DOOR_CLAIM_RE.search(blob))
+
+
+def _find_passing_dungeon_proof(handoff_dir: Path) -> tuple[Path | None, list[str]]:
+    """Return (path, fail_reasons) for a passing oos.dungeon_proof.v1 under handoff_dir."""
+    try:
+        qa = Path(__file__).resolve().parents[1] / "QA"
+        if str(qa) not in sys.path:
+            sys.path.insert(0, str(qa))
+        import dungeon_proof as _dungeon_proof
+    except ImportError as exc:
+        return None, [f"dungeon_proof import failed: {exc}"]
+
+    handoff_dir = handoff_dir.expanduser()
+    if not handoff_dir.is_dir():
+        return None, [f"handoff dir missing: {handoff_dir}"]
+
+    candidates: list[Path] = []
+    for name in (
+        "dungeon_proof.json",
+        "oos_dungeon_proof.json",
+        "proof_receipt.json",
+        "dungeon_proof_receipt.json",
+    ):
+        for root in (handoff_dir, handoff_dir / "review"):
+            p = root / name
+            if p.is_file():
+                candidates.append(p)
+    candidates.extend(sorted(handoff_dir.glob("**/*dungeon_proof*.json")))
+    seen: set[Path] = set()
+    unique: list[Path] = []
+    for p in candidates:
+        rp = p.resolve()
+        if rp not in seen:
+            seen.add(rp)
+            unique.append(p)
+
+    last_reasons: list[str] = ["no oos.dungeon_proof.v1 JSON under handoff dir"]
+    for path in unique:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            last_reasons = [f"{path}: {exc}"]
+            continue
+        if not isinstance(data, dict) or data.get("schema") != "oos.dungeon_proof.v1":
+            continue
+        verdict = _dungeon_proof.validate_receipt(data)
+        if verdict.get("passed"):
+            return path, []
+        last_reasons = [f"{path}: " + "; ".join(verdict.get("fail_reasons") or ["fail"])]
+    return None, last_reasons
+
+
 def cmd_close(args: argparse.Namespace) -> int:
     coord_dir = resolve_coord_dir(args.dir)
     now_iso = _now_iso(args.now)
+    note = args.note or ""
+    result_path = args.result_path or ""
+    handoff_dir = args.handoff_dir.expanduser() if getattr(args, "handoff_dir", None) else None
+    require_proof = bool(getattr(args, "require_dungeon_proof", False))
+    topic_blob = ""
     with locked_store(coord_dir) as (state, commit):
         h = state["handoffs"].get(args.id)
         if not h:
             print(f"Unknown handoff id: {args.id}", file=sys.stderr)
             return 1
+        topic_blob = " ".join(
+            str(h.get(k) or "")
+            for k in ("topic", "summary", "close_note", "result_path", "handoff_path")
+        )
+        needs_proof = require_proof or _handoff_text_claims_climb_door(
+            note, result_path, topic_blob, h.get("handoff_path")
+        )
+        if needs_proof:
+            scan_dir = handoff_dir
+            if scan_dir is None and h.get("handoff_path"):
+                hp = Path(str(h["handoff_path"])).expanduser()
+                scan_dir = hp if hp.is_dir() else hp.parent
+            if scan_dir is None:
+                print(
+                    "QA-016: climb/door close requires --handoff-dir (or handoff_path) "
+                    "with a passing oos.dungeon_proof.v1 receipt",
+                    file=sys.stderr,
+                )
+                return 1
+            proof_path, reasons = _find_passing_dungeon_proof(scan_dir)
+            if proof_path is None:
+                print(
+                    "QA-016: refusing close — " + "; ".join(reasons),
+                    file=sys.stderr,
+                )
+                return 1
+            h["dungeon_proof_path"] = str(proof_path)
         h["status"] = args.status
         h["closed_at"] = now_iso
         h["closed_by"] = args.owner
@@ -690,6 +784,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_cl.add_argument("--status", choices=("done", "superseded"), default="done")
     p_cl.add_argument("--result-path")
     p_cl.add_argument("--note")
+    p_cl.add_argument(
+        "--handoff-dir",
+        type=Path,
+        help="Private lane handoff dir (scan for oos.dungeon_proof.v1 on climb/door closes)",
+    )
+    p_cl.add_argument(
+        "--require-dungeon-proof",
+        action="store_true",
+        help="Always require a passing dungeon_proof receipt under --handoff-dir / handoff_path",
+    )
     p_cl.add_argument("--json", action="store_true")
 
     p_ql = sub.add_parser("queue-land", help="Add or update a landing-queue row")
@@ -747,6 +851,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ls = sub.add_parser("lane-status", help="VALID / INVALIDATED / MISSING for a gameplay lane")
     p_ls.add_argument("--name", required=True)
     p_ls.add_argument("--selection", type=Path)
+    p_ls.add_argument(
+        "--handoff-dir",
+        type=Path,
+        help="Also check FREEZE.md + latest oos.dungeon_proof.v1 under this handoff dir",
+    )
     p_ls.add_argument("--json", action="store_true")
 
     p_bp = sub.add_parser("breakpoint", help="Coord-only FoS/scout BREAKPOINT.json transitions")
@@ -874,12 +983,38 @@ def cmd_lane_status(args: argparse.Namespace) -> int:
 
     sel = Path(args.selection).expanduser() if args.selection else None
     status = gameplay_cartridge.lane_status(args.name, path=sel)
+    warnings: list[str] = []
+    handoff_dir = args.handoff_dir.expanduser() if getattr(args, "handoff_dir", None) else None
+    if handoff_dir is not None:
+        freeze = handoff_dir / "FREEZE.md"
+        if not freeze.is_file():
+            warnings.append(f"missing FREEZE.md under {handoff_dir}")
+            if status.get("status") == "VALID":
+                status["status"] = "INVALIDATED"
+            problems = list(status.get("problems") or [])
+            problems.append(f"missing FREEZE.md: {freeze}")
+            status["problems"] = problems
+        proof_path, reasons = _find_passing_dungeon_proof(handoff_dir)
+        if proof_path is None:
+            warnings.append("no passing oos.dungeon_proof.v1 under handoff dir")
+            status["dungeon_proof"] = {"ok": False, "reasons": reasons}
+        else:
+            status["dungeon_proof"] = {"ok": True, "path": str(proof_path)}
+    status["warnings"] = warnings
     if args.json:
         print(json.dumps(status, indent=2))
     else:
         print(f"lane {status['lane']}: {status['status']}")
         for p in status.get("problems") or []:
             print(f"  - {p}")
+        for w in warnings:
+            print(f"  warn: {w}")
+        dp = status.get("dungeon_proof") or {}
+        if dp.get("ok"):
+            print(f"  dungeon_proof: {dp.get('path')}")
+        elif "dungeon_proof" in status:
+            print("  dungeon_proof: missing/failing")
+    # Missing proof is a warning for lane-status (VALID still possible); FREEZE miss fails.
     return 0 if status["status"] == "VALID" else 1
 
 
