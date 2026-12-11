@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import ctypes
+import errno
 import json
 import os
 import shutil
@@ -392,22 +394,34 @@ def materialize_workspace(source: Path) -> Path:
     dest = Path(tempfile.mkdtemp(prefix="oos-local-ci-"))
     ignore = shutil.ignore_patterns(
         ".git",
+        ".context",
+        ".claude",
         "__pycache__",
         "*.pyc",
         ".DS_Store",
     )
+    # One traversal applies the same exclusions on macOS and other hosts.
+    # A recursive cp -c used to bring .git and every ignored cache along.
+    clone = None
     if sys.platform == "darwin":
-        proc = subprocess.run(
-            ["cp", "-R", "-c", str(source) + "/.", str(dest)],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            shutil.copytree(
-                source, dest, dirs_exist_ok=True, ignore=ignore, symlinks=True
-            )
-    else:
-        shutil.copytree(source, dest, dirs_exist_ok=True, ignore=ignore, symlinks=True)
+        clone = getattr(ctypes.CDLL(None, use_errno=True), "clonefile", None)
+
+    def copy_file(src: str, dst: str) -> str:
+        if clone is not None:
+            if clone(os.fsencode(src), os.fsencode(dst), 1) == 0:
+                return dst
+            code = ctypes.get_errno()
+            if code not in (errno.EXDEV, errno.ENOTSUP, errno.ENOSYS):
+                raise OSError(code, os.strerror(code), dst)
+        return shutil.copy2(src, dst)
+
+    try:
+        shutil.copytree(source, dest, dirs_exist_ok=True, ignore=ignore,
+                        symlinks=True, copy_function=copy_file)
+    except Exception:
+        # Only the temporary directory created above is owned by this job.
+        shutil.rmtree(dest)
+        raise
     return dest
 
 

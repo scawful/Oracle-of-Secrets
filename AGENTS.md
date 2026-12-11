@@ -3,6 +3,9 @@
 Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratchpad/{inbox,agent_handoff}.md`, `memory/{agent_rules,design_taste}.md`, `knowledge/planning/decisions.org`; L1=goal).
 After inbox line 1, use `scratchpad/CURRENT.md` to find the current dungeon owner, beta integration target, or ROM capacity evidence. Search the named room or symbol in that source before opening longer logs.
 
+## Local storage and context on the Mac
+Use `Scripts/Build/local_ci.py` for its isolated CI workspace. For other approved static inputs use `~/src/runtime/afs/scripts/afs storage snapshot SOURCE NEW_DEST --project oracle-of-secrets --owner AGENT --require-clone`. Check `storage catalog --project oracle-of-secrets` and record retained runs with `storage record`. Keep all native ROM, project, review and rollback safeguards. From the repo root use `python3 ~/src/lab/afs-scawful/scripts/local_context.py --checkout "$PWD" oracle-of-secrets 'question'`. Keep private inputs local.
+
 ## 6 Non-Negotiable Rules
 1. **Native Yaze/`z3ed` Only — ZERO Python Stagers:** Never write `stage_*.py`/`apply_*.py`, `python3 -c` patches, or procedural batchers (incl. scratch). `build_rom.sh` Python is frozen legacy — never copy. Missing op -> **stop & add/report `z3ed` C++ handler**.
 2. **Kit/Stamp-First & Holistic Progression:** No unapproved map/room rewrites or route decor; default to donor 3bpp/4bpp sheets, Tile16 stamps, & ASM for Yaze. On edits: trace **whole progression, tags, & neighbors (`±0x10, ±1`) first**, keep anchors (`dungeon-room-diff`/`overworld-map-diff`), keep decor off lanes/doors/secrets, & **1-room/screen** OK first.
