@@ -373,7 +373,7 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
-    def test_spillway_closed_inlet_bank_return(self) -> None:
+    def test_spillway_bank_return(self) -> None:
         f = self._fresh()
         try:
             f.put(0x1B, 1)
@@ -392,22 +392,38 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
                 self.assertEqual(f.get(0x7E0AB9), latch, (x, y, pad, flags))
                 self.assertEqual(f.get(0x7EF411), flags)
 
-            # The south edge supports an eastward stroke into the bank.
-            # Away from the edge, and with only Right, keep the fast current.
+            # A swimmer at the south bank can steer Right in either inlet
+            # state. One pixel away from it, the main current takes over.
             f.put(map_b + 60 * 64 + 17, 0x02)
             check(120, 456, 0x05, 0)
             check(120, 455, 0x05, 0x83)
-            check(120, 456, 0x01, 0x83)
-            check(120, 456, 0x05, 0x83, flags=0x10)
+            check(120, 456, 0x01, 0)
+            check(120, 455, 0x01, 0x83)
+            check(120, 456, 0x05, 0, flags=0x10)
+            check(120, 456, 0x01, 0, flags=0x10)
+            check(120, 456, 0, 0x83, flags=0x10)
             check(120, 456, 0, 0, flags=0x80)
             # Northbound turn alongside the protruding bank and east wall.
             f.put(map_b + 55 * 64 + 22, 0x01)
             check(160, 424, 0x09, 0)
-            check(159, 424, 0x09, 0x83)
+            check(159, 424, 0x09, 0)
             check(160, 424, 0, 0x83)
             f.put(map_b + 55 * 64 + 22, 0x08)
             f.put(0x7F2000 + 55 * 64 + 22, 0x02)
-            check(160, 424, 0x09, 0x83)
+            check(160, 424, 0x09, 0)
+            # The corner makes room for swim momentum with either inlet state.
+            # Turning late still leaves a way to correct south onto the raised bank.
+            for flags in (0, 0x10):
+                check(160, 402, 0x01, 0, flags=flags)
+                check(180, 392, 0x05, 0, flags=flags)
+                check(180, 392, 0, 0x83, flags=flags)
+                check(185, 392, 0x01, 0x83, flags=flags)
+                check(180, 383, 0x01, 0x83, flags=flags)
+            # Beyond the turn, only the native lower plane supplies bank contact.
+            f.put(0x7F2000 + 55 * 64 + 52, 0x02)
+            check(400, 424, 0x09, 0x83)
+            f.put(map_b + 55 * 64 + 52, 0x01)
+            check(400, 424, 0x09, 0)
         finally:
             f.close()
 

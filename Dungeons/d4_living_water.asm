@@ -1199,13 +1199,24 @@ D4LivingWater_SpillwaySheltered:
   SEP #$20
   SEC : RTS
 .check_wall
-  ; Closed inlet. Below the pools, swim into the south bank to skirt it
-  ; eastward, and stroke north with masonry on the right at each bend. Open
-  ; water, neutral, and the straight upstream stroke keep the full push.
+  ; Swimmers coast past the northwest corner of the southern rock as they turn.
+  ; Keep a body-width of shelter here, then let the current take over again.
+  LDA.b $00 : CMP.w #$0098 : BCC .ordinary_banks
+              CMP.w #$00B9 : BCS .ordinary_banks
+  LDA.b $02 : CMP.w #$0180 : BCC .ordinary_banks
+              CMP.w #$01B1 : BCS .ordinary_banks
+  SEP #$20
+  LDA.b $F0 : BIT.b #$09 : BEQ .ordinary_16
+  SEC : RTS
+.ordinary_16
+  REP #$20
+.ordinary_banks
   LDA.b $02 : CMP.w #$0190 : BCC .normal_wall
   SEP #$20
-  LDA.l WaterGateStates : AND.b #!D4Water_Inlet : BNE .west_wall
-  LDA.b $F0 : BIT.b #$04 : BNE .south_bank     ; Down or Down-diagonal
+  ; The same southern masonry is present with the inlet open or closed.
+  ; Link may swim east along the shore, or press into the bank diagonally.
+  LDA.b $F0 : AND.b #$0F : CMP.b #$01 : BEQ .south_bank
+  BIT.b #$04 : BNE .south_bank     ; Down or Down-diagonal
   AND.b #$08 : BEQ .west_wall                   ; Up or Up-diagonal
 
   PHX
