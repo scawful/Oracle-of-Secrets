@@ -70,6 +70,7 @@ AUX_ENEMY_FILES = [
     "darknut_weapon_hitbox.asm",
     "eon_scrub.asm",
     "hylian_guard.asm",
+    "shrine_power_darknut_gfx.asm",
     "stalfos_patrol.asm",
     "water_bug.asm",
 ]
