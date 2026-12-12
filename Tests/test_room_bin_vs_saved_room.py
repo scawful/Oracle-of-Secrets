@@ -63,7 +63,7 @@ REQUIRE_SAVED = os.environ.get("OOS_ROOM_BIN_REQUIRE_SAVED") == "1"
 # new system starts swapping room streams; the label pattern below decides which
 # labels count as object streams.
 STREAM_ASM_FILES = ("Dungeons/d4_water_control.asm",)
-STREAM_STATES = ("Low", "High", "Closed")
+STREAM_STATES = ("Low", "High", "Closed", "Drained")
 _LABEL_AT_COL0 = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*):\s*(.*)$")
 _STREAM_LABEL = re.compile(r"^D4Water([0-9A-Fa-f]{2})([A-Za-z]+)$")
 _INCBIN = re.compile(

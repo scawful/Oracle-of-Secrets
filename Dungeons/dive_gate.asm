@@ -23,13 +23,8 @@ DiveGate_IsRoom:
   PHA
   LDA.b $1B : BEQ .no
   LDA.b $A1 : BNE .no
-  LDA.b $A0
-if !ENABLE_D4_LIVING_WATER_ROOMS == 1
-  CMP.b #$37 : BEQ .yes
-endif
-  CMP.b #$44 : BNE .no
+  LDA.b $A0 : CMP.b #$44 : BNE .no
   LDA.b $AE : CMP.b #$39 : BNE .no  ; inert until room 0x44 has tag1 0x39
-  .yes
   PLA : SEC : RTL
   .no
   PLA : CLC : RTL

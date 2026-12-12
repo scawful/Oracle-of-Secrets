@@ -61,10 +61,9 @@
       "room": "0x37",
       "state": "Closed",
       "needs_ruling": false,
-      "ruling": "intended water-state delta (coord8 2026-12-06)",
-      "reason": "The Closed stream (inlet closed) differs from the saved Yaze room $37, which holds the inlet-open layout; these three records exist only in the closed stream (it lacks the saved layer-1 0x0C9 at (55,51)). It is the D4 inlet state swap itself.",
+      "ruling": "intended water-state delta (coord8 2026-12-06); Layout A regen 2026-12-09 dropped stale 0x034@(11,32) and kept open rim C9@(55,51)",
+      "reason": "The Closed stream (inlet closed) differs from the saved Yaze room $37 (inlet-open Layout A) by the two layer-2 0x05D inlet rails only. Regenerated 2026-12-09 from live open $037: no stale 0x034@(11,32); rim L1 0x0C9@(55,51) matches the saved open room.",
       "objects": [
-        [0, "0x034", 11, 32, 2],
         [2, "0x05D", 22, 32, 6],
         [2, "0x05D", 34, 32, 6]
       ]

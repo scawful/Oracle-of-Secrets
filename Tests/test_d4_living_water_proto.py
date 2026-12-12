@@ -132,7 +132,21 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
     def test_select_room36_flooded_vs_drained(self) -> None:
         p36 = ((0x1F & 0x7F) * 0x8000) + 3 * 0x36
         flooded_ptr = int.from_bytes(self.rom[p36 : p36 + 3], "little")
-        drained_ptr = self.labels.get("Oracle_D4Water36Drained")
+        # Require the assembled drained stream export. Do not fall back to the
+        # flooded pointer — that greenwashed an empty RoomStateTable pre–Wave-5.
+        drained_ptr = (
+            self.labels.get("Oracle_D4Water36Drained")
+            or self.labels.get("D4Water36Drained")
+        )
+        self.assertIsNotNone(
+            drained_ptr,
+            "proto sym must export Oracle_D4Water36Drained (or D4Water36Drained)",
+        )
+        self.assertNotEqual(
+            drained_ptr,
+            flooded_ptr,
+            "drained stream must be distinct from the flooded room-table pointer",
+        )
 
         f = self._fresh()
         try:
@@ -146,8 +160,7 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             f.put(0x7EF411, 0x20)
             self._call_long_mx16(f, "D4LivingWater_SelectRoom36", x=0x36 * 3)
             got_drained = f.get(0xB7) | (f.get(0xB8) << 8) | (f.get(0xB9) << 16)
-            expected_drained = drained_ptr if drained_ptr is not None else flooded_ptr
-            self.assertEqual(got_drained, expected_drained)
+            self.assertEqual(got_drained, drained_ptr)
 
             # Unlisted room ($0037) falls back to base table pointer even with Drain bit set
             p37 = ((0x1F & 0x7F) * 0x8000) + 3 * 0x37
@@ -246,7 +259,8 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
-        # 4. Underwater [A]-pull Drain Plug sets $30 ($20 drained | $10 raft weighted), latches $0642=1, resets dive, triggers $11=$15 reload.
+        # 4. Underwater [A]-pull Drain Plug sets $60 ($20 drained | $40 raft weighted), latches $0642=1, resets dive, triggers $11=$15 reload.
+        # Raft bit remapped off $10 (Inlet) to $40 — 2026-12-09.
         f = setup_room36(0x00F8, 0x0154, state_5d=4, diving=1, water_flags=0x00, btn_a=True)
         try:
             f.put(0xEE, 1)
@@ -254,7 +268,7 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             f.put(0x4B, 0x0C)
             f.put(0x0642, 0x00)
             f.call("D4LivingWater_Tick", long_return=True, m8=True)
-            self.assertEqual(f.get(0x7EF411) & 0x30, 0x30)
+            self.assertEqual(f.get(0x7EF411) & 0x60, 0x60)
             self.assertEqual(f.get(0x0642), 0x01)
             self.assertEqual(f.get(0x7E0AAB), 0x00)
             self.assertEqual(f.get(0x5D), 0x00)
@@ -268,13 +282,13 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
-        # 5. Dry rim Re-Flood valve clears $30 ($20 | $10), clears $0642=0, and triggers $11=$15 reload.
-        f = setup_room36(0x00B8, 0x00B4, state_5d=0, diving=0, water_flags=0x30, btn_a=True)
+        # 5. Dry rim Re-Flood valve clears $60 ($20 | $40), clears $0642=0, and triggers $11=$15 reload.
+        f = setup_room36(0x00B8, 0x00B4, state_5d=0, diving=0, water_flags=0x60, btn_a=True)
         try:
             f.put(0xEE, 0)
             f.put(0x0642, 0x01)
             f.call("D4LivingWater_Tick", long_return=True, m8=True)
-            self.assertEqual(f.get(0x7EF411) & 0x30, 0x00)
+            self.assertEqual(f.get(0x7EF411) & 0x60, 0x00)
             self.assertEqual(f.get(0x0642), 0x00)
             self.assertEqual(f.get(0x012F), 0x25)
             self.assertEqual(f.get(0x012E), 0x38)
@@ -283,11 +297,79 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             f.close()
 
         # 5b. Weighted raft latch holds $0642=1 on subsequent active ticks in $0036 while !D4Water_Raft36Weighted is set.
-        f = setup_room36(0x0100, 0x0100, state_5d=0, diving=0, water_flags=0x30, btn_a=False)
+        f = setup_room36(0x0100, 0x0100, state_5d=0, diving=0, water_flags=0x60, btn_a=False)
         try:
             f.put(0x0642, 0x00)
             f.call("D4LivingWater_Tick", long_return=True, m8=True)
             self.assertEqual(f.get(0x0642), 0x01)
+        finally:
+            f.close()
+
+    def test_spillway_surface_current_releases_at_wall(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.word(0xA0, 0x0037)
+            f.put(0xEE, 1)
+            f.put(0x5D, 4)
+            map_a = 0x7F2000
+            map_b = 0x7F3000
+            # Use the measured southwest wall and water beside it. Make map A
+            # disagree so an accidental layer-A probe fails the open cases.
+            for row in range(52, 58):
+                for col in range(33, 37):
+                    f.put(map_a + row * 64 + col, 0x02)
+                    f.put(map_b + row * 64 + col, 0x02 if col == 33 and row >= 54 else 0x08)
+
+            def tick_at(x: int, y: int, expected: int, flags: int = 0) -> None:
+                world_x, world_y = 0x0E00 + x, 0x0600 + y
+                f.word(0x22, world_x)
+                f.word(0x20, world_y)
+                f.put(0x7EF411, flags)
+                f.writes.clear()
+                f.call("D4LivingWater_Tick", long_return=True)
+                self.assertEqual(f.get(0x7E0AB9), expected, (x, y, flags))
+                self.assertEqual(f.get(0x7EF411), flags)
+                self.assertEqual(f.get(0xEE), 1)
+                self.assertEqual(f.get(0x5D), 4)
+                self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), world_x)
+                self.assertEqual(f.get(0x20) | (f.get(0x21) << 8), world_y)
+                self.assertFalse(any(map_a <= address < map_b + 0x1000 for address, _ in f.writes))
+
+            # Repeated ticks at the pin and positions around the north edge.
+            # At y420 only the lower probe hits the wall. This tests the latch
+            # as steering proceeds, independently of the game's movement loop.
+            tick_at(272, 416, 0x83)
+            for y in (440, 440, 439, 428, 420, 417):
+                tick_at(272, y, 0)
+            tick_at(272, 416, 0x83)
+            tick_at(273, 440, 0)     # Still hits the wall after a two-pixel push.
+            tick_at(274, 440, 0x83)  # Landing on the last open column is safe.
+
+            # Reverse the corner contacts with an ordinary $01 wall so the
+            # upper-only probe is tested independently of the lower one.
+            f.put(map_b + 53 * 64 + 33, 0x01)
+            f.put(map_b + 54 * 64 + 33, 0x08)
+            tick_at(272, 420, 0)
+            f.put(map_b + 53 * 64 + 33, 0x08)
+            tick_at(272, 420, 0, flags=0x80)
+            tick_at(272, 420, 0x83, flags=0x10)  # Open inlet, current active.
+            tick_at(272, 420, 0, flags=0x90)
+
+            # Call the unmodified pre-scroll hook to verify the strong
+            # current still pushes and caps opposing thrust in open water.
+            tick_at(280, 416, 0x83)
+            f.cpu.db = 0x07
+            f.word(0x033A, 1)
+            f.word(0x033E, 0x0180)
+            f.call("ZoraSwim_ApplySeaCurrent", long_return=True)
+            self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), 0x0E00 + 278)
+            self.assertEqual(f.get(0x033E) | (f.get(0x033F) << 8), 0x0080)
+
+            tick_at(272, 440, 0)
+            f.call("ZoraSwim_ApplySeaCurrent", long_return=True)
+            self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), 0x0E00 + 272)
         finally:
             f.close()
 
@@ -536,10 +618,10 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
             self.assertTrue(f.cpu.c, "drained $0036 lip should allow surfacing")
 
-            # 2. $0045 Aqueduct Overhead Bridge CURTAIN ($00E8..$0108, $0060..$00E0) sets $4B=$0C, !RootCurtainOverhead=1, and blocks resurfacing
+            # 2. $0045 Option B southeast curtain: x=$00F0..$0160, y=$0140..$01A0.
             f.word(0xA0, 0x0045)
-            f.word(0x22, 0x00F0)  # probe x = 0x00F8
-            f.word(0x20, 0x0080)  # probe y = 0x008C
+            f.word(0x22, 0x0120)  # probe x = 0x0128
+            f.word(0x20, 0x0164)  # probe y = 0x0170
             f.put(0x4B, 0x00)
             f.put(0x7E0ABA, 0x00)
             f.put(0x7EF411, 0x00)
@@ -547,9 +629,9 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             self.assertEqual(f.get(0x4B), 0x0C)
             self.assertEqual(f.get(0x7E0ABA), 0x01)
             f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
-            self.assertFalse(f.cpu.c, "$0045 bridge curtain should block surfacing")
+            self.assertFalse(f.cpu.c, "$0045 SE curtain should block surfacing")
 
-            # Swimming clear east/west of $0045 bridge clears $4B and !RootCurtainOverhead
+            # Swimming clear west of the SE curtain clears both overhead flags.
             f.word(0x22, 0x00B8)
             f.call("D4LivingWater_Tick", long_return=True, m8=True)
             self.assertEqual(f.get(0x4B), 0x00)

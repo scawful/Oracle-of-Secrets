@@ -20,10 +20,11 @@ import sky_d8_room_writer as rooms
 
 SOURCE_SHA256 = 'e1478831c8e34208703296a77a15a63ce597b79cc731efcbfadcfee778448f36'
 STREAM_HASHES = {
+    '36-drained': 'ace0fc339f0ae6937b3b9838f6b31ab0134ea19f327d0a8e36ac83d5b6d8d137',
     '25-low': 'a500a0f2f9326f2eff05b3ca5fb0b938c801e00177dc02ffc19b3f66085836eb',
     '25-high': '50317fed0484137d7d80475a353cca3bd7d33a85a3b01daf2bb121080b54bf2f',
-    '37-closed': 'da2fbd2b7d47a4011ea0dd099563be1140b937d4d1645fa04cd70ae971e1ca5b',
-    '37-open': '46f02baebdfeb5af46edb13fae3e9e98ef78814e198c4ce61b1a8efa13f9fa15',
+    '37-closed': 'e326b3c7237112e8ef9cc44100b798e9ac26128b11d882fd41a059feccd5b8ff',
+    '37-open': '5671fc505d4833e21e00b90959604a57f85939bcf7aa65d45ea9a6844940019d',
 }
 
 

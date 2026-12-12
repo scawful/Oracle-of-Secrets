@@ -4633,7 +4633,7 @@
       },
       "lifetime": "Read-only 65816 Bank $6F tail slice ($6FC000-$6FFFFF, inside ColorSub reclaimed banks $6E-$7D, after AbyssGbcEnm <= $6FA7F2). Zero Bank $2B/$2C/$50 bloat.",
       "reset": "Bounded by assert pc() <= $700000.",
-      "save": "Uses free WaterGateStates ($7EF411) bits $20/$40/$80 when ENABLE_D4_LIVING_WATER_ROOMS=1.",
+      "save": "Uses WaterGateStates ($7EF411) bits $20 Plug36Drained, $40 Raft36Weighted (was $10; Inlet owns $10), $80 CurrentCalmed when ENABLE_D4_LIVING_WATER_ROOMS=1. Plug26 deferred.",
       "provenance": [
         "shared:Dungeons/d4_living_water.asm"
       ],

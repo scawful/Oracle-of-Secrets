@@ -12,11 +12,13 @@
 ;     Aqueduct ($0038) [A] Sluice Lever toggles !D4Water_CurrentCalmed ($80),
 ;     calming Connected River currents across $0038 -> $0037 -> $0036 in-place.
 ;   System B (Controllable Drain Plugs + Cistern):
-;     WaterGateStates ($7EF411):
-;       $10 (!D4Water_Raft36Weighted): $036 sunken raft resting on weight switch ($0642=1)
-;       $20 (!D4Water_Plug36Drained):  $036 Center Pool drained via [A]-pull plug
-;       $40 (!D4Water_Plug26Drained):  reserved Cistern plug bit
-;       $80 (!D4Water_CurrentCalmed):  Connected River sluice calm bit ($038 lever)
+;     WaterGateStates ($7EF411) — D4 living-water nibble (low bits owned by dam hub):
+;       $01/$02/$04/$08 = Room27 / Room25 / High / Latch  (d4_water_control.asm)
+;       $10 (!D4Water_Inlet)        = Spillway inlet (d4_water_control) — DO NOT reuse
+;       $20 (!D4Water_Plug36Drained)= $036 Center Pool drained via [A]-pull plug (+ $12B valve)
+;       $40 (!D4Water_Raft36Weighted)= $036 sunken raft on weight switch ($0642=1)
+;            was wrongly $10 (collided with Inlet); Plug26 cistern deferred (no free bit)
+;       $80 (!D4Water_CurrentCalmed)= Connected River sluice calm bit ($038 lever)
 ;
 ; Also hosts Zora Baby Act 1 persistence/diving-bubble OAM, OW $1E/$90 Zora Quest
 ; dialogue stages ($01A4-$01A6 placeholders), and D4Warden helpers to save Bank $2C.
@@ -24,9 +26,9 @@
 
 !D4_LIVING_WATER_DEFINED = 1
 
-!D4Water_Raft36Weighted  = $10
+!D4Water_Raft36Weighted  = $40
 !D4Water_Plug36Drained   = $20
-!D4Water_Plug26Drained   = $40
+; !D4Water_Plug26Drained deferred — $40 reassigned to Raft (Inlet owns $10).
 !D4Water_CurrentCalmed   = $80
 
 !D4LW_SeaCurrentDir      = $7E0AB9
@@ -46,10 +48,13 @@ D4LivingWater_Bank6FStart:
 ; Table-driven alternative room object streams by WaterGateStates ($7EF411).
 ; Record format (7 bytes): dw room_id : db flag_mask, flag_expect : dl stream_ptr
 ; Terminated by dw $FFFF.
-; Room stream binary Data/Rooms/d4_water/36-drained.bin is deferred with Wave 5
-; room layout work; table remains empty ($FFFF) until room layouts land.
+; $036 drained stream: Data/Rooms/d4_water/36-drained.bin (Wave 5 Layout A:
+; live flooded minus 11 L1 C9/D9; east-canal C8×5 + FB1@(30,35) kept).
 ; ---------------------------------------------------------
 D4LivingWater_RoomStateTable:
+  dw $0036
+  db !D4Water_Plug36Drained, !D4Water_Plug36Drained
+  dl D4Water36Drained
   dw $FFFF
 
 ; ---------------------------------------------------------
@@ -144,8 +149,8 @@ D4DiveZone_Table:
   dw $0037, $0040, $0138, $0118, $01C8 : db ($30|!D4DZ_KIND_UNDERCURRENT), !D4Water_CurrentCalmed
   ; $0044 Covered Dive Deck Overhead Curtain (x=42..47, y=44..57 -> $0150..$0180, $0160..$01CE)
   dw $0044, $0148, $0188, $0160, $01CE : db !D4DZ_KIND_CURTAIN, $00
-  ; $0045 Aqueduct Overhead Bridge Curtain (x=29..32, y=14..29 -> $00E8..$0108, $0070..$00F0)
-  dw $0045, $00E8, $0108, $0070, $00F0 : db !D4DZ_KIND_CURTAIN, $00
+  ; $0045 Option B southeast dive curtain (tile x=30..43, y=40..51).
+  dw $0045, $00F0, $0160, $0140, $01A0 : db !D4DZ_KIND_CURTAIN, $00
   dw $FFFF
 
 ; ---------------------------------------------------------
@@ -507,6 +512,12 @@ D4LivingWater_Tick:
     LDA.l WaterGateStates : AND $01,S : BNE .zone_calmed_pop
     PLA
   .zone_active
+    ; The strong westward shove can pin Link against the spillway wall.
+    ; Release the surface current at contact so he can steer around it.
+    LDA.b $A0 : CMP.b #$37 : BNE .latch_current
+    LDA.b $EE : CMP.b #$01 : BNE .latch_current
+    JSR D4LivingWater_SpillwayWallAhead : BCS .clear_current
+  .latch_current
     LDA.l D4LivingWater_CurrentZones+10,X
     STA.l !D4LW_SeaCurrentDir
     SEP #$30
@@ -632,6 +643,32 @@ D4LivingWater_Tick:
   REP #$30
   PLD : PLB : PLY : PLX : PLA : PLP
   RTL
+}
+
+; Room $37 surface swim only. Check both rows on the west edge after
+; the two-pixel push in ZoraSwim_ApplySeaCurrent. C=1 for solid wall.
+; M8/X16, D=0. Preserves the zone index X. Uses Y and scratch $04.
+D4LivingWater_SpillwayWallAhead:
+{
+  PHX
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0002 : AND.w #$01FF : LSR #3 : STA.b $04
+  LDY.w #$0008
+  .probe
+  TYA : CLC : ADC.b $02 : AND.w #$01F8 : ASL #3
+  ORA.b $04 : TAX
+  SEP #$20
+  LDA.l $7F3000,X
+  CMP.b #$01 : BEQ .wall
+  CMP.b #$02 : BEQ .wall
+  CPY.w #$000F : BEQ .open
+  LDY.w #$000F
+  REP #$20
+  BRA .probe
+.open
+  PLX : CLC : RTS
+.wall
+  PLX : SEC : RTS
 }
 
 ; =========================================================
