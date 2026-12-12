@@ -266,6 +266,9 @@ Overworld_ResolvePitDestination:
   JSL Overworld_GetPitDestination
   LDA.w $010E : CMP.b #$82 : BNE .done
   LDA.b $8A
+  CMP.b #$11 : BNE +
+    JML Overworld_ResolveRanchFieldsHole
+  +
   CMP.b #$23 : BEQ .wayward_hole
   CMP.b #$30 : BEQ .docks_boat_hole
   CMP.b #$4D : BNE .done
@@ -386,6 +389,23 @@ Overworld_ClampScrollTarget:
 
   incsrc "Overworld/door_pattern_lookup.asm"
   incsrc "Overworld/ganondorf_keep_gate.asm"
+
+; $11 bush secret $80 at (2,7) is above the first encodable hole row.
+; On a lookup miss, use the original feet (X+8,Y+16) in this one cell.
+; $0794CC saves Y in $51 before $20 becomes camera-relative. The ordinary
+; $38 door enters the other half of $008. Leave all other $82 paths alone.
+; Tail call from Overworld_ResolvePitDestination, M=8, X=8, DB=$07.
+Overworld_ResolveRanchFieldsHole:
+{
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #$0218 : CMP.w #$0010 : BCS .done
+  LDA.b $51 : AND.w #$FFF0 : CMP.w #$0460 : BNE .done
+    LDA.w #$007F : STA.w $010E
+  .done
+  SEP #$20
+  RTL
+}
+
   print "Bank6C overworld slice free ($6CA800): ", dec($6CA800-pc()), " bytes"
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
