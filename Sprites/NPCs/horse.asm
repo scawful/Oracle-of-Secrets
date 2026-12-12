@@ -67,7 +67,7 @@ if !ENABLE_HORSE_PARK_ANYWHERE == 1
   JSL Horse_RanchProfileReady : BCC .off_ranch
     JSL Horse_ParkedBusy : BCS .SpriteIsNotActive
     JSL Horse_RanchActorsSafe : BCC .SpriteIsNotActive
-    BRA .draw_ok
+    BRA .ranch_draw
   .off_ranch
   JSL Horse_ParkedBusy : BCS .SpriteIsNotActive
   ; Off the Ranch, draw only while her cells are in VRAM (hidden, not garbled).
@@ -82,8 +82,14 @@ else
   LDA.l InCutScene : BNE .SpriteIsNotActive
 endif
   JSL Horse_RanchActorsSafe : BCC .SpriteIsNotActive
+  .ranch_draw
+  ; NMI commits the pose ID after the last of eight 128-byte transfers.
+  ; Use the facing drawn this tick, including the first tick after a turn.
+  JSR HorseNPC_SelectNpcFrame
+  CMP.l Horse_NpcUploadedFrame : BNE .check_active
   .draw_ok
   JSR Sprite_HorseNPC_Draw
+  .check_active
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_HorseNPC_Main
   .SpriteIsNotActive
