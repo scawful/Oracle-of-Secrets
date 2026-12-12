@@ -86,7 +86,10 @@ endif
   ; NMI commits the pose ID after the last of eight 128-byte transfers.
   ; Use the facing drawn this tick, including the first tick after a turn.
   JSR HorseNPC_SelectNpcFrame
-  CMP.l Horse_NpcUploadedFrame : BNE .check_active
+  CMP.l Horse_NpcUploadedFrame : BEQ .draw_ok
+  ; DrawFast normally marks the sprite active even when vanilla paused its slot.
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
+  BRA .check_active
   .draw_ok
   JSR Sprite_HorseNPC_Draw
   .check_active

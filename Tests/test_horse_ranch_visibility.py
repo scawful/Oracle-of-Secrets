@@ -59,12 +59,13 @@ class RanchHorseVisibilityTests(unittest.TestCase):
         self.f.put(self.symbol("Horse_NpcUploadedFrame"), 0xFF)
         main = "Sprite_HorseNPC_Main"
 
-        def active(f):
-            f.cpu.c = True
-
-        self.assertEqual(self.dispatch((main, "Sprite_HorseNPC_Draw"),
-                                       jsl_stubs={self.symbol("Sprite_CheckActive"): active}),
-                         self.symbol(main))
+        self.f.put(0x0F00, 1)  # Vanilla sprite pause needs SprDefl bit 7 for an active slot.
+        self.f.put(0x0CAA, 0x12)
+        self.assertEqual(self.dispatch((main, "Sprite_HorseNPC_Draw")), self.symbol(main))
+        self.assertEqual(self.f.get(0x0CAA), 0x92)
+        self.f.put(0x10, 0x0E)
+        self.f.put(0x11, 1)  # Items still pauses interaction.
+        self.assertEqual(self.dispatch((main, "Sprite_HorseNPC_Draw")), "RETURN")
 
     def test_other_owners_keep_their_dispatch(self):
         stops = ("Sprite_HorseNPC_Draw", "Sprite_CheckActive", "FloaterBoySpriteCheck")
