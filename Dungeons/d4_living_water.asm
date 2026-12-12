@@ -512,11 +512,10 @@ D4LivingWater_Tick:
     LDA.l WaterGateStates : AND $01,S : BNE .zone_calmed_pop
     PLA
   .zone_active
-    ; The strong westward shove can pin Link against the spillway wall.
-    ; Release the surface current at contact so he can steer around it.
+    ; Surface swimmers can steer along masonry and line up with the west stair.
     LDA.b $A0 : CMP.b #$37 : BNE .latch_current
     LDA.b $EE : CMP.b #$01 : BNE .latch_current
-    JSR D4LivingWater_SpillwayWallAhead : BCS .clear_current
+    JSR D4LivingWater_SpillwaySheltered : BCS .clear_current
   .latch_current
     LDA.l D4LivingWater_CurrentZones+10,X
     STA.l !D4LW_SeaCurrentDir
@@ -1182,6 +1181,22 @@ SeaUrchin_D4_F1Bot:
 SeaUrchin_D4_GfxEnd:
 assert SeaUrchin_D4_GfxEnd-SeaUrchin_D4_GfxStart == $0100, "SeaUrchin D4 GFX must be 256 bytes (2 x 16x16)"
 assert (SeaUrchin_D4_GfxStart>>16) == ((SeaUrchin_D4_GfxEnd-1)>>16), "SeaUrchin D4 DMA source crossed bank"
+
+; Called inside the active $37 current zone (local X >= $0030), on layer 1.
+; The stair climbs at (97,296) and returns to the water at (104,302).
+; C=1 suppresses this tick's push. Keep the existing wall probes everywhere else.
+D4LivingWater_SpillwaySheltered:
+{
+  REP #$20
+  LDA.b $00 : CMP.w #$0070 : BCS .check_wall
+  LDA.b $02 : CMP.w #$0120 : BCC .check_wall
+              CMP.w #$0138 : BCS .check_wall
+  SEP #$20
+  SEC : RTS
+.check_wall
+  SEP #$20
+  JMP D4LivingWater_SpillwayWallAhead
+}
 
 D4LivingWater_Bank6FEnd:
 assert pc() <= $6FD000, "Dungeons/d4_living_water.asm exceeded Bank $6F WSR3 reservation ($6FD000)"

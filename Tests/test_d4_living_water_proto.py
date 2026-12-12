@@ -373,6 +373,44 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
+    def test_spillway_west_stair_shelter(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.word(0xA0, 0x0037)
+            f.put(0x5D, 4)
+            f.put(0xEE, 1)
+            # Water under both west probes isolates the shelter from wall contact.
+            for row in range(36, 42):
+                for col in range(5, 15):
+                    f.put(0x7F3000 + row * 64 + col, 0x08)
+
+            def check(x: int, y: int, expected: int) -> None:
+                f.word(0x22, 0x0E00 + x)
+                f.word(0x20, 0x0600 + y)
+                f.put(0x7E0AB9, 0xFF)
+                f.call("D4LivingWater_Tick", long_return=True)
+                self.assertEqual(f.get(0x7E0AB9), expected, (x, y))
+
+            # Both sides of the pocket, recording positions and open-water edges.
+            for x, y in ((48, 288), (50, 296), (97, 296), (104, 302), (111, 311)):
+                check(x, y, 0)
+            for x, y in ((97, 287), (112, 296), (104, 312)):
+                check(x, y, 0x83)
+            self.assertEqual(f.get(0x7EF411), 0)
+            f.put(0xEE, 0)
+            check(97, 296, 0x83)
+            f.put(0xEE, 1)
+            f.put(0x7EF411, 0x10)  # Opening the inlet does not operate the sluice.
+            check(97, 296, 0)
+            check(112, 296, 0x83)
+            f.put(0x7EF411, 0x80)
+            check(112, 296, 0)
+            self.assertEqual(f.get(0x7EF411), 0x80)
+        finally:
+            f.close()
+
     def test_warden_order_a_and_protector_baby_reunion(self) -> None:
         f = self._fresh()
         try:
