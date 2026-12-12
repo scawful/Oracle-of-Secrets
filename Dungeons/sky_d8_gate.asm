@@ -720,16 +720,21 @@ SkyGate_EmitWorld8:
 {
   PHA                           ; save tile
   REP #$20
-  LDA.b $00 : SEC : SBC.b $E2 : CMP.w #$00F8 : BCS .off16
+  ; Keep a sprite until its last pixel leaves the 256 x 224 viewport.
+  LDA.b $00 : SEC : SBC.b $E2 : CMP.w #$0100 : BCC .keep_x
+  CMP.w #$FFF9 : BCC .off16
+.keep_x
   STA.b $04
-  LDA.b $02 : SEC : SBC.b $E8 : CMP.w #$00E0 : BCS .off16
+  LDA.b $02 : SEC : SBC.b $E8 : CMP.w #$00E0 : BCC .keep_y
+  CMP.w #$FFF9 : BCC .off16
+.keep_y
   SEP #$20
-  STA.b $05
+  STA.b $02
   LDA.b $04 : STA.b ($90), Y : INY
-  LDA.b $05 : STA.b ($90), Y : INY
+  LDA.b $02 : STA.b ($90), Y : INY
   PLA       : STA.b ($90), Y : INY
   LDA.b $06 : STA.b ($90), Y
-  PHX : TXY : LDA.b #$00 : STA.b ($92), Y
+  PHX : TXY : LDA.b $05 : AND.b #$01 : STA.b ($92), Y
   TYA : INC A : ASL #2 : TAY : PLX
   INX
   RTS

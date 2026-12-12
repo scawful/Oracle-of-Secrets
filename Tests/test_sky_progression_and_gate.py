@@ -885,5 +885,27 @@ class TestSkyProgressionAndGate(unittest.TestCase):
         self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0284)
 
 
+    def test_09_seal_draws_the_visible_part_of_each_edge_sprite(self) -> None:
+        fix = self._new_fx()
+        fix.write(0x7E0010, 9)
+        fix.write(0x7E008A, 0x87)
+        # First crest at phase zero is at world ($0EF8, $0084). The SNES
+        # displays an 8x8 sprite down to x/y = -7; X has a ninth OAM bit.
+        for x in (-8, -7, -1, 0, 247, 248, 255, 256):
+            for y in (-8, -7, -1, 0, 223, 224):
+                with self.subTest(x=x, y=y):
+                    fix.write16(0x7E00E2, (0x0EF8 - x) & 0xFFFF)
+                    fix.write16(0x7E00E8, (0x0084 - y) & 0xFFFF)
+                    fix.run_proc("Drive_GateRenderOam", db=0x0D)
+                    slot = [fix.read(0x7E0800 + i) for i in range(4)]
+                    size_and_x_high = fix.read(0x7E0A20)
+                    if -7 <= x <= 255 and -7 <= y <= 223:
+                        self.assertEqual(slot, [x & 255, y & 255, 0x8D, 0x34])
+                        self.assertEqual(size_and_x_high, int(x < 0))
+                    else:
+                        self.assertEqual(slot, [0, 0xF0, 0x8D, 0])
+                        self.assertEqual(size_and_x_high, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
