@@ -371,10 +371,12 @@ def check(lib,rom,labels,candidate):
     # Order A: open-air timeout without collision returns to .approach, never .vent.
     f.step_delta=None;f.blocked=False;f.spr('SprX',128);f.spr('SprXSpeed',16);f.spr('SprYSpeed',0);f.spr('SprTimerA',0)
     f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprMiscB'))==(1,1)
+    assert [hitbox for _, _, hitbox in f.contact] == [7], f.contact
     # Wall/pillar crash enters .vent with 120f ($78) stun and 8px recoil.
     f.spr('SprAction',3);f.spr('SprTimerA',20);f.blocked=True;f.spr('SprX',208);f.spr('SprXSpeed',32);f.spr('SprYSpeed',0)
     f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprTimerA'))==(9,120)
     assert f.get(0x012E)==0x09 and f.spr('SprX')==200,'wall crash SFX and 8px recoil'
+    assert [hitbox for _, _, hitbox in f.contact] == [7, 7], f.contact
     f.spr('SprTimerA',0);f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprMiscB'))==(1,0)
     # Order A: center floor steam relief valve triggers .vent ($78) and sets SprTimerC=$F0 cooldown.
     fv=fresh();fv.spr('SprAction',1);fv.spr('SprTimerA',20);fv.word(0x22,128);fv.word(0x20,144);fv.put(0xF6,0x80)
@@ -388,7 +390,8 @@ def check(lib,rom,labels,candidate):
     assert 0x11 in f.sfx2_calls and 0x0A in f.sfx2_calls
     f.spr('SprTimerA',0);f.call('D4Warden_Main')
     assert (f.spr('SprAction'),f.spr('SprTimerA'))==(1,48)
-    assert len(f.contact)==2 # charge contact + one strike call
+    # Both charges test the body. The slam tests the anchor once.
+    assert [hitbox for _, _, hitbox in f.contact] == [7, 7, 9], f.contact
     # Distance >= $78 overrides Slam with Charge.
     f2=fresh();f2.spr('SprAction',1);f2.spr('SprMiscB',1);f2.spr('SprTimerA',0);f2.distance=0x78
     f2.call('D4Warden_Main');assert f2.spr('SprAction')==2 and f2.sfx2_calls[-1]==0x28;f2.close()
