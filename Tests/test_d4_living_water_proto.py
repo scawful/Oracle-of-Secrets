@@ -373,6 +373,44 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
+    def test_spillway_closed_inlet_bank_return(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.word(0xA0, 0x37)
+            f.put(0x5D, 4)
+            f.put(0xEE, 1)
+            map_b = 0x7F3000
+
+            def check(x, y, pad, latch, *, flags=0):
+                f.word(0x22, 0x0E00 + x)
+                f.word(0x20, 0x0600 + y)
+                f.put(0xF0, pad)
+                f.put(0x7EF411, flags)
+                f.call("D4LivingWater_Tick", long_return=True)
+                self.assertEqual(f.get(0x7E0AB9), latch, (x, y, pad, flags))
+                self.assertEqual(f.get(0x7EF411), flags)
+
+            # The south edge supports an eastward stroke into the bank.
+            # Away from the edge, and with only Right, keep the fast current.
+            f.put(map_b + 60 * 64 + 17, 0x02)
+            check(120, 456, 0x05, 0)
+            check(120, 455, 0x05, 0x83)
+            check(120, 456, 0x01, 0x83)
+            check(120, 456, 0x05, 0x83, flags=0x10)
+            check(120, 456, 0, 0, flags=0x80)
+            # Northbound turn alongside the protruding bank and east wall.
+            f.put(map_b + 55 * 64 + 22, 0x01)
+            check(160, 424, 0x09, 0)
+            check(159, 424, 0x09, 0x83)
+            check(160, 424, 0, 0x83)
+            f.put(map_b + 55 * 64 + 22, 0x08)
+            f.put(0x7F2000 + 55 * 64 + 22, 0x02)
+            check(160, 424, 0x09, 0x83)
+        finally:
+            f.close()
+
     def test_spillway_west_stair_shelter(self) -> None:
         f = self._fresh()
         try:

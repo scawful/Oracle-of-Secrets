@@ -1194,8 +1194,54 @@ D4LivingWater_SpillwaySheltered:
   SEP #$20
   SEC : RTS
 .check_wall
+  ; Closed inlet. Below the pools, swim into the south bank to skirt it
+  ; eastward, and stroke north with masonry on the right at each bend. Open
+  ; water, neutral, and the straight upstream stroke keep the full push.
+  LDA.b $02 : CMP.w #$0190 : BCC .normal_wall
   SEP #$20
+  LDA.l WaterGateStates : AND.b #!D4Water_Inlet : BNE .west_wall
+  LDA.b $F0 : BIT.b #$04 : BNE .south_bank     ; Down or Down-diagonal
+  AND.b #$08 : BEQ .west_wall                   ; Up or Up-diagonal
+
+  PHX
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0010 : LSR #3 : STA.b $04
+  LDA.b $02 : CLC : ADC.w #$0010 : JSR .east_probe
+  BCS .finish_probe
+  LDA.b $02 : CLC : ADC.w #$0018 : JSR .east_probe
+  BRA .finish_probe
+
+.south_bank
+  PHX
+  REP #$20
+  LDA.b $02 : CLC : ADC.w #$0018 : AND.w #$01F8 : ASL #3 : STA.b $04
+  LDA.b $00 : SEC : SBC.w #$0002 : LSR #3 : ORA.b $04 : TAX
+  JSR .solid
+  BCS .finish_probe
+  LDA.b $00 : CLC : ADC.w #$0010 : LSR #3 : ORA.b $04 : TAX
+  JSR .solid
+
+.finish_probe
+  PLX
+  SEP #$20
+  BCC .west_wall
+  RTS
+
+.normal_wall
+  SEP #$20
+.west_wall
   JMP D4LivingWater_SpillwayWallAhead
+
+.east_probe
+  AND.w #$01F8 : ASL #3 : ORA.b $04 : TAX
+.solid
+  SEP #$20
+  LDA.l $7F3000,X
+  CMP.b #$01 : BEQ .found
+  CMP.b #$02 : BEQ .found
+  REP #$20 : CLC : RTS
+.found
+  REP #$20 : SEC : RTS
 }
 
 D4LivingWater_Bank6FEnd:
