@@ -103,7 +103,7 @@ def is_playable_settled(
         return False
     if sample.bright != 0x0F:
         return False
-    if expected_room is not None and sample.room is not None and sample.room != expected_room:
+    if expected_room is not None and sample.room != expected_room:
         return False
     if require_indoors is True and sample.indoors is not None and sample.indoors == 0:
         return False

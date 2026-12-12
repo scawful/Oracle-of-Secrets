@@ -12,16 +12,37 @@ from settle_oracle import (  # noqa: E402
     Sample,
     SettleClass,
     classify_sample,
+    is_playable_settled,
     reject_force_sub0_for_proof,
     wait_until_settled,
 )
 
 
-def _s(mod: int, sub: int, bright: int = 0x0F, room: int = 0x56, frame: int = 0) -> Sample:
+def _s(mod: int, sub: int, bright: int = 0x0F, room: int | None = 0x56, frame: int = 0) -> Sample:
     return Sample(module=mod, submodule=sub, bright=bright, room=room, indoors=1, frame=frame)
 
 
 class SettleOracleTests(unittest.TestCase):
+    def test_unknown_room_cannot_prove_a_named_destination(self) -> None:
+        unknown = _s(7, 0, room=None)
+        self.assertTrue(is_playable_settled(unknown))
+        for room in (0x70, 0):
+            with self.subTest(room=room):
+                observed = _s(7, 0, room=room)
+                self.assertTrue(is_playable_settled(observed, expected_room=room))
+                self.assertFalse(is_playable_settled(observed, expected_room=room, require_indoors=False))
+                self.assertFalse(is_playable_settled(unknown, expected_room=room))
+                self.assertEqual(classify_sample(unknown, expected_room=room), SettleClass.NOT_SETTLED)
+                result = wait_until_settled([unknown, unknown], expected_room=room, stable_frames=2)
+                self.assertFalse(result.ok)
+                self.assertEqual(result.stable_frames, 0)
+
+    def test_missing_room_resets_destination_stability(self) -> None:
+        samples = [_s(7, 0, room=room, frame=i) for i, room in enumerate((0x70, None, 0x70, 0x70))]
+        result = wait_until_settled(samples, expected_room=0x70, stable_frames=2)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.frames_waited, 4)
+
     def test_settled_underworld(self) -> None:
         samples = [_s(7, 0, frame=i) for i in range(8)]
         result = wait_until_settled(samples, expected_room=0x56, stable_frames=4)

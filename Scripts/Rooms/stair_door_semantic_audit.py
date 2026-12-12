@@ -95,7 +95,7 @@ def partner_rows_from_findings(findings: list[Any], rooms: list[int]) -> list[di
         rows.append(
             {
                 "room": room_i,
-                "partner": f.get("partner") or f.get("partner_room") or f.get("stair_target"),
+                "partner": next((v for v in [f.get("partner"), f.get("partner_room"), f.get("stair_target")] if v is not None), None),
                 "host_tile": f.get("host_tile", HOST_TILE),
                 "layer": f.get("layer"),
                 "foot_aabb": f.get("foot_aabb")

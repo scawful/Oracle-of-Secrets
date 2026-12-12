@@ -46,6 +46,8 @@ def build_table(data: dict) -> bytes:
             raise ValueError(f"room 0x{room:03X}: unknown mode {mode!r}")
         value = MODES[mode]
         tags = entry.get("clear_tags", [])
+        if not isinstance(tags, list):
+            raise ValueError("clear_tags must be a list")
         if tags and mode != "shutters_stay_open":
             raise ValueError(f"room 0x{room:03X}: clear_tags needs mode shutters_stay_open")
         for tag in tags:

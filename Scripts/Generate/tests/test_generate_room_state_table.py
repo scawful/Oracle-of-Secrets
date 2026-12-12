@@ -32,6 +32,24 @@ class RoomStateTableTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_table({"schema_version": 1, "rooms": rooms})
 
+    def test_clear_tags_requires_an_array(self):
+        for tags in ({"AE": False}, {}, None, "AE", "", 0, False):
+            room = {"room": "04B", "mode": "shutters_stay_open", "clear_tags": tags}
+            with self.subTest(tags=tags), self.assertRaisesRegex(ValueError, "clear_tags"):
+                build_table({"schema_version": 1, "rooms": [room]})
+
+    def test_shutter_tag_bits(self):
+        def table(**fields):
+            room = {"room": "04B", "mode": "shutters_stay_open", **fields}
+            return build_table({"schema_version": 1, "rooms": [room]})
+
+        self.assertEqual(table(), table(clear_tags=[]))
+        for tags, expected in (([], 0x02), (["AE"], 0x12), (["AF"], 0x22), (["AF", "AE"], 0x32)):
+            with self.subTest(tags=tags):
+                self.assertEqual(table(clear_tags=tags)[0x4B], expected)
+        with self.assertRaises(ValueError):
+            table(clear_tags=["AE", "AC"])
+
 
 if __name__ == "__main__":
     unittest.main()
