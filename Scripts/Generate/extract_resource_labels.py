@@ -95,7 +95,7 @@ def extract_sprite_labels(root: Path) -> dict:
             # Append as alternate name
             existing = labels.get(key, "")
             clean = _clean_sprite_name(raw_name)
-            if clean not in existing:
+            if clean not in existing.split(" / "):
                 labels[key] = f"{existing} / {clean}"
             continue
         seen_ids.add(key)
@@ -112,7 +112,7 @@ def _clean_sprite_name(raw: str) -> str:
     spaced = re.sub(r"(?<=[A-Z]{2})(?=[A-Z][a-z])", " ", spaced)
     # Common acronym fixes
     spaced = spaced.replace("NP Cs", "NPCs")
-    return spaced
+    return " ".join(spaced.replace("_", " ").split())
 
 
 # ── Item Labels ──────────────────────────────────────────────────────────────

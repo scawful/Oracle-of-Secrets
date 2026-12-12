@@ -40,7 +40,8 @@ def _parse_addr(token: str) -> int | None:
     if token.startswith("$"):
         token = token[1:]
     try:
-        return int(token, 16)
+        address = int(token, 16)
+        return address if 0 <= address < 0x1000000 else None
     except ValueError:
         return None
 
@@ -53,7 +54,8 @@ def _parse_size(token: str) -> int | None:
     else:
         base = 10
     try:
-        return int(token, base)
+        size = int(token, base)
+        return size if size >= 0 else None
     except ValueError:
         return None
 
