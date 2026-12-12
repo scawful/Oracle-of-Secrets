@@ -8,6 +8,7 @@
   },
   "rooms": [
     { "room": "04B", "mode": "shutters_stay_open", "clear_tags": ["AE"] },
+    { "room": "06A", "mode": "shutters_stay_open" },
     { "room": "0AF", "mode": "shutters_stay_open", "clear_tags": ["AE"] },
     { "room": "0BB", "mode": "code_owned" },
     { "room": "0CC", "mode": "code_owned" }
