@@ -8,6 +8,21 @@ import canopy_basin as basin
 
 
 class FormationTests(unittest.TestCase):
+    def test_formation_origins_must_be_integer_coordinates(self):
+        ground = {(0, 0), (1, 0), (0, 1)}
+        bridge = {"name": "bank", "tiles": [[9, None]]}
+        for pos in [(True, 0), (0, False), (0.0, 1), (1, 0.0), ("0", 1), (None, 0)]:
+            with self.subTest(pos=pos), self.assertRaises(ValueError):
+                basin.feature_cells([dict(bridge, origin=list(pos))], ground)
+        for pos in sorted(ground):
+            with self.subTest(pos=pos):
+                feature = dict(bridge, origin=list(pos))
+                painted, layout = basin.feature_cells([feature], ground)
+                self.assertEqual(painted, {pos: 9})
+                self.assertEqual(layout, [
+                    {"name": "bank", "origin": list(pos), "painted_tile16": 1}
+                ])
+
     def test_bridge_reserves_only_painted_cells_and_prevents_tree_overlap(self):
         ground = {(0, 0): 4, (1, 0): 4}
         bridge = {"name": "bank", "origin": [0, 0], "tiles": [[9, None]]}

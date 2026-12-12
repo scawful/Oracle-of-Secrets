@@ -68,6 +68,16 @@ class InputGenerationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mf.parse_seeds("x")
 
+    def test_empty_batches_are_invalid_but_seed_zero_is_replayable(self):
+        for token in ("0", "00", "  0  ", " 000 ", "", " , ", "2-1"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                mf.parse_seeds(token)
+        self.assertEqual(mf.parse_seeds("1"), [0])
+        self.assertEqual(mf.parse_seeds(" 03 "), [0, 1, 2])
+        self.assertEqual(mf.parse_seeds("0-0"), [0])
+        self.assertEqual(mf.parse_seeds("0-2,5"), [0, 1, 2, 5])
+        self.assertEqual(mf.parse_seeds("4,0,3"), [4, 0, 3])
+
     def test_input_tail_run_length(self):
         masks = [0, 0, 1, 1, 1, 2]
         tail = mf.input_tail(masks, 6, length=5)

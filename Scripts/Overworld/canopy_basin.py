@@ -193,6 +193,9 @@ def feature_cells(formations, eligible):
     for formation in formations:
         name = formation["name"]
         x, y = formation["origin"]
+        if not (isinstance(x, int) and not isinstance(x, bool) and
+                isinstance(y, int) and not isinstance(y, bool)):
+            raise ValueError(f"{name}: origin must be integers, got {formation['origin']}")
         tiles = formation["tiles"]
         if not tiles or not tiles[0] or any(len(row) != len(tiles[0]) for row in tiles):
             raise ValueError(f"{name}: use a rectangular Tile16 formation")

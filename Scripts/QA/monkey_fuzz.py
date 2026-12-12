@@ -175,7 +175,10 @@ def parse_seeds(text: str) -> list[int]:
     """`4` -> [0,1,2,3]; `5-7` -> [5,6,7]; `3,9` -> [3,9]; `5-5` -> [5]."""
     text = str(text).strip()
     if re.fullmatch(r"\d+", text):
-        return list(range(int(text)))
+        count = int(text)
+        if count == 0:
+            raise ValueError(f"zero seed count in {text!r}")
+        return list(range(count))
     seeds: list[int] = []
     for part in text.split(","):
         part = part.strip()
