@@ -4,7 +4,7 @@
 ;
 ; TravelSpotsVisited ($7EF412) holds one bit per bird destination:
 ; bit i = destination i of LoadTransport_screen_id ($02EAE5, 8 words).
-; The bit is set the first time Link enters that overworld area. The bird
+; Register visits on area load, except the Zora Temple forecourt below. The bird
 ; picker (module $0E sub $0A) draws and selects only destinations whose bit
 ; is set. An empty mask is refused before the bird spawns (menu Travel and
 ; Song of Soaring), so the picker never opens with nothing to pick.
@@ -55,6 +55,9 @@ TravelDest_MarkVisited:
     ORA.l AbyssTravelSpotsVisited : STA.l AbyssTravelSpotsVisited
     BRA .done
   .light_world
+  ; Several disconnected banks share the temple's large overworld area.
+  ; Award its pin from the normal overworld position check on the forecourt.
+  CMP.b #$1E : BEQ .done
   LDX.b #$0E
 .next
   CMP.l TravelDest_ScreenIDs, X : BEQ .hit
@@ -68,6 +71,25 @@ TravelDest_MarkVisited:
   PLX
   PLP
   JML CheckIfNight                        ; Oracle_CheckIfNight (same namespace)
+}
+
+; Called in the outdoor entrance scan for $001E, before its directional gate.
+; M16/X16. Preserve X, Y, DBR and width. Terrain/entrance logic reloads A.
+; World coordinates cover the dry approach between the two staircases.
+TravelDest_VisitZoraApproach:
+{
+  LDA.b $10 : CMP.w #$0009 : BNE .done ; normal overworld, submodule zero
+  LDA.b $1B : AND.w #$00FF : BNE .done
+  LDA.l TravelSpotsVisited : BIT.w #$0010 : BNE .done
+  LDA.b $22 : CMP.w #$0F00 : BCC .done
+              CMP.w #$0F60 : BCS .done
+  LDA.b $20 : CMP.w #$0640 : BCC .done
+              CMP.w #$06A0 : BCS .done
+  SEP #$20
+  LDA.l TravelSpotsVisited : ORA.b #$10 : STA.l TravelSpotsVisited
+  REP #$20
+.done
+  RTL
 }
 
 TravelDest_Bits:
