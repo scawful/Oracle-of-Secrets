@@ -517,6 +517,40 @@ endif
 
 incsrc "Dungeons/Collision/door_surround_overrides.asm"
 
+; Spiral stair state 5 queues the two converted BG sheets for the next NMI.
+; In Power, the tail of sheet $16 overlaps four tiles of the animated lava.
+; Fill those four patterns in the existing buffer before publishing mode $0A.
+pushpc
+assert read4($028E1D) == $17850AA9 && read3($028E21) == $07108D, "Stair mode $0A request moved"
+org $028E1D ; @hook module=Dungeons name=PowerStairQueueBg kind=jsl target=PowerStairQueueBg expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8
+  JSL PowerStairQueueBg
+pullpc
+
+PowerStairQueueBg:
+{
+  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  LDA.b $10 : CMP.w #$0E07 : BNE .restore   ; dungeon spiral stair
+  SEP #$20
+  LDA.b $1B : BEQ .restore
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .restore
+  REP #$20
+  LDA.b $A0 : AND.w #$FFFE : CMP.w #$0074 : BNE .restore
+  LDA.b $A0 : EOR.w #$0001 : CMP.b $A2 : BNE .restore ; $074 ↔ $075 only
+  LDA.w $0134 : CMP.w #$3B00 : BNE .restore
+  LDA.w $0ADC                              ; same phase selected for animated BG DMA
+  CMP.w #$A680 : BEQ .copy
+  CMP.w #$AA80 : BEQ .copy
+  CMP.w #$AE80 : BNE .restore
+.copy
+  CLC : ADC.w #$00C0 : TAX                 ; VRAM $76C0 minus animated base $7600
+  LDY.w #$1EC0                             ; VRAM $76C0 in the $7F1000 → $6800 transfer
+  LDA.w #$007F : MVN $7F, $7E              ; 4 tiles × 32 bytes
+.restore
+  REP #$30 : PLB : PLY : PLX : PLA : PLP
+  LDA.b #$0A : STA.b $17                   ; displaced request; vanilla sets $0710 next
+  RTL
+}
+
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
 assert (WallSel_SlotSrc&$FF0000) == ((WallSel_SlotTables_End-1)&$FF0000), "WallSel_SlotSrc/SlotLen crosses a bank"
