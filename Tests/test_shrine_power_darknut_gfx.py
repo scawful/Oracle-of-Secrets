@@ -46,7 +46,9 @@ class ShrinePowerDarknut(unittest.TestCase):
         self.addCleanup(r.close)
         # Power neighbors, both protected Castle rooms, room-high-byte alias,
         # and same-room controls for the wrong sheet/world/area/set.
-        cases = ((0x84,), (0x74,), (0x75,), (0x83,), (0x85,), (0x94,), (0x70,), (0x71,),
+        cases = ((0x84,), (0x74,), (0x75,), (0x76,), (0x65,), (0x83,), (0x85,), (0x94,),
+                 (0x70,), (0x71,), (0x175,), (0x75, 0x53), (0x75, 0x52, 0x61),
+                 (0x75, 0x52, 0x5e, 0x40), (0x75, 0x52, 0x5e, 0, 0),
                  (0x184,), (0x84, 0x53), (0x84, 0x52, 0x61), (0x84, 0x52, 0x5e, 0x40),
                  (0x84, 0x52, 0x5e, 0, 0))
         for args, brightness in product(cases, (0x80, 0x0f)):
@@ -54,7 +56,7 @@ class ShrinePowerDarknut(unittest.TestCase):
                 r.ram[:] = bytes(len(r.ram))
                 self.configure(r, *args)
                 r.put(0x13, brightness)
-                applies = args == (0x84,)
+                applies = args in ((0x75,), (0x84,))
                 before = bytes((i * 9 + 71) & 0xff for i in range(0x2000))
                 r.ram[0x10000:0x12000] = before
                 r.ppu_writes.clear()
