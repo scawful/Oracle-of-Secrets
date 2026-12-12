@@ -1038,6 +1038,11 @@ DiveGate_Room45_Tick:
   LDA.b $4B : CMP.b #$0C : BNE .exit
     STZ.b $4B
 .exit
+  ; Map A at (37,50) is the solid floor at the foot of the new stair.
+  ; The original room has shallow water ($09) here. Keep its own collision.
+  LDA.w $2CA5 : BNE .restore
+  JSR D4Sluice_Tick
+.restore
   REP #$30
   PLA : PLY : PLX
   PLD : PLP : PLB
@@ -1243,6 +1248,161 @@ D4LivingWater_SpillwaySheltered:
 .found
   REP #$20 : SEC : RTS
 }
+
+; Room $045 only, from DiveGate_Room45_Tick.exit. DB=$7F, D=0, X/Y 16.
+; P, A, X and Y already saved by that caller. Preserve the two scratch words.
+D4Sluice_Tick:
+{
+  REP #$30
+  LDA.b $00 : PHA
+  LDA.b $02 : PHA
+  SEP #$20
+  JSR D4Sluice_AdjustWaterHop
+  LDA.l $7E0AAB : BNE .diving
+  LDA.l $7E0345 : BNE .swimming
+  LDX.w #$0000
+  LDA.b #$02 : BRA .check
+.swimming
+  LDX.w #D4Sluice_Swim-D4Sluice_Dry
+  LDA.b #$08 : BRA .check
+.diving
+  LDX.w #D4Sluice_Dive-D4Sluice_Dry
+  LDA.b #$00
+.check
+  ; Fixed stair cheek is $02 dry, $08 for swimmers, $00 for divers.
+  CMP.w $2BE7 : BEQ .done
+  STX.b $00
+  LDA.l $7E0AAB : BEQ +
+    LDA.b #$02
+  +
+  STA.w $2AA7 : STA.w $2AA8 ; north face of the Fairy alcove (39..40,42)
+  LDX.w #$0000
+  LDY.w #$0B23 ; x35, y44
+.next_row
+  LDA.b #$0E : STA.b $02
+.cell
+  REP #$21
+  LDA.l D4Sluice_CellClasses,X : AND.w #$00FF
+  ADC.b $00
+  PHX : TAX
+  LDA.l D4Sluice_Dry,X
+  PLX
+  SEP #$20
+  CMP.b #$FF : BEQ + ; native lift owns the Fairy pot before and after pickup
+    STA.w $2000,Y
+  +
+  XBA : STA.w $3000,Y
+  INX : INY
+  DEC.b $02 : BNE .cell
+  CPX.w #$0054 : BEQ .done
+  REP #$21 : TYA : ADC.w #$0032 : TAY : SEP #$20
+  BRA .next_row
+.done
+  REP #$20
+  PLA : STA.b $02
+  PLA : STA.b $00
+  SEP #$20
+  RTS
+}
+
+D4Sluice_AdjustWaterHop:
+{
+  ; Native recoil has just started. Never retune a running recoil or grapple.
+  LDA.b $5D : CMP.b #$06 : BNE .done
+  LDA.b $46 : CMP.b #$10 : BNE .done
+  LDA.b $4D : CMP.b #$01 : BNE .done
+  LDA.l $7E044A : CMP.b #$02 : BNE .done
+  LDA.l $7E0AAB : ORA.b $24 : BNE .done
+  LDA.b $29 : CMP.b #$24 : BEQ .vertical
+  CMP.b #$20 : BNE .done
+  LDA.l $7E037B : BEQ .done ; horizontal native entry only
+  REP #$20
+  LDA.b $22 : AND.w #$01FF : CMP.w #$0118 : BCC .done16
+  CMP.w #$0179 : BCS .done16
+  LDA.b $20 : AND.w #$01FF : CMP.w #$0158 : BCC .done16
+  CMP.w #$0179 : BCS .done16
+  SEP #$20
+  LDA.b $28 : CMP.b #$1C : BEQ .east
+  CMP.b #$E4 : BNE .done
+  LDA.b #$E8 : BRA .horizontal
+.east
+  LDA.b #$18
+.horizontal
+  STA.b $28
+  BRA .set_wet
+.done16
+  SEP #$20
+.done
+  RTS
+.vertical
+  ; Link must straddle the existing four-cell south stair (x36..39/y46..49).
+  REP #$20
+  LDA.b $22 : AND.w #$01FF : CMP.w #$0120 : BCC .done16
+  CMP.w #$0131 : BCS .done16
+  LDA.b $20 : AND.w #$01FF : CMP.w #$016C : BCC .done16
+  CMP.w #$017C : BCS .done16
+  SEP #$20
+  LDA.b $27 : CMP.b #$18 : BEQ .leave
+  CMP.b #$E8 : BNE .done
+  LDA.l $7E037B : BEQ .done
+  LDA.b #$F0 : STA.b $27
+.set_wet
+  LDA.b #$01 : STA.l $7E0345
+  BRA .short_arc
+.leave
+  LDA.l $7E0345 : BNE .done ; native dry exit cleared its own water state
+  LDA.b #$10 : STA.b $27
+.short_arc
+  LDA.b #$18 : STA.b $29 : STA.l $7E02C7
+  RTS
+}
+
+D4Sluice_CellClasses:
+  db $00,$02,$04,$04,$06,$06,$04,$04,$02,$02,$04,$04,$02,$00
+  db $04,$04,$08,$08,$0A,$0A,$08,$08,$04,$04,$08,$08,$04,$04
+  db $04,$0C,$0E,$0E,$10,$0A,$08,$08,$04,$04,$08,$08,$04,$04
+  db $02,$0C,$08,$08,$12,$08,$08,$08,$08,$08,$08,$08,$08,$02
+  db $02,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$02
+  db $00,$14,$16,$16,$14,$02,$02,$02,$02,$02,$02,$02,$02,$00
+D4Sluice_Dry:
+  db $09,$1C
+  db $09,$1C
+  db $27,$1C
+  db $FF,$1C
+  db $08,$1C
+  db $27,$1C
+  db $02,$1C
+  db $00,$1C
+  db $02,$1C
+  db $02,$1C
+  db $03,$03
+  db $00,$0A
+D4Sluice_Swim:
+  db $09,$1C
+  db $02,$02
+  db $27,$02
+  db $FF,$02
+  db $08,$08
+  db $27,$02
+  db $02,$08
+  db $00,$08
+  db $02,$02
+  db $08,$08
+  db $03,$03
+  db $00,$0A
+D4Sluice_Dive:
+  db $09,$1C
+  db $02,$1C
+  db $27,$1C
+  db $FF,$1C
+  db $00,$1C
+  db $00,$1C
+  db $02,$1C
+  db $00,$1C
+  db $00,$1C
+  db $00,$1C
+  db $02,$1C
+  db $02,$1C
 
 D4LivingWater_Bank6FEnd:
 assert pc() <= $6FD000, "Dungeons/d4_living_water.asm exceeded Bank $6F WSR3 reservation ($6FD000)"
