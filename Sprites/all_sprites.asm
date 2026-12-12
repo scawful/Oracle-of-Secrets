@@ -136,6 +136,9 @@ incsrc "Sprites/Enemies/goriya.asm"
 %log_end("goriya", !LOG_SPRITES)
 
 %log_start("darknut", !LOG_SPRITES)
+if defined("WIND_TRIBE_WRAM_DEFINED")
+  !CASTLE_DARKNUT_LAYOUT = 1
+endif
 incsrc "Sprites/Enemies/darknut.asm"
 %log_end("darknut", !LOG_SPRITES)
 
@@ -279,6 +282,17 @@ incsrc "Sprites/Objects/root_nexus_devices.asm"
 ; Sprites/NPCs/lyra_talker.asm is included from Items/all_items.asm
 ; (bank $2B): banks $30 and $32 are full.
 
+if defined("CASTLE_DARKNUT_LAYOUT")
+  ; Sprite_Darknut_Draw tail dispatch. A miss replays the displaced six bytes.
+  CastleDarknut_SelectLayout:
+    JSL CastleDarknut_TryDraw : BCC .legacy
+    CLC : RTS
+  .legacy
+    PHX
+    LDX.w DarknutDrawTileCounts,Y
+    LDY.b #$00
+    JMP.w Sprite_Darknut_Draw_nextTile
+endif
 assert pc() <= $30FC80, "Bank $30 sprite code reached KydrogBoss tail at $30FC80"
 assert pc() >= $308000, "Bank $30 sprite code left its bank (org without pushpc/pullpc?)"
 print "Bank30 Free Space: ", dec($30FC80-pc()), " bytes"
@@ -600,6 +614,9 @@ org Bank79SpriteOverflow_HelmetChuchuEnd ; @manifest-org-bank=$79
 if !ENABLE_D8_FARORE_GRAPHICS == 1
   !SHRINE_POWER_DARKNUT_GFX = 1 ; both indoor load paths chain through this wrapper
   incsrc "Sprites/Enemies/shrine_power_darknut_gfx.asm"
+endif
+if defined("CASTLE_DARKNUT_LAYOUT")
+  incsrc "Sprites/Enemies/castle_darknut.asm"
 endif
 Bank79SpriteOverflow_End:
   assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
