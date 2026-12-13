@@ -48,9 +48,18 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
   LDA.l WaywardTileTypes|$800000, X
   RTL
 +
+  CMP.w #$002E : BNE .not_tail_cliff
+  CPX.w #$012F : BEQ .tail_cliff
+  CPX.w #$013F : BEQ .tail_cliff
+.not_tail_cliff
   CPX.w #$0153 : BEQ + : BRL .vanilla_table : +
   CMP.w #$002E : BNE + : BRL .swamp_bog_water : +
   BRL .vanilla_table
+.tail_cliff
+  ; Same map-scoped cliff contact as the hot GetTileType path.
+  PLP
+  LDA.w #$0001
+  RTL
 .upper
 endif
 if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
@@ -332,10 +341,17 @@ SkyTileType_FastLower:
 {
   ; Preserves C/V/D/I without PHP/PLP (EOR never modifies Carry).
   LDA.l $7E008A : AND.w #$00FF : EOR.w #$0023 : BEQ .fast_wayward
+  TXA : EOR.w #$012F : BEQ .tail_cliff
+  TXA : EOR.w #$013F : BEQ .tail_cliff
   TXA : EOR.w #$0153 : BNE .fast_vanilla
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
   LDA.l $7E008A : AND.w #$00FF : EOR.w #$002E : BNE .fast_vanilla
   LDA.w #$0008
+  RTL
+.tail_cliff
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
+  LDA.l $7E008A : AND.w #$00FF : EOR.w #$002E : BNE .fast_vanilla
+  LDA.w #$0001
   RTL
 .fast_wayward
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla

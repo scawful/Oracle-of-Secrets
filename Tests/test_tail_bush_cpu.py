@@ -78,12 +78,19 @@ class TailBushCollisionTests(unittest.TestCase):
                 self.check_general(0x2F, char, 8)
                 self.check_hot(0x2F, 0x2CD, quadrant, char, 8)
 
-    def test_original_maze_bank_passage(self):
+    def test_maze_cliff_face_blocks_east(self):
+        # Tile16 $0A46 on maze $2E: the west half ($0152) stays walkable, the
+        # east cliff face ($013F/$012F) is solid. The old walk-through let
+        # normal Link leave the maze east (B95 tester report; AFS
+        # B101_TAIL_CLIFF_1211.md). scawful 2026-11-19 (decisions.org, Deku
+        # Scrub NPCs item 2): the maze loops east, then back west to Tail
+        # Palace. The cliff crossing is a reported shortcut, not that route.
         for quadrant, char in enumerate((0x152, 0x13F, 0x152, 0x12F)):
+            expected = 1 if char in (0x12F, 0x13F) else 0
             with self.subTest(reader="general", quadrant=quadrant):
-                self.check_general(0x2E, char, 0)
+                self.check_general(0x2E, char, expected)
             with self.subTest(reader="hot", quadrant=quadrant):
-                self.check_hot(0x2E, 0xA46, quadrant, char, 0)
+                self.check_hot(0x2E, 0xA46, quadrant, char, expected)
 
 
 if __name__ == "__main__":
