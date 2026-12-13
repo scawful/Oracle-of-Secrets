@@ -533,10 +533,24 @@ def analyze_overworld_area(
 
     # Count Tile16 placements on this area grid (plus coordinates).
     t16_positions: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    oor_positions: dict[int, list[tuple[int, int]]] = defaultdict(list)
     for y, row in enumerate(grid):
         for x, tid in enumerate(row):
-            if tid < len(tile16s):
+            if 0 <= tid < len(tile16s):
                 t16_positions[tid].append((x, y))
+            else:
+                oor_positions[tid].append((x, y))
+    out_of_range_tile16s = [
+        {
+            "code": "T16_ID_OUT_OF_RANGE",
+            "area_id": f"0x{area_id:02X}",
+            "tile16": f"0x{tid:03X}" if tid >= 0 else str(tid),
+            "count": len(pts),
+            "sample": [[x, y] for x, y in pts[:4]],
+            "table_len": len(tile16s),
+        }
+        for tid, pts in sorted(oor_positions.items())
+    ]
 
     # Track per-slot Tile8 references both on this area map AND globally across Map16.
     area_chr_to_t16: dict[int, Counter[int]] = defaultdict(Counter)
@@ -670,6 +684,7 @@ def analyze_overworld_area(
         "entrances": entrances,
         "slot_budget": slot_budget,
         "unique_tile16_used": len(t16_positions),
+        "out_of_range_tile16s": out_of_range_tile16s,
         "rare_tile16_count": len(rare_candidates),
         "rare_tile16_eviction_candidates": rare_candidates[:30],
         "cut_to_fit_sheet_png": eviction_sheet,
@@ -695,9 +710,22 @@ def detect_exterior_building_footprint(area_report: dict[str, Any], ow_x: int, o
     if not (0 <= lx < w and 0 <= ly < h):
         return {"in_area": False, "local_tile": [lx, ly]}
 
+    out_of_range: list[dict[str, Any]] = []
+    seen_oor: set[tuple[int, int, int]] = set()
+
     def is_building_cell(cx: int, cy: int) -> bool:
         tid = grid[cy][cx]
-        if tid >= len(tile16s):
+        if not (0 <= tid < len(tile16s)):
+            okey = (cx, cy, tid)
+            if okey not in seen_oor:
+                seen_oor.add(okey)
+                out_of_range.append({
+                    "code": "T16_ID_OUT_OF_RANGE",
+                    "area_id": f"0x{area_id:02X}",
+                    "tile16": f"0x{tid:03X}" if tid >= 0 else str(tid),
+                    "coord": [cx, cy],
+                    "table_len": len(tile16s),
+                })
             return False
         tts = {tile_types[word & 0x1FF] for word in tile16s[tid] if (word & 0x1FF) < len(tile_types)}
         return bool(tts & EXTERIOR_BUILDING_TILETYPES)
@@ -712,7 +740,10 @@ def detect_exterior_building_footprint(area_report: dict[str, Any], ow_x: int, o
         if seed:
             break
     if seed is None:
-        return {"in_area": True, "local_tile": [lx, ly], "building_found": False}
+        res: dict[str, Any] = {"in_area": True, "local_tile": [lx, ly], "building_found": False}
+        if out_of_range:
+            res["out_of_range_tile16s"] = out_of_range
+        return res
 
     vis = {seed}
     q = deque([seed])
@@ -727,7 +758,7 @@ def detect_exterior_building_footprint(area_report: dict[str, Any], ow_x: int, o
                     q.append((nx, ny))
     xs = [p[0] for p in vis]
     ys = [p[1] for p in vis]
-    return {
+    res = {
         "in_area": True,
         "local_tile": [lx, ly],
         "building_found": True,
@@ -737,6 +768,9 @@ def detect_exterior_building_footprint(area_report: dict[str, Any], ow_x: int, o
         "width_px": (max(xs) - min(xs) + 1) * 16,
         "height_px": (max(ys) - min(ys) + 1) * 16,
     }
+    if out_of_range:
+        res["out_of_range_tile16s"] = out_of_range
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -1374,6 +1408,9 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
             f"- Static sheets (`S0..S7`): `{' '.join(ow['static_graphics'])}` (animated `S7` top: `{ow['animated_sheet']}`)",
             f"- Unique Tile16 placed: `{ow['unique_tile16_used']}` | Rare `<=2x`: `{ow['rare_tile16_count']}`",
         ]
+        if ow.get("out_of_range_tile16s"):
+            oor_summary = ", ".join(f"{o['tile16']}(x{o['count']})" for o in ow["out_of_range_tile16s"][:8])
+            lines.append(f"- **WARN `T16_ID_OUT_OF_RANGE`**: {len(ow['out_of_range_tile16s'])} out-of-range Tile16 IDs skipped ({oor_summary})")
         if ow.get("cut_to_fit_sheet_png"):
             lines.append(f"- Cut-to-fit PNG: `{ow['cut_to_fit_sheet_png']}`")
         lines += ["", "| Slot | Sheet | Status | Shared OW | Unused on Area | Unused Globally |", "|---|---|---|---|---|---|"]
@@ -1438,6 +1475,9 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
             line = f"- Entrance `{em['entrance_id']}` at {em['room_local_px']} -> {entrance_component_label(em)}"
             if fp and fp.get("building_found"):
                 line += f" | OW `{fp['ow_area']}` exterior footprint: `{fp['width_tiles']}x{fp['height_tiles']}` Tile16 (`{fp['width_px']}x{fp['height_px']}px`)"
+            if fp and fp.get("out_of_range_tile16s"):
+                oor_ids = ", ".join(o["tile16"] for o in fp["out_of_range_tile16s"][:4])
+                line += f" | WARN `T16_ID_OUT_OF_RANGE`: {oor_ids}"
             lines.append(line)
     return "\n".join(lines) + "\n"
 
