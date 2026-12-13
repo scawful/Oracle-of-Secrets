@@ -32,6 +32,9 @@ Exit codes:
   1  invalid input or build failure
   2  locked by project_rom_lock or conflicting active lane lease
   3  Compare-And-Swap mismatch (live editable ROM differs from expected SHA)
+  5  compiled `@hook kind=data` bytes found in the editable ROM (see
+     editable_leak_guard.py; restore with the printed `z3ed rom-write`, or pass
+     --allow-editable-leak REASON while running that restore)
 """
 from __future__ import annotations
 
@@ -56,6 +59,7 @@ DEFAULT_PROJECT = Path(os.environ.get(
 
 EXIT_LOCKED = 2
 EXIT_CAS_MISMATCH = 3
+EXIT_EDITABLE_LEAK = 5
 
 
 def _load_sibling(name: str):
@@ -69,6 +73,7 @@ project_rom_lock = _load_sibling("project_rom_lock")
 lane_lease = _load_sibling("lane_lease")
 gameplay_cartridge = _load_sibling("gameplay_cartridge")
 oos_coord = _load_sibling("oos_coord")
+editable_leak_guard = _load_sibling("editable_leak_guard")
 
 
 def _sha256(path: Path) -> str:
@@ -164,6 +169,8 @@ def execute_preflight(
     allow_active_leases: str | None = None,
     leases_file: Path | None = None,
     skip_lock_check: bool = False,
+    reference_editable: Path | None = None,
+    allow_editable_leak: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     paths = resolve_project_paths(project_file)
     editable = paths["editable"]
@@ -194,6 +201,20 @@ def execute_preflight(
     if lock_rc != 0:
         return lock_rc, {"ok": False, "errors": lock_notes}
 
+    # Compiled data-hook bytes copied into the editable fail the next rebuild's
+    # base asserts (Sky, Dec 9-10: found four days later). Catch them here.
+    leak = check_editable_leak(paths, reference_editable)
+    if leak.get("checked") and not leak["ok"]:
+        if not allow_editable_leak:
+            return EXIT_EDITABLE_LEAK, {
+                "ok": False,
+                "action": "preflight",
+                "error": leak["error"],
+                "editable_leak": leak,
+                "report": editable_leak_guard.format_report(leak),
+            }
+        lock_notes = [*lock_notes, f"editable leak override ({allow_editable_leak}): {leak['error']}"]
+
     now = _now_utc()
     ts_tag = now.strftime("%Y%m%d_%H%M%S")
     suggested_rollback = paths["backups"] / f"rom_pre_{_slug(reason)}_{ts_tag}.sfc"
@@ -210,7 +231,23 @@ def execute_preflight(
         "suggested_rollback": str(suggested_rollback),
         "git_commit": _git_head(REPO),
         "warnings": lock_notes,
+        "editable_leak": {k: leak.get(k) for k in ("checked", "ok", "data_hooks", "base_asserts", "skipped") if k in leak},
     }
+
+
+def check_editable_leak(paths: dict[str, Path], reference_editable: Path | None = None) -> dict[str, Any]:
+    """Run editable_leak_guard against the project's code folder (repo if it has no ASM)."""
+    source = paths["code_folder"]
+    if not source.is_dir() or next(source.rglob("*.asm"), None) is None:
+        source = REPO
+    return editable_leak_guard.check_roms(
+        editable=paths["editable"],
+        playable=paths["playable"],
+        source=source,
+        reference=reference_editable,
+        project=paths["project"],
+        manifest=paths["root"] / "manifest.json",
+    )
 
 
 def execute_reconcile(
@@ -230,6 +267,8 @@ def execute_reconcile(
     leases_file: Path | None = None,
     build_cmd: list[str] | None = None,
     skip_lock_check: bool = False,
+    reference_editable: Path | None = None,
+    allow_editable_leak: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     rc_pre, pre = execute_preflight(
         project_file=project_file,
@@ -241,6 +280,8 @@ def execute_reconcile(
         allow_active_leases=allow_active_leases,
         leases_file=leases_file,
         skip_lock_check=skip_lock_check,
+        reference_editable=reference_editable,
+        allow_editable_leak=allow_editable_leak,
     )
     if rc_pre != 0:
         return rc_pre, pre
@@ -357,6 +398,10 @@ def main(argv: list[str] | None = None) -> int:
     p_pre.add_argument("--rooms", nargs="*", default=[])
     p_pre.add_argument("--allow-active-leases", metavar="REASON")
     p_pre.add_argument("--leases-file", type=Path)
+    p_pre.add_argument("--reference-editable", type=Path,
+                       help="Known-good editable backup; also checks data hooks that have no base assert")
+    p_pre.add_argument("--allow-editable-leak", metavar="REASON",
+                       help="Downgrade a compiled-bytes-in-editable finding to a warning (e.g. while restoring it)")
     p_pre.add_argument("--json", action="store_true")
 
     p_rec = sub.add_parser("reconcile", help="Build Run ROM (optional) + atomically reconcile selection & coord ledger")
@@ -373,6 +418,10 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument("--selection", type=Path)
     p_rec.add_argument("--coord-dir", type=Path)
     p_rec.add_argument("--leases-file", type=Path)
+    p_rec.add_argument("--reference-editable", type=Path,
+                       help="Known-good editable backup; also checks data hooks that have no base assert")
+    p_rec.add_argument("--allow-editable-leak", metavar="REASON",
+                       help="Downgrade a compiled-bytes-in-editable finding to a warning (e.g. while restoring it)")
     p_rec.add_argument("--json", action="store_true")
 
     args = ap.parse_args(argv)
@@ -386,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
             rooms=args.rooms,
             allow_active_leases=args.allow_active_leases,
             leases_file=args.leases_file,
+            reference_editable=args.reference_editable,
+            allow_editable_leak=args.allow_editable_leak,
         )
     else:
         rc, payload = execute_reconcile(
@@ -402,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
             selection_path=args.selection,
             coord_dir=args.coord_dir,
             leases_file=args.leases_file,
+            reference_editable=args.reference_editable,
+            allow_editable_leak=args.allow_editable_leak,
         )
     if args.json:
         print(json.dumps(payload, indent=2))
@@ -409,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
         tag = "APPLIED" if payload.get("ok") and not payload.get("dry_run", True) else (
             "OK" if payload.get("ok") else "REFUSED"
         )
+        if payload.get("report"):
+            print(payload["report"], file=sys.stderr)
+            payload = {k: v for k, v in payload.items() if k not in ("report", "editable_leak")}
         print(f"[{tag}] {payload.get('action', args.cmd)}: {json.dumps(payload)}")
     return rc
 
