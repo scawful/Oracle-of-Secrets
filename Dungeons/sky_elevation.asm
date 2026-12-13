@@ -55,7 +55,7 @@ assert read4($02BB7B) == $E2A520C2 && read4($02BB7F) == $E8A5E085, "UnderworldSy
 assert read4($02BB83) == $20E2E685 && read1($02BB87) == $60, "UnderworldSyncBG1and2Scroll tail moved"
 ; $02BB85-$02BB87 (vanilla .exit: SEP #$20 : RTS) stays untouched: the BEQ at
 ; $02BB64 and the BNE at $02BB79 branch there when $A0 == $FFFF or $0414 is 1/5.
-org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl target=SkyElev_SyncOrParallaxBG1 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=10
+org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl target=SkyElev_SyncOrParallaxBG1 expected_m=8 expected_x=8 expected_exit_x=8 protected_size=10
   JSL SkyElev_SyncOrParallaxBG1
   SEP #$20
   RTS
