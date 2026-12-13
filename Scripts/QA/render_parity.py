@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render-vs-emulator BG pixel parity tool with baseline ratchet (L330/L358/L367/L381/L391/L418).
+"""Render-vs-emulator BG pixel parity tool with baseline ratchet (L330/L358/L367/L381/L391/L418/L449).
 
 Compares `oracle-render` reference PNGs against emulator BG frames
 (OBJ sprites and BG3 HUD hidden, camera-aligned), computes per-room / per-map
@@ -22,8 +22,9 @@ AGENTS.md graphical qualification rule:
   written) until a real cold-boot capture mode exists in this tool.
   Baseline eligibility uses a strict allow-list (`QUALIFYING_ENTRY_MODES`):
   only `entry_mode = "cold_boot_earned"` records carrying a valid non-zero
-  64-hex `rom_sha256` and an existing `input_tape` file (matching `tape_sha256`
-  when provided) qualify, and any non-empty
+  64-hex `rom_sha256` and an existing `input_tape` file (or contact-sheet
+  `tape_path` alias, resolved against `base_dir` only for relative paths and
+  matching `tape_sha256` when provided) qualify, and any non-empty
   baseline requires top-level `emulator_proof == "cold_boot_earned"` and no
   truthy `stub` flag. `--pairs-json` rows default to non-qualifying
   `entry_mode = "unverified_offline"`.
@@ -174,10 +175,11 @@ KNOWN_OW_EXITS: dict[int, int] = {
     0x63: 0x00C9,
 }
 
-# Baseline qualification allow-list (AGENTS.md + L367 + L381 + L391 + L418):
+# Baseline qualification allow-list (AGENTS.md + L367 + L381 + L391 + L418 + L449):
 # Only cold-boot earned captures carrying a non-zero 64-hex ROM SHA-256 and an
-# existing input_tape file (matching tape_sha256 when provided) may populate or
-# pass validation in graphical qualification baselines.
+# existing input_tape file (or contact-sheet tape_path alias, resolved against
+# base_dir only for relative paths and matching tape_sha256 when provided) may
+# populate or pass validation in graphical qualification baselines.
 DIAGNOSTIC_ENTRY_MODE = "diagnostic_injected"
 UNVERIFIED_OFFLINE_ENTRY_MODE = "unverified_offline"
 QUALIFYING_ENTRY_MODE = "cold_boot_earned"
@@ -265,6 +267,33 @@ def _normalize_input_tape(value: Any) -> str | None:
     return tok if tok else None
 
 
+def _extract_input_tape(mapping: dict[str, Any]) -> tuple[Any, str]:
+    """Read input_tape or contact-sheet alias tape_path, failing closed on conflict.
+
+    sprite_contact_sheet.py writes "tape_path" (+ "tape_sha256") in manifest
+    entries whereas render_parity.py uses "input_tape". Returns (raw_tape, error).
+    """
+    raw_in = mapping.get("input_tape")
+    raw_al = mapping.get("tape_path")
+    if raw_in is None:
+        return raw_al, ""
+    if raw_al is None:
+        return raw_in, ""
+    norm_in = _normalize_input_tape(raw_in)
+    norm_al = _normalize_input_tape(raw_al)
+    if norm_in is not None and norm_al is not None:
+        if norm_in == norm_al:
+            return norm_in, ""
+        return None, f"conflicting input_tape={norm_in!r} and tape_path={norm_al!r}"
+    if norm_in is not None and isinstance(raw_al, str):
+        return norm_in, ""
+    if norm_al is not None and isinstance(raw_in, str):
+        return norm_al, ""
+    if norm_in is None and norm_al is None and isinstance(raw_in, str) and isinstance(raw_al, str):
+        return "", ""
+    return None, f"conflicting input_tape={raw_in!r} and tape_path={raw_al!r}"
+
+
 def _is_existing_file(path: Path) -> bool:
     """Return True iff path points to an existing regular file."""
     try:
@@ -278,22 +307,22 @@ def _resolve_input_tape_path(
     *,
     base_dir: Path | None = None,
 ) -> Path | None:
-    """Resolve an input_tape path to an existing file (absolute, base_dir, CWD, or REPO_ROOT)."""
+    """Resolve an input_tape path to an existing file (absolute or base_dir-relative only).
+
+    Relative paths never fall back to the process working directory or REPO_ROOT;
+    callers must supply base_dir (e.g. the baseline or manifest directory) to
+    resolve a relative tape path.
+    """
     try:
         p = Path(raw_tape).expanduser()
     except (OSError, ValueError, RuntimeError):
         return None
     if p.is_absolute():
         return p if _is_existing_file(p) else None
-    candidates: list[Path] = []
-    if base_dir is not None:
-        candidates.append(base_dir / p)
-    candidates.append(p)
-    candidates.append(REPO_ROOT / p)
-    for cand in candidates:
-        if _is_existing_file(cand):
-            return cand
-    return None
+    if base_dir is None:
+        return None
+    cand = base_dir / p
+    return cand if _is_existing_file(cand) else None
 
 
 def _verify_input_tape_evidence(
@@ -307,13 +336,21 @@ def _verify_input_tape_evidence(
     Returns (normalized_tape_str, actual_tape_sha256, error_reason).
     On success, error_reason is "" and actual_tape_sha256 is the lowercase
     SHA-256 hex digest of the tape file bytes (matching
-    Scripts/QA/sprite_contact_sheet.py:2057,2402,2536-2537).
+    Scripts/QA/sprite_contact_sheet.py:2111,2470,2642-2643).
     """
     norm_tape = _normalize_input_tape(raw_tape)
     if norm_tape is None:
         return None, None, "missing input_tape"
     tape_path = _resolve_input_tape_path(norm_tape, base_dir=base_dir)
     if tape_path is None:
+        try:
+            is_abs = Path(norm_tape).expanduser().is_absolute()
+        except (OSError, ValueError, RuntimeError):
+            is_abs = False
+        if not is_abs and base_dir is None:
+            return None, None, f"relative input_tape requires base_dir: {norm_tape!r}"
+        if not is_abs and base_dir is not None:
+            return None, None, f"input_tape does not exist relative to {base_dir}: {norm_tape!r}"
         return None, None, f"input_tape does not exist: {norm_tape!r}"
     try:
         actual_sha = sha256_file(tape_path)
@@ -376,15 +413,16 @@ def _is_non_qualifying_record(
 ) -> tuple[bool, str]:
     """Return (True, reason) unless a target record satisfies the baseline allow-list.
 
-    Allow-list contract (AGENTS.md + L367 + L381 + L391 + L418):
+    Allow-list contract (AGENTS.md + L367 + L381 + L391 + L418 + L449):
       - entry_mode must be in QUALIFYING_ENTRY_MODES ("cold_boot_earned")
       - must not be flagged diagnostic_only (any truthy value incl. truthy string),
         baseline_eligible=False, sprites_hidden=False, native_frame_fallback,
         non-qualifying capture_mechanism / emulator_proof, or carry any non-empty
         injected_writes (list, tuple, dict, string, or truthy payload)
       - must carry a valid non-zero 64-hex rom_sha256 (matching report_rom_sha256 when both set)
-      - must carry an input_tape path pointing to an existing file (matching
-        tape_sha256 when provided)
+      - must carry an input_tape (or contact-sheet tape_path) pointing to an
+        existing file (absolute or base_dir-relative only; matching tape_sha256
+        when provided; conflicting input_tape and tape_path refused)
     """
     raw_mode = rec.get("entry_mode")
     if not isinstance(raw_mode, str) or raw_mode not in QUALIFYING_ENTRY_MODES:
@@ -423,8 +461,11 @@ def _is_non_qualifying_record(
     if (rec_sha or rep_sha) is None:
         return True, "missing valid non-zero 64-hex rom_sha256"
 
+    raw_tape, tape_conflict = _extract_input_tape(rec)
+    if tape_conflict:
+        return True, tape_conflict
     _norm_tape, _actual_tape_sha, tape_err = _verify_input_tape_evidence(
-        rec.get("input_tape"),
+        raw_tape,
         rec.get("tape_sha256"),
         base_dir=base_dir,
     )
@@ -1705,8 +1746,13 @@ def validate_baseline_doc(doc: Any, *, base_dir: Path | None = None) -> dict[str
                 f"Baseline entry {key!r} rom_sha256 {row_sha!r} does not match "
                 f"document rom_sha256 {doc_rom_sha!r}"
             )
+        raw_tape, tape_conflict = _extract_input_tape(row)
+        if tape_conflict:
+            raise ValueError(
+                f"Baseline entry {key!r} failed input_tape verification: {tape_conflict}"
+            )
         norm_tape, _actual_tape_sha, tape_err = _verify_input_tape_evidence(
-            row.get("input_tape"),
+            raw_tape,
             row.get("tape_sha256"),
             base_dir=base_dir,
         )
@@ -1758,8 +1804,10 @@ def build_baseline_document(
             excluded_diagnostic.append(f"{key} ({nq_reason})")
             continue
         rec_sha = _normalize_sha256(rec.get("rom_sha256")) or report_sha
+        raw_rec_tape, tape_conflict = _extract_input_tape(rec)
+        assert not tape_conflict
         rec_tape, rec_tape_sha, tape_err = _verify_input_tape_evidence(
-            rec.get("input_tape"),
+            raw_rec_tape,
             rec.get("tape_sha256"),
             base_dir=base_dir,
         )
@@ -2314,6 +2362,7 @@ def evaluate_pair(
     diagnostic_only: Any = None,
     rom_sha256: str | None = None,
     input_tape: str | None = None,
+    tape_path: str | None = None,
     tape_sha256: str | None = None,
     target_lookup_source: str | None = None,
     capture_mechanism: str | None = None,
@@ -2397,7 +2446,10 @@ def evaluate_pair(
     )
     norm_sha = _normalize_sha256(rom_sha256)
     stored_sha = norm_sha if norm_sha is not None else rom_sha256
-    norm_tape = _normalize_input_tape(input_tape)
+    raw_tape, tape_conflict = _extract_input_tape(
+        {"input_tape": input_tape, "tape_path": tape_path}
+    )
+    norm_tape = _normalize_input_tape(raw_tape) if not tape_conflict else _normalize_input_tape(input_tape)
     norm_tape_sha = _normalize_sha256(tape_sha256)
     stored_tape_sha = norm_tape_sha if norm_tape_sha is not None else tape_sha256
     phase_applies_to = OVERWORLD_PHASE_APPLIES_TO if overworld_phase is not None else None
@@ -2429,6 +2481,9 @@ def evaluate_pair(
         "metrics": cmp_res.to_metrics_dict(),
         "artifacts": artifacts,
     }
+    if tape_conflict:
+        record["input_tape"] = input_tape
+        record["tape_path"] = tape_path
     if tape_sha256 is not None:
         record["tape_sha256"] = stored_tape_sha
     if emulator_proof is not None:
@@ -2575,7 +2630,12 @@ def _run_offline_pairs(
             else:
                 entry_mode = str(raw_entry_mode).strip()
             row_rom_sha = row["rom_sha256"] if "rom_sha256" in row else meta_doc.get("rom_sha256")
-            row_input_tape = row["input_tape"] if "input_tape" in row else meta_doc.get("input_tape")
+            if "input_tape" in row or "tape_path" in row:
+                row_input_tape = row.get("input_tape")
+                row_tape_path = row.get("tape_path")
+            else:
+                row_input_tape = meta_doc.get("input_tape")
+                row_tape_path = meta_doc.get("tape_path")
             row_tape_sha = row["tape_sha256"] if "tape_sha256" in row else meta_doc.get("tape_sha256")
             rec, ar, ae, ht = evaluate_pair(
                 kind=kind,
@@ -2591,6 +2651,7 @@ def _run_offline_pairs(
                 diagnostic_only=row.get("diagnostic_only"),
                 rom_sha256=row_rom_sha,
                 input_tape=row_input_tape,
+                tape_path=row_tape_path,
                 tape_sha256=row_tape_sha,
                 target_lookup_source=row.get("target_lookup_source"),
                 capture_mechanism=row.get("capture_mechanism"),
