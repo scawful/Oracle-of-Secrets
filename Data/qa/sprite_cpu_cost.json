@@ -16,6 +16,7 @@
     "0x008037"
   ],
   "wait_loop_pc_samples": 0,
+  "wait_loop_pc_share": 0.0,
   "wait_loop_only_frames": 0,
   "wait_loop_excluded": false,
   "confidence_thresholds": {
