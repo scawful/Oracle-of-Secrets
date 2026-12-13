@@ -3,19 +3,28 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
+import warnings
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "Scripts/Generate"))
+for _rel in ("Scripts/Generate", "Scripts/Validate"):
+    _p = str(ROOT / _rel)
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
+import build_wave1_dungeon_kits as w1  # noqa: E402
+import check_gfx_provenance as gp  # noqa: E402
 import lz2 as lz2_mod  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import mcgfx_object_catalog as moc  # noqa: E402
+import portable_donor_paths as pdp  # noqa: E402
 
 
 class McgfxObjectCatalogTests(unittest.TestCase):
@@ -337,6 +346,233 @@ class McgfxObjectCatalogTests(unittest.TestCase):
         pngs_present = all(Path(e["rebuilt_png"]).is_file() for e in entries)
         report = moc.audit_catalog_doc(doc, name="interiors_catalog", check_png=pngs_present)
         self.assertTrue(report["passed"], report["errors"][:10])
+
+    def test_shared_portable_resolver_identity(self) -> None:
+        """Catalog writer/readers and provenance validator share one canonical resolver."""
+        self.assertIs(moc.resolve_donor_path, pdp.resolve_donor_path)
+        self.assertIs(moc.portable_donor_path, pdp.portable_donor_path)
+        self.assertIs(gp.resolve_donor_path, pdp.resolve_donor_path)
+        self.assertIs(gp.portable_donor_path, pdp.portable_donor_path)
+        self.assertIs(moc.LegacyAbsolutePathWarning, pdp.LegacyAbsolutePathWarning)
+        self.assertIs(gp.LegacyAbsolutePathWarning, pdp.LegacyAbsolutePathWarning)
+
+    def test_portable_disasm_env_default_root_and_repo_relative_control(self) -> None:
+        """Example: $ORACLES_DISASM resolves with env set and default root; control: repo-relative unchanged."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo_root = base / "repo"
+            fake_home = base / "home"
+            default_disasm = fake_home / "src/third_party/oracles-disasm"
+            override_disasm = base / "custom-oracles-disasm"
+            rel_disasm = "gfx_compressible/seasons/gfx_tileset_onox_castle.png"
+            default_png = default_disasm / rel_disasm
+            override_png = override_disasm / rel_disasm
+            repo_png = repo_root / "Data/graphics/local_donor.png"
+            for p in (default_png, override_png, repo_png):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), (16, 32, 48)).save(p)
+
+            clean_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in (
+                    "ORACLES_DISASM",
+                    "OOS_ORACLES_DISASM",
+                    "OOS_REFERENCE_LIBRARY",
+                    "OOS_THIRD_PARTY",
+                    "OOS_AFS_PROJECT",
+                )
+            }
+            clean_env["HOME"] = str(fake_home)
+
+            # Example A: ORACLES_DISASM set in environment
+            with mock.patch.dict(os.environ, {**clean_env, "ORACLES_DISASM": str(override_disasm)}, clear=True):
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    p1 = moc.resolve_donor_path(f"$ORACLES_DISASM/{rel_disasm}", repo_root)
+                    p2 = moc.resolve_donor_path(f"${{ORACLES_DISASM}}/{rel_disasm}", repo_root)
+                self.assertEqual(p1.resolve(), override_png.resolve())
+                self.assertEqual(p2.resolve(), override_png.resolve())
+                self.assertEqual(caught, [])
+
+            # Example B: ORACLES_DISASM unset -> resolves against default root (~/src/third_party/oracles-disasm)
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    p_def = moc.resolve_donor_path(f"$ORACLES_DISASM/{rel_disasm}", repo_root)
+                self.assertEqual(p_def.resolve(), default_png.resolve())
+                self.assertEqual(caught, [])
+
+            # Control: repo-relative path stays unchanged and resolves without warnings
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    formatted = moc.portable_donor_path("Data/graphics/local_donor.png", repo_root)
+                    resolved = moc.resolve_donor_path(formatted, repo_root)
+                self.assertEqual(formatted, "Data/graphics/local_donor.png")
+                self.assertEqual(resolved.resolve(), repo_png.resolve())
+                self.assertEqual(caught, [])
+
+    def test_legacy_absolute_path_accepted_with_warning(self) -> None:
+        """Legacy absolute paths still resolve across readers and emit LegacyAbsolutePathWarning."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo_root = base / "repo"
+            repo_root.mkdir()
+            legacy_png = base / "legacy_sheet.png"
+            Image.new("RGB", (16, 16), (32, 64, 96)).save(legacy_png)
+
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                resolved = moc.resolve_donor_path(str(legacy_png), repo_root)
+            self.assertEqual(resolved.resolve(), legacy_png.resolve())
+            self.assertTrue(
+                any(issubclass(w.category, moc.LegacyAbsolutePathWarning) for w in caught),
+                f"Expected LegacyAbsolutePathWarning, got {caught!r}",
+            )
+
+            cat_doc = {
+                "schema_version": 1,
+                "sheet_inventory": {"legacy_sheet.png": {"path": str(legacy_png)}},
+                "entries": [],
+            }
+            cat_path = base / "legacy_catalog.json"
+            cat_path.write_text(json.dumps(cat_doc), encoding="utf-8")
+
+            with warnings.catch_warnings(record=True) as caught_src:
+                warnings.simplefilter("always")
+                src_resolved = moc.resolve_source_sheet_path(cat_doc, "legacy_sheet.png", repo_root=repo_root)
+            self.assertIsNotNone(src_resolved)
+            self.assertEqual(src_resolved.resolve(), legacy_png.resolve())
+            self.assertTrue(any(issubclass(w.category, moc.LegacyAbsolutePathWarning) for w in caught_src))
+
+            with warnings.catch_warnings(record=True) as caught_w1:
+                warnings.simplefilter("always")
+                w1_resolved = w1._donor_path("legacy_catalog.json", "legacy_sheet.png", catalog_dir=base, repo_root=repo_root)
+            self.assertEqual(w1_resolved.resolve(), legacy_png.resolve())
+            self.assertTrue(any(issubclass(w.category, moc.LegacyAbsolutePathWarning) for w in caught_w1))
+
+    def test_writer_emits_portable_paths_and_roundtrips_readers(self) -> None:
+        """Catalog writer emits portable forms and round-trips through all readers with zero warnings."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo_root = base / "repo"
+            cat_dir = repo_root / "Data/graphics/mcgfx_catalog"
+            cat_dir.mkdir(parents=True)
+            fake_home = base / "home"
+            reflib = fake_home / "Zelda/ReferenceLibrary"
+            disasm = fake_home / "src/third_party/oracles-disasm"
+
+            ref_png = reflib / "sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png"
+            disasm_png = disasm / "gfx_compressible/seasons/gfx_tileset_onox_castle.png"
+            home_png = fake_home / "Zelda/Graphics/custom_sheet.png"
+            repo_png = repo_root / "Data/graphics/local_sheet.png"
+            for p in (ref_png, disasm_png, home_png, repo_png):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (16, 16), (64, 96, 128)).save(p)
+
+            cat_path = cat_dir / "sample_catalog.json"
+            cat_doc = {
+                "schema_version": 1,
+                "source_roots": {
+                    "MCGFX": str(reflib / "sources/documents-zelda/Graphics/MCGFX"),
+                },
+                "sheet_inventory": {
+                    "ref_sheet": {"path": str(ref_png)},
+                    "disasm_group": [
+                        {"id": "onox", "path": str(disasm_png)},
+                        {"id": "home_custom", "path": str(home_png)},
+                        {"id": "repo_local", "path": "Data/graphics/local_sheet.png"},
+                    ],
+                },
+                "entries": [],
+            }
+            cat_path.write_text(json.dumps(cat_doc, indent=2) + "\n", encoding="utf-8")
+
+            clean_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in (
+                    "ORACLES_DISASM",
+                    "OOS_ORACLES_DISASM",
+                    "OOS_REFERENCE_LIBRARY",
+                    "OOS_THIRD_PARTY",
+                    "OOS_AFS_PROJECT",
+                )
+            }
+            clean_env["HOME"] = str(fake_home)
+
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                # Dry-run leaves file untouched
+                rc_dry = moc.main(["--dir", str(cat_dir), "--root", str(repo_root), "--normalize-paths", "--dry-run"])
+                self.assertEqual(rc_dry, 0)
+                self.assertIn(str(fake_home), cat_path.read_text(encoding="utf-8"))
+
+                # Write portable paths
+                rc_write = moc.main(["--dir", str(cat_dir), "--root", str(repo_root), "--normalize-paths"])
+                self.assertEqual(rc_write, 0)
+                raw_text = cat_path.read_text(encoding="utf-8")
+                self.assertNotIn(str(fake_home), raw_text)
+                updated = json.loads(raw_text)
+                self.assertEqual(
+                    updated["source_roots"]["MCGFX"],
+                    "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX",
+                )
+                self.assertEqual(
+                    updated["sheet_inventory"]["ref_sheet"]["path"],
+                    "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+                )
+                self.assertEqual(
+                    updated["sheet_inventory"]["disasm_group"][0]["path"],
+                    "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+                )
+                self.assertEqual(
+                    updated["sheet_inventory"]["disasm_group"][1]["path"],
+                    "~/Zelda/Graphics/custom_sheet.png",
+                )
+                self.assertEqual(
+                    updated["sheet_inventory"]["disasm_group"][2]["path"],
+                    "Data/graphics/local_sheet.png",
+                )
+                # Idempotent on second normalization pass
+                self.assertEqual(moc.normalize_catalog_paths(updated, repo_root=repo_root), 0)
+
+                # Round-trip through all readers with zero warnings
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    self.assertEqual(
+                        moc.resolve_source_sheet_path(updated, "MCGFX/DeepwoodShrine1.png", repo_root=repo_root).resolve(),
+                        ref_png.resolve(),
+                    )
+                    self.assertEqual(
+                        moc.resolve_source_sheet_path(
+                            {"source_roots": updated["source_roots"]}, "MCGFX/DeepwoodShrine1.png", repo_root=repo_root
+                        ).resolve(),
+                        ref_png.resolve(),
+                    )
+                    self.assertEqual(
+                        moc.resolve_source_sheet_path(updated, "onox", repo_root=repo_root).resolve(),
+                        disasm_png.resolve(),
+                    )
+                    self.assertEqual(
+                        w1._donor_path("sample_catalog.json", "ref_sheet", catalog_dir=cat_dir, repo_root=repo_root).resolve(),
+                        ref_png.resolve(),
+                    )
+                    existing, missing = gp.collect_donor_pngs(
+                        repo_root,
+                        use_mcgfx_catalog=True,
+                        reflib=reflib,
+                        oracles_disasm=disasm,
+                        home=fake_home,
+                    )
+                self.assertEqual(caught, [])
+                self.assertEqual(missing, [])
+                self.assertEqual(
+                    {p.resolve() for p in existing},
+                    {ref_png.resolve(), disasm_png.resolve(), home_png.resolve(), repo_png.resolve()},
+                )
 
 
 if __name__ == "__main__":

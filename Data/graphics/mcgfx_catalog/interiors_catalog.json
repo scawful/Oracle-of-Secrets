@@ -2,12 +2,12 @@
   "schema": "oos.mcgfx_object_catalog.v1",
   "domain": "castle_house_interior_biome_caves",
   "source_roots": {
-    "MCGFX": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX",
-    "_MC Style": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
+    "MCGFX": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX",
+    "_MC Style": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
   },
   "sheet_inventory": {
     "MCGFX/Castle1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -18,7 +18,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Castle2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -29,7 +29,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Castle3.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle3.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle3.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -40,7 +40,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Castle4.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle4.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle4.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -51,7 +51,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Castle5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -62,7 +62,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Castle6.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle6.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Castle6.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -73,7 +73,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/CastleInterior1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CastleInterior1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/CastleInterior1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -84,7 +84,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/CastleInterior2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CastleInterior2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/CastleInterior2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -95,7 +95,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Clouds1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Clouds1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Clouds1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -106,7 +106,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Clouds2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Clouds2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Clouds2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -117,7 +117,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/DarkCastle1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DarkCastle1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DarkCastle1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -128,7 +128,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/DarkCastle2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DarkCastle2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DarkCastle2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -139,7 +139,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Field1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Field1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Field1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -150,7 +150,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Field2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Field2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Field2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -161,7 +161,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Forest1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Forest1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -172,7 +172,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Forest2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Forest2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -183,7 +183,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Forest3.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest3.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Forest3.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -194,7 +194,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Interior1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -205,7 +205,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior10 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior10 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior10 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -216,7 +216,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior11 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior11 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior11 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -227,7 +227,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior12.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior12.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior12.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -238,7 +238,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior13.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior13.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior13.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -249,7 +249,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior14.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior14.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior14.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -260,7 +260,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Interior15.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior15.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior15.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -271,7 +271,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior16.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior16.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior16.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -282,7 +282,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Interior17.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior17.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior17.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -293,7 +293,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Interior18 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior18 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior18 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -304,7 +304,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior19 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior19 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior19 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -315,7 +315,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -326,7 +326,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior20.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior20.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior20.5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -337,7 +337,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior20.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior20.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior20.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -348,7 +348,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior3.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior3.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior3.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -359,7 +359,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior4.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior4.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior4.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -370,7 +370,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -381,7 +381,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Interior6 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior6 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior6 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -392,7 +392,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior7 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior7 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior7 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -403,7 +403,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior8 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior8 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior8 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -414,7 +414,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/Interior9 (256).png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior9 (256).png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Interior9 (256).png",
       "family": "MCGFX",
       "width": 256,
       "height": 128,
@@ -425,7 +425,7 @@
       "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
     },
     "MCGFX/LakeHylia1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -436,7 +436,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/LakeHylia2.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -447,7 +447,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/LakeHylia2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -458,7 +458,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -469,7 +469,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage10.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage10.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage10.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -480,7 +480,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage11.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage11.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage11.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -491,7 +491,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage12.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage12.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage12.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -502,7 +502,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -513,7 +513,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage3.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage3.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage3.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -524,7 +524,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage4.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage4.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage4.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -535,7 +535,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -546,7 +546,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage6.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage6.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage6.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -557,7 +557,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage7.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -568,7 +568,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage7.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -579,7 +579,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/MinishVillage8.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.5.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -590,7 +590,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage8.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -601,7 +601,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/MinishVillage9.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage9.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/MinishVillage9.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -612,7 +612,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Mountain1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -623,7 +623,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Mountain2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -634,7 +634,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Mountain3.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain3.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Mountain3.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -645,7 +645,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Ranch1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Ranch1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Ranch1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -656,7 +656,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Ranch2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Ranch2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Ranch2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -667,7 +667,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "MCGFX/Swamp1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Swamp1.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -678,7 +678,7 @@
       "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
     },
     "MCGFX/Swamp2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Swamp2.png",
       "family": "MCGFX",
       "width": 256,
       "height": 256,
@@ -689,7 +689,7 @@
       "notes": "256x256 GBA VRAM continuation/palette variant sheet"
     },
     "_MC Style/MinishDarkHyruleCastle.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishDarkHyruleCastle.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishDarkHyruleCastle.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -701,7 +701,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_castle_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -713,7 +713,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_castle_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -725,7 +725,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_castle_03.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_03.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_03.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -737,7 +737,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_court_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -749,7 +749,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_court_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -761,7 +761,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_inside_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -773,7 +773,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_inside_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -785,7 +785,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_inside_03.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -797,7 +797,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_inside_04.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_04.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_04.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -809,7 +809,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_inside_05.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_05.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_05.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -821,7 +821,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/MinishBarnInside2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishBarnInside2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishBarnInside2.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -833,7 +833,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_mountains_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -845,7 +845,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_mountains_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -857,7 +857,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_forest_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -869,7 +869,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_forest_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -881,7 +881,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_swamp_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_swamp_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_swamp_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -893,7 +893,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_town_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -905,7 +905,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_town_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_02.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -917,7 +917,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_town_03.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_03.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_03.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -929,7 +929,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_town_04.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_04.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_04.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,
@@ -941,7 +941,7 @@
       "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
     },
     "_MC Style/minish_graveyard_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_graveyard_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_graveyard_01.png",
       "family": "_MC Style",
       "width": 480,
       "height": 256,

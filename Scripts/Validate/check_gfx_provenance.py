@@ -34,11 +34,27 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sys
 from typing import Any
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from portable_donor_paths import (  # noqa: E402
+    LegacyAbsolutePathWarning,
+    PORTABLE_VAR_NAMES,
+    default_afs_project,
+    default_oracles_disasm,
+    default_reflib,
+    default_third_party,
+    is_portable_path,
+    is_portable_var_path,
+    portable_donor_path,
+    resolve_donor_path,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_ID = "oracle.gfx_provenance.v1"
@@ -149,117 +165,6 @@ def build_matching_rules(
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def default_reflib() -> Path:
-    return Path(
-        os.environ.get("OOS_REFERENCE_LIBRARY", str(Path.home() / "Zelda/ReferenceLibrary"))
-    ).expanduser()
-
-
-def default_third_party() -> Path:
-    return Path(
-        os.environ.get("OOS_THIRD_PARTY", str(Path.home() / "src/third_party"))
-    ).expanduser()
-
-
-def default_oracles_disasm(third_party: Path | None = None) -> Path:
-    if third_party is not None:
-        return third_party / "oracles-disasm"
-    env_val = os.environ.get("ORACLES_DISASM") or os.environ.get("OOS_ORACLES_DISASM")
-    if env_val:
-        return Path(env_val).expanduser()
-    return default_third_party() / "oracles-disasm"
-
-
-def default_afs_project() -> Path:
-    return Path(
-        os.environ.get(
-            "OOS_AFS_PROJECT", str(Path.home() / ".context/projects/oracle-of-secrets")
-        )
-    ).expanduser()
-
-
-def resolve_donor_path(
-    raw: str,
-    repo_root: Path,
-    reflib: Path | None = None,
-    *,
-    oracles_disasm: Path | None = None,
-    third_party: Path | None = None,
-    afs_project: Path | None = None,
-    home: Path | None = None,
-) -> Path:
-    """Resolve portable ($VAR/, ${VAR}/, ~/, repo-relative) or absolute donor file paths."""
-    ref = reflib if reflib is not None else default_reflib()
-    tp = third_party if third_party is not None else default_third_party()
-    disasm = (
-        oracles_disasm
-        if oracles_disasm is not None
-        else default_oracles_disasm(third_party=third_party)
-    )
-    afs = afs_project if afs_project is not None else default_afs_project()
-    for var_name, base_path in (
-        ("OOS_REFERENCE_LIBRARY", ref),
-        ("ORACLES_DISASM", disasm),
-        ("OOS_ORACLES_DISASM", disasm),
-        ("OOS_THIRD_PARTY", tp),
-        ("OOS_AFS_PROJECT", afs),
-    ):
-        for prefix in (f"${var_name}/", f"${{{var_name}}}/"):
-            if raw.startswith(prefix):
-                return base_path / raw[len(prefix):]
-    if home is not None and (raw == "~" or raw.startswith("~/")):
-        base_home = home.expanduser()
-        return base_home if raw == "~" else base_home / raw[2:]
-    p = Path(raw).expanduser()
-    if p.is_absolute():
-        return p
-    return repo_root / p
-
-
-def portable_donor_path(
-    path: Path,
-    repo_root: Path,
-    reflib: Path | None = None,
-    *,
-    oracles_disasm: Path | None = None,
-    third_party: Path | None = None,
-    afs_project: Path | None = None,
-    home: Path | None = None,
-) -> str:
-    """Format donor path portably (repo-relative, $VAR/..., or ~/... when possible)."""
-    resolved = path.expanduser().resolve()
-    repo_res = repo_root.expanduser().resolve()
-    try:
-        rel = resolved.relative_to(repo_res)
-        if rel.parts:
-            return rel.as_posix()
-    except ValueError:
-        pass
-    ref = (reflib if reflib is not None else default_reflib()).expanduser().resolve()
-    disasm = (
-        oracles_disasm
-        if oracles_disasm is not None
-        else default_oracles_disasm(third_party=third_party)
-    ).expanduser().resolve()
-    tp = (third_party if third_party is not None else default_third_party()).expanduser().resolve()
-    afs = (afs_project if afs_project is not None else default_afs_project()).expanduser().resolve()
-    home_res = (home if home is not None else Path.home()).expanduser().resolve()
-    for prefix, base in (
-        ("$OOS_REFERENCE_LIBRARY/", ref),
-        ("$ORACLES_DISASM/", disasm),
-        ("$OOS_THIRD_PARTY/", tp),
-        ("$OOS_AFS_PROJECT/", afs),
-        ("~/", home_res),
-    ):
-        try:
-            rel = resolved.relative_to(base)
-            if rel.parts:
-                return prefix + rel.as_posix()
-        except ValueError:
-            continue
-    return str(resolved)
 
 
 def _load_json(path: Path) -> Any:

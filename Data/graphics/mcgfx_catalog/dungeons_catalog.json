@@ -5,7 +5,7 @@
   "rebuilt_root": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons",
   "sheet_inventory": {
     "DeepwoodShrine1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -96,7 +96,7 @@
       ]
     },
     "DeepwoodShrine1.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.5.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -189,7 +189,7 @@
       "notes": "Submerged/alt-palette variant; 0/1024 non-1:1 tile differences vs DeepwoodShrine1.png"
     },
     "DeepwoodShrine2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -198,7 +198,7 @@
       "shares_upper_half_with": "DeepwoodShrine1.png [y=128..256]"
     },
     "DeepwoodShrine2.5.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.5.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.5.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -208,7 +208,7 @@
       "notes": "Submerged/alt-palette variant; 0/1024 non-1:1 tile differences vs DeepwoodShrine2.png"
     },
     "CaveOfFlames1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -299,7 +299,7 @@
       ]
     },
     "CaveOfFlames2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -308,7 +308,7 @@
       "shares_upper_half_with": "CaveOfFlames1.png [y=128..256]"
     },
     "TempleOfDroplets1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -399,7 +399,7 @@
       ]
     },
     "TempleOfDroplets2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -408,7 +408,7 @@
       "shares_upper_half_with": "TempleOfDroplets1.png [y=128..256]"
     },
     "PalaceOfWinds1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -499,7 +499,7 @@
       ]
     },
     "PalaceOfWinds2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -508,7 +508,7 @@
       "shares_upper_half_with": "PalaceOfWinds1.png [y=128..256]"
     },
     "Sewer1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Sewer1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Sewer1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -599,7 +599,7 @@
       ]
     },
     "Sewer2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Sewer2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Sewer2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -608,7 +608,7 @@
       "shares_upper_half_with": "Sewer1.png [y=128..256]"
     },
     "LakeHylia1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -699,7 +699,7 @@
       ]
     },
     "LakeHylia2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -708,7 +708,7 @@
       "shares_upper_half_with": "LakeHylia1.png [y=128..256]"
     },
     "Mountain1.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -799,7 +799,7 @@
       ]
     },
     "Mountain2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
       "width": 256,
       "height": 256,
       "mode": "RGB",
@@ -808,7 +808,7 @@
       "shares_upper_half_with": "Mountain1.png [y=128..256]"
     },
     "minish_dungeon_01.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
       "width": 480,
       "height": 256,
       "mode": "P",
@@ -816,7 +816,7 @@
       "sha256": "ce691a27cf861995c84d2157758566b8d0d182b4b5ad111a15a18c27274f85e8"
     },
     "minish_dungeon_02.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
       "width": 480,
       "height": 256,
       "mode": "P",
@@ -824,7 +824,7 @@
       "sha256": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38"
     },
     "minish_dungeon_03.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
       "width": 480,
       "height": 256,
       "mode": "P",
@@ -832,7 +832,7 @@
       "sha256": "98e70ba1e4a4a9529a7c6a84f9cfd66d73f4cd4f2e2d4299467fd2972b99900a"
     },
     "minish_dungeon_04.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
       "width": 480,
       "height": 256,
       "mode": "P",
@@ -840,7 +840,7 @@
       "sha256": "7545474f16d348edd5d2f492914640dd1ce39e48d0e6f460f2429ab67f4fc579"
     },
     "MinishCave2.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishCave2.png",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishCave2.png",
       "width": 480,
       "height": 256,
       "mode": "P",
@@ -848,7 +848,7 @@
       "sha256": "ce049d4dd21f1dc021889450bda2950de1bec7cb0f9e79b0a738441aa1b799d5"
     },
     "minish_example_01..24.png": {
-      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style",
+      "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style",
       "count": 24,
       "dungeon_ground_truth": {
         "minish_example_21.png": {

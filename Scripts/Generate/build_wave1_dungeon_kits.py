@@ -383,9 +383,17 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
 )
 
 
-def _donor_path(cat_name: str, key: str) -> Path:
-    cat = json.loads((REPO / "Data/graphics/mcgfx_catalog" / cat_name).read_text(encoding="utf-8"))
-    return Path(cat["sheet_inventory"][key]["path"])
+def _donor_path(
+    cat_name: str,
+    key: str,
+    *,
+    catalog_dir: Path | None = None,
+    repo_root: Path | None = None,
+) -> Path:
+    root = repo_root if repo_root is not None else REPO
+    cdir = catalog_dir if catalog_dir is not None else (root / "Data/graphics/mcgfx_catalog")
+    cat = json.loads((cdir / cat_name).read_text(encoding="utf-8"))
+    return mcgfx.resolve_donor_path(cat["sheet_inventory"][key]["path"], root)
 
 
 def _quant_tile(patch: Image.Image, rgb_map: dict[tuple[int, int, int], int], *, clean_moss: bool = False) -> Tile8:

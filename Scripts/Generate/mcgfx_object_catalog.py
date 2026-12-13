@@ -11,6 +11,7 @@ Usage:
   python3 Scripts/Generate/mcgfx_object_catalog.py --validate
   python3 Scripts/Generate/mcgfx_object_catalog.py --validate --strict-png
   python3 Scripts/Generate/mcgfx_object_catalog.py --summary --json
+  python3 Scripts/Generate/mcgfx_object_catalog.py --normalize-paths
 """
 from __future__ import annotations
 
@@ -25,21 +26,43 @@ from PIL import Image
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO = SCRIPT_DIR.parents[1]
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+VALIDATE_DIR = REPO / "Scripts/Validate"
+for _import_dir in (SCRIPT_DIR, VALIDATE_DIR):
+    if str(_import_dir) not in sys.path:
+        sys.path.insert(0, str(_import_dir))
 
 from collections import deque
 import lz2 as lz2_mod  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
+from portable_donor_paths import (  # noqa: E402
+    LegacyAbsolutePathWarning,
+    default_afs_project,
+    default_oracles_disasm,
+    default_reflib,
+    default_third_party,
+    is_portable_path,
+    is_portable_var_path,
+    portable_donor_path,
+    resolve_donor_path,
+)
 
 DEFAULT_CATALOG_DIR = REPO / "Data/graphics/mcgfx_catalog"
 
-REFERENCE_LIBRARY_ROOT = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda")
-REFERENCE_SOURCE_DIRS: tuple[Path, ...] = (
-    REFERENCE_LIBRARY_ROOT / "Graphics/MCGFX",
-    REFERENCE_LIBRARY_ROOT / "SePH Folder/Christmas_Present_2/_MC Style",
-    REFERENCE_LIBRARY_ROOT / "Graphics/oracle",
-)
+def _reference_source_dirs(
+    reflib: Path | None = None,
+    *,
+    home: Path | None = None,
+) -> tuple[Path, ...]:
+    ref_root = (reflib if reflib is not None else default_reflib(home=home)) / "sources/documents-zelda"
+    return (
+        ref_root / "Graphics/MCGFX",
+        ref_root / "SePH Folder/Christmas_Present_2/_MC Style",
+        ref_root / "Graphics/oracle",
+    )
+
+
+REFERENCE_LIBRARY_ROOT = default_reflib() / "sources/documents-zelda"
+REFERENCE_SOURCE_DIRS: tuple[Path, ...] = _reference_source_dirs()
 
 REQUIRED_ENTRY_FIELDS: tuple[str, ...] = (
     "id",
@@ -107,15 +130,52 @@ def extract_catalog_entries(doc: dict[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
-def resolve_rebuilt_png(entry: dict[str, Any], *, base_dir: Path | None = None) -> Path:
-    """Resolve an entry's `rebuilt_png` path cleanly (absolute or repo/base_dir relative)."""
+def resolve_rebuilt_png(
+    entry: dict[str, Any],
+    *,
+    base_dir: Path | None = None,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> Path:
+    """Resolve an entry's `rebuilt_png` path cleanly (portable, absolute, or repo/base_dir relative)."""
     raw = str(entry["rebuilt_png"])
+    if is_portable_var_path(raw) or raw == "~" or raw.startswith("~/"):
+        return resolve_donor_path(
+            raw,
+            repo_root,
+            reflib=reflib,
+            oracles_disasm=oracles_disasm,
+            third_party=third_party,
+            afs_project=afs_project,
+            home=home,
+        )
     p = Path(raw)
     if p.is_absolute():
-        return p
+        return resolve_donor_path(
+            raw,
+            repo_root,
+            reflib=reflib,
+            oracles_disasm=oracles_disasm,
+            third_party=third_party,
+            afs_project=afs_project,
+            home=home,
+            warn_legacy_absolute=False,
+        )
     if base_dir is not None and (base_dir / p).is_file():
         return base_dir / p
-    return REPO / p
+    return resolve_donor_path(
+        raw,
+        repo_root,
+        reflib=reflib,
+        oracles_disasm=oracles_disasm,
+        third_party=third_party,
+        afs_project=afs_project,
+        home=home,
+    )
 
 
 def validate_catalog_doc(
@@ -575,39 +635,86 @@ def compute_pixel_symmetry(img: Image.Image) -> tuple[float, float]:
     return round(h_sym, 3), round(v_sym, 3)
 
 
-def _sheet_inventory_paths(doc: dict[str, Any]) -> dict[str, Path]:
+def _sheet_inventory_paths(
+    doc: dict[str, Any],
+    *,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> dict[str, Path]:
     paths: dict[str, Path] = {}
     inv = doc.get("sheet_inventory")
+
+    def _resolve(raw: str) -> Path:
+        return resolve_donor_path(
+            raw,
+            repo_root,
+            reflib=reflib,
+            oracles_disasm=oracles_disasm,
+            third_party=third_party,
+            afs_project=afs_project,
+            home=home,
+        )
+
     if isinstance(inv, dict):
         for key, val in inv.items():
             if isinstance(val, dict) and isinstance(val.get("path"), str):
-                p = Path(val["path"])
+                raw = val["path"]
+                p = _resolve(raw)
                 paths[str(key)] = p
+                paths[raw] = p
+                paths[str(p)] = p
                 paths[p.name] = p
             elif isinstance(val, list):
                 for item in val:
                     if isinstance(item, dict) and isinstance(item.get("path"), str):
-                        p = Path(item["path"])
+                        raw = item["path"]
+                        p = _resolve(raw)
                         if isinstance(item.get("id"), str):
                             paths[item["id"]] = p
+                        paths[raw] = p
                         paths[str(p)] = p
                         paths[p.name] = p
     elif isinstance(inv, list):
         for item in inv:
             if isinstance(item, dict) and isinstance(item.get("path"), str):
-                p = Path(item["path"])
+                raw = item["path"]
+                p = _resolve(raw)
                 if isinstance(item.get("id"), str):
                     paths[item["id"]] = p
+                paths[raw] = p
+                paths[str(p)] = p
                 paths[p.name] = p
     return paths
 
 
-def resolve_source_sheet_path(doc: dict[str, Any], source_sheet: str) -> Path | None:
+def resolve_source_sheet_path(
+    doc: dict[str, Any],
+    source_sheet: str,
+    *,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> Path | None:
     """Resolve a catalog entry's source_sheet string to a local file path, or None for virtual disasm sheets."""
     if not source_sheet or source_sheet.startswith("oracles-disasm:"):
         return None
 
-    inv_paths = _sheet_inventory_paths(doc)
+    resolver_kwargs = {
+        "repo_root": repo_root,
+        "reflib": reflib,
+        "oracles_disasm": oracles_disasm,
+        "third_party": third_party,
+        "afs_project": afs_project,
+        "home": home,
+    }
+    inv_paths = _sheet_inventory_paths(doc, **resolver_kwargs)
     if source_sheet in inv_paths and inv_paths[source_sheet].is_file():
         return inv_paths[source_sheet]
 
@@ -619,19 +726,36 @@ def resolve_source_sheet_path(doc: dict[str, Any], source_sheet: str) -> Path | 
     if isinstance(roots, dict):
         for prefix, root_dir in roots.items():
             if source_sheet.startswith(f"{prefix}/"):
-                cand = Path(str(root_dir)) / source_sheet[len(prefix) + 1 :]
+                root_path = resolve_donor_path(
+                    str(root_dir),
+                    repo_root,
+                    reflib=reflib,
+                    oracles_disasm=oracles_disasm,
+                    third_party=third_party,
+                    afs_project=afs_project,
+                    home=home,
+                )
+                cand = root_path / source_sheet[len(prefix) + 1 :]
                 if cand.is_file():
                     return cand
 
-    for cand in (Path(source_sheet), REPO / source_sheet):
-        if cand.is_file():
-            return cand
+    direct_cand = resolve_donor_path(
+        source_sheet,
+        repo_root,
+        reflib=reflib,
+        oracles_disasm=oracles_disasm,
+        third_party=third_party,
+        afs_project=afs_project,
+        home=home,
+    )
+    if direct_cand.is_file():
+        return direct_cand
+    if not is_portable_var_path(source_sheet) and not source_sheet.startswith("~"):
+        raw_cand = Path(source_sheet)
+        if not raw_cand.is_absolute() and raw_cand.is_file():
+            return raw_cand
 
-    rel_variants = [base]
-    if "ReferenceLibrary/" in source_sheet:
-        rel_variants.append(source_sheet.split("ReferenceLibrary/", 1)[1])
-
-    for sdir in REFERENCE_SOURCE_DIRS:
+    for sdir in _reference_source_dirs(reflib=reflib, home=home):
         if not sdir.is_dir():
             continue
         direct = sdir / base
@@ -973,8 +1097,166 @@ def resolve_catalog_path(catalog_ref: str | Path, catalog_dir: Path = DEFAULT_CA
     raise FileNotFoundError(f"Cannot resolve catalog {catalog_ref!r} under {catalog_dir}")
 
 
-def _save_catalog_doc(path: Path, doc: dict[str, Any]) -> None:
+def _portabilize_catalog_path(
+    raw: str,
+    *,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> str:
+    if not raw or raw.startswith("oracles-disasm:"):
+        return raw
+    return portable_donor_path(
+        raw,
+        repo_root,
+        reflib=reflib,
+        oracles_disasm=oracles_disasm,
+        third_party=third_party,
+        afs_project=afs_project,
+        home=home,
+    )
+
+
+def normalize_catalog_paths(
+    doc: dict[str, Any],
+    *,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> int:
+    """Rewrite absolute donor/source paths in a catalog doc to portable form in-place.
+
+    Returns the number of path string fields modified.
+    """
+    kwargs = {
+        "repo_root": repo_root,
+        "reflib": reflib,
+        "oracles_disasm": oracles_disasm,
+        "third_party": third_party,
+        "afs_project": afs_project,
+        "home": home,
+    }
+    changed = 0
+
+    roots = doc.get("source_roots")
+    if isinstance(roots, dict):
+        for key, val in list(roots.items()):
+            if isinstance(val, str):
+                new_val = _portabilize_catalog_path(val, **kwargs)
+                if new_val != val:
+                    roots[key] = new_val
+                    changed += 1
+
+    inv = doc.get("sheet_inventory")
+    if isinstance(inv, dict):
+        for val in inv.values():
+            if isinstance(val, dict) and isinstance(val.get("path"), str):
+                new_val = _portabilize_catalog_path(val["path"], **kwargs)
+                if new_val != val["path"]:
+                    val["path"] = new_val
+                    changed += 1
+            elif isinstance(val, list):
+                for item in val:
+                    if isinstance(item, dict) and isinstance(item.get("path"), str):
+                        new_val = _portabilize_catalog_path(item["path"], **kwargs)
+                        if new_val != item["path"]:
+                            item["path"] = new_val
+                            changed += 1
+    elif isinstance(inv, list):
+        for item in inv:
+            if isinstance(item, dict) and isinstance(item.get("path"), str):
+                new_val = _portabilize_catalog_path(item["path"], **kwargs)
+                if new_val != item["path"]:
+                    item["path"] = new_val
+                    changed += 1
+
+    for entry in extract_catalog_entries(doc):
+        for field in ("source_sheet", "rebuilt_png"):
+            val = entry.get(field)
+            if isinstance(val, str) and Path(val).is_absolute():
+                new_val = _portabilize_catalog_path(val, **kwargs)
+                if new_val != val:
+                    entry[field] = new_val
+                    changed += 1
+
+    return changed
+
+
+def normalize_catalog_files(
+    catalog_dir: Path = DEFAULT_CATALOG_DIR,
+    *,
+    catalog_ref: str | None = None,
+    dry_run: bool = False,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> dict[str, Any]:
+    """Normalize donor/source paths across one or all MCGFX object catalogs on disk."""
+    if catalog_ref:
+        paths = [resolve_catalog_path(catalog_ref, catalog_dir)]
+    else:
+        paths = []
+        for p in sorted(catalog_dir.glob("*.json")):
+            doc_probe = json.loads(p.read_text(encoding="utf-8"))
+            if is_object_catalog(doc_probe, p):
+                paths.append(p)
+
+    per_catalog: dict[str, int] = {}
+    total_changed = 0
+    for cpath in paths:
+        doc = json.loads(cpath.read_text(encoding="utf-8"))
+        changed = normalize_catalog_paths(
+            doc,
+            repo_root=repo_root,
+            reflib=reflib,
+            oracles_disasm=oracles_disasm,
+            third_party=third_party,
+            afs_project=afs_project,
+            home=home,
+        )
+        if changed and not dry_run:
+            cpath.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        per_catalog[cpath.stem] = changed
+        total_changed += changed
+
+    return {
+        "dry_run": dry_run,
+        "total_changed": total_changed,
+        "catalogs": per_catalog,
+    }
+
+
+def _save_catalog_doc(
+    path: Path,
+    doc: dict[str, Any],
+    *,
+    repo_root: Path = REPO,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> int:
+    changed = normalize_catalog_paths(
+        doc,
+        repo_root=repo_root,
+        reflib=reflib,
+        oracles_disasm=oracles_disasm,
+        third_party=third_party,
+        afs_project=afs_project,
+        home=home,
+    )
     path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return changed
 
 
 def _find_entry(doc: dict[str, Any], entry_id: str) -> dict[str, Any]:
@@ -1104,9 +1386,28 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--nudge", nargs=6, metavar=("CATALOG", "ID", "DX", "DY", "DW", "DH"), help="Nudge entry bbox and rebuild PNG")
     ap.add_argument("--no-rebuild", action="store_true", help="Skip PNG rebuild on --nudge")
     ap.add_argument("--rebuild-entry", nargs=2, metavar=("CATALOG", "ID"), help="Rebuild one entry PNG from source sheet")
+    ap.add_argument("--normalize-paths", action="store_true", help="Rewrite legacy absolute donor/source paths to portable form")
+    ap.add_argument("--dry-run", action="store_true", help="Report path rewrites without writing files (use with --normalize-paths)")
+    ap.add_argument("--root", type=Path, default=REPO, help="Repository root for portable path normalization")
     ap.add_argument("--summary", action="store_true", help="Print catalog summary")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args(_preprocess_nudge_argv(argv))
+
+    if args.normalize_paths:
+        res = normalize_catalog_files(
+            args.dir,
+            catalog_ref=args.catalog,
+            dry_run=args.dry_run,
+            repo_root=args.root,
+        )
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            mode = "dry-run" if res["dry_run"] else "normalized"
+            print(f"[ok] {mode}: {res['total_changed']} path(s) across {len(res['catalogs'])} catalog(s)")
+            for cname, count in res["catalogs"].items():
+                print(f"  {cname}: {count} rewritten")
+        return 0
 
     if args.nudge:
         cat_ref, eid, dx_s, dy_s, dw_s, dh_s = args.nudge

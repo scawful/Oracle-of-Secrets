@@ -454,7 +454,7 @@ def _build_d6_dfr1_stamps(
                 entry, door_ramp, forbid_zero=True, preserve_bright_keyhole=preserve_bright_keyhole
             )
             if mask_edge is not None:
-                _mask_box_exterior_zero(Image.open(entry["rebuilt_png"]).convert("RGB"), tiles, mask_edge)
+                _mask_box_exterior_zero(Image.open(mcgfx.resolve_rebuilt_png(entry)).convert("RGB"), tiles, mask_edge)
             return tiles
         crop_im = donor_sheet.crop((x, y, x + w, y + h))
         tiles = mcgfx.quantize_image_grid(
