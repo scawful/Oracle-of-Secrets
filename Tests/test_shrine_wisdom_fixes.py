@@ -157,6 +157,119 @@ class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
                     self.assertEqual(fx.get(0x0F60 + slot), initial | (0x40 if exempt else 0))
                     self.assertEqual(fx.cpu.x, slot)
 
+    def test_shrine_keeper_survives_zora_mask_while_other_placements_despawn(self) -> None:
+        """Room $009A indoor Shrine Keeper (subtype 0) stays alive after Zora Mask ($7EF302=1),
+        while other non-dedicated $B8 placements keep their existing despawn behavior."""
+        asar = shutil.which("asar")
+        self.assertIsNotNone(asar, "asar binary required")
+        lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
+        self.assertIsNotNone(lib, "LakeSnes C CPU library required")
+
+        harness = ZORA_PRINCESS_HARNESS_ASM.replace(
+            "org $2C8000",
+            "!SEA_ZORA_CAST_NMI_UPLOAD = 1\norg $2C8000",
+        )
+        with tempfile.TemporaryDirectory(prefix="oos-shrine-zp-mask-") as tmp:
+            td = Path(tmp)
+            rom_path = td / "zp.sfc"
+            asm_path = td / "main.asm"
+            sym_path = td / "zp.sym"
+            rom_path.write_bytes(bytearray(0x200000))
+            asm_path.write_text(harness, encoding="utf-8")
+            res = _run_asar(asar, asm_path, rom_path, sym_path)
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            rom = rom_path.read_bytes()
+            default = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
+            self.assertEqual(default, 0x02)
+            labels = _parse_sym(sym_path)
+            slot = 4
+            initial_hitbox = default | 0x20
+
+            cases = (
+                # Example (regression fix): indoor Room $009A Keeper survives $7EF302=1.
+                (0x009A, 1, 0, 0, 0x09, True, True),
+                (0x009A, 1, 0, 1, 0x09, True, True),
+                # Controls: non-Keeper placements reaching .not_refuge_d4 despawn on $7EF302=1.
+                (0x009A, 0, 0, 0, 0x09, False, True),
+                (0x009A, 0, 0, 1, 0x00, False, True),
+                (0x019A, 1, 0, 0, 0x09, False, True),
+                (0x019A, 1, 0, 1, 0x00, False, True),
+                (0x00AA, 1, 0, 0, 0x09, False, True),
+                (0x00AA, 1, 0, 1, 0x00, False, True),
+                (0x009A, 1, 1, 0, 0x09, False, True),
+                (0x009A, 1, 1, 1, 0x00, False, True),
+                (0x0145, 1, 0x0C, 0, 0x09, False, True),
+                (0x0145, 1, 0x0C, 1, 0x00, False, True),
+                # Control: legacy Room $0105 Princess always despawns via early RTL.
+                (0x0105, 1, 0, 0, 0x00, False, False),
+                (0x0105, 1, 0, 1, 0x00, False, False),
+            )
+            for room, indoors, subtype, mask_done, exp_state, exp_exempt, runs_tail in cases:
+                with self.subTest(room=hex(room), indoors=indoors, subtype=subtype, mask_done=mask_done):
+                    fx = Fixture(lib, rom, labels)
+                    try:
+                        fx.cpu.db = 0x7E
+                        fx.put(0x001B, indoors)
+                        fx.put(0x00A0, room & 0xFF)
+                        fx.put(0x00A1, room >> 8)
+                        fx.put(0x0E30 + slot, subtype)
+                        fx.put(0x0DD0 + slot, 0x09)
+                        fx.put(0x0F60 + slot, initial_hitbox)
+                        fx.put(0x0CAA + slot, 0xAA)
+                        fx.put(0x0B6B + slot, 0x55)
+                        fx.put(0x0EB0 + slot, 0x77)
+                        fx.put(0x7EF302, mask_done)
+                        _run_call(fx, "Sprite_ZoraPrincess_Prep", x=slot)
+                        self.assertEqual(fx.get(0x0DD0 + slot), exp_state)
+                        self.assertEqual(
+                            fx.get(0x0F60 + slot),
+                            initial_hitbox | (0x40 if exp_exempt else 0),
+                        )
+                        if runs_tail:
+                            self.assertEqual(fx.get(0x0CAA + slot), 0x00)
+                            self.assertEqual(fx.get(0x0B6B + slot), 0x00)
+                            self.assertEqual(fx.get(0x0EB0 + slot), 0x00)
+                        self.assertEqual(fx.cpu.x, slot)
+                        self.assertEqual(fx.cpu.db, 0x7E)
+                        self.assertTrue(fx.cpu.mf)
+                        self.assertTrue(fx.cpu.xf)
+                        self.assertEqual(fx.bad_writes, [])
+                    finally:
+                        fx.close()
+
+            # Control: EonJabu_PrepareVillageActor (C=1) still branches across the
+            # reordered block to .doesnt_have_mask and keeps Eon actors alive post-Mask.
+            eon_pc = _snes_to_pc(0x30FE88)
+            self.assertEqual(rom[eon_pc], 0x18)
+            rom_eon = bytearray(rom)
+            rom_eon[eon_pc] = 0x38  # SEC
+            fx = Fixture(lib, bytes(rom_eon), labels)
+            try:
+                fx.cpu.db = 0x7E
+                fx.put(0x001B, 0)
+                fx.put(0x00A0, 0x7D)
+                fx.put(0x00A1, 0x00)
+                fx.put(0x0E30 + slot, 0)
+                fx.put(0x0DD0 + slot, 0x09)
+                fx.put(0x0F60 + slot, initial_hitbox)
+                fx.put(0x0CAA + slot, 0xAA)
+                fx.put(0x0B6B + slot, 0x55)
+                fx.put(0x0EB0 + slot, 0x77)
+                fx.put(0x7EF302, 1)
+                _run_call(fx, "Sprite_ZoraPrincess_Prep", x=slot)
+                self.assertEqual(fx.get(0x0DD0 + slot), 0x09)
+                self.assertEqual(fx.get(0x0F60 + slot), initial_hitbox)
+                self.assertEqual(fx.get(0x0CAA + slot), 0x00)
+                self.assertEqual(fx.get(0x0B6B + slot), 0x00)
+                self.assertEqual(fx.get(0x0EB0 + slot), 0x00)
+                self.assertEqual(fx.cpu.x, slot)
+                self.assertEqual(fx.cpu.db, 0x7E)
+                self.assertTrue(fx.cpu.mf)
+                self.assertTrue(fx.cpu.xf)
+                self.assertEqual(fx.bad_writes, [])
+            finally:
+                fx.close()
+
     def test_s1_shrine_wisdom_trim_char_077_walkable_in_kit_and_65816(self) -> None:
         # Master's carpet repair (099bcd67b) passes the carpet trim tile so the
         # generator types it as floor; the kit/words/CPU checks below are the contract.
