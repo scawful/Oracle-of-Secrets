@@ -45,6 +45,7 @@ for _rel in ("Scripts/Build", "Scripts/Tools"):
 
 import check_overworld_tile_integrity as coti  # noqa: E402
 import check_tile16_pins as ctp  # noqa: E402
+from special_overworld_resources import _oosv_overlay_tile16_set  # noqa: E402
 
 # Pool_OverlayTable in ZSCustomOverworld ($28:8340 -> PC 0x140340, 160 u16 entries for $00..$9F).
 PC_POOL_OVERLAY_TABLE = 0x140340
@@ -254,8 +255,28 @@ def audit_subscreen_overlays(
     summaries: list[dict[str, Any]] = []
 
     for ov_id, hosts in hosts_by_overlay.items():
-        grid = ctp.decode_map16_grid(rom, ov_id, ctx.map32_table, ctx.native_tables)
-        unique_t16s = sorted({tid for row in grid for tid in row})
+        # The runtime prefers relocated OOSV streams over the same-numbered
+        # physical map. Those streams may retain stale Map32 indices after a
+        # native map save repacks the dictionary; auditing the physical map
+        # alone misses the building-sized blocks this draws in the rain.
+        try:
+            # Rain has a global slot contract. Other overlays can additionally
+            # use host-specific resident remaps; retain their existing checks
+            # until this auditor models that separate runtime lookup.
+            relocated = (_oosv_overlay_tile16_set(
+                rom, {}, ov_id, map32_cache={"table": ctx.map32_table})
+                if ov_id == RAIN_OVERLAY_ID else None)
+        except (ValueError, IndexError, struct.error) as exc:
+            findings.append(AuditFinding(
+                check="overlay_slot_invariance", code="overlay_stream_invalid",
+                message=f"Overlay 0x{ov_id:02X} runtime stream is invalid: {exc}",
+                details={"overlay": f"0x{ov_id:02X}"}))
+            continue
+        if relocated is None:
+            grid = ctp.decode_map16_grid(rom, ov_id, ctx.map32_table, ctx.native_tables)
+            unique_t16s = sorted({tid for row in grid for tid in row})
+        else:
+            unique_t16s = sorted(relocated)
 
         slot_chars: dict[int, set[int]] = {}
         slot_sample_t16: dict[int, tuple[int, int, int]] = {}  # slot -> (t16, quad, char)
@@ -280,6 +301,7 @@ def audit_subscreen_overlays(
 
         ov_summary: dict[str, Any] = {
             "overlay": f"0x{ov_id:02X}",
+            "stream_source": "OOSV" if relocated is not None else "physical_map",
             "host_count": len(hosts),
             "tile16_count": len(unique_t16s),
             "slots": {},
