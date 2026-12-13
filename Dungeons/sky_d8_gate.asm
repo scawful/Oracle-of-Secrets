@@ -227,10 +227,7 @@ if defined("CUTSCENE_DIRECTOR_DEFINED")
     ; Stage 1 Tempest Harp Ceremony: launch choreographed Cutscene Director sequence on [A] near Gentari
     LDA.l CsDir_Active : BNE .elder_busy
     LDA.b $F6 : BPL .elder_busy
-    LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$22 : BCS .elder_busy
-    LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$22 : BCS .elder_busy
+    JSR SkyLoomi_CheckTalkDistance : BCS .elder_busy
       LDA.b #(CsScript_Sky129_TempestHarp&$FF)      : STA.b $00
       LDA.b #((CsScript_Sky129_TempestHarp>>8)&$FF) : STA.b $01
       LDA.b #(CsScript_Sky129_TempestHarp>>16)      : STA.b $02
@@ -265,10 +262,7 @@ endif
 if defined("CUTSCENE_DIRECTOR_DEFINED")
   LDA.l CsDir_Active : BNE .done
   LDA.b $F6 : BPL .done
-  LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
-  CMP.b #$22 : BCS .done
-  LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
-  CMP.b #$22 : BCS .done
+  JSR SkyLoomi_CheckTalkDistance : BCS .done
     LDA.b #(CsScript_Sky4F_LoomiRescue&$FF)      : STA.b $00
     LDA.b #((CsScript_Sky4F_LoomiRescue>>8)&$FF) : STA.b $01
     LDA.b #(CsScript_Sky4F_LoomiRescue>>16)      : STA.b $02
@@ -300,6 +294,31 @@ endif
 .done
   PLB : RTL
 }
+
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+; C clear when Link is within 33 pixels on both axes. The 4F Emissary
+; stays active offscreen, so compare full positions across room quadrants.
+SkyLoomi_CheckTalkDistance:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22 : BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0022
+  SEP #$20
+  BCS .done
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20 : BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0022
+  SEP #$20
+.done
+  RTS
+}
+endif
 
 ; -----------------------------------------------------------------------------
 ; SkyWindTribe_Interact
