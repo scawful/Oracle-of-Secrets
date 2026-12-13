@@ -42,12 +42,18 @@ Commands:
   heavy_lock.py status [--lane heavy|mesen|yaze-build|lakesnes|all]
   heavy_lock.py queue [--lane mesen|lakesnes|heavy|yaze-build] [--json]
   heavy_lock.py mode [desk|laptop]
+  heavy_lock.py run --owner NAME --purpose TEXT [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build|lakesnes] [--max-run SEC] -- <cmd...>
   heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build|lakesnes]
   heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build|lakesnes]
+Prefer `run` from shells or one-shot tool calls: it binds the lock to its own
+PID for the lifetime of `<cmd...>`, forwards termination signals to the child
+process group, and releases the lock on exit or signal.
 `acquire` prints the token. --pid defaults to the caller's parent process,
-which is the shell or script that ran the command; pass the PID of the process
-that does the heavy work (for example a Mesen window) when it lives longer.
-Exit codes: 0 ok, 1 refused (wrong token, lock not held), 3 wait timed out.
+which is the shell or script that ran the command; pass an explicit --pid when
+invoking `acquire` from a subshell (such as `$(...)`) or a short-lived shell
+that exits before the work finishes.
+Exit codes: 0 ok, 1 refused (wrong token, lock not held), 2 bad usage, 3 wait
+timed out. For `run`, returns the child's exit code (128+sig on signal, 126/127 on exec failure).
 """
 from __future__ import annotations
 
@@ -58,8 +64,10 @@ import datetime as dt
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -91,6 +99,8 @@ LANES = ("heavy", "mesen", "yaze-build", "lakesnes")
 ORPHAN_AGE = 120  # seconds a lock directory may exist without an owner file
 MESEN_RUN_CAP = 900  # seconds a mesen-lane run may hold the lock without --max-run
 QUEUE_POLL = 2.0  # seconds between checks while waiting in line
+CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+TERM_WAIT = 5.0  # seconds to wait for a child process group after SIGTERM before SIGKILL
 
 
 class ProcessInspectionError(RuntimeError):
@@ -502,8 +512,11 @@ def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, p
                             tmp = slot / "owner.tmp"
                             tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
                             tmp.replace(slot / "owner")
-                        except Exception:
-                            shutil.rmtree(slot)
+                            if ticket is not None:
+                                ticket.unlink(missing_ok=True)
+                                ticket = None
+                        except BaseException:
+                            shutil.rmtree(slot, ignore_errors=True)
                             raise
                         return token
                     if log and mine != position:
@@ -584,6 +597,144 @@ def release(token: str, lane: str = "heavy", retry: float = 10.0) -> bool:
         time.sleep(0.02)
 
 
+class _RunSignal(BaseException):
+    """Internal control-flow exception raised when `run` receives a cancel signal."""
+    def __init__(self, signum: int):
+        super().__init__(signum)
+        self.signum = signum
+
+
+def _stop_child_group(child: subprocess.Popen, signum: int = signal.SIGTERM,
+                      term_wait: float = TERM_WAIT) -> None:
+    """Terminate `child` (and its process group when started in a new session) and reap it."""
+    if child.poll() is not None:
+        return
+    try:
+        os.killpg(child.pid, signum)
+    except OSError:
+        try:
+            child.send_signal(signum)
+        except OSError:
+            pass
+    try:
+        child.wait(timeout=term_wait)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    if signum != signal.SIGTERM:
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+        except OSError:
+            try:
+                child.terminate()
+            except OSError:
+                pass
+        try:
+            child.wait(timeout=term_wait)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except OSError:
+        try:
+            child.kill()
+        except OSError:
+            pass
+    child.wait()
+
+
+def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, poll: float = 60,
+               log=None, lane: str = "heavy", session: str | None = None,
+               max_run: float | None = None, term_wait: float = TERM_WAIT) -> int:
+    """Acquire `lane` for this process, run `command` to completion, and release on exit or signal.
+
+    Returns the child's exit code (128 + signum if killed or interrupted by a signal,
+    126/127 if the command cannot be executed, 2 if `command` is empty, 3 if wait times out).
+    """
+    cmd = list(command)
+    if not cmd:
+        if log:
+            log("run: give the command after --")
+        return 2
+    if lane == "mesen":
+        max_run, cap_note = run_cap("mesen", 0, max_run)
+        if cap_note and log:
+            log(cap_note)
+
+    on_main = threading.current_thread() is threading.main_thread()
+    saved_handlers: dict[int, object] = {}
+    deferring = False
+
+    def _handle_signal(signum, _frame):
+        if deferring:
+            return
+        raise _RunSignal(signum)
+
+    if on_main:
+        for sig in CANCEL_SIGNALS:
+            saved_handlers[sig] = signal.signal(sig, _handle_signal)
+
+    token: str | None = None
+    child: subprocess.Popen | None = None
+    exit_code: int | None = None
+    lock_lost = False
+    try:
+        try:
+            token = acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=poll,
+                            log=log, lane=lane, session=session, max_run=max_run)
+        except _RunSignal as exc:
+            exit_code = 128 + exc.signum
+        else:
+            if token is None:
+                if log:
+                    log(f"{lane} lock not free before --wait ran out")
+                exit_code = 3
+            else:
+                child_env = dict(os.environ,
+                                 OOS_HEAVY_LOCK_LANE=lane,
+                                 OOS_HEAVY_LOCK_OWNER_PID=str(os.getpid()))
+                try:
+                    child = subprocess.Popen(cmd, env=child_env, start_new_session=True)
+                    rc = child.wait()
+                    exit_code = 128 - rc if rc < 0 else rc
+                except FileNotFoundError as exc:
+                    if log:
+                        log(f"run: command not found: {cmd[0]} ({exc})")
+                    exit_code = 127
+                except (PermissionError, IsADirectoryError) as exc:
+                    if log:
+                        log(f"run: permission denied: {cmd[0]} ({exc})")
+                    exit_code = 126
+                except _RunSignal as exc:
+                    deferring = True
+                    if child is not None:
+                        _stop_child_group(child, exc.signum, term_wait=term_wait)
+                    exit_code = 128 + exc.signum
+    finally:
+        deferring = True
+        if child is not None and child.poll() is None:
+            _stop_child_group(child, signal.SIGTERM, term_wait=term_wait)
+        if token is not None:
+            try:
+                released = release(token, lane=lane)
+            except OSError as exc:
+                lock_lost = True
+                if log:
+                    log(f"warning: {lane} lock release failed: {exc}")
+            else:
+                if not released:
+                    lock_lost = True
+                    if log:
+                        log(f"warning: {lane} lock lost before release (token no longer matches owner)")
+        if on_main:
+            for sig, handler in saved_handlers.items():
+                signal.signal(sig, handler)
+    if lock_lost and exit_code == 0:
+        return 1
+    return 1 if exit_code is None else exit_code
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -605,6 +756,15 @@ def main(argv: list[str] | None = None) -> int:
     q = sub.add_parser("queue", help="holders and the waiting line")
     q.add_argument("--lane", choices=LANES, default="mesen")
     q.add_argument("--json", action="store_true")
+    run_p = sub.add_parser("run", help="hold the lock for the lifetime of a command")
+    run_p.add_argument("--owner", required=True)
+    run_p.add_argument("--purpose", required=True)
+    run_p.add_argument("--wait", type=float, default=0)
+    run_p.add_argument("--poll", type=float, default=60)
+    run_p.add_argument("--lane", choices=LANES, default="heavy")
+    run_p.add_argument("--max-run", type=float, help="seconds; recorded as expires_at (mesen cap applies)")
+    run_p.add_argument("--session", help="optional session identifier recorded in owner metadata")
+    run_p.add_argument("command", nargs=argparse.REMAINDER, help="command to run after --")
     args = ap.parse_args(argv)
     if args.cmd == "queue":
         result = queue_status(args.lane)
@@ -619,6 +779,11 @@ def main(argv: list[str] | None = None) -> int:
         cur = mode()
         print(f"{cur} ({SLOTS[cur]} holder{'s' if SLOTS[cur] > 1 else ''})")
         return 0
+    if args.cmd == "run":
+        command = args.command[1:] if args.command[:1] == ["--"] else list(args.command)
+        return run_locked(command, args.owner, args.purpose, wait=args.wait, poll=args.poll,
+                          log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane,
+                          session=args.session, max_run=args.max_run)
     if args.cmd == "acquire":
         max_run = args.max_run
         if args.lane == "mesen":

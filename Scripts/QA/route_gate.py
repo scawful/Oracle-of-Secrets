@@ -1061,7 +1061,8 @@ def plan_resume_points(route: Route, rom_bytes: bytes, out_dir: Path, *, guard_e
     pending: list[tuple[int, str]] = []
     prev_module = [None]
     try:
-        rt.load_sram(seed)
+        if not rt.load_sram(seed):
+            raise RouteRefused(f"emulator rejected seed SRAM (load_sram returned False, size={len(seed)})")
         rt.reset(hard=True)
         player = _Player(lg, rt, tracker=CheckpointTracker([]), lag=LagRecorder(), trace=False, artifacts=None,
                          tag=route.id)
@@ -1090,7 +1091,11 @@ def plan_resume_points(route: Route, rom_bytes: bytes, out_dir: Path, *, guard_e
             battery = rt.read_sram() if ok else b""
             savestate_guard.require_matching_savestate_bytes(snap, rom_sha256=rt.rom_sha256)
             rt.load_state(snap)
-            rt.load_sram(sram_before)
+            if not rt.load_sram(sram_before):
+                raise RouteRefused(
+                    f"emulator rejected restored SRAM at {name} (f{frame}) "
+                    f"(load_sram returned False, size={len(sram_before)})"
+                )
             if ok and battery != sram_before:
                 found.append(dict(name=name, frame=frame, state=state_at, battery=battery))
 
@@ -1103,13 +1108,20 @@ def plan_resume_points(route: Route, rom_bytes: bytes, out_dir: Path, *, guard_e
     for cand in found:
         rt = _open_runtime(lg, rom_bytes, guard_env)
         try:
-            rt.load_sram(cand["battery"])
-            try:
-                rt.boot_to_playable(slot=route.slot, use_cache=False, seed_sram=False)
-                spawned = {n: (rt.u8(FIELDS[n][0]) if FIELDS[n][1] == 1 else rt.u16(FIELDS[n][0]))
-                           for n in TRACE_FIELDS}
-            except RuntimeError as error:
-                spawned = {"error": str(error)}
+            if not rt.load_sram(cand["battery"]):
+                spawned = {
+                    "error": (
+                        f"emulator rejected candidate resume SRAM "
+                        f"(load_sram returned False, size={len(cand['battery'])})"
+                    )
+                }
+            else:
+                try:
+                    rt.boot_to_playable(slot=route.slot, use_cache=False, seed_sram=False)
+                    spawned = {n: (rt.u8(FIELDS[n][0]) if FIELDS[n][1] == 1 else rt.u16(FIELDS[n][0]))
+                               for n in TRACE_FIELDS}
+                except RuntimeError as error:
+                    spawned = {"error": str(error)}
         finally:
             rt.close()
         spec = spawn_spec(cand["state"])
@@ -1143,7 +1155,12 @@ def _reopen(lg: Any, rom_bytes: bytes, sram: bytes, route: Route, guard_env: dic
     with _GuardEnv(guard_env):
         rt = lg.LakeSnesRuntime(rom_bytes)
     try:
-        rt.load_sram(sram)
+        if not rt.load_sram(sram):
+            return dict(
+                status="fail",
+                slot=route.reopen_slot,
+                error=f"emulator rejected reopen SRAM (load_sram returned False, size={len(sram)})",
+            )
         try:
             rt.boot_to_playable(slot=route.reopen_slot, use_cache=False, seed_sram=False)
         except RuntimeError as error:
@@ -1192,7 +1209,8 @@ def semantic_status(raw: dict[str, Any]) -> tuple[str, list[str]]:
     if raw.get("final", {}).get("status") == "fail":
         reasons.append(f"final SRAM fields {sorted(raw['final']['mismatch'])}")
     if raw.get("reopen", {}).get("status") == "fail":
-        reasons.append("cold reopen")
+        err = raw["reopen"].get("error")
+        reasons.append(f"cold reopen ({err})" if err else "cold reopen")
     return ("fail" if reasons else "pass"), reasons
 
 
@@ -1241,7 +1259,8 @@ def evaluate_segment(route: Route, raw: dict[str, Any], baseline: dict[str, Any]
     if (raw.get("final") or {}).get("status") == "fail":
         reasons.append(f"final SRAM fields {sorted(raw['final']['mismatch'])}")
     if (raw.get("reopen") or {}).get("status") == "fail":
-        reasons.append("cold reopen")
+        err = raw["reopen"].get("error")
+        reasons.append(f"cold reopen ({err})" if err else "cold reopen")
     seg = dict(route=route.id, segment=raw["segment"], index=raw["index"], start=raw["start"], end=raw["end"],
                resume=raw["resume"], status="fail" if reasons else "pass", reasons=reasons,
                spawn=raw.get("spawn"), checkpoints=raw.get("checkpoints"), final=raw.get("final"),
@@ -1356,7 +1375,7 @@ def _format_body(lines: list[str], r: dict[str, Any], indent: str) -> None:
             lines.append(f"{indent}FAIL {c['name']} f{c['frame']} mismatch={json.dumps(c.get('mismatch') or c.get('reason'))}")
     for label in ("final", "reopen"):
         if r.get(label):
-            lines.append(f"{indent}{label}: {r[label]['status']} {json.dumps(r[label].get('mismatch') or {})}")
+            lines.append(f"{indent}{label}: {r[label]['status']} {json.dumps(r[label].get('mismatch') or r[label].get('error') or {})}")
     info = r.get("info")
     if info:
         extra = f" total_lag={info['total_lag']} max_streak={info['max_lag_streak']}" if "total_lag" in info else ""

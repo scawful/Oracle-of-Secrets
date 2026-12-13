@@ -649,9 +649,14 @@ def _cli_observe(args: argparse.Namespace) -> int:
     for part in args.key.split("."):
         raw = raw[part]
     hw = hw_inputs(raw)
+    sram = Path(args.sram).read_bytes()
     rt = open_runtime(Path(args.rom).read_bytes())
     try:
-        rt.load_sram(Path(args.sram).read_bytes())
+        if not rt.load_sram(sram):
+            raise TapeError(
+                f"emulator rejected observe battery {args.sram} "
+                f"(load_sram returned False, size={len(sram)})"
+            )
         rt.reset(hard=True)
         emu = LakeSnesEmu(rt)
         for f in range(args.start_frame):

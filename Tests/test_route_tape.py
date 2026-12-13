@@ -2,11 +2,15 @@
 models lag frames, walking, and a door transition whose length varies by build."""
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
@@ -369,6 +373,92 @@ class EngineTests(unittest.TestCase):
         eng.drive(RIGHT)
         eng.restore(m)
         self.assertEqual((g.x, len(eng.rows)), (1, 1))
+
+
+class _FakeObserveRuntime:
+    def __init__(self, *, load_sram_ok: bool, rom_sha256: str = "a" * 64):
+        self.load_sram_ok = load_sram_ok
+        self.rom_sha256 = rom_sha256
+        self.calls: list[tuple[str, object]] = []
+        self.closed = False
+
+    def load_sram(self, blob: bytes) -> bool:
+        self.calls.append(("load_sram", len(blob)))
+        return self.load_sram_ok
+
+    def reset(self, *, hard: bool = True) -> None:
+        self.calls.append(("reset", hard))
+
+    def boot_to_playable(self, **kwargs) -> None:
+        self.calls.append(("boot_to_playable", kwargs))
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class LoadSramTests(unittest.TestCase):
+    def test_cli_observe_load_sram_false_refuses_and_true_writes_doc(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            rom_path = tmp / "cand.sfc"
+            rom_path.write_bytes(b"fake-rom")
+            hw_path = tmp / "hw.json"
+            hw_path.write_text(json.dumps({"inputs": [["RIGHT", 2]]}))
+
+            # Failing example: load_sram returns False -> TapeError raised, no reset, no output written.
+            bad_sram = tmp / "bad.srm"
+            bad_sram.write_bytes(b"\x00" * 16)
+            out_fail = tmp / "fail.v2.json"
+            rt_fail = _FakeObserveRuntime(load_sram_ok=False)
+            args_fail = argparse.Namespace(
+                rom=str(rom_path), sram=bad_sram, slot=1, hw_tape=hw_path,
+                key="inputs", start_frame=0, route="obs_fail", out=out_fail,
+            )
+            with mock.patch.object(rtp, "open_runtime", return_value=rt_fail):
+                with self.assertRaises(rtp.TapeError) as ctx:
+                    rtp._cli_observe(args_fail)
+            self.assertIn("load_sram", str(ctx.exception))
+            self.assertIn("size=16", str(ctx.exception))
+            self.assertEqual(rt_fail.calls, [("load_sram", 16)])
+            self.assertTrue(rt_fail.closed)
+            self.assertFalse(out_fail.exists())
+
+            # Control: load_sram returns True -> observes and writes valid v2 tape doc.
+            good_sram = tmp / "good.srm"
+            good_sram.write_bytes(b"\x00" * 0x2000)
+            out_ok = tmp / "ok.v2.json"
+            rt_ok = _FakeObserveRuntime(load_sram_ok=True)
+            game = FakeGame(door=99)
+            args_ok = argparse.Namespace(
+                rom=str(rom_path), sram=good_sram, slot=1, hw_tape=hw_path,
+                key="inputs", start_frame=0, route="obs_ok", out=out_ok,
+            )
+            buf = io.StringIO()
+            with mock.patch.object(rtp, "open_runtime", return_value=rt_ok):
+                with mock.patch.object(rtp, "LakeSnesEmu", return_value=game):
+                    with contextlib.redirect_stdout(buf):
+                        rc = rtp._cli_observe(args_ok)
+            self.assertEqual(rc, 0)
+            self.assertEqual(rt_ok.calls, [("load_sram", 0x2000), ("reset", True)])
+            self.assertTrue(rt_ok.closed)
+            self.assertTrue(out_ok.exists())
+            doc = rtp.load_doc(out_ok)
+            self.assertEqual(doc["route"], "obs_ok")
+            self.assertEqual(doc["rows"], 1)
+            self.assertEqual(doc["steps"], [[RIGHT, 9, 0, 0x33, 2, 100]])
+
+    def test_boot_start_load_sram_false_refuses_and_true_boots(self):
+        rt_fail = _FakeObserveRuntime(load_sram_ok=False)
+        with self.assertRaises(rtp.TapeError):
+            rtp.boot_start(rt_fail, b"\x00" * 16, 1)
+        self.assertEqual(rt_fail.calls, [("load_sram", 16)])
+
+        rt_ok = _FakeObserveRuntime(load_sram_ok=True)
+        rtp.boot_start(rt_ok, b"\x00" * 0x2000, 2)
+        self.assertEqual(
+            rt_ok.calls,
+            [("load_sram", 0x2000), ("boot_to_playable", {"slot": 2, "use_cache": False, "seed_sram": False})],
+        )
 
 
 if __name__ == "__main__":

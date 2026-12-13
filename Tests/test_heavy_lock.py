@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -206,6 +207,164 @@ class YazeBuildLaneTest(unittest.TestCase):
         rel = run("release", "--lane", "yaze-build", "--token", token)
         self.assertEqual(rel.returncode, 0, rel.stderr)
         self.assertEqual(json.loads(run("status", "--lane", "yaze-build").stdout)["state"], "free")
+
+
+class HeavyLockRunWrapperTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.name != "posix":
+            raise unittest.SkipTest("heavy_lock uses POSIX process and lease APIs")
+        cls.script = Path(__file__).resolve().parents[1] / "Scripts/Agents/heavy_lock.py"
+        spec = importlib.util.spec_from_file_location("heavy_lock_run_wrapper_test", cls.script)
+        cls.heavy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.heavy)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="heavy-run-wrapper-test-")
+        root = Path(self.tmp.name)
+        self.saved = (
+            self.heavy.LOCK,
+            self.heavy.ARCHIVE,
+            self.heavy.YAZE_BUILD_LOCK,
+            self.heavy.YAZE_BUILD_ARCHIVE,
+            self.heavy.MODE_FILE,
+        )
+        self.heavy.LOCK = root / "heavy.lock"
+        self.heavy.ARCHIVE = root / "heavy-reclaimed"
+        self.heavy.YAZE_BUILD_LOCK = root / "yaze-build.lock"
+        self.heavy.YAZE_BUILD_ARCHIVE = root / "yaze-build-reclaimed"
+        self.heavy.MODE_FILE = root / "build_mode"
+
+    def tearDown(self):
+        (
+            self.heavy.LOCK,
+            self.heavy.ARCHIVE,
+            self.heavy.YAZE_BUILD_LOCK,
+            self.heavy.YAZE_BUILD_ARCHIVE,
+            self.heavy.MODE_FILE,
+        ) = self.saved
+        self.tmp.cleanup()
+
+    def _env(self):
+        return dict(
+            os.environ,
+            OOS_HEAVY_LOCK=str(self.heavy.LOCK),
+            OOS_HEAVY_LOCK_ARCHIVE=str(self.heavy.ARCHIVE),
+            OOS_YAZE_BUILD_LOCK=str(self.heavy.YAZE_BUILD_LOCK),
+            OOS_YAZE_BUILD_LOCK_ARCHIVE=str(self.heavy.YAZE_BUILD_ARCHIVE),
+            OOS_BUILD_MODE_FILE=str(self.heavy.MODE_FILE),
+        )
+
+    def test_acquire_without_pid_lapses_when_subshell_exits_and_explicit_pid_survives(self):
+        env = self._env()
+        lapsed = subprocess.run(
+            [
+                "/bin/sh",
+                "-c",
+                '"$1" "$2" acquire --owner subshell --purpose lapse-demo; rc=$?; exit "$rc"',
+                "sh",
+                sys.executable,
+                str(self.script),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(lapsed.returncode, 0, lapsed.stderr)
+        st = self.heavy.status(lane="heavy")
+        self.assertEqual(st["state"], "stale")
+        self.assertIn("has exited", st["reason"])
+
+        pinned = subprocess.run(
+            [
+                "/bin/sh",
+                "-c",
+                '"$1" "$2" acquire --owner pinned --purpose live-pid --pid "$3"; rc=$?; exit "$rc"',
+                "sh",
+                sys.executable,
+                str(self.script),
+                str(os.getpid()),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pinned.returncode, 0, pinned.stderr)
+        token = pinned.stdout.strip()
+        try:
+            self.assertEqual(self.heavy.status(lane="heavy")["state"], "held")
+            self.assertEqual(self.heavy.read_owner(lane="heavy")["pid"], os.getpid())
+        finally:
+            rel = subprocess.run(
+                [sys.executable, str(self.script), "release", "--token", token],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(rel.returncode, 0, rel.stderr)
+        self.assertEqual(self.heavy.status(lane="heavy")["state"], "free")
+
+    def test_run_wrapper_holds_yaze_build_lane_and_releases_on_child_kill(self):
+        env = self._env()
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(self.script),
+                "run",
+                "--lane",
+                "yaze-build",
+                "--owner",
+                "builder",
+                "--purpose",
+                "compile",
+                "--",
+                sys.executable,
+                "-c",
+                "import os, time; print(os.getpid(), flush=True); time.sleep(60)",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        try:
+            child_pid = int(proc.stdout.readline().strip())
+            st = self.heavy.status(lane="yaze-build")
+            self.assertEqual(st["state"], "held")
+            self.assertEqual(st["owner"]["pid"], proc.pid)
+            busy = subprocess.run(
+                [
+                    sys.executable,
+                    str(self.script),
+                    "run",
+                    "--lane",
+                    "yaze-build",
+                    "--owner",
+                    "builder-2",
+                    "--purpose",
+                    "blocked",
+                    "--wait",
+                    "0",
+                    "--",
+                    sys.executable,
+                    "-c",
+                    "pass",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(busy.returncode, 3)
+            os.kill(child_pid, signal.SIGKILL)
+            self.assertEqual(proc.wait(timeout=10), 128 + signal.SIGKILL)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "free")
 
 
 if __name__ == "__main__":
