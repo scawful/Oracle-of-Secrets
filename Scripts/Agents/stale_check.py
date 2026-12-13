@@ -11,6 +11,8 @@ Flags the failure modes that let work sit unnoticed on 2026-12-13:
   panes     a background director/tester that is idle or waiting with unread AFS
             messages addressed to it, or blocked on a question
   swarm     the agy swarm has free slots but no PLANNED QUEUE rows
+  handoff   a director/tester past its handoff point (relay_handoff policy) with no rotation
+            logged: 507f76aa wrote its pickup at 14:20Z but no successor was started
 
 Writes nothing. Exit 0 = nothing flagged, 1 = findings, 2 = checker error.
 
@@ -44,12 +46,13 @@ DEFAULTS = {
     "tmux": Path("/opt/homebrew/bin/tmux"),
     "swarm": HOME / "src/lab/relay/Scripts/relay_swarm.py",
     "repo": HOME / "src/hobby/oracle-of-secrets",
+    "handoff": HOME / "Applications/Relay.app/Contents/Resources/relay_handoff.py",
 }
 PANES = {"oracle-director": "director", "oracle-tester": "tester"}
 # Recipients that only a human can answer: tickets addressed here wait on scawful, not an agent.
 HUMAN = {"scawful", "user", "justin"}
 DISPATCH_OK = ("Dispatched ", "Resumed and dispatched ", "Already dispatched")
-CHECKS = ("tickets", "leases", "cartridge", "heartbeat", "panes", "swarm")
+CHECKS = ("tickets", "leases", "cartridge", "heartbeat", "panes", "swarm", "handoff")
 
 
 def parse_ts(raw) -> dt.datetime | None:
@@ -119,6 +122,13 @@ def load_swarm(cfg) -> dict | None:
     if not Path(cfg["swarm"]).is_file():
         return None
     rc, out = run(["/usr/bin/python3", cfg["swarm"], "status"], 60)
+    return json.loads(out) if rc == 0 and out.strip().startswith("{") else None
+
+
+def load_handoff(cfg) -> dict | None:
+    if not Path(cfg["handoff"]).is_file():
+        return None
+    rc, out = run(["/usr/bin/python3", "-I", "-B", cfg["handoff"], "status"], 60)
     return json.loads(out) if rc == 0 and out.strip().startswith("{") else None
 
 
@@ -284,6 +294,21 @@ def check_swarm(status: dict | None) -> list[dict]:
     return []
 
 
+def check_handoff(status: dict | None) -> list[dict]:
+    """Standing owners whose handoff is due under relay_handoff.policy but who never rotated out."""
+    out = []
+    for a in (status or {}).get("agents") or []:
+        if a.get("role") not in ("director", "tester") or not a.get("due"):
+            continue
+        rot = a.get("rotation") or {}
+        if rot.get("old") == a.get("session"):
+            continue  # already rotated; retire() stops it after its turn
+        out.append(finding("handoff", "warn", f"{a['role']} {a.get('session', '')[:8]}",
+                           f"handoff due ({a.get('why')}) and no rotation logged: write a <=40-line pickup "
+                           f"and run relay-handoff rotate --session {a.get('session')} --pickup NOTE"))
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def gather(cfg, only, now, max_age) -> tuple[list[dict], list[str]]:
@@ -318,6 +343,7 @@ def gather(cfg, only, now, max_age) -> tuple[list[dict], list[str]]:
                                                  read_lines(hb / "relay-goals.log"), now))
     guarded("panes", lambda: check_panes(load_panes(cfg), load_agents(cfg), lambda a: load_inbox(cfg, a)))
     guarded("swarm", lambda: check_swarm(load_swarm(cfg)))
+    guarded("handoff", lambda: check_handoff(load_handoff(cfg)))
     return findings, errors
 
 
