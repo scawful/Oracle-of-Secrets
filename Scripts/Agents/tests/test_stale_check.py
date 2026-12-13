@@ -128,6 +128,21 @@ class Swarm(unittest.TestCase):
         self.assertEqual(sc.check_swarm(stocked), [])
 
 
+class Handoff(unittest.TestCase):
+    def test_due_owner_without_rotation(self):
+        old = "507f76aa-2fb2-42b4-a6d1-38bc85b033a0"
+        status = {"agents": [
+            {"session": old, "role": "director", "due": True, "why": "coordinator open 2.3 h", "rotation": None},
+            {"session": "27b25f18-x", "role": "tester", "due": False, "rotation": None},        # control: not due
+            {"session": "dec7db35-x", "role": "lane", "due": True, "rotation": None},           # lanes not tracked
+            {"session": "da713ba0-x", "role": "tester", "due": True, "why": "3 compactions",
+             "rotation": {"old": "da713ba0-x", "new": "27b25f18-x"}},                           # rotated already
+        ]}
+        out = sc.check_handoff(status)
+        self.assertEqual([f["subject"] for f in out], ["director 507f76aa"])
+        self.assertIn("relay-handoff rotate --session " + old, out[0]["detail"])
+
+
 class Cli(unittest.TestCase):
     def test_only_rejects_unknown(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
