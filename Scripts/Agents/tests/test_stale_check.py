@@ -118,6 +118,17 @@ class Panes(unittest.TestCase):
         self.assertIn("no such Claude agent", details)
 
 
+    def test_role_alias_counts(self):
+        def inbox(agent):
+            if agent == "claude-oracle-year-end-director":
+                return [{"id": "20261213T150136-23e94404", "from": "claude-fd292570", "to": agent, "state": "unread"}]
+            return []
+        out = sc.check_panes({"oracle-director": "9de3063c"}, self.AGENTS[:1], inbox)
+        unread = [f for f in out if f.get("unread")]
+        self.assertEqual(unread[0]["unread"], ["20261213T150136-23e94404"])
+        self.assertTrue(unread[0]["idle"])
+
+
 class Swarm(unittest.TestCase):
     def test_dry_queue(self):
         dry = {"running": [], "eligible": [{"id": 346}], "target": 8}
