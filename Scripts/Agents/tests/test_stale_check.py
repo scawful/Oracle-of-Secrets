@@ -41,6 +41,20 @@ class Tickets(unittest.TestCase):
         self.assertTrue(out["human"]["human"])
         self.assertEqual(out["human"]["severity"], "info")
 
+    def test_claims_dict_shape_from_oos_coord(self):
+        # oos_coord.py stores claims as {"owner::scope": {...}}; iterating the dict crashed (AttributeError on str).
+        state = {"handoffs": {}, "claims": {
+            "claude-silent::lane a": {"owner": "claude-silent", "scope": "lane a", "claimed_at": ts(5)},
+            "claude-chatty::lane b": {"owner": "claude-chatty", "scope": "lane b", "claimed_at": ts(5)},
+            "claude-new::lane c": {"owner": "claude-new", "scope": "lane c", "claimed_at": ts(0.5)},
+        }}
+        msgs = [{"from": "claude-chatty", "timestamp": ts(0.2)}]
+        out = sc.check_tickets(state, msgs, NOW, 2.0)
+        self.assertEqual([f["owner"] for f in out], ["claude-silent"])
+        # Legacy list shape still works.
+        state["claims"] = list(state["claims"].values())
+        self.assertEqual([f["owner"] for f in sc.check_tickets(state, msgs, NOW, 2.0)], ["claude-silent"])
+
     def test_owner_family_prefix_counts_as_post(self):
         msgs = [{"from": "codex-d4-spillway-2", "timestamp": ts(0.2)}]
         out = sc.check_tickets(self.state(), msgs, NOW, 2.0)
