@@ -652,6 +652,7 @@ Castle_EntranceAnimation:
     STZ.b $B0
     STZ.w $0710
     STZ.w $02E4
+    LDA.b #$20 : TRB.w LinkAnim ; Release the Book's reading pose.
     STZ.w SprFreeze
     STZ.w $011A
     STZ.w $011B
