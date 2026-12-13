@@ -203,6 +203,7 @@ def _make_cost_doc(costs: dict[int, tuple[float, int, str]]) -> dict:
             f"0x{rcb.NMI_WAIT_LOOP_END:06X}",
         ],
         "wait_loop_pc_samples": 0,
+        "wait_loop_pc_share": 0.0,
         "wait_loop_only_frames": 0,
         "wait_loop_excluded": False,
         "confidence_thresholds": rcb.CONFIDENCE_THRESHOLDS,
@@ -488,6 +489,130 @@ class TestSpriteCpuCostComputation(unittest.TestCase):
         self.assertEqual(by_id_ctrl[0xA3]["status"], "measured")
         self.assertEqual(by_id_ctrl[0xA3]["confidence"], "high")
         self.assertAlmostEqual(by_id_ctrl[0xA3]["median_share_per_active_instance"], 0.5, places=6)
+
+    def test_wait_loop_pc_share_ratio_marks_mostly_wait_unknown_mode_biased(self) -> None:
+        sym = cpu_profiler.SymbolTable(max_symbol_distance=0x400)
+        sym.load_sym_text(SAMPLE_SYM_TEXT, source="test.sym")
+
+        # Example: 70% wait-loop PCs spread across EVERY frame (0 wait-loop-only frames)
+        # with an unknown sampling_mode must still be quarantined as biased_sample.
+        mostly_wait_samples = [
+            rcb.FramePcSample(
+                frame=i,
+                location="room:098",
+                pcs=(0x008034,) * 14 + (0x808036,) * 14 + (0x31AE88,) * 6 + (0x008050,) * 6,
+                active_sprite_ids=(0xA3,),
+                route_id="d6_clear",
+                sampling_mode="unknown_custom_sampler",
+            )
+            for i in range(1, 36)
+        ]
+        doc = rcb.compute_sprite_cpu_costs(
+            mostly_wait_samples,
+            sym,
+            rom_sha256="e" * 64,
+            symbol_source="test.sym",
+            sampling_mode="unknown_custom_sampler",
+        )
+        self.assertEqual(doc["measurement_status"], "biased_sample")
+        self.assertTrue(doc["wait_loop_excluded"])
+        self.assertEqual(doc["wait_loop_only_frames"], 0)
+        self.assertEqual(doc["wait_loop_pc_samples"], 35 * 28)
+        self.assertEqual(doc["total_pc_samples"], 35 * 40)
+        self.assertAlmostEqual(doc["wait_loop_pc_share"], 0.7, places=6)
+        self.assertEqual(doc["summary"]["measured"], 0)
+        self.assertEqual(doc["summary"]["biased_sample"], 1)
+        self.assertEqual(doc["summary"]["by_confidence"]["high"], 0)
+        self.assertEqual(doc["summary"]["by_confidence"]["low"], 1)
+        _, by_id = rcb.load_cost_table(doc)
+        self.assertEqual(by_id[0xA3]["status"], "biased_sample")
+        self.assertEqual(by_id[0xA3]["confidence"], "low")
+        self.assertEqual(by_id[0xA3]["samples"], 210)
+        self.assertEqual(by_id[0xA3]["active_frames"], 35)
+        self.assertAlmostEqual(by_id[0xA3]["median_share_per_active_instance"], 0.5, places=6)
+
+        # Threshold boundary: exact 50% wait-loop PC share -> biased_sample
+        at_threshold_samples = [
+            rcb.FramePcSample(
+                frame=i,
+                location="room:098",
+                pcs=(0x008034,) * 10 + (0x31AE88,) * 6 + (0x008050,) * 4,
+                active_sprite_ids=(0xA3,),
+                route_id="d6_clear",
+                sampling_mode="unknown_custom_sampler",
+            )
+            for i in range(1, 36)
+        ]
+        doc_edge = rcb.compute_sprite_cpu_costs(
+            at_threshold_samples,
+            sym,
+            rom_sha256="e" * 64,
+            symbol_source="test.sym",
+            sampling_mode="unknown_custom_sampler",
+        )
+        self.assertEqual(doc_edge["measurement_status"], "biased_sample")
+        self.assertTrue(doc_edge["wait_loop_excluded"])
+        self.assertEqual(doc_edge["wait_loop_only_frames"], 0)
+        self.assertAlmostEqual(doc_edge["wait_loop_pc_share"], 0.5, places=6)
+        _, by_id_edge = rcb.load_cost_table(doc_edge)
+        self.assertEqual(by_id_edge[0xA3]["status"], "biased_sample")
+        self.assertEqual(by_id_edge[0xA3]["confidence"], "low")
+
+        # Below threshold (40% wait-loop PC share) -> stays measured
+        below_threshold_samples = [
+            rcb.FramePcSample(
+                frame=i,
+                location="room:098",
+                pcs=(0x008034,) * 8 + (0x31AE88,) * 6 + (0x008050,) * 6,
+                active_sprite_ids=(0xA3,),
+                route_id="d6_clear",
+                sampling_mode="unknown_custom_sampler",
+            )
+            for i in range(1, 36)
+        ]
+        doc_below = rcb.compute_sprite_cpu_costs(
+            below_threshold_samples,
+            sym,
+            rom_sha256="e" * 64,
+            symbol_source="test.sym",
+            sampling_mode="unknown_custom_sampler",
+        )
+        self.assertEqual(doc_below["measurement_status"], "measured")
+        self.assertFalse(doc_below["wait_loop_excluded"])
+        self.assertAlmostEqual(doc_below["wait_loop_pc_share"], 0.4, places=6)
+        _, by_id_below = rcb.load_cost_table(doc_below)
+        self.assertEqual(by_id_below[0xA3]["status"], "measured")
+        self.assertEqual(by_id_below[0xA3]["confidence"], "high")
+        self.assertAlmostEqual(by_id_below[0xA3]["median_share_per_active_instance"], 0.3, places=6)
+
+        # Control: real non-wait trace (0% wait PCs) with the same unknown mode stays measured
+        non_wait_samples = [
+            rcb.FramePcSample(
+                frame=i,
+                location="room:098",
+                pcs=(0x31AE88,) * 8 + (0x008050,) * 12,
+                active_sprite_ids=(0xA3,),
+                route_id="d6_clear",
+                sampling_mode="unknown_custom_sampler",
+            )
+            for i in range(1, 36)
+        ]
+        doc_ctrl = rcb.compute_sprite_cpu_costs(
+            non_wait_samples,
+            sym,
+            rom_sha256="f" * 64,
+            symbol_source="test.sym",
+            sampling_mode="unknown_custom_sampler",
+        )
+        self.assertEqual(doc_ctrl["measurement_status"], "measured")
+        self.assertFalse(doc_ctrl["wait_loop_excluded"])
+        self.assertEqual(doc_ctrl["wait_loop_only_frames"], 0)
+        self.assertEqual(doc_ctrl["wait_loop_pc_samples"], 0)
+        self.assertAlmostEqual(doc_ctrl["wait_loop_pc_share"], 0.0, places=6)
+        _, by_id_ctrl = rcb.load_cost_table(doc_ctrl)
+        self.assertEqual(by_id_ctrl[0xA3]["status"], "measured")
+        self.assertEqual(by_id_ctrl[0xA3]["confidence"], "high")
+        self.assertAlmostEqual(by_id_ctrl[0xA3]["median_share_per_active_instance"], 0.4, places=6)
 
     def test_confidence_tiers_and_serialization_roundtrip(self) -> None:
         self.assertEqual(rcb.classify_confidence(0, 0), "unmeasured")
@@ -889,6 +1014,98 @@ class TestBaselineRatchetAndCli(unittest.TestCase):
                 self.assertEqual(doc_def["measurement_status"], "biased_sample")
                 self.assertEqual(by_id_def[0xA3]["status"], "biased_sample")
                 self.assertEqual(by_id_def[0xA3]["confidence"], "low")
+
+    def test_from_traces_cli_unknown_mode_mostly_wait_is_biased_and_refuses_default_write(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            default_cost = tmp / "default_sprite_cpu_cost.json"
+            scratch_cost = tmp / "scratch_mostly_wait_cost.json"
+            sym_path = tmp / "test.sym"
+            mostly_wait_trace = tmp / "mostly_wait.jsonl"
+            clean_trace = tmp / "clean.jsonl"
+
+            sym_path.write_text(SAMPLE_SYM_TEXT, encoding="utf-8")
+            mostly_wait_rows = [
+                {
+                    "frame": i,
+                    "route_id": "d6_clear",
+                    "location": "room:098",
+                    "sampling_mode": "mystery_sampler_v1",
+                    "active_sprite_ids": ["0xA3"],
+                    "pcs": ["0x008034"] * 14 + ["0x808036"] * 14 + ["0x31AE88"] * 6 + ["0x008050"] * 6,
+                }
+                for i in range(1, 36)
+            ]
+            mostly_wait_trace.write_text(
+                "\n".join(json.dumps(r) for r in mostly_wait_rows) + "\n",
+                encoding="utf-8",
+            )
+            clean_rows = [
+                {
+                    "frame": i,
+                    "route_id": "d6_clear",
+                    "location": "room:098",
+                    "sampling_mode": "mystery_sampler_v1",
+                    "active_sprite_ids": ["0xA3"],
+                    "pcs": ["0x31AE88"] * 6 + ["0x008050"] * 14,
+                }
+                for i in range(1, 36)
+            ]
+            clean_trace.write_text(
+                "\n".join(json.dumps(r) for r in clean_rows) + "\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(rcb, "DEFAULT_COST_TABLE", default_cost):
+                # Example: unknown sampling_mode + 70% wait PCs spread across all frames -> refused for default path
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = rcb.main([
+                        "--from-traces", str(mostly_wait_trace),
+                        "--sym", str(sym_path),
+                        "--write-cost-table", str(default_cost),
+                    ])
+                self.assertEqual(rc, 2)
+                self.assertFalse(default_cost.exists())
+                self.assertIn("refusing", err.getvalue())
+                self.assertIn("wait_loop_pc_share=0.700", err.getvalue())
+
+                # Writing to a scratch path succeeds and tags output biased_sample / low
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    rc = rcb.main([
+                        "--from-traces", str(mostly_wait_trace),
+                        "--sym", str(sym_path),
+                        "--write-cost-table", str(scratch_cost),
+                    ])
+                self.assertEqual(rc, 0)
+                doc_scratch, by_id_scratch = rcb.load_cost_table(scratch_cost)
+                self.assertEqual(doc_scratch["measurement_status"], "biased_sample")
+                self.assertEqual(doc_scratch["sampling_mode"], "mystery_sampler_v1")
+                self.assertEqual(doc_scratch["wait_loop_only_frames"], 0)
+                self.assertEqual(doc_scratch["wait_loop_pc_samples"], 35 * 28)
+                self.assertAlmostEqual(doc_scratch["wait_loop_pc_share"], 0.7, places=6)
+                self.assertTrue(doc_scratch["wait_loop_excluded"])
+                self.assertEqual(by_id_scratch[0xA3]["status"], "biased_sample")
+                self.assertEqual(by_id_scratch[0xA3]["confidence"], "low")
+
+                # Control: real non-wait trace with the same unknown sampling_mode writes cleanly as measured/high
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    rc = rcb.main([
+                        "--from-traces", str(clean_trace),
+                        "--sym", str(sym_path),
+                        "--write-cost-table", str(default_cost),
+                    ])
+                self.assertEqual(rc, 0)
+                self.assertTrue(default_cost.is_file())
+                doc_clean, by_id_clean = rcb.load_cost_table(default_cost)
+                self.assertEqual(doc_clean["measurement_status"], "measured")
+                self.assertAlmostEqual(doc_clean["wait_loop_pc_share"], 0.0, places=6)
+                self.assertFalse(doc_clean["wait_loop_excluded"])
+                self.assertEqual(by_id_clean[0xA3]["status"], "measured")
+                self.assertEqual(by_id_clean[0xA3]["confidence"], "high")
+                self.assertAlmostEqual(by_id_clean[0xA3]["median_share_per_active_instance"], 0.3, places=6)
 
 
 if __name__ == "__main__":
