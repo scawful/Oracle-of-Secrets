@@ -296,6 +296,9 @@ endif
   LDA.l $7EF362 : CMP.l HudCache_Rupees : BEQ .rupees_done
 
   .draw_rupees
+  ; Reached with M=16 when the cached-rupee compare above falls through
+  ; (REP #$20 path); the 8-bit immediate below needs M=8.
+  SEP #$20
   LDA.b #$01 : STA.l HudBufferDirty
   REP #$30
   LDA.l $7EF362 : STA.l HudCache_Rupees
