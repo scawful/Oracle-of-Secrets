@@ -577,16 +577,20 @@ SpecialSoaring_Caches:
 assert pc()-SpecialSoaring_Caches == $0190
 
 AbyssSoaring_Caches:
+  ; $C14E is a byte offset in the full 64-column Map16 buffer, not the
+  ; current 32x32 screen: ((camera_y-area_y)/16)*$80
+  ;                          + ((camera_x-area_x)/16)*2.
+  ; Retain column bit $40 and row bit $1000 for large-area landings.
   ; 0 (Pin 1): Temporal Pyramid ($40, Large): origin ($0000,$0000), cache (36,23) -> 5x5 walkable pad.
   dw $0040,$0016,$0120,$01C8,$0170,$0240,$0040,$0938
   dw $018F,$0247,$0000,$031E,$0000,$0300,$FF20,$0400,$FF00,$0400
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 1 (Pin 2): Abyss Windmill ($63, Large): origin ($0600,$0800), cache (46,9) -> 5x5 walkable pad.
-  dw $0063,$0016,$0840,$0868,$0890,$08E0,$0063,$020C
+  dw $0063,$0016,$0840,$0868,$0890,$08E0,$0063,$024C
   dw $08AF,$08E7,$0800,$0B1E,$0600,$0900,$0720,$0C00,$0500,$0A00
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 2 (Pin 3): Fortress ($4B, Large): origin ($0600,$0200), cache (41,20) -> 5x5 walkable pad.
-  dw $004B,$0016,$02F0,$0818,$0340,$0890,$004B,$0782
+  dw $004B,$0016,$02F0,$0818,$0340,$0890,$004B,$07C2
   dw $035F,$0897,$0200,$051E,$0600,$0900,$0120,$0600,$0500,$0A00
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 3 (Pin 4): Twin Brothers ($56, Small): origin ($0C00,$0400), cache (14,22) -> 5x5 walkable pad.
@@ -598,15 +602,15 @@ AbyssSoaring_Caches:
   dw $055F,$0167,$0400,$051E,$0000,$0100,$0320,$0600,$FF00,$0200
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 5 (Pin 6): Lupo Temple ($5E, Large): origin ($0C00,$0600), cache (37,42) -> 5x5 walkable pad.
-  dw $005E,$0016,$0850,$0DD8,$08A0,$0E50,$005E,$02BA
+  dw $005E,$0016,$0850,$0DD8,$08A0,$0E50,$005E,$12BA
   dw $08BF,$0E57,$0600,$091E,$0C00,$0F00,$0520,$0A00,$0B00,$1000
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 6 (Pin 7): Forest of Dreams ($58, Large): origin ($0000,$0600), cache (27,47) -> foot (27,48) 6x4 walkable meadow west of lake.
-  dw $0058,$0016,$08A0,$0138,$08F0,$01B0,$0058,$0526
+  dw $0058,$0016,$08A0,$0138,$08F0,$01B0,$0058,$1526
   dw $090F,$01B7,$0600,$091E,$0000,$0300,$0520,$0A00,$FF00,$0400
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
   ; 7 (Pin 8): Abyss Beach ($76, Large): origin ($0C00,$0C00), cache (36,42) -> 5x5 walkable pad.
-  dw $0076,$0016,$0E50,$0DC8,$0EA0,$0E40,$0076,$02B8
+  dw $0076,$0016,$0E50,$0DC8,$0EA0,$0E40,$0076,$12B8
   dw $0EBF,$0E47,$0C00,$0F1E,$0C00,$0F00,$0B20,$1000,$0B00,$1000
   dw $2100,$2000,$0000,$0000,$0000,$0000,$0000
 assert pc()-AbyssSoaring_Caches == $0190

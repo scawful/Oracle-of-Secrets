@@ -77,15 +77,17 @@ ADD_TRAVEL_BIRD = 0x0994FE
 MODULE08_OVERWORLD_LOAD = 0x0283BF
 
 ABYSS_STOPS = [
-    # (index, label, area_id, cam_y, cam_x, link_y, link_x, origin, pin_x, pin_y, visit_bit)
-    (0, "TEMPORAL_PYRAMID", 0x0040, 0x0120, 0x01C8, 0x0170, 0x0240, 0x0938, 0x0240, 0x0170, 0x01),
-    (1, "ABYSS_WINDMILL",   0x0063, 0x0840, 0x0868, 0x0890, 0x08E0, 0x020C, 0x08E0, 0x0890, 0x02),
-    (2, "FORTRESS",         0x004B, 0x02F0, 0x0818, 0x0340, 0x0890, 0x0782, 0x0890, 0x0340, 0x04),
-    (3, "TWIN_BROTHERS",    0x0056, 0x0510, 0x0C68, 0x0560, 0x0CE0, 0x088C, 0x0CE0, 0x0560, 0x08),
-    (4, "SHRINE_COURAGE",   0x0050, 0x04F0, 0x00E8, 0x0540, 0x0160, 0x079C, 0x0160, 0x0540, 0x10),
-    (5, "LUPO_TEMPLE",      0x005E, 0x0850, 0x0DD8, 0x08A0, 0x0E50, 0x02BA, 0x0E50, 0x08A0, 0x20),
-    (6, "FOREST_DREAMS",    0x0058, 0x08A0, 0x0138, 0x08F0, 0x01B0, 0x0526, 0x01B0, 0x08F0, 0x40),
-    (7, "ABYSS_BEACH",      0x0076, 0x0E50, 0x0DC8, 0x0EA0, 0x0E40, 0x02B8, 0x0E40, 0x0EA0, 0x80),
+    # (index, label, area_id, cam_y, cam_x, link_y, link_x, pin_x, pin_y, visit_bit)
+    # Derive Map16 origins from the area and camera below; copying ASM literals
+    # here previously allowed truncated large-map origins to pass every case.
+    (0, "TEMPORAL_PYRAMID", 0x0040, 0x0120, 0x01C8, 0x0170, 0x0240, 0x0240, 0x0170, 0x01),
+    (1, "ABYSS_WINDMILL",   0x0063, 0x0840, 0x0868, 0x0890, 0x08E0, 0x08E0, 0x0890, 0x02),
+    (2, "FORTRESS",         0x004B, 0x02F0, 0x0818, 0x0340, 0x0890, 0x0890, 0x0340, 0x04),
+    (3, "TWIN_BROTHERS",    0x0056, 0x0510, 0x0C68, 0x0560, 0x0CE0, 0x0CE0, 0x0560, 0x08),
+    (4, "SHRINE_COURAGE",   0x0050, 0x04F0, 0x00E8, 0x0540, 0x0160, 0x0160, 0x0540, 0x10),
+    (5, "LUPO_TEMPLE",      0x005E, 0x0850, 0x0DD8, 0x08A0, 0x0E50, 0x0E50, 0x08A0, 0x20),
+    (6, "FOREST_DREAMS",    0x0058, 0x08A0, 0x0138, 0x08F0, 0x01B0, 0x01B0, 0x08F0, 0x40),
+    (7, "ABYSS_BEACH",      0x0076, 0x0E50, 0x0DC8, 0x0EA0, 0x0E40, 0x0E40, 0x0EA0, 0x80),
 ]
 
 ABYSS_VISIT_AREAS = [
@@ -830,7 +832,13 @@ def main():
         cases.append("abyss-mark-visited-20-areas")
 
         # Abyss pins + transport ($40..$7F, SavedWorld=$40, $0FFF=$01)
-        for idx, label, area_id, cam_y, cam_x, link_y, link_x, origin, pin_x, pin_y, visit_bit in ABYSS_STOPS:
+        for idx, label, area_id, cam_y, cam_x, link_y, link_x, pin_x, pin_y, visit_bit in ABYSS_STOPS:
+            area_x = (area_id & 7) * 512
+            area_y = ((area_id & 0x3F) >> 3) * 512
+            map_row = (cam_y - area_y) // 16
+            map_col = (cam_x - area_x) // 16
+            assert 0 <= map_row < 64 and 0 <= map_col < 64
+            origin = 2 * (map_row * 64 + map_col)
             f = fresh(area=0x40, module=0x0E, sub=0x0A, step=0x05)
             f.put(ORIGIN_WORLD_WRAM, 1); f.put(VIEW_WORLD_WRAM, 1)
             f.put(ABYSS_VISITED_SRAM, 0xFC)
@@ -856,7 +864,10 @@ def main():
             assert read_word(f, 0x7EC140) == area_id
             assert read_word(f, 0x7EC144) == cam_y and read_word(f, 0x7EC146) == cam_x
             assert read_word(f, 0x7EC148) == link_y and read_word(f, 0x7EC14A) == link_x
-            assert read_word(f, 0x7EC14E) == origin
+            assert read_word(f, 0x7EC14E) == origin, (
+                label, "Map16 origin", hex(read_word(f, 0x7EC14E)),
+                "expected", hex(origin), "camera cell", (map_col, map_row),
+            )
             assert f.get(0x7EF3CA) == 0x40 and f.get(0x0FFF) == 0x01
             assert f.get(ORIGIN_WORLD_WRAM) == 0 and f.get(VIEW_WORLD_WRAM) == 0 and f.get(0x0200) == 0x09
             f.close()
