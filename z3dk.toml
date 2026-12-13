@@ -38,6 +38,11 @@ hooks = "hooks.json"
 
 [lint]
 strict = false
+# Layered overrides (sheet_overrides over gfx_sheet_table, sprite_macros over
+# sprite_new_table, guarded early_game_balance patches) are deliberate; z3dk's
+# org-collision rule (QUEUE 379) reports ~516 of them. Off until z3dk gets an
+# override marker; real overlaps are triaged in QUEUE 393/394.
+warn_org_collision = false
 check_hooks = true
 find_mx = true
 find_width_imbalance = true
