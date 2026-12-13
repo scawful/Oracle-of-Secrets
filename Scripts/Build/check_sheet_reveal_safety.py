@@ -155,6 +155,7 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
     capacity, native_tables = ctp._native_table_addresses(rom)
     map32_table = ctp.decode_map32_table(rom)
     tile16_table = sic.decode_tile16_table(rom)
+    world_tile16_tables = sic.decode_oost_world_tile16_tables(rom)
     ow_tile_types = list(rom[sic.PC_TILETYPE:sic.PC_TILETYPE + 0x200])
     wayward_inc = ROOT / "Overworld" / "Generated" / "wayward_tile_types.inc"
     wayward_tile_types: list[int] | None = None
@@ -207,8 +208,10 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
 
     reveal_findings: list[dict[str, Any]] = []
     slot6_bleed_findings: list[dict[str, Any]] = []
+    out_of_range_findings: list[dict[str, Any]] = []
     seen_reveal_keys: set[tuple[int, int, int, int]] = set()
     seen_bleed_keys: set[tuple[int, int, int, int]] = set()
+    seen_oor_keys: set[tuple[int, str, int]] = set()
 
     # Pass 1: decode grids for maps using custom sheets and aggregate static scenery
     # per (parent, slot, local) so LargeArea sibling quadrants (e.g. DW $63/$64/$6B/$6C)
@@ -226,12 +229,27 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                 counts[tid] = counts.get(tid, 0) + 1
         map_counts[m] = counts
 
+        world_table = world_tile16_tables.get(m // 0x40, tile16_table)
         for tid, cnt in counts.items():
-            if tid >= len(tile16_table):
-                continue
-            words = tile16_table[tid]
-            is_legit_inter = tid in LEGITIMATE_INTERACTIVE_TILES
             is_sem_overridden = tid in sem_covered.get(m, set())
+            if not (0 <= tid < len(world_table)):
+                if not is_sem_overridden:
+                    okey = (m, "placed", tid)
+                    if okey not in seen_oor_keys:
+                        seen_oor_keys.add(okey)
+                        out_of_range_findings.append({
+                            "code": "T16_ID_OUT_OF_RANGE",
+                            "check": "placed_tile16_bounds",
+                            "map_id": f"0x{m:02X}",
+                            "parent_id": f"0x{parent:02X}",
+                            "tile16": f"0x{tid:03X}" if tid >= 0 else str(tid),
+                            "placements": cnt,
+                            "table_len": len(world_table),
+                            "severity": "error",
+                        })
+                continue
+            words = world_table[tid]
+            is_legit_inter = tid in LEGITIMATE_INTERACTIVE_TILES
             for w in words:
                 ch = w & 0x3FF
                 if ch >= 0x200:
@@ -268,6 +286,7 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
     # Pass 2: Check A — Transitive reveal-char corruption on custom sheets
     for m, counts in map_counts.items():
         parent, sheets = map_sheets[m]
+        world_table = world_tile16_tables.get(m // 0x40, tile16_table)
         baseline_slot6 = 0x45 if (0x40 <= m < 0x80) else 0x3E
         for src_tid, default_reveals in INTERACTIVE_REVEALS.items():
             src_cnt = counts.get(src_tid, 0)
@@ -275,9 +294,23 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                 continue
             reveals = ASM_REVEAL_OVERRIDES.get((parent, src_tid), default_reveals)
             for rev_tid in reveals:
-                if rev_tid >= len(tile16_table):
+                if not (0 <= rev_tid < len(world_table)):
+                    okey = (m, "reveal", rev_tid)
+                    if okey not in seen_oor_keys:
+                        seen_oor_keys.add(okey)
+                        out_of_range_findings.append({
+                            "code": "T16_ID_OUT_OF_RANGE",
+                            "check": "reveal_tile16_bounds",
+                            "map_id": f"0x{m:02X}",
+                            "parent_id": f"0x{parent:02X}",
+                            "source_tile16": f"0x{src_tid:03X}",
+                            "source_placements": src_cnt,
+                            "tile16": f"0x{rev_tid:03X}" if rev_tid >= 0 else str(rev_tid),
+                            "table_len": len(world_table),
+                            "severity": "error",
+                        })
                     continue
-                for w in tile16_table[rev_tid]:
+                for w in world_table[rev_tid]:
                     ch = w & 0x3FF
                     if ch >= 0x200:
                         continue
@@ -337,8 +370,10 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
         ],
         "check_a_reveal_corruption_count": len(reveal_findings),
         "check_b_slot6_bleed_count": len(slot6_bleed_findings),
+        "out_of_range_count": len(out_of_range_findings),
         "check_a_findings": reveal_findings,
         "check_b_findings": slot6_bleed_findings,
+        "out_of_range_findings": out_of_range_findings,
     }
 
 
@@ -348,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--rom", required=True, type=Path)
     ap.add_argument("--json", action="store_true", help="emit structured JSON")
-    ap.add_argument("--strict", action="store_true", help="exit 1 if any Check A error or Check B finding exists")
+    ap.add_argument("--strict", action="store_true", help="exit 1 if any Check A error, Check B finding, or out-of-range Tile16 exists")
     args = ap.parse_args(argv)
 
     rom = args.rom.read_bytes()
@@ -376,9 +411,20 @@ def main(argv: list[str] | None = None) -> int:
                 f"tile16 {f['tile16']}(x{f['placements']}) char {f['vram_char']}({f['local_char']}) "
                 f"inherits interactive type {f['tile_type']}"
             )
+        if report["out_of_range_findings"]:
+            print(f"    Out-of-range Tile16 IDs (T16_ID_OUT_OF_RANGE): {report['out_of_range_count']} findings")
+            for f in report["out_of_range_findings"][:25]:
+                print(
+                    f"      [ERROR] map {f['map_id']}(p={f['parent_id']}) {f['check']} "
+                    f"tile16 {f['tile16']} out of range for table_len {f['table_len']}"
+                )
 
     if args.strict:
-        has_err = any(f["severity"] == "error" for f in report["check_a_findings"]) or bool(report["check_b_findings"])
+        has_err = (
+            any(f["severity"] == "error" for f in report["check_a_findings"])
+            or bool(report["check_b_findings"])
+            or bool(report["out_of_range_findings"])
+        )
         return 1 if has_err else 0
     return 0
 

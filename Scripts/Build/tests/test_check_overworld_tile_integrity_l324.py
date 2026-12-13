@@ -64,8 +64,8 @@ class TestCheckOverworldTileIntegrityL324(unittest.TestCase):
         aud.resolve_map_gfx = mock.MagicMock(return_value=([0] * 8, 0))
         aud.decode_sheet = mock.MagicMock(return_value=([(0,) * 64] * 64, "ok"))
         aud.map_tile_type = mock.MagicMock(return_value=0)
-        aud.build_cgram = mock.MagicMock(return_value=([], {}, []))
-        aud._compute_playable_subtiles = mock.MagicMock(return_value=[[False] * 64 for _ in range(64)])
+        aud.build_cgram = mock.MagicMock(return_value=({}, {}, []))
+        aud._compute_playable_subtiles = mock.MagicMock(return_value=set())
         aud.map_world = mock.MagicMock(return_value=0)
 
         _summary, findings = aud.audit_map(0x00)

@@ -53,6 +53,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -173,19 +174,27 @@ class OosgHeader:
     global_bank_pc: int = 0
     global_hi_pc: int = 0
     global_lo_pc: int = 0
+    world_select_maps: tuple[int, ...] = ()
 
 
 def parse_oosg_header(rom: bytes) -> OosgHeader:
-    """Parse compiled OOSG v1 metadata at $0F:FED0 if present."""
+    """Parse compiled OOSG v1/v2 metadata at $0F:FED0 if present."""
     if PC_OOSG_HEADER + 32 <= len(rom) and rom[PC_OOSG_HEADER:PC_OOSG_HEADER + 4] == b"OOSG":
-        ver, _pad, win_base, win_cnt, world_cnt, _flags, stride = struct.unpack_from(
-            "<BBBBBBH", rom, PC_OOSG_HEADER + 4
+        ver, win_base, win_cnt, world_cnt, _flags, stride = struct.unpack_from(
+            "<HBBBBH", rom, PC_OOSG_HEADER + 4
         )
         win_bank_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 12)[0] & 0xFFFFFF
         g_bank_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 16)[0] & 0xFFFFFF
         g_hi_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 20)[0] & 0xFFFFFF
         g_lo_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 24)[0] & 0xFFFFFF
         win_bank_pc = snes_to_pc(win_bank_snes)
+        world_select_maps: tuple[int, ...] = ()
+        if ver >= 2:
+            select_snes = struct.unpack_from("<I", rom, PC_OOSG_HEADER + 28)[0] & 0xFFFFFF
+            if (select_snes & 0xFFFF) >= 0x8000:
+                sel_pc = snes_to_pc(select_snes)
+                if 0 <= sel_pc and sel_pc + 2 + 0xC0 <= len(rom) and rom[sel_pc] == 0xC0:
+                    world_select_maps = tuple(rom[sel_pc + 2:sel_pc + 2 + 0xC0])
         return OosgHeader(
             present=True,
             version=ver,
@@ -199,6 +208,7 @@ def parse_oosg_header(rom: bytes) -> OosgHeader:
             global_bank_pc=snes_to_pc(g_bank_snes),
             global_hi_pc=snes_to_pc(g_hi_snes),
             global_lo_pc=snes_to_pc(g_lo_snes),
+            world_select_maps=world_select_maps,
         )
     addrs, _cnt = sic.global_sheet_table(rom)
     return OosgHeader(
@@ -285,7 +295,11 @@ def load_source_sheet_world_rules(manifest_path: Path | None) -> dict[int, set[i
         return {}
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     rules: dict[int, set[int]] = {}
-    world_name_to_id = {"light": 0, "lw": 0, "dark": 1, "dw": 1, "special": 2, "sw": 2, "dungeon": 3, "uw": 3}
+    world_name_to_id = {
+        "light": 0, "lw": 0, "dark": 1, "dw": 1,
+        "special": 2, "sw": 2, "dungeon": 3, "uw": 3,
+        "minish": 4, "w4": 4,
+    }
 
     def _parse_worlds(val: Any) -> set[int]:
         out: set[int] = set()
@@ -319,8 +333,8 @@ def load_source_sheet_world_rules(manifest_path: Path | None) -> dict[int, set[i
             if key in item and item[key] is not None:
                 worlds.update(_parse_worlds(item[key]))
         if not worlds:
-            # Default: if manifest entry specifies no explicit world list, allow all 4 worlds
-            worlds = {0, 1, 2, 3}
+            # Default: if manifest entry specifies no explicit world list, allow all 5 OOSG v2 worlds
+            worlds = {0, 1, 2, 3, 4}
         rules.setdefault(sid, set()).update(worlds)
     return rules
 
@@ -422,6 +436,15 @@ class OverworldTileIntegrityAuditor:
             return 1
         return 2
 
+    def oosg_world(self, map_id: int) -> int:
+        """Return OOSG window world (0=LW, 1=DW, 2=Special, 3=Dungeon, 4=Minish)."""
+        parent, _ = self.ctx.parent_and_size(map_id)
+        if self.oosg.present and 0 <= parent < len(self.oosg.world_select_maps):
+            w = self.oosg.world_select_maps[parent]
+            if 0 <= w < self.oosg.world_count:
+                return w
+        return self.map_world(map_id)
+
     def default_gfx_for_world(self, world: int) -> list[int]:
         off = PC_DEFAULT_GFX_GROUPS + world * 8
         if off + 8 <= len(self.rom):
@@ -448,23 +471,31 @@ class OverworldTileIntegrityAuditor:
         return resolved, anim
 
     def decode_sheet(self, world: int, sid: int) -> tuple[list[tuple[int, ...]] | None, str]:
-        """Decompress and decode one BG sheet (honoring OOSG v1 world windows)."""
+        """Decompress and decode one BG sheet (honoring OOSG v1/v2 world windows)."""
         key = (world, sid)
         cached = self._sheet_cache.get(key)
         if cached is not None:
             return cached
         snes_addr: int
         if self.oosg.present and self.oosg.window_base <= sid < self.oosg.window_base + self.oosg.window_count:
-            idx = (world << 5) | (sid - self.oosg.window_base)
+            idx = world * self.oosg.window_count + (sid - self.oosg.window_base)
+            if not (0 <= idx < self.oosg.stride) or self.oosg.win_lo_pc + idx >= len(self.rom):
+                res = (None, f"OOSG_WORLD_OOB:w{world}")
+                self._sheet_cache[key] = res
+                return res
             b = self.rom[self.oosg.win_bank_pc + idx]
             h = self.rom[self.oosg.win_hi_pc + idx]
             l = self.rom[self.oosg.win_lo_pc + idx]
-            if b == 0:
+            snes_addr = (b << 16) | (h << 8) | l
+            if b == 0 or snes_addr == 0xFFFFFF:
                 res = (None, "UNCLAIMED_OOSG")
                 self._sheet_cache[key] = res
                 return res
-            snes_addr = (b << 16) | (h << 8) | l
         else:
+            if not (0 <= sid < 0x100) or self.oosg.global_lo_pc + sid >= len(self.rom):
+                res = (None, f"GLOBAL_SHEET_OOB:${sid:02X}")
+                self._sheet_cache[key] = res
+                return res
             b = self.rom[self.oosg.global_bank_pc + sid]
             h = self.rom[self.oosg.global_hi_pc + sid]
             l = self.rom[self.oosg.global_lo_pc + sid]
@@ -667,7 +698,7 @@ class OverworldTileIntegrityAuditor:
         """Run all integrity checks on a single physical map $00-$BF."""
         findings: list[Finding] = []
         parent, sz = self.ctx.parent_and_size(map_id)
-        world = self.map_world(map_id)
+        world = self.oosg_world(map_id)
         is_sky = map_id in SKY_MAPS
         gfx, anim = self.resolve_map_gfx(map_id)
         grid = self.ctx.screen_grid(map_id)
@@ -720,12 +751,18 @@ class OverworldTileIntegrityAuditor:
                     pal_states.append((st_name, cg, pm))
 
         # Build 64x64 Tile8 collision grid and collect unique placed Tile16s
-        sub_tt = [[0] * 64 for _ in range(64)]
+        world_table = self.ctx.world_tile16_tables.get(map_id // 0x40, self.ctx.tile16_table)
+        table_len = len(world_table)
+        oor_tids: set[int] = set()
+        sub_tt = [[-1] * 64 for _ in range(64)]
         tile_coords: dict[int, list[tuple[int, int]]] = defaultdict(list)
         for ty in range(32):
             for tx in range(32):
                 tid = grid[ty][tx]
                 tile_coords[tid].append((tx, ty))
+                if (map_id, tid) not in self.ctx.page_tile16 and not (0 <= tid < table_len):
+                    oor_tids.add(tid)
+                    continue
                 ws = self.ctx.tile16_words(map_id, tid)
                 sub_tt[ty * 2][tx * 2] = self.map_tile_type(map_id, ws[0])
                 sub_tt[ty * 2][tx * 2 + 1] = self.map_tile_type(map_id, ws[1])
@@ -747,12 +784,11 @@ class OverworldTileIntegrityAuditor:
         cgram0_leaks: list[dict[str, Any]] = []
 
         out_of_range_hits: list[dict[str, Any]] = []
-        world_table = self.ctx.world_tile16_tables.get(map_id // 0x40, self.ctx.tile16_table)
         for tid, coords in sorted(tile_coords.items()):
-            if (map_id, tid) not in self.ctx.page_tile16 and not (0 <= tid < len(world_table)):
+            if tid in oor_tids:
                 out_of_range_hits.append({
-                    "tile16": f"0x{tid:03X}",
-                    "table_len": len(world_table),
+                    "tile16": f"0x{tid:03X}" if tid >= 0 else str(tid),
+                    "table_len": table_len,
                     "count": len(coords),
                     "sample": [f"({x},{y})" for x, y in coords[:4]],
                 })
@@ -924,6 +960,8 @@ class OverworldTileIntegrityAuditor:
         for ty in range(32):
             for tx in range(32):
                 tid = grid[ty][tx]
+                if tid in oor_tids:
+                    continue
                 tts = [
                     sub_tt[ty * 2][tx * 2],
                     sub_tt[ty * 2][tx * 2 + 1],
@@ -971,7 +1009,7 @@ class OverworldTileIntegrityAuditor:
         for hit in out_of_range_hits:
             findings.append(Finding(
                 "ERROR", "T16_ID_OUT_OF_RANGE", map_id,
-                f"Placed Tile16 {hit['tile16']} (x{hit['count']}) exceeds table length {hit['table_len']}",
+                f"Placed Tile16 {hit['tile16']} (x{hit['count']}) out of range for table length {hit['table_len']}",
                 hit,
             ))
         for (st_name, pal, half), tids in sorted(zero_halfrow_hits.items()):
@@ -1061,6 +1099,7 @@ class OverworldTileIntegrityAuditor:
         return summary, findings
 
     def audit_maps(self, map_ids: list[int]) -> dict[str, Any]:
+        t0 = time.perf_counter()
         summaries: list[dict[str, Any]] = []
         all_findings: list[Finding] = []
         for m in map_ids:
@@ -1071,8 +1110,10 @@ class OverworldTileIntegrityAuditor:
         warn_cnt = sum(1 for f in all_findings if f.severity == "WARN")
         return {
             "oosg_v1_present": self.oosg.present,
+            "oosg_version": self.oosg.version if self.oosg.present else 0,
             "tile_type_source": self.tile_type_source,
             "maps_checked": len(map_ids),
+            "elapsed_sec": round(time.perf_counter() - t0, 3),
             "error_count": err_cnt,
             "warning_count": warn_cnt,
             "maps": summaries,
@@ -1311,9 +1352,13 @@ def apply_baseline_ratchet(
             json.dumps({"schema": "oracle.ow_tile_integrity_baseline.v1", "keys": current_keys}, indent=2) + "\n",
             encoding="utf-8",
         )
-    if baseline_path is not None and baseline_path.is_file():
+    if baseline_path is not None:
+        if not baseline_path.is_file():
+            raise FileNotFoundError(f"Baseline file not found: {baseline_path}")
         base_doc = json.loads(baseline_path.read_text(encoding="utf-8"))
-        base_keys = set(base_doc.get("keys", []))
+        if not isinstance(base_doc, dict) or not isinstance(base_doc.get("keys", []), list):
+            raise ValueError(f"Invalid baseline JSON structure in {baseline_path}")
+        base_keys = {str(k) for k in base_doc.get("keys", [])}
         new_findings = [f for f in findings if _finding_key(f) not in base_keys]
         resolved_keys = sorted(base_keys - set(current_keys))
         report["ratchet"] = {
@@ -1322,6 +1367,7 @@ def apply_baseline_ratchet(
             "new_count": len(new_findings),
             "new_error_count": sum(1 for f in new_findings if f.get("severity") == "ERROR"),
             "resolved_count": len(resolved_keys),
+            "resolved_keys": resolved_keys,
             "new_findings": new_findings,
         }
     return report
@@ -1349,6 +1395,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--z3ed", type=Path, default=None, help="Path to z3ed binary for --render-collision-overlay")
     ap.add_argument("--project-context", type=Path, default=None, help="Path to .yaze project context for Bank $45 z3ed rendering")
     args = ap.parse_args(argv)
+    if args.write_baseline and args.baseline is None:
+        ap.error("--write-baseline requires --baseline <path>")
 
     rom_bytes = sic.load_rom_bytes(args.rom)
     auditor = OverworldTileIntegrityAuditor(
@@ -1362,7 +1410,11 @@ def main(argv: list[str] | None = None) -> int:
     map_ids = parse_map_list(args.region, args.maps)
     report = auditor.audit_maps(map_ids)
     if args.baseline is not None:
-        report = apply_baseline_ratchet(report, args.baseline, write_baseline=args.write_baseline)
+        try:
+            report = apply_baseline_ratchet(report, args.baseline, write_baseline=args.write_baseline)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"check_overworld_tile_integrity: {exc}", file=sys.stderr)
+            return 2
 
     if args.render_collision_overlay is not None:
         render_collision_overlay_sheet(
@@ -1383,21 +1435,34 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, indent=2))
     else:
+        oosg_ver = report.get("oosg_version", 1 if report.get("oosg_v1_present") else 0)
+        oosg_lbl = f"v{oosg_ver}" if oosg_ver else "OFF"
         print(
             f"[*] Overworld Tile Integrity ({args.rom.name}): "
-            f"{report['maps_checked']} maps | OOSG_v1={report['oosg_v1_present']} | "
+            f"{report['maps_checked']} maps | OOSG={oosg_lbl} | "
             f"tt_src={report['tile_type_source']} | "
-            f"errors={report['error_count']} warnings={report['warning_count']}"
+            f"errors={report['error_count']} warnings={report['warning_count']} | "
+            f"elapsed={report.get('elapsed_sec', 0.0):.2f}s"
         )
-        for m in report["maps"]:
-            status = "PASS" if m["errors"] == 0 else "FAIL"
+        if "ratchet" in report:
+            r = report["ratchet"]
             print(
-                f"  [{status}] {m['map']} (p={m['parent']} w={m['world']} anim={m['anim']} "
-                f"pal={m['palette']['main']}/{m['palette']['pset']}): "
-                f"{m['errors']}E {m['warnings']}W"
+                f"    Ratchet ({r['baseline']}): baselined={r['baselined_count']} "
+                f"new={r['new_count']} (new_errors={r['new_error_count']}) "
+                f"resolved={r['resolved_count']}"
             )
-        for f in report["findings"]:
-            print(f"    [{f['severity']}] {f['map']} {f['code']}: {f['message']}")
+            for f in r["new_findings"]:
+                print(f"    [NEW {f['severity']}] {f['map']} {f['code']}: {f['message']}")
+        else:
+            for m in report["maps"]:
+                status = "PASS" if m["errors"] == 0 else "FAIL"
+                print(
+                    f"  [{status}] {m['map']} (p={m['parent']} w={m['world']} anim={m['anim']} "
+                    f"pal={m['palette']['main']}/{m['palette']['pset']}): "
+                    f"{m['errors']}E {m['warnings']}W"
+                )
+            for f in report["findings"]:
+                print(f"    [{f['severity']}] {f['map']} {f['code']}: {f['message']}")
 
     if "ratchet" in report:
         if report["ratchet"]["new_error_count"] > 0:
