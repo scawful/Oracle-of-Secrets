@@ -1,0 +1,37 @@
+{
+  "schema": "oracle.render_parity_baseline.v1",
+  "stub": true,
+  "stub_note": "EMPTY STUB (entries is {}). Do not wire --baseline into CI/gates until populated from allow-listed cold_boot_earned captures carrying a 64-hex rom_sha256 and input_tape on the current verified ROM; diagnostic_injected, unverified_offline, and all other modes are excluded.",
+  "emulator_proof": "unrun_empty_stub",
+  "rom_sha256": null,
+  "render_rom_sha256": null,
+  "z3ed_version": null,
+  "pixel_threshold": 8,
+  "match_threshold_pct": 0.25,
+  "default_tolerance_pct": 0.5,
+  "default_rooms": [
+    "0x04A",
+    "0x05F",
+    "0x056",
+    "0x0CA",
+    "0x028",
+    "0x0DB",
+    "0x084",
+    "0x098",
+    "0x0D6",
+    "0x090"
+  ],
+  "default_maps": [
+    "0x00",
+    "0x0B",
+    "0x0E",
+    "0x11",
+    "0x23",
+    "0x30",
+    "0x33",
+    "0x36",
+    "0x40",
+    "0x63"
+  ],
+  "entries": {}
+}
