@@ -336,7 +336,7 @@ def _verify_input_tape_evidence(
     Returns (normalized_tape_str, actual_tape_sha256, error_reason).
     On success, error_reason is "" and actual_tape_sha256 is the lowercase
     SHA-256 hex digest of the tape file bytes (matching
-    Scripts/QA/sprite_contact_sheet.py:2111,2470,2642-2643).
+    Scripts/QA/sprite_contact_sheet.py:2108,2467,2639-2640).
     """
     norm_tape = _normalize_input_tape(raw_tape)
     if norm_tape is None:
