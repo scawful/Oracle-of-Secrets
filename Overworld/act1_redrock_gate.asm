@@ -16,7 +16,9 @@
 ; Overworld/courage_island_gate.asm. The map data in the ROM is not changed.
 ; Pegasus Boots arrive in Act I (between D2 and D3) and break $57 rock piles,
 ; so the gate uses the $55 boulder: dashing bonks off it and lifting it needs
-; the Glove, which comes after D5.
+; the Power Glove, which is in Shrine of Power beyond this rock. (Older notes
+; said the Glove comes after D5. With the gate off, Shrine of Power and its Glove
+; are reachable once Link has the Lamp (D1) and Feather (D2).)
 ;
 ; Lifting: with the Power Glove (big gray rock, glove level 1) the vanilla lift
 ; handler (Overworld_HandleLiftableTiles -> SmashRockPile_fromLift) replaces
