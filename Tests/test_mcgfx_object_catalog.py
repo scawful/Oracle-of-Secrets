@@ -2,6 +2,8 @@
 """Unit and integration tests for Scripts/Generate/mcgfx_object_catalog.py."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -573,6 +575,219 @@ class McgfxObjectCatalogTests(unittest.TestCase):
                     {p.resolve() for p in existing},
                     {ref_png.resolve(), disasm_png.resolve(), home_png.resolve(), repo_png.resolve()},
                 )
+
+    def test_nudge_dry_run_leaves_catalog_and_png_untouched_and_control_writes(self) -> None:
+        """Example: --nudge --dry-run reports new bbox and writes nothing; control: --nudge writes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            sheet = tdir / "sheet.png"
+            sim = Image.new("RGB", (48, 48), (255, 0, 255))
+            for y in range(8, 40):
+                for x in range(16, 40):
+                    sim.putpixel((x, y), (64, 144, 96))
+            sim.save(sheet)
+
+            rebuilt = tdir / "nested" / "obj1.png"
+            cat_path = tdir / "sample_catalog.json"
+            cat_doc = {
+                "schema_version": 1,
+                "sheet_inventory": {"sheet.png": {"path": str(sheet)}},
+                "objects": [
+                    {
+                        "id": "obj1",
+                        "source_sheet": "sheet.png",
+                        "category": "ladders",
+                        "name": "Sample Ladder",
+                        "bbox": [8, 8, 32, 32],
+                        "tile_dims": [4, 4],
+                        "h_sym": 0.0,
+                        "v_sym": 0.0,
+                        "alttp_target_classes": ["ow:ladder"],
+                        "rebuilt_png": str(rebuilt),
+                        "notes": "test",
+                        "symmetry_mode": "full",
+                        "alignment_note": "initially padded",
+                        "rebuild_spec": {"bg_mode": "magenta_exact"},
+                    }
+                ],
+            }
+            cat_path.write_text(json.dumps(cat_doc, indent=2) + "\n", encoding="utf-8")
+            raw_before = cat_path.read_bytes()
+
+            # Example 1: --nudge --dry-run --json reports new bbox without creating dir/PNG or editing JSON
+            out_json = io.StringIO()
+            with contextlib.redirect_stdout(out_json):
+                rc_dry = moc.main(
+                    ["--dir", str(tdir), "--nudge", "sample_catalog", "obj1", "8", "0", "-8", "0", "--dry-run", "--json"]
+                )
+            self.assertEqual(rc_dry, 0)
+            self.assertEqual(cat_path.read_bytes(), raw_before)
+            self.assertFalse(rebuilt.exists())
+            self.assertFalse(rebuilt.parent.exists())
+            payload = json.loads(out_json.getvalue())
+            self.assertTrue(payload["dry_run"])
+            self.assertEqual(payload["old_bbox"], [8, 8, 32, 32])
+            self.assertEqual(payload["new_bbox"], [16, 8, 24, 32])
+            self.assertEqual(payload["tile_dims"], [3, 4])
+
+            # Example 2: --nudge --dry-run text output leaves an existing PNG byte-identical
+            rebuilt.parent.mkdir(parents=True, exist_ok=True)
+            sentinel = b"existing-png-sentinel"
+            rebuilt.write_bytes(sentinel)
+            out_txt = io.StringIO()
+            with contextlib.redirect_stdout(out_txt):
+                rc_dry_txt = moc.main(
+                    ["--dir", str(tdir), "--dry-run", "--nudge", "sample_catalog", "obj1", "8", "0", "-8", "0"]
+                )
+            self.assertEqual(rc_dry_txt, 0)
+            self.assertIn("dry-run: would nudge", out_txt.getvalue())
+            self.assertEqual(cat_path.read_bytes(), raw_before)
+            self.assertEqual(rebuilt.read_bytes(), sentinel)
+
+            # Unsupported combination: --rebuild-entry --dry-run exits 2 without writing
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                with self.assertRaises(SystemExit) as cm:
+                    moc.main(["--dir", str(tdir), "--rebuild-entry", "sample_catalog", "obj1", "--dry-run"])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertEqual(cat_path.read_bytes(), raw_before)
+            self.assertEqual(rebuilt.read_bytes(), sentinel)
+
+            # Control: --nudge without --dry-run still writes catalog and rebuilds PNG
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc_write = moc.main(["--dir", str(tdir), "--nudge", "sample_catalog", "obj1", "8", "0", "-8", "0"])
+            self.assertEqual(rc_write, 0)
+            self.assertNotEqual(cat_path.read_bytes(), raw_before)
+            updated = json.loads(cat_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated["objects"][0]["bbox"], [16, 8, 24, 32])
+            self.assertEqual(updated["objects"][0]["tile_dims"], [3, 4])
+            with Image.open(rebuilt) as rim:
+                self.assertEqual(rim.size, (24, 32))
+
+    def test_pruned_worktree_recovery_and_non_donor_provenance_exclusion(self) -> None:
+        """Pruned worktree paths normalize to repo-relative without expanding provenance donors."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # Non-canonical checkout dirname simulates git-archive scratch verification dirs
+            repo_root = base / "rev415"
+            cat_dir = repo_root / "Data/graphics/mcgfx_catalog"
+            cat_dir.mkdir(parents=True)
+            fake_home = base / "home"
+            reflib = fake_home / "Zelda/ReferenceLibrary"
+
+            hos_png = repo_root / "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png"
+            maw_png = repo_root / "Data/graphics/npcs/eon_jabu_maw.png"
+            local_png = repo_root / "Data/graphics/local_sheet.png"
+            ext_png = reflib / "sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png"
+            for p in (hos_png, maw_png, local_png, ext_png):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (16, 16), (48, 80, 112)).save(p)
+
+            pruned_hos = (
+                "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/"
+                "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png"
+            )
+            pruned_maw = (
+                "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/"
+                "Data/graphics/npcs/eon_jabu_maw.png"
+            )
+            pruned_missing = (
+                "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/"
+                "Data/graphics/editable/missing_kit/missing.png"
+            )
+
+            cat_path = cat_dir / "gbc_abyss_root_catalog.json"
+            cat_doc = {
+                "schema_version": 1,
+                "sheet_inventory": {
+                    "light_world_root": [
+                        {"id": "hos_timber_a_editable", "path": pruned_hos},
+                        {
+                            "id": "ext_donor",
+                            "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+                        },
+                    ],
+                    "eon_abyss_gbc": [
+                        {"id": "eon_jabu_maw", "path": pruned_maw},
+                        {"id": "missing_wt", "path": pruned_missing},
+                        {"id": "repo_local", "path": "Data/graphics/local_sheet.png"},
+                    ],
+                },
+                "objects": [],
+            }
+            cat_path.write_text(json.dumps(cat_doc, indent=2) + "\n", encoding="utf-8")
+
+            clean_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in (
+                    "ORACLES_DISASM",
+                    "OOS_ORACLES_DISASM",
+                    "OOS_REFERENCE_LIBRARY",
+                    "OOS_THIRD_PARTY",
+                    "OOS_AFS_PROJECT",
+                )
+            }
+            clean_env["HOME"] = str(fake_home)
+
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                existing_before, missing_before = gp.collect_donor_pngs(
+                    repo_root,
+                    use_mcgfx_catalog=True,
+                    reflib=reflib,
+                    home=fake_home,
+                )
+                self.assertEqual(len(missing_before), 3)
+
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = moc.main(["--dir", str(cat_dir), "--root", str(repo_root), "--normalize-paths"])
+                self.assertEqual(rc, 0)
+
+                updated = json.loads(cat_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    updated["sheet_inventory"]["light_world_root"][0]["path"],
+                    "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+                )
+                self.assertEqual(
+                    updated["sheet_inventory"]["eon_abyss_gbc"][0]["path"],
+                    "Data/graphics/npcs/eon_jabu_maw.png",
+                )
+                # Control: pruned worktree path whose target is absent in repo stays untouched
+                self.assertEqual(
+                    updated["sheet_inventory"]["eon_abyss_gbc"][1]["path"],
+                    pruned_missing,
+                )
+                # Idempotent on second pass
+                self.assertEqual(moc.normalize_catalog_paths(updated, repo_root=repo_root, home=fake_home), 0)
+
+                # Inventory-ID lookup now resolves directly to the repo assets
+                self.assertEqual(
+                    moc.resolve_source_sheet_path(
+                        updated, "hos_timber_a_editable", repo_root=repo_root, home=fake_home
+                    ).resolve(),
+                    hos_png.resolve(),
+                )
+                self.assertEqual(
+                    moc.resolve_source_sheet_path(
+                        updated, "eon_jabu_maw", repo_root=repo_root, home=fake_home
+                    ).resolve(),
+                    maw_png.resolve(),
+                )
+
+                # Provenance donor set is identical (repo editable/npcs excluded)
+                existing_after, missing_after = gp.collect_donor_pngs(
+                    repo_root,
+                    use_mcgfx_catalog=True,
+                    reflib=reflib,
+                    home=fake_home,
+                )
+                self.assertEqual(existing_after, existing_before)
+                self.assertEqual(
+                    {p.resolve() for p in existing_after},
+                    {ext_png.resolve(), local_png.resolve()},
+                )
+                self.assertEqual(len(missing_after), 1)
 
 
 if __name__ == "__main__":

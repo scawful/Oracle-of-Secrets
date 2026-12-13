@@ -99,7 +99,7 @@
       },
       {
         "id": "hos_timber_a_editable",
-        "path": "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+        "path": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
         "size": [
           128,
           104
@@ -141,7 +141,7 @@
       },
       {
         "id": "eon_jabu_maw",
-        "path": "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/npcs/eon_jabu_maw.png",
+        "path": "Data/graphics/npcs/eon_jabu_maw.png",
         "size": [
           96,
           128
