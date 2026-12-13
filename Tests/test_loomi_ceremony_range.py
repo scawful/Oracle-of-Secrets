@@ -64,6 +64,33 @@ class LoomiCeremonyRangeTests(unittest.TestCase):
             with self.subTest(room=room, press=False):
                 self.check_talk(room, 0, 0, False, press=False)
 
+    def test_one_time_greetings_use_the_whole_room(self):
+        for routine, radius, emote, greeted in (
+            ("SkyLoomi_AmbientTick", 40, 2, 0x88),
+            ("WindTribe_AmbientTick", 44, 1, 0x80),
+        ):
+            for dx, dy in ((-288, 288), (256, 0), (0, -256), (radius, 0),
+                           (0, -radius), (-radius + 1, radius - 1), (1, -1)):
+                with self.subTest(routine=routine, dx=dx, dy=dy):
+                    cpu = FullRomCpu(self.lib, self.rom, self.labels)
+                    try:
+                        slot = 3
+                        cpu.put(0x1A, slot)
+                        cpu.put(0x0D10 + slot, 0x00)
+                        cpu.put(0x0D30 + slot, 0x1F)
+                        cpu.put(0x0D00 + slot, 0xFF)
+                        cpu.put(0x0D20 + slot, 0x25)
+                        cpu.word(0x22, 0x1F00 + dx)
+                        cpu.word(0x20, 0x25FF + dy)
+                        cpu.call(routine, x=slot, db=0x32)
+                        near = max(abs(dx), abs(dy)) < radius
+                        self.assertEqual(cpu.get(0x0EB0 + slot), greeted if near else 0)
+                        self.assertEqual(cpu.get(0x7FF7A0), emote if near else 0)
+                        self.assertEqual(cpu.cpu.x, slot)
+                        self.assertFalse(cpu.bad_writes)
+                    finally:
+                        cpu.close()
+
 
 if __name__ == "__main__":
     unittest.main()
