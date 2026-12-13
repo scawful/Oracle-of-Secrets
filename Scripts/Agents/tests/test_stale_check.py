@@ -71,6 +71,12 @@ class Heartbeat(unittest.TestCase):
         out = sc.check_heartbeat(old, relay, NOW)
         self.assertTrue(any("silent" in f["detail"] for f in out))
         self.assertTrue(any(f["subject"] == "relay-goals:director" for f in out))
+        # Relay row 373 format: exception text after the class name, either quote style.
+        for line in ("2026-12-13T17:25:07+00:00 [('tester', 'Active'), ('director', 'ValueError: Finish the draft first.')]",
+                     "2026-12-13T17:25:07+00:00 [('tester', 'Active'), ('director', \"ValueError: Claude's session has changed.\")]"):
+            hits = [f for f in sc.check_heartbeat(old[-1:], [line], NOW) if f["subject"] == "relay-goals:director"]
+            self.assertEqual(len(hits), 1, line)
+            self.assertIn("ValueError: ", hits[0]["detail"])
         healthy = ["2026-12-13T15:25:07+00:00 [('tester', 'Active'), ('director', 'Reply received')]"]
         self.assertEqual([f for f in sc.check_heartbeat(old[-1:], healthy, NOW) if f["subject"].startswith("relay")], [])
 

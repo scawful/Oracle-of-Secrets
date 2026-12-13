@@ -249,7 +249,11 @@ def check_heartbeat(lines: list[str], relay_lines: list[str], now, max_silent_mi
                            f"{streak} run(s) without a dispatch; last: {result[:120]}", streak=streak))
     if relay_lines:
         tail = relay_lines[-1]
-        bad = re.findall(r"\('(\w+)', '([A-Za-z]*Error|Queue check skipped[^']*|Relay queue check failed)'\)", tail)
+        # Error cells are the bare class name ('ValueError') or, after Relay QUEUE row 373,
+        # 'ValueError: <message>' (repr switches to double quotes when the message holds a ').
+        bad = [(who, err) for who, _q, err in re.findall(
+            r"\('(\w+)', (['\"])([A-Za-z]*Error(?:: (?:(?!\2).)*)?|Queue check skipped(?:(?!\2).)*|"
+            r"Relay queue check failed)\2\)", tail)]
         if "Queue check skipped" in tail or "Relay queue check failed" in tail:
             bad.append(("relay", tail.split(" ", 1)[-1][:80]))
         for who, err in bad:
