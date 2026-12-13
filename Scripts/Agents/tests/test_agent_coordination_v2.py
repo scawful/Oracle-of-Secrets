@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
@@ -518,6 +519,306 @@ class AgentCoordinationV2Tests(unittest.TestCase):
             self.assertEqual(last_ev["previous_closed_by"], "alice")
             self.assertEqual(last_ev["status"], "superseded")
             self.assertEqual(last_ev["owner"], "bob")
+
+    def test_oos_coord_handoff_refuses_existing_done_id(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-hdone")
+
+            rc_cl, _, err_cl = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-hdone",
+                "--owner",
+                "alice",
+                "--status",
+                "done",
+                "--note",
+                "verified complete",
+                "--result-path",
+                "scratchpad/done.md",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_cl, 0, err_cl)
+
+            state_path = coord_dir / "state.json"
+            events_path = coord_dir / "events.jsonl"
+            state_before = state_path.read_bytes()
+            events_before = events_path.read_bytes()
+
+            rc_dup, out_dup, err_dup = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hdone",
+                "--from",
+                "bob",
+                "--to",
+                "any",
+                "--next",
+                "review",
+                "--topic",
+                "retry",
+                "--summary",
+                "accidental id reuse",
+                now="2026-12-13T19:05:00Z",
+            )
+            self.assertEqual(rc_dup, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_dup, "")
+            self.assertIn("done", err_dup)
+            self.assertIn("alice", err_dup)
+            self.assertIn("--force", err_dup)
+            self.assertEqual(state_path.read_bytes(), state_before)
+            self.assertEqual(events_path.read_bytes(), events_before)
+
+            rc_json, out_json, err_json = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hdone",
+                "--from",
+                "bob",
+                "--to",
+                "any",
+                "--next",
+                "review",
+                "--topic",
+                "retry",
+                "--summary",
+                "accidental id reuse",
+                "--json",
+                now="2026-12-13T19:06:00Z",
+            )
+            self.assertEqual(rc_json, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_json, "")
+            payload = json.loads(err_json)
+            self.assertFalse(payload["ok"])
+            self.assertEqual(payload["reason"], "already_exists")
+            self.assertEqual(payload["id"], "t-hdone")
+            self.assertEqual(payload["status"], "done")
+            self.assertEqual(payload["closed_by"], "alice")
+            self.assertEqual(state_path.read_bytes(), state_before)
+            self.assertEqual(events_path.read_bytes(), events_before)
+
+    def test_oos_coord_handoff_refuses_existing_open_and_claimed_id(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-hopen")
+
+            state_path = coord_dir / "state.json"
+            events_path = coord_dir / "events.jsonl"
+            state_open = state_path.read_bytes()
+            events_open = events_path.read_bytes()
+
+            rc_open, out_open, err_open = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hopen",
+                "--from",
+                "bob",
+                "--next",
+                "fix",
+                "--topic",
+                "dup-open",
+                "--summary",
+                "duplicate open id",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_open, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_open, "")
+            self.assertIn("open", err_open)
+            self.assertIn("lane-a", err_open)
+            self.assertIn("--force", err_open)
+            self.assertEqual(state_path.read_bytes(), state_open)
+            self.assertEqual(events_path.read_bytes(), events_open)
+
+            rc_pu, _, err_pu = self._run_coord_capture(
+                coord_dir,
+                "pickup",
+                "--id",
+                "t-hopen",
+                "--owner",
+                "dave",
+                now="2026-12-13T19:02:00Z",
+            )
+            self.assertEqual(rc_pu, 0, err_pu)
+            state_claimed = state_path.read_bytes()
+            events_claimed = events_path.read_bytes()
+
+            rc_clm, out_clm, err_clm = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hopen",
+                "--from",
+                "bob",
+                "--next",
+                "fix",
+                "--topic",
+                "dup-claimed",
+                "--summary",
+                "duplicate claimed id",
+                now="2026-12-13T19:03:00Z",
+            )
+            self.assertEqual(rc_clm, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_clm, "")
+            self.assertIn("claimed", err_clm)
+            self.assertIn("dave", err_clm)
+            self.assertIn("--force", err_clm)
+            self.assertEqual(state_path.read_bytes(), state_claimed)
+            self.assertEqual(events_path.read_bytes(), events_claimed)
+
+    def test_oos_coord_handoff_allows_new_id_control(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-hnew-1")
+
+            rc, out, err = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hnew-2",
+                "--from",
+                "carol",
+                "--to",
+                "dave",
+                "--next",
+                "verify",
+                "--topic",
+                "fresh-id",
+                "--summary",
+                "distinct ticket id works",
+                "--json",
+                now="2026-12-13T19:02:00Z",
+            )
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(err, "")
+            data = json.loads(out)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["handoff"]["id"], "t-hnew-2")
+            self.assertEqual(data["handoff"]["status"], "open")
+            self.assertEqual(data["handoff"]["from"], "carol")
+
+            state = json.loads((coord_dir / "state.json").read_text(encoding="utf-8"))
+            self.assertIn("t-hnew-1", state["handoffs"])
+            self.assertIn("t-hnew-2", state["handoffs"])
+
+    def test_oos_coord_handoff_force_replaces_existing_done_ticket(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-hforce")
+
+            rc_cl, _, err_cl = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-hforce",
+                "--owner",
+                "alice",
+                "--status",
+                "done",
+                "--note",
+                "first close",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_cl, 0, err_cl)
+
+            rc_force, out_force, err_force = self._run_coord_capture(
+                coord_dir,
+                "handoff",
+                "--id",
+                "t-hforce",
+                "--from",
+                "bob",
+                "--to",
+                "carol",
+                "--next",
+                "fix",
+                "--topic",
+                "reopen",
+                "--summary",
+                "forced replacement",
+                "--force",
+                "--json",
+                now="2026-12-13T19:05:00Z",
+            )
+            self.assertEqual(rc_force, 0, err_force)
+            self.assertEqual(err_force, "")
+            data = json.loads(out_force)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["handoff"]["status"], "open")
+            self.assertEqual(data["handoff"]["from"], "bob")
+            self.assertEqual(data["handoff"]["summary"], "forced replacement")
+            self.assertIsNone(data["handoff"]["closed_at"])
+            self.assertNotIn("closed_by", data["handoff"])
+
+            state = json.loads((coord_dir / "state.json").read_text(encoding="utf-8"))
+            ticket = state["handoffs"]["t-hforce"]
+            self.assertEqual(ticket["status"], "open")
+            self.assertEqual(ticket["from"], "bob")
+            self.assertEqual(ticket["summary"], "forced replacement")
+            self.assertIsNone(ticket["closed_at"])
+
+            events = [
+                json.loads(line)
+                for line in (coord_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            last_ev = events[-1]
+            self.assertEqual(last_ev["event"], "handoff")
+            self.assertTrue(last_ev["forced"])
+            self.assertEqual(last_ev["previous_status"], "done")
+            self.assertEqual(last_ev["previous_closed_by"], "alice")
+            self.assertEqual(last_ev["data"]["id"], "t-hforce")
+
+    def test_promote_live_rom_load_sibling_registers_module_before_exec(self) -> None:
+        observed: list[bool] = []
+        orig_spec_from_file = promote_live_rom.importlib.util.spec_from_file_location
+
+        class _SpyLoader:
+            def __init__(self, inner: object, name: str) -> None:
+                self._inner = inner
+                self._name = name
+
+            def exec_module(self, module: object) -> None:
+                observed.append(sys.modules.get(self._name) is module)
+                self._inner.exec_module(module)
+
+            def __getattr__(self, attr: str) -> object:
+                return getattr(self._inner, attr)
+
+        def _wrapped_spec(name: str, location: object, *args: object, **kwargs: object):
+            spec = orig_spec_from_file(name, location, *args, **kwargs)
+            spec.loader = _SpyLoader(spec.loader, name)
+            return spec
+
+        saved = sys.modules.pop("editable_leak_guard", None)
+        try:
+            with mock.patch.object(
+                promote_live_rom.importlib.util,
+                "spec_from_file_location",
+                side_effect=_wrapped_spec,
+            ):
+                loaded = promote_live_rom._load_sibling("editable_leak_guard")
+            self.assertEqual(observed, [True])
+            self.assertIs(sys.modules.get("editable_leak_guard"), loaded)
+            hook = loaded.DataHook(
+                name="Demo",
+                file="demo.asm",
+                line=1,
+                snes=0x008010,
+                pc=0x10,
+                size=4,
+                size_known=True,
+            )
+            self.assertEqual(hook.end, 0x14)
+        finally:
+            if saved is None:
+                sys.modules.pop("editable_leak_guard", None)
+            else:
+                sys.modules["editable_leak_guard"] = saved
 
     def test_native_session_farm_first_routing(self) -> None:
         fake_free = _FakeFarm({"mm": {"slots": [{"busy": False}, {"busy": True}]}})
