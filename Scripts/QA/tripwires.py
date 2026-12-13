@@ -3,26 +3,41 @@
 
 Detects engine crashes, wild execution, SPC hangs, OAM buffer overflows,
 unexpected BGSET1 ($0AA1) or layer ($EE) mutations, and sudden HP drops.
-Two opt-in rules (off by default, enabled by Scripts/QA/monkey_fuzz.py) catch
-softlocks: `stuck` (Link frozen in play while the pad pushes every direction)
-and `black_screen` (forced blank / zero brightness held too long).
+Opt-in rules (all off by default):
+  - `stuck` (Link frozen in play while the pad pushes every direction)
+  - `black_screen` (forced blank / zero brightness held too long)
+  - `lag_streak` (consecutive game-loop lag frames in gameplay-family modules)
+  - `offscreen_oam` (non-parked OAM outside 0..255 x 24..216 in settled play)
+  - `sprite_sheet_mismatch` (newly spawned sprite's required Page-1 sheet missing
+    from VRAM, reusing Scripts/QA/scene_check.py slot matching)
 On the first hit, stops execution cleanly, saves an emulator state, dumps
 the recent 24-bit PC trail + 128 KiB WRAM snapshot, and reports the named
 tripwire.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import sys
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 PLAYABLE_MODULES = frozenset((0x07, 0x09, 0x0B))
+# Gameplay-family modules (matches Scripts/Lua/tripwires.lua L328):
+# playable (0x07/0x09/0x0B), load modules (0x06/0x08/0x0A), menu/interface
+# (0x0E), spotlight/fall/mirror transitions (0x0F/0x10/0x11/0x15).
+GAMEPLAY_FAMILY_MODULES = frozenset((0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0E, 0x0F, 0x10, 0x11, 0x15))
+SPRITE_LOAD_MODULES = frozenset((0x06, 0x08, 0x0A))
 
 # WRAM addresses checked per frame
 WRAM_MODULE = 0x7E0010
 WRAM_SUB = 0x7E0011
+WRAM_FRAME_1A = 0x7E001A
+WRAM_INDOORS = 0x7E001B
 WRAM_TACT_STAIR = 0x7E0058
 WRAM_HDOOR = 0x7E0062
 WRAM_AREA = 0x7E008A
@@ -31,11 +46,15 @@ WRAM_LAYER_EE = 0x7E00EE
 WRAM_TACT_AUTO_STAIR = 0x7E02C0
 WRAM_STAIR_STEP = 0x7E0464
 WRAM_BGSET1 = 0x7E0AA1
+WRAM_SPRSET1 = 0x7E0AA3
+WRAM_SPR_STATE = 0x7E0DD0
+WRAM_SPR_ID = 0x7E0E20
 WRAM_LINK_Y = 0x7E0020
 WRAM_LINK_X = 0x7E0022
 WRAM_MSG_SUB = 0x7E1CD8
 SRAM_MAX_HP = 0x7EF36C
 SRAM_CUR_HP = 0x7EF36D
+SRAM_GAME_STATE = 0x7EF3C5
 
 # Vanilla ALTTP SPC handshake spin loop ($00:8891-$00:8894, FastROM mirror $80:8891-$80:8894)
 SPC_HANDSHAKE_START = 0x008891
@@ -59,6 +78,9 @@ TRIPWIRE_EE_UNEXPECTED_CHANGE = "ee_unexpected_change"
 TRIPWIRE_HP_DROP = "hp_drop"
 TRIPWIRE_STUCK = "stuck"
 TRIPWIRE_BLACK_SCREEN = "black_screen"
+TRIPWIRE_LAG_STREAK = "lag_streak"
+TRIPWIRE_OFFSCREEN_OAM = "offscreen_oam"
+TRIPWIRE_SPRITE_SHEET_MISMATCH = "sprite_sheet_mismatch"
 
 # Controller direction bits (lakesnes BUTTON_BITS: UP=4, DOWN=5, LEFT=6, RIGHT=7).
 DIRECTION_BITS = {"UP": 1 << 4, "DOWN": 1 << 5, "LEFT": 1 << 6, "RIGHT": 1 << 7}
@@ -66,6 +88,24 @@ DIRECTION_BITS = {"UP": 1 << 4, "DOWN": 1 << 5, "LEFT": 1 << 6, "RIGHT": 1 << 7}
 # Modules where a dark screen is part of normal flow (title/intro, attract demo,
 # ending). Every other module must light the screen within the limit.
 BLACK_SCREEN_EXEMPT_MODULES = frozenset((0x00, 0x14, 0x1A))
+
+# Off-screen OAM defaults (matches L328 Scripts/Lua/tripwires.lua & AGENTS.md rule 4).
+OAM_DEFAULT_X_MIN = 0
+OAM_DEFAULT_X_MAX = 255
+OAM_DEFAULT_Y_MIN = 24
+OAM_DEFAULT_Y_MAX = 216
+OAM_PARKED_Y_MIN = 0xE0          # ALTTP hides unused OAM slots at Y >= $E0 (usually $F0)
+OAM_LEFT_WRAP_X_MIN = -16        # 9-bit signed X in -16..-1 (x9 496..511): left-edge partial clip
+
+# Sprite-sheet mismatch constants (ALTTP sprite table + Data/qa/sprite_requirements.json).
+SPRITE_SLOT_COUNT = 16
+SPRITE_STATE_INIT = 0x08         # $7E0DD0: 0x08=init, 0x09=active, 0x0A=carried, 0x0B=frozen; <0x08=dead/poof/pit
+SPRITE_CUSTOM_SLOT_MIN_NONBLANK = 16  # matches Scripts/QA/scene_check.py custom_slot threshold
+SPRITE_BLOCKSET_PC = 0x005B57    # SheetsTable_AA3 ($00:DB57)
+SPRITE_REQUIREMENTS_SCHEMA = "oracle.sprite_requirements.v1"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SPRITE_REQUIREMENTS_PATH = REPO_ROOT / "Data" / "qa" / "sprite_requirements.json"
+_DEFAULT_SEA_ZORA_CAST_OW_AREAS = frozenset((0xA6,))
 
 
 def is_known_code_pc(
@@ -101,6 +141,449 @@ def is_cold_boot_wram_clear_pc(pc24: int) -> bool:
     """Return True if PC is inside vanilla ALTTP's cold-boot WRAM zero loop ($00/$80:87CB-87E5)."""
     masked = pc24 & 0x7FFFFF
     return COLD_BOOT_WRAM_CLEAR_START <= masked <= COLD_BOOT_WRAM_CLEAR_END
+
+
+def decode_oam_buffer(oam_bytes: bytes) -> list[dict[str, Any]]:
+    """Decode a raw 544-byte SNES OAM buffer (512 low + 32 high) into entry dicts."""
+    if len(oam_bytes) < 544:
+        raise ValueError(f"Expected at least 544 bytes of OAM data, got {len(oam_bytes)}")
+    entries: list[dict[str, Any]] = []
+    for i in range(128):
+        base = i * 4
+        x_lo = oam_bytes[base]
+        y = oam_bytes[base + 1]
+        tile = oam_bytes[base + 2]
+        props = oam_bytes[base + 3]
+        hi_byte = oam_bytes[512 + (i >> 2)]
+        hi_bits = (hi_byte >> ((i & 3) * 2)) & 0x03
+        x_msb = hi_bits & 0x01
+        large = bool(hi_bits & 0x02)
+        x9 = x_lo | (x_msb << 8)
+        entries.append({
+            "slot": i,
+            "x": x9 - 512 if x9 >= 256 else x9,
+            "x9": x9,
+            "y": y,
+            "tile": tile,
+            "props": props,
+            "large": large,
+        })
+    return entries
+
+
+def _normalize_oam_entry(entry: Any, fallback_slot: int) -> dict[str, Any]:
+    """Normalize an OamEntry object or dict to canonical {slot, x, x9, y, tile, large}."""
+    if isinstance(entry, dict):
+        slot = int(entry.get("slot", entry.get("index", fallback_slot)))
+        y = int(entry["y"]) & 0xFF
+        x9_raw = entry.get("x9")
+        x9 = (int(x9_raw) if x9_raw is not None else int(entry["x"])) & 0x1FF
+        tile = int(entry.get("tile", 0)) & 0xFF
+        large = bool(entry.get("large", False))
+    else:
+        slot = int(getattr(entry, "index", getattr(entry, "slot", fallback_slot)))
+        y = int(getattr(entry, "y")) & 0xFF
+        x9_raw = getattr(entry, "x9", None)
+        x9 = (int(x9_raw) if x9_raw is not None else int(getattr(entry, "x"))) & 0x1FF
+        tile = int(getattr(entry, "tile", 0)) & 0xFF
+        large = bool(getattr(entry, "large", False))
+    return {
+        "slot": slot,
+        "x": x9 - 512 if x9 >= 256 else x9,
+        "x9": x9,
+        "y": y,
+        "tile": tile,
+        "large": large,
+    }
+
+
+def _parse_hex_int(value: Any, field_name: str = "value") -> int:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, str):
+        s = value.strip()
+        if s.startswith(("0x", "0X")):
+            return int(s, 16)
+        if s.startswith("$"):
+            return int(s[1:], 16)
+    raise ValueError(f"{field_name}: expected hex string or int, got {value!r}")
+
+
+def _parse_sheet_frozenset(values: Any, field_name: str) -> frozenset[int]:
+    if not isinstance(values, list):
+        raise ValueError(f"{field_name}: expected list")
+    return frozenset(_parse_hex_int(v, field_name) for v in values)
+
+
+def _parse_alt_slot_spec(raw_alt: Any, field_name: str) -> tuple[int, frozenset[int]] | None:
+    if raw_alt is None:
+        return None
+    if not isinstance(raw_alt, dict):
+        raise ValueError(f"{field_name}: expected object or null")
+    return (int(raw_alt["slot"]), _parse_sheet_frozenset(raw_alt["allowed_sheets"], f"{field_name}.allowed_sheets"))
+
+
+def _load_sea_zora_cast_ow_areas(root: Path = REPO_ROOT) -> frozenset[int]:
+    szc_path = root / "Sprites" / "NPCs" / "sea_zora_cast.asm"
+    if szc_path.is_file():
+        try:
+            txt = szc_path.read_text(encoding="utf-8", errors="ignore")
+            m_tbl = re.search(r"SeaZoraCast_OwAreaTable:(.*?)SeaZoraCast_OwAreaTableEnd:", txt, re.S)
+            if m_tbl:
+                areas = frozenset(
+                    int(m.group(1), 16)
+                    for m in re.finditer(r"db\s+\$([0-9A-Fa-f]{2}),\s*!Sub_SeaZora_", m_tbl.group(1))
+                )
+                if areas:
+                    return areas
+        except OSError:
+            pass
+    return _DEFAULT_SEA_ZORA_CAST_OW_AREAS
+
+
+class SpriteSheetRequirements:
+    """Pure-Python sprite sheet requirement table backed by Data/qa/sprite_requirements.json.
+
+    Falls back to Scripts/Build/check_sprite_sheet_compat.py if the JSON file is absent.
+    """
+
+    def __init__(
+        self,
+        *,
+        page0: dict[int, str],
+        dynamic_vram: dict[int, str],
+        sheet_rules: dict[int, dict[str, Any]],
+        overrides: dict[int, list[dict[str, Any]]],
+        source: str,
+        sea_zora_areas: frozenset[int] = _DEFAULT_SEA_ZORA_CAST_OW_AREAS,
+    ):
+        self.page0 = page0
+        self.dynamic_vram = dynamic_vram
+        self.sheet_rules = sheet_rules
+        self.overrides = overrides
+        self.source = source
+        self.sea_zora_areas = sea_zora_areas
+
+    @classmethod
+    def from_json_doc(
+        cls,
+        doc: dict[str, Any],
+        *,
+        source: str = "inline",
+        sea_zora_areas: frozenset[int] | None = None,
+    ) -> SpriteSheetRequirements:
+        if not isinstance(doc, dict) or doc.get("schema") != SPRITE_REQUIREMENTS_SCHEMA:
+            raise ValueError(
+                f"Expected schema {SPRITE_REQUIREMENTS_SCHEMA!r}, got {doc.get('schema') if isinstance(doc, dict) else type(doc).__name__!r}"
+            )
+        sprites = doc.get("sprites")
+        if not isinstance(sprites, list):
+            raise ValueError("sprite requirements 'sprites' must be a list")
+
+        page0: dict[int, str] = {}
+        dynamic_vram: dict[int, str] = {}
+        sheet_rules: dict[int, dict[str, Any]] = {}
+        overrides: dict[int, list[dict[str, Any]]] = {}
+
+        for idx, entry in enumerate(sprites):
+            ctx = f"sprites[{idx}]"
+            sid = _parse_hex_int(entry["id"], f"{ctx}.id")
+            kind = entry.get("kind", "static_sheet")
+            name = str(entry["name"])
+            if kind == "page0":
+                page0[sid] = name
+            elif kind == "dynamic_vram":
+                dynamic_vram[sid] = name
+            else:
+                sheet_rules[sid] = {
+                    "name": name,
+                    "slot": int(entry["slot"]),
+                    "sheets": _parse_sheet_frozenset(entry["allowed_sheets"], f"{ctx}.allowed_sheets"),
+                    "scope": str(entry.get("scope", "both")),
+                    "alt_slot": _parse_alt_slot_spec(entry.get("alt_slot"), f"{ctx}.alt_slot"),
+                }
+            raw_ovs = entry.get("overrides") or []
+            if raw_ovs:
+                compiled_ovs: list[dict[str, Any]] = []
+                for oidx, ov in enumerate(raw_ovs):
+                    octx = f"{ctx}.overrides[{oidx}]"
+                    raw_when = ov["when"]
+                    when: dict[str, Any] = {}
+                    if "scope" in raw_when:
+                        when["scope"] = str(raw_when["scope"])
+                    if "context_ids" in raw_when:
+                        when["context_ids"] = frozenset(_parse_hex_int(x, f"{octx}.when.context_ids") for x in raw_when["context_ids"])
+                    if "context_min" in raw_when:
+                        when["context_min"] = _parse_hex_int(raw_when["context_min"], f"{octx}.when.context_min")
+                    if "context_max" in raw_when:
+                        when["context_max"] = _parse_hex_int(raw_when["context_max"], f"{octx}.when.context_max")
+                    if "phases" in raw_when:
+                        when["phases"] = frozenset(int(p) for p in raw_when["phases"])
+                    if "spr_gfx" in raw_when:
+                        when["spr_gfx"] = frozenset(_parse_hex_int(x, f"{octx}.when.spr_gfx") for x in raw_when["spr_gfx"])
+                    if "loaded_slot_not_in" in raw_when:
+                        lsn = raw_when["loaded_slot_not_in"]
+                        when["loaded_slot_not_in"] = (
+                            int(lsn["slot"]),
+                            _parse_sheet_frozenset(lsn["sheets"], f"{octx}.when.loaded_slot_not_in.sheets"),
+                        )
+                    if "contract_area" in raw_when:
+                        when["contract_area"] = str(raw_when["contract_area"])
+                    if "contract_area_set" in raw_when:
+                        when["contract_area_set"] = str(raw_when["contract_area_set"])
+                    if ov.get("exempt") is True:
+                        compiled_ovs.append({"when": when, "exempt": True})
+                    else:
+                        compiled_ovs.append({
+                            "when": when,
+                            "exempt": False,
+                            "name": str(ov["name"]),
+                            "slot": int(ov["slot"]),
+                            "sheets": _parse_sheet_frozenset(ov["allowed_sheets"], f"{octx}.allowed_sheets"),
+                            "alt_slot": _parse_alt_slot_spec(ov.get("alt_slot"), f"{octx}.alt_slot"),
+                        })
+                overrides[sid] = compiled_ovs
+
+        return cls(
+            page0=page0,
+            dynamic_vram=dynamic_vram,
+            sheet_rules=sheet_rules,
+            overrides=overrides,
+            source=source,
+            sea_zora_areas=sea_zora_areas if sea_zora_areas is not None else _load_sea_zora_cast_ow_areas(),
+        )
+
+    @classmethod
+    def from_compat_module(cls, cssc: Any) -> SpriteSheetRequirements:
+        page0 = dict(getattr(cssc, "PAGE0_INDEPENDENT_SPRITES", {}))
+        dynamic_vram = {
+            sid: str(rec.get("name", f"sprite ${sid:02X}")) if isinstance(rec, dict) else str(rec)
+            for sid, rec in getattr(cssc, "DYNAMIC_VRAM_SPRITES", {}).items()
+        }
+        sheet_rules: dict[int, dict[str, Any]] = {}
+        for sid, rec in getattr(cssc, "SPRITE_SHEET_RULES", {}).items():
+            alt = rec.get("alt_slot")
+            sheet_rules[sid] = {
+                "name": str(rec["name"]),
+                "slot": int(rec["slot"]),
+                "sheets": frozenset(rec["sheets"]),
+                "scope": str(rec.get("scope", "both")),
+                "alt_slot": (int(alt[0]), frozenset(alt[1])) if alt is not None else None,
+            }
+        overrides: dict[int, list[dict[str, Any]]] = {}
+        for sid, ovs in getattr(cssc, "SPRITE_OVERRIDES", {}).items():
+            compiled_ovs: list[dict[str, Any]] = []
+            for ov in ovs:
+                if ov.get("exempt"):
+                    compiled_ovs.append({"when": dict(ov["when"]), "exempt": True})
+                else:
+                    alt = ov.get("alt_slot")
+                    compiled_ovs.append({
+                        "when": dict(ov["when"]),
+                        "exempt": False,
+                        "name": str(ov["name"]),
+                        "slot": int(ov["slot"]),
+                        "sheets": frozenset(ov["sheets"]),
+                        "alt_slot": (int(alt[0]), frozenset(alt[1])) if alt is not None else None,
+                    })
+            overrides[sid] = compiled_ovs
+        return cls(
+            page0=page0,
+            dynamic_vram=dynamic_vram,
+            sheet_rules=sheet_rules,
+            overrides=overrides,
+            source="check_sprite_sheet_compat.py",
+            sea_zora_areas=_load_sea_zora_cast_ow_areas(),
+        )
+
+    def has_static_rule(self, sid: int) -> bool:
+        return sid not in self.page0 and sid not in self.dynamic_vram and sid in self.sheet_rules
+
+    def _match_when(
+        self,
+        when: dict[str, Any],
+        *,
+        scope: str,
+        context_id: int,
+        phase: int,
+        spr_gfx: int,
+        sheets: Sequence[int] | None,
+        contracts: dict[str, Any] | None,
+    ) -> bool:
+        if "scope" in when and scope != when["scope"]:
+            return False
+        if "context_ids" in when and context_id not in when["context_ids"]:
+            return False
+        if "context_min" in when and context_id < when["context_min"]:
+            return False
+        if "context_max" in when and context_id > when["context_max"]:
+            return False
+        if "phases" in when and phase not in when["phases"]:
+            return False
+        if "spr_gfx" in when and spr_gfx not in when["spr_gfx"]:
+            return False
+        if "loaded_slot_not_in" in when:
+            chk_slot, disallowed = when["loaded_slot_not_in"]
+            if sheets is None or chk_slot >= len(sheets) or sheets[chk_slot] in disallowed:
+                return False
+        if "contract_area" in when:
+            key = when["contract_area"]
+            default_val = 0x5A if key == "girl_maku_area" else -1
+            area_val = (contracts or {}).get(key, default_val)
+            if context_id != area_val:
+                return False
+        if "contract_area_set" in when:
+            key = when["contract_area_set"]
+            if contracts is not None and key in contracts:
+                area_set = contracts[key]
+            elif key == "sea_zora_cast_ow_areas":
+                area_set = self.sea_zora_areas
+            else:
+                area_set = ()
+            if context_id not in area_set:
+                return False
+        return True
+
+    def resolve(
+        self,
+        sid: int,
+        scope: str,
+        context_id: int = -1,
+        *,
+        phase: int = -1,
+        spr_gfx: int = -1,
+        sheets: Sequence[int] | None = None,
+        contracts: dict[str, Any] | None = None,
+    ) -> tuple[str, int, frozenset[int], tuple[int, frozenset[int]] | None] | None:
+        """Return (label, slot, allowed_sheets, alt_slot) or None if Page-0/dynamic/exempt."""
+        if sid in self.page0 or sid in self.dynamic_vram:
+            return None
+        rule = self.sheet_rules.get(sid)
+        if rule is None:
+            return ("UNMAPPED", -1, frozenset(), None)
+        for ov in self.overrides.get(sid, ()):
+            if self._match_when(
+                ov["when"],
+                scope=scope,
+                context_id=context_id,
+                phase=phase,
+                spr_gfx=spr_gfx,
+                sheets=sheets,
+                contracts=contracts,
+            ):
+                if ov.get("exempt"):
+                    return None
+                return (ov["name"], ov["slot"], ov["sheets"], ov.get("alt_slot"))
+        return (rule["name"], rule["slot"], rule["sheets"], rule.get("alt_slot"))
+
+
+_SPRITE_REQS_CACHE: dict[Path, SpriteSheetRequirements] = {}
+_SHEET_INDEX_CACHE: dict[bytes, Any] = {}
+
+
+def load_sprite_sheet_requirements(path: Path | None = None) -> SpriteSheetRequirements:
+    """Load sprite sheet requirements from Data/qa/sprite_requirements.json (or compat fallback)."""
+    if path is not None:
+        resolved = Path(path).resolve()
+        cached = _SPRITE_REQS_CACHE.get(resolved)
+        if cached is not None:
+            return cached
+        doc = json.loads(resolved.read_text(encoding="utf-8"))
+        reqs = SpriteSheetRequirements.from_json_doc(doc, source=str(resolved))
+        _SPRITE_REQS_CACHE[resolved] = reqs
+        return reqs
+
+    default_path = DEFAULT_SPRITE_REQUIREMENTS_PATH.resolve()
+    cached = _SPRITE_REQS_CACHE.get(default_path)
+    if cached is not None:
+        return cached
+    if default_path.is_file():
+        doc = json.loads(default_path.read_text(encoding="utf-8"))
+        reqs = SpriteSheetRequirements.from_json_doc(doc, source=str(default_path))
+        _SPRITE_REQS_CACHE[default_path] = reqs
+        return reqs
+
+    build_dir = str(REPO_ROOT / "Scripts" / "Build")
+    if build_dir not in sys.path:
+        sys.path.insert(0, build_dir)
+    import check_sprite_sheet_compat as cssc  # noqa: PLC0415
+
+    reqs = SpriteSheetRequirements.from_compat_module(cssc)
+    _SPRITE_REQS_CACHE[default_path] = reqs
+    return reqs
+
+
+def _decode_sprite_blockset_bytes(rom: bytes, spriteset: int) -> tuple[int, int, int, int] | None:
+    if spriteset < 0:
+        return None
+    off = SPRITE_BLOCKSET_PC + spriteset * 4
+    if off + 4 > len(rom):
+        return None
+    raw = rom[off : off + 4]
+    vals = [(b + 0x73) if b != 0 else 0 for b in raw]
+    return (vals[0], vals[1], vals[2], vals[3])
+
+
+def _try_import_scene_check() -> Any | None:
+    qa_dir = str(Path(__file__).resolve().parent)
+    if qa_dir not in sys.path:
+        sys.path.insert(0, qa_dir)
+    try:
+        import scene_check as sc  # noqa: PLC0415
+        return sc
+    except Exception:
+        return None
+
+
+def _get_sheet_index(sc: Any, rom_raw: bytes, *, rom_key: bytes | None = None) -> Any | None:
+    key = rom_key if rom_key is not None else hashlib.sha256(rom_raw).digest()
+    idx = _SHEET_INDEX_CACHE.get(key)
+    if idx is not None:
+        return idx
+    try:
+        idx = sc.SheetIndex(rom_raw)
+    except Exception:
+        return None
+    if len(_SHEET_INDEX_CACHE) >= 2:
+        _SHEET_INDEX_CACHE.clear()
+    _SHEET_INDEX_CACHE[key] = idx
+    return idx
+
+
+def _read_page1_vram_bytes(rt: Any, page1: int) -> bytes | None:
+    byte_addr = (page1 & 0x7FFF) * 2
+    if hasattr(rt, "read_vram_bytes"):
+        data = rt.read_vram_bytes(byte_addr, 0x2000)
+        return bytes(data) if data is not None else None
+    if hasattr(rt, "scene_dump"):
+        dump = rt.scene_dump()
+        vram = dump.get("vram") if isinstance(dump, dict) else None
+        if isinstance(vram, (bytes, bytearray)) and len(vram) >= 0x2000:
+            buf = bytes(vram)
+            if byte_addr + 0x2000 <= len(buf):
+                return buf[byte_addr : byte_addr + 0x2000]
+            return (buf + buf)[byte_addr : byte_addr + 0x2000]
+    return None
+
+
+def _match_page1_slots_with_scene_check(
+    sc: Any, index: Any, page1_bytes: bytes
+) -> tuple[tuple[int | None, int | None, int | None, int | None], tuple[int, int, int, int]]:
+    """Reuse Scripts/QA/scene_check.py Page-1 4-slot VRAM matching logic."""
+    holds: list[int | None] = [None, None, None, None]
+    nonblanks: list[int] = [0, 0, 0, 0]
+    for s in range(4):
+        chars = [
+            sc.canon3(sc.decode_vram_tile(page1_bytes, (s * 64 + i) * 16))
+            for i in range(64)
+        ]
+        best, score, nonblank = index.slot_holds(chars)
+        holds[s] = best if score >= max(4, nonblank // 4) else None
+        nonblanks[s] = nonblank
+    return (
+        (holds[0], holds[1], holds[2], holds[3]),
+        (nonblanks[0], nonblanks[1], nonblanks[2], nonblanks[3]),
+    )
 
 
 @dataclass
@@ -140,6 +623,33 @@ class TripwireConfig:
     # frames; 900 frames (15 s) leaves a wide margin for long fades.
     enable_black_screen: bool = False
     black_screen_frames: int = 900
+    # Lag streak (opt-in; off by default; OOS_TRIPWIRE_LAG_STREAK=1 enables).
+    # Fires after `lag_streak_frames` consecutive game-loop lag frames inside
+    # GAMEPLAY_FAMILY_MODULES after leaving title (same default 4 as L328).
+    enable_lag_streak: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_LAG_STREAK") == "1")
+    lag_streak_frames: int = 4
+    lag_streak_exempt_transitions: bool = False
+    # Off-screen OAM (opt-in; off by default; OOS_TRIPWIRE_OFFSCREEN_OAM=1 enables).
+    # Same bounds as L328 / AGENTS.md rule 4 (0..255 x 24..216) on settled playable
+    # frames (module $07/$09/$0B, sub 0), ignoring parked Y >= $E0 and left-edge
+    # partial clip X9 496..511 (-16..-1).
+    enable_offscreen_oam: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OFFSCREEN_OAM") == "1")
+    oam_x_min: int = OAM_DEFAULT_X_MIN
+    oam_x_max: int = OAM_DEFAULT_X_MAX
+    oam_y_min: int = OAM_DEFAULT_Y_MIN
+    oam_y_max: int = OAM_DEFAULT_Y_MAX
+    # Sprite-sheet mismatch at spawn (opt-in; off by default;
+    # OOS_TRIPWIRE_SPRITE_SHEET=1 enables). Reuses Scripts/QA/scene_check.py
+    # Page-1 slot matching and Data/qa/sprite_requirements.json.
+    enable_sprite_sheet_mismatch: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_SPRITE_SHEET") == "1")
+    sprite_requirements_path: Path | None = None
+    sprite_sheet_resolver: Callable[
+        [Any, int],
+        tuple[Sequence[int | None], Sequence[int] | None, Sequence[int] | None] | None,
+    ] | None = None
     rom_bank_count: int = 64
     extra_code_ranges: tuple[tuple[int, int], ...] = ()
     dump_dir: Path | None = None
@@ -190,6 +700,19 @@ class FrameSnapshot:
     input_mask: int | None = None
     forced_blank: bool | None = None
     brightness: int | None = None
+    # Optional inputs for lag_streak / offscreen_oam / sprite_sheet_mismatch (None = unknown).
+    frame_1a: int | None = None
+    lag_frame: bool | None = None
+    nmi_sampled: bool | None = None
+    oam_entries: Sequence[Any] | None = None
+    oam_bytes: bytes | None = None
+    indoors: int | None = None
+    spriteset: int | None = None
+    ow_phase: int | None = None
+    sprite_slots: Sequence[tuple[int, int, int]] | None = None
+    loaded_sprite_sheets: Sequence[int | None] | None = None
+    slot_nonblank_counts: Sequence[int] | None = None
+    blockset_sprite_sheets: Sequence[int | None] | None = None
 
 
 @dataclass
@@ -232,6 +755,15 @@ class TripwireMonitor:
         self._stuck_streak: int = 0
         self._stuck_dir_frames: dict[str, int] = {}
         self._black_streak: int = 0
+        self._lag_streak: int = 0
+        self._sprite_context: tuple[int, int, int] | None = None
+        self._prev_sprite_slots: dict[int, int] = {}
+        self._pending_sprite_spawns: dict[int, tuple[int, int]] = {}
+        self._sprite_requirements: SpriteSheetRequirements | None = None
+        self._vram_slot_cache: dict[
+            tuple[bytes, int, bytes],
+            tuple[tuple[int | None, int | None, int | None, int | None], tuple[int, int, int, int]],
+        ] = {}
 
     @property
     def tripped(self) -> bool:
@@ -246,11 +778,18 @@ class TripwireMonitor:
         self.frames_checked = 0
         self._reset_stuck()
         self._black_streak = 0
+        self._lag_streak = 0
+        self._reset_sprite_spawn_state()
 
     def _reset_stuck(self) -> None:
         self._stuck_key = None
         self._stuck_streak = 0
         self._stuck_dir_frames = {name: 0 for name in DIRECTION_BITS}
+
+    def _reset_sprite_spawn_state(self) -> None:
+        self._sprite_context = None
+        self._prev_sprite_slots.clear()
+        self._pending_sprite_spawns.clear()
 
     def notify_discontinuity(self) -> None:
         """Clear previous-frame baselines after a state load or manual warp."""
@@ -258,6 +797,8 @@ class TripwireMonitor:
         self._spc_hang_streak = 0
         self._reset_stuck()
         self._black_streak = 0
+        self._lag_streak = 0
+        self._reset_sprite_spawn_state()
 
     def _stuck_eligible(self, cur: FrameSnapshot) -> bool:
         return (
@@ -337,6 +878,313 @@ class TripwireMonitor:
             },
         )
 
+    def _is_lag_frame(self, prev: FrameSnapshot | None, cur: FrameSnapshot) -> bool:
+        if cur.nmi_sampled is False:
+            return False
+        if cur.lag_frame is not None:
+            return bool(cur.lag_frame)
+        if prev is not None and prev.frame_1a is not None and cur.frame_1a is not None:
+            return cur.frame_1a == prev.frame_1a
+        return False
+
+    def _update_lag_streak(self, prev: FrameSnapshot | None, cur: FrameSnapshot) -> TripwireHit | None:
+        cfg = self.config
+        in_transition = cur.sub != 0
+        if (
+            not self._has_left_title
+            or cur.module not in GAMEPLAY_FAMILY_MODULES
+            or (cfg.lag_streak_exempt_transitions and in_transition)
+        ):
+            self._lag_streak = 0
+            return None
+        if not self._is_lag_frame(prev, cur):
+            self._lag_streak = 0
+            return None
+        self._lag_streak += 1
+        limit = max(1, int(cfg.lag_streak_frames))
+        if self._lag_streak < limit:
+            return None
+        frame_1a_text = f" ($7E001A=0x{cur.frame_1a:02X})" if cur.frame_1a is not None else ""
+        return TripwireHit(
+            name=TRIPWIRE_LAG_STREAK,
+            frame=cur.frame,
+            reason=f"Lag streak {self._lag_streak} frames (limit {limit}){frame_1a_text}",
+            details={
+                "streak_frames": self._lag_streak,
+                "limit_frames": limit,
+                "frame_1a": cur.frame_1a,
+                "in_transition": in_transition,
+                "module": cur.module,
+                "sub": cur.sub,
+                "room": cur.room,
+                "area": cur.area,
+                "pc": f"${cur.pc:06X}",
+            },
+        )
+
+    def _check_offscreen_oam(self, cur: FrameSnapshot) -> TripwireHit | None:
+        cfg = self.config
+        if cur.module not in PLAYABLE_MODULES or cur.sub != 0:
+            return None
+        raw_entries: Sequence[Any] | None = cur.oam_entries
+        if raw_entries is None and cur.oam_bytes is not None:
+            raw_entries = decode_oam_buffer(cur.oam_bytes)
+        if raw_entries is None:
+            return None
+
+        active_oam = 0
+        violations: list[dict[str, Any]] = []
+        for idx, raw in enumerate(raw_entries):
+            entry = _normalize_oam_entry(raw, idx)
+            y = entry["y"]
+            if y >= OAM_PARKED_Y_MIN:
+                continue
+            active_oam += 1
+            x = entry["x"]
+            y_out = y < cfg.oam_y_min or y > cfg.oam_y_max
+            left_clip = cfg.oam_x_min <= 0 and OAM_LEFT_WRAP_X_MIN <= x < 0
+            x_out = (not left_clip) and (x < cfg.oam_x_min or x > cfg.oam_x_max)
+            if y_out or x_out:
+                violations.append(entry)
+
+        if not violations:
+            return None
+        sample = violations[0]
+        return TripwireHit(
+            name=TRIPWIRE_OFFSCREEN_OAM,
+            frame=cur.frame,
+            reason=(
+                f"OAM slot {sample['slot']} at ({sample['x']}, {sample['y']}) "
+                f"outside {cfg.oam_x_min}..{cfg.oam_x_max} x {cfg.oam_y_min}..{cfg.oam_y_max} "
+                f"({len(violations)} violation(s))"
+            ),
+            details={
+                "violation_count": len(violations),
+                "active_oam": active_oam,
+                "sample": sample,
+                "violations": violations[:8],
+                "bounds": {
+                    "x_min": cfg.oam_x_min,
+                    "x_max": cfg.oam_x_max,
+                    "y_min": cfg.oam_y_min,
+                    "y_max": cfg.oam_y_max,
+                },
+                "module": cur.module,
+                "sub": cur.sub,
+                "room": cur.room,
+                "area": cur.area,
+                "pc": f"${cur.pc:06X}",
+            },
+        )
+
+    def _get_sprite_requirements(self) -> SpriteSheetRequirements:
+        if self._sprite_requirements is None:
+            self._sprite_requirements = load_sprite_sheet_requirements(self.config.sprite_requirements_path)
+        return self._sprite_requirements
+
+    def _resolve_runtime_sprite_sheets(
+        self, rt: Any, spriteset: int
+    ) -> tuple[Sequence[int | None], Sequence[int] | None, Sequence[int] | None] | None:
+        cfg = self.config
+        if cfg.sprite_sheet_resolver is not None:
+            return cfg.sprite_sheet_resolver(rt, spriteset)
+
+        rom_bytes = getattr(rt, "rom_bytes", None)
+        if not isinstance(rom_bytes, (bytes, bytearray)):
+            return None
+        rom_raw = bytes(rom_bytes)
+        expected = _decode_sprite_blockset_bytes(rom_raw, spriteset)
+
+        sc = _try_import_scene_check()
+        if sc is not None:
+            page1 = int(getattr(sc, "DEFAULT_OBSEL_PAGE1", 0x5000))
+            if hasattr(rt, "ppu_snapshot"):
+                try:
+                    ppu = rt.ppu_snapshot()
+                    if isinstance(ppu, dict) and "obj_tile_adr2" in ppu:
+                        page1 = int(ppu["obj_tile_adr2"])
+                except Exception:
+                    pass
+            page1_bytes = _read_page1_vram_bytes(rt, page1)
+            if page1_bytes is not None and len(page1_bytes) >= 0x2000:
+                rom_key = hashlib.sha256(rom_raw).digest()
+                index = _get_sheet_index(sc, rom_raw, rom_key=rom_key)
+                if index is not None:
+                    cache_key = (rom_key, page1 & 0x7FFF, page1_bytes)
+                    cached = self._vram_slot_cache.get(cache_key)
+                    if cached is None:
+                        holds, nonblanks = _match_page1_slots_with_scene_check(sc, index, page1_bytes)
+                        if len(self._vram_slot_cache) >= 32:
+                            self._vram_slot_cache.clear()
+                        self._vram_slot_cache[cache_key] = (holds, nonblanks)
+                    else:
+                        holds, nonblanks = cached
+                    if (
+                        hasattr(index, "blockset")
+                        and spriteset >= 0
+                        and (SPRITE_BLOCKSET_PC + spriteset * 4 + 4) <= len(rom_raw)
+                    ):
+                        expected = tuple(index.blockset(spriteset))
+                    return (holds, nonblanks, expected)
+
+        if expected is not None:
+            holds_fb = tuple(s if s != 0 else None for s in expected)
+            return (holds_fb, None, expected)
+        return None
+
+    def _update_sprite_sheet_mismatch(
+        self,
+        cur: FrameSnapshot,
+        *,
+        sheet_loader: Callable[
+            [],
+            tuple[Sequence[int | None], Sequence[int] | None, Sequence[int] | None] | None,
+        ] | None = None,
+    ) -> TripwireHit | None:
+        if cur.module in SPRITE_LOAD_MODULES:
+            self._reset_sprite_spawn_state()
+            return None
+        if cur.module not in PLAYABLE_MODULES:
+            return None
+        if cur.sprite_slots is None:
+            return None
+
+        is_indoors = bool(cur.indoors) if cur.indoors is not None else (cur.module == 0x07)
+        ctx_key = (1 if is_indoors else 0, cur.room if is_indoors else 0, 0 if is_indoors else cur.area)
+        if self._sprite_context is not None and ctx_key != self._sprite_context:
+            self._prev_sprite_slots.clear()
+            self._pending_sprite_spawns.clear()
+        self._sprite_context = ctx_key
+
+        cur_live: dict[int, tuple[int, int]] = {}
+        for slot_idx, state, sid in cur.sprite_slots:
+            if state >= SPRITE_STATE_INIT:
+                cur_live[int(slot_idx)] = (int(state), int(sid) & 0xFF)
+
+        # Drop pending spawns that despawned or were replaced before settled evaluation.
+        for slot_idx in list(self._pending_sprite_spawns):
+            pending_sid, _defer = self._pending_sprite_spawns[slot_idx]
+            live_entry = cur_live.get(slot_idx)
+            if live_entry is None or live_entry[1] != pending_sid:
+                del self._pending_sprite_spawns[slot_idx]
+
+        # Record newly spawned live sprites (0/dead -> active, or sprite ID change).
+        for slot_idx, (_state, sid) in cur_live.items():
+            if self._prev_sprite_slots.get(slot_idx) != sid:
+                self._pending_sprite_spawns[slot_idx] = (sid, 0)
+
+        self._prev_sprite_slots = {slot_idx: sid for slot_idx, (_state, sid) in cur_live.items()}
+
+        # Wait until settled playable frame with display unblanked so room/NMI DMAs finish.
+        if cur.sub != 0 or cur.forced_blank is True or not self._pending_sprite_spawns:
+            return None
+
+        ready_spawns: list[tuple[int, int, int]] = []
+        for slot_idx in sorted(self._pending_sprite_spawns):
+            sid, defer_count = self._pending_sprite_spawns[slot_idx]
+            state = cur_live[slot_idx][0]
+            # State $08 (SpritePrep/init) can queue a 1-frame NMI DMA upload; wait 1 settled frame.
+            if state == SPRITE_STATE_INIT and defer_count < 1:
+                self._pending_sprite_spawns[slot_idx] = (sid, defer_count + 1)
+                continue
+            del self._pending_sprite_spawns[slot_idx]
+            ready_spawns.append((slot_idx, state, sid))
+
+        if not ready_spawns:
+            return None
+
+        reqs = self._get_sprite_requirements()
+        candidates = [item for item in ready_spawns if reqs.has_static_rule(item[2])]
+        if not candidates:
+            return None
+
+        holds = cur.loaded_sprite_sheets
+        nonblanks = cur.slot_nonblank_counts
+        blockset_sheets = cur.blockset_sprite_sheets
+        if holds is None and sheet_loader is not None:
+            resolved_slots = sheet_loader()
+            if resolved_slots is not None:
+                holds, nonblanks, blockset_sheets = resolved_slots
+        if holds is None or len(holds) < 4:
+            return None
+
+        override_sheets = [
+            int(s) if s is not None else 0
+            for s in (blockset_sheets if blockset_sheets is not None and len(blockset_sheets) >= 4 else holds)[:4]
+        ]
+        scope = "dungeon" if is_indoors else "ow"
+        context_id = cur.room if is_indoors else cur.area
+        phase = cur.ow_phase if cur.ow_phase is not None else -1
+        spr_gfx = cur.spriteset if cur.spriteset is not None else -1
+
+        for slot_idx, state, sid in candidates:
+            req = reqs.resolve(
+                sid,
+                scope,
+                context_id,
+                phase=phase,
+                spr_gfx=spr_gfx,
+                sheets=override_sheets,
+            )
+            if req is None:
+                continue
+            label, req_slot, allowed, alt = req
+            if req_slot < 0 or req_slot >= 4:
+                continue
+            loaded = holds[req_slot]
+            primary_ok = (loaded in allowed) or (loaded is None and 0 in allowed)
+            alt_ok = alt is not None and 0 <= alt[0] < 4 and (
+                (holds[alt[0]] in alt[1]) or (holds[alt[0]] is None and 0 in alt[1])
+            )
+            if primary_ok or alt_ok:
+                continue
+            # Match scene_check.py custom_slot guard: VRAM holds streamed art matching no ROM 3bpp sheet.
+            if (
+                loaded is None
+                and nonblanks is not None
+                and req_slot < len(nonblanks)
+                and nonblanks[req_slot] >= SPRITE_CUSTOM_SLOT_MIN_NONBLANK
+            ):
+                continue
+
+            expected_fmt = [f"${s:02X}" for s in sorted(allowed)]
+            loaded_fmt = f"${loaded:02X}" if loaded is not None else "blank"
+            all_loaded_fmt = [f"${s:02X}" if s is not None else "blank" for s in holds[:4]]
+            return TripwireHit(
+                name=TRIPWIRE_SPRITE_SHEET_MISMATCH,
+                frame=cur.frame,
+                reason=(
+                    f"{label} (${sid:02X}, slot {slot_idx}) spawned needing Page-1 slot {req_slot} "
+                    f"{'/'.join(expected_fmt)}, loaded {loaded_fmt}"
+                ),
+                details={
+                    "sprite_slot": slot_idx,
+                    "sprite_id": f"${sid:02X}",
+                    "sprite_id_int": sid,
+                    "sprite_state": state,
+                    "sprite_name": label,
+                    "required_slot": req_slot,
+                    "allowed_sheets": expected_fmt,
+                    "loaded_sheet": loaded_fmt,
+                    "all_loaded_sheets": all_loaded_fmt,
+                    "alt_slot": (
+                        {"slot": alt[0], "allowed_sheets": [f"${s:02X}" for s in sorted(alt[1])]}
+                        if alt is not None
+                        else None
+                    ),
+                    "scope": scope,
+                    "context_id": context_id,
+                    "spriteset": cur.spriteset,
+                    "requirements_source": reqs.source,
+                    "module": cur.module,
+                    "sub": cur.sub,
+                    "room": cur.room,
+                    "area": cur.area,
+                    "pc": f"${cur.pc:06X}",
+                },
+            )
+        return None
+
     def _is_settled_same_context(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
         return (
             cur.module in PLAYABLE_MODULES
@@ -371,7 +1219,15 @@ class TripwireMonitor:
             return cur.spc_wait_ops * 2 >= cur.active_ops
         return False
 
-    def check_frame(self, cur: FrameSnapshot) -> TripwireHit | None:
+    def check_frame(
+        self,
+        cur: FrameSnapshot,
+        *,
+        sheet_loader: Callable[
+            [],
+            tuple[Sequence[int | None], Sequence[int] | None, Sequence[int] | None] | None,
+        ] | None = None,
+    ) -> TripwireHit | None:
         """Evaluate all enabled tripwire rules on a single FrameSnapshot."""
         if self.first_hit is not None:
             return None
@@ -621,6 +1477,18 @@ class TripwireMonitor:
             if hit is None:
                 hit = black_hit
 
+        # 9. Consecutive game-loop lag frames (opt-in)
+        if hit is None and cfg.enable_lag_streak:
+            hit = self._update_lag_streak(prev, cur)
+
+        # 10. Off-screen OAM outside 0..255 x 24..216 on settled playable frames (opt-in)
+        if hit is None and cfg.enable_offscreen_oam:
+            hit = self._check_offscreen_oam(cur)
+
+        # 11. Sprite-sheet mismatch at spawn (opt-in)
+        if hit is None and cfg.enable_sprite_sheet_mismatch:
+            hit = self._update_sprite_sheet_mismatch(cur, sheet_loader=sheet_loader)
+
         self._prev = cur
         if hit is not None:
             self.first_hit = hit
@@ -706,6 +1574,7 @@ class TripwireMonitor:
         if self.first_hit is not None:
             return None
 
+        cfg = self.config
         if stats is not None and hasattr(stats, "end_pc"):
             end_pc = int(stats.end_pc)
             wild_pc = int(getattr(stats, "wild_pc", 0))
@@ -715,6 +1584,11 @@ class TripwireMonitor:
             oam_overflow_addr = int(getattr(stats, "oam_overflow_addr", 0))
             forced_blank = bool(stats.forced_blank) if hasattr(stats, "forced_blank") else None
             brightness = int(stats.brightness) if hasattr(stats, "brightness") else None
+            nmi_sampled = bool(stats.nmi_sampled) if hasattr(stats, "nmi_sampled") else None
+            if hasattr(stats, "lag_frame"):
+                lag_frame: bool | None = bool(stats.lag_frame) if (nmi_sampled is not False) else False
+            else:
+                lag_frame = None
         else:
             cpu = rt.cpu_state()
             end_pc = int(cpu["pc"])
@@ -725,6 +1599,8 @@ class TripwireMonitor:
             oam_overflow_addr = 0
             forced_blank = None
             brightness = None
+            nmi_sampled = None
+            lag_frame = None
         alloc = {
             name: int(getattr(stats, name, 0) or 0)
             for name in (
@@ -736,13 +1612,44 @@ class TripwireMonitor:
             )
         } if stats is not None else {}
 
+        module = rt.u8(WRAM_MODULE)
+        sub = rt.u8(WRAM_SUB)
+        room = rt.u16(WRAM_ROOM)
+        area = rt.u8(WRAM_AREA)
+
+        frame_1a = rt.u8(WRAM_FRAME_1A) if cfg.enable_lag_streak else None
+
+        oam_entries: Sequence[Any] | None = None
+        if cfg.enable_offscreen_oam and module in PLAYABLE_MODULES and sub == 0:
+            if hasattr(rt, "read_oam_entries"):
+                oam_entries = rt.read_oam_entries(only_visible=False)
+
+        indoors: int | None = None
+        spriteset: int | None = None
+        ow_phase: int | None = None
+        sprite_slots: tuple[tuple[int, int, int], ...] | None = None
+        sheet_loader: Callable[
+            [],
+            tuple[Sequence[int | None], Sequence[int] | None, Sequence[int] | None] | None,
+        ] | None = None
+        if cfg.enable_sprite_sheet_mismatch:
+            indoors = rt.u8(WRAM_INDOORS)
+            spriteset = rt.u8(WRAM_SPRSET1)
+            if module in PLAYABLE_MODULES:
+                ow_phase = -1 if indoors else min(rt.u8(SRAM_GAME_STATE), 2)
+                sprite_slots = tuple(
+                    (k, rt.u8(WRAM_SPR_STATE + k), rt.u8(WRAM_SPR_ID + k))
+                    for k in range(SPRITE_SLOT_COUNT)
+                )
+                sheet_loader = lambda _rt=rt, _ss=spriteset: self._resolve_runtime_sprite_sheets(_rt, _ss)
+
         input_mask = getattr(rt, "current_input_mask", None)
         snap = FrameSnapshot(
             frame=int(getattr(rt, "frames_run", self.frames_checked + 1)),
-            module=rt.u8(WRAM_MODULE),
-            sub=rt.u8(WRAM_SUB),
-            room=rt.u16(WRAM_ROOM),
-            area=rt.u8(WRAM_AREA),
+            module=module,
+            sub=sub,
+            room=room,
+            area=area,
             pc=end_pc,
             wild_pc=wild_pc,
             spc_wait_ops=spc_wait_ops,
@@ -764,9 +1671,17 @@ class TripwireMonitor:
             input_mask=int(input_mask) if input_mask is not None else None,
             forced_blank=forced_blank,
             brightness=brightness,
+            frame_1a=frame_1a,
+            lag_frame=lag_frame,
+            nmi_sampled=nmi_sampled,
+            oam_entries=oam_entries,
+            indoors=indoors,
+            spriteset=spriteset,
+            ow_phase=ow_phase,
+            sprite_slots=sprite_slots,
         )
 
-        hit = self.check_frame(snap)
+        hit = self.check_frame(snap, sheet_loader=sheet_loader)
         if hit is not None:
             dump_dir = self.config.dump_dir or getattr(rt, "artifacts_dir", None)
             if dump_dir is not None:
