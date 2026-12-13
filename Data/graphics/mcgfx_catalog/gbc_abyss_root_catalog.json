@@ -9,7 +9,7 @@
     "light_world_root": [
       {
         "id": "mc_inside_01",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
         "size": [
           480,
           256
@@ -19,7 +19,7 @@
       },
       {
         "id": "mc_inside_03",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
         "size": [
           480,
           256
@@ -29,7 +29,7 @@
       },
       {
         "id": "mc_forest_01",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
         "size": [
           480,
           256
@@ -39,7 +39,7 @@
       },
       {
         "id": "mc_minish_houses",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
         "size": [
           598,
           402
@@ -49,7 +49,7 @@
       },
       {
         "id": "mc_elemental_sanctuary",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png",
         "size": [
           776,
           2002
@@ -59,7 +59,7 @@
       },
       {
         "id": "mc_melaris_mine",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png",
         "size": [
           1078,
           774
@@ -69,7 +69,7 @@
       },
       {
         "id": "mc_library",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/royal_hyrule_library_mc2.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/royal_hyrule_library_mc2.png",
         "size": [
           566,
           454
@@ -79,7 +79,7 @@
       },
       {
         "id": "mc_shop",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Stockwell's Shop.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Stockwell's Shop.png",
         "size": [
           529,
           234
@@ -89,7 +89,7 @@
       },
       {
         "id": "mc_deepwood1",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
         "size": [
           256,
           256
@@ -99,7 +99,7 @@
       },
       {
         "id": "hos_timber_a_editable",
-        "path": "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+        "path": "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
         "size": [
           128,
           104
@@ -111,7 +111,7 @@
     "eon_abyss_gbc": [
       {
         "id": "soda_new_dungeons",
-        "path": "/Users/scawful/Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+        "path": "~/Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
         "size": [
           1000,
           480
@@ -121,7 +121,7 @@
       },
       {
         "id": "old_dungeons",
-        "path": "/Users/scawful/Zelda/Graphics/Old Tilesets/Dungeons.png",
+        "path": "~/Zelda/Graphics/Old Tilesets/Dungeons.png",
         "size": [
           1000,
           509
@@ -131,7 +131,7 @@
       },
       {
         "id": "oos_ow_subrosia",
-        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png",
+        "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/oracle/Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png",
         "size": [
           256,
           2608
@@ -141,7 +141,7 @@
       },
       {
         "id": "eon_jabu_maw",
-        "path": "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/npcs/eon_jabu_maw.png",
+        "path": "~/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/npcs/eon_jabu_maw.png",
         "size": [
           96,
           128
@@ -151,7 +151,7 @@
       },
       {
         "id": "disasm_ages_jabu",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_jabu_jabus_belly.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_jabu_jabus_belly.png",
         "size": [
           256,
           256
@@ -161,7 +161,7 @@
       },
       {
         "id": "disasm_ages_maku_tree",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
         "size": [
           256,
           256
@@ -171,7 +171,7 @@
       },
       {
         "id": "disasm_seasons_maku_inside_cave",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_cave_1.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_cave_1.png",
         "size": [
           256,
           256
@@ -181,7 +181,7 @@
       },
       {
         "id": "disasm_ages_indoors",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_indoors_1.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_indoors_1.png",
         "size": [
           256,
           256
@@ -191,7 +191,7 @@
       },
       {
         "id": "disasm_ages_goron_cave",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_goron_cave.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_goron_cave.png",
         "size": [
           256,
           256
@@ -201,7 +201,7 @@
       },
       {
         "id": "disasm_seasons_onox",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
         "size": [
           256,
           256
@@ -211,7 +211,7 @@
       },
       {
         "id": "disasm_seasons_fire",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_sword_and_shield_maze_fire.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_sword_and_shield_maze_fire.png",
         "size": [
           256,
           256
@@ -221,7 +221,7 @@
       },
       {
         "id": "disasm_ages_palace",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_moblin_fortress.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_moblin_fortress.png",
         "size": [
           256,
           256
@@ -231,7 +231,7 @@
       },
       {
         "id": "disasm_seasons_volcanic",
-        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_subrosia_indoors_1.png",
+        "path": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_subrosia_indoors_1.png",
         "size": [
           256,
           256

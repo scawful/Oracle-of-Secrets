@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import warnings
 
 from PIL import Image
 
@@ -1133,6 +1134,60 @@ class TestCheckGfxProvenance(unittest.TestCase):
         self.assertTrue(r_all["ok"], f"All-unknown ratchet failed: {r_all['violations']}")
         r_nonblank = gp.evaluate_ratchet(counts, baseline, exclude_blank=True)
         self.assertTrue(r_nonblank["ok"], f"Nonblank ratchet failed: {r_nonblank['violations']}")
+
+    def test_resolve_donor_path_env_default_control_and_legacy_warning(self) -> None:
+        import portable_donor_paths as pdp  # noqa: E402
+
+        self.assertIs(gp.resolve_donor_path, pdp.resolve_donor_path)
+        self.assertIs(gp.portable_donor_path, pdp.portable_donor_path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo_root = base / "repo"
+            fake_home = base / "home"
+            default_disasm = fake_home / "src/third_party/oracles-disasm"
+            override_disasm = base / "env-oracles-disasm"
+            rel = "gfx_compressible/seasons/gfx_tileset_onox_castle.png"
+            for p in (default_disasm / rel, override_disasm / rel, repo_root / "Data/graphics/ctrl.png"):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"png")
+            legacy_abs = base / "legacy_abs.png"
+            legacy_abs.write_bytes(b"png")
+
+            clean_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("ORACLES_DISASM", "OOS_ORACLES_DISASM", "OOS_THIRD_PARTY")
+            }
+            clean_env["HOME"] = str(fake_home)
+
+            with mock.patch.dict(os.environ, {**clean_env, "ORACLES_DISASM": str(override_disasm)}, clear=True):
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    self.assertEqual(
+                        gp.resolve_donor_path(f"$ORACLES_DISASM/{rel}", repo_root).resolve(),
+                        (override_disasm / rel).resolve(),
+                    )
+                self.assertEqual(caught, [])
+
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    self.assertEqual(
+                        gp.resolve_donor_path(f"$ORACLES_DISASM/{rel}", repo_root).resolve(),
+                        (default_disasm / rel).resolve(),
+                    )
+                    self.assertEqual(
+                        gp.portable_donor_path("Data/graphics/ctrl.png", repo_root),
+                        "Data/graphics/ctrl.png",
+                    )
+                self.assertEqual(caught, [])
+
+            with warnings.catch_warnings(record=True) as caught_legacy:
+                warnings.simplefilter("always")
+                resolved = gp.resolve_donor_path(str(legacy_abs), repo_root)
+            self.assertEqual(resolved.resolve(), legacy_abs.resolve())
+            self.assertTrue(any(issubclass(w.category, gp.LegacyAbsolutePathWarning) for w in caught_legacy))
 
 
 if __name__ == "__main__":
