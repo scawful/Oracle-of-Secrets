@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -309,6 +310,88 @@ def _copy_working_tree_isolated(repo_root: Path, dest: Path, *,
     (dest / "Roms").mkdir(exist_ok=True)
 
 
+PROJECT_SUPPORT_ENTRIES = (
+    "assets",
+    "project",
+    "transfer",
+    "project.yaze.native-save.json",
+)
+
+
+def _copy_support_tree(
+    src: Path,
+    dst: Path,
+    *,
+    sandbox_resolved: Path,
+    ancestors: frozenset[tuple[int, int]],
+) -> None:
+    """Recursively copy a project support directory as writable, unaliased regular files."""
+    try:
+        resolved = src.resolve(strict=True)
+        st = resolved.stat()
+    except (OSError, RuntimeError):
+        return
+    if not stat.S_ISDIR(st.st_mode):
+        return
+    key = (st.st_dev, st.st_ino)
+    if (
+        key in ancestors
+        or resolved == sandbox_resolved
+        or sandbox_resolved.is_relative_to(resolved)
+        or resolved.is_relative_to(sandbox_resolved)
+    ):
+        return
+    if dst.is_symlink():
+        raise ValueError(f"Sandbox support destination must not be a symlink: {dst}")
+    next_ancestors = ancestors | {key}
+    dst.mkdir(parents=True, exist_ok=True)
+    for entry in sorted(src.iterdir(), key=lambda p: p.name):
+        target = dst / entry.name
+        try:
+            entry_resolved = entry.resolve(strict=True)
+            entry_st = entry_resolved.stat()
+        except (OSError, RuntimeError):
+            # Skip broken or cyclic symlinks rather than leaving a live link
+            # or aborting on unrelated bundle artifacts.
+            continue
+        if stat.S_ISDIR(entry_st.st_mode):
+            _copy_support_tree(
+                entry_resolved,
+                target,
+                sandbox_resolved=sandbox_resolved,
+                ancestors=next_ancestors,
+            )
+        elif stat.S_ISREG(entry_st.st_mode):
+            if target.is_symlink():
+                raise ValueError(f"Sandbox support destination must not be a symlink: {target}")
+            shutil.copyfile(entry_resolved, target)
+
+
+def _copy_project_support_isolated(proj_src_dir: Path, sandbox_dir: Path) -> None:
+    """Copy project support dirs/files into sandbox_dir so builds cannot mutate live .yazeproj."""
+    sandbox_dir.mkdir(parents=True, exist_ok=True)
+    sandbox_resolved = sandbox_dir.resolve(strict=True)
+    for name in PROJECT_SUPPORT_ENTRIES:
+        src = proj_src_dir / name
+        dst = sandbox_dir / name
+        if dst.is_symlink():
+            raise ValueError(f"Sandbox support destination must not be a symlink: {dst}")
+        try:
+            src_resolved = src.resolve(strict=True)
+            st = src_resolved.stat()
+        except (OSError, RuntimeError):
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            _copy_support_tree(
+                src_resolved,
+                dst,
+                sandbox_resolved=sandbox_resolved,
+                ancestors=frozenset(),
+            )
+        elif stat.S_ISREG(st.st_mode):
+            shutil.copyfile(src_resolved, dst)
+
+
 def run_isolated_rev5_build(
     project_yaze: Path,
     *,
@@ -323,8 +406,9 @@ def run_isolated_rev5_build(
 ) -> tuple[Path, Path]:
     """Run an isolated rev5 beta build in sandbox_dir via authoring_bundle_build.py.
 
-    NEVER modifies shared Roms/ or the live .yazeproj/rom (verifies source ROM
-    SHA-256 before and after the build).
+    NEVER modifies shared Roms/ or the live .yazeproj bundle (copies ROM and
+    support dirs/files into sandbox_dir, and verifies source ROM SHA-256 before
+    and after the build).
     Returns (built_rom_path, built_sym_path) inside sandbox_dir.
     """
     project_yaze = project_yaze.expanduser().resolve(strict=True)
@@ -368,11 +452,8 @@ def run_isolated_rev5_build(
         compiler_collision.write_bytes(collision_bytes)
         cfg.set("files", "custom_collision_json", "source-native/Data/dungeons/custom_collision.json")
 
-    # Symlink read-only project support dirs/files
-    for name in ("assets", "project", "transfer", "project.yaze.native-save.json"):
-        s = proj_src_dir / name
-        if s.exists():
-            (sandbox_dir / name).symlink_to(s)
+    # Copy project support dirs/files so build steps cannot mutate live .yazeproj
+    _copy_project_support_isolated(proj_src_dir, sandbox_dir)
     (sandbox_dir / "backups").mkdir(exist_ok=True)
 
     # Rewrite copied project.yaze to bind exclusively to sandbox paths
@@ -395,7 +476,7 @@ def run_isolated_rev5_build(
     # Strip any inherited YAZE_PROJECT_* / OOS_* env bindings so sandbox owns them
     env = {
         k: v for k, v in (os.environ if environment is None else environment).items()
-        if not k.startswith(("YAZE_PROJECT_", "OOS_BASE_ROM", "OOS_MANIFEST_", "OOS_BACKUP_ROOT"))
+        if not k.startswith(("YAZE_PROJECT_", "YAZE_NATIVE_SAVE_", "OOS_BASE_ROM", "OOS_MANIFEST_", "OOS_BACKUP_ROOT"))
     }
     cmd = [
         sys.executable,
