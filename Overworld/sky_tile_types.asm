@@ -353,6 +353,8 @@ assert WaywardTileTypesEnd-WaywardTileTypes == $0200
   db read1($0E9659)
 assert (WaywardTileTypes&$FFFF)+$0201 <= $10000
 WaywardTileTypes_Bank68End:
+; asar defined() only sees !defines (Sprites/NPCs/minish_world_npcs.asm tests this).
+!WAYWARD_TILE_TYPES_BANK68_END_DEFINED = 1
 assert pc() <= $690000, "WaywardTileTypes exceeded $68F800-$68FFFF"
 pullpc
 

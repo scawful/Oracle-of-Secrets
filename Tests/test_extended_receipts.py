@@ -6,9 +6,10 @@ confirmation` per repo verification policy.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
@@ -18,8 +19,14 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
-sys.path.insert(0, str(TESTS_DIR))
+SCRIPTS_BUILD_DIR = ROOT / "Scripts" / "Build"
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+if str(SCRIPTS_BUILD_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_BUILD_DIR))
 
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from check_org_overlap import extract_slices as _extract_org_slices  # noqa: E402
 import test_oosx_stage_a_expansion as oosx  # noqa: E402
 import test_post_b1_progression_and_fixes as pb1  # noqa: E402
 
@@ -28,35 +35,215 @@ def snes_to_pc(addr: int) -> int:
     return (((addr >> 16) & 0x7F) << 15) | (addr & 0x7FFF)
 
 
+BANK2B_FREE_RE = re.compile(r"Bank2B Free Space:\s*(-?\d+)\s*bytes")
+RECEIPT_BANK2B_RE = re.compile(r"\$2B\s+(-?\d+)\s+B\b")
+BANK2B_MIN_FREE_BYTES = 1000
+BANK2B_STREAM_START_PC = snes_to_pc(0x2B8000)
+BANK2B_STREAM_LIMIT_PC = snes_to_pc(0x2BE000)
+_SYM_SOURCE_ANCHORS = (
+    "/Oracle_main.asm",
+    "/Core/message.asm",
+    "/Items/all_items.asm",
+    "/Core/ram.asm",
+)
+_SYM_SOURCE_LINE_RE = re.compile(r"^([0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+)(.+)$")
+
+
+def _resolve_rom_and_sym(
+    env: dict[str, str] | None = None,
+) -> tuple[Path, Path]:
+    """Resolve compiled OOS_TEST_ROM / OOS_TEST_SYM; skip with reason when unset."""
+    active_env = os.environ if env is None else env
+    raw_rom = (active_env.get("OOS_TEST_ROM") or "").strip()
+    raw_sym = (active_env.get("OOS_TEST_SYM") or "").strip()
+
+    if not raw_rom and not raw_sym:
+        raise unittest.SkipTest(
+            "OOS_TEST_ROM and OOS_TEST_SYM are not set; point them to a compiled "
+            "Oracle ROM and matching WLA .sym to run extended receipt tests"
+        )
+
+    if raw_rom:
+        rom_path = Path(raw_rom)
+        if not rom_path.is_file():
+            raise FileNotFoundError(f"OOS_TEST_ROM does not exist: {rom_path}")
+        if raw_sym:
+            sym_path = Path(raw_sym)
+            if not sym_path.is_file():
+                raise FileNotFoundError(f"OOS_TEST_SYM does not exist: {sym_path}")
+            return rom_path, sym_path
+        sibling_sym = rom_path.with_suffix(".sym")
+        if sibling_sym.is_file():
+            return rom_path, sibling_sym
+        raise unittest.SkipTest(
+            f"OOS_TEST_SYM is not set and no sibling .sym exists next to "
+            f"OOS_TEST_ROM ({rom_path}); compiled extended receipt tests require "
+            "a built ROM and matching WLA .sym"
+        )
+
+    sym_path = Path(raw_sym)
+    if not sym_path.is_file():
+        raise FileNotFoundError(f"OOS_TEST_SYM does not exist: {sym_path}")
+    sibling_rom = sym_path.with_suffix(".sfc")
+    if sibling_rom.is_file():
+        return sibling_rom, sym_path
+    raise unittest.SkipTest(
+        f"OOS_TEST_ROM is not set and no sibling .sfc exists next to "
+        f"OOS_TEST_SYM ({sym_path}); compiled extended receipt tests require "
+        "a built ROM and matching WLA .sym"
+    )
+
+
+def _normalize_sym_source_files(raw_sym: str, root: Path) -> str:
+    """Normalize absolute build-root prefixes in WLA [source files] to repo-relative POSIX paths."""
+    lines = raw_sym.splitlines()
+    detected_prefix: str | None = None
+    in_sources = False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            in_sources = s == "[source files]"
+            continue
+        if not in_sources or not s or s.startswith(";"):
+            continue
+        m = _SYM_SOURCE_LINE_RE.match(s)
+        if not m:
+            continue
+        norm = m.group(2).replace("\\", "/")
+        for anchor in _SYM_SOURCE_ANCHORS:
+            if norm.endswith(anchor):
+                cand = norm[: -len(anchor) + 1]
+                if cand.startswith("/"):
+                    detected_prefix = cand
+                    break
+        if detected_prefix is not None:
+            break
+
+    root_prefixes: list[str] = []
+    for p in (root.resolve().as_posix(), root.as_posix()):
+        pref = p.rstrip("/") + "/"
+        if pref not in root_prefixes:
+            root_prefixes.append(pref)
+    if detected_prefix is not None and detected_prefix not in root_prefixes:
+        root_prefixes.insert(0, detected_prefix)
+
+    out: list[str] = []
+    in_sources = False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            in_sources = s == "[source files]"
+            out.append(line)
+            continue
+        if in_sources and s and not s.startswith(";"):
+            m = _SYM_SOURCE_LINE_RE.match(s)
+            if m:
+                norm = m.group(2).replace("\\", "/")
+                for pref in root_prefixes:
+                    if norm.startswith(pref):
+                        norm = norm[len(pref) :]
+                        break
+                while norm.startswith("./"):
+                    norm = norm[2:]
+                out.append(f"{m.group(1)}{norm}")
+                continue
+        out.append(line)
+    return "\n".join(out) + ("\n" if raw_sym.endswith(("\n", "\r")) else "")
+
+
+def _parse_bank2b_free_from_log(log_text: str) -> int | None:
+    """Extract Asar's Bank2B Free Space diagnostic from build output."""
+    m = BANK2B_FREE_RE.search(log_text)
+    return int(m.group(1)) if m else None
+
+
+def _load_matching_bank_headroom_receipt(
+    receipt_path: Path, rom_sha256: str
+) -> tuple[int | None, dict] | None:
+    """Return (bank2b_free_bytes, check_entry) when receipt matches rom_sha256."""
+    if not receipt_path.is_file():
+        return None
+    try:
+        doc = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    out_sha = doc.get("artifacts", {}).get("output_rom", {}).get("sha256")
+    if out_sha != rom_sha256:
+        return None
+    for entry in doc.get("checks", []):
+        if entry.get("name") == "bank_headroom":
+            m = RECEIPT_BANK2B_RE.search(str(entry.get("detail", "")))
+            return (int(m.group(1)) if m else None), entry
+    return None, {}
+
+
+def _compute_bank2b_free_from_sym(sym_path: Path, root: Path) -> int | None:
+    """Compute Bank $2B items-stream free bytes before $2BE000 from WLA .sym."""
+    slices = _extract_org_slices(sym_path, root, min_bank=0x2B)
+    stream = [
+        sl for sl in slices
+        if BANK2B_STREAM_START_PC <= sl.start_pc < BANK2B_STREAM_LIMIT_PC
+    ]
+    if not stream:
+        return None
+    return BANK2B_STREAM_LIMIT_PC - max(sl.end_pc for sl in stream)
+
+
+def _discover_compiled_build_metadata(
+    rom_path: Path,
+    rom_bytes: bytes,
+    env: dict[str, str] | None = None,
+) -> tuple[Path | None, Path | None]:
+    """Locate build log and SHA-256-matched build receipt for a prebuilt ROM."""
+    active_env = os.environ if env is None else env
+    rom_sha = hashlib.sha256(rom_bytes).hexdigest()
+
+    env_log = (active_env.get("OOS_TEST_BUILD_LOG") or "").strip()
+    log_path: Path | None = Path(env_log) if env_log else None
+
+    env_receipt = (active_env.get("OOS_TEST_BUILD_RECEIPT") or "").strip()
+    receipt_path: Path | None = Path(env_receipt) if env_receipt else None
+
+    saw_sibling_receipt = False
+    if receipt_path is None:
+        for cand in (rom_path.with_suffix(".build.json"), Path(f"{rom_path}.build.json")):
+            if cand.is_file():
+                saw_sibling_receipt = True
+                if _load_matching_bank_headroom_receipt(cand, rom_sha) is not None:
+                    receipt_path = cand
+                    break
+
+    if log_path is None and not (saw_sibling_receipt and receipt_path is None):
+        for cand in (rom_path.with_suffix(".asm.log"), Path(f"{rom_path}.asm.log")):
+            if cand.is_file():
+                log_path = cand
+                break
+
+    return log_path, receipt_path
+
+
 class ExtendedReceiptsOOSITests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.asar = pb1.find_asar()
-        cls.base_rom = pb1.find_base_rom_readonly()
-        cls.z3ed = pb1.find_z3ed()
-        cls.lib = pb1.get_lakesnes_lib()
-        if not cls.asar or not cls.base_rom:
-            raise unittest.SkipTest("asar or base ROM missing")
-
-        cls._tmp = tempfile.TemporaryDirectory(prefix="oos-oosi-")
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "oosi.sfc"
-        cls.sym_path = tdir / "oosi.sym"
-        stdout, shadow, shadow_td = oosx._shadow_assemble(
-            cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
-        )
-        cls._shadow_td = shadow_td
-        cls.shadow_dir = shadow
-
-        cls.build_stdout = stdout
+        cls.rom_path, cls.sym_path = _resolve_rom_and_sym()
         cls.rom_bytes = cls.rom_path.read_bytes()
         cls.labels = pb1.parse_wla_symbols(cls.sym_path)
         cls.registry = json.loads((ROOT / "Data/items/extended_receipts.json").read_text(encoding="utf-8"))
+        cls.lib = load_lakesnes_lib(cpu_cls=pb1.Cpu, optional=True)
+        cls._explicit_build_log = bool((os.environ.get("OOS_TEST_BUILD_LOG") or "").strip())
+        cls._explicit_build_receipt = bool((os.environ.get("OOS_TEST_BUILD_RECEIPT") or "").strip())
+        cls.build_log_path, cls.build_receipt_path = _discover_compiled_build_metadata(
+            cls.rom_path, cls.rom_bytes
+        )
+        cls.build_stdout = (
+            cls.build_log_path.read_text(encoding="utf-8", errors="ignore")
+            if cls.build_log_path is not None and cls.build_log_path.is_file()
+            else ""
+        )
+        cls._tmp = tempfile.TemporaryDirectory(prefix="oos-oosi-")
 
     @classmethod
     def tearDownClass(cls) -> None:
-        if hasattr(cls, "_shadow_td") and cls._shadow_td is not None:
-            cls._shadow_td.cleanup()
         if hasattr(cls, "_tmp") and cls._tmp is not None:
             cls._tmp.cleanup()
 
@@ -83,35 +270,81 @@ class ExtendedReceiptsOOSITests(unittest.TestCase):
         self.assertEqual(count, len(self.registry["receipts"]))
 
         # Bank $2B reclaimed headroom (> 1000 B free, well above 516 B baseline!)
-        m2b = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
-        self.assertIsNotNone(m2b)
-        self.assertGreaterEqual(int(m2b.group(1)), 1000)
-
-        raw_sym = self.sym_path.read_text(encoding="utf-8")
-        norm_sym = re.sub(
-            r"(?:/private)?/var/folders/[^ ]+?/src/",
-            str(ROOT.resolve()) + "/",
-            raw_sym,
-        )
+        raw_sym = self.sym_path.read_text(encoding="utf-8", errors="ignore")
+        norm_sym = _normalize_sym_source_files(raw_sym, ROOT)
         nsym = Path(self._tmp.name) / "norm.sym"
         nsym.write_text(norm_sym, encoding="utf-8")
-        shadow_root = str(self.shadow_dir.resolve())
-        shadow_sym = re.sub(
-            r"(?:/private)?/var/folders/[^ ]+?/src/",
-            "",
-            raw_sym,
-        )
-        ssym = Path(self._tmp.name) / "shadow_norm.sym"
-        ssym.write_text(shadow_sym, encoding="utf-8")
-        log_p = Path(self._tmp.name) / "build.log"
-        log_p.write_text(self.build_stdout, encoding="utf-8")
-        for cmd in (
+
+        rom_sha = hashlib.sha256(self.rom_bytes).hexdigest()
+        bank2b_free: int | None = None
+        run_log_headroom_check = False
+        if self._explicit_build_log:
+            self.assertIsNotNone(self.build_log_path)
+            self.assertTrue(
+                self.build_log_path.is_file(),
+                f"OOS_TEST_BUILD_LOG not found: {self.build_log_path}",
+            )
+            bank2b_free = _parse_bank2b_free_from_log(self.build_stdout)
+            self.assertIsNotNone(bank2b_free, "Missing Bank2B Free Space diagnostic in build log")
+            run_log_headroom_check = True
+        elif self._explicit_build_receipt:
+            self.assertIsNotNone(self.build_receipt_path)
+            self.assertTrue(
+                self.build_receipt_path.is_file(),
+                f"OOS_TEST_BUILD_RECEIPT not found: {self.build_receipt_path}",
+            )
+            parsed = _load_matching_bank_headroom_receipt(self.build_receipt_path, rom_sha)
+            self.assertIsNotNone(
+                parsed,
+                f"Build receipt {self.build_receipt_path} does not match compiled ROM SHA-256",
+            )
+            bank2b_free, entry = parsed
+            self.assertEqual(
+                entry.get("name"),
+                "bank_headroom",
+                f"Receipt missing bank_headroom check: {self.build_receipt_path}",
+            )
+            self.assertEqual(entry.get("status"), "passed", f"Receipt bank_headroom check failed: {entry}")
+            self.assertEqual(entry.get("exit_code"), 0, f"Receipt bank_headroom exit_code != 0: {entry}")
+            self.assertIsNotNone(bank2b_free, f"Receipt bank_headroom detail missing $2B headroom: {entry}")
+        elif self.build_receipt_path is not None and self.build_receipt_path.is_file():
+            parsed = _load_matching_bank_headroom_receipt(self.build_receipt_path, rom_sha)
+            self.assertIsNotNone(
+                parsed,
+                f"Build receipt {self.build_receipt_path} does not match compiled ROM SHA-256",
+            )
+            bank2b_free, entry = parsed
+            self.assertEqual(
+                entry.get("name"),
+                "bank_headroom",
+                f"Receipt missing bank_headroom check: {self.build_receipt_path}",
+            )
+            self.assertEqual(entry.get("status"), "passed", f"Receipt bank_headroom check failed: {entry}")
+            self.assertEqual(entry.get("exit_code"), 0, f"Receipt bank_headroom exit_code != 0: {entry}")
+            self.assertIsNotNone(bank2b_free, f"Receipt bank_headroom detail missing $2B headroom: {entry}")
+        elif self.build_stdout:
+            bank2b_free = _parse_bank2b_free_from_log(self.build_stdout)
+            self.assertIsNotNone(bank2b_free, "Missing Bank2B Free Space diagnostic")
+            run_log_headroom_check = self.build_log_path is not None and self.build_log_path.is_file()
+        else:
+            bank2b_free = _compute_bank2b_free_from_sym(nsym, ROOT)
+            self.assertIsNotNone(
+                bank2b_free,
+                "Missing Bank2B Free Space diagnostic (no build log, matching build receipt, or Bank $2B slices in .sym)",
+            )
+        self.assertGreaterEqual(bank2b_free, BANK2B_MIN_FREE_BYTES)
+
+        checks = [
             [sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(nsym)],
             [sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(nsym)],
-            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(ssym), "--root", shadow_root],
+            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(nsym), "--root", str(ROOT)],
             [sys.executable, str(ROOT / "Scripts/Build/verify_feature_flags.py"), "--strict"],
-            [sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"), "--log", str(log_p)],
-        ):
+        ]
+        if run_log_headroom_check and self.build_log_path is not None:
+            checks.append(
+                [sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"), "--log", str(self.build_log_path)]
+            )
+        for cmd in checks:
             r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{cmd[1]} failed:\n{r.stdout}\n{r.stderr}")
 
@@ -255,6 +488,72 @@ class ExtendedReceiptsOOSITests(unittest.TestCase):
             self.assertEqual(c.cpu.db, 0x00)  # PHB : PEA $0000 : PLB : PLB replayed Bank 00
         finally:
             c.close()
+
+
+class ExtendedReceiptsResolverTests(unittest.TestCase):
+    def test_unset_env_skips_with_reason(self) -> None:
+        with self.assertRaises(unittest.SkipTest) as ctx:
+            _resolve_rom_and_sym({})
+        msg = str(ctx.exception)
+        self.assertIn("OOS_TEST_ROM", msg)
+        self.assertIn("OOS_TEST_SYM", msg)
+
+    def test_explicit_rom_and_sym_resolve(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "cart.sfc"
+            sym = Path(tmp) / "cart.sym"
+            rom.write_bytes(b"\x00")
+            sym.write_text("[labels]\n", encoding="utf-8")
+            got_rom, got_sym = _resolve_rom_and_sym(
+                {"OOS_TEST_ROM": str(rom), "OOS_TEST_SYM": str(sym)}
+            )
+            self.assertEqual((got_rom, got_sym), (rom, sym))
+
+    def test_rom_only_uses_sibling_sym_or_skips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "cart.sfc"
+            rom.write_bytes(b"\x00")
+            with self.assertRaises(unittest.SkipTest) as ctx:
+                _resolve_rom_and_sym({"OOS_TEST_ROM": str(rom)})
+            self.assertIn("OOS_TEST_SYM", str(ctx.exception))
+
+            sym = rom.with_suffix(".sym")
+            sym.write_text("[labels]\n", encoding="utf-8")
+            self.assertEqual(
+                _resolve_rom_and_sym({"OOS_TEST_ROM": str(rom)}),
+                (rom, sym),
+            )
+
+    def test_missing_explicit_paths_raise_file_not_found(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_rom = Path(tmp) / "missing.sfc"
+            missing_sym = Path(tmp) / "missing.sym"
+            with self.assertRaises(FileNotFoundError):
+                _resolve_rom_and_sym(
+                    {"OOS_TEST_ROM": str(missing_rom), "OOS_TEST_SYM": str(missing_sym)}
+                )
+
+    def test_normalize_sym_source_files_strips_external_root(self) -> None:
+        raw = (
+            "[labels]\n"
+            "00:8000 Reset\n"
+            "[source files]\n"
+            "0000 11111111 /tmp/scratch-build/Core/message.asm\n"
+            "0001 22222222 /tmp/scratch-build/.cache/special_overworld_native_data.asm\n"
+            "[addr-to-line mapping]\n"
+            "2b:8000 0000:0001\n"
+        )
+        expected = (
+            "[labels]\n"
+            "00:8000 Reset\n"
+            "[source files]\n"
+            "0000 11111111 Core/message.asm\n"
+            "0001 22222222 .cache/special_overworld_native_data.asm\n"
+            "[addr-to-line mapping]\n"
+            "2b:8000 0000:0001\n"
+        )
+        self.assertEqual(_normalize_sym_source_files(raw, ROOT), expected)
+        self.assertEqual(_normalize_sym_source_files(expected, ROOT), expected)
 
 
 if __name__ == "__main__":

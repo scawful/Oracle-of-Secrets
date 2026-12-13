@@ -110,6 +110,21 @@ class DefinedGuardOrderTests(unittest.TestCase):
                       and name not in LABEL_ALLOWED})
         self.assertEqual(bad, [], "\n" + "\n".join(bad))
 
+    def test_minish_world_bank_overlap_guards_resolve_earlier_defines(self) -> None:
+        checks = {name for f, _, kind, name in self.events
+                  if f == "Sprites/NPCs/minish_world_npcs.asm" and kind == "chk"}
+        for name, expected_def_file in (
+            ("COURAGE_GATE_DEFINED", "Overworld/courage_island_gate.asm"),
+            ("WAYWARD_TILE_TYPES_BANK68_END_DEFINED", "Overworld/sky_tile_types.asm"),
+        ):
+            self.assertIn(name, checks)
+            self.assertIn(name, self.first_def)
+            def_idx, def_file, _ = self.first_def[name]
+            self.assertEqual(def_file, expected_def_file)
+            chk_indices = [idx for idx, (f, _, kind, n) in enumerate(self.events)
+                           if f == "Sprites/NPCs/minish_world_npcs.asm" and kind == "chk" and n == name]
+            self.assertLess(def_idx, min(chk_indices))
+
 
 if __name__ == "__main__":
     unittest.main()

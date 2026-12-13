@@ -45,7 +45,9 @@ if !ENABLE_MINISH_WORLD_CONTENT == 1
 ; -----------------------------------------------------------------------------
 pushpc
 org $67BC00 ; @manifest-org-bank=$67
-if defined("CourageGate_Bank67End")
+; Overworld/courage_island_gate.asm sets !COURAGE_GATE_DEFINED beside CourageGate_Bank67End;
+; asar defined() only sees !defines, not labels.
+if defined("COURAGE_GATE_DEFINED")
   assert CourageGate_Bank67End <= $67BC00, "CourageGate overlapped MinishWorld Bank $67 slice ($67BC00)"
 endif
 
@@ -359,7 +361,9 @@ pullpc
 ; -----------------------------------------------------------------------------
 pushpc
 org $68FA80 ; @manifest-org-bank=$68
-if defined("WaywardTileTypes_Bank68End")
+; Overworld/sky_tile_types.asm sets this define beside WaywardTileTypes_Bank68End;
+; asar defined() only sees !defines, not labels.
+if defined("WAYWARD_TILE_TYPES_BANK68_END_DEFINED")
   assert WaywardTileTypes_Bank68End <= $68FA80, "WaywardTileTypes overlapped MinishWorld Bank $68 slice ($68FA80)"
 endif
 
