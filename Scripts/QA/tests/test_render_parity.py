@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for Scripts/QA/render_parity.py (L330 / L358 / L367 / L381 / L391 / L418).
+"""Unit tests for Scripts/QA/render_parity.py (L330 / L358 / L367 / L381 / L391 / L418 / L449).
 
 Zero-emulator, zero-ROM deterministic tests covering:
   - native_frame module import
@@ -21,12 +21,15 @@ Zero-emulator, zero-ROM deterministic tests covering:
     (and overworld_phase_applies_to=sprite_markers_only provenance)
   - ALTTP ROM-font 4-panel >=2x (>=768px) sheet generation
   - fail-closed --baseline / --write-baseline ratchet & end-to-end --pairs-json CLI
+  - base_dir-only relative tape resolution (refusing CWD and REPO_ROOT fallbacks)
+    and sprite_contact_sheet.py tape_path -> input_tape compatibility (L449)
 """
 from __future__ import annotations
 
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -1711,6 +1714,409 @@ class RenderParityTests(unittest.TestCase):
                     **kw,
                 )
                 self.assertFalse(rec_bad["baseline_eligible"])
+
+    def test_relative_tape_refuses_cwd_and_repo_root_while_accepting_base_dir(self) -> None:
+        """L449: relative input_tape resolves against base_dir only, never CWD or REPO_ROOT."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            base_dir = tmp / "baseline_dir"
+            cwd_dir = tmp / "working_dir"
+            base_dir.mkdir()
+            cwd_dir.mkdir()
+
+            cwd_tape = cwd_dir / "tapes" / "cwd_only.json"
+            cwd_tape.parent.mkdir(parents=True, exist_ok=True)
+            cwd_tape.write_bytes(b'{"tape": [["Right", 6]]}\n')
+            cwd_sha = hashlib.sha256(cwd_tape.read_bytes()).hexdigest()
+
+            base_tape = base_dir / "tapes" / "base_only.json"
+            base_tape.parent.mkdir(parents=True, exist_ok=True)
+            base_tape.write_bytes(b'{"tape": [["Up", 8]]}\n')
+            base_sha = hashlib.sha256(base_tape.read_bytes()).hexdigest()
+
+            repo_rel = "Scripts/QA/render_parity.py"
+            repo_abs = rp.REPO_ROOT / repo_rel
+            self.assertTrue(repo_abs.is_file())
+            repo_sha = hashlib.sha256(repo_abs.read_bytes()).hexdigest()
+
+            render = _make_patterned_image()
+            emu_match = render.copy()
+
+            def _make_row(tape_val: str, tape_sha: str | None) -> dict[str, Any]:
+                row: dict[str, Any] = {
+                    "key": "room:0x012",
+                    "kind": "room",
+                    "id": "0x012",
+                    "mismatch_pct": 0.0,
+                    "classification": "match",
+                    "subreason": "within_threshold",
+                    "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                    "rom_sha256": SYNTHETIC_ROM_SHA,
+                    "input_tape": tape_val,
+                }
+                if tape_sha is not None:
+                    row["tape_sha256"] = tape_sha
+                return row
+
+            def _make_baseline_doc(tape_val: str, tape_sha: str | None) -> dict[str, Any]:
+                entry: dict[str, Any] = {
+                    "mismatch_pct": 0.0,
+                    "max_allowed_pct": 0.5,
+                    "classification": "match",
+                    "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                    "rom_sha256": SYNTHETIC_ROM_SHA,
+                    "input_tape": tape_val,
+                }
+                if tape_sha is not None:
+                    entry["tape_sha256"] = tape_sha
+                return {
+                    "schema": rp.SCHEMA_BASELINE,
+                    "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                    "rom_sha256": SYNTHETIC_ROM_SHA,
+                    "entries": {"room:0x012": entry},
+                }
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(cwd_dir)
+
+                # Failing example 1: CWD-relative tape refused (with and without tape_sha256).
+                for idx, tsha in enumerate((None, cwd_sha)):
+                    doc = _make_baseline_doc("tapes/cwd_only.json", tsha)
+                    bl_path = base_dir / f"cwd_ref_{idx}.json"
+                    bl_path.write_text(json.dumps(doc), encoding="utf-8")
+                    with self.assertRaises(ValueError) as exc:
+                        rp.load_baseline(bl_path)
+                    self.assertIn("input_tape", str(exc.exception))
+                    with self.assertRaises(ValueError) as exc:
+                        rp.validate_baseline_doc(doc)
+                    self.assertIn("input_tape", str(exc.exception))
+
+                    rep = {
+                        "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                        "rom_sha256": SYNTHETIC_ROM_SHA,
+                        "results": [_make_row("tapes/cwd_only.json", tsha)],
+                    }
+                    with self.assertRaises(ValueError) as exc:
+                        rp.build_baseline_document(rep, base_dir=base_dir)
+                    self.assertIn("input_tape", str(exc.exception))
+                    with self.assertRaises(ValueError) as exc:
+                        rp.build_baseline_document(rep)
+                    self.assertIn("input_tape", str(exc.exception))
+
+                    for eval_base in (None, base_dir):
+                        rec_bad, *_ = rp.evaluate_pair(
+                            kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                            entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                            rom_sha256=SYNTHETIC_ROM_SHA,
+                            input_tape="tapes/cwd_only.json",
+                            tape_sha256=tsha,
+                            base_dir=eval_base,
+                        )
+                        self.assertFalse(rec_bad["baseline_eligible"])
+                        self.assertIn("input_tape", rec_bad["baseline_ineligible_reason"])
+
+                # Failing example 2: REPO_ROOT-relative tape refused (with and without tape_sha256).
+                for idx, tsha in enumerate((None, repo_sha)):
+                    doc = _make_baseline_doc(repo_rel, tsha)
+                    bl_path = base_dir / f"repo_ref_{idx}.json"
+                    bl_path.write_text(json.dumps(doc), encoding="utf-8")
+                    with self.assertRaises(ValueError) as exc:
+                        rp.load_baseline(bl_path)
+                    self.assertIn("input_tape", str(exc.exception))
+                    with self.assertRaises(ValueError) as exc:
+                        rp.validate_baseline_doc(doc)
+                    self.assertIn("input_tape", str(exc.exception))
+
+                    rep = {
+                        "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                        "rom_sha256": SYNTHETIC_ROM_SHA,
+                        "results": [_make_row(repo_rel, tsha)],
+                    }
+                    with self.assertRaises(ValueError) as exc:
+                        rp.build_baseline_document(rep, base_dir=base_dir)
+                    self.assertIn("input_tape", str(exc.exception))
+                    rec_repo, *_ = rp.evaluate_pair(
+                        kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                        entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                        rom_sha256=SYNTHETIC_ROM_SHA,
+                        input_tape=repo_rel,
+                        tape_sha256=tsha,
+                        base_dir=base_dir,
+                    )
+                    self.assertFalse(rec_repo["baseline_eligible"])
+
+                # Control: baseline-relative tape still works while CWD is a different directory.
+                for idx, tsha in enumerate((base_sha, None)):
+                    doc_ok = _make_baseline_doc("tapes/base_only.json", tsha)
+                    ok_path = base_dir / f"base_rel_ok_{idx}.json"
+                    ok_path.write_text(json.dumps(doc_ok), encoding="utf-8")
+                    loaded = rp.load_baseline(ok_path)
+                    self.assertEqual(loaded["entries"]["room:0x012"]["input_tape"], "tapes/base_only.json")
+
+                built_rel = rp.build_baseline_document(
+                    {
+                        "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                        "rom_sha256": SYNTHETIC_ROM_SHA,
+                        "results": [_make_row("tapes/base_only.json", base_sha)],
+                    },
+                    base_dir=base_dir,
+                )
+                self.assertEqual(built_rel["entries"]["room:0x012"]["input_tape"], "tapes/base_only.json")
+                self.assertEqual(built_rel["entries"]["room:0x012"]["tape_sha256"], base_sha)
+
+                rec_rel, *_ = rp.evaluate_pair(
+                    kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                    entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                    rom_sha256=SYNTHETIC_ROM_SHA,
+                    input_tape="tapes/base_only.json",
+                    tape_sha256=base_sha,
+                    base_dir=base_dir,
+                )
+                self.assertTrue(rec_rel["baseline_eligible"])
+
+                rec_abs, *_ = rp.evaluate_pair(
+                    kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                    entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                    rom_sha256=SYNTHETIC_ROM_SHA,
+                    input_tape=str(base_tape),
+                    tape_sha256=base_sha,
+                )
+                self.assertTrue(rec_abs["baseline_eligible"])
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_contact_sheet_tape_path_alias_feeds_baseline_and_rejects_conflict(self) -> None:
+        """L449: contact-sheet tape_path feeds render_parity baselines; conflicts fail closed."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            tape_dir = tmp / "tapes"
+            tape_dir.mkdir()
+            tape_a = tape_dir / "contact_a.json"
+            tape_b = tape_dir / "contact_b.json"
+            tape_a.write_bytes(b'{"tape": [["Start", 10], ["A", 4]]}\n')
+            tape_b.write_bytes(b'{"tape": [["Start", 10], ["B", 4]]}\n')
+            sha_a = hashlib.sha256(tape_a.read_bytes()).hexdigest()
+            sha_b = hashlib.sha256(tape_b.read_bytes()).hexdigest()
+
+            render = _make_patterned_image()
+            emu_match = render.copy()
+            render.save(tmp / "render.png")
+            emu_match.save(tmp / "emu.png")
+
+            # 1) build_baseline_document accepts contact-sheet tape_path (absolute and base_dir-relative)
+            # and emits canonical input_tape + tape_sha256.
+            for tape_val, bdir in ((str(tape_a), None), ("tapes/contact_a.json", tmp)):
+                rep_alias = {
+                    "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                    "rom_sha256": SYNTHETIC_ROM_SHA,
+                    "results": [
+                        {
+                            "key": "room:0x012",
+                            "kind": "room",
+                            "id": "0x012",
+                            "mismatch_pct": 0.0,
+                            "classification": "match",
+                            "subreason": "within_threshold",
+                            "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                            "rom_sha256": SYNTHETIC_ROM_SHA,
+                            "tape_path": tape_val,
+                            "tape_sha256": sha_a,
+                        }
+                    ],
+                }
+                built = rp.build_baseline_document(rep_alias, base_dir=bdir)
+                entry = built["entries"]["room:0x012"]
+                self.assertEqual(entry["input_tape"], tape_val)
+                self.assertEqual(entry["tape_sha256"], sha_a)
+                self.assertNotIn("tape_path", entry)
+
+            # 2) load_baseline / validate_baseline_doc accepts tape_path, enforces sha256, and rejects conflicts.
+            bl_alias = {
+                "schema": rp.SCHEMA_BASELINE,
+                "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                "rom_sha256": SYNTHETIC_ROM_SHA,
+                "entries": {
+                    "room:0x012": {
+                        "mismatch_pct": 0.0,
+                        "max_allowed_pct": 0.5,
+                        "classification": "match",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                        "rom_sha256": SYNTHETIC_ROM_SHA,
+                        "tape_path": "tapes/contact_a.json",
+                        "tape_sha256": sha_a,
+                    }
+                },
+            }
+            bl_alias_path = tmp / "alias_baseline.json"
+            bl_alias_path.write_text(json.dumps(bl_alias), encoding="utf-8")
+            loaded_alias = rp.load_baseline(bl_alias_path)
+            self.assertEqual(loaded_alias["entries"]["room:0x012"]["tape_path"], "tapes/contact_a.json")
+
+            bl_bad_sha = json.loads(json.dumps(bl_alias))
+            bl_bad_sha["entries"]["room:0x012"]["tape_sha256"] = sha_b
+            bl_bad_sha_path = tmp / "alias_bad_sha.json"
+            bl_bad_sha_path.write_text(json.dumps(bl_bad_sha), encoding="utf-8")
+            with self.assertRaises(ValueError) as exc:
+                rp.load_baseline(bl_bad_sha_path)
+            self.assertIn("tape_sha256", str(exc.exception))
+
+            bl_conflict = json.loads(json.dumps(bl_alias))
+            bl_conflict["entries"]["room:0x012"]["input_tape"] = str(tape_a)
+            bl_conflict["entries"]["room:0x012"]["tape_path"] = str(tape_b)
+            bl_conflict_path = tmp / "alias_conflict.json"
+            bl_conflict_path.write_text(json.dumps(bl_conflict), encoding="utf-8")
+            with self.assertRaises(ValueError) as exc:
+                rp.load_baseline(bl_conflict_path)
+            self.assertIn("conflicting", str(exc.exception))
+
+            rep_conflict = {
+                "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                "rom_sha256": SYNTHETIC_ROM_SHA,
+                "results": [
+                    {
+                        "key": "room:0x012",
+                        "kind": "room",
+                        "id": "0x012",
+                        "mismatch_pct": 0.0,
+                        "classification": "match",
+                        "subreason": "within_threshold",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                        "rom_sha256": SYNTHETIC_ROM_SHA,
+                        "input_tape": str(tape_a),
+                        "tape_path": str(tape_b),
+                        "tape_sha256": sha_a,
+                    }
+                ],
+            }
+            with self.assertRaises(ValueError) as exc:
+                rp.build_baseline_document(rep_conflict)
+            self.assertIn("conflicting", str(exc.exception))
+
+            # Matching input_tape + tape_path (with whitespace) is accepted.
+            bl_same = json.loads(json.dumps(bl_alias))
+            bl_same["entries"]["room:0x012"]["input_tape"] = str(tape_a)
+            bl_same["entries"]["room:0x012"]["tape_path"] = f"  {tape_a}  "
+            bl_same_path = tmp / "alias_same.json"
+            bl_same_path.write_text(json.dumps(bl_same), encoding="utf-8")
+            rp.load_baseline(bl_same_path)
+
+            # 3) --pairs-json CLI reads row-level and meta-level tape_path and honors explicit None.
+            pairs_doc = {
+                "rom_sha256": SYNTHETIC_ROM_SHA,
+                "tape_path": str(tape_a),
+                "tape_sha256": sha_a,
+                "pairs": [
+                    {
+                        "kind": "room",
+                        "id": "0x012",
+                        "render_png": "render.png",
+                        "emu_png": "emu.png",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                        "tape_path": "tapes/contact_a.json",
+                        "tape_sha256": sha_a,
+                    },
+                    {
+                        "kind": "room",
+                        "id": "0x013",
+                        "render_png": "render.png",
+                        "emu_png": "emu.png",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                    },
+                    {
+                        "kind": "room",
+                        "id": "0x014",
+                        "render_png": "render.png",
+                        "emu_png": "emu.png",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                        "tape_path": None,
+                    },
+                    {
+                        "kind": "room",
+                        "id": "0x015",
+                        "render_png": "render.png",
+                        "emu_png": "emu.png",
+                        "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                        "input_tape": str(tape_a),
+                        "tape_path": str(tape_b),
+                        "tape_sha256": sha_a,
+                    },
+                ],
+            }
+            pairs_path = tmp / "contact_pairs.json"
+            pairs_path.write_text(json.dumps(pairs_doc), encoding="utf-8")
+            out_json = tmp / "contact_report.json"
+            with mock.patch("sys.stdout", new_callable=io.StringIO):
+                rc = rp.main(["--pairs-json", str(pairs_path), "--out-json", str(out_json)])
+            self.assertEqual(rc, 0)
+            rep_out = json.loads(out_json.read_text(encoding="utf-8"))
+            by_key = {r["key"]: r for r in rep_out["results"]}
+            self.assertTrue(by_key["room:0x012"]["baseline_eligible"])
+            self.assertEqual(by_key["room:0x012"]["input_tape"], "tapes/contact_a.json")
+            self.assertTrue(by_key["room:0x013"]["baseline_eligible"])
+            self.assertEqual(by_key["room:0x013"]["input_tape"], str(tape_a))
+            self.assertFalse(by_key["room:0x014"]["baseline_eligible"])
+            self.assertIsNone(by_key["room:0x014"]["input_tape"])
+            self.assertFalse(by_key["room:0x015"]["baseline_eligible"])
+            self.assertIn("conflicting", by_key["room:0x015"]["baseline_ineligible_reason"])
+
+            # Control: canonical input_tape continues to work unchanged.
+            bl_ctrl = json.loads(json.dumps(bl_alias))
+            bl_ctrl["entries"]["room:0x012"].pop("tape_path")
+            bl_ctrl["entries"]["room:0x012"]["input_tape"] = str(tape_a)
+            bl_ctrl_path = tmp / "ctrl_baseline.json"
+            bl_ctrl_path.write_text(json.dumps(bl_ctrl), encoding="utf-8")
+            loaded_ctrl = rp.load_baseline(bl_ctrl_path)
+            self.assertEqual(loaded_ctrl["entries"]["room:0x012"]["input_tape"], str(tape_a))
+
+    def test_evaluate_pair_accepts_tape_path_alias_and_flags_conflict(self) -> None:
+        """L449: evaluate_pair accepts tape_path alias and fails closed on conflict."""
+        tape_a, sha_a = self._make_temp_tape("tapes/eval_alias_a.json")
+        tape_b, _sha_b = self._make_temp_tape("tapes/eval_alias_b.json", payload='{"tape": [["Left", 3]]}\n')
+        render = _make_patterned_image()
+        emu_match = render.copy()
+
+        rec_alias, *_ = rp.evaluate_pair(
+            kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+            entry_mode=rp.QUALIFYING_ENTRY_MODE,
+            rom_sha256=SYNTHETIC_ROM_SHA,
+            tape_path=tape_a,
+            tape_sha256=sha_a,
+        )
+        self.assertTrue(rec_alias["baseline_eligible"])
+        self.assertEqual(rec_alias["input_tape"], tape_a)
+        self.assertNotIn("tape_path", rec_alias)
+
+        rec_same, *_ = rp.evaluate_pair(
+            kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+            entry_mode=rp.QUALIFYING_ENTRY_MODE,
+            rom_sha256=SYNTHETIC_ROM_SHA,
+            input_tape=tape_a,
+            tape_path=tape_a,
+            tape_sha256=sha_a,
+        )
+        self.assertTrue(rec_same["baseline_eligible"])
+        self.assertEqual(rec_same["input_tape"], tape_a)
+
+        rec_conflict, *_ = rp.evaluate_pair(
+            kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+            entry_mode=rp.QUALIFYING_ENTRY_MODE,
+            rom_sha256=SYNTHETIC_ROM_SHA,
+            input_tape=tape_a,
+            tape_path=tape_b,
+            tape_sha256=sha_a,
+        )
+        self.assertFalse(rec_conflict["baseline_eligible"])
+        self.assertIn("conflicting", rec_conflict["baseline_ineligible_reason"])
+        tampered = dict(rec_conflict)
+        tampered["baseline_eligible"] = True
+        with self.assertRaises(ValueError) as exc:
+            rp.build_baseline_document({
+                "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                "rom_sha256": SYNTHETIC_ROM_SHA,
+                "results": [tampered],
+            })
+        self.assertIn("conflicting", str(exc.exception))
 
     def test_repo_baseline_stub_valid_schema(self) -> None:
         stub = REPO_ROOT / "Tests/baselines/render_parity/baseline.json"
