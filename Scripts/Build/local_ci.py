@@ -333,6 +333,7 @@ class JobResult:
     success: bool
     steps: list[StepResult] = field(default_factory=list)
     duration_s: float = 0.0
+    workspace: Path | None = None
 
 
 def _first_error_line(log: str) -> str | None:
@@ -401,18 +402,104 @@ ALWAYS_IGNORE_NAMES = frozenset({
 })
 ROOT_IGNORE_NAMES = frozenset({
     ".cache",
-    "Roms",
     "Backups",
     "build",
 })
 REL_IGNORE_PATHS: dict[Path, frozenset[str]] = {
     Path("Dungeons") / "generated": frozenset({"d4_water"}),
 }
+ROMS_FALLBACK_IGNORE_SUFFIXES = frozenset({
+    ".sfc",
+    ".smc",
+    ".bps",
+    ".ips",
+    ".ups",
+    ".mss",
+    ".srm",
+    ".sav",
+    ".state",
+    ".cht",
+    ".sym",
+    ".mlb",
+    ".wla",
+    ".bsz",
+    ".labels",
+    ".watch",
+    ".bak",
+    ".log",
+})
+
+
+def _is_roms_artifact_name(name: str) -> bool:
+    low = name.lower()
+    if Path(low).suffix in ROMS_FALLBACK_IGNORE_SUFFIXES:
+        return True
+    return ".sfc_backup_" in low or ".sfc." in low
+
+
+def _expand_allowed_roms(rels: set[Path]) -> set[Path]:
+    allowed: set[Path] = set()
+    for rel in rels:
+        allowed.add(rel)
+        for parent in rel.parents:
+            if parent != Path("."):
+                allowed.add(parent)
+    return allowed
+
+
+def _tracked_roms_paths(source: Path) -> set[Path] | None:
+    """Return git-tracked paths under Roms/ relative to source, or None outside git."""
+    if not (source / ".git").exists():
+        return None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(source), "ls-files", "-z", "--", "Roms"],
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    tracked: set[Path] = set()
+    for raw in proc.stdout.split(b"\x00"):
+        if not raw:
+            continue
+        rel = Path(os.fsdecode(raw))
+        if os.path.lexists(source / rel):
+            tracked.add(rel)
+    return tracked
+
+
+def _allowed_roms_entries(source: Path) -> set[Path]:
+    """Return relative paths under Roms/ (files and ancestor dirs) to copy."""
+    roms_dir = source / "Roms"
+    if not roms_dir.exists():
+        return set()
+
+    tracked = _tracked_roms_paths(source)
+    if tracked is not None:
+        return _expand_allowed_roms(tracked)
+
+    kept: set[Path] = set()
+    if roms_dir.is_dir():
+        for dirpath, dirnames, filenames in os.walk(roms_dir):
+            dirnames[:] = [d for d in dirnames if d not in ALWAYS_IGNORE_NAMES]
+            for name in filenames:
+                if (
+                    name in ALWAYS_IGNORE_NAMES
+                    or name.endswith(".pyc")
+                    or _is_roms_artifact_name(name)
+                ):
+                    continue
+                kept.add((Path(dirpath) / name).relative_to(source))
+    return _expand_allowed_roms(kept)
 
 
 def materialize_workspace(source: Path) -> Path:
     source = Path(source)
     dest = Path(tempfile.mkdtemp(prefix="oos-local-ci-"))
+    allowed_roms = _allowed_roms_entries(source)
 
     def ignore(dirpath: str, names: list[str]) -> set[str]:
         rel = Path(dirpath).relative_to(source)
@@ -423,6 +510,12 @@ def materialize_workspace(source: Path) -> Path:
         }
         if rel == Path("."):
             skipped.update(name for name in names if name in ROOT_IGNORE_NAMES)
+            if "Roms" in names and Path("Roms") not in allowed_roms:
+                skipped.add("Roms")
+        elif rel.parts and rel.parts[0] == "Roms":
+            skipped.update(
+                name for name in names if (rel / name) not in allowed_roms
+            )
         extra = REL_IGNORE_PATHS.get(rel)
         if extra:
             skipped.update(name for name in names if name in extra)
@@ -472,6 +565,311 @@ SPECIAL_OVERWORLD_NATIVE_DATA_STUB = textwrap.dedent(
     assert !SPECIAL_OVERWORLD_NATIVE_COMPILED == 0, "local_ci asm-check stub cannot assemble compiled native special-overworld data; run build_rom.sh on a saved rev4/rev5 ROM"
     """
 )
+
+OOSOW192_FIXTURE_BANKS = 64  # 64 * 32 KiB = 0x200000 (smallest power-of-2 LoROM covering $28:F000)
+OOSOW192_FIXTURE_BYTES = OOSOW192_FIXTURE_BANKS * 0x8000
+OOSOW192_DIRECTORY_PC = 0x147000  # LoROM $28:F000 ("OOSOW192")
+OOSOW192_REVISION_PC = 0x147008   # LoROM $28:F008 (LE16 revision 3/4/5)
+OOSOW192_CRC_PC = 0x14701C        # LoROM $28:F01C (LE32 synthetic CRC)
+OOSOW192_SYNTHETIC_CRC = 0x4F534349  # ASCII "ICSO" (LE32 $4F534349)
+OOSOW192_PROBE_NAME = ".oosow192_native_gate_probe.asm"
+OOSOW192_GATE_STEP_NAME = "Check OOSOW192 Native Reader Gate"
+
+
+def build_native_reader_gate_probe(oracle_main_text: str) -> str:
+    """Slice Oracle_main.asm's verbatim OOSOW192 .cache gate and compiled-data guard.
+
+    The probe runs in the workspace root so Asar resolves
+    `incsrc ".cache/..."` and `canreadfile1(".cache/...", 0)` identically to
+    `Oracle_main.asm`.
+    """
+    lines = oracle_main_text.splitlines()
+    try:
+        head_start = next(
+            i for i, line in enumerate(lines)
+            if line.strip() == 'incsrc "Util/macros.asm"'
+        )
+        head_end = next(
+            i for i in range(head_start + 1, len(lines))
+            if lines[i].strip() == 'incsrc "Core/structs.asm"'
+        )
+    except StopIteration as exc:
+        raise ValueError(
+            "Oracle_main.asm is missing expected header anchors "
+            '(incsrc "Util/macros.asm" .. incsrc "Core/structs.asm")'
+        ) from exc
+
+    header_block = "\n".join(lines[head_start:head_end])
+    if "if read4($28F000)" not in header_block:
+        raise ValueError("Oracle_main.asm header slice is missing OOSOW192 read4($28F000) gate")
+    if ".cache/special_overworld_reader_constants.asm" not in header_block:
+        raise ValueError(
+            "Oracle_main.asm header slice is missing .cache/special_overworld_reader_constants.asm include"
+        )
+
+    try:
+        native_block_start = next(
+            i for i in range(head_end, len(lines))
+            if lines[i].strip() == "if !SPECIAL_OVERWORLD_NATIVE == 1"
+        )
+        compiled_start = next(
+            i for i in range(native_block_start + 1, len(lines))
+            if lines[i].strip().startswith("if read2($28F008)")
+        )
+    except StopIteration as exc:
+        raise ValueError(
+            "Oracle_main.asm is missing expected compiled native-data gate anchors"
+        ) from exc
+
+    depth = 1
+    native_block_end: int | None = None
+    for i in range(native_block_start + 1, len(lines)):
+        stripped = lines[i].split(";", 1)[0].strip()
+        if stripped.startswith(("if ", "if(")):
+            depth += 1
+        elif stripped == "endif":
+            depth -= 1
+            if depth == 0:
+                native_block_end = i
+                break
+    if native_block_end is None:
+        raise ValueError("Oracle_main.asm has an unclosed `if !SPECIAL_OVERWORLD_NATIVE == 1` block")
+
+    compiled_block = "\n".join(lines[compiled_start:native_block_end])
+    if ".cache/special_overworld_native_data.asm" not in compiled_block:
+        raise ValueError(
+            "Oracle_main.asm compiled-data slice is missing .cache/special_overworld_native_data.asm include"
+        )
+
+    return (
+        "; Auto-generated by Scripts/Build/local_ci.py to exercise Oracle_main.asm's\n"
+        "; OOSOW192 .cache native-reader gates verbatim without copyrighted ROM bytes.\n"
+        "lorom\n"
+        f"{header_block}\n"
+        "if !SPECIAL_OVERWORLD_NATIVE == 1\n"
+        f"{compiled_block}\n"
+        "endif\n"
+        "org $008000\n"
+        "db $00\n"
+    )
+
+
+def build_native_reader_gate_script() -> str:
+    """Return a POSIX-safe bash script exercising Oracle_main.asm's OOSOW192 .cache gate.
+
+    Generates a zero-filled 2 MiB (64 x 32 KiB) synthetic LoROM image in
+    .cache/oosow192_fixture/ using dd + printf (zero copyrighted ROM bytes, zero
+    Python ROM writers), stamps the 14 deterministic header bytes at PC 0x147000,
+    0x147008, and 0x14701C, and runs Asar across 10 fail-closed / control cases
+    covering revisions 3, 4, and 5 plus the Row 406 .cache/*.asm stubs.
+    """
+    crc_hex = f"${OOSOW192_SYNTHETIC_CRC:08X}"
+    return textwrap.dedent(
+        f"""\
+        ASAR="${{LOCAL_CI_ASAR:-./asar/asar}}"
+        FIXTURE_DIR=".cache/oosow192_fixture"
+        PROBE_ASM="{OOSOW192_PROBE_NAME}"
+        CONSTANTS_FILE=".cache/special_overworld_reader_constants.asm"
+        CONSTANTS_BACKUP=""
+        HAD_CONSTANTS=0
+
+        cleanup() {{
+          if [ "$HAD_CONSTANTS" -eq 1 ] && [ -f "$CONSTANTS_BACKUP" ]; then
+            cp "$CONSTANTS_BACKUP" "$CONSTANTS_FILE"
+          elif [ "$HAD_CONSTANTS" -eq 0 ]; then
+            rm -f "$CONSTANTS_FILE"
+          fi
+          rm -rf "$FIXTURE_DIR" "$PROBE_ASM"
+        }}
+        trap cleanup EXIT
+
+        rm -rf "$FIXTURE_DIR"
+        mkdir -p "$FIXTURE_DIR"
+        if [ -f "$CONSTANTS_FILE" ]; then
+          HAD_CONSTANTS=1
+          CONSTANTS_BACKUP="$FIXTURE_DIR/orig_constants.asm"
+          cp "$CONSTANTS_FILE" "$CONSTANTS_BACKUP"
+        fi
+
+        BASE_IMG="$FIXTURE_DIR/base_zero.sfc"
+        dd if=/dev/zero of="$BASE_IMG" bs=32768 count={OOSOW192_FIXTURE_BANKS} 2>/dev/null
+
+        make_marker_image() {{
+          local out="$1"
+          local rev="$2"
+          cp "$BASE_IMG" "$out"
+          printf 'OOSOW192' | dd of="$out" bs=1 seek={OOSOW192_DIRECTORY_PC} conv=notrunc 2>/dev/null
+          case "$rev" in
+            3) printf '\\003\\000' | dd of="$out" bs=1 seek={OOSOW192_REVISION_PC} conv=notrunc 2>/dev/null ;;
+            4) printf '\\004\\000' | dd of="$out" bs=1 seek={OOSOW192_REVISION_PC} conv=notrunc 2>/dev/null ;;
+            5) printf '\\005\\000' | dd of="$out" bs=1 seek={OOSOW192_REVISION_PC} conv=notrunc 2>/dev/null ;;
+            *) echo "FAIL: unsupported OOSOW192 fixture revision: $rev" >&2; return 1 ;;
+          esac
+          printf 'ICSO' | dd of="$out" bs=1 seek={OOSOW192_CRC_PC} conv=notrunc 2>/dev/null
+        }}
+
+        expect_pass() {{
+          local label="$1"
+          local img="$2"
+          local log="$FIXTURE_DIR/${{label}}.log"
+          local rc=0
+          "$ASAR" --no-title-check "$PROBE_ASM" "$img" >"$log" 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "FAIL: [$label] expected Asar exit 0, got $rc" >&2
+            cat "$log" >&2
+            return 1
+          fi
+        }}
+
+        expect_fail() {{
+          local label="$1"
+          local img="$2"
+          local needle="$3"
+          local forbid="${{4:-}}"
+          local log="$FIXTURE_DIR/${{label}}.log"
+          local rc=0
+          "$ASAR" --no-title-check "$PROBE_ASM" "$img" >"$log" 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: [$label] expected Asar failure ($needle), but Asar exited 0" >&2
+            cat "$log" >&2
+            return 1
+          fi
+          if [ -n "$needle" ] && ! grep -Fq -- "$needle" "$log"; then
+            echo "FAIL: [$label] missing expected diagnostic: $needle" >&2
+            cat "$log" >&2
+            return 1
+          fi
+          if [ -n "$forbid" ] && grep -Fq -- "$forbid" "$log"; then
+            echo "FAIL: [$label] unexpected diagnostic matched forbidden text: $forbid" >&2
+            cat "$log" >&2
+            return 1
+          fi
+        }}
+
+        expect_fail_any() {{
+          local label="$1"
+          local img="$2"
+          local needle_a="$3"
+          local needle_b="$4"
+          local log="$FIXTURE_DIR/${{label}}.log"
+          local rc=0
+          "$ASAR" --no-title-check "$PROBE_ASM" "$img" >"$log" 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: [$label] expected Asar failure, but Asar exited 0" >&2
+            cat "$log" >&2
+            return 1
+          fi
+          if ! grep -Fq -- "$needle_a" "$log" && ! grep -Fq -- "$needle_b" "$log"; then
+            echo "FAIL: [$label] missing expected diagnostic ($needle_a OR $needle_b)" >&2
+            cat "$log" >&2
+            return 1
+          fi
+        }}
+
+        # 1. Ordinary-160 control (no OOSOW192 marker + Row 406 stubs): must pass.
+        cp "$BASE_IMG" "$FIXTURE_DIR/case1_ordinary.sfc"
+        expect_pass "ordinary_160_control" "$FIXTURE_DIR/case1_ordinary.sfc"
+
+        # 2a. Rev 3 + untouched Row 406 constants stub: must open .cache and fail closed.
+        make_marker_image "$FIXTURE_DIR/case2a_rev3_stub.sfc" 3
+        expect_fail_any "rev3_row406_constants_stub" "$FIXTURE_DIR/case2a_rev3_stub.sfc" \\
+          "Native reader constants do not match the selected ROM" \\
+          "SPECIAL_OVERWORLD_DIRECTORY_CRC"
+
+        # 2b. Rev 3 + mismatched NATIVE=0 with CRC defined: must trigger Oracle_main.asm:26.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 0
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 0
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case2b_rev3_native0.sfc" 3
+        expect_fail "rev3_mismatched_native_flag" "$FIXTURE_DIR/case2b_rev3_native0.sfc" \\
+          "Native reader constants do not match the selected ROM"
+
+        # 3. Rev 3 + matching synthetic native constants (NATIVE=1, COMPILED=0): must pass.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 0
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case3_rev3_ok.sfc" 3
+        expect_pass "rev3_matching_native_constants" "$FIXTURE_DIR/case3_rev3_ok.sfc"
+
+        # 4. Rev 3 + stale CRC: must trigger Oracle_main.asm:27.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 0
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = $00000000
+        EOF
+        make_marker_image "$FIXTURE_DIR/case4_rev3_stale_crc.sfc" 3
+        expect_fail "rev3_stale_directory_crc" "$FIXTURE_DIR/case4_rev3_stale_crc.sfc" \\
+          "Native reader constants are stale; run build_rom.sh"
+
+        # 5. Rev 4 + NATIVE_COMPILED=0: must fail at Oracle_main.asm:255 without opening native-data stub.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 0
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case5_rev4_uncompiled.sfc" 4
+        expect_fail "rev4_uncompiled_rejected" "$FIXTURE_DIR/case5_rev4_uncompiled.sfc" \\
+          "Assertion failed" \\
+          "local_ci asm-check stub"
+
+        # 6. Rev 4 + NATIVE_COMPILED=1 + untouched Row 406 native-data stub: must open .cache and fail closed.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case6_rev4_native_stub.sfc" 4
+        expect_fail "rev4_row406_native_data_stub" "$FIXTURE_DIR/case6_rev4_native_stub.sfc" \\
+          "local_ci asm-check stub cannot assemble compiled native special-overworld data"
+
+        # 7a. Rev 5 + SEMANTIC_ENABLED=0: must fail at Oracle_main.asm:29.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0
+        !SPECIAL_OVERWORLD_SEMANTIC_REVISION = 5
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case7a_rev5_unadmitted.sfc" 5
+        expect_fail "rev5_semantic_unadmitted" "$FIXTURE_DIR/case7a_rev5_unadmitted.sfc" \\
+          "Revision5 requires explicit semantic Build admission"
+
+        # 7b. Rev 5 + wrong SEMANTIC_REVISION=4: must fail at Oracle_main.asm:31.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_REVISION = 4
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case7b_rev5_bad_semrev.sfc" 5
+        expect_fail "rev5_wrong_semantic_revision" "$FIXTURE_DIR/case7b_rev5_bad_semrev.sfc" \\
+          "Revision5 semantic bindings have the wrong format"
+
+        # 7c. Rev 5 + admitted semantic bindings + untouched Row 406 native-data stub: must open .cache and fail closed.
+        cat >"$CONSTANTS_FILE" <<'EOF'
+        !SPECIAL_OVERWORLD_NATIVE = 1
+        !SPECIAL_OVERWORLD_NATIVE_COMPILED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 1
+        !SPECIAL_OVERWORLD_SEMANTIC_REVISION = 5
+        !SPECIAL_OVERWORLD_DIRECTORY_CRC = {crc_hex}
+        EOF
+        make_marker_image "$FIXTURE_DIR/case7c_rev5_native_stub.sfc" 5
+        expect_fail "rev5_row406_native_data_stub" "$FIXTURE_DIR/case7c_rev5_native_stub.sfc" \\
+          "local_ci asm-check stub cannot assemble compiled native special-overworld data"
+
+        echo "OOSOW192 native reader gate passed (10/10 cases)"
+        """
+    )
 
 
 def prepare_asm_check_inputs(workspace: Path) -> list[str]:
@@ -621,6 +1019,48 @@ def run_job(
             if not keep_going:
                 break
 
+    if spec.job_key == "test-rom:asm-check" and (job_ok or keep_going):
+        oracle_main = workspace / "Oracle_main.asm"
+        if oracle_main.is_file():
+            probe_path = workspace / OOSOW192_PROBE_NAME
+            try:
+                probe_text = build_native_reader_gate_probe(
+                    oracle_main.read_text(encoding="utf-8")
+                )
+                probe_path.write_text(probe_text, encoding="utf-8")
+            except Exception as exc:
+                steps_out.append(
+                    StepResult(
+                        OOSOW192_GATE_STEP_NAME,
+                        skipped=False,
+                        returncode=1,
+                        first_error_line=str(exc),
+                        log_tail=str(exc),
+                    )
+                )
+                job_ok = False
+            else:
+                try:
+                    rc, log = _run_shell(
+                        build_native_reader_gate_script(),
+                        cwd=workspace,
+                        env=env_base,
+                    )
+                finally:
+                    probe_path.unlink(missing_ok=True)
+                err_line = None if rc == 0 else _first_error_line(log)
+                steps_out.append(
+                    StepResult(
+                        OOSOW192_GATE_STEP_NAME,
+                        skipped=False,
+                        returncode=rc,
+                        first_error_line=err_line,
+                        log_tail="\n".join(log.splitlines()[-30:]),
+                    )
+                )
+                if rc != 0:
+                    job_ok = False
+
     return JobResult(
         job_key=spec.job_key,
         success=job_ok,
@@ -650,6 +1090,7 @@ def execute_jobs(
     env_base: dict[str, str],
     parallel: int,
     keep_going: bool,
+    keep_workspace: bool = False,
 ) -> list[JobResult]:
     results: dict[str, JobResult] = {}
     pending = list(jobs)
@@ -677,15 +1118,19 @@ def execute_jobs(
             if isolate_asm and job.job_key == "test-rom:asm-check":
                 asm_ws = materialize_workspace(source_root)
                 try:
-                    return run_job(
+                    jr = run_job(
                         job,
                         workspace=asm_ws,
                         source_root=source_root,
                         env_base=env_base,
                         keep_going=keep_going,
                     )
+                    if keep_workspace:
+                        jr.workspace = asm_ws
+                    return jr
                 finally:
-                    shutil.rmtree(asm_ws, ignore_errors=True)
+                    if not keep_workspace:
+                        shutil.rmtree(asm_ws, ignore_errors=True)
             return run_job(
                 job,
                 workspace=workspace,
@@ -716,6 +1161,7 @@ def run_all(
     parallel: int,
     keep_going: bool,
     skip_drift: bool,
+    keep_workspace: bool = False,
 ) -> tuple[list[JobResult], list[str], Path | None]:
     if not skip_drift:
         drift_errors = check_registry_drift(repo_root)
@@ -748,6 +1194,7 @@ def run_all(
         env_base=env_base,
         parallel=parallel,
         keep_going=keep_going,
+        keep_workspace=keep_workspace,
     )
     return results, [], workspace
 
@@ -796,6 +1243,7 @@ def main(argv: list[str] | None = None) -> int:
         parallel=max(1, args.parallel),
         keep_going=args.keep_going,
         skip_drift=args.skip_drift,
+        keep_workspace=args.keep_workspace,
     )
 
     if drift_errors:
@@ -807,6 +1255,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {err}", file=sys.stderr)
         return 1
 
+    kept_job_workspaces = (
+        {
+            jr.job_key: str(jr.workspace)
+            for jr in results
+            if jr.workspace and jr.workspace != workspace
+        }
+        if args.keep_workspace
+        else {}
+    )
     payload = {
         "workspace": str(workspace) if args.keep_workspace else None,
         "results": [
@@ -814,6 +1271,11 @@ def main(argv: list[str] | None = None) -> int:
                 "job": jr.job_key,
                 "success": jr.success,
                 "duration_s": round(jr.duration_s, 2),
+                **(
+                    {"workspace": str(jr.workspace)}
+                    if args.keep_workspace and jr.workspace and jr.workspace != workspace
+                    else {}
+                ),
                 "steps": [
                     {
                         "name": st.step_name,
@@ -827,6 +1289,8 @@ def main(argv: list[str] | None = None) -> int:
             for jr in results
         ],
     }
+    if kept_job_workspaces:
+        payload["job_workspaces"] = kept_job_workspaces
 
     if args.json:
         print(json.dumps(payload, indent=2))
@@ -834,6 +1298,8 @@ def main(argv: list[str] | None = None) -> int:
         print_human(results)
         if workspace and args.keep_workspace:
             print(f"temp workspace kept: {workspace}")
+        for job_key, job_ws in kept_job_workspaces.items():
+            print(f"temp workspace kept ({job_key}): {job_ws}")
     if workspace and not args.keep_workspace:
         shutil.rmtree(workspace, ignore_errors=True)
 
