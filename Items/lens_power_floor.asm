@@ -52,6 +52,23 @@ Lens_SyncPowerFloor:
   CMP.l Lens_PowerFloorShown : BEQ .done
   STA.b $04
   LDA.b $14 : CMP.b #$02 : BCS .done  ; another NMI uploader owns this frame
+  ; RoomTag_TorchPuzzleChest ($01:C8AE) counts bit 15 in 16 object words.
+  ; On torch four it resets $1000 after the Link tick. Give it the queue,
+  ; leaving Shown and the discovery cue untouched so the next tick retries.
+  LDA.b $AE : CMP.b #$3E : BEQ .check_torches
+  LDA.b $AF : CMP.b #$3E : BNE .queue
+.check_torches
+  ; Outside normal play, during room scrolls, or with tags skipped ($04C7),
+  ; the chest cannot replace this transfer. Keep the ordinary Lens cleanup.
+  LDA.b $10 : CMP.b #$07 : BNE .queue
+  LDA.b $11 : ORA.w $04C7 : BNE .queue
+  LDX.b #$1E : LDY.b #4
+.torch
+  LDA.w $0541,X : BPL .next_torch
+  DEY : BEQ .done
+.next_torch
+  DEX #2 : BPL .torch
+.queue
   JSR Lens_QueuePowerFloor
 .done
   RTS

@@ -817,6 +817,51 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.word16(0x1000), 0)
         self.assertEqual((fx.get(0x99), fx.get(0x9A)), (0x20, 0xB3))
 
+    def test_glove_floor_yields_to_four_torch_chest_then_retries(self):
+        fx = self.make_fx()
+        fx.setup_link(x=0x0800 + 315, y=0x0E00 + 145, room=0x0074)
+        fx.put(0x7EF45C, 1)
+        for offset in (0x0540, 0x0546, 0x0554, 0x055E):
+            fx.set_word(offset, 0x8000)
+
+        def toggle_lens():
+            fx.put(0xF4, 0x40)
+            fx.run_jsl("Col21Items_Dispatch", a=0x21)
+            fx.put(0xF4, 0)
+
+        def check_frame(shown, cue, stripe_bytes):
+            fx.run_jsl("Col21Items_FrameTick")
+            self.assertEqual(fx.get(0x7ECF3E), shown)
+            self.assertEqual(fx.get(0x7ECF36), cue)
+            self.assertEqual(fx.word16(0x1000), stripe_bytes)
+
+        # Tag slot A is about to reset the upload cursor. Do not signal a reveal
+        # until room tags have had their turn, even if that takes two frames.
+        fx.put(0xAE, 0x3E)
+        toggle_lens()
+        check_frame(shown=0, cue=0, stripe_bytes=0)
+        check_frame(shown=0, cue=0, stripe_bytes=0)
+        fx.put(0xAE, 0)
+        check_frame(shown=1, cue=1, stripe_bytes=76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+
+        # The native dispatcher uses the same chest routine for tag slot B.
+        # After Lens-off, the shown flag must keep this pending hide ticking.
+        fx.put(0xAF, 0x3E)
+        toggle_lens()
+        check_frame(shown=1, cue=0, stripe_bytes=0)
+        fx.put(0xAF, 0)
+        check_frame(shown=0, cue=0, stripe_bytes=76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+
+        # The dungeon dispatcher skips both tags when $04C7 is set.
+        fx.put(0xAE, 0x3E)
+        fx.put(0x04C7, 1)
+        toggle_lens()
+        check_frame(shown=1, cue=1, stripe_bytes=76)
+
     def test_lens_v2_indoor_opt_in_modes_and_outdoor_fog_canopy_peel(self):
         # Patch test rooms into Lens_IndoorRoomTable on an isolated copy of self.rom
         tbl_snes = self.labels["Lens_IndoorRoomTable"]
