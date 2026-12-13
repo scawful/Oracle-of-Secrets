@@ -204,6 +204,14 @@ class MenuIconOverrides(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'audited'):
             self.build()
 
+    def test_emits_pushpc_org_override_marker(self):
+        _, items = self.build()
+        source = icons.generated_files(items)[Path('menu_icon_overrides.asm')].decode()
+        lines = source.splitlines()
+        self.assertIn('pushpc ; @org-override', lines)
+        self.assertEqual(lines.count('pushpc'), 0)
+        self.assertEqual(lines[-1], 'pullpc')
+
 
 if __name__ == '__main__':
     unittest.main()

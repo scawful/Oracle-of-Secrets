@@ -30,36 +30,36 @@ pushpc
 
 ; ---------------------------------------------------------
 ; 1. Damage classes (bump byte: high-nibble flags preserved)
-assert read1($0DB266+$9B) == $06 : org $0DB266+$9B : db $03   ; Wizzrobe (D1): class 6 -> 3
-assert read1($0DB266+$20) == $06 : org $0DB266+$20 : db $04   ; Sluggula (D1): class 6 -> 4
-assert read1($0DB266+$23) == $03 : org $0DB266+$23 : db $01   ; Red Bari (D1/D2): class 3 -> 1
-assert read1($0DB266+$58) == $03 : org $0DB266+$58 : db $01   ; Crab (Loom Beach): class 3 (1H) -> 1 (0.5H)
-assert read1($0DB266+$99) == $05 : org $0DB266+$99 : db $03   ; Pengator (D5): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
-assert read1($0DB266+$9D) == $05 : org $0DB266+$9D : db $03   ; VRat (D5 only): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H)
-assert read1($0DB266+$A1) == $06 : org $0DB266+$A1 : db $05   ; Freezor (D5): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
-assert read1($0DB266+$C7) == $06 : org $0DB266+$C7 : db $05   ; FuzzyStack (D4/D7/Fort): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H)
-assert read1($0DB266+$C9) == $05 : org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H)
-assert read1($0DB266+$18) == $03 : org $0DB266+$18 : db $01   ; Mini-Moldorm (D1/D2): class 3 (1H/0.5H/0.25H) -> 1 (0.5H)
-assert read1($0DB266+$19) == $85 : org $0DB266+$19 : db $83   ; Poe (LW/DW OW): class 5 (2H) -> 3 (1H/0.5H/0.25H), keeps $80 flag
-assert read1($0DB266+$8B) == $05 : org $0DB266+$8B : db $03   ; Gibdo (D1 rm $32): class 5 (2H) -> 3 (1H/0.5H/0.25H)
-assert read1($0DB266+$8F) == $05 : org $0DB266+$8F : db $03   ; Blob/Zol (D1/D2): class 5 (2H) -> 3 (1H/0.5H/0.25H)
+assert read1($0DB266+$9B) == $06 : org $0DB266+$9B : db $03   ; Wizzrobe (D1): class 6 -> 3 @org-override
+assert read1($0DB266+$20) == $06 : org $0DB266+$20 : db $04   ; Sluggula (D1): class 6 -> 4 @org-override
+assert read1($0DB266+$23) == $03 : org $0DB266+$23 : db $01   ; Red Bari (D1/D2): class 3 -> 1 @org-override
+assert read1($0DB266+$58) == $03 : org $0DB266+$58 : db $01   ; Crab (Loom Beach): class 3 (1H) -> 1 (0.5H) @org-override
+assert read1($0DB266+$99) == $05 : org $0DB266+$99 : db $03   ; Pengator (D5): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H) @org-override
+assert read1($0DB266+$9D) == $05 : org $0DB266+$9D : db $03   ; VRat (D5 only): class 5 (2H/1H/0.5H) -> 3 (1H/0.5H/0.25H) @org-override
+assert read1($0DB266+$A1) == $06 : org $0DB266+$A1 : db $05   ; Freezor (D5): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H) @org-override
+assert read1($0DB266+$C7) == $06 : org $0DB266+$C7 : db $05   ; FuzzyStack (D4/D7/Fort): class 6 (4H/2H/1H) -> 5 (2H/1H/0.5H) @org-override
+assert read1($0DB266+$C9) == $05 : org $0DB266+$C9 : db $03   ; Tektite/Firebat: class 5 (2H) -> 3 (1H/0.5H/0.25H) @org-override
+assert read1($0DB266+$18) == $03 : org $0DB266+$18 : db $01   ; Mini-Moldorm (D1/D2): class 3 (1H/0.5H/0.25H) -> 1 (0.5H) @org-override
+assert read1($0DB266+$19) == $85 : org $0DB266+$19 : db $83   ; Poe (LW/DW OW): class 5 (2H) -> 3 (1H/0.5H/0.25H), keeps $80 flag @org-override
+assert read1($0DB266+$8B) == $05 : org $0DB266+$8B : db $03   ; Gibdo (D1 rm $32): class 5 (2H) -> 3 (1H/0.5H/0.25H) @org-override
+assert read1($0DB266+$8F) == $05 : org $0DB266+$8F : db $03   ; Blob/Zol (D1/D2): class 5 (2H) -> 3 (1H/0.5H/0.25H) @org-override
 assert read1($0DB266+$D0) == $06 : org $0DB266+$D0 : db $05   ; Lynel (LW OW $05/$06): class 6 (4H) -> 5 (2H/1H/0.5H)
 
 ; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept).
 ;     Restores heart/magic drops on custom Oracle sprites (D2 0% heart-drop drought,
 ;     D1/D5/S2 attrition) while keeping standalone sprite unit tests untouched, and
 ;     assigns Pack 3 (magic: full/small magic + blue rupee + heart) to magic enemies.
-assert read1($0DB632+$05) == $81 : org $0DB632+$05 : db $01   ; Helmet Chuchu (D1/D2): Pack 0 -> 1 (hearts/rupees)
-assert read1($0DB632+$1D) == $11 : org $0DB632+$1D : db $01   ; Darknut (S2/D2/D3/D7): Pack 2 (rupees) -> 1 (hearts/rupees)
-assert read1($0DB632+$86) == $06 : org $0DB632+$86 : db $86   ; Deku Baba (D1/D2/OW): Pack 0 -> 6 (keeps !Interaction=1 $80 + Deku Stick drop)
-assert read1($0DB632+$B4) == $00 : org $0DB632+$B4 : db $86   ; Night Poe (D5/OW): Pack 2 -> 6 (keeps !Interaction=1 $80 ghost flag)
-assert read1($0DB632+$9B) == $11 : org $0DB632+$9B : db $13   ; Wizzrobe (D1): Pack 1 -> 3 (magic; keeps !Sound=1 $10)
-assert read1($0DB632+$19) == $96 : org $0DB632+$19 : db $93   ; Poe (OW): Pack 6 -> 3 (magic; keeps !Interaction+$10 = $90)
-assert read1($0DB632+$4D) == $81 : org $0DB632+$4D : db $83   ; TheyGhost (Eon Abyss): Pack 2 -> 3 (magic; keeps !Interaction=1 $80)
-assert read1($0DB632+$CC) == $01 : org $0DB632+$CC : db $03   ; Booki (LW night ghost): Pack 0 -> 3 (magic)
-assert read1($0DB632+$B1) == $01 : org $0DB632+$B1 : db $01   ; Puffstool (D1/OW): Pack 0 -> 1 (hearts/rupees)
-assert read1($0DB632+$A1) == $10 : org $0DB632+$A1 : db $13   ; Freezor (D5): Pack 0 -> 3 (magic; keeps !Sound=1 $10)
-assert read1($0DB632+$9D) == $80 : org $0DB632+$9D : db $81   ; VRat/Babasu (D5): Pack 0 -> 1 (hearts/rupees; keeps !Interaction=1 $80)
+assert read1($0DB632+$05) == $81 : org $0DB632+$05 : db $01   ; Helmet Chuchu (D1/D2): Pack 0 -> 1 (hearts/rupees) @org-override
+assert read1($0DB632+$1D) == $11 : org $0DB632+$1D : db $01   ; Darknut (S2/D2/D3/D7): Pack 2 (rupees) -> 1 (hearts/rupees) @org-override
+assert read1($0DB632+$86) == $06 : org $0DB632+$86 : db $86   ; Deku Baba (D1/D2/OW): Pack 0 -> 6 (keeps !Interaction=1 $80 + Deku Stick drop) @org-override
+assert read1($0DB632+$B4) == $00 : org $0DB632+$B4 : db $86   ; Night Poe (D5/OW): Pack 2 -> 6 (keeps !Interaction=1 $80 ghost flag) @org-override
+assert read1($0DB632+$9B) == $11 : org $0DB632+$9B : db $13   ; Wizzrobe (D1): Pack 1 -> 3 (magic; keeps !Sound=1 $10) @org-override
+assert read1($0DB632+$19) == $96 : org $0DB632+$19 : db $93   ; Poe (OW): Pack 6 -> 3 (magic; keeps !Interaction+$10 = $90) @org-override
+assert read1($0DB632+$4D) == $81 : org $0DB632+$4D : db $83   ; TheyGhost (Eon Abyss): Pack 2 -> 3 (magic; keeps !Interaction=1 $80) @org-override
+assert read1($0DB632+$CC) == $01 : org $0DB632+$CC : db $03   ; Booki (LW night ghost): Pack 0 -> 3 (magic) @org-override
+assert read1($0DB632+$B1) == $01 : org $0DB632+$B1 : db $01   ; Puffstool (D1/OW): Pack 0 -> 1 (hearts/rupees) @org-override
+assert read1($0DB632+$A1) == $10 : org $0DB632+$A1 : db $13   ; Freezor (D5): Pack 0 -> 3 (magic; keeps !Sound=1 $10) @org-override
+assert read1($0DB632+$9D) == $80 : org $0DB632+$9D : db $81   ; VRat/Babasu (D5): Pack 0 -> 1 (hearts/rupees; keeps !Interaction=1 $80) @org-override
 
 ; ---------------------------------------------------------
 ; 3. Potion pricing parity:

@@ -2,7 +2,7 @@
 ; Source-owned sprite sheets in audited bank $40 tail; global id = sprite + $73.
 ; New globals use bank $47, the $44 reservation, the $40 tail and $43:A000-$43:DFFF.
 ; Pointer rows are patched in the relocated arrays, so this file follows Core/gfx_sheet_table.asm.
-pushpc
+pushpc ; @org-override
 org $40D000
 SourceSpriteSheet_64: incbin "sheets/spr64.bin"
 SourceSpriteSheet_40: incbin "sheets/spr40.bin"

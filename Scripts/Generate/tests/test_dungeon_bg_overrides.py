@@ -201,6 +201,14 @@ class DungeonBgOverridesTest(unittest.TestCase):
         kettle = (ROOT / 'Dungeons/Objects/Data/timber_kettle.bin').read_bytes()
         self.assertEqual(struct.unpack('<7H', kettle), (0x8002, 0x0DB0, 0x0DB1, 0x8002, 0x0DB2, 0x0DB3, 0x0000))
 
+    def test_emits_pushpc_org_override_marker(self):
+        _, items = self.build()
+        source = dbg.generated_files(items)[Path('bg_sheet_overrides.asm')].decode()
+        lines = source.splitlines()
+        self.assertIn('pushpc ; @org-override', lines)
+        self.assertEqual(lines.count('pushpc'), 0)
+        self.assertEqual(lines[-1], 'pullpc')
+
 
 if __name__ == '__main__':
     unittest.main()

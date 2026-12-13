@@ -375,7 +375,7 @@ def asm_text(items, worlds=None):
              '; Source-owned sprite sheets in audited bank $40 tail; global id = sprite + $73.',
              '; New globals use bank $47, the $44 reservation, the $40 tail and $43:A000-$43:DFFF.',
              '; Pointer rows are patched in the relocated arrays, so this file follows Core/gfx_sheet_table.asm.',
-             'pushpc', 'org $40D000']
+             'pushpc ; @org-override', 'org $40D000']
     for item in legacy:
         lines.append(f'SourceSpriteSheet_{item["s"]:02X}: incbin "sheets/{stream_name(item)}.bin"')
     lines.append('assert pc() <= $410000 || pc() == $418000, "Source sprite sheets crossed bank $40"')
