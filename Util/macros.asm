@@ -103,7 +103,8 @@ endif
 ; Temporary Beta 1 in-game activation rules & grant hooks (Core/beta1_temp_unlocks.asm).
 !ENABLE_BETA1_TEMP_UNLOCKS          = 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 ; Act I beta: rockslide on the Beach Path -> Red Rock Desert bridge until D3 (Overworld/act1_redrock_gate.asm).
-!ENABLE_ACT1_REDROCK_GATE           = 1 ; [ACT1_REDROCK_GATE_REMOVE]
+; Off since 2026-12-13: scawful "B: open Red Rock now" (decisions.org red-rock-open-act1-20261213).
+!ENABLE_ACT1_REDROCK_GATE           = 0 ; [ACT1_REDROCK_GATE_REMOVE]
 ; Minish World Content & Interactions (ground Minish NPCs via Sprite_Loomi $2F
 ; subtypes $09..$0D in OOSR v2 rooms $014B-$014F, scale-aware burrow/talk, and
 ; expanded dialogue $02AF..$02B7). Off by default until scawful approves 1.0
