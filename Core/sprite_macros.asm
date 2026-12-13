@@ -1,5 +1,5 @@
 ; Write Sprite Properties in the rom MACRO
-macro Set_Sprite_Properties(SprPrep, SprMain)
+macro Set_Sprite_Properties(SprPrep, SprMain) ; @org-override
 {
   assert !SPRID <= $F2, "Sprite ID !SPRID exceeds vanilla table limit ($F2 max). Use an ID in range $00-$F2."
 
@@ -43,7 +43,7 @@ macro Set_Sprite_Properties(SprPrep, SprMain)
 }
 endmacro
 
-macro Hook_Vanilla_Main(SprMain)
+macro Hook_Vanilla_Main(SprMain) ; @org-override
 {
   pushpc
   org $069283+(!SPRID*2) ; @manifest-org-bank=$06

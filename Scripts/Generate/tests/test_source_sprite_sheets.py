@@ -692,5 +692,13 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         self.assertEqual(len(sheets.read_spec(self.spec_path)['sheets']), 2)
 
+    def test_emits_pushpc_org_override_marker(self):
+        _, items = sheets.build(self.spec_path, self.base)
+        source = sheets.asm_text(items)
+        lines = source.splitlines()
+        self.assertIn('pushpc ; @org-override', lines)
+        self.assertEqual(lines.count('pushpc'), 0)
+        self.assertEqual(lines[-1], 'pullpc')
+
 
 if __name__=='__main__':unittest.main()
