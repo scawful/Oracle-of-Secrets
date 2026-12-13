@@ -12,7 +12,7 @@ The following `!SPRID` constants define Pols Voice's fundamental characteristics
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 10  ; Number of Health the sprite have
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Damage             = 00  ; Bump damage class 0-9 ($06F427): 00 = 1/4H Green, 01 = 1/2H (live ASM uses 01)
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow

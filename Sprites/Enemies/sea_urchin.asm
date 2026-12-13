@@ -9,7 +9,7 @@
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 06  ; Number of Health the sprite have
-!Damage             = 04  ; (08 is a whole heart), 04 is half heart
+!Damage             = 04  ; Bump damage class 4 ($06F427: 1 heart all mails; overridden to 01 below)
   ; Core/early_game_balance.asm: 4 HP, damage class 1 (half heart on any
   ; mail; class 4 above is 1 heart on any mail).
   !Health           = 04

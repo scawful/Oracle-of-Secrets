@@ -11,7 +11,7 @@
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Damage             = 00  ; Bump damage class 0-9 ($06F427; overridden to class 4 in Twinrova_Initialize)
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -113,7 +113,7 @@ Twinrova_Initialize:
 {
   LDA.b #$5A : STA.w SprHealth, X ; Health
   LDA.b #$80 : STA.w SprDefl, X
-  LDA.b #$04 : STA.w SprBump, X ; Bump damage type (4 hearts, green tunic)
+  LDA.b #$04 : STA.w SprBump, X ; Bump damage class 4 ($06F427: 1 heart on all mails)
   LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Not invincible
 
   %SetSpriteSpeedX(15)

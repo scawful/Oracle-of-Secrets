@@ -681,7 +681,7 @@ class TestWolfosCombat(unittest.TestCase):
         h.call_jsl("Sprite_Wolfos_Prep", x=0)
         self.assertEqual(h.get(SPR_MISCA + 0), FLAG_ICE | FLAG_ALPHA)
         self.assertEqual(h.get(SPR_HEALTH + 0), 0x30)  # 48 HP Alpha Mini-Boss
-        self.assertEqual(h.get(SPR_BUMP + 0), 0x03)    # 2-heart Green / 1-heart Blue
+        self.assertEqual(h.get(SPR_BUMP + 0), 0x03)    # Class 3: 1-heart Green / 1/2-heart Blue / 1/4-heart Red
         # Check DMGTABLE row ($7F6A90): Fire Rod ($0B) == $05 (16 HP), Ice Rod ($0C) == $00 (immune), Bombos ($0D) == $02 (64 HP)
         self.assertEqual(h.get(DMGTABLE_A9 + 0x0B), 0x05)
         self.assertEqual(h.get(DMGTABLE_A9 + 0x0C), 0x00)
