@@ -160,7 +160,7 @@ EstateArt_Blasted_N:
   dw $A8C2, $C84C, $484D, $084E, $C84F, $A8C7
   dw $68C3, $8850, $FFFF, $FFFF, $C851, $68C8
 EstateArt_Blasted_S:
-  dw $E8C3, $4852, $FFFF, $FFFF, $4853, $E8C8
+  dw $E8C3, $0850, $FFFF, $FFFF, $4851, $E8C8
   dw $28C2, $0854, $4855, $0856, $4857, $28C7
   dw $A8C1, $E8C5, $A8C1, $E8C5, $A8C1, $E8C5
   dw $28C0, $28C4, $28C0, $28C4, $28C0, $28C4
@@ -173,10 +173,10 @@ EstateArt_Blasted_W:
   dw $68D1, $28D2, $68D3, $28D0
 EstateArt_Blasted_E:
   dw $68D0, $28CB, $28CA, $28C9
-  dw $485F, $C882, $68D2, $28D1
+  dw $485A, $C882, $68D2, $28D1
   dw $FFFF, $C884, $28CA, $28C9
   dw $FFFF, $4886, $68D2, $28D1
-  dw $C8BA, $08BB, $28CA, $28C9
+  dw $C85E, $08BB, $28CA, $28C9
   dw $68D0, $28D3, $68D2, $28D1
 EstateArt_Grandexit_S:
   dw $4860, $8861, $4862, $4863, $0864, $4864, $0863, $0862, $C861, $0860
