@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render-vs-emulator BG pixel parity tool with baseline ratchet (L330/L358/L367/L381).
+"""Render-vs-emulator BG pixel parity tool with baseline ratchet (L330/L358/L367/L381/L391/L418).
 
 Compares `oracle-render` reference PNGs against emulator BG frames
 (OBJ sprites and BG3 HUD hidden, camera-aligned), computes per-room / per-map
@@ -21,8 +21,9 @@ AGENTS.md graphical qualification rule:
   `--write-baseline` refuses `--pairs-json` input outright (exit nonzero, nothing
   written) until a real cold-boot capture mode exists in this tool.
   Baseline eligibility uses a strict allow-list (`QUALIFYING_ENTRY_MODES`):
-  only `entry_mode = "cold_boot_earned"` records carrying a valid 64-hex
-  `rom_sha256` and a non-empty `input_tape` path qualify, and any non-empty
+  only `entry_mode = "cold_boot_earned"` records carrying a valid non-zero
+  64-hex `rom_sha256` and an existing `input_tape` file (matching `tape_sha256`
+  when provided) qualify, and any non-empty
   baseline requires top-level `emulator_proof == "cold_boot_earned"` and no
   truthy `stub` flag. `--pairs-json` rows default to non-qualifying
   `entry_mode = "unverified_offline"`.
@@ -173,15 +174,17 @@ KNOWN_OW_EXITS: dict[int, int] = {
     0x63: 0x00C9,
 }
 
-# Baseline qualification allow-list (AGENTS.md + L367):
-# Only cold-boot earned captures carrying a 64-hex ROM SHA-256 and an input_tape
-# path may populate or pass validation in graphical qualification baselines.
+# Baseline qualification allow-list (AGENTS.md + L367 + L381 + L391 + L418):
+# Only cold-boot earned captures carrying a non-zero 64-hex ROM SHA-256 and an
+# existing input_tape file (matching tape_sha256 when provided) may populate or
+# pass validation in graphical qualification baselines.
 DIAGNOSTIC_ENTRY_MODE = "diagnostic_injected"
 UNVERIFIED_OFFLINE_ENTRY_MODE = "unverified_offline"
 QUALIFYING_ENTRY_MODE = "cold_boot_earned"
 QUALIFYING_ENTRY_MODES: frozenset[str] = frozenset({QUALIFYING_ENTRY_MODE})
 OVERWORLD_PHASE_APPLIES_TO = "sprite_markers_only"
 _HEX_DIGITS: frozenset[str] = frozenset("0123456789abcdefABCDEF")
+_ZERO_SHA256 = "0" * 64
 
 CLASSIFICATION_SEVERITY: dict[str, int] = {
     "match": 0,
@@ -240,13 +243,16 @@ def _format_injected_writes(writes: list[dict[str, Any]]) -> list[dict[str, str]
 
 
 def _normalize_sha256(value: Any) -> str | None:
-    """Return lowercase 64-char hex SHA-256 digest, or None if missing/malformed."""
+    """Return lowercase non-zero 64-char hex SHA-256 digest, or None if invalid/all-zero."""
     if not isinstance(value, str):
         return None
     tok = value.strip()
     if len(tok) != 64 or not all(ch in _HEX_DIGITS for ch in tok):
         return None
-    return tok.lower()
+    digest = tok.lower()
+    if digest == _ZERO_SHA256:
+        return None
+    return digest
 
 
 def _normalize_input_tape(value: Any) -> str | None:
@@ -257,6 +263,78 @@ def _normalize_input_tape(value: Any) -> str | None:
         return None
     tok = value.strip()
     return tok if tok else None
+
+
+def _is_existing_file(path: Path) -> bool:
+    """Return True iff path points to an existing regular file."""
+    try:
+        return path.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _resolve_input_tape_path(
+    raw_tape: str,
+    *,
+    base_dir: Path | None = None,
+) -> Path | None:
+    """Resolve an input_tape path to an existing file (absolute, base_dir, CWD, or REPO_ROOT)."""
+    try:
+        p = Path(raw_tape).expanduser()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if p.is_absolute():
+        return p if _is_existing_file(p) else None
+    candidates: list[Path] = []
+    if base_dir is not None:
+        candidates.append(base_dir / p)
+    candidates.append(p)
+    candidates.append(REPO_ROOT / p)
+    for cand in candidates:
+        if _is_existing_file(cand):
+            return cand
+    return None
+
+
+def _verify_input_tape_evidence(
+    raw_tape: Any,
+    raw_tape_sha256: Any = None,
+    *,
+    base_dir: Path | None = None,
+) -> tuple[str | None, str | None, str]:
+    """Verify input_tape exists on disk and matches tape_sha256 when provided.
+
+    Returns (normalized_tape_str, actual_tape_sha256, error_reason).
+    On success, error_reason is "" and actual_tape_sha256 is the lowercase
+    SHA-256 hex digest of the tape file bytes (matching
+    Scripts/QA/sprite_contact_sheet.py:2057,2402,2536-2537).
+    """
+    norm_tape = _normalize_input_tape(raw_tape)
+    if norm_tape is None:
+        return None, None, "missing input_tape"
+    tape_path = _resolve_input_tape_path(norm_tape, base_dir=base_dir)
+    if tape_path is None:
+        return None, None, f"input_tape does not exist: {norm_tape!r}"
+    try:
+        actual_sha = sha256_file(tape_path)
+    except OSError as exc:
+        return None, None, f"failed to read input_tape {norm_tape!r}: {exc}"
+    if raw_tape_sha256 is not None:
+        expected_sha = _normalize_sha256(raw_tape_sha256)
+        if expected_sha is None:
+            return (
+                None,
+                None,
+                f"invalid tape_sha256={raw_tape_sha256!r} (expected non-zero 64-hex SHA-256)",
+            )
+        if actual_sha != expected_sha:
+            return (
+                None,
+                None,
+                f"tape_sha256 mismatch for {norm_tape!r}: "
+                f"expected {expected_sha}, got {actual_sha}",
+            )
+    return norm_tape, actual_sha, ""
 
 
 def _is_truthy_flag(value: Any) -> bool:
@@ -294,17 +372,19 @@ def _is_non_qualifying_record(
     rec: dict[str, Any],
     *,
     report_rom_sha256: Any = None,
+    base_dir: Path | None = None,
 ) -> tuple[bool, str]:
     """Return (True, reason) unless a target record satisfies the baseline allow-list.
 
-    Allow-list contract (AGENTS.md + L367 + L381):
+    Allow-list contract (AGENTS.md + L367 + L381 + L391 + L418):
       - entry_mode must be in QUALIFYING_ENTRY_MODES ("cold_boot_earned")
       - must not be flagged diagnostic_only (any truthy value incl. truthy string),
         baseline_eligible=False, sprites_hidden=False, native_frame_fallback,
         non-qualifying capture_mechanism / emulator_proof, or carry any non-empty
         injected_writes (list, tuple, dict, string, or truthy payload)
-      - must carry a valid 64-hex rom_sha256 (matching report_rom_sha256 when both set)
-      - must carry a non-empty input_tape path
+      - must carry a valid non-zero 64-hex rom_sha256 (matching report_rom_sha256 when both set)
+      - must carry an input_tape path pointing to an existing file (matching
+        tape_sha256 when provided)
     """
     raw_mode = rec.get("entry_mode")
     if not isinstance(raw_mode, str) or raw_mode not in QUALIFYING_ENTRY_MODES:
@@ -334,17 +414,22 @@ def _is_non_qualifying_record(
     raw_rec_sha = rec.get("rom_sha256")
     rec_sha = _normalize_sha256(raw_rec_sha) if raw_rec_sha is not None else None
     if raw_rec_sha is not None and rec_sha is None:
-        return True, f"invalid rom_sha256={raw_rec_sha!r}"
+        return True, f"invalid rom_sha256={raw_rec_sha!r} (expected non-zero 64-hex SHA-256)"
     rep_sha = _normalize_sha256(report_rom_sha256) if report_rom_sha256 is not None else None
     if report_rom_sha256 is not None and rep_sha is None:
-        return True, f"invalid report rom_sha256={report_rom_sha256!r}"
+        return True, f"invalid report rom_sha256={report_rom_sha256!r} (expected non-zero 64-hex SHA-256)"
     if rec_sha is not None and rep_sha is not None and rec_sha != rep_sha:
         return True, f"rom_sha256 mismatch ({rec_sha[:12]} != {rep_sha[:12]})"
     if (rec_sha or rep_sha) is None:
-        return True, "missing valid 64-hex rom_sha256"
+        return True, "missing valid non-zero 64-hex rom_sha256"
 
-    if _normalize_input_tape(rec.get("input_tape")) is None:
-        return True, "missing input_tape"
+    _norm_tape, _actual_tape_sha, tape_err = _verify_input_tape_evidence(
+        rec.get("input_tape"),
+        rec.get("tape_sha256"),
+        base_dir=base_dir,
+    )
+    if tape_err:
+        return True, tape_err
     return False, ""
 
 
@@ -1532,7 +1617,7 @@ def build_worst_summary_sheet(
 # Baseline Ratchet (Fail-Closed)
 # ---------------------------------------------------------------------------
 
-def validate_baseline_doc(doc: Any) -> dict[str, Any]:
+def validate_baseline_doc(doc: Any, *, base_dir: Path | None = None) -> dict[str, Any]:
     """Validate an oracle.render_parity_baseline.v1 JSON document."""
     if not isinstance(doc, dict):
         raise ValueError("Baseline document must be a JSON object")
@@ -1547,7 +1632,7 @@ def validate_baseline_doc(doc: Any) -> dict[str, Any]:
         if doc_rom_sha is None:
             raise ValueError(
                 f"Invalid top-level rom_sha256 in baseline: {raw_doc_sha!r} "
-                "(expected 64-char hex SHA-256)"
+                "(expected non-zero 64-char hex SHA-256)"
             )
     entries = doc.get("entries")
     if not isinstance(entries, dict):
@@ -1613,16 +1698,21 @@ def validate_baseline_doc(doc: Any) -> dict[str, Any]:
         row_sha = _normalize_sha256(raw_row_sha)
         if row_sha is None:
             raise ValueError(
-                f"Baseline entry {key!r} missing valid 64-char hex rom_sha256: {raw_row_sha!r}"
+                f"Baseline entry {key!r} missing valid non-zero 64-char hex rom_sha256: {raw_row_sha!r}"
             )
         if doc_rom_sha is not None and row_sha != doc_rom_sha:
             raise ValueError(
                 f"Baseline entry {key!r} rom_sha256 {row_sha!r} does not match "
                 f"document rom_sha256 {doc_rom_sha!r}"
             )
-        if _normalize_input_tape(row.get("input_tape")) is None:
+        norm_tape, _actual_tape_sha, tape_err = _verify_input_tape_evidence(
+            row.get("input_tape"),
+            row.get("tape_sha256"),
+            base_dir=base_dir,
+        )
+        if tape_err or norm_tape is None:
             raise ValueError(
-                f"Baseline entry {key!r} missing non-empty input_tape provenance"
+                f"Baseline entry {key!r} failed input_tape verification: {tape_err}"
             )
     return doc
 
@@ -1634,7 +1724,7 @@ def load_baseline(path: Path) -> dict[str, Any]:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON in baseline {path}: {exc}") from exc
-    return validate_baseline_doc(doc)
+    return validate_baseline_doc(doc, base_dir=path.parent)
 
 
 def build_baseline_document(
@@ -1642,10 +1732,16 @@ def build_baseline_document(
     *,
     tolerance_pct: float = DEFAULT_TOLERANCE_PCT,
     allow_partial: bool = False,
+    base_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Build a baseline JSON document from allow-listed cold_boot_earned results only."""
     raw_report_sha = report.get("rom_sha256")
     report_sha = _normalize_sha256(raw_report_sha) if raw_report_sha is not None else None
+    if raw_report_sha is not None and report_sha is None:
+        raise ValueError(
+            f"Refusing to write baseline: invalid top-level rom_sha256={raw_report_sha!r} "
+            "(expected non-zero 64-char hex SHA-256)"
+        )
     entries: dict[str, Any] = {}
     entry_shas: set[str] = set()
     errors: list[str] = []
@@ -1656,14 +1752,23 @@ def build_baseline_document(
             errors.append(f"{key}: {rec['error']}")
             continue
         non_qual, nq_reason = _is_non_qualifying_record(
-            rec, report_rom_sha256=raw_report_sha
+            rec, report_rom_sha256=raw_report_sha, base_dir=base_dir
         )
         if non_qual:
             excluded_diagnostic.append(f"{key} ({nq_reason})")
             continue
         rec_sha = _normalize_sha256(rec.get("rom_sha256")) or report_sha
-        rec_tape = _normalize_input_tape(rec.get("input_tape"))
-        assert rec_sha is not None and rec_tape is not None
+        rec_tape, rec_tape_sha, tape_err = _verify_input_tape_evidence(
+            rec.get("input_tape"),
+            rec.get("tape_sha256"),
+            base_dir=base_dir,
+        )
+        assert (
+            rec_sha is not None
+            and rec_tape is not None
+            and rec_tape_sha is not None
+            and not tape_err
+        )
         entry_shas.add(rec_sha)
         mm = round(float(rec["mismatch_pct"]), 4)
         max_allowed = round(min(100.0, mm + tolerance_pct), 4)
@@ -1677,6 +1782,7 @@ def build_baseline_document(
             "entry_mode": QUALIFYING_ENTRY_MODE,
             "rom_sha256": rec_sha,
             "input_tape": rec_tape,
+            "tape_sha256": rec_tape_sha,
         }
         if rec.get("entrance_id") is not None:
             entry["entrance_id"] = rec["entrance_id"]
@@ -1696,8 +1802,9 @@ def build_baseline_document(
     if excluded_diagnostic and not entries:
         raise ValueError(
             f"Refusing to write baseline: all {len(excluded_diagnostic)} target(s) failed "
-            f"the baseline allow-list (only {QUALIFYING_ENTRY_MODE!r} with 64-hex rom_sha256 "
-            f"and input_tape qualifies per AGENTS.md): {'; '.join(excluded_diagnostic[:5])}"
+            f"the baseline allow-list (only {QUALIFYING_ENTRY_MODE!r} with non-zero 64-hex "
+            f"rom_sha256 and existing input_tape qualifies per AGENTS.md): "
+            f"{'; '.join(excluded_diagnostic[:5])}"
         )
     if excluded_diagnostic and not allow_partial:
         raise ValueError(
@@ -1752,7 +1859,7 @@ def build_baseline_document(
     }
     if excluded_diagnostic:
         doc["excluded_diagnostic_targets"] = excluded_diagnostic
-    return validate_baseline_doc(doc)
+    return validate_baseline_doc(doc, base_dir=base_dir)
 
 
 def evaluate_ratchet(
@@ -1761,9 +1868,10 @@ def evaluate_ratchet(
     *,
     tolerance_pct: float | None = None,
     strict: bool = False,
+    base_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate current results against a baseline ratchet."""
-    validate_baseline_doc(baseline)
+    validate_baseline_doc(baseline, base_dir=base_dir)
     entries = baseline["entries"]
     tol = (
         float(tolerance_pct)
@@ -2206,6 +2314,7 @@ def evaluate_pair(
     diagnostic_only: Any = None,
     rom_sha256: str | None = None,
     input_tape: str | None = None,
+    tape_sha256: str | None = None,
     target_lookup_source: str | None = None,
     capture_mechanism: str | None = None,
     emulator_proof: str | None = None,
@@ -2219,6 +2328,7 @@ def evaluate_pair(
     align_window: int = DEFAULT_ALIGN_WINDOW,
     crop_top: int = 0,
     out_dir: Path | None = None,
+    base_dir: Path | None = None,
 ) -> tuple[dict[str, Any], Image.Image, Image.Image, Image.Image]:
     """Align, compare, classify, and optionally write per-target PNG artifacts."""
     key = format_target_key(kind, target_id)
@@ -2288,6 +2398,8 @@ def evaluate_pair(
     norm_sha = _normalize_sha256(rom_sha256)
     stored_sha = norm_sha if norm_sha is not None else rom_sha256
     norm_tape = _normalize_input_tape(input_tape)
+    norm_tape_sha = _normalize_sha256(tape_sha256)
+    stored_tape_sha = norm_tape_sha if norm_tape_sha is not None else tape_sha256
     phase_applies_to = OVERWORLD_PHASE_APPLIES_TO if overworld_phase is not None else None
 
     record: dict[str, Any] = {
@@ -2317,9 +2429,11 @@ def evaluate_pair(
         "metrics": cmp_res.to_metrics_dict(),
         "artifacts": artifacts,
     }
+    if tape_sha256 is not None:
+        record["tape_sha256"] = stored_tape_sha
     if emulator_proof is not None:
         record["emulator_proof"] = emulator_proof
-    non_qual, nq_reason = _is_non_qualifying_record(record)
+    non_qual, nq_reason = _is_non_qualifying_record(record, base_dir=base_dir)
     record["baseline_eligible"] = not non_qual
     if non_qual:
         record["baseline_ineligible_reason"] = nq_reason
@@ -2462,6 +2576,7 @@ def _run_offline_pairs(
                 entry_mode = str(raw_entry_mode).strip()
             row_rom_sha = row["rom_sha256"] if "rom_sha256" in row else meta_doc.get("rom_sha256")
             row_input_tape = row["input_tape"] if "input_tape" in row else meta_doc.get("input_tape")
+            row_tape_sha = row["tape_sha256"] if "tape_sha256" in row else meta_doc.get("tape_sha256")
             rec, ar, ae, ht = evaluate_pair(
                 kind=kind,
                 target_id=tid,
@@ -2476,6 +2591,7 @@ def _run_offline_pairs(
                 diagnostic_only=row.get("diagnostic_only"),
                 rom_sha256=row_rom_sha,
                 input_tape=row_input_tape,
+                tape_sha256=row_tape_sha,
                 target_lookup_source=row.get("target_lookup_source"),
                 capture_mechanism=row.get("capture_mechanism"),
                 emulator_proof=row.get("emulator_proof"),
@@ -2489,6 +2605,7 @@ def _run_offline_pairs(
                 align_window=align_window,
                 crop_top=crop_top,
                 out_dir=out_dir,
+                base_dir=base_dir,
             )
             results.append(rec)
             visuals.append((rec, ar, ae, ht))
@@ -2845,6 +2962,7 @@ def main(argv: list[str] | None = None) -> int:
                 report,
                 tolerance_pct=args.tolerance_pct,
                 allow_partial=args.allow_partial_baseline,
+                base_dir=write_baseline_path.parent,
             )
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
@@ -2853,11 +2971,19 @@ def main(argv: list[str] | None = None) -> int:
         write_baseline_path.write_text(json.dumps(new_base, indent=2) + "\n", encoding="utf-8")
         report["written_baseline"] = str(write_baseline_path)
         ratchet = evaluate_ratchet(
-            report["results"], new_base, tolerance_pct=args.tolerance_pct, strict=args.strict
+            report["results"],
+            new_base,
+            tolerance_pct=args.tolerance_pct,
+            strict=args.strict,
+            base_dir=write_baseline_path.parent,
         )
     elif baseline_doc is not None:
         ratchet = evaluate_ratchet(
-            report["results"], baseline_doc, tolerance_pct=args.tolerance_pct, strict=args.strict
+            report["results"],
+            baseline_doc,
+            tolerance_pct=args.tolerance_pct,
+            strict=args.strict,
+            base_dir=args.baseline.parent,
         )
 
     report["summary"] = summarize_results(report["results"], ratchet=ratchet)

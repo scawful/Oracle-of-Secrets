@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for Scripts/QA/render_parity.py (L330 / L358 / L367 / L381).
+"""Unit tests for Scripts/QA/render_parity.py (L330 / L358 / L367 / L381 / L391 / L418).
 
 Zero-emulator, zero-ROM deterministic tests covering:
   - native_frame module import
@@ -24,6 +24,7 @@ Zero-emulator, zero-ROM deterministic tests covering:
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -239,6 +240,23 @@ class _FakeLakeSnesRuntime:
 
 
 class RenderParityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tape_tmp = tempfile.TemporaryDirectory()
+        self._tape_dir = Path(self._tape_tmp.name)
+        self.addCleanup(self._tape_tmp.cleanup)
+
+    def _make_temp_tape(
+        self,
+        name: str = "cold_boot_tape.json",
+        payload: str | None = None,
+    ) -> tuple[str, str]:
+        p = self._tape_dir / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        content = payload if payload is not None else json.dumps({"tape": [["Right", 8], ["A", 2]]})
+        raw = content.encode("utf-8")
+        p.write_bytes(raw)
+        return str(p), hashlib.sha256(raw).hexdigest()
+
     def test_imports_native_frame_module(self) -> None:
         self.assertTrue(hasattr(rp, "native_frame"))
         self.assertTrue(callable(getattr(rp.native_frame, "capture", None)))
@@ -409,6 +427,7 @@ class RenderParityTests(unittest.TestCase):
         self.assertEqual(cls_both["subreason"], "overlay_and_dark_lamp")
 
         # Ratchet treats unbaselined needs_review as a failure, and expected -> needs_review as regression
+        tape_m23, tape_m23_sha = self._make_temp_tape("tapes/map_0x23_cold_boot.json")
         base_doc = rp.build_baseline_document(
             {
                 "rom_sha256": SYNTHETIC_ROM_SHA,
@@ -423,7 +442,8 @@ class RenderParityTests(unittest.TestCase):
                         "subreason": "hdma_lighting",
                         "entry_mode": rp.QUALIFYING_ENTRY_MODE,
                         "rom_sha256": SYNTHETIC_ROM_SHA,
-                        "input_tape": "tapes/map_0x23_cold_boot.json",
+                        "input_tape": tape_m23,
+                        "tape_sha256": tape_m23_sha,
                     }
                 ],
             },
@@ -610,12 +630,14 @@ class RenderParityTests(unittest.TestCase):
                 capture_mechanism=cap_warp["capture_mechanism"],
                 injected_writes=cap_warp["injected_writes"],
             )
+            tape_m23, tape_m23_sha = self._make_temp_tape("tapes/map_0x23_cold_boot.json")
             rec_qual, *_ = rp.evaluate_pair(
                 kind="map", target_id=0x23, render_img=t0, emu_img=t0,
                 runtime_meta={"sprites_hidden": True, "hud_hidden": True},
                 entry_mode=rp.QUALIFYING_ENTRY_MODE,
                 rom_sha256=SYNTHETIC_ROM_SHA,
-                input_tape="tapes/map_0x23_cold_boot.json",
+                input_tape=tape_m23,
+                tape_sha256=tape_m23_sha,
                 overworld_phase=2,
             )
             self.assertFalse(rec_room["baseline_eligible"])
@@ -649,11 +671,14 @@ class RenderParityTests(unittest.TestCase):
             self.assertEqual(doc_partial["entries"]["map:0x23"]["rom_sha256"], SYNTHETIC_ROM_SHA)
             self.assertEqual(
                 doc_partial["entries"]["map:0x23"]["input_tape"],
-                "tapes/map_0x23_cold_boot.json",
+                tape_m23,
             )
+            self.assertEqual(doc_partial["entries"]["map:0x23"]["tape_sha256"], tape_m23_sha)
             self.assertEqual(len(doc_partial["excluded_diagnostic_targets"]), 2)
 
             # validate_baseline_doc rejects hand-edited diagnostic / warp entries
+            tape_r4a, _ = self._make_temp_tape("tapes/room_0x04A.json")
+            tape_r9e, _ = self._make_temp_tape("tapes/room_0x09E.json")
             bad_base = {
                 "schema": rp.SCHEMA_BASELINE,
                 "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
@@ -663,7 +688,7 @@ class RenderParityTests(unittest.TestCase):
                         "classification": "match",
                         "entry_mode": "diagnostic_injected",
                         "rom_sha256": SYNTHETIC_ROM_SHA,
-                        "input_tape": "tapes/room_0x04A.json",
+                        "input_tape": tape_r4a,
                     }
                 },
             }
@@ -678,7 +703,7 @@ class RenderParityTests(unittest.TestCase):
                         "classification": "match",
                         "entry_mode": "cold_boot_earned",
                         "rom_sha256": SYNTHETIC_ROM_SHA,
-                        "input_tape": "tapes/room_0x09E.json",
+                        "input_tape": tape_r9e,
                         "sprites_hidden": False,
                     }
                 },
@@ -762,6 +787,8 @@ class RenderParityTests(unittest.TestCase):
                 self.assertTrue(all(hi > 200 for _lo, hi in banner_crop.getextrema()))
 
     def test_baseline_ratchet_pass_regression_improvement_and_fail_closed(self) -> None:
+        tape_r4a, tape_r4a_sha = self._make_temp_tape("tapes/room_0x04A_cold_boot.json")
+        tape_m23, tape_m23_sha = self._make_temp_tape("tapes/map_0x23_cold_boot.json")
         results_base = [
             {
                 "key": "room:0x04A",
@@ -772,7 +799,8 @@ class RenderParityTests(unittest.TestCase):
                 "subreason": "palette_mismatch",
                 "entry_mode": rp.QUALIFYING_ENTRY_MODE,
                 "rom_sha256": SYNTHETIC_ROM_SHA,
-                "input_tape": "tapes/room_0x04A_cold_boot.json",
+                "input_tape": tape_r4a,
+                "tape_sha256": tape_r4a_sha,
             },
             {
                 "key": "map:0x23",
@@ -783,7 +811,8 @@ class RenderParityTests(unittest.TestCase):
                 "subreason": "animation",
                 "entry_mode": rp.QUALIFYING_ENTRY_MODE,
                 "rom_sha256": SYNTHETIC_ROM_SHA,
-                "input_tape": "tapes/map_0x23_cold_boot.json",
+                "input_tape": tape_m23,
+                "tape_sha256": tape_m23_sha,
             },
         ]
         base_doc = rp.build_baseline_document(
@@ -869,6 +898,10 @@ class RenderParityTests(unittest.TestCase):
             emu_geom.save(tmp / "emu_geom.png")
             emu_hole.save(tmp / "emu_hole.png")
 
+            tape_04a, tape_04a_sha = self._make_temp_tape("tapes/room_0x04A_cold_boot.json")
+            tape_0db, tape_0db_sha = self._make_temp_tape("tapes/room_0x0DB_cold_boot.json")
+            tape_09e, tape_09e_sha = self._make_temp_tape("tapes/room_0x09E_cold_boot.json")
+            tape_m23, tape_m23_sha = self._make_temp_tape("tapes/map_0x23_cold_boot.json")
             pairs_doc = {
                 "rom_sha256": SYNTHETIC_ROM_SHA,
                 "pairs": [
@@ -878,7 +911,8 @@ class RenderParityTests(unittest.TestCase):
                         "render_png": "render.png",
                         "emu_png": "emu_match.png",
                         "entry_mode": rp.QUALIFYING_ENTRY_MODE,
-                        "input_tape": "tapes/room_0x04A_cold_boot.json",
+                        "input_tape": tape_04a,
+                        "tape_sha256": tape_04a_sha,
                     },
                     {
                         "kind": "room",
@@ -886,7 +920,8 @@ class RenderParityTests(unittest.TestCase):
                         "render_png": "render.png",
                         "emu_png": "emu_pal.png",
                         "entry_mode": rp.QUALIFYING_ENTRY_MODE,
-                        "input_tape": "tapes/room_0x0DB_cold_boot.json",
+                        "input_tape": tape_0db,
+                        "tape_sha256": tape_0db_sha,
                     },
                     {
                         "kind": "room",
@@ -894,7 +929,8 @@ class RenderParityTests(unittest.TestCase):
                         "render_png": "render.png",
                         "emu_png": "emu_geom.png",
                         "entry_mode": rp.QUALIFYING_ENTRY_MODE,
-                        "input_tape": "tapes/room_0x09E_cold_boot.json",
+                        "input_tape": tape_09e,
+                        "tape_sha256": tape_09e_sha,
                     },
                     {
                         "kind": "map",
@@ -902,7 +938,8 @@ class RenderParityTests(unittest.TestCase):
                         "render_png": "render.png",
                         "emu_png": "emu_hole.png",
                         "entry_mode": rp.QUALIFYING_ENTRY_MODE,
-                        "input_tape": "tapes/map_0x23_cold_boot.json",
+                        "input_tape": tape_m23,
+                        "tape_sha256": tape_m23_sha,
                         "overworld_phase": 2,
                     },
                 ],
@@ -953,8 +990,9 @@ class RenderParityTests(unittest.TestCase):
             self.assertEqual(base_written["entries"]["map:0x23"]["rom_sha256"], SYNTHETIC_ROM_SHA)
             self.assertEqual(
                 base_written["entries"]["map:0x23"]["input_tape"],
-                "tapes/map_0x23_cold_boot.json",
+                tape_m23,
             )
+            self.assertEqual(base_written["entries"]["map:0x23"]["tape_sha256"], tape_m23_sha)
             base_path.write_text(json.dumps(base_written, indent=2) + "\n", encoding="utf-8")
 
             with mock.patch("sys.stdout", new_callable=io.StringIO):
@@ -976,12 +1014,15 @@ class RenderParityTests(unittest.TestCase):
         render = _make_patterned_image(256, 224, PALETTE_A)
         emu_match = render.copy()
 
+        default_tape, default_tape_sha = self._make_temp_tape("tapes/run_01.json")
+        qual_tape, qual_tape_sha = self._make_temp_tape("tapes/map_0x23_cold_boot.json")
         def _synthetic_row(
             key: str,
             *,
             entry_mode: Any,
             rom_sha256: Any = SYNTHETIC_ROM_SHA,
-            input_tape: Any = "tapes/run_01.json",
+            input_tape: Any = default_tape,
+            tape_sha256: Any = default_tape_sha,
             baseline_eligible: Any = True,
             injected_writes: Any = None,
         ) -> dict[str, Any]:
@@ -997,6 +1038,7 @@ class RenderParityTests(unittest.TestCase):
                 "baseline_eligible": baseline_eligible,
                 "rom_sha256": rom_sha256,
                 "input_tape": input_tape,
+                "tape_sha256": tape_sha256,
             }
             if injected_writes is not None:
                 row["injected_writes"] = injected_writes
@@ -1014,7 +1056,8 @@ class RenderParityTests(unittest.TestCase):
             "map:0x23",
             entry_mode=rp.QUALIFYING_ENTRY_MODE,
             rom_sha256=SYNTHETIC_ROM_SHA.upper(),
-            input_tape="tapes/map_0x23_cold_boot.json",
+            input_tape=qual_tape,
+            tape_sha256=qual_tape_sha,
         )
         for bad_row in (row_offline, row_savestate, row_unverified, row_blank, row_missing_mode):
             for allow_partial in (False, True):
@@ -1140,12 +1183,14 @@ class RenderParityTests(unittest.TestCase):
             self.assertFalse(made_up_base.is_file())
 
         # 4) validate_baseline_doc enforces the same allow-list on hand-edited baselines.
+        valid_tape, valid_tape_sha = self._make_temp_tape("tapes/room_0x04A_cold_boot.json")
         valid_entry = {
             "mismatch_pct": 0.0,
             "classification": "match",
             "entry_mode": rp.QUALIFYING_ENTRY_MODE,
             "rom_sha256": SYNTHETIC_ROM_SHA,
-            "input_tape": "tapes/room_0x04A_cold_boot.json",
+            "input_tape": valid_tape,
+            "tape_sha256": valid_tape_sha,
         }
         valid_doc = {
             "schema": rp.SCHEMA_BASELINE,
@@ -1242,6 +1287,7 @@ class RenderParityTests(unittest.TestCase):
             #    non-empty build_baseline_document rejects bad top-level emulator_proof,
             #    truthy stub flags, non-qualifying capture_mechanism/emulator_proof,
             #    dict/str injected_writes, and truthy-string diagnostic_only.
+            real_tape, real_tape_sha = self._make_temp_tape("tapes/room_0x012_cold_boot.json")
             qual_row = {
                 "key": "room:0x012",
                 "kind": "room",
@@ -1251,7 +1297,8 @@ class RenderParityTests(unittest.TestCase):
                 "subreason": "within_threshold",
                 "entry_mode": rp.QUALIFYING_ENTRY_MODE,
                 "rom_sha256": SYNTHETIC_ROM_SHA,
-                "input_tape": "tapes/room_0x012_cold_boot.json",
+                "input_tape": real_tape,
+                "tape_sha256": real_tape_sha,
             }
             for bad_report_kw in (
                 {"emulator_proof": "savestate_capture"},
@@ -1294,7 +1341,8 @@ class RenderParityTests(unittest.TestCase):
                 kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
                 entry_mode=rp.QUALIFYING_ENTRY_MODE,
                 rom_sha256=SYNTHETIC_ROM_SHA,
-                input_tape="tapes/room_0x012.json",
+                input_tape=real_tape,
+                tape_sha256=real_tape_sha,
                 injected_writes={"a": 1},
             )
             self.assertTrue(rec_dict_inj["diagnostic_only"])
@@ -1304,7 +1352,8 @@ class RenderParityTests(unittest.TestCase):
                 kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
                 entry_mode=rp.QUALIFYING_ENTRY_MODE,
                 rom_sha256=SYNTHETIC_ROM_SHA,
-                input_tape="tapes/room_0x012.json",
+                input_tape=real_tape,
+                tape_sha256=real_tape_sha,
                 diagnostic_only="true",
             )
             self.assertTrue(rec_str_diag["diagnostic_only"])
@@ -1358,7 +1407,8 @@ class RenderParityTests(unittest.TestCase):
                 "classification": "match",
                 "entry_mode": rp.QUALIFYING_ENTRY_MODE,
                 "rom_sha256": SYNTHETIC_ROM_SHA,
-                "input_tape": "tapes/room_0x012_cold_boot.json",
+                "input_tape": real_tape,
+                "tape_sha256": real_tape_sha,
             }
             for bad_top in (
                 {"schema": rp.SCHEMA_BASELINE, "rom_sha256": SYNTHETIC_ROM_SHA, "entries": {"room:0x012": good_entry}},
@@ -1425,6 +1475,7 @@ class RenderParityTests(unittest.TestCase):
 
     def test_builder_and_loader_require_cold_boot_earned_emulator_proof(self) -> None:
         """L391 item (3): non-empty builder & loader require top-level emulator_proof=='cold_boot_earned'."""
+        real_tape, real_tape_sha = self._make_temp_tape("tapes/room_0x012_cold_boot.json")
         qual_row = {
             "key": "room:0x012",
             "kind": "room",
@@ -1434,7 +1485,8 @@ class RenderParityTests(unittest.TestCase):
             "subreason": "within_threshold",
             "entry_mode": rp.QUALIFYING_ENTRY_MODE,
             "rom_sha256": SYNTHETIC_ROM_SHA,
-            "input_tape": "tapes/room_0x012_cold_boot.json",
+            "input_tape": real_tape,
+            "tape_sha256": real_tape_sha,
         }
 
         # Failing example 1 (builder): report with missing or None emulator_proof must be refused.
@@ -1477,6 +1529,188 @@ class RenderParityTests(unittest.TestCase):
             loaded = rp.load_baseline(good_path)
             self.assertEqual(loaded["emulator_proof"], rp.QUALIFYING_ENTRY_MODE)
             self.assertIn("room:0x012", loaded["entries"])
+
+    def test_builder_and_loader_verify_input_tape_hash_and_nonzero_rom_sha(self) -> None:
+        """L418: builder & loader verify input_tape exists, tape_sha256 matches, and rom_sha256 != 0*64."""
+        render = _make_patterned_image(256, 224, PALETTE_A)
+        emu_match = render.copy()
+        zero_sha = "0" * 64
+        wrong_sha = hashlib.sha256(b"different-tape-bytes").hexdigest()
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            tape_file = tmp / "tapes" / "room_0x012_cold_boot.json"
+            tape_file.parent.mkdir(parents=True, exist_ok=True)
+            tape_bytes = b'{"tape": [["Right", 12], ["A", 2]]}\n'
+            tape_file.write_bytes(tape_bytes)
+            tape_sha = hashlib.sha256(tape_bytes).hexdigest()
+
+            def _make_row(
+                *,
+                rom_sha: Any = SYNTHETIC_ROM_SHA,
+                input_tape: Any = str(tape_file),
+                tape_sha256: Any = tape_sha,
+                include_tape_sha: bool = True,
+            ) -> dict[str, Any]:
+                row: dict[str, Any] = {
+                    "key": "room:0x012",
+                    "kind": "room",
+                    "id": "0x012",
+                    "mismatch_pct": 0.0,
+                    "classification": "match",
+                    "subreason": "within_threshold",
+                    "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+                    "rom_sha256": rom_sha,
+                    "input_tape": input_tape,
+                }
+                if include_tape_sha:
+                    row["tape_sha256"] = tape_sha256
+                return row
+
+            def _make_report(row: dict[str, Any], *, report_sha: Any = SYNTHETIC_ROM_SHA) -> dict[str, Any]:
+                rep: dict[str, Any] = {
+                    "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                    "results": [row],
+                }
+                if report_sha is not None:
+                    rep["rom_sha256"] = report_sha
+                return rep
+
+            # Control 1 (builder + loader): real temp tape + matching tape_sha256 + valid rom_sha256 passes.
+            good_doc = rp.build_baseline_document(
+                _make_report(_make_row(tape_sha256=tape_sha.upper()))
+            )
+            self.assertEqual(good_doc["rom_sha256"], SYNTHETIC_ROM_SHA)
+            self.assertEqual(good_doc["entries"]["room:0x012"]["input_tape"], str(tape_file))
+            self.assertEqual(good_doc["entries"]["room:0x012"]["tape_sha256"], tape_sha)
+            good_path = tmp / "valid_baseline.json"
+            good_path.write_text(json.dumps(good_doc), encoding="utf-8")
+            loaded_good = rp.load_baseline(good_path)
+            self.assertEqual(loaded_good["entries"]["room:0x012"]["tape_sha256"], tape_sha)
+
+            # Control 2: record without tape_sha256 still passes when input_tape exists, and builder records its sha.
+            no_sha_doc = rp.build_baseline_document(
+                _make_report(_make_row(include_tape_sha=False))
+            )
+            self.assertEqual(no_sha_doc["entries"]["room:0x012"]["tape_sha256"], tape_sha)
+
+            # Control 3: load_baseline accepts relative input_tape resolved against baseline dir without tape_sha256.
+            rel_doc = json.loads(json.dumps(good_doc))
+            rel_doc["entries"]["room:0x012"]["input_tape"] = "tapes/room_0x012_cold_boot.json"
+            rel_doc["entries"]["room:0x012"].pop("tape_sha256", None)
+            rel_path = tmp / "rel_baseline.json"
+            rel_path.write_text(json.dumps(rel_doc), encoding="utf-8")
+            loaded_rel = rp.load_baseline(rel_path)
+            self.assertEqual(loaded_rel["entries"]["room:0x012"]["input_tape"], "tapes/room_0x012_cold_boot.json")
+
+            # Failing example 1: missing / nonexistent input_tape or directory path refused in builder and loader.
+            for bad_tape in ("/nonexistent/room_0x012_tape.json", str(tmp)):
+                for allow_partial in (False, True):
+                    with self.assertRaises(ValueError) as exc:
+                        rp.build_baseline_document(
+                            _make_report(_make_row(input_tape=bad_tape, include_tape_sha=False)),
+                            allow_partial=allow_partial,
+                        )
+                    self.assertIn("input_tape", str(exc.exception))
+
+                bad_doc = json.loads(json.dumps(good_doc))
+                bad_doc["entries"]["room:0x012"]["input_tape"] = bad_tape
+                bad_path = tmp / "missing_tape_baseline.json"
+                bad_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+                with self.assertRaises(ValueError) as exc:
+                    rp.load_baseline(bad_path)
+                self.assertIn("input_tape", str(exc.exception))
+
+            # Failing example 2: tape_sha256 mismatch or invalid/all-zero tape_sha256 refused in builder and loader.
+            for bad_tsha in (wrong_sha, zero_sha, "not-a-sha", ""):
+                for allow_partial in (False, True):
+                    with self.assertRaises(ValueError) as exc:
+                        rp.build_baseline_document(
+                            _make_report(_make_row(tape_sha256=bad_tsha)),
+                            allow_partial=allow_partial,
+                        )
+                    self.assertIn("tape_sha256", str(exc.exception))
+
+                bad_doc = json.loads(json.dumps(good_doc))
+                bad_doc["entries"]["room:0x012"]["tape_sha256"] = bad_tsha
+                bad_path = tmp / "bad_tape_sha_baseline.json"
+                bad_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+                with self.assertRaises(ValueError) as exc:
+                    rp.load_baseline(bad_path)
+                self.assertIn("tape_sha256", str(exc.exception))
+
+            # Failing example 3: all-zero rom_sha256 refused in builder and loader (record, report, and empty doc).
+            for rec_sha, rep_sha in (
+                (zero_sha, zero_sha),
+                (zero_sha, None),
+                (None, zero_sha),
+                (zero_sha, SYNTHETIC_ROM_SHA),
+            ):
+                with self.assertRaises(ValueError) as exc:
+                    rp.build_baseline_document(
+                        _make_report(_make_row(rom_sha=rec_sha), report_sha=rep_sha)
+                    )
+                self.assertIn("rom_sha256", str(exc.exception))
+
+            with self.assertRaises(ValueError) as exc:
+                rp.build_baseline_document({"rom_sha256": zero_sha, "results": []})
+            self.assertIn("rom_sha256", str(exc.exception))
+
+            for doc_sha, entry_sha in ((zero_sha, zero_sha), (None, zero_sha)):
+                bad_doc = json.loads(json.dumps(good_doc))
+                bad_doc["rom_sha256"] = doc_sha
+                bad_doc["entries"]["room:0x012"]["rom_sha256"] = entry_sha
+                bad_path = tmp / "zero_rom_sha_baseline.json"
+                bad_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+                with self.assertRaises(ValueError) as exc:
+                    rp.load_baseline(bad_path)
+                self.assertIn("rom_sha256", str(exc.exception))
+
+            empty_zero_doc = {
+                "schema": rp.SCHEMA_BASELINE,
+                "stub": True,
+                "emulator_proof": "unrun_empty_stub",
+                "rom_sha256": zero_sha,
+                "entries": {},
+            }
+            empty_zero_path = tmp / "empty_zero_rom_sha.json"
+            empty_zero_path.write_text(json.dumps(empty_zero_doc), encoding="utf-8")
+            with self.assertRaises(ValueError) as exc:
+                rp.load_baseline(empty_zero_path)
+            self.assertIn("rom_sha256", str(exc.exception))
+
+            # Failing example 4: tampering with or deleting the tape file after baseline creation fails load_baseline.
+            tape_file.write_bytes(b'{"tape": [["Left", 4]]}\n')
+            with self.assertRaises(ValueError) as exc:
+                rp.load_baseline(good_path)
+            self.assertIn("tape_sha256", str(exc.exception))
+
+            tape_file.unlink()
+            with self.assertRaises(ValueError) as exc:
+                rp.load_baseline(good_path)
+            self.assertIn("input_tape", str(exc.exception))
+
+            # evaluate_pair reflects the same evidence rules on baseline_eligible.
+            fresh_tape, fresh_sha = self._make_temp_tape("tapes/eval_pair.json")
+            rec_ok, *_ = rp.evaluate_pair(
+                kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                rom_sha256=SYNTHETIC_ROM_SHA,
+                input_tape=fresh_tape,
+                tape_sha256=fresh_sha,
+            )
+            self.assertTrue(rec_ok["baseline_eligible"])
+            for kw in (
+                {"rom_sha256": zero_sha, "input_tape": fresh_tape, "tape_sha256": fresh_sha},
+                {"rom_sha256": SYNTHETIC_ROM_SHA, "input_tape": "/nonexistent/tape.json"},
+                {"rom_sha256": SYNTHETIC_ROM_SHA, "input_tape": fresh_tape, "tape_sha256": wrong_sha},
+            ):
+                rec_bad, *_ = rp.evaluate_pair(
+                    kind="room", target_id=0x012, render_img=render, emu_img=emu_match,
+                    entry_mode=rp.QUALIFYING_ENTRY_MODE,
+                    **kw,
+                )
+                self.assertFalse(rec_bad["baseline_eligible"])
 
     def test_repo_baseline_stub_valid_schema(self) -> None:
         stub = REPO_ROOT / "Tests/baselines/render_parity/baseline.json"
