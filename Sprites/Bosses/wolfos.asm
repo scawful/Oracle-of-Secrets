@@ -5,7 +5,7 @@
 ;   Variant 1 — Standard Enemy Wolfos (Oracle Cobalt Blue / Royal Indigo, Pal 5):
 ;     - Default combat Wolfos outside Kalyxo Castle ($0B, $1B) & Snowpeak ($03..$07)
 ;       and in all indoor/dungeon rooms other than Wolfos Cave ($0120).
-;     - 16 HP, 1 heart contact damage, normal death & prize drop (never despawns on WolfMask).
+;     - 16 HP, half-heart contact damage (bump class 1), normal death & prize drop (never despawns on WolfMask).
 ;     - Explicit override: SprSubtype = $03.
 ;   Variant 2 — Castle Mask-Quest Wolfos (Steel-Grey / Gold, Pal 5 — matches Wolf Mask $CC):
 ;     - Auto-detected on Kalyxo Castle ($0B) & Castle Courtyard ($1B), or SprSubtype = $04.
@@ -37,7 +37,7 @@
 !Harmless           = 00  ; 00 = Harmful
 !HVelocity          = 00
 !Health             = 16  ; Base HP ($10) for Standard Blue Wolfos
-!Damage             = 01  ; $08/$04/$02 (1 heart Green / 1/2 Blue / 1/4 Red)
+!Damage             = 01  ; Bump class 1 ($06F427: $04/$04/$04 = 1/2 heart all mails)
 !DeathAnimation     = 00  ; Normal vanilla death poof
 !ImperviousAll      = 00
 !SmallShadow        = 00
@@ -322,14 +322,14 @@ Sprite_Wolfos_Prep:
     .set_ice_hp
     STA.w SprHealth, X
     STA.w SprMiscC, X
-    LDA.b #$03 : STA.w SprBump, X      ; 2 hearts Green / 1 Blue / 1/2 Red
+    LDA.b #$03 : STA.w SprBump, X      ; Bump class 3: 1 heart Green / 1/2 Blue / 1/4 Red
     LDA.b #$0C : STA.w SprMiscG, X     ; OAM Palette 6 (White/Lavender-Ice/Gold)
     JSR Wolfos_ApplyIcePalette
     JSR Wolfos_SetIceDamageTable
     BRA .upload_art
 
   .prep_non_ice
-    LDA.b #$01 : STA.w SprBump, X      ; 1 heart Green / 1/2 Blue / 1/4 Red
+    LDA.b #$01 : STA.w SprBump, X      ; Bump class 1: 1/2 heart on all mails
     LDA.b #$0A : STA.w SprMiscG, X     ; OAM Palette 5 (Blue Std or Steel-Grey Quest)
     JSR Wolfos_SetStdDamageTable
     LDA.w SprMiscA, X : BIT.b #!WolfosFlag_Quest : BEQ .prep_std_blue
@@ -1517,7 +1517,7 @@ Wolfos_SpawnIceShard:
   LDA.b #$00 : STA.w SprNbrOAM, Y      ; 1 OAM tile (compact 8x8)
   LDA.b #$45 : STA.w SprHitbox, Y      ; Statis=1 (bit 6) + compact 8x4 hitbox $05
   LDA.b #$01 : STA.w SprHealth, Y
-  LDA.b #$01 : STA.w SprBump, Y        ; 1 heart Green / 1/2 Blue
+  LDA.b #$01 : STA.w SprBump, Y        ; Bump class 1: 1/2 heart on all mails
   LDA.b #$40 : STA.w $0E60, Y          ; ImperviousAll
   LDA.b #$56 : STA.w SprDefl, Y        ; DeflectProj + ImpervSword/Arrow
   LDA.b #$20 : STA.w SprPrize, Y       ; Blockable by shield!

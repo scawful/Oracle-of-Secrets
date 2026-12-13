@@ -138,7 +138,7 @@ Sprite_Move:
 ; Macro parameters: !UPPERCASE
 !SPRID              = $D5
 !Health             = 08
-!Damage             = 02
+!Damage             = 01  ; Bump damage class 0-9 ($06F427): 01 = half heart (02 = zero damage)
 
 ; Debug flags: !UPPERCASE with LOG prefix
 !DEBUG              = 1
@@ -160,7 +160,7 @@ All sprites MUST define properties in this order:
 !NbrTiles           = 02
 !Harmless           = 00
 !Health             = 08
-!Damage             = 02
+!Damage             = 01  ; Bump damage class 0-9 ($06F427): 01 = half heart (02 = zero damage)
 !DeathAnimation     = 00
 !ImperviousArrow    = 00
 !ImperviousSword    = 00

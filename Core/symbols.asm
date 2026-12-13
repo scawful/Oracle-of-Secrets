@@ -1125,7 +1125,7 @@ SprFreeze    = $0FC1 ; Seems to freeze sprites
 ;   p - Powder interaction (0: normal | 1: ignore)
 ;   d - Behavior when a boss spawns (0: die | 1: live)
 ;   b - bump damage class
-;   Bump damage classes are read from a table at $06F42D
+;   Bump damage classes are read from a table at $06F427 (Sprite_BumpDamageGroups)
 ;   Each table entry has 3 values, for green, blue, and red mails
 ;   class   g    b    r
 ;   0x00    2    1    1

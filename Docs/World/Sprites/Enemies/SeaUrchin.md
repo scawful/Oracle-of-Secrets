@@ -12,7 +12,7 @@ The following `!SPRID` constants define Sea Urchin's fundamental characteristics
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 06  ; Number of Health the sprite have
-!Damage             = 04  ; (08 is a whole heart), 04 is half heart
+!Damage             = 04  ; Bump damage class 4 ($06F427: 1 heart all mails; live ASM uses 01 = half heart)
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -35,7 +35,7 @@ The following `!SPRID` constants define Sea Urchin's fundamental characteristics
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 ```
-**Note:** `!Health` is fixed at `06` and `!Damage` is `04` (half a heart).
+**Note:** In this historical snapshot `!Health` was `06` and `!Damage` was class `04` (1 full heart on all mails); live `Sprites/Enemies/sea_urchin.asm` sets `!Health = 04` and `!Damage = 01` (bump class 1 = half a heart on all mails).
 
 ## 2. Core Routines
 

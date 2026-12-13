@@ -12,7 +12,7 @@ The sprite properties are defined at the beginning of `Sprites/Enemies/anti_kirb
 !Harmless           = 00
 !HVelocity          = 00
 !Health             = $08
-!Damage             = 04
+!Damage             = 04  ; Bump damage class 4 ($06F427: 1 heart all mails; overridden in Prep)
 !DeathAnimation     = 00
 !ImperviousAll      = 00
 !SmallShadow        = 00
@@ -39,7 +39,7 @@ The sprite properties are defined at the beginning of `Sprites/Enemies/anti_kirb
 **Key Observations:**
 *   `!SPRID = Sprite_AntiKirby`: This uses a named constant for the sprite ID, which is good practice.
 *   `!Health = $08`: Anti Kirby has 8 health points.
-*   `!Damage = 04`: Deals half a heart of damage to Link.
+*   `!Damage = 04`: Bump damage class 4 (1 heart on all mails; overridden at runtime in `Sprite_AntiKirby_Prep` by `.bump_damage`: class 1 = half heart for L0/L1 sword, class 8 = 3/2/1 hearts for L2+ sword).
 *   `!Hitbox = 03`: A relatively small hitbox.
 *   `!Shadow = 01`: It draws a shadow.
 *   `!Boss = 00`: It is not classified as a boss sprite, despite its complex behavior.
