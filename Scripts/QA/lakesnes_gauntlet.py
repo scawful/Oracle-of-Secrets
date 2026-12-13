@@ -927,6 +927,11 @@ def assemble_isolated_rom(
                 "overworld_aux_palette_extension_pc=0x22F900",
                 "overworld_aux_palette_extension_count=0x000020",
                 "overworld_aux_palette_extension_abi=0x000001",
+                # Required when main/aux/anim extensions are declared: SOW maps such as
+                # $81 use area_palette $56 (legacy 00–1E + extension count $38 → max $56).
+                "overworld_palette_set_extension_pc=0x22FF20",
+                "overworld_palette_set_extension_count=0x000038",
+                "overworld_palette_set_extension_abi=0x000001",
             ]) + "\n",
             encoding="utf-8",
         )
