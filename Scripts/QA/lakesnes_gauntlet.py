@@ -44,6 +44,8 @@ REPO_ROOT = QA_DIR.parents[1]
 if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
 
+import settle_oracle as _settle_oracle
+
 sys.path.insert(0, str(REPO_ROOT / "Scripts/Agents"))
 from gameplay_cartridge import check_gameplay_sha, selection_path
 
@@ -56,7 +58,8 @@ DEFAULT_ASAR_CANDIDATES = (
     Path("/Users/scawful/src/third_party/asar-repo/build/asar/bin/asar"),
 )
 
-PLAYABLE_MODULES = (0x07, 0x09, 0x0B)
+_DEFAULT_PLAYABLE_MODULES = tuple(sorted(_settle_oracle.PLAYABLE_MODULES))
+PLAYABLE_MODULES = _DEFAULT_PLAYABLE_MODULES
 TIMING_STATUS_UNCONFIRMED = "unconfirmed_lakesnes_pending_mesen"
 
 # Shared WRAM / SRAM addresses (matching Core/ram.asm & Core/sram.asm)
@@ -1444,20 +1447,36 @@ class LakeSnesRuntime:
         return spent
 
     @staticmethod
-    def is_settled_playable_state(module: int, sub: int, bright: int) -> bool:
-        """Return True iff WRAM ($7E0010/$7E0011/$7E0013) is a settled playable frame."""
-        return module in PLAYABLE_MODULES and sub == 0 and bright == 0x0F
+    def is_settled_playable_state(
+        module: int,
+        sub: int,
+        bright: int,
+        *,
+        msg_sub: int | None = None,
+        quiet_message: bool = False,
+    ) -> bool:
+        """Return True iff WRAM ($7E0010/$7E0011/$7E0013[, $7E1CD8]) is a settled playable frame."""
+        return _settle_oracle.is_settled_playable_state(
+            module,
+            sub,
+            bright,
+            msg_sub=msg_sub,
+            quiet_message=quiet_message,
+            playable_modules=None if PLAYABLE_MODULES is _DEFAULT_PLAYABLE_MODULES else PLAYABLE_MODULES,
+        )
 
-    def is_settled_playable(self) -> bool:
+    def is_settled_playable(self, *, quiet_message: bool = False) -> bool:
         """Return True iff the runtime is on a settled playable frame."""
         return LakeSnesRuntime.is_settled_playable_state(
             self.u8(WRAM_MODULE),
             self.u8(WRAM_SUB),
             self.u8(WRAM_BRIGHT),
+            msg_sub=self.u8(WRAM_MSG_SUB) if quiet_message else None,
+            quiet_message=quiet_message,
         )
 
-    def _is_settled_playable(self) -> bool:
-        return self.is_settled_playable()
+    def _is_settled_playable(self, *, quiet_message: bool = False) -> bool:
+        return self.is_settled_playable(quiet_message=quiet_message)
 
     def _select_spawn_choice(self, choice: int = 0) -> None:
         self._until(
@@ -1490,7 +1509,12 @@ class LakeSnesRuntime:
             return self.probe()
 
         if seed_sram:
-            self.load_sram(make_minimal_sram(slot=slot))
+            seed = make_minimal_sram(slot=slot)
+            if not self.load_sram(seed):
+                raise RuntimeError(
+                    f"boot_to_playable rejected seed SRAM for slot {slot} "
+                    f"(load_sram returned False, size={len(seed)})"
+                )
         self.reset(hard=True)
         self._until(
             lambda: (self.u8(WRAM_MODULE), self.u8(WRAM_SUB)) == (0x00, 0x08)

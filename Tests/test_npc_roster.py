@@ -169,10 +169,13 @@ class NpcRosterAndTradingTest(unittest.TestCase):
         self.assertEqual(gen_npc_roster.validate_roster(roster, manifest, root=ROOT), [])
 
         by_id = {n["npc_id"]: n for n in roster["npcs"]}
-        # Exact active Wayward + Ranch roster ruling:
-        for req_active in ("milk_cart", "malon_market", "anju", "sweet_granny", "talon", "mc_elder", "ranch_hand"):
+        # Exact active Wayward + Ranch roster (Pack 1 activated in 214f8aa9f; malon_driver added in a2a592612):
+        for req_active in (
+            "milk_cart", "malon_market", "pack_peddler", "postman", "carpenter",
+            "anju", "sweet_granny", "wise_elder", "talon", "mc_elder", "ranch_hand", "malon_driver",
+        ):
             self.assertTrue(by_id[req_active]["active"], f"{req_active} must be active")
-        for req_paused in ("pack_peddler", "postman", "carpenter", "wise_elder", "mc_woman"):
+        for req_paused in ("mc_woman", "mc_ingo", "mc_carpenters"):
             self.assertFalse(by_id[req_paused]["active"], f"{req_paused} must be inactive")
         for idx in range(1, 19):
             matches = [n for n in roster["npcs"] if n["npc_id"].startswith(f"mc_donor_{idx:02d}_")]
@@ -334,7 +337,7 @@ class NpcRosterAndTradingTest(unittest.TestCase):
         h.talk_accept = True
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=talon, dbr=0x00)
         self.assertEqual(h.get(TRADING_STEP_ADDR), 0x00)
-        self.assertEqual(h.msg_log[-1], 0x0019)
+        self.assertEqual(h.msg_log[-1], 0x025C)
 
         # Grant Yoshi Doll (Step 1) and talk to Talon
         h.put(0x10, 0x09)
@@ -356,7 +359,7 @@ class NpcRosterAndTradingTest(unittest.TestCase):
         h.put(0x10, 0x09)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=talon, dbr=0x00)
         self.assertEqual(h.get(TRADING_STEP_ADDR), 0x02)
-        self.assertEqual(h.msg_log[-1], 0x0019)
+        self.assertEqual(h.msg_log[-1], 0x025C)
 
         # Trade Step 2 (Velvet Cloak) with MC Elder -> advances to Step 3 (Pocket Watch)!
         h.put(0x10, 0x09)
@@ -408,7 +411,7 @@ class NpcRosterAndTradingTest(unittest.TestCase):
                         if h.get(wt.SPR_STATE + slot) and h.get(wt.SPR_TYPE + slot) == wt.SPR_ID_WAYWARD:
                             sub = h.get(wt.SPR_SUBTYPE + slot)
                             self.assertIn(
-                                sub, (0x00, 0x01, 0x06, 0x0B, 0x10, 0x11, 0x12, 0x13),
+                                sub, (0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x0B, 0x0F, 0x10, 0x11, 0x12, 0x13),
                                 f"Paused/disabled subtype ${sub:02X} spawned on OW ${area:02X} hr={hr} cured={cured}",
                             )
 

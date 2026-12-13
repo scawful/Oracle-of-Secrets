@@ -91,17 +91,36 @@ class SettleResult:
         }
 
 
+def is_settled_playable_state(
+    module: int,
+    sub: int,
+    bright: int,
+    *,
+    msg_sub: int | None = None,
+    quiet_message: bool = False,
+    playable_modules: Iterable[int] | None = None,
+) -> bool:
+    """Return True iff WRAM ($7E0010/$7E0011/$7E0013[, $7E1CD8]) is a settled playable frame.
+
+    When ``quiet_message`` is True, ``msg_sub`` must also be 0 (not None).
+    """
+    modules = PLAYABLE_MODULES if playable_modules is None else playable_modules
+    if module not in modules:
+        return False
+    if sub != 0 or bright != 0x0F:
+        return False
+    if quiet_message and msg_sub != 0:
+        return False
+    return True
+
+
 def is_playable_settled(
     sample: Sample,
     *,
     expected_room: int | None = None,
     require_indoors: bool | None = None,
 ) -> bool:
-    if sample.module not in PLAYABLE_MODULES:
-        return False
-    if sample.submodule != 0:
-        return False
-    if sample.bright != 0x0F:
+    if not is_settled_playable_state(sample.module, sample.submodule, sample.bright):
         return False
     if expected_room is not None and sample.room != expected_room:
         return False

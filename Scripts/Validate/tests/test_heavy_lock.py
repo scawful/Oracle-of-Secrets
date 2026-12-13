@@ -542,6 +542,205 @@ class HeavyLockTest(unittest.TestCase):
         self.assertEqual(forwarded.stdout.strip(), "--owner inner --wait 99")
         self.assertEqual(hl.status()["state"], "free")
 
+    def test_run_wrapper_sigkill_keeps_lock_held_until_child_exits(self):
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "sigkill-wrapper",
+             "--", sys.executable, "-c",
+             "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self._cli_env(),
+        )
+        child_pid = None
+        child_start = None
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "child produced no output")
+            child_pid = int(line)
+            child_start = hl.process_start(child_pid)
+            self.assertIsNotNone(child_start)
+
+            # Wait briefly for run_locked to record child_pid after Popen returns.
+            owner = None
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                owner = hl.read_owner()
+                if owner and owner.get("child_pid") == child_pid:
+                    break
+                time.sleep(0.02)
+            self.assertIsNotNone(owner)
+            self.assertEqual(owner.get("pid"), proc.pid)
+            self.assertEqual(owner.get("child_pid"), child_pid)
+            self.assertEqual(owner.get("child_pid_start"), child_start)
+
+            # SIGKILL the wrapper only: the child survives and must keep the lock held.
+            os.kill(proc.pid, signal.SIGKILL)
+            self.assertEqual(proc.wait(timeout=10), -signal.SIGKILL)
+            self.assertIsNone(hl.process_start(proc.pid))
+            self.assertEqual(hl.process_start(child_pid), child_start)
+
+            st = hl.status()
+            self.assertEqual(st["state"], "held")
+            self.assertIn(f"child pid {child_pid}", st["reason"])
+            self.assertIn("has exited", st["reason"])
+            self.assertIsNone(hl.reclaim_if_stale())
+            self.assertIsNone(hl.acquire("competitor", "mid-build", wait=0))
+            self.assertEqual(list(hl.ARCHIVE.glob("*")), [])
+
+            # Once the orphaned child exits, the slot becomes stale and reclaimable.
+            os.kill(child_pid, signal.SIGKILL)
+            reap_deadline = time.monotonic() + 5.0
+            while time.monotonic() < reap_deadline:
+                try:
+                    if hl.process_start(child_pid) != child_start:
+                        break
+                except hl.ProcessInspectionError:
+                    pass
+                time.sleep(0.02)
+            self.assertNotEqual(hl.process_start(child_pid), child_start)
+
+            st_after = hl.status()
+            self.assertEqual(st_after["state"], "stale")
+            self.assertIn(f"child pid {child_pid}", st_after["reason"])
+            token = hl.acquire("next-caller", "after-child-exit", wait=0)
+            self.assertIsNotNone(token)
+            try:
+                archived = list(hl.ARCHIVE.glob("*-owner.json"))
+                self.assertEqual(len(archived), 1)
+                archived_owner = json.loads(archived[0].read_text(encoding="utf-8"))
+                self.assertEqual(archived_owner["pid"], proc.pid)
+                self.assertEqual(archived_owner["child_pid"], child_pid)
+            finally:
+                self.assertTrue(hl.release(token))
+            self.assertEqual(hl.status()["state"], "free")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            if child_pid is not None and child_start is not None:
+                try:
+                    if hl.process_start(child_pid) == child_start:
+                        os.kill(child_pid, signal.SIGKILL)
+                except (OSError, hl.ProcessInspectionError):
+                    pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+
+    def test_run_normal_exit_releases_lock_without_archive(self):
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "normal-exit",
+             "--", sys.executable, "-c",
+             "import os, sys; print(os.getpid(), flush=True); sys.stdin.read()"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, env=self._cli_env(),
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "child produced no output")
+            self.assertEqual(hl.status()["state"], "held")
+            proc.stdin.close()
+            self.assertEqual(proc.wait(timeout=10), 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertEqual(list(hl.ARCHIVE.glob("*")), [])
+
+    def test_slot_status_reused_child_pid_is_reclaimable(self):
+        self.write_owner({
+            "owner": "runner",
+            "token": "x",
+            "pid": dead_pid(),
+            "child_pid": os.getpid(),
+            "child_pid_start": "Mon Jan  1 00:00:00 2001",
+        })
+        st = hl.status()
+        self.assertEqual(st["state"], "stale")
+        self.assertIn("child pid", st["reason"])
+        self.assertIn("was reused", st["reason"])
+        token = hl.acquire("next", "reclaim-reused-child", wait=0)
+        self.assertIsNotNone(token)
+        self.assertTrue(hl.release(token))
+
+    def test_slot_status_uninspectable_child_pid_stays_held(self):
+        dead = dead_pid()
+        self.write_owner({
+            "owner": "runner",
+            "token": "x",
+            "pid": dead,
+            "child_pid": os.getpid(),
+            "child_pid_start": hl.process_start(os.getpid()),
+        })
+
+        def fake_start(pid: int):
+            if pid == dead:
+                return None
+            raise hl.ProcessInspectionError("ps failed")
+
+        with patch.object(hl, "process_start", side_effect=fake_start):
+            st = hl.status()
+            self.assertEqual(st["state"], "held")
+            self.assertIn(f"child pid {os.getpid()}", st["reason"])
+            self.assertIsNone(hl.reclaim_if_stale())
+            self.assertIsNone(hl.acquire("other", "blocked", wait=0))
+
+    def test_run_sigterm_still_stops_child_process_group(self):
+        child_code = (
+            "import os, subprocess, sys; "
+            "grand = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+            "print(os.getpid(), grand.pid, flush=True); "
+            "grand.wait()"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "pg-sigterm",
+             "--", sys.executable, "-c", child_code],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self._cli_env(),
+        )
+        child_pid = None
+        child_start = None
+        grand_pid = None
+        grand_start = None
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "child produced no output")
+            child_pid_s, grand_pid_s = line.split()
+            child_pid, grand_pid = int(child_pid_s), int(grand_pid_s)
+            child_start = hl.process_start(child_pid)
+            grand_start = hl.process_start(grand_pid)
+            self.assertIsNotNone(child_start)
+            self.assertIsNotNone(grand_start)
+            self.assertEqual(hl.status()["state"], "held")
+            proc.terminate()
+            self.assertEqual(proc.wait(timeout=10), 128 + signal.SIGTERM)
+            self.assertEqual(hl.status()["state"], "free")
+            self.assertNotEqual(hl.process_start(child_pid), child_start)
+            reap_deadline = time.monotonic() + 5.0
+            while time.monotonic() < reap_deadline:
+                try:
+                    if hl.process_start(grand_pid) != grand_start:
+                        break
+                except hl.ProcessInspectionError:
+                    pass
+                time.sleep(0.02)
+            self.assertNotEqual(hl.process_start(grand_pid), grand_start)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for pid, start in ((grand_pid, grand_start), (child_pid, child_start)):
+                if pid is not None and start is not None:
+                    try:
+                        if hl.process_start(pid) == start:
+                            os.kill(pid, signal.SIGKILL)
+                    except (OSError, hl.ProcessInspectionError):
+                        pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,10 @@ import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+_QA_DIR = str(REPO / "Scripts" / "QA")
+if _QA_DIR not in sys.path:
+    sys.path.insert(0, _QA_DIR)
+import settle_oracle as _settle_oracle  # noqa: E402
 TOOL = "oos-runtime-suite"
 KINDS = (
     "save_quit_matrix",
@@ -44,7 +48,8 @@ FARORE_RESCUED = 0x03
 # GameboyLinkPalette+4, the second color copied to $7EC604 for an Abyss slot.
 GBC_PREVIEW_WORD = 0x237E
 GBC_PREVIEW_ADDR = 0x7EC604
-PLAYABLE = (0x07, 0x09, 0x0B)
+_DEFAULT_PLAYABLE = tuple(sorted(_settle_oracle.PLAYABLE_MODULES))
+PLAYABLE = _DEFAULT_PLAYABLE
 REPORT_KEYS = (
     "tool",
     "suite_name",
@@ -1468,13 +1473,37 @@ class MesenRuntime:
         if self.u8(MODULE) == 0x1B:
             self.tap("A", 6, 16)
 
-    def _is_settled_playable(self, *, quiet_message: bool = False) -> bool:
-        return (
-            self.u8(MODULE) in PLAYABLE
-            and self.u8(SUB) == 0
-            and self.u8(BRIGHT) == 0x0F
-            and (not quiet_message or self.u8(MSG_SUB) == 0)
+    @staticmethod
+    def is_settled_playable_state(
+        module: int,
+        sub: int,
+        bright: int,
+        *,
+        msg_sub: int | None = None,
+        quiet_message: bool = False,
+    ) -> bool:
+        """Return True iff WRAM ($7E0010/$7E0011/$7E0013[, $7E1CD8]) is a settled playable frame."""
+        return _settle_oracle.is_settled_playable_state(
+            module,
+            sub,
+            bright,
+            msg_sub=msg_sub,
+            quiet_message=quiet_message,
+            playable_modules=None if PLAYABLE is _DEFAULT_PLAYABLE else PLAYABLE,
         )
+
+    def is_settled_playable(self, *, quiet_message: bool = False) -> bool:
+        """Return True iff the runtime is on a settled playable frame."""
+        return MesenRuntime.is_settled_playable_state(
+            self.u8(MODULE),
+            self.u8(SUB),
+            self.u8(BRIGHT),
+            msg_sub=self.u8(MSG_SUB) if quiet_message else None,
+            quiet_message=quiet_message,
+        )
+
+    def _is_settled_playable(self, *, quiet_message: bool = False) -> bool:
+        return self.is_settled_playable(quiet_message=quiet_message)
 
     def _leave_spawn_select(self) -> None:
         """Module $1B is the continue/spawn menu. Accept choice 0 via real inputs."""

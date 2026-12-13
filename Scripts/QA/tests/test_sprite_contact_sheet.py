@@ -2057,6 +2057,71 @@ class TestRuntimeCaptureLoopFake(unittest.TestCase):
             self.assertTrue(entry_public["live_wram_context"]["settled"])
             self.assertEqual(entry_public["settled_wait_frames"], 0)
 
+    def test_sram_path_load_sram_false_refuses_and_true_loads(self) -> None:
+        vram, cgram = _make_base_vram_cgram()
+        rom = _make_synthetic_rom()
+        ctx = scs.discover_sprite_contexts(rom, 0x11, room_filter=0x0046)[0]
+        meta = {"sprite_id": "0x11", "sprite_id_int": 0x11, "name": "Hinox / Keese", "is_custom": False}
+        d0 = _make_scene_dump(
+            sprites=[{"slot": 0, "id": 0x11, "subtype": 0x03, "x": 100, "y": 100, "hitbox": 0x00}],
+            oam_entries=[
+                {"index": 2, "x": 50, "y": 100, "tile": 0x00, "name_table": 0, "palette": 0, "large": True},
+                {"index": 12, "x": 100, "y": 100, "tile": 0x20, "name_table": 1, "palette": 3, "large": True},
+            ],
+            vram=vram,
+            cgram=cgram,
+            link_xy=(50, 100),
+            indoors=True,
+            room_id=0x0046,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sram_path = Path(tmp) / "fixture.srm"
+            sram_bytes = b"\x5A" * 512
+            sram_path.write_bytes(sram_bytes)
+
+            # Failing example: load_sram returns False -> refuses before boot_to_playable.
+            rt_fail = _FakeRuntime([d0], rom, load_sram_ok=False)
+            with self.assertRaises(RuntimeError) as exc:
+                scs.capture_context_with_runtime(
+                    rt_fail,
+                    rom,
+                    ctx,
+                    meta,
+                    Path(tmp) / "sram_fail",
+                    frames=2,
+                    stride=2,
+                    scale=3,
+                    sram_path=sram_path,
+                )
+            self.assertIn("load_sram returned False", str(exc.exception))
+            self.assertIn("size=512", str(exc.exception))
+            self.assertEqual(rt_fail.calls, [("load_sram", {"size": 512})])
+            self.assertFalse((Path(tmp) / "sram_fail").exists())
+
+            # Control: load_sram returns True -> boots and records diagnostic_sram capture.
+            rt_ok = _FakeRuntime([d0], rom, load_sram_ok=True)
+            entry_ok = scs.capture_context_with_runtime(
+                rt_ok,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "sram_ok",
+                frames=2,
+                stride=2,
+                scale=3,
+                sram_path=sram_path,
+            )
+            self.assertEqual(entry_ok["evidence_class"], "diagnostic_sram")
+            self.assertEqual(entry_ok["provenance"], "sram:fixture.srm")
+            self.assertEqual(
+                rt_ok.calls,
+                [
+                    ("load_sram", {"size": 512}),
+                    ("boot_to_playable", {"use_cache": False, "seed_sram": False}),
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

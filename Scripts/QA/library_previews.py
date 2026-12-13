@@ -59,7 +59,12 @@ def rom_previews(devbuilds: Path, out: Path, force: bool) -> list[dict]:
             continue
         rt = g.LakeSnesRuntime(rom.read_bytes())
         try:
-            rt.load_sram(saves[0].read_bytes())
+            sram_bytes = saves[0].read_bytes()
+            if not rt.load_sram(sram_bytes):
+                raise RuntimeError(
+                    f"emulator rejected showcase save {saves[0].name} "
+                    f"(load_sram returned False, size={len(sram_bytes)})"
+                )
             probe = rt.boot_to_playable(slot=1, use_cache=False, seed_sram=False)
             rt.step(90, [])
             if rt.u8(g.WRAM_MODULE) not in (0x07, 0x09, 0x0B):
@@ -90,7 +95,12 @@ def stop_previews(stop_dir: Path, rom_path: Path) -> list[dict]:
             dest = stop_dir / f"stop_{sid.lower()}_entry.png"
             row = {"stop": sid, "preview": str(dest)}
             try:
-                rt.load_sram((stop_dir / s["file"]).read_bytes())
+                sram_bytes = (stop_dir / s["file"]).read_bytes()
+                if not rt.load_sram(sram_bytes):
+                    raise RuntimeError(
+                        f"emulator rejected stop save {s['file']} "
+                        f"(load_sram returned False, size={len(sram_bytes)})"
+                    )
                 rt.boot_to_playable(slot=1, use_cache=False, seed_sram=False)
                 rt.enter_entrance(ss.ENTRANCES[sid], ss.EXPECTED_ROOM[sid])
                 rt.step(30, [])

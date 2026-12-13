@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -365,6 +366,121 @@ class HeavyLockRunWrapperTest(unittest.TestCase):
                 if stream is not None:
                     stream.close()
         self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "free")
+
+    def test_run_wrapper_sigkill_keeps_yaze_build_lock_held_until_child_exits(self):
+        env = self._env()
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(self.script),
+                "run",
+                "--lane",
+                "yaze-build",
+                "--owner",
+                "builder",
+                "--purpose",
+                "sigkill-compile",
+                "--",
+                sys.executable,
+                "-c",
+                "import os, time; print(os.getpid(), flush=True); time.sleep(60)",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        child_pid = None
+        child_start = None
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "child produced no output")
+            child_pid = int(line)
+            child_start = self.heavy.process_start(child_pid)
+            self.assertIsNotNone(child_start)
+            deadline = time.monotonic() + 5.0
+            owner = None
+            while time.monotonic() < deadline:
+                owner = self.heavy.read_owner(lane="yaze-build")
+                if owner and owner.get("child_pid") == child_pid:
+                    break
+                time.sleep(0.02)
+            self.assertIsNotNone(owner)
+            self.assertEqual(owner.get("child_pid"), child_pid)
+            os.kill(proc.pid, signal.SIGKILL)
+            self.assertEqual(proc.wait(timeout=10), -signal.SIGKILL)
+            self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "held")
+            busy = subprocess.run(
+                [
+                    sys.executable,
+                    str(self.script),
+                    "run",
+                    "--lane",
+                    "yaze-build",
+                    "--owner",
+                    "builder-2",
+                    "--purpose",
+                    "blocked-mid-build",
+                    "--wait",
+                    "0",
+                    "--",
+                    sys.executable,
+                    "-c",
+                    "pass",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(busy.returncode, 3)
+            os.kill(child_pid, signal.SIGKILL)
+            reap_deadline = time.monotonic() + 5.0
+            while time.monotonic() < reap_deadline:
+                try:
+                    if self.heavy.process_start(child_pid) != child_start:
+                        break
+                except self.heavy.ProcessInspectionError:
+                    pass
+                time.sleep(0.02)
+            self.assertNotEqual(self.heavy.process_start(child_pid), child_start)
+            self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "stale")
+            after = subprocess.run(
+                [
+                    sys.executable,
+                    str(self.script),
+                    "run",
+                    "--lane",
+                    "yaze-build",
+                    "--owner",
+                    "builder-2",
+                    "--purpose",
+                    "after-orphan-exit",
+                    "--wait",
+                    "0",
+                    "--",
+                    sys.executable,
+                    "-c",
+                    "pass",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(after.returncode, 0, after.stderr)
+            self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "free")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            if child_pid is not None and child_start is not None:
+                try:
+                    if self.heavy.process_start(child_pid) == child_start:
+                        os.kill(child_pid, signal.SIGKILL)
+                except (OSError, self.heavy.ProcessInspectionError):
+                    pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
 
 
 if __name__ == "__main__":

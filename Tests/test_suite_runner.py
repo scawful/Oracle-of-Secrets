@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests" / "native"))
@@ -613,6 +614,65 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(suite.DEFAULT_SEED.relative_to(suite.DEFAULT_SEED.parents[3]),
                          suite.SEED_REL)
         self.assertNotIn("claude-d8-boss", str(suite.DEFAULT_SEED))
+
+
+class MesenRuntimeSettlePredicateTest(unittest.TestCase):
+    def _make_runtime(self, mem: dict[int, int]):
+        reads: list[int] = []
+        rt = object.__new__(suite.MesenRuntime)
+
+        def _u8(addr: int) -> int:
+            reads.append(addr)
+            return mem.get(addr, 0) & 0xFF
+
+        rt.u8 = _u8  # type: ignore[assignment]
+        return rt, reads
+
+    def test_settled_and_quiet_message_semantics(self):
+        mem = {
+            suite.MODULE: 0x09,
+            suite.SUB: 0x00,
+            suite.BRIGHT: 0x0F,
+            suite.MSG_SUB: 0x01,
+        }
+        rt, reads = self._make_runtime(mem)
+        self.assertTrue(rt.is_settled_playable())
+        self.assertTrue(rt._is_settled_playable(quiet_message=False))
+        self.assertNotIn(suite.MSG_SUB, reads)
+        self.assertFalse(rt._is_settled_playable(quiet_message=True))
+        self.assertIn(suite.MSG_SUB, reads)
+        mem[suite.MSG_SUB] = 0x00
+        self.assertTrue(rt._is_settled_playable(quiet_message=True))
+        mem[suite.BRIGHT] = 0x80
+        self.assertFalse(rt._is_settled_playable(quiet_message=True))
+
+    def test_delegates_to_shared_settle_oracle(self):
+        mem = {
+            suite.MODULE: 0x07,
+            suite.SUB: 0x00,
+            suite.BRIGHT: 0x0F,
+            suite.MSG_SUB: 0x00,
+        }
+        rt, _ = self._make_runtime(mem)
+        oracle = suite._settle_oracle
+        with mock.patch.object(
+            oracle,
+            "is_settled_playable_state",
+            wraps=oracle.is_settled_playable_state,
+        ) as spy:
+            self.assertTrue(rt._is_settled_playable(quiet_message=True))
+            spy.assert_called_once_with(
+                0x07,
+                0x00,
+                0x0F,
+                msg_sub=0x00,
+                quiet_message=True,
+                playable_modules=None,
+            )
+        with mock.patch.object(oracle, "PLAYABLE_MODULES", frozenset({0x09})):
+            self.assertFalse(rt._is_settled_playable())
+            mem[suite.MODULE] = 0x09
+            self.assertTrue(rt._is_settled_playable())
 
 
 if __name__ == "__main__":

@@ -413,7 +413,11 @@ def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict, tracker_
             row = {"stop": s["stop"], "ok": False}
             try:
                 img = (out / s["file"]).read_bytes()
-                rt.load_sram(img)
+                if not rt.load_sram(img):
+                    raise RuntimeError(
+                        f"emulator rejected stop save {s['file']} "
+                        f"(load_sram returned False, size={len(img)})"
+                    )
                 probe = rt.boot_to_playable(slot=1, use_cache=False, seed_sram=False)
                 row["boot_module"] = probe.get("module")
                 live = save_audit.audit(rt.read_wram_block(BASE, 0x500), tracker, s["stop"], checksum=False)

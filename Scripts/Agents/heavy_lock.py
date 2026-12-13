@@ -7,14 +7,16 @@ directory /tmp/oos-heavy.lock (OOS_HEAVY_LOCK overrides it) with a JSON file
 
 New since 2026-10-23 (scawful: "any agent may reclaim when the recorded owner
 process has exited"): the owner file records the PID of the process that does
-the work and that process's start time. A lock is stale, and any agent may
+the work and that process's start time (and, for `run`, the child process's
+`child_pid` and `child_pid_start`). A lock is stale, and any agent may
 reclaim it, when:
-  - the recorded PID no longer exists, or
-  - the PID exists but its start time differs from the recorded one (PID reuse), or
+  - the recorded PID (and any recorded `child_pid`) no longer exists, or
+  - a recorded PID exists but its start time differs from the recorded one (PID reuse), or
   - the lock directory has no owner file and is older than 120 s (a crashed acquire).
-A lock with a live owner, or an owner file without a PID (legacy text), is
-never reclaimed. Reclaim copies the old owner file to the archive directory
-(/tmp/oos-heavy-lock-reclaimed by default) before removing the lock.
+A lock with a live owner (or live `run` child), or an owner file without a PID
+(legacy text), is never reclaimed. Reclaim copies the old owner file to the
+archive directory (/tmp/oos-heavy-lock-reclaimed by default) before removing
+the lock.
 
 Build mode (scawful, 2026-10-26: "restrict the builds when i ask"): the file
 ~/.config/oos/build_mode (OOS_BUILD_MODE_FILE overrides it) holds `desk` or
@@ -46,8 +48,10 @@ Commands:
   heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build|lakesnes]
   heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build|lakesnes]
 Prefer `run` from shells or one-shot tool calls: it binds the lock to its own
-PID for the lifetime of `<cmd...>`, forwards termination signals to the child
-process group, and releases the lock on exit or signal.
+PID for the lifetime of `<cmd...>`, records `child_pid`/`child_pid_start` in
+the owner file (so if the wrapper is SIGKILLed on macOS, where there is no
+PDEATHSIG, the slot stays held until the child exits), forwards termination
+signals to the child process group, and releases the lock on exit or signal.
 `acquire` prints the token. --pid defaults to the caller's parent process,
 which is the shell or script that ran the command; pass an explicit --pid when
 invoking `acquire` from a subshell (such as `$(...)`) or a short-lived shell
@@ -287,6 +291,25 @@ def recorded_start(owner: dict) -> str | None:
     return None
 
 
+def recorded_child_start(owner: dict) -> str | None:
+    if owner.get("child_pid_start"):
+        return " ".join(str(owner["child_pid_start"]).split())
+    return None
+
+
+def _pid_liveness(pid: int, want: str | None, label: str = "pid") -> tuple[str, str]:
+    """Return ('held'|'stale', reason) for one recorded PID and optional start time."""
+    try:
+        start = process_start(pid)
+    except ProcessInspectionError:
+        return "held", f"{label} {pid} identity unknown; not reclaimable"
+    if start is None:
+        return "stale", f"{label} {pid} has exited"
+    if want and want != start:
+        return "stale", f"{label} {pid} was reused (started {start}, recorded {want})"
+    return "held", f"{label} {pid} is running"
+
+
 def slot_status(path: Path) -> dict:
     """{'state': 'free'|'held'|'stale', 'reason': str, 'owner': dict|None} for one slot."""
     if not path.exists():
@@ -307,19 +330,20 @@ def slot_status(path: Path) -> dict:
             return {"state": "stale", "reason": f"no owner file for {int(age)} s", "owner": None}
         return {"state": "held", "reason": "owner file not written yet", "owner": None}
     pid = owner.get("pid")
-    if not isinstance(pid, int) or pid <= 0:
+    if type(pid) is not int or pid <= 0:
         return {"state": "held", "reason": "owner has no pid (legacy); not reclaimable", "owner": owner}
-    try:
-        start = process_start(pid)
-    except ProcessInspectionError:
-        return {"state": "held", "reason": f"pid {pid} identity unknown; not reclaimable", "owner": owner}
-    if start is None:
-        return {"state": "stale", "reason": f"pid {pid} has exited", "owner": owner}
-    want = recorded_start(owner)
-    if want and want != start:
-        return {"state": "stale", "reason": f"pid {pid} was reused (started {start}, recorded {want})",
-                "owner": owner}
-    return {"state": "held", "reason": f"pid {pid} is running", "owner": owner}
+    state, reason = _pid_liveness(pid, recorded_start(owner))
+    if state == "held":
+        return {"state": "held", "reason": reason, "owner": owner}
+    child_pid = owner.get("child_pid")
+    if type(child_pid) is int and child_pid > 0 and child_pid != pid:
+        child_state, child_reason = _pid_liveness(
+            child_pid, recorded_child_start(owner), label="child pid"
+        )
+        if child_state == "held":
+            return {"state": "held", "reason": f"{child_reason} ({reason})", "owner": owner}
+        return {"state": "stale", "reason": f"{reason}; {child_reason}", "owner": owner}
+    return {"state": "stale", "reason": reason, "owner": owner}
 
 
 def status(lane: str = "heavy") -> dict:
@@ -644,10 +668,69 @@ def _stop_child_group(child: subprocess.Popen, signum: int = signal.SIGTERM,
     child.wait()
 
 
+def _attach_child_owner(token: str, child_pid: int, child_start: str | None = None,
+                        lane: str = "heavy", retry: float = 10.0) -> bool:
+    """Record `child_pid` (and optional `child_start`) in the owner file matching `token`.
+
+    Called by `run_locked` right after spawning the child so a SIGKILLed wrapper
+    still leaves the slot held for as long as the child process lives.
+    """
+    end = time.monotonic() + retry
+    while True:
+        with _critical_section(lane) as locked:
+            if locked:
+                for path in slot_paths(lane):
+                    owner = read_owner(path)
+                    if owner and owner.get("token") == token:
+                        updated = dict(owner, child_pid=child_pid)
+                        if child_start:
+                            updated["child_pid_start"] = child_start
+                        tmp = path / "owner.tmp"
+                        try:
+                            tmp.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+                            tmp.replace(path / "owner")
+                        except OSError:
+                            tmp.unlink(missing_ok=True)
+                            return False
+                        except BaseException:
+                            tmp.unlink(missing_ok=True)
+                            raise
+                        return True
+                return False
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.02)
+
+
+def _record_run_child(token: str, child: subprocess.Popen, lane: str = "heavy") -> bool:
+    """Attach a live `run_locked` child's PID and start time to the slot's owner file."""
+    if child.poll() is not None:
+        return False
+    child_start: str | None = None
+    try:
+        child_start = process_start(child.pid)
+    except ProcessInspectionError:
+        if child.poll() is not None:
+            return False
+    else:
+        if child_start is None:
+            return False
+    if child.poll() is not None:
+        return False
+    return _attach_child_owner(token, child.pid, child_start, lane=lane)
+
+
 def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, poll: float = 60,
                log=None, lane: str = "heavy", session: str | None = None,
                max_run: float | None = None, term_wait: float = TERM_WAIT) -> int:
     """Acquire `lane` for this process, run `command` to completion, and release on exit or signal.
+
+    The child runs in its own session (`start_new_session=True`) so SIGTERM/SIGINT/SIGHUP
+    are forwarded to its entire process group (`_stop_child_group`). Immediately after
+    launch, `child_pid` and `child_pid_start` are recorded in the slot's owner file: on
+    macOS (no PDEATHSIG), if the wrapper itself is SIGKILLed while the child still runs,
+    `slot_status` keeps the lock held until the child exits (or its PID is reused) rather
+    than letting another caller reclaim the slot mid-build.
 
     Returns the child's exit code (128 + signum if killed or interrupted by a signal,
     126/127 if the command cannot be executed, 2 if `command` is empty, 3 if wait times out).
@@ -665,9 +748,13 @@ def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, po
     on_main = threading.current_thread() is threading.main_thread()
     saved_handlers: dict[int, object] = {}
     deferring = False
+    pending_signal: int | None = None
 
     def _handle_signal(signum, _frame):
+        nonlocal pending_signal
         if deferring:
+            if pending_signal is None:
+                pending_signal = signum
             return
         raise _RunSignal(signum)
 
@@ -695,7 +782,14 @@ def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, po
                                  OOS_HEAVY_LOCK_LANE=lane,
                                  OOS_HEAVY_LOCK_OWNER_PID=str(os.getpid()))
                 try:
-                    child = subprocess.Popen(cmd, env=child_env, start_new_session=True)
+                    deferring = True
+                    try:
+                        child = subprocess.Popen(cmd, env=child_env, start_new_session=True)
+                    finally:
+                        deferring = False
+                    if pending_signal is not None:
+                        raise _RunSignal(pending_signal)
+                    _record_run_child(token, child, lane=lane)
                     rc = child.wait()
                     exit_code = 128 - rc if rc < 0 else rc
                 except FileNotFoundError as exc:

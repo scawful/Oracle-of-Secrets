@@ -5,7 +5,9 @@ No emulator: input generation, dedupe and tripwire rules run on pure data.
 """
 from __future__ import annotations
 
+import hashlib
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -203,6 +205,56 @@ class BlackScreenTripwireTests(unittest.TestCase):
         self.assertTrue(cfg.enable_module_zero and cfg.enable_pc_range and cfg.enable_spc_hang)
         self.assertTrue(cfg.enable_aa1_change and cfg.enable_oam_overflow and cfg.enable_ee_change)
         self.assertTrue(cfg.enable_hp_drop)
+
+
+class LoadSramTests(unittest.TestCase):
+    def _make_runtime(self, *, load_sram_ok: bool):
+        class _FakeRuntime:
+            def __init__(self) -> None:
+                self.sram_loads: list[bytes] = []
+                self.boot_calls: list[tuple[bool, bool]] = []
+                self.warps: list[tuple[str, int, int | None]] = []
+
+            def load_sram(self, data: bytes) -> bool:
+                self.sram_loads.append(bytes(data))
+                return load_sram_ok
+
+            def boot_to_playable(self, *, use_cache: bool = True, seed_sram: bool = True) -> None:
+                self.boot_calls.append((use_cache, seed_sram))
+
+            def enter_entrance(self, ent: int, room: int | None = None) -> None:
+                self.warps.append(("entrance", ent, room))
+
+            def load_overworld(self, via: int, area: int | None = None) -> None:
+                self.warps.append(("overworld", via, area))
+
+        return _FakeRuntime()
+
+    def test_prepare_start_state_sram_false_refuses_before_boot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            srm = Path(tmp) / "bad.srm"
+            srm.write_bytes(b"\xCC" * 256)
+            rt = self._make_runtime(load_sram_ok=False)
+            with self.assertRaises(RuntimeError) as ctx:
+                mf.prepare_start_state(rt, f"sram:{srm}@entrance:0x26:0x4A", b"\x00" * 64)
+            self.assertIn("load_sram returned False", str(ctx.exception))
+            self.assertIn("size=256", str(ctx.exception))
+            self.assertEqual(len(rt.sram_loads), 1)
+            self.assertEqual(rt.boot_calls, [])
+            self.assertEqual(rt.warps, [])
+
+    def test_prepare_start_state_sram_true_boots_and_warps_control(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            srm = Path(tmp) / "ok.srm"
+            blob = b"\xDD" * 256
+            srm.write_bytes(blob)
+            rt = self._make_runtime(load_sram_ok=True)
+            meta = mf.prepare_start_state(rt, f"sram:{srm}@entrance:0x26:0x4A", b"\x00" * 64)
+            self.assertEqual(meta["sram"], str(srm.resolve()))
+            self.assertEqual(meta["sram_sha256"], hashlib.sha256(blob).hexdigest())
+            self.assertEqual(meta["provenance"], "warp")
+            self.assertEqual(rt.boot_calls, [(False, False)])
+            self.assertEqual(rt.warps, [("entrance", 0x26, 0x4A)])
 
 
 if __name__ == "__main__":

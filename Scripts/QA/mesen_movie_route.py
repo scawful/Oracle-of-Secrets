@@ -82,7 +82,11 @@ def replay(rom_path: Path, movie: dict, out: Path, every: int) -> dict:
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     try:
         if movie["sram"]:
-            rt.load_sram(movie["sram"])
+            if not rt.load_sram(movie["sram"]):
+                raise RuntimeError(
+                    "emulator rejected movie battery SRAM "
+                    f"(load_sram returned False, size={len(movie['sram'])})"
+                )
         rt.reset(hard=True)
         for buttons, count in movie["runs"]:
             for _ in range(count):
