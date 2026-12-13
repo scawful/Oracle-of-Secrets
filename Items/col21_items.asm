@@ -837,6 +837,9 @@ if not(defined("LENS_V2_WRAM_DEFINED"))
   Lens_ChestGameSeen  = $7ECF3C
   Lens_HoleShown      = $7ECF3D
 endif
+if not(defined("SHRINE_POWER_FLOOR_WRAM"))
+  Lens_PowerFloorShown = $7ECF3E
+endif
 
 Col21_UseLensOfTruth:
 {
@@ -979,6 +982,8 @@ Col21_BuildLensCircleHdma:
 ; coexists 100% cleanly with vanilla ALTTP HDMA Channel 7 ($80 -> Window 1 $2126/$2127)!
 Col21_ApplyLensPpu:
 {
+  ; The Shrine's lava is BG1 on the subscreen. Keep its normal color math.
+  JSR Lens_InGloveRoom : BCC + : RTS : +
   ; Guard dark-room Lamp spotlight ($0458 != 0) so dark rooms stay untouched.
   LDA.w $0458 : BEQ + : BRL .lamp_fallback : +
 
@@ -1100,6 +1105,7 @@ Col21_DeactivateLens:
   STA.l Lens_RevealArtProp
   LDA.b #$FF
   STA.l Lens_LoadedItemId
+  LDA.l Lens_PowerFloorShown : BEQ + : JSR Lens_SyncPowerFloor : +
   RTS
 }
 
@@ -1570,7 +1576,7 @@ Col21Items_FrameTick:
   ; Fast idle exit before PHB/PHX/PHY when WRAM initialized and all items idle.
   LDA.l Col21_Magic   : CMP.b #(!Col21_MagicWord&$FF) : BNE .full
   LDA.l Col21_Magic+1 : CMP.b #(!Col21_MagicWord>>8)  : BNE .full
-  LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : ORA.l Lens_HoleShown : BNE .full
+  LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : ORA.l Lens_HoleShown : ORA.l Lens_PowerFloorShown : BNE .full
 if defined("SKY_D8_GATE_DEFINED")
   ; Sky ceremony halo / $87 shatter timers outlive the Harp song: keep ticking them.
   LDA.l SkyD8Gate_ShatterTmr : ORA.l SkyD8Gate_CeremonyTmr : BNE .full
@@ -1585,6 +1591,7 @@ endif
 
   JSR Col21_TickBeetle
   JSR Col21_TickLens
+  JSR Lens_SyncPowerFloor
   JSR Lens_MaintainChestGameState
   JSR Col21_TickTempest
 if defined("SKY_D8_GATE_DEFINED")
@@ -1984,10 +1991,13 @@ pullpc
 Col21_DrawLensOam:
 {
   LDA.l Lens_Active : BNE + : RTS : +
+  ; Only the Lens orbit accompanies the floor. The four torches own chest reveal.
+  JSR Lens_InGloveRoom : BCS .orbit_only
   REP #$20
   LDA.w $0FE4 : CLC : ADC.w #$0018 : CMP.w #$0031
   SEP #$20
   BCC .alloc_full
+.orbit_only
     ; Region C has < 6 free slots: degrade cleanly to 1-slot glint (or skip if full).
     LDA.b #$01 : JSR Col21_AllocC_Clamped : BCS + : RTS : +
     JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
@@ -2907,6 +2917,13 @@ Col21_DrawLensSlot0:
   RTS
 }
 
+; The end of the Shrine lava allocation holds the room-specific Lens drawing.
+pushpc
+org $698D00 ; @manifest-org-bank=$69
+incsrc "Items/lens_power_floor.asm"
+assert pc() <= $699000, "Power Glove Lens code overlaps Abyss sprite data"
+pullpc
+
 ; Opt-in indoor Lens table: [dw room_id, db mode] terminated by $FFFF.
 ; Kept immediately before Col21Items_Bank69End so test/preview harnesses can append entries.
 ; Room $65 is not listed: its walls are BG1, so PEEL erased the crawl mouth and
@@ -2936,6 +2953,7 @@ Lens_ResetV25Wram:
   STA.l Lens_RevealArtProp
   STA.l Lens_ChestGameWin
   STA.l Lens_ChestGameSeen
+  STA.l Lens_PowerFloorShown
   RTS
 }
 
