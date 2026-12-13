@@ -184,7 +184,11 @@ def check_tickets(state: dict, messages: list[dict], now, max_age: float) -> lis
                            tid, f"{status} {hours(now, start)}h, owner {owner or '?'} silent "
                            f"{'(waits on scawful)' if human else ''}".strip(),
                            age_h=hours(now, start), owner=owner, status=status, human=human))
-    for c in state.get("claims") or []:
+    claims = state.get("claims") or {}
+    # oos_coord stores claims as a dict keyed "owner::scope" (oos_coord.py:126,294); older files used a list.
+    for c in (claims.values() if isinstance(claims, dict) else claims):
+        if not isinstance(c, dict):
+            continue
         start = parse_ts(c.get("claimed_at") or c.get("created_at"))
         owner = c.get("owner") or c.get("agent") or ""
         if start and start <= since and not posted_since(owner, posts, since):
