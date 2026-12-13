@@ -152,12 +152,16 @@ def _make_scene_dump(
     room_id: int = 0x0046,
     area_id: int = 0x23,
     module: int = 0x07,
+    submodule: int = 0x00,
+    bright: int = 0x0F,
     spriteset: int = 0x52,
     pal_bg: int = 0x09,
     pal_spr: tuple[int, int, int] = (0x01, 0x02, 0x03),
 ) -> scene_check.SceneDump:
     wram = bytearray(0x2000)
-    wram[0x10] = module
+    wram[0x10] = module & 0xFF
+    wram[0x11] = submodule & 0xFF
+    wram[0x13] = bright & 0xFF
     wram[scs.WRAM_INDOORS] = 1 if indoors else 0
     wram[scs.WRAM_AREA] = area_id & 0xFF
     wram[scs.WRAM_ROOM] = room_id & 0xFF
@@ -1100,7 +1104,13 @@ class TestManifestAndDiff(unittest.TestCase):
 class _FakeRuntime:
     """Minimal LakeSnesRuntime double feeding deterministic synthetic SceneDumps."""
 
-    def __init__(self, dumps: list[scene_check.SceneDump], rom_bytes: bytes) -> None:
+    def __init__(
+        self,
+        dumps: list[scene_check.SceneDump],
+        rom_bytes: bytes,
+        *,
+        load_sram_ok: bool = True,
+    ) -> None:
         self._dumps = dumps
         self.rom_bytes = rom_bytes
         self.rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
@@ -1109,6 +1119,7 @@ class _FakeRuntime:
         self.writes: list[tuple[int, int]] = []
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.sram_loads: list[bytes] = []
+        self.load_sram_ok = bool(load_sram_ok)
 
     def __enter__(self) -> _FakeRuntime:
         return self
@@ -1142,9 +1153,10 @@ class _FakeRuntime:
     def load_overworld(self, via_room: int, *, expected_area: int | None = None) -> None:
         self.calls.append(("load_overworld", {"via_room": via_room, "expected_area": expected_area}))
 
-    def load_sram(self, blob: bytes) -> None:
+    def load_sram(self, blob: bytes) -> bool:
         self.sram_loads.append(bytes(blob))
         self.calls.append(("load_sram", {"size": len(blob)}))
+        return self.load_sram_ok
 
     def load_state(self, blob: bytes, *, state_path: Path | None = None) -> None:
         self.calls.append(("load_state", {"size": len(blob), "state_path": str(state_path) if state_path else None}))
@@ -1758,6 +1770,174 @@ class TestRuntimeCaptureLoopFake(unittest.TestCase):
             self.assertIsNone(entry_no["tape_sha256"])
             self.assertEqual(entry_no["evidence_class"], "diagnostic_cold_boot_no_tape")
             self.assertFalse(manifest_no_tape["baseline_eligible"])
+
+    def test_cold_boot_load_sram_false_downgrades_to_diagnostic(self) -> None:
+        vram, cgram = _make_base_vram_cgram()
+        rom = _make_synthetic_rom()
+        ctx = scs.discover_sprite_contexts(rom, 0x11, room_filter=0x0046)[0]
+        meta = {"sprite_id": "0x11", "sprite_id_int": 0x11, "name": "Hinox / Keese", "is_custom": False}
+        d0 = _make_scene_dump(
+            sprites=[{"slot": 0, "id": 0x11, "subtype": 0x03, "x": 100, "y": 100, "hitbox": 0x00}],
+            oam_entries=[
+                {"index": 2, "x": 50, "y": 100, "tile": 0x00, "name_table": 0, "palette": 0, "large": True},
+                {"index": 12, "x": 100, "y": 100, "tile": 0x20, "name_table": 1, "palette": 3, "large": True},
+            ],
+            vram=vram,
+            cgram=cgram,
+            link_xy=(50, 100),
+            indoors=True,
+            room_id=0x0046,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # Failing example: load_sram returns False -> downgrade to diagnostic_cold_boot_sram_not_loaded.
+            rt_fail = _FakeRuntime([d0], rom, load_sram_ok=False)
+            entry_fail = scs.capture_context_with_runtime(
+                rt_fail,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "sram_fail",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+            )
+            self.assertEqual(entry_fail["evidence_class"], "diagnostic_cold_boot_sram_not_loaded")
+            self.assertTrue(entry_fail["diagnostic"])
+            self.assertFalse(entry_fail["baseline_eligible"])
+            self.assertIn("sram_load_failed", entry_fail["provenance"])
+            self.assertIsNotNone(entry_fail["diagnostic_reason"])
+            self.assertIn("load_sram", entry_fail["diagnostic_reason"])
+            self.assertIn("DIAGNOSTIC (cold_boot_sram_not_loaded)", entry_fail["fixture_label"])
+            self.assertIn("DIAGNOSTIC (cold_boot_sram_not_loaded)", entry_fail["sheet_banner"])
+
+            # Control: load_sram returns True -> stays earned_play and baseline_eligible.
+            rt_ok = _FakeRuntime([d0], rom, load_sram_ok=True)
+            entry_ok = scs.capture_context_with_runtime(
+                rt_ok,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "sram_ok",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+            )
+            self.assertEqual(entry_ok["evidence_class"], "earned_play")
+            self.assertFalse(entry_ok["diagnostic"])
+            self.assertTrue(entry_ok["baseline_eligible"])
+            self.assertIsNone(entry_ok["diagnostic_reason"])
+            self.assertIsNone(entry_ok["fixture_label"])
+
+    def test_cold_boot_room_check_runs_on_first_settled_frame(self) -> None:
+        vram, cgram = _make_base_vram_cgram()
+        rom = _make_synthetic_rom()
+        ctx = scs.discover_sprite_contexts(rom, 0x11, room_filter=0x0046)[0]
+        meta = {"sprite_id": "0x11", "sprite_id_int": 0x11, "name": "Hinox / Keese", "is_custom": False}
+
+        def _dump(
+            *,
+            room_id: int,
+            module: int = 0x07,
+            submodule: int = 0x00,
+            bright: int = 0x0F,
+        ) -> scene_check.SceneDump:
+            return _make_scene_dump(
+                sprites=[{"slot": 0, "id": 0x11, "subtype": 0x03, "x": 100, "y": 100, "hitbox": 0x00}],
+                oam_entries=[
+                    {"index": 2, "x": 50, "y": 100, "tile": 0x00, "name_table": 0, "palette": 0, "large": True},
+                    {"index": 12, "x": 100, "y": 100, "tile": 0x20, "name_table": 1, "palette": 3, "large": True},
+                ],
+                vram=vram,
+                cgram=cgram,
+                link_xy=(50, 100),
+                indoors=True,
+                room_id=room_id,
+                module=module,
+                submodule=submodule,
+                bright=bright,
+            )
+
+        d_tape = _dump(room_id=0x0104, submodule=0x00, bright=0x0F)
+        d_unsettled_match = _dump(room_id=0x0046, submodule=0x07, bright=0x08)
+        d_unsettled_old = _dump(room_id=0x0030, submodule=0x07, bright=0x08)
+        d_settled_wrong = _dump(room_id=0x0104, submodule=0x00, bright=0x0F)
+        d_settled_match = _dump(room_id=0x0046, submodule=0x00, bright=0x0F)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # Failing example 1: frame right after tape ends is unsettled with matching room 0x0046,
+            # but the first settled frame lands in wrong room 0x0104 -> must downgrade.
+            rt_settle_wrong = _FakeRuntime([d_tape, d_unsettled_match, d_settled_wrong], rom)
+            entry_wrong = scs.capture_context_with_runtime(
+                rt_settle_wrong,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "settle_wrong",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+            )
+            self.assertEqual(entry_wrong["evidence_class"], "diagnostic_route_mismatch")
+            self.assertTrue(entry_wrong["diagnostic"])
+            self.assertFalse(entry_wrong["baseline_eligible"])
+            self.assertEqual(entry_wrong["settled_wait_frames"], scs.SETTLE_STEP_FRAMES)
+            self.assertEqual(entry_wrong["live_wram_context"]["location_id"], "0x0104")
+            self.assertTrue(entry_wrong["live_wram_context"]["settled"])
+            self.assertIn("route_mismatch(", entry_wrong["provenance"])
+
+            # Failing example 2: runtime never reaches a settled playable frame -> must downgrade
+            # even when WRAM room happens to equal 0x0046.
+            rt_unsettled = _FakeRuntime([d_unsettled_match], rom)
+            entry_unsettled = scs.capture_context_with_runtime(
+                rt_unsettled,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "never_settled",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+                settle_max_frames=12,
+            )
+            self.assertEqual(entry_unsettled["evidence_class"], "diagnostic_route_mismatch")
+            self.assertTrue(entry_unsettled["diagnostic"])
+            self.assertFalse(entry_unsettled["baseline_eligible"])
+            self.assertEqual(entry_unsettled["settled_wait_frames"], 12)
+            self.assertFalse(entry_unsettled["live_wram_context"]["settled"])
+            self.assertIn("+unsettled(", entry_unsettled["provenance"])
+            self.assertIn("settled playable frame", entry_unsettled["diagnostic_reason"])
+
+            # Control: tape ends mid-transition in old room 0x0030, then settles in target room 0x0046
+            # -> stays earned_play and baseline_eligible.
+            rt_settle_ok = _FakeRuntime([d_tape, d_unsettled_old, d_settled_match], rom)
+            entry_ok = scs.capture_context_with_runtime(
+                rt_settle_ok,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "settle_ok",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+            )
+            self.assertEqual(entry_ok["evidence_class"], "earned_play")
+            self.assertFalse(entry_ok["diagnostic"])
+            self.assertTrue(entry_ok["baseline_eligible"])
+            self.assertEqual(entry_ok["settled_wait_frames"], scs.SETTLE_STEP_FRAMES)
+            self.assertEqual(entry_ok["live_wram_context"]["location_id"], "0x0046")
+            self.assertTrue(entry_ok["live_wram_context"]["settled"])
+            self.assertIsNone(entry_ok["fixture_label"])
 
 
 if __name__ == "__main__":

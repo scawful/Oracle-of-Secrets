@@ -16,10 +16,13 @@ Capture modes & AGENTS.md qualification rules:
     or spawns fixtures).
   - `--cold-boot --tape <tape.json>` with `--mode visit` explicitly loads an
     all-zero 8 KiB SRAM buffer, boots from blank SRAM, replays a non-empty
-    input tape (single context only), and verifies live WRAM scope/location
-    against the target context (`evidence_class="earned_play"`,
-    `baseline_eligible=true`). Missing/empty tape, unplaced contexts, or a live
-    room/area mismatch downgrade to diagnostic (`baseline_eligible=false`).
+    input tape (single context only), waits for the first settled playable frame
+    (module $7E0010 in 0x07/0x09/0x0B, sub $7E0011 == 0, bright $7E0013 == 0x0F),
+    and verifies live WRAM scope/location against the target context
+    (`evidence_class="earned_play"`, `baseline_eligible=true`). A failed blank
+    SRAM load (`diagnostic_cold_boot_sram_not_loaded`), missing/empty tape,
+    unplaced contexts, an unsettled frame, or a live room/area mismatch
+    downgrade to diagnostic (`baseline_eligible=false`).
   - `--cold-boot` is mutually exclusive with `--state` and `--sram`.
   - Debug-load entry (`enter_entrance`/`load_overworld`), `--state`, `--sram`,
     and explicit `--mode spawn` (`diagnostic_spawn`) are labelled as diagnostics
@@ -79,12 +82,18 @@ DEFAULT_FRAMES = 180
 DEFAULT_STRIDE = 1
 DEFAULT_COLUMNS = 4
 BLANK_SRAM_SIZE = 0x2000
+PLAYABLE_MODULES: tuple[int, ...] = (0x07, 0x09, 0x0B)
+SETTLE_MAX_FRAMES = 240
+SETTLE_STEP_FRAMES = 4
 FRAME_W = combat_lab.FRAME_W
 FRAME_H = combat_lab.FRAME_H
 HUD_BOTTOM = scene_check.HUD_BOTTOM
 NEAREST = getattr(Image, "Resampling", Image).NEAREST
 
 # WRAM ($7E0000-$7E1FFF) context & sprite table offsets (Core/ram.asm, Core/sprite_functions.asm)
+WRAM_MODULE = 0x0010
+WRAM_SUB = 0x0011
+WRAM_BRIGHT = 0x0013
 WRAM_INDOORS = 0x001B
 WRAM_AREA = 0x008A
 WRAM_ROOM = 0x00A0
@@ -490,8 +499,49 @@ def decode_sprite_blockset(rom: bytes, blockset_id: int) -> list[int]:
     return [(b + 0x73) if b != 0 else 0 for b in rom[off:off + 4]]
 
 
+def _is_settled_playable_wram(module: int, submodule: int, bright: int) -> bool:
+    """Return True iff WRAM matches LakeSnesRuntime._is_settled_playable / settle_oracle."""
+    return module in PLAYABLE_MODULES and submodule == 0 and bright == 0x0F
+
+
+def _is_settled_playable_rt(rt: Any) -> bool:
+    return _is_settled_playable_wram(
+        rt.u8(0x7E0000 + WRAM_MODULE),
+        rt.u8(0x7E0000 + WRAM_SUB),
+        rt.u8(0x7E0000 + WRAM_BRIGHT),
+    )
+
+
+def _is_settled_playable_dump(dump: scene_check.SceneDump) -> bool:
+    return _is_settled_playable_wram(
+        dump.u8(WRAM_MODULE),
+        dump.u8(WRAM_SUB),
+        dump.u8(WRAM_BRIGHT),
+    )
+
+
+def _wait_for_first_settled_frame(
+    rt: Any,
+    *,
+    max_frames: int = SETTLE_MAX_FRAMES,
+    step_frames: int = SETTLE_STEP_FRAMES,
+) -> tuple[bool, int]:
+    """Advance idle frames until the runtime reaches a settled playable frame or budget expires."""
+    waited = 0
+    step = max(1, int(step_frames))
+    limit = max(0, int(max_frames))
+    while not _is_settled_playable_rt(rt) and waited < limit:
+        chunk = min(step, limit - waited)
+        combat_lab.apply(rt, [("", chunk)])
+        waited += chunk
+    return _is_settled_playable_rt(rt), waited
+
+
 def read_live_wram_context(dump: scene_check.SceneDump, rom_bytes: bytes) -> dict[str, Any]:
     """Read live spriteset ($0AA3), palette registers ($0AB6/$0AAC-$0AAE), and location from WRAM."""
+    live_mod = dump.u8(WRAM_MODULE)
+    live_sub = dump.u8(WRAM_SUB)
+    live_bright = dump.u8(WRAM_BRIGHT)
     indoors = bool(dump.u8(WRAM_INDOORS))
     live_loc = dump.u16(WRAM_ROOM) if indoors else dump.u8(WRAM_AREA)
     live_ss = dump.u8(WRAM_SPRSET1)
@@ -507,6 +557,10 @@ def read_live_wram_context(dump: scene_check.SceneDump, rom_bytes: bytes) -> dic
         "scope": "dungeon" if indoors else "overworld",
         "location_id": f"0x{live_loc:04X}" if indoors else f"0x{live_loc:02X}",
         "location_int": int(live_loc),
+        "module": f"0x{live_mod:02X}",
+        "submodule": f"0x{live_sub:02X}",
+        "bright": f"0x{live_bright:02X}",
+        "settled": _is_settled_playable_wram(live_mod, live_sub, live_bright),
         "spriteset": f"0x{live_ss:02X}",
         "loaded_sheets": live_sheets,
         "palette_bg": f"0x{live_pal_bg:02X}",
@@ -2120,6 +2174,7 @@ class RuntimePrepResult:
     diagnostic: bool
     baseline_eligible: bool
     fixture_label: str = ""
+    diagnostic_reason: str | None = None
 
 
 def _build_fixture_label(*, placed: bool, effective_mode: str, evidence_class: str) -> str:
@@ -2223,10 +2278,17 @@ def _prepare_runtime_context(
         )
 
     if cold_boot:
-        rt.load_sram(bytes(BLANK_SRAM_SIZE))
+        sram_loaded = bool(rt.load_sram(bytes(BLANK_SRAM_SIZE)))
         rt.boot_to_playable(use_cache=False, seed_sram=False)
         has_tape = _tape_is_nonempty(tape)
         prov = "cold_boot_blank_sram+tape" if has_tape else "cold_boot_blank_sram"
+        diag_reason: str | None = None
+        if not sram_loaded:
+            prov = f"{prov}+sram_load_failed(load_sram_returned_false,size={BLANK_SRAM_SIZE})"
+            diag_reason = (
+                f"load_sram returned False when loading {BLANK_SRAM_SIZE}-byte blank SRAM buffer; "
+                "cannot guarantee blank-battery cold boot"
+            )
         if has_tape and tape is not None:
             combat_lab.apply(rt, tape)
         if mode == "spawn":
@@ -2240,8 +2302,12 @@ def _prepare_runtime_context(
                 fixture_label=_build_fixture_label(
                     placed=context.placed, effective_mode="diagnostic_spawn", evidence_class="diagnostic_spawn"
                 ),
+                diagnostic_reason=diag_reason,
             )
-        if not has_tape:
+        if not sram_loaded:
+            ev_class = "diagnostic_cold_boot_sram_not_loaded"
+            is_earned = False
+        elif not has_tape:
             ev_class = "diagnostic_cold_boot_no_tape"
             is_earned = False
         elif not context.placed:
@@ -2259,6 +2325,7 @@ def _prepare_runtime_context(
             fixture_label=_build_fixture_label(
                 placed=context.placed, effective_mode="visit", evidence_class=ev_class
             ),
+            diagnostic_reason=diag_reason,
         )
 
     # Debug-load navigation into the discovered room/area context (labelled diagnostic per AGENTS.md).
@@ -2385,6 +2452,7 @@ def capture_context_with_runtime(
     entrance_override: int | None = None,
     exit_room_override: int | None = None,
     cold_boot: bool = False,
+    settle_max_frames: int = SETTLE_MAX_FRAMES,
 ) -> dict[str, Any]:
     """Capture distinct OAM poses for one context and emit its >=3x contact sheet."""
     if mode not in ("visit", "spawn"):
@@ -2450,29 +2518,67 @@ def capture_context_with_runtime(
     )
     schedule = build_stimulus_schedule(frames, stride=stride, poke_attack=poke_attack)
     frame_cursor = 0
-    # Sample frame 0 before applying inputs and read live WRAM spriteset/palette metadata.
+    settled_wait_frames = 0
+    settled_ok = True
+    if prep.evidence_class == "earned_play":
+        settled_ok, settled_wait_frames = _wait_for_first_settled_frame(
+            rt,
+            max_frames=settle_max_frames,
+        )
+    # Sample frame 0 (first settled frame for earned_play) and read live WRAM metadata.
     dump0 = scene_check.capture_lakesnes(rt, {"context_id": context.context_id, "frame": 0})
     live_wram_ctx = read_live_wram_context(dump0, rom_bytes)
-    if prep.evidence_class == "earned_play" and not _live_wram_matches_context(live_wram_ctx, context):
-        live_scope = live_wram_ctx.get("scope", "unknown")
-        live_loc = live_wram_ctx.get("location_id", "unknown")
-        exp_fmt = (lambda x: f"0x{x:04X}") if context.scope == "dungeon" else (lambda x: f"0x{x:02X}")
-        exp_locs = ",".join(exp_fmt(x) for x in context.all_locations) if context.all_locations else "unknown"
-        prep = RuntimePrepResult(
-            effective_mode=prep.effective_mode,
-            provenance=(
-                f"{prep.provenance}+route_mismatch("
-                f"live={live_scope}:{live_loc},expected={context.scope}:{exp_locs})"
-            ),
-            evidence_class="diagnostic_route_mismatch",
-            diagnostic=True,
-            baseline_eligible=False,
-            fixture_label=_build_fixture_label(
-                placed=context.placed,
+    if prep.evidence_class == "earned_play":
+        if not settled_ok or not _is_settled_playable_dump(dump0):
+            live_mod = dump0.u8(WRAM_MODULE)
+            live_sub = dump0.u8(WRAM_SUB)
+            live_bright = dump0.u8(WRAM_BRIGHT)
+            reason = (
+                f"never reached a settled playable frame within {settled_wait_frames} idle frames "
+                f"(module=0x{live_mod:02X}, sub=0x{live_sub:02X}, bright=0x{live_bright:02X})"
+            )
+            prep = RuntimePrepResult(
                 effective_mode=prep.effective_mode,
+                provenance=(
+                    f"{prep.provenance}+unsettled("
+                    f"mod=0x{live_mod:02X},sub=0x{live_sub:02X},bright=0x{live_bright:02X},"
+                    f"waited={settled_wait_frames})"
+                ),
                 evidence_class="diagnostic_route_mismatch",
-            ),
-        )
+                diagnostic=True,
+                baseline_eligible=False,
+                fixture_label=_build_fixture_label(
+                    placed=context.placed,
+                    effective_mode=prep.effective_mode,
+                    evidence_class="diagnostic_route_mismatch",
+                ),
+                diagnostic_reason=reason,
+            )
+        elif not _live_wram_matches_context(live_wram_ctx, context):
+            live_scope = live_wram_ctx.get("scope", "unknown")
+            live_loc = live_wram_ctx.get("location_id", "unknown")
+            exp_fmt = (lambda x: f"0x{x:04X}") if context.scope == "dungeon" else (lambda x: f"0x{x:02X}")
+            exp_locs = ",".join(exp_fmt(x) for x in context.all_locations) if context.all_locations else "unknown"
+            reason = (
+                f"settled live WRAM location {live_scope}:{live_loc} does not match "
+                f"target {context.scope}:{exp_locs}"
+            )
+            prep = RuntimePrepResult(
+                effective_mode=prep.effective_mode,
+                provenance=(
+                    f"{prep.provenance}+route_mismatch("
+                    f"live={live_scope}:{live_loc},expected={context.scope}:{exp_locs})"
+                ),
+                evidence_class="diagnostic_route_mismatch",
+                diagnostic=True,
+                baseline_eligible=False,
+                fixture_label=_build_fixture_label(
+                    placed=context.placed,
+                    effective_mode=prep.effective_mode,
+                    evidence_class="diagnostic_route_mismatch",
+                ),
+                diagnostic_reason=reason,
+            )
     collector.observe(dump0, frame_index=0)
 
     for button, step_frames in schedule:
@@ -2537,7 +2643,9 @@ def capture_context_with_runtime(
         "tape_sha256": entry_tape_sha256,
         "evidence_class": prep.evidence_class,
         "diagnostic": prep.diagnostic,
+        "diagnostic_reason": prep.diagnostic_reason,
         "baseline_eligible": prep.baseline_eligible,
+        "settled_wait_frames": settled_wait_frames,
         "fixture_label": prep.fixture_label or None,
         "oam_attribution": OAM_ATTRIBUTION_METHOD,
         "cgram_obj_sha256": collector.last_cgram_obj_sha256,
