@@ -616,8 +616,17 @@ DreamPower_KingSheet:
 {
   PHA
   JSL DreamReturn_IsDreaming : BCC .check_d4 ; A only
-  LDA.w CurrentDream : CMP.b #$01 : BNE .keep
+  LDA.w CurrentDream : CMP.b #$02 : BEQ .courage
+  CMP.b #$01 : BNE .keep
   LDA.b $A0 : ORA.b $A1 : BNE .keep          ; room $00 being loaded
+    PLA
+    LDA.b #!DP_KingSheet
+    BRA .store
+  .courage
+  ; Courage, room $31: group $5A loads $34 into slot 2, over the Captain's
+  ; sheet $35 (his frame 3 is chars $A4/$A6).
+  LDA.b $A0 : CMP.b #$31 : BNE .keep
+  LDA.b $A1 : BNE .keep
     PLA
     LDA.b #!DP_KingSheet
     BRA .store
@@ -636,6 +645,28 @@ DreamPower_KingSheet:
   PLA
   .store
   STA.l $7EC2FE
+  RTL
+}
+
+; Courage (Dream 3, room $31): slot 1 takes Kydrog's sheet $42 (his silhouette,
+; chars $4C-$6E). Room $31's group $5A ($1F $0F $34 $52, SheetsTable_AA3)
+; sets slot 1 to $0F, which would overwrite Dream_Courage's staged $42 (the
+; Wisdom hall's group $6A leaves slot 1 alone, so there the staging holds).
+; JSL from HouseVillager_LoadSheet (Core/part00.asm), the slot-1 cache store
+; of InitializeTilesets and LoadTransAuxGFX. A = the group's slot-1 sheet in
+; and out; M = 8, X and Y preserved.
+DreamCourage_Slot1Sheet:
+{
+  PHA
+  JSL DreamReturn_IsDreaming : BCC .keep    ; A only
+  LDA.w CurrentDream : CMP.b #$02 : BNE .keep
+  LDA.b $A0 : CMP.b #$31 : BNE .keep
+  LDA.b $A1 : BNE .keep
+    PLA
+    LDA.b #$42
+    RTL
+  .keep
+  PLA
   RTL
 }
 
