@@ -117,7 +117,7 @@ LoadIntroSongBankExpanded:
   LDA.b #SamplePointers>>0 : STA.b $00
   LDA.b #SamplePointers>>8 : STA.b $01
   LDA.b #SamplePointers>>16
-  JSL $00891D
+  JSL $00891D ; apu-rearm: exempt (cold boot: the IPL ROM posts $BBAA itself)
 
   ; Repeated $FF survives SPC Engine_Start port clear ($F0); stop when Data_Loader
   ; advertises $BBAA (warm SongCommand_FF / LoadSongBank handshake), then $008913.
@@ -145,34 +145,15 @@ LoadUnderworldSongsExpanded:
 {
   ; JML from $008925. Caller: Underworld_LoadSongBankIfNeeded ($029C02, JSL)
   ; with NMI/IRQ off and $FF already on $2140. M=8; exits RTL.
+  ; The caller's single $FF is ignored when the SPC's last command ($08) is
+  ; already $FF, so re-arm before each transfer (ApuRearmLoader_Long).
+  JSL ApuRearmLoader_Long
   LDA.b #$1B8000>>0 : STA.b $00
   LDA.b #$1B8000>>8 : STA.b $01
   LDA.b #$1B8000>>16
   JSL $00891D ; vanilla UW chain
 
-  ; The engine's Data_Loader (SongCommand_FF) returns to the main loop; it
-  ; does not restart at $0800. Synchronize only acts when port 0 differs from
-  ; the last command in $08, which still holds $FF. So present $00 (a no-op
-  ; command) for ~20 ms, then $FF, and wait for the loader's $BBAA. Retry the
-  ; pair if the engine missed it.
-  PHP
-  REP #$10
-.restart
-  STZ.w $2140
-  LDX.w #$2000
-.hold_zero
-  DEX : BNE .hold_zero
-  LDA.b #$FF : STA.w $2140
-  LDX.w #$0000
-.restart_wait
-  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
-  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
-.not_ready
-  DEX : BNE .restart_wait
-  BRA .restart
-.restart_ready
-  PLP
-
+  JSL ApuRearmLoader_Long
   LDA.b #UWExtSongChain>>0 : STA.b $00
   LDA.b #UWExtSongChain>>8 : STA.b $01
   LDA.b #UWExtSongChain>>16
@@ -186,41 +167,68 @@ org $008925
   NOP #8
 assert pc() == $008931, "LoadUnderworldSongs hook must end at LoadCreditsSongs"
 
-; Overworld extension loader (Bank $6C, verified empty gap $6C8C30..$6C8FFF)
+; Overworld extension loader + ApuRearmLoader_Long (Bank $6C $6C8C30..$6C8C8F;
+; OWExtSongChain follows at $6C8C90, Music/all_music.asm)
 org $6C8C30 ; @manifest-org-bank=$6C
 LoadOverworldSongsExpanded:
 {
   ; JML from $008913. Uploads relocated OWSongChain ($20B000), then warm-uploads
   ; OWExtSongChain (Tarm Ruins OW $13 in $FDB0+, Lynna Village OW $14 in $3B00+).
+  ; Callers (Overworld_LoadMusicIfNeeded, credits exit) write one $FF to
+  ; $2140 and jump here. That $FF is ignored when the SPC's last command ($08)
+  ; is already $FF, and LoadSongBank then spins at $008891 forever (suspected
+  ; cause of the cave-mouth freeze, 2026-12-12). Re-arm before the first
+  ; transfer as well.
+  JSL ApuRearmLoader_Long
   LDA.b #OWSongChain>>0 : STA.b $00
   LDA.b #OWSongChain>>8 : STA.b $01
   LDA.b #OWSongChain>>16
   JSL $00891D
 
-  PHP
-  SEP #$20
-  REP #$10
-.restart
-  STZ.w $2140
-  LDX.w #$2000
-.hold_zero
-  DEX : BNE .hold_zero
-  LDA.b #$FF : STA.w $2140
-  LDX.w #$0000
-.restart_wait
-  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
-  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
-.not_ready
-  DEX : BNE .restart_wait
-  BRA .restart
-.restart_ready
-  PLP
-
+  JSL ApuRearmLoader_Long
   LDA.b #OWExtSongChain>>0 : STA.b $00
   LDA.b #OWExtSongChain>>8 : STA.b $01
   LDA.b #OWExtSongChain>>16
   JSL $00891D
   RTL
 }
+
+; Put the SPC engine's Data_Loader in its $BBAA wait before a warm
+; LoadSongBank ($00891D) transfer. Every warm JSL $00891D in Music/ calls this
+; first (Tests/test_tier2_spc_audio.py checks it).
+;
+; The engine's Data_Loader (SongCommand_FF) returns to the main loop; it does
+; not restart at $0800. Synchronize only acts when port 0 differs from the last
+; command in $08, so a repeated $FF is ignored. Present $00 (a no-op command)
+; for ~20 ms, then $FF, and wait for the loader's $BBAA. Retry the pair if the
+; engine missed it. If Data_Loader is already waiting, it ignores $00 and $FF
+; (it only reacts to $CC) and the $BBAA check passes at once.
+; @source usdasm/resources/spc.asm:189 (Synchronize), :2209 (Data_Loader)
+;
+; Entry: any M/X, any DBR (long addressing). Exit: P restored; A and X
+; clobbered; $00-$02 untouched. Exits RTL.
+ApuRearmLoader_Long:
+{
+  PHP
+  SEP #$20
+  REP #$10
+.restart
+  LDA.b #$00 : STA.l $002140
+  LDX.w #$2000
+.hold_zero
+  DEX : BNE .hold_zero
+  LDA.b #$FF : STA.l $002140
+  LDX.w #$0000
+.restart_wait
+  LDA.l $002140 : CMP.b #$AA : BNE .not_ready
+  LDA.l $002141 : CMP.b #$BB : BEQ .restart_ready
+.not_ready
+  DEX : BNE .restart_wait
+  BRA .restart
+.restart_ready
+  PLP
+  RTL
+}
+assert pc() <= $6C8C90, "Song loaders overrun OWExtSongChain at $6C8C90"
 
 pullpc
