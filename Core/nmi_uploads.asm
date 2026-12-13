@@ -20,6 +20,24 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
         JSL KD_FlushWake
       +
     endif
+
+    ; Title/FileSelect/Copy/Erase/NameEntry ($10 = 1..4): none of these
+    ; screens ever raise the custom-sprite NMI-upload flags this dispatcher
+    ; checks (goldstar/wolfos/d8boss/.../king dodongo/kydrog/etc. all stay
+    ; clear here -- those are gameplay-only sprites). The measured 14,730-
+    ; clock gap between the last Link DMA and the sprite transfer on this
+    ; screen range is almost entirely these per-frame guard checks and the
+    ; vanilla HUD_NMIUpload_Dispatch call they fall through to at $008B67
+    ; (only ~1,540 clocks of that gap is real transfer work). Jump straight
+    ; past both on this range; Link's picture still uploads every frame via
+    ; the separate NmiArbiter_BeginVBlank Link-DMA path, which this does not
+    ; touch. $10=0 (Title) and $10=5 (load/gameplay) are excluded: DEC A then
+    ; CMP #$04/BCS takes the branch for A-1 >= 4 unsigned ($10=0 -> A=$FF,
+    ; $10>=5 -> A>=4), i.e. the jump fires only for $10 in 1..4.
+    LDA.b $10 : DEC A : CMP.b #$04 : BCS +
+      JML $808B67
+    +
+
     if defined("GOLDSTAR_NMI_UPLOAD")
       LDA.l Goldstar_NmiPending : BEQ + : BRL .check_module : +
     endif
