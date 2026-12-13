@@ -260,7 +260,8 @@ SeaZoraCast_Bank67End = $679600
 org $34F000
 SeaZoraRegion_DoorCell:
   CLC : RTL
-D3Prison_WingEntranceAllowed:
+; The Castle/Keep gate chain allows the Sky entrances exercised here.
+OverworldEntrance_GateAllowed:
   SEC : RTL
 Sprite_SeaUrchin_Long:
 Sprite_SeaUrchin_Prep:
