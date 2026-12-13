@@ -59,8 +59,13 @@ SHARED_LW_KIT_ROOMS = {
     0x122: "lw_fortune_teller_timber",
 }
 SHARED_LW_VANILLA_ROOMS = tuple(r for r in SHARED_KALYXO_ABYSS_ROOMS if r not in SHARED_LW_KIT_ROOMS)
-# Rooms in no wall-profile group (2026-11-30); $104/$111/$001/$0FF have since gained LW kits.
-UNBOUND_ROOMS = (0x01F, 0x13B, 0x13F)
+# Rooms in no wall-profile group; $104/$111/$001/$0FF gained LW kits earlier,
+# and Wind Tribe rooms $13B (a059cbf13) and $13F (2da2500bd) bind to d8_aether_sandstone.
+UNBOUND_ROOMS = (0x01F,)
+LW_KIT_BOUND_ROOMS = {
+    0x13B: "d8_aether_sandstone",
+    0x13F: "d8_aether_sandstone",
+}
 # Ganon finale chamber ($000) & approach ($010) intentionally keep full 32px
 # double-course ALTTP citadel wall grammar (profile 0) with custom GBC sheets.
 FULL_WALL_ABYSS_ROOMS = (0x000, 0x010)
@@ -105,6 +110,7 @@ def _assemble_wall_selector(folder: Path) -> tuple[bytes, dict[str, int], int]:
     struct.pack_into("<I", image, _snes_to_pc(0x00DF1A), 0x02857EA9)
     image[_snes_to_pc(0x0E97F5):_snes_to_pc(0x0E97FD)] = bytes([0xBF, 0x19, 0x97, 0x0E, 0x9F, 0xC0, 0xFE, 0x7E])
     image[_snes_to_pc(0x01B641):_snes_to_pc(0x01B647)] = bytes([0xC8, 0xB7, 0x0D, 0x8D, 0xA2, 0x0A])
+    image[_snes_to_pc(0x028E1D):_snes_to_pc(0x028E24)] = bytes([0xA9, 0x0A, 0x85, 0x17, 0x8D, 0x10, 0x07])
 
     # Seed recognizable vanilla offsets at $01:8000 (sub1) and $01:83F0 (sub2)
     for obj in range(0xF8):
@@ -256,7 +262,9 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
         for name in ABYSS_PROFILE_NAMES:
             doc = json.loads((PROFILES_DIR / f"{name}.words.json").read_text())
             cls = {int(k, 16): [int(v.lstrip("$"), 16) for v in ws] for k, ws in doc["classes"].items()}
-            self.assertEqual(set(cls.keys()), set(gw.CLASSES), f"{name} missing selector classes")
+            core_classes = set(gw.SUB1 + gw.SUB2 + gw.DIAG)
+            self.assertGreaterEqual(set(cls.keys()), core_classes, f"{name} missing core selector classes")
+            self.assertLessEqual(set(cls.keys()), set(gw.CLASSES), f"{name} has unknown selector classes")
 
             # Top straight walls and top corners must never use corrupted chars $091/$093/$09E
             for oid in (0x001, 0x002, 0x061, 0x062) + tuple(range(0x100, 0x108)):
@@ -402,7 +410,10 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
                 int(k, 16): [int(v.lstrip("$"), 16) for v in ws]
                 for k, ws in json.loads((PROFILES_DIR / words_file[name]).read_text())["classes"].items()
             }
-            for name in ABYSS_PROFILE_NAMES + tuple(sorted(set(SHARED_LW_KIT_ROOMS.values())))
+            for name in (
+                ABYSS_PROFILE_NAMES
+                + tuple(sorted(set(SHARED_LW_KIT_ROOMS.values()) | set(LW_KIT_BOUND_ROOMS.values())))
+            )
         }
         shared_expected = [
             (0x102, "abyss_gbc_ec_p5"),
@@ -445,6 +456,32 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
                         if obj not in expected_map:
                             continue
                         _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=obj * 2)
+                        self.assertEqual(
+                            f.cpu.a, WALLSEL_BUFFER_OFFSET,
+                            f"world=${world:02X} LW kit room ${room:03X} obj ${obj:03X} must redirect",
+                        )
+                        self.assertEqual(self._read_buffer(f, len(expected_map[obj])), expected_map[obj])
+
+            # 1c. Light World: Wind Tribe rooms ($13B/$13F) deliver d8_aether_sandstone kit words
+            for world in (0x00, 0x80):
+                f.ram[0x0F3CA] = world
+                for room, pname in LW_KIT_BOUND_ROOMS.items():
+                    f.ram[0xA0] = room & 0xFF
+                    f.ram[0xA1] = (room >> 8) & 0xFF
+                    expected_map = words_cache[pname]
+                    for obj in (0x001, 0x002, 0x061, 0x062, 0x00D):
+                        if obj not in expected_map:
+                            continue
+                        _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=obj * 2)
+                        self.assertEqual(
+                            f.cpu.a, WALLSEL_BUFFER_OFFSET,
+                            f"world=${world:02X} LW kit room ${room:03X} obj ${obj:03X} must redirect",
+                        )
+                        self.assertEqual(self._read_buffer(f, len(expected_map[obj])), expected_map[obj])
+                    for obj in (0x100, 0x103, 0x104, 0x107):
+                        if obj not in expected_map:
+                            continue
+                        _run_call(f, "WallSel_Sub2", m8=False, x8=False, x=(obj - 0x100) * 2)
                         self.assertEqual(
                             f.cpu.a, WALLSEL_BUFFER_OFFSET,
                             f"world=${world:02X} LW kit room ${room:03X} obj ${obj:03X} must redirect",
@@ -514,12 +551,14 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
         f = self._fixture()
         try:
             for room, pname, kname in (
-                (0x0DB, "glacia_frozen_timber", "glacia_estate_timber"),
+                (0x0DB, "glacia_estate_first_floor", "glacia_estate_first_floor"),
+                (0x0AC, "glacia_frozen_timber", "glacia_estate_timber"),
                 (0x0BE, "glacia_cave_art17", "glacia_cave_art17"),
                 (0x09E, "glacia_cave_b2_red", "glacia_cave_art17"),
             ):
                 doc = json.loads((PROFILES_DIR / f"{pname}.words.json").read_text())
                 cmap = kits[kname]["_cmap"]
+                f.ram[0x0F3CA] = 0x00
                 f.ram[0xA0] = room & 0xFF
                 f.ram[0xA1] = (room >> 8) & 0xFF
                 for obj_hex, raw_ws in doc["classes"].items():

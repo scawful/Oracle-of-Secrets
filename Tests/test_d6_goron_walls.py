@@ -67,6 +67,9 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     struct.pack_into("<I", image, _snes_to_pc(0x00DF1A), 0x02857EA9)
     image[_snes_to_pc(0x0E97F5):_snes_to_pc(0x0E97FD)] = bytes([0xBF, 0x19, 0x97, 0x0E, 0x9F, 0xC0, 0xFE, 0x7E])
     image[_snes_to_pc(0x01B641):_snes_to_pc(0x01B647)] = bytes([0xC8, 0xB7, 0x0D, 0x8D, 0xA2, 0x0A])
+    image[_snes_to_pc(0x028E1D):_snes_to_pc(0x028E24)] = bytes([0xA9, 0x0A, 0x85, 0x17, 0x8D, 0x10, 0x07])
+    # beach_table_rock.asm vanilla hook assertion (included by kits.asm)
+    struct.pack_into("<I", image, _snes_to_pc(0x0193FF), 0x0E85B2A5)
 
     # Vanilla sub1 / sub2 word-table offsets
     for obj in range(0xF8):
@@ -119,7 +122,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         0x02: 0, 0x08: 1, 0x0E: 2, 0x10: 3, 0x0A: 4, 0x16: 5, 0x18: 6, 0x00: 7,
     }
     for k in kits:
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         if pal_src is None:
             continue
         cp = gw.hx(pal_src["copy_of"])
@@ -139,13 +142,15 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     for k in routed_kits:
         sk = k.get("_shared_kit")
         base_bs = gw.hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         base_pal = gw.hx(pal_src["copy_of"]) if pal_src else None
         if k["_row"] is not None or k.get("sheets"):
             for s in k.get("sheets") or []:
                 slot = int(s["slot"])
                 cp = gw.hx(s["copy_of"])
-                if slot < 3:
+                if slot < 3 and base_bs in gw.MAIN_GROUP_REWRITES:
+                    image[_snes_to_pc(gw.MAIN_GROUPS + base_bs * 8 + slot)] = gw.MAIN_GROUP_REWRITES[base_bs][0][slot]
+                elif slot < 3:
                     image[_snes_to_pc(gw.MAIN_GROUPS + base_bs * 8 + slot)] = cp
                 else:
                     image[_snes_to_pc(gw.AA2_ROWS + base_bs * 4 + (slot - 3))] = cp
@@ -154,6 +159,16 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         for r in range(gw.ROOM_COUNT):
             if room_profile[r] == pid:
                 room_hdr_reqs[r] = (req_bs, base_pal)
+
+    for k in kits:
+        for rs in k.get("room_sheets") or []:
+            r = gw.hx(rs["room"])
+            bs = gw.hx(k["base_blockset"])
+            rf = gw.hx(rs["remap_from"])
+            slot = int(rs["slot"])
+            image[_snes_to_pc(gw.AA2_ROWS + bs * 4 + (slot - 3))] = rf
+            _, prev_pal = room_hdr_reqs.get(r, (None, None))
+            room_hdr_reqs[r] = (bs, prev_pal)
 
     for pid, ps in pal_set_for_pid.items():
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
@@ -198,15 +213,18 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_path = folder / "harness.asm"
     asm_path.write_text(
         "lorom\n"
+        f'incsrc "{(ROOT / "Config" / "feature_flags.asm").as_posix()}"\n'
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
-        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
         "org $2C8E00 : RoomState_TestRoom_Long: CLC : RTL\n"
         "!SHRINE_POWER_LAVA_ANIM = 0\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
+        "SourceGlobalSheet_E6_w3 = $44A000\n"
+        "MinishVillage_Sheet58 = $44A000\n"
         "org $0E9430 : RTL\n"
         "org $0E9500\n"
+        "Dodongo_LoadLavaPalette: RTL\n"
         "Oracle_EonOwl_ArrivalSheet: RTL\n"
         "Oracle_AbyssGbc_SprTail: LDA.b $02 : PLD : REP #$10 : PLX : PLP : RTL\n"
         "Oracle_RoomState_TestRoom_Long: CLC : RTL\n"
@@ -531,7 +549,12 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
                     _run_call(f, "GfxSheet_GetPtr_BgCA", m8=True, x8=False, y=sheet)
                     got = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
                     self.assertEqual(got, self.labels[f"WallSel_KitRemap_{kit_name}_slot{slot}"])
-                    self.assertEqual(got >> 16, 0x63)
+                    # stream_bank $63 kits may spill into WallSel tails outside bank $63
+                    # (gen_wall_profiles.STREAM_BANK_RANGES[0x63], c2139256d)
+                    self.assertTrue(
+                        any(lo <= got < hi for lo, hi in gw.STREAM_BANK_RANGES[0x63]),
+                        f"{kit_name} slot {slot} stream ${got:06X} outside stream bank $63 ranges",
+                    )
 
                 # Slot 6 ($C1) & Slot 4 ($27) stay native GfxSheet pointers
                 for sheet in (0xC1, 0x27):
