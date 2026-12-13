@@ -138,3 +138,19 @@ Lens_QueuePowerFloor:
 .busy
   SEP #$30 : RTS
 }
+
+; Menu state 0 uses $1000 for its raw tilemap. Give the Shrine cover one NMI
+; before that draw, and retry state 0 if another uploader delayed the cover.
+; Menu caller uses M8. Returns carry set to wait, preserves X/Y and DBR.
+Lens_PrepareMenuOpen:
+{
+  JSL Col21Items_OnMenuOpen|$800000
+  JSR Lens_InGloveRoom : BCC .done
+  LDA.l Lens_PowerFloorShown : BNE .wait
+  LDA.b $14 : CMP.b #$01 : BEQ .wait
+  CLC
+.done
+  RTL
+.wait
+  SEC : RTL
+}

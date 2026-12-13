@@ -338,7 +338,13 @@ Col21Items_OnMenuOpen:
   JSR Col21_EnsureWramInit
   LDA.l Beetle_Active : BEQ + : JSR Col21_CancelBeetle  : +
   LDA.l Tempest_State : BEQ + : JSR Col21_CancelTempest : +
-  LDA.l Lens_Active   : BEQ + : JSR Col21_DeactivateLens : +
+  LDA.l Lens_Active   : BEQ .lens_off
+  JSR Col21_DeactivateLens : BRA .done
+.lens_off
+  ; A busy uploader can leave the Shrine cover outstanding after deactivation.
+  LDA.l Lens_PowerFloorShown : BEQ .done
+  JSR Lens_SyncPowerFloor
+.done
   REP #$30 : PLY : PLX : PLA : PLB : PLP
   RTL
 }

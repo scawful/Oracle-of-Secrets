@@ -126,7 +126,8 @@ Menu_InitGraphics:
   JSR Menu_PortalRod_SyncOwned
   JSL DismissRodFromMenu               ; clears any active Y or X fishing session
 if defined("COL21_ITEMS_DEFINED")
-  JSL Col21Items_OnMenuOpen|$800000    ; cancels active Beetle & restores Lens PPU cleanly
+  JSL Lens_PrepareMenuOpen|$800000
+  BCC + : RTS : +                     ; let NMI deliver the Shrine cover first
 endif
   JSL ItemBindings_EffectiveItem       ; catches active X-bound bottle/hammer too
   CMP.b #$06 : BEQ .bottle

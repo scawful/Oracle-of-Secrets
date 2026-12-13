@@ -862,6 +862,47 @@ class TestCol21Items(unittest.TestCase):
         toggle_lens()
         check_frame(shown=1, cue=1, stripe_bytes=76)
 
+    def test_menu_waits_for_shrine_cover_before_reusing_stripe_buffer(self):
+        fx = self.make_fx()
+        fx.setup_link(x=0x0800 + 315, y=0x0E00 + 145, room=0x0074)
+        fx.put(0x7EF45C, 1)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7ECF3E), 1)
+        fx.put(0x10, 0x0E)
+        fx.put(0x11, 1)
+
+        def menu_waits():
+            _, wait, _ = fx.run_jsl("Lens_PrepareMenuOpen", db=0x2D)
+            return wait
+
+        # The visible reveal has transferred. Another uploader owns this NMI.
+        fx.set_word(0x1000, 0)
+        fx.put(0x14, 2)
+        self.assertTrue(menu_waits())
+        self.assertEqual((fx.get(0x7F5FE2), fx.get(0x7ECF3E)), (0, 1))
+        self.assertEqual((fx.get(0x14), fx.word16(0x1000)), (2, 0))
+
+        # Retry queues the cover once. Raw menu drawing must wait until the
+        # native NMI has consumed this stripe, even though Shown is now zero.
+        fx.put(0x14, 0)
+        self.assertTrue(menu_waits())
+        self.assertEqual((fx.get(0x7ECF3E), fx.get(0x14), fx.word16(0x1000)), (0, 1, 76))
+        self.assertTrue(menu_waits())
+        self.assertEqual(fx.word16(0x1000), 76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+        self.assertFalse(menu_waits())
+
+        # Other rooms, the high room-page alias, and outdoors keep their timing.
+        fx.put(0x14, 1)
+        for room, indoors in ((0x0083, 1), (0x0174, 1), (0x0074, 0)):
+            fx.set_word(0xA0, room)
+            fx.put(0x1B, indoors)
+            self.assertFalse(menu_waits())
+            self.assertEqual(fx.get(0x14), 1)
+
     def test_lens_v2_indoor_opt_in_modes_and_outdoor_fog_canopy_peel(self):
         # Patch test rooms into Lens_IndoorRoomTable on an isolated copy of self.rom
         tbl_snes = self.labels["Lens_IndoorRoomTable"]
