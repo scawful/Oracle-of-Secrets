@@ -1,0 +1,138 @@
+"""stale_check.py: each check has the 2026-12-13 failing example and an unaffected control."""
+import contextlib
+import datetime as dt
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import stale_check as sc  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 13, 15, 30, tzinfo=dt.timezone.utc)
+
+
+def ts(hours_ago):
+    return (NOW - dt.timedelta(hours=hours_ago)).isoformat().replace("+00:00", "Z")
+
+
+class Tickets(unittest.TestCase):
+    def state(self):
+        return {"handoffs": {
+            # The Codex D4 ticket that sat 40h with its owner silent.
+            "fix-d4-spillway-surface-313d37a1": {"status": "claimed", "claimed_at": ts(40), "created_at": ts(41),
+                                                 "claimed_by": "codex-d4-spillway", "to": "codex-d4-spillway"},
+            "fresh": {"status": "open", "created_at": ts(1), "to": "claude-director"},
+            "chatty": {"status": "claimed", "claimed_at": ts(5), "claimed_by": "claude-tester"},
+            "done": {"status": "done", "created_at": ts(90), "to": "codex-x"},
+            "human": {"status": "open", "created_at": ts(30), "to": "scawful"},
+        }, "claims": []}
+
+    def test_silent_claim_flagged_and_controls_pass(self):
+        msgs = [{"from": "claude-tester", "timestamp": ts(0.5)},
+                {"from": "codex-d4-spillway", "timestamp": ts(39)}]
+        out = {f["subject"]: f for f in sc.check_tickets(self.state(), msgs, NOW, 2.0)}
+        self.assertEqual(out["fix-d4-spillway-surface-313d37a1"]["severity"], "warn")
+        self.assertGreaterEqual(out["fix-d4-spillway-surface-313d37a1"]["age_h"], 40)
+        self.assertNotIn("fresh", out)      # younger than 2h
+        self.assertNotIn("chatty", out)     # owner posted 30 minutes ago
+        self.assertNotIn("done", out)
+        self.assertTrue(out["human"]["human"])
+        self.assertEqual(out["human"]["severity"], "info")
+
+    def test_owner_family_prefix_counts_as_post(self):
+        msgs = [{"from": "codex-d4-spillway-2", "timestamp": ts(0.2)}]
+        out = sc.check_tickets(self.state(), msgs, NOW, 2.0)
+        self.assertNotIn("fix-d4-spillway-surface-313d37a1", [f["subject"] for f in out])
+
+    def test_afs_compact_timestamp_parses(self):
+        self.assertEqual(sc.parse_ts("20261114T17:34:17.581947+00:00").hour, 17)
+        self.assertEqual(sc.parse_ts("2026-12-13T15:01:36Z").minute, 1)
+
+
+class Heartbeat(unittest.TestCase):
+    STUCK = [f"2026-12-13T{h:02d}:25:05+00:00 507f76aa Claude timer fe72b5cf still owns this hour. Mac recovery armed."
+             for h in range(7, 14)] + ["2026-12-13T14:25:12+00:00 507f76aa Check needed · attachment process mismatch"]
+
+    def test_morning_legacy_timer_streak_fails(self):
+        out = sc.check_heartbeat(self.STUCK, [], NOW)
+        streak = [f for f in out if f.get("streak")]
+        self.assertEqual(streak[0]["severity"], "fail")
+        self.assertEqual(streak[0]["streak"], 8)
+
+    def test_dispatching_control_is_clean(self):
+        ok = self.STUCK + ["2026-12-13T15:25:04+00:00 9de3063c Dispatched Oracle hourly 499200 UTC · index abcd1234"]
+        self.assertEqual(sc.check_heartbeat(ok, [], NOW), [])
+
+    def test_silence_and_relay_error(self):
+        old = ["2026-12-13T12:25:04+00:00 9de3063c Dispatched Oracle hourly 499197 UTC · index abcd1234"]
+        relay = ["2026-12-13T13:25:07+00:00 [('tester', 'Needs input'), ('director', 'ValueError')]"]
+        out = sc.check_heartbeat(old, relay, NOW)
+        self.assertTrue(any("silent" in f["detail"] for f in out))
+        self.assertTrue(any(f["subject"] == "relay-goals:director" for f in out))
+        healthy = ["2026-12-13T15:25:07+00:00 [('tester', 'Active'), ('director', 'Reply received')]"]
+        self.assertEqual([f for f in sc.check_heartbeat(old[-1:], healthy, NOW) if f["subject"].startswith("relay")], [])
+
+
+class Cartridge(unittest.TestCase):
+    def test_record_vs_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            ed, pl = Path(d, "ed.sfc"), Path(d, "pl.sfc")
+            ed.write_bytes(b"editable-new")
+            pl.write_bytes(b"playable")
+            sel = {"current": {"editable": str(ed), "editable_sha256": sc.sha256(ed),
+                               "playable": str(pl), "playable_sha256": sc.sha256(pl)}}
+            self.assertEqual(sc.check_cartridge(sel), [])          # control
+            sel["current"]["editable_sha256"] = "0" * 64           # 4-day-old record
+            out = sc.check_cartridge(sel)
+            self.assertEqual([(f["subject"], f["severity"]) for f in out], [("editable", "fail")])
+
+
+class Leases(unittest.TestCase):
+    def test_expired_lease(self):
+        leases = {"leases": [{"lane": "d4", "owner": "codex", "expires_at": ts(3)},
+                             {"lane": "live", "owner": "claude", "expires_at": ts(-1)}]}
+        out = sc.check_leases(leases, NOW)
+        self.assertEqual([f["subject"] for f in out], ["d4"])
+
+
+class Panes(unittest.TestCase):
+    AGENTS = [{"sessionId": "9de3063c-dc9c-426d-88a2-80afbeddd226", "status": "idle", "waitingFor": None},
+              {"sessionId": "27b25f18-4499-48c8-99ce-e5130aa7b562", "status": "busy", "waitingFor": None}]
+
+    def inbox(self, agent):
+        return [{"id": "m1", "from": "claude-x", "to": agent, "state": "unread"},
+                {"id": "m2", "from": "claude-y", "to": "all", "state": "unread"}]
+
+    def test_idle_director_with_unread_flagged_busy_tester_not(self):
+        out = sc.check_panes({"oracle-director": "9de3063c", "oracle-tester": "27b25f18"}, self.AGENTS, self.inbox)
+        self.assertEqual([f["subject"] for f in out], ["oracle-director"])
+        self.assertEqual(out[0]["unread"], ["m1"])   # broadcasts do not count
+
+    def test_blocked_question_and_missing_agent(self):
+        agents = [dict(self.AGENTS[0], status="waiting", waitingFor="input needed")]
+        out = sc.check_panes({"oracle-director": "9de3063c", "oracle-tester": "27b25f18"}, agents, lambda a: [])
+        details = " | ".join(f["detail"] for f in out)
+        self.assertIn("blocked: input needed", details)
+        self.assertIn("no such Claude agent", details)
+
+
+class Swarm(unittest.TestCase):
+    def test_dry_queue(self):
+        dry = {"running": [], "eligible": [{"id": 346}], "target": 8}
+        self.assertEqual(len(sc.check_swarm(dry)), 1)
+        full = {"running": [1] * 8, "eligible": [], "target": 8}
+        self.assertEqual(sc.check_swarm(full), [])
+        stocked = {"running": [1] * 2, "eligible": [{"id": i} for i in range(6)], "target": 8}
+        self.assertEqual(sc.check_swarm(stocked), [])
+
+
+class Cli(unittest.TestCase):
+    def test_only_rejects_unknown(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            sc.main(["--only", "nope"])
+
+
+if __name__ == "__main__":
+    unittest.main()
