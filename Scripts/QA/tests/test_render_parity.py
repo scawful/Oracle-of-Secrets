@@ -412,6 +412,7 @@ class RenderParityTests(unittest.TestCase):
         base_doc = rp.build_baseline_document(
             {
                 "rom_sha256": SYNTHETIC_ROM_SHA,
+                "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
                 "results": [
                     {
                         "key": "map:0x23",
@@ -630,8 +631,14 @@ class RenderParityTests(unittest.TestCase):
 
             # Mixed report fails without allow_partial, and strips diagnostic rows with allow_partial=True
             with self.assertRaises(ValueError):
-                rp.build_baseline_document({"results": [rec_qual, rec_room, rec_warp]}, allow_partial=False)
-            doc_partial = rp.build_baseline_document({"results": [rec_qual, rec_room, rec_warp]}, allow_partial=True)
+                rp.build_baseline_document(
+                    {"emulator_proof": rp.QUALIFYING_ENTRY_MODE, "results": [rec_qual, rec_room, rec_warp]},
+                    allow_partial=False,
+                )
+            doc_partial = rp.build_baseline_document(
+                {"emulator_proof": rp.QUALIFYING_ENTRY_MODE, "results": [rec_qual, rec_room, rec_warp]},
+                allow_partial=True,
+            )
             self.assertEqual(list(doc_partial["entries"].keys()), ["map:0x23"])
             self.assertEqual(doc_partial["rom_sha256"], SYNTHETIC_ROM_SHA)
             self.assertEqual(doc_partial["entries"]["map:0x23"]["overworld_phase"], 2)
@@ -780,7 +787,11 @@ class RenderParityTests(unittest.TestCase):
             },
         ]
         base_doc = rp.build_baseline_document(
-            {"rom_sha256": SYNTHETIC_ROM_SHA, "results": results_base},
+            {
+                "rom_sha256": SYNTHETIC_ROM_SHA,
+                "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                "results": results_base,
+            },
             tolerance_pct=0.5,
         )
         self.assertEqual(base_doc["schema"], rp.SCHEMA_BASELINE)
@@ -1018,11 +1029,11 @@ class RenderParityTests(unittest.TestCase):
         mixed = [row_qual, row_offline, row_savestate]
         with self.assertRaises(ValueError):
             rp.build_baseline_document(
-                {"rom_sha256": SYNTHETIC_ROM_SHA, "results": mixed},
+                {"rom_sha256": SYNTHETIC_ROM_SHA, "emulator_proof": rp.QUALIFYING_ENTRY_MODE, "results": mixed},
                 allow_partial=False,
             )
         doc_mixed = rp.build_baseline_document(
-            {"rom_sha256": SYNTHETIC_ROM_SHA, "results": mixed},
+            {"rom_sha256": SYNTHETIC_ROM_SHA, "emulator_proof": rp.QUALIFYING_ENTRY_MODE, "results": mixed},
             allow_partial=True,
         )
         self.assertEqual(list(doc_mixed["entries"].keys()), ["map:0x23"])
@@ -1251,7 +1262,11 @@ class RenderParityTests(unittest.TestCase):
                 {"stub": "true"},
                 {"stub": 1},
             ):
-                rep_bad = {"results": [dict(qual_row)], "rom_sha256": SYNTHETIC_ROM_SHA}
+                rep_bad = {
+                    "results": [dict(qual_row)],
+                    "rom_sha256": SYNTHETIC_ROM_SHA,
+                    "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+                }
                 rep_bad.update(bad_report_kw)
                 with self.assertRaises(ValueError):
                     rp.build_baseline_document(rep_bad)
@@ -1407,6 +1422,61 @@ class RenderParityTests(unittest.TestCase):
             valid_file = tmp / "valid_nonempty_baseline.json"
             valid_file.write_text(json.dumps(valid_nonempty), encoding="utf-8")
             self.assertEqual(rp.load_baseline(valid_file)["emulator_proof"], rp.QUALIFYING_ENTRY_MODE)
+
+    def test_builder_and_loader_require_cold_boot_earned_emulator_proof(self) -> None:
+        """L391 item (3): non-empty builder & loader require top-level emulator_proof=='cold_boot_earned'."""
+        qual_row = {
+            "key": "room:0x012",
+            "kind": "room",
+            "id": "0x012",
+            "mismatch_pct": 0.0,
+            "classification": "match",
+            "subreason": "within_threshold",
+            "entry_mode": rp.QUALIFYING_ENTRY_MODE,
+            "rom_sha256": SYNTHETIC_ROM_SHA,
+            "input_tape": "tapes/room_0x012_cold_boot.json",
+        }
+
+        # Failing example 1 (builder): report with missing or None emulator_proof must be refused.
+        for bad_report in (
+            {"rom_sha256": SYNTHETIC_ROM_SHA, "results": [dict(qual_row)]},
+            {"rom_sha256": SYNTHETIC_ROM_SHA, "emulator_proof": None, "results": [dict(qual_row)]},
+        ):
+            with self.assertRaises(ValueError) as exc:
+                rp.build_baseline_document(bad_report)
+            self.assertIn("emulator_proof", str(exc.exception))
+
+        # Control (builder): report with emulator_proof == "cold_boot_earned" passes.
+        good_doc = rp.build_baseline_document({
+            "rom_sha256": SYNTHETIC_ROM_SHA,
+            "emulator_proof": rp.QUALIFYING_ENTRY_MODE,
+            "results": [dict(qual_row)],
+        })
+        self.assertEqual(good_doc["emulator_proof"], rp.QUALIFYING_ENTRY_MODE)
+        self.assertIn("room:0x012", good_doc["entries"])
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            # Failing example 2 (load_baseline): non-empty baseline JSON without emulator_proof
+            # (omitted or null) must be refused.
+            for idx, mut in enumerate(("omit", None)):
+                bad_doc = json.loads(json.dumps(good_doc))
+                if mut == "omit":
+                    bad_doc.pop("emulator_proof", None)
+                else:
+                    bad_doc["emulator_proof"] = None
+                bad_path = tmp / f"missing_proof_{idx}.json"
+                bad_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+                with self.assertRaises(ValueError) as exc:
+                    rp.load_baseline(bad_path)
+                self.assertIn("emulator_proof", str(exc.exception))
+
+            # Control (load_baseline): valid cold_boot_earned baseline loads cleanly.
+            good_path = tmp / "valid_cold_boot_baseline.json"
+            good_path.write_text(json.dumps(good_doc), encoding="utf-8")
+            loaded = rp.load_baseline(good_path)
+            self.assertEqual(loaded["emulator_proof"], rp.QUALIFYING_ENTRY_MODE)
+            self.assertIn("room:0x012", loaded["entries"])
 
     def test_repo_baseline_stub_valid_schema(self) -> None:
         stub = REPO_ROOT / "Tests/baselines/render_parity/baseline.json"

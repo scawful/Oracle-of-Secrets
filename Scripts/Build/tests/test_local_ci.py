@@ -1,12 +1,17 @@
 """Tests for Scripts/Build/local_ci.py (workflow registry and drift)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
+import shutil
 import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import local_ci  # noqa: E402
@@ -97,6 +102,199 @@ class JobSelectionTests(unittest.TestCase):
 
     def test_default_selects_all(self):
         self.assertEqual(len(local_ci.resolve_job_selection(None)), len(local_ci.all_jobs()))
+
+
+class WorkspaceAndAsmCheckInputTests(unittest.TestCase):
+    def test_materialize_workspace_excludes_gitignored_caches_preserves_d4_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Host gitignored artifacts that must not leak into an isolated workspace
+            (root / ".cache" / "binaries").mkdir(parents=True)
+            (root / ".cache" / "special_overworld_native_data.asm").write_text("stale\n")
+            (root / ".cache" / "binaries" / "resident-atlas.bin").write_bytes(b"\x00\x01")
+            (root / "Dungeons" / "generated" / "d4_water").mkdir(parents=True)
+            (root / "Dungeons" / "generated" / "d4_water" / "25-low.bin").write_bytes(b"stale")
+            (root / "Roms").mkdir()
+            (root / "Roms" / "oos168.sfc").write_bytes(b"rom")
+            (root / "Backups").mkdir()
+            (root / "Backups" / "old.sfc").write_bytes(b"old")
+            (root / "build").mkdir()
+            (root / "build" / "out.txt").write_text("build\n")
+            # Tracked controls that must be preserved verbatim
+            (root / "Data" / "Rooms" / "d4_water").mkdir(parents=True)
+            (root / "Data" / "Rooms" / "d4_water" / "25-low.bin").write_bytes(b"source-stream")
+            (root / "Dungeons" / "generated" / "water_fill_table.asm").write_text("; tracked\n")
+            (root / "Oracle_main.asm").write_text("; entry\n")
+
+            copy = local_ci.materialize_workspace(root)
+            self.addCleanup(shutil.rmtree, copy, True)
+
+            self.assertFalse((copy / ".cache").exists())
+            self.assertFalse((copy / "Dungeons" / "generated" / "d4_water").exists())
+            self.assertFalse((copy / "Roms").exists())
+            self.assertFalse((copy / "Backups").exists())
+            self.assertFalse((copy / "build").exists())
+
+            self.assertEqual(
+                (copy / "Data" / "Rooms" / "d4_water" / "25-low.bin").read_bytes(),
+                b"source-stream",
+            )
+            self.assertEqual(
+                (copy / "Dungeons" / "generated" / "water_fill_table.asm").read_text(),
+                "; tracked\n",
+            )
+            self.assertEqual((copy / "Oracle_main.asm").read_text(), "; entry\n")
+
+    def test_prepare_asm_check_inputs_generates_deterministic_cache_and_room_state(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "Data").mkdir(parents=True)
+            (ws / "Scripts" / "Generate").mkdir(parents=True)
+            shutil.copy2(repo_root / "Data" / "room_state.json", ws / "Data" / "room_state.json")
+            shutil.copy2(
+                repo_root / "Scripts" / "Generate" / "generate_room_state_table.py",
+                ws / "Scripts" / "Generate" / "generate_room_state_table.py",
+            )
+            (ws / "Dungeons" / "generated" / "d4_water").mkdir(parents=True)
+            (ws / "Dungeons" / "generated" / "d4_water" / "25-low.bin").write_bytes(b"stale")
+            shutil.copy2(
+                repo_root / "Dungeons" / "generated" / "room_state_table.asm",
+                ws / "Dungeons" / "generated" / "room_state_table.asm",
+            )
+
+            prepared = local_ci.prepare_asm_check_inputs(ws)
+            self.assertEqual(
+                prepared,
+                [
+                    ".cache/special_overworld_reader_constants.asm",
+                    ".cache/special_overworld_native_data.asm",
+                    "Dungeons/generated/room_state_table.asm",
+                ],
+            )
+
+            constants = (ws / ".cache" / "special_overworld_reader_constants.asm").read_text(encoding="utf-8")
+            native_data = (ws / ".cache" / "special_overworld_native_data.asm").read_text(encoding="utf-8")
+            room_state = (ws / "Dungeons" / "generated" / "room_state_table.asm").read_text(encoding="utf-8")
+
+            self.assertIn("!SPECIAL_OVERWORLD_NATIVE = 0", constants)
+            self.assertIn("!SPECIAL_OVERWORLD_NATIVE_COMPILED = 0", constants)
+            self.assertIn("!SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0", constants)
+            self.assertNotIn("assert read", constants)
+            self.assertIn("assert !SPECIAL_OVERWORLD_NATIVE_COMPILED == 0", native_data)
+            self.assertNotIn("assert read", native_data)
+            self.assertFalse((ws / "Dungeons" / "generated" / "d4_water").exists())
+            self.assertEqual(
+                room_state,
+                (repo_root / "Dungeons" / "generated" / "room_state_table.asm").read_text(encoding="utf-8"),
+            )
+
+            # Idempotent / deterministic on repeat invocation
+            local_ci.prepare_asm_check_inputs(ws)
+            self.assertEqual(
+                (ws / ".cache" / "special_overworld_reader_constants.asm").read_text(encoding="utf-8"),
+                constants,
+            )
+            self.assertEqual(
+                (ws / ".cache" / "special_overworld_native_data.asm").read_text(encoding="utf-8"),
+                native_data,
+            )
+            self.assertEqual(
+                (ws / "Dungeons" / "generated" / "room_state_table.asm").read_text(encoding="utf-8"),
+                room_state,
+            )
+
+    def test_prepare_asm_check_inputs_fails_loudly_on_bad_room_state_json(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "Data").mkdir(parents=True)
+            (ws / "Scripts" / "Generate").mkdir(parents=True)
+            (ws / "Data" / "room_state.json").write_text('{"schema_version": 99}\n', encoding="utf-8")
+            shutil.copy2(
+                repo_root / "Scripts" / "Generate" / "generate_room_state_table.py",
+                ws / "Scripts" / "Generate" / "generate_room_state_table.py",
+            )
+            with self.assertRaises(RuntimeError):
+                local_ci.prepare_asm_check_inputs(ws)
+
+    def test_prepare_asm_check_inputs_fails_on_stale_room_state_table(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "Data").mkdir(parents=True)
+            (ws / "Scripts" / "Generate").mkdir(parents=True)
+            (ws / "Dungeons" / "generated").mkdir(parents=True)
+            shutil.copy2(repo_root / "Data" / "room_state.json", ws / "Data" / "room_state.json")
+            shutil.copy2(
+                repo_root / "Scripts" / "Generate" / "generate_room_state_table.py",
+                ws / "Scripts" / "Generate" / "generate_room_state_table.py",
+            )
+            stale = ws / "Dungeons" / "generated" / "room_state_table.asm"
+            stale.write_text("; stale tracked table\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                local_ci.prepare_asm_check_inputs(ws)
+            self.assertEqual(stale.read_text(encoding="utf-8"), "; stale tracked table\n")
+
+    def test_run_all_resolves_only_tools_for_selected_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "ws"
+            ws.mkdir()
+            captured: dict[str, object] = {}
+
+            def fake_execute(jobs, *, workspace, source_root, env_base, parallel, keep_going):
+                captured["env"] = dict(env_base)
+                return [local_ci.JobResult(j.job_key, True) for j in jobs]
+
+            with (
+                mock.patch.object(local_ci, "find_asar", return_value=Path("/fake/asar")) as m_asar,
+                mock.patch.object(local_ci, "find_luac", side_effect=SystemExit("no luac")) as m_luac,
+                mock.patch.object(local_ci, "find_node", side_effect=SystemExit("no node")) as m_node,
+                mock.patch.object(local_ci, "materialize_workspace", return_value=ws),
+                mock.patch.object(local_ci, "execute_jobs", side_effect=fake_execute),
+            ):
+                results, drift, out_ws = local_ci.run_all(
+                    repo_root=root,
+                    jobs=local_ci.resolve_job_selection(["test-rom:asm-check"]),
+                    parallel=1,
+                    keep_going=False,
+                    skip_drift=True,
+                )
+            self.assertEqual(drift, [])
+            self.assertEqual(out_ws, ws)
+            self.assertEqual([r.job_key for r in results], ["test-rom:asm-check"])
+            m_asar.assert_called_once()
+            m_luac.assert_not_called()
+            m_node.assert_not_called()
+            self.assertEqual(captured["env"]["LOCAL_CI_ASAR"], "/fake/asar")
+            self.assertNotIn("LOCAL_CI_LUAC", captured["env"])
+
+    def test_find_asar_honors_asar_bin_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_asar = Path(tmp) / "asar"
+            fake_asar.write_text("#!/bin/sh\n")
+            env = {k: v for k, v in os.environ.items() if k != "LOCAL_CI_ASAR"}
+            env["ASAR_BIN"] = str(fake_asar)
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(local_ci.find_asar(), fake_asar)
+
+    def test_cli_accepts_singular_job_flag(self):
+        captured: dict[str, list[str]] = {}
+
+        def fake_run_all(*, repo_root, jobs, parallel, keep_going, skip_drift):
+            captured["jobs"] = [j.job_key for j in jobs]
+            return [local_ci.JobResult("test-rom:asm-check", True)], [], None
+
+        buf = io.StringIO()
+        with (
+            mock.patch.object(local_ci, "run_all", side_effect=fake_run_all),
+            contextlib.redirect_stdout(buf),
+        ):
+            rc = local_ci.main(["--job", "test-rom:asm-check", "--skip-drift", "--json"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(captured["jobs"], ["test-rom:asm-check"])
+        self.assertEqual(json.loads(buf.getvalue())["results"][0]["job"], "test-rom:asm-check")
 
 
 if __name__ == "__main__":

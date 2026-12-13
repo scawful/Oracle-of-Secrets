@@ -18,7 +18,7 @@ Override with --dir PATH or OOS_COORD_DIR.
 Exit codes:
   0  ok
   1  usage/not-found error
-  2  conflict (overlapping lease/bank/WRAM, handoff already claimed, or handoff already closed)
+  2  conflict (overlapping lease/bank/WRAM, handoff id already exists, handoff already claimed, or handoff already closed)
 """
 from __future__ import annotations
 
@@ -350,6 +350,7 @@ def _parse_kv_pairs(pairs: list[str] | None) -> dict[str, str]:
 def cmd_handoff(args: argparse.Namespace) -> int:
     coord_dir = resolve_coord_dir(args.dir)
     now_iso = _now_iso(args.now)
+    force = bool(getattr(args, "force", False))
     slug = re.sub(r"[^a-z0-9-]+", "-", f"{args.next_action}-{args.topic}".lower()).strip("-")[:36]
     digest = hashlib.sha256(f"{now_iso}:{args.from_owner}:{args.topic}:{args.summary}".encode()).hexdigest()[:6]
     ticket_id = args.id or f"{slug}-{digest}"
@@ -373,8 +374,45 @@ def cmd_handoff(args: argparse.Namespace) -> int:
         "result_path": None,
     }
     with locked_store(coord_dir) as (state, commit):
+        existing = state["handoffs"].get(ticket_id)
+        if existing is not None and not force:
+            current_status = existing.get("status")
+            details = [f"status={current_status}"]
+            if existing.get("closed_by") is not None or current_status not in OPEN_HANDOFF_STATUSES:
+                details.append(f"closed_by={existing.get('closed_by') or 'unknown'}")
+                details.append(f"closed_at={existing.get('closed_at') or 'unknown'}")
+            elif existing.get("claimed_by"):
+                details.append(f"claimed_by={existing.get('claimed_by')}")
+            else:
+                details.append(f"from={existing.get('from') or 'unknown'}")
+            msg = (
+                f"Handoff {ticket_id} already exists "
+                f"({', '.join(details)}); "
+                f"pass --force to overwrite"
+            )
+            if getattr(args, "json", False):
+                payload = {
+                    "ok": False,
+                    "reason": "already_exists",
+                    "id": ticket_id,
+                    "status": current_status,
+                    "from": existing.get("from"),
+                    "claimed_by": existing.get("claimed_by"),
+                    "closed_by": existing.get("closed_by"),
+                    "closed_at": existing.get("closed_at"),
+                    "message": msg,
+                }
+                print(json.dumps(payload, indent=2), file=sys.stderr)
+            else:
+                print(msg, file=sys.stderr)
+            return EXIT_CONFLICT
         state["handoffs"][ticket_id] = ticket
-        commit({"ts": now_iso, "event": "handoff", "data": ticket})
+        event: dict[str, Any] = {"ts": now_iso, "event": "handoff", "data": ticket}
+        if force and existing is not None:
+            event["forced"] = True
+            event["previous_status"] = existing.get("status")
+            event["previous_closed_by"] = existing.get("closed_by")
+        commit(event)
     if args.json:
         print(json.dumps({"ok": True, "handoff": ticket}, indent=2))
     else:
@@ -826,6 +864,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ho.add_argument("--editable-sha256")
     p_ho.add_argument("--handoff-path")
     p_ho.add_argument("--check", action="append", default=[], help="Checklist item (repeatable)")
+    p_ho.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing handoff ticket with the same id",
+    )
     p_ho.add_argument("--json", action="store_true")
 
     p_next = sub.add_parser("next", help="List open handoff tickets")

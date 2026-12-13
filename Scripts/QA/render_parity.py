@@ -1728,7 +1728,7 @@ def build_baseline_document(
             raise ValueError(
                 f"Refusing to write non-empty baseline with truthy stub flag (stub={report.get('stub')!r})"
             )
-        if raw_proof is not None and (not isinstance(raw_proof, str) or raw_proof != QUALIFYING_ENTRY_MODE):
+        if not isinstance(raw_proof, str) or raw_proof != QUALIFYING_ENTRY_MODE:
             raise ValueError(
                 f"Refusing to write non-empty baseline: emulator_proof={raw_proof!r} "
                 f"(expected {QUALIFYING_ENTRY_MODE!r})"

@@ -179,21 +179,23 @@ class CloseDungeonProofGateTests(unittest.TestCase):
                                     steps=["door"], timeline=_settled_timeline(),
                                     room_before=0, room_after=0x56, bright=15,
                                     png_paths=[str(png)], door_crossed=True)
-            for sha, topic, proof_step, expected in (("c" * 64, "door_crossed", "door", 1),
-                                                     ("a" * 64, "climb_proven", "door", 1),
-                                                     ("a" * 64, "door_crossed", "climb", 1),
-                                                     ("a" * 64, "door_crossed", "door", 0)):
+            for idx, (sha, topic, proof_step, expected) in enumerate((
+                    ("c" * 64, "door_crossed", "door", 1),
+                    ("a" * 64, "climb_proven", "door", 1),
+                    ("a" * 64, "door_crossed", "climb", 1),
+                    ("a" * 64, "door_crossed", "door", 0))):
+                ticket_id = f"test-{idx}"
                 proof.update(steps=[proof_step], door_crossed=proof_step == "door",
                              climb_proven=proof_step == "climb")
                 (handoff / "dungeon_proof.json").write_text(json.dumps(proof))
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     common = ["--dir", str(root / "coord")]
-                    rc = oos_coord.main(common + ["handoff", "--id", "test", "--from", "test",
+                    rc = oos_coord.main(common + ["handoff", "--id", ticket_id, "--from", "test",
                                                   "--next", "review", "--topic", topic,
                                                   "--summary", "test proof", "--rom-sha256", sha,
                                                   "--handoff-path", str(handoff)])
                     self.assertEqual(rc, 0)
-                    rc = oos_coord.main(common + ["close", "--id", "test", "--owner", "test"])
+                    rc = oos_coord.main(common + ["close", "--id", ticket_id, "--owner", "test"])
                 self.assertEqual(rc, expected)
 
     def test_close_refuses_climb_claim_without_proof(self) -> None:
