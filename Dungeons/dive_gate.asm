@@ -228,8 +228,14 @@ DiveGate_Room44_Dive:
   dw $0D2E : db $02
   dw $FFFF
 
-; Room $37 spillway submerged barrier at x=40..41, y=52..59.
-; Normal / Flippers: Map B (x=40..41, y=52..59) stays solid wall $02.
+; Room $37 spillway southern channel at x=40..41, y=52..59.
+; Map B (surface) is left as the room loads it: deep water $08 in both inlet
+; streams, so Flippers can swim the channel west and back before the Mask
+; (scawful 2026-12-02 route: rescue before the Mask). The earlier Wave 5 seal
+; wrote 16 invisible $02 walls here; the art shows open water, and the
+; 2026-12-06 ruling puts dive-under on the visible spikes, not hidden walls.
+; With no surface wall the diver stays visible and may resurface here like any
+; other open water; the nine spikes keep their own $44 cover and checks.
 ; Zora dive ($0AAB != 0): Map A underpass (x=40..41, y=54..58) stays open $00.
 ; Entry from D4Water_Tick: any M/X, preserves P, A, X, Y, DBR.
 DiveGate_Room37_Tick:
@@ -237,16 +243,6 @@ DiveGate_Room37_Tick:
   PHB : PHP : REP #$10 : PHX : PHY
   SEP #$20
   PEA.w $7F7F : PLB : PLB
-  LDX.w #$3D28                  ; Map B x=40 y=52
-  LDY.w #$0008                  ; 8 rows: y=52..59 (seals down to south wall)
-  .row_b
-    LDA.b #$02
-    STA.w $0000,X : STA.w $0001,X
-    REP #$21
-    TXA : ADC.w #$0040 : TAX
-    SEP #$20
-    DEY : BNE .row_b
-
   LDX.w #$2DA8                  ; Map A x=40 y=54
   LDY.w #$0005                  ; 5 rows: y=54..58 (underpass passable when diving)
   .row_a
