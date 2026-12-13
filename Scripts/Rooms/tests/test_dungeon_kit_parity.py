@@ -10,6 +10,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
@@ -320,6 +321,20 @@ print(json.dumps({{
             self.assertEqual(diff["tile8"], [15, 18])
             self.assertEqual(diff["expected"], f"${want_word:04X}")
             self.assertEqual(diff["actual"], f"${want_word ^ 1:04X}")
+
+    def test_bg_words_raises_value_error_on_word_length_mismatch(self) -> None:
+        words_path = REPO_ROOT / "Dungeons/Data/wall_profiles/abyss_gbc_ee_p5.words.json"
+        with tempfile.TemporaryDirectory() as td:
+            bin_8k = Path(td) / "7E2000.bin"
+            bin_8k.write_bytes(b"\x00" * 8192)
+            with mock.patch.object(dkp, "expected_shape_words", return_value=(4, 2, [0x0000] * 7)):
+                with self.assertRaisesRegex(ValueError, "word count mismatch") as ctx:
+                    dkp.run_bg_words(
+                        tilemap_path=bin_8k,
+                        words_path=words_path,
+                        checks=[{"name": "short expected", "shape": "061", "x": 14, "y": 16}],
+                    )
+            self.assertNotIsInstance(ctx.exception, dkp.ParityError)
 
     def test_error_exit_codes_for_invalid_inputs(self) -> None:
         words_path = REPO_ROOT / "Dungeons/Data/wall_profiles/abyss_gbc_ee_p5.words.json"

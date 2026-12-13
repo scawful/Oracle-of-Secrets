@@ -405,7 +405,7 @@ def _tile_scalable_blocks(
             mask = ((1 << w) - 1) << ox
             gain = 0
             for y in range(oy, oy + h):
-                gain += (uncovered_rows[y] & mask).bit_count()
+                gain += bin(uncovered_rows[y] & mask).count("1")
             if gain == 0:
                 continue
             area = w * h
@@ -435,7 +435,7 @@ def _tile_scalable_blocks(
         mask = ((1 << w) - 1) << ox
         clear_mask = ~mask
         for y in range(oy, oy + h):
-            hit = (uncovered_rows[y] & mask).bit_count()
+            hit = bin(uncovered_rows[y] & mask).count("1")
             remaining -= hit
             uncovered_rows[y] &= clear_mask
         placed.append(make_obj(obj_id, ox, oy, size, layer))
