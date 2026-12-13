@@ -920,16 +920,14 @@ SkyElev_PitRule:
 ; ------------------------------------------------------------------------------
 ; SkyElev_FloorCounter (JSL from $02:8EC3, replaces CMP #$A7 : BEQ : DEC $A4)
 ; Entry: M=8, X=8, A = room ($A0). Exit: C=1 for room $A7 (vanilla Hera fairy
-; path); else C=0 after INC $A4 on upward ascent shaft or DEC $A4 on a fall.
+; path); else C=0 after setting the destination floor or decrementing on a fall.
 ; Vanilla $02:8EC9 then sets the floor banner.
 ; ------------------------------------------------------------------------------
 SkyElev_FloorCounter:
 {
   CMP.b #$A7 : BEQ .hera
   LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .down
-    INC.b $A4
-    CLC
-    RTL
+    JML SkyElev_ShaftFloor
 .down
   DEC.b $A4
   CLC
@@ -1352,6 +1350,31 @@ SkyElev_CheckOw84Door:
 .hit
   SEC : RTL
 .miss
+  CLC : RTL
+}
+
+; $E1 launches use the falling transition even for the two return vents.
+; Set the HUD floor from the destination. Repeated visits through the 4F
+; southwest vent must always return to 3F, and the rescue shortcut to 1F.
+SkyElev_ShaftFloor:
+{
+  REP #$20
+  LDA.b $A0
+  CMP.w #$00F7 : BEQ .lobby
+  CMP.w #$013B : BEQ .gallery
+  CMP.w #$013F : BEQ .peak
+  SEP #$20
+  INC.b $A4                     ; ordinary upward shaft
+  CLC : RTL
+.lobby
+  LDA.w #$0000 : BRA .set       ; HUD encodes 1F as zero
+.gallery
+  LDA.w #$0002 : BRA .set
+.peak
+  LDA.w #$0003
+.set
+  SEP #$20
+  STA.b $A4
   CLC : RTL
 }
 
