@@ -48,10 +48,27 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
         self.assertNotIn((63, 64), pairs)
         self.assertIn((0, 2), pairs)
 
+    def test_extended_palette_sets_and_aux_rows_match_the_game_loader(self) -> None:
+        rom = bytearray(0x400000)
+        # Vanilla set $01 and extended set $1F (aux_palette_extension PaletteSetLoader).
+        rom[cvsm.VANILLA_PALETTE_SETS_PC + 4:cvsm.VANILLA_PALETTE_SETS_PC + 8] = b"\x00\x01\x07\xFF"
+        rom[cvsm.VANILLA_PALETTE_SETS_PC + 0x1F * 4:cvsm.VANILLA_PALETTE_SETS_PC + 0x1F * 4 + 3] = b"\xFF\xFF\x03"
+        rom[cvsm.EXTENDED_PALETTE_SETS_PC:cvsm.EXTENDED_PALETTE_SETS_PC + 4] = b"\x03\x81\x07\xFF"
+        self.assertEqual(cvsm.palette_set_record(bytes(rom), 0x01), (0x00, 0x01, 0x07))
+        self.assertEqual(cvsm.palette_set_record(bytes(rom), 0x1F), (0x03, 0xFF, 0x07))
+        # Aux $00 and $03 share rows 0 and 2; only row 1 differs.
+        for index, middle in ((0x00, b"\x11" * 14), (0x03, b"\x22" * 14)):
+            base = cvsm.VANILLA_AUX_PC + index * 42
+            rom[base:base + 42] = b"\x05" * 14 + middle + b"\x09" * 14
+        r = bytes(rom)
+        self.assertEqual([cvsm.aux_row_differs(r, 0x00, 0x03, row) for row in range(3)], [False, True, False])
+        self.assertTrue(cvsm.aux_row_differs(r, 0x00, 0xFF, 0), "$FF keeps an unknown loaded set")
+        self.assertFalse(cvsm.aux_row_differs(r, 0x03, 0x03, 1))
+
     def test_approved_bypass_and_missing_compiled_guard(self) -> None:
         asm = ROOT / "Overworld" / "special_overworld_transitions.asm"
         self.assertEqual(cvsm.parse_viewport_safe_pairs(asm, "SmoothScrollBypassPairs"),
-                         [(0x23, 0x33), (0x33, 0x3A)])
+                         [(0x23, 0x33), (0x33, 0x3A), (0x33, 0x3D), (0x35, 0x3D)])
         with self.assertRaisesRegex(ValueError, "missing edge-guard"):
             cvsm._compiled_policy(b"", "", [], [])
 

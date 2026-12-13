@@ -176,6 +176,9 @@ assert read2($1BC89C) == $0DCC && read2($1BC89E) == $0212, "Overworld_SecretTile
 org $1BC89C ; @hook module=Overworld name=Liftables_SecretHoleReveal kind=patch expected_m=16 expected_x=16 protected_size=2
   dw $0704 ; hole (was $0DCC)
 assert read4($02AD02) == $0DCE0DCD && read4($02AD06) == $0DD00DCF, "Map32UpdateTiles big rock imprint moved"
+; Overworld/act1_redrock_gate.asm compares the top-left imprint to leave a lifted
+; rock open. Keep it equal to the first word below (literal for check_tile16_pins).
+!Liftables_BigRockImprintTL = $070C
 org $02AD02 ; @hook module=Overworld name=Liftables_BigRockImprint kind=patch expected_m=16 expected_x=16 protected_size=6
   dw $070C, $0932, $093B ; big rock imprint (was $0DCD-$0DCF; $0DD0 unchanged)
 assert pc() == $02AD08

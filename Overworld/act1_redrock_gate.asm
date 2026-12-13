@@ -13,6 +13,13 @@
 ; so the gate uses the $55 boulder: dashing bonks off it and lifting it needs
 ; the Glove, which comes after D5.
 ;
+; Lifting: with the Power Glove (big gray rock, glove level 1) the vanilla lift
+; handler (Overworld_HandleLiftableTiles -> SmashRockPile_fromLift) replaces
+; the 2x2 with the "big rock imprint" row of Map32UpdateTiles ($02AD02). The
+; gate leaves that imprint alone, so a lifted rock stays gone until the area
+; reloads its Map16 buffer from ROM. (Before 2026-12-13 the gate re-sealed on
+; the next frame and drew the rock back under Link.)
+;
 ; Removal: set !ENABLE_ACT1_REDROCK_GATE = 0 in Util/macros.asm (then
 ; `python3 Scripts/Build/set_feature_flags.py`), or delete this file and every
 ; line tagged [ACT1_REDROCK_GATE_REMOVE].
@@ -26,6 +33,17 @@
 !RedRockGate_OffTR = $06BA ; (29,13)
 !RedRockGate_OffBL = $0738 ; (28,14)
 !RedRockGate_OffBR = $073A ; (29,14)
+; Top-left Tile16 of the lifted-rock imprint. Overworld/liftables_palette_fix.asm
+; patches Map32UpdateTiles ($02AD02) after ZScream took the vanilla $0DCD; asar
+; read2() sees the unpatched input byte, so use that file's define. Fixtures
+; without it fall back to the cartridge byte.
+if defined("Liftables_BigRockImprintTL")
+  !RedRockGate_LiftedTL = !Liftables_BigRockImprintTL
+else
+  !RedRockGate_LiftedTL #= read2($02AD02)
+endif
+assert !RedRockGate_LiftedTL != $036D && !RedRockGate_LiftedTL != $0000, "Map32UpdateTiles big-rock imprint row moved"
+assert read3($1BBFAF) == $036DC9, "Overworld_HandleLiftableTiles big-rock compare moved"
 
 RedRockGate_FrameTick:
 {
@@ -39,7 +57,9 @@ RedRockGate_FrameTick:
   LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .idle
 
   REP #$20
-  LDA.l $7E2000+!RedRockGate_OffTL : CMP.w #$036D : BNE .seal
+  LDA.l $7E2000+!RedRockGate_OffTL
+  CMP.w #!RedRockGate_LiftedTL : BEQ .idle       ; lifted with the Glove: stay open
+  CMP.w #$036D : BNE .seal
   LDA.l $7E2000+!RedRockGate_OffBR : CMP.w #$0375 : BNE .seal
 
 .idle
