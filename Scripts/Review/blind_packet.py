@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -632,7 +633,7 @@ def build_blind_packet(
                 dst.unlink()
             if hardlink:
                 try:
-                    dst.hardlink_to(src)
+                    os.link(src, dst)  # Path.hardlink_to is py3.10+
                 except OSError:
                     shutil.copy2(src, dst)
             else:

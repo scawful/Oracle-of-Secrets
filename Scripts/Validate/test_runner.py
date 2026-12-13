@@ -23,6 +23,8 @@ Usage:
     ./Scripts/Validate/test_runner.py Tests/lr_swap_test.json --dry-run
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
