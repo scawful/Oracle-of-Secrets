@@ -254,6 +254,8 @@ D6AntiKirby_Slot3_Store:
 ; preserving the shared spriteset table.
 HouseVillager_LoadSheet:
 {
+  ; Dream 3 (room $31): Kydrog's sheet $42 stays in slot 1 (dream_power.asm).
+  JSL DreamCourage_Slot1Sheet
   CMP.b #$4D : BEQ .check_house
   ; D6 Goron Mines $00A9 ($0AA3 == #$4A): Slot 1 ($0F -> $82) is unused; load $3F ($B2) for AntiKirby
   ; while keeping Slot 0 ($A2) intact for Debirando ($63/$64) and Leever ($71).

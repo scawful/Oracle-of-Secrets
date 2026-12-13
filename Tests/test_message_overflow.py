@@ -138,9 +138,12 @@ class MessageOverflowSourceTests(unittest.TestCase):
         """Shrink the first slot: later messages must move to the next slot."""
         messages, slots, base = load_plan()
         sizes = dict((mid, len(enc)) for mid, enc in messages)
-        first_two = sorted(base.slot_of)[:2]
-        # Room for the first two spilled messages and nothing more.
-        room = sum(sizes[mid] for mid in first_two)
+        # Room for every spilled message but the last two, and nothing more:
+        # the last two and the install routine must move to the next slot.
+        # (Two fixed messages in slot 0 stopped fitting the rest in slot 1
+        # once 17 messages spilled.)
+        kept = sorted(base.slot_of)[:-2]
+        room = sum(sizes[mid] for mid in kept)
         tiny = vems.OverflowSlot(
             "bank76_freed_wardrobe", 0x768000, 0x768000 + room - 1, "test", "", ""
         )
@@ -150,9 +153,9 @@ class MessageOverflowSourceTests(unittest.TestCase):
         )
         spilled = sorted(plan.slot_of)
         self.assertEqual(spilled, sorted(base.slot_of))
-        self.assertEqual([plan.slot_of[mid] for mid in first_two], [0, 0])
-        self.assertEqual(plan.addresses[first_two[0]], 0x768000)
-        self.assertEqual(plan.addresses[spilled[2]], slots[1].start)
+        self.assertEqual([plan.slot_of[mid] for mid in kept], [0] * len(kept))
+        self.assertEqual(plan.addresses[kept[0]], 0x768000)
+        self.assertEqual(plan.addresses[spilled[-2]], slots[1].start)
         # The install routine no longer fits the full first slot.
         self.assertEqual(plan.install_slot, 1)
         self.assertEqual(plan.slot_of[spilled[-1]], 1)
