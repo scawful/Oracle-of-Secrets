@@ -453,6 +453,8 @@ def assemble_arbiter_fixture(
         "Data/graphics/npcs/wayward_wave1.4bpp",
         "Data/graphics/npcs/wayward_wave2.4bpp",
         "Data/graphics/npcs/wayward_mc_cast.4bpp",
+        "Data/graphics/npcs/ranch_mc_cast.4bpp",
+        "Data/graphics/npcs/wayward_malon_driver.4bpp",
     ]
     if real_all_lanes:
         bin_rels.extend([
@@ -523,6 +525,18 @@ MmHms_ArbiterStage:
     hud_start = ts_src.index("HUD_NMIUpload:")
     hud_end = ts_src.index("if defined(\"ENABLE_HORSE_FORM\")", ts_src.index("HUD_StripAndMoonTiles:"))
     hud_real = ts_src[hud_start:hud_end]
+
+    real_all_lanes_code = (
+        'incsrc "Sprites/NPCs/goron_villager_cast.asm"\n'
+        'incsrc "Sprites/NPCs/mm_deku_cast.asm"\n'
+        'incsrc "Sprites/NPCs/sea_zora_cast.asm"\n'
+        "pushpc\n"
+        "org $66C000\n"
+        'incsrc "Sprites/NPCs/mask_salesman.asm"\n'
+        "pullpc\n"
+        if real_all_lanes
+        else ""
+    )
 
     harness_asm = f"""lorom
 incsrc "Util/macros.asm"
@@ -609,6 +623,7 @@ SkyD8_DrawLyraArrive           = $30FE84
 Sprite_Darknut_WeaponHitbox    = $30FE88
 ItemBindings_EffectiveItem     = $30FE8C
 HeavySword_BiggoronTalk        = $30FE90
+Sprite_MoveHoriz               = $30FE94
 
 org $30FE70
   RTL
@@ -688,7 +703,7 @@ org $008B67
 ; Real HylianGuard (Bank $5E slice)
 incsrc "Sprites/Enemies/hylian_guard.asm"
 
-{"incsrc \"Sprites/NPCs/goron_villager_cast.asm\"\nincsrc \"Sprites/NPCs/mm_deku_cast.asm\"\nincsrc \"Sprites/NPCs/sea_zora_cast.asm\"\npushpc\norg $66C000\nincsrc \"Sprites/NPCs/mask_salesman.asm\"\npullpc\n" if real_all_lanes else ""}
+{real_all_lanes_code}
 {held_code}
 
 ; Include real Bank $68 NMI Arbiter AFTER all module NMI defines are active
@@ -729,16 +744,19 @@ incsrc "Core/nmi_arbiter.asm"
     base[blk + 0x03 * 4 + 1] = 0x49
     base[blk + 0x11 * 4 + 1] = 0x0D
     base[blk + 0x61 * 4 + 1] = 0x49
-    # Data/overworld/sprite_sets_night_p2_vram.asm preimage pointers & terminators
-    for ptr_snes, ptr_val, term_snes in (
-        (0x2896EC, 0xCF35, 0x09CF41),
-        (0x2896EE, 0xCF42, 0x09CF48),
-        (0x2896F0, 0xCF49, 0x09CF58),
-        (0x28971C, 0xD012, 0x09D024),
-        (0x289722, 0xD03E, 0x09D04D),
+    # Seed Data/overworld/sprite_sets_night_p2_vram.asm preimage pointers & terminators
+    # directly from the live-ROM assertion block so rebinds don't stale-break the harness.
+    p2_src = (ROOT / "Data/overworld/sprite_sets_night_p2_vram.asm").read_text(encoding="utf-8")
+    p2_seeded = 0
+    for width_s, addr_s, val_s in re.findall(
+        r"(?m)^\s*assert\s+read([12])\(\$([0-9A-Fa-f]+)\)\s*==\s*\$([0-9A-Fa-f]+)",
+        p2_src,
     ):
-        base[lorom_pc(ptr_snes) : lorom_pc(ptr_snes) + 2] = ptr_val.to_bytes(2, "little")
-        base[lorom_pc(term_snes)] = 0xFF
+        width = int(width_s)
+        pc = lorom_pc(int(addr_s, 16))
+        base[pc : pc + width] = int(val_s, 16).to_bytes(width, "little")
+        p2_seeded += 1
+    assert p2_seeded > 0, "Expected preimage assertions in Data/overworld/sprite_sets_night_p2_vram.asm"
 
     rom_path.write_bytes(base)
     res = subprocess.run(

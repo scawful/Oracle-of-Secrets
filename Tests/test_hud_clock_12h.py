@@ -99,6 +99,8 @@ def assemble_clock_harness() -> tuple[bytes, dict[str, int]]:
 
     harness = f"""
 lorom
+incsrc "Config/module_flags.asm"
+incsrc "Config/feature_flags.asm"
 !ENABLE_HORSE_FORM = 1
 Horse_HudState      = $7F5674
 HudCornerBuffer    = $7EC84A
@@ -121,6 +123,8 @@ struct TimeState $7EE000
 endstruct
 
 org $348000
+RocsCape_HudIconNmiUpload:
+  RTL
 {clock_and_nmi}
 
 pushpc
@@ -144,8 +148,8 @@ pullpc
 
         res = subprocess.run(
             [asar, "--no-title-check", "--fix-checksum=off", "--symbols=wla",
-             f"--symbols-path={sym_path}", str(asm_path), str(rom_path)],
-            capture_output=True, text=True,
+             f"--symbols-path={sym_path}", f"-I{ROOT}", str(asm_path), str(rom_path)],
+            cwd=str(ROOT), capture_output=True, text=True,
         )
         assert res.returncode == 0, f"asar failed:\n{res.stdout}\n{res.stderr}"
         return rom_path.read_bytes(), parse_sym(sym_path)
