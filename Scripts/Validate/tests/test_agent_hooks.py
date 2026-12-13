@@ -1,6 +1,7 @@
 """Unit tests for ~/src/scripts/oos-compaction-tripwire.py, oos-rom-write-gate.py, and agent-skills-sync."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -556,6 +557,214 @@ class RomWriteGateTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0)
         out = json.loads(res.stdout)["hookSpecificOutput"]
         self.assertEqual(out["permissionDecision"], "ask")
+
+    def test_denies_tile16_pin_update_and_rebase_env_on_all_hosts(self) -> None:
+        denied_cmds = [
+            "python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --update",
+            "python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --upd",
+            "python3 Scripts/Build/check_overlay_tile16.py --rom /tmp/work.sfc --update",
+            "./Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --update",
+            "python3 -m Scripts.Build.check_tile16_pins --rom /tmp/work.sfc --update",
+            "OOS_ALLOW_PIN_REBASE=1 python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --update",
+            'OOS_ALLOW_PIN_REBASE="approved" python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc',
+            "export OOS_ALLOW_PIN_REBASE=1 && python3 Scripts/Build/check_overlay_tile16.py --rom /tmp/work.sfc",
+            "env OOS_ALLOW_PIN_REBASE=yes python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc",
+            "env -u FOO OOS_ALLOW_PIN_REBASE=1 python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc",
+            "env -u FOO python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --update",
+            "bash -c 'OOS_ALLOW_PIN_REBASE=1 python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --update'",
+            "eval 'OOS_ALLOW_PIN_REBASE=1 python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc'",
+            "python3 -c \"import os; os.environ['OOS_ALLOW_PIN_REBASE'] = '1'\"",
+            "python3 -c \"import os; os.putenv('OOS_ALLOW_PIN_REBASE', '1')\"",
+            "python3 -c \"import subprocess; subprocess.run(['python3', 'Scripts/Build/check_tile16_pins.py', '--rom', '/tmp/work.sfc', '--update'])\"",
+        ]
+        for host in ("codex", "claude", "agy"):
+            for cmd in denied_cmds:
+                with self.subTest(host=host, cmd=cmd):
+                    out = self._assert_blocked(cmd, host=host, expected_decision="deny")
+                    self.assertIn("OOS_ALLOW_PIN_REBASE", out["permissionDecisionReason"])
+
+        allowed_cmds = [
+            "python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --check-exits",
+            "python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc --free-range 8",
+            "python3 Scripts/Build/check_overlay_tile16.py --rom Roms/oos168x.sfc --free",
+            "python3 -u Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc",
+            "rg OOS_ALLOW_PIN_REBASE Scripts/Build/",
+            "unset OOS_ALLOW_PIN_REBASE",
+            "env -u OOS_ALLOW_PIN_REBASE python3 Scripts/Build/check_tile16_pins.py --rom /tmp/work.sfc",
+        ]
+        for host in ("codex", "claude", "agy"):
+            for cmd in allowed_cmds:
+                with self.subTest(host=host, allowed=cmd):
+                    self._assert_allowed(cmd, host=host)
+
+    def test_guards_savestate_loads_without_matching_receipt(self) -> None:
+        with tempfile.TemporaryDirectory(dir="/tmp") as td:
+            d = Path(td)
+            rom_a = d / "rom_a.sfc"
+            rom_b = d / "rom_b.sfc"
+            rom_a_bytes = b"OOS_ROM_A" * 64
+            rom_b_bytes = b"OOS_ROM_B" * 64
+            rom_a.write_bytes(rom_a_bytes)
+            rom_b.write_bytes(rom_b_bytes)
+            rom_a_sha256 = hashlib.sha256(rom_a_bytes).hexdigest()
+            rom_a_sha1 = hashlib.sha1(rom_a_bytes).hexdigest()
+
+            unstamped_mss = d / "unstamped.mss"
+            unstamped_mss.write_bytes(b"STATE_UNSTAMPED_MSS")
+            unstamped_state = d / "unstamped.state"
+            unstamped_state.write_bytes(b"STATE_UNSTAMPED_STATE")
+
+            stamped_mss = d / "stamped.mss"
+            stamped_mss_bytes = b"STATE_STAMPED_MSS"
+            stamped_mss.write_bytes(stamped_mss_bytes)
+            Path(f"{stamped_mss}.sha256.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "state_file": stamped_mss.name,
+                        "state_sha256": hashlib.sha256(stamped_mss_bytes).hexdigest(),
+                        "rom_sha256": rom_a_sha256,
+                        "rom_sha1": rom_a_sha1,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            stamped_json_state = d / "stamped_alt.state"
+            stamped_json_state.write_bytes(b"STATE_STAMPED_JSON")
+            stamped_json_state.with_suffix(".json").write_text(
+                json.dumps({"rom": {"sha1": rom_a_sha1}}),
+                encoding="utf-8",
+            )
+
+            tampered_mss = d / "tampered.mss"
+            tampered_mss.write_bytes(b"TAMPERED_BYTES")
+            Path(f"{tampered_mss}.sha256.json").write_text(
+                json.dumps(
+                    {
+                        "state_sha256": hashlib.sha256(b"ORIGINAL_BYTES").hexdigest(),
+                        "rom_sha256": rom_a_sha256,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            zero_mss = d / "zero.mss"
+            zero_mss.write_bytes(b"STATE_ZERO")
+            Path(f"{zero_mss}.sha256.json").write_text(
+                json.dumps({"rom_sha256": "0" * 64}),
+                encoding="utf-8",
+            )
+
+            blocked_cases = [
+                (
+                    f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {unstamped_mss}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"bash Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {unstamped_mss}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"python3 Scripts/Mesen2/mesen2_client.py --socket /tmp/m.sock load {unstamped_mss}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"python3 Scripts/Mesen2/mesen2_client.py --socket /tmp/m.sock load --path {unstamped_mss}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"python3 Scripts/Mesen2/mesen2_client.py --socket /tmp/m.sock load {stamped_mss}",
+                    "no identifiable target ROM",
+                ),
+                (
+                    f"python3 Scripts/QA/scene_check.py capture --rom {rom_a} --state {unstamped_state}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"python3 Scripts/Mesen2/mesen_parity.py --socket /tmp/m.sock --rom {rom_a} --state {unstamped_mss} --out {d}/p.json",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"Mesen {rom_a} {unstamped_mss}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"lakesnes --rom {rom_a} {unstamped_state}",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"python3 -c \"bridge.load_state(path='{unstamped_mss}')\"",
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f'printf \'{{"type":"LOADSTATE","path":"{unstamped_mss}"}}\\n\' | nc -U /tmp/m.sock',
+                    "unprovenanced savestate load",
+                ),
+                (
+                    f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_b} --load-state {stamped_mss}",
+                    "cross-build savestate load",
+                ),
+                (
+                    f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {tampered_mss}",
+                    "tampered/corrupted savestate",
+                ),
+                (
+                    f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {zero_mss}",
+                    "lacks rom_sha256/rom_sha1",
+                ),
+            ]
+            for host in ("codex", "claude", "agy"):
+                want = "ask" if host == "claude" else "deny"
+                for cmd, expected_msg in blocked_cases:
+                    with self.subTest(host=host, cmd=cmd):
+                        out = self._assert_blocked(cmd, host=host, expected_decision=want)
+                        self.assertIn("OoS savestate gate:", out["permissionDecisionReason"])
+                        self.assertIn(expected_msg, out["permissionDecisionReason"])
+
+            allowed_cases = [
+                f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {stamped_mss}",
+                f"bash Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {stamped_mss}",
+                f"python3 Scripts/QA/scene_check.py capture --rom {rom_a} --state {stamped_json_state}",
+                f"python3 Scripts/Mesen2/mesen_parity.py --socket /tmp/m.sock --rom {rom_a} --state {stamped_mss} --out {d}/p.json",
+                f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --instance test",
+                f"python3 Scripts/Mesen2/mesen2_client.py --socket /tmp/m.sock save {unstamped_mss}",
+                f"python3 Scripts/Mesen2/mesen2_client.py --socket /tmp/m.sock savestate-label get --path {unstamped_mss}",
+                f"python3 Scripts/QA/savestate_guard.py check --state {unstamped_mss} --rom {rom_a}",
+                f"python3 Scripts/QA/savestate_guard.py stamp --state {unstamped_mss} --rom {rom_a}",
+                f"python3 Scripts/QA/save_audit.py --mss {unstamped_mss}",
+                f"ls {unstamped_mss}",
+                f"shasum -a 256 {unstamped_mss}",
+            ]
+            for host in ("codex", "claude", "agy"):
+                for cmd in allowed_cases:
+                    with self.subTest(host=host, allowed=cmd):
+                        self._assert_allowed(cmd, host=host)
+
+            # Verify --host agy handles native agy tool names (`run_command`, `write_file`)
+            agy_cmd = _run_hook(
+                ROM_GATE,
+                ["--host", "agy"],
+                {
+                    "tool_name": "run_command",
+                    "tool_input": {"CommandLine": f"Scripts/Mesen2/mesen2_launch_instance.sh --rom {rom_a} --load-state {unstamped_mss}"},
+                    "cwd": self.DEFAULT_CWD,
+                },
+            )
+            self.assertEqual(agy_cmd.returncode, 0)
+            self.assertEqual(json.loads(agy_cmd.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+            agy_write = _run_hook(
+                ROM_GATE,
+                ["--host", "agy"],
+                {
+                    "tool_name": "write_file",
+                    "tool_input": {"Path": "Roms/oos168.sfc", "Content": "x"},
+                    "cwd": self.DEFAULT_CWD,
+                },
+            )
+            self.assertEqual(agy_write.returncode, 0)
+            self.assertEqual(json.loads(agy_write.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
 class AgentSkillsSyncTests(unittest.TestCase):
