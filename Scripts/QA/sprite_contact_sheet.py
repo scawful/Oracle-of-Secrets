@@ -17,12 +17,13 @@ Capture modes & AGENTS.md qualification rules:
   - `--cold-boot --tape <tape.json>` with `--mode visit` explicitly loads an
     all-zero 8 KiB SRAM buffer, boots from blank SRAM, replays a non-empty
     input tape (single context only), waits for the first settled playable frame
-    (module $7E0010 in 0x07/0x09/0x0B, sub $7E0011 == 0, bright $7E0013 == 0x0F),
+    (via `LakeSnesRuntime.is_settled_playable`),
     and verifies live WRAM scope/location against the target context
     (`evidence_class="earned_play"`, `baseline_eligible=true`). A failed blank
     SRAM load (`diagnostic_cold_boot_sram_not_loaded`), missing/empty tape,
-    unplaced contexts, an unsettled frame, or a live room/area mismatch
-    downgrade to diagnostic (`baseline_eligible=false`).
+    unplaced contexts, an unsettled frame (`diagnostic_never_settled`), or a
+    live room/area mismatch (`diagnostic_route_mismatch`) downgrade to
+    diagnostic (`baseline_eligible=false`).
   - `--cold-boot` is mutually exclusive with `--state` and `--sram`.
   - Debug-load entry (`enter_entrance`/`load_overworld`), `--state`, `--sram`,
     and explicit `--mode spawn` (`diagnostic_spawn`) are labelled as diagnostics
@@ -68,6 +69,7 @@ for _extra in (
         sys.path.insert(0, str(_extra))
 
 import combat_lab  # noqa: E402
+from lakesnes_gauntlet import LakeSnesRuntime as _LakeSnesRuntime  # noqa: E402
 import savestate_guard  # noqa: E402
 import scene_check  # noqa: E402
 from video_pixel_inspector import OamEntry  # noqa: E402
@@ -82,7 +84,6 @@ DEFAULT_FRAMES = 180
 DEFAULT_STRIDE = 1
 DEFAULT_COLUMNS = 4
 BLANK_SRAM_SIZE = 0x2000
-PLAYABLE_MODULES: tuple[int, ...] = (0x07, 0x09, 0x0B)
 SETTLE_MAX_FRAMES = 240
 SETTLE_STEP_FRAMES = 4
 FRAME_W = combat_lab.FRAME_W
@@ -499,21 +500,17 @@ def decode_sprite_blockset(rom: bytes, blockset_id: int) -> list[int]:
     return [(b + 0x73) if b != 0 else 0 for b in rom[off:off + 4]]
 
 
-def _is_settled_playable_wram(module: int, submodule: int, bright: int) -> bool:
-    """Return True iff WRAM matches LakeSnesRuntime._is_settled_playable / settle_oracle."""
-    return module in PLAYABLE_MODULES and submodule == 0 and bright == 0x0F
-
-
 def _is_settled_playable_rt(rt: Any) -> bool:
-    return _is_settled_playable_wram(
-        rt.u8(0x7E0000 + WRAM_MODULE),
-        rt.u8(0x7E0000 + WRAM_SUB),
-        rt.u8(0x7E0000 + WRAM_BRIGHT),
-    )
+    """Reuse LakeSnesRuntime.is_settled_playable on live or duck-typed runtimes."""
+    pred = getattr(rt, "is_settled_playable", None)
+    if callable(pred):
+        return bool(pred())
+    return _LakeSnesRuntime.is_settled_playable(rt)
 
 
 def _is_settled_playable_dump(dump: scene_check.SceneDump) -> bool:
-    return _is_settled_playable_wram(
+    """Reuse LakeSnesRuntime.is_settled_playable_state on captured SceneDumps."""
+    return _LakeSnesRuntime.is_settled_playable_state(
         dump.u8(WRAM_MODULE),
         dump.u8(WRAM_SUB),
         dump.u8(WRAM_BRIGHT),
@@ -560,7 +557,7 @@ def read_live_wram_context(dump: scene_check.SceneDump, rom_bytes: bytes) -> dic
         "module": f"0x{live_mod:02X}",
         "submodule": f"0x{live_sub:02X}",
         "bright": f"0x{live_bright:02X}",
-        "settled": _is_settled_playable_wram(live_mod, live_sub, live_bright),
+        "settled": _LakeSnesRuntime.is_settled_playable_state(live_mod, live_sub, live_bright),
         "spriteset": f"0x{live_ss:02X}",
         "loaded_sheets": live_sheets,
         "palette_bg": f"0x{live_pal_bg:02X}",
@@ -2544,13 +2541,13 @@ def capture_context_with_runtime(
                     f"mod=0x{live_mod:02X},sub=0x{live_sub:02X},bright=0x{live_bright:02X},"
                     f"waited={settled_wait_frames})"
                 ),
-                evidence_class="diagnostic_route_mismatch",
+                evidence_class="diagnostic_never_settled",
                 diagnostic=True,
                 baseline_eligible=False,
                 fixture_label=_build_fixture_label(
                     placed=context.placed,
                     effective_mode=prep.effective_mode,
-                    evidence_class="diagnostic_route_mismatch",
+                    evidence_class="diagnostic_never_settled",
                 ),
                 diagnostic_reason=reason,
             )
