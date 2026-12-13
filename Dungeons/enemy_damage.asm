@@ -23,10 +23,6 @@
 org $0DB266+$12
   db $01
 
-; Hopping Bulb Plant
-org $0DB266+$22
-  db $04
-
 ; Stalfos Knight
 org $0DB266+$91
   db $04
