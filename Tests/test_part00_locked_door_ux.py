@@ -282,5 +282,41 @@ class Part00LockedDoorUxTests(unittest.TestCase):
         self.assertEqual(cpu.get(0x04B8), 0x01)
 
 
+    def test_sick_boy_open_arch_requires_entrance_position_and_game_state(self):
+        entry = self._label("Overworld_UseEntranceEntry")
+        for row, col, game_state, right_tile, joy, expected in (
+            (12, 41, 2, 0x05F5, 0x08, 0x40),
+            (12, 42, 2, 0x05F5, 0x08, 0x40),
+            (13, 41, 2, 0x05F5, 0x08, 0x40),
+            (13, 42, 2, 0x05F5, 0x08, 0x40),
+            (12, 41, 1, 0x05F5, 0x08, 0xFF),
+            (12, 41, 2, 0x05F5, 0x00, 0xFF),
+            (12, 41, 2, 0x0000, 0x08, 0xFF),
+            (12, 40, 2, 0x05F5, 0x08, 0xFF),
+        ):
+            with self.subTest(row=row, col=col, game_state=game_state, joy=joy, right=right_tile):
+                cpu = self._cpu()
+                arch = self._setup_closed_door(
+                    cpu,
+                    area=0x23,
+                    game_state=game_state,
+                    ax=41,
+                    ay=12,
+                    left_tid=0x066A,
+                    right_tid=0x07DC,
+                    joy=joy,
+                )
+                self._put16(cpu, 0x7E2080 + arch, 0x03F6)
+                self._put16(cpu, 0x7E2082 + arch, right_tile)
+                self._put16(cpu, 0x0020, row * 16 - 7)
+                self._put16(cpu, 0x0022, col * 16 + 4)
+                cpu.call(entry)
+                self.assertEqual(cpu.get(0x010E), expected)
+                self.assertEqual(cpu.get(0x0010), 0x0F if expected == 0x40 else 0x09)
+                self.assertEqual(self._get16(cpu, 0x7E2080 + arch), 0x03F6)
+                self.assertEqual(self._get16(cpu, 0x7E2082 + arch), right_tile)
+                self.assertEqual(cpu.cpu.sp, 0x01FF)
+
+
 if __name__ == "__main__":
     unittest.main()
