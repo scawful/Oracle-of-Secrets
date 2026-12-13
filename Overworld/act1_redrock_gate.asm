@@ -2,6 +2,11 @@
 ; Overworld/act1_redrock_gate.asm - temporary Act I beta gate to Red Rock Desert
 ; [ACT1_REDROCK_GATE_REMOVE]
 ;
+; STATUS: off since 2026-12-13. scawful: "B: open Red Rock now" (decisions.org
+; red-rock-open-act1-20261213). !ENABLE_ACT1_REDROCK_GATE = 0, so this file is
+; not assembled; Tests/test_act1_redrock_gate.py still assembles it directly.
+; The description below is how it behaved while it was on.
+;
 ; Red Rock Desert (LW $36/$37/$3E/$3F) is Act II content: it opens after D3
 ; Kalyxo Castle (decisions.org 2026-11-24 "Red Rock Desert & D6"). In Act I the
 ; only way in is the wooden bridge from Beach Path ($35, area tiles 29..31,

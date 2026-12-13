@@ -59,9 +59,9 @@ DEFAULT_FLIPS_CANDIDATES = (
     Path("/opt/homebrew/bin/flips"),
 )
 
-# Active beta feature flags (matching v0.9.0-b77 + crash_handler; exact 12 = 1 flags in Config/feature_flags.asm)
+# Active beta feature flags (matching v0.9.0-b77 + crash_handler, minus act1_redrock_gate since
+# 2026-12-13, scawful "B: open Red Rock now"; exact 11 = 1 flags in Config/feature_flags.asm)
 DEFAULT_BETA_ENABLE_FLAGS = (
-    "act1_redrock_gate,"
     "beta1_temp_unlocks,"
     "crash_handler,"
     "d8_farore_graphics,"
