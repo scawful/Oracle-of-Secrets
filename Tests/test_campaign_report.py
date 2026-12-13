@@ -188,6 +188,12 @@ class CampaignReportTests(unittest.TestCase):
         self.assertIn("Episode 4", separate)
         self.assertIn("SRAM `" + "b" * 64, separate)
 
+    def test_sha256_file_streams_multiple_chunks(self):
+        payload = b"0123456789abcdef" * 8192 + b"tail"
+        blob = self.root / "large.bin"
+        blob.write_bytes(payload)
+        self.assertEqual(report._sha256_file(blob), hashlib.sha256(payload).hexdigest())
+
     def test_preboot_failure_has_no_coverage(self):
         failed = {**self.run, "initial": None, "steps": [], "frames_run": 0, "decision_count": 0,
                   "status": "failed", "stop_reason": "worker_exit", "error": "Worker failed"}

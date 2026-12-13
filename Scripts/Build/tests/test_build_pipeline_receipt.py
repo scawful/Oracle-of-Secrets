@@ -241,7 +241,7 @@ if '--constants' in args:
                     output.symlink_to(foreign)
                     env['OOS_MANIFEST_OUTPUT'] = str(foreign)
                 elif kind == 'hardlink':
-                    output.hardlink_to(policy)
+                    os.link(policy, output)
                 elif kind == 'receipt_alias':
                     env['OOS_BUILD_RECEIPT'] = str(output)
                 else:

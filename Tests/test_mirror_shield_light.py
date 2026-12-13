@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "Tests"))
 from d4_compiled_fight_check import Cpu, Fixture, load_lakesnes_lib
 
 STUB_OAM_ALLOC_A = 0x0DBA80
+STUB_NMI_TRY_SPEND = 0x68FE00
 
 
 def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -37,6 +38,7 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm = folder / "fixture.asm"
     asm.write_text(f"""lorom
 Nmi_CustomDmaUsed = $7F5F90
+NmiArbiter_TrySpend = $68FE00
 !NMI_ARBITER_DEFINED = 1
 Lens_Active = $7F5FE2
 Tempest_State = $7F5FD1
@@ -115,7 +117,11 @@ class MirrorLightRig(Fixture):
         self.ppu_vmaddr = 0
         self.dma0 = {r: 0 for r in range(6)}  # 4300..4305
         self.dma_count = 0
-        self.stubs = {STUB_OAM_ALLOC_A: "OAM_AllocateFromRegionA"}
+        self.stubs = {
+            STUB_OAM_ALLOC_A: "OAM_AllocateFromRegionA",
+            STUB_NMI_TRY_SPEND: "NmiArbiter_TrySpend",
+            STUB_NMI_TRY_SPEND | 0x800000: "NmiArbiter_TrySpend",
+        }
 
     def read(self, a: int) -> int:
         if a in self.stubs:
@@ -201,6 +207,8 @@ class PpuMirrorRig(MirrorLightRig):
         self.dma_bytes_total = 0
         self.last_steps = 0
         self.oam_alloc_calls = 0
+        self.tryspend_calls: list[int] = []
+        self.tryspend_deny = False
 
     def write(self, a: int, v: int) -> None:
         bank = (a >> 16) & 0xFF
@@ -233,6 +241,9 @@ class PpuMirrorRig(MirrorLightRig):
             self.oam_alloc_calls += 1
             self.write16(0x90, 0x0800)
             self.write16(0x92, 0x0A00)
+        elif name == "NmiArbiter_TrySpend":
+            self.tryspend_calls.append(self.cpu.a & 0xFFFF)
+            self.cpu.c = bool(self.tryspend_deny)
 
     def run_proc(self, label: str, *, a: int = 0, x: int = 0, y: int = 0, m8: bool = True, x8: bool = True, db: int = 0x7E) -> Cpu:
         entry = self.labels[label] & 0xFFFFFF
@@ -459,6 +470,7 @@ class MirrorShieldLightTests(unittest.TestCase):
             asm.write_text(
                 f"""lorom
 Nmi_CustomDmaUsed = $7F5F90
+NmiArbiter_TrySpend = $68FE00
 !NMI_ARBITER_DEFINED = 1
 Lens_Active = $7F5FE2
 Tempest_State = $7F5FD1
@@ -752,6 +764,29 @@ Test_InvokeNmiUpload_Done:
         rig.run_proc("Test_InvokeRenderOam", db=0x0D)
         vis_xs = [rig.read(0x0800 + s * 4) for s in range(36) if rig.read(0x0800 + s * 4 + 1) != 0xF0]
         self.assertEqual(vis_xs, [4, 4], f"Only NE/SE should emit at X=4 when rec_sx=4 (no wrap to 252); got {vis_xs}")
+
+    def test_10_nmi_arbiter_tryspend_grant_and_yield(self) -> None:
+        """MirrorLight_NmiUpload requests 512 B from NmiArbiter_TrySpend, yields on deny (C=1), and runs on grant (C=0)."""
+        rig = self._new_rig()
+        self._seed_bg1_room_state(rig, 0x0090, link_x=0x0170, link_y=0x0170)
+        rig.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 1)
+
+        # Denied budget (C=1): yields before DMA and leaves NmiStage and Nmi_CustomDmaUsed untouched.
+        rig.tryspend_deny = True
+        rig.run_proc("Test_InvokeNmiUpload", m8=True, x8=False, db=0x00)
+        self.assertEqual(rig.tryspend_calls, [512])
+        self.assertEqual(rig.dma_count, 0)
+        self.assertEqual(rig.read(0x7F5F90), 0)
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 1)
+
+        # Granted budget (C=0): marks Nmi_CustomDmaUsed, uploads Stage 1 tiles, and advances to Stage 2.
+        rig.tryspend_deny = False
+        rig.run_proc("Test_InvokeNmiUpload", m8=True, x8=False, db=0x00)
+        self.assertEqual(rig.tryspend_calls, [512, 512])
+        self.assertGreater(rig.dma_count, 0)
+        self.assertEqual(rig.read(0x7F5F90), 1)
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 2)
 
 
 if __name__ == "__main__":

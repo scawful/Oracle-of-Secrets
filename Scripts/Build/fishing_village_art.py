@@ -33,7 +33,13 @@ def load_silver_arch(root, page_definitions):
 def _load_art(path):
     data = json.loads(path.read_text())
     raw = path.with_suffix('.4bpp').read_bytes()
-    static = dict(zip(data['characters'], (raw[i:i+32] for i in range(0, len(raw), 32)), strict=True))
+    characters = data['characters']
+    patterns = [raw[i:i+32] for i in range(0, len(raw), 32)]
+    if len(characters) != len(patterns):
+        raise ValueError(
+            f"Character count mismatch in {path}: {len(characters)} characters vs {len(patterns)} tiles"
+        )
+    static = dict(zip(characters, patterns))
     animation = {int(k):tuple(bytes.fromhex(f) for f in frames) for k, frames in data['animated'].items()}
     result = {}
     for page, tiles in data['page_tiles'].items():

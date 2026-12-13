@@ -51,7 +51,7 @@ CUSTOM_ENEMIES = [
     ("goriya.asm", "Sprite_Goriya_Long", "Sprite_Goriya_Draw", "Sprite_Goriya_Prep", 2, True),
     ("helmet_chuchu.asm", "Sprite_HelmetChuchu_Long", "Sprite_HelmetChuchu_Draw", "Sprite_HelmetChuchu_Prep", 3, True),
     ("booki.asm", "Sprite_Booki_Long", "Sprite_Booki_Draw", "Sprite_Booki_Prep", 1, True),
-    ("puffstool.asm", "Sprite_Puffstool_Long", "Sprite_Puffstool_Draw", "Sprite_Puffstool_Prep", 2, True),
+    ("puffstool.asm", "Sprite_Puffstool_Long", "Sprite_Puffstool_Draw_Long", "Sprite_Puffstool_Prep", 3, True),
     ("anti_kirby.asm", "Sprite_AntiKirby_Long", "Sprite_AntiKirby_Draw", "Sprite_AntiKirby_Prep", 2, True),
     ("pols_voice.asm", "Sprite_PolsVoice_Long", "Sprite_PolsVoice_Draw", "Sprite_PolsVoice_Prep", 2, True),
     ("thunder_ghost.asm", "Sprite_ThunderGhost_Long", "Sprite_ThunderGhost_Draw", "Sprite_ThunderGhost_Prep", 3, True),
@@ -69,6 +69,7 @@ AUX_ENEMY_FILES = [
     "custom_guard.asm",
     "darknut_weapon_hitbox.asm",
     "eon_scrub.asm",
+    "giant_helmet_chuchu.asm",
     "hylian_guard.asm",
     "shrine_power_darknut_gfx.asm",
     "stalfos_patrol.asm",
@@ -109,6 +110,10 @@ SPR_TIMERD = 0x0EE0
 SPR_FLASH = 0x0B89
 WORLDFLAG = 0x7E0FFF
 SONG_FLAG = 0x030F
+SPR_FREEZE = 0x0FC1
+SPR_CACHED_X = 0x0FD8
+SPR_CACHED_Y = 0x0FDA
+PUFFSTOOL_VRAM_STATE = 0x7F5ABA
 
 EXTERNAL_STUBS = [
     "BlindLaser_SpawnTrailGarnish",
@@ -117,6 +122,7 @@ EXTERNAL_STUBS = [
     "CheckIfHitBoxesOverlap",
     "D4Warden_Long",
     "D4Warden_Prep",
+    "D4Warden_RestoreKeeseDamageTable_Long",
     "Darknut_CheckDamage",
     "Darknut_DrawFlash",
     "Darknut_PrepDefense",
@@ -124,10 +130,22 @@ EXTERNAL_STUBS = [
     "ForcePrizeDrop_long",
     "GetDistance8bit_Long",
     "GetRandomInt",
+    "HelmetChuchu_CheckGustInhale",
+    "HelmetChuchu_GetChrSlotOffset",
+    "Lens_IsSpriteRevealed",
     "Link_ReceiveItem",
+    "NmiArbiter_TrySpend",
     "OAM_AllocateFromRegionC",
     "Probe_CheckTileSolidity",
+    "SeaUrchin_D4_EnsureVram_Long",
+    "SeaUrchin_D4_RequestVram_Long",
+    "SeaUrchin_D4_ResolveChr_Long",
+    "SkyElev_D8Pipe_IsActiveRoomLong",
+    "SkyElev_D8Pipe_PrepLong",
+    "SkyElev_D8SeaUrchin_Long",
+    "SkyElev_D8SeaUrchin_Prep",
     "Sound_SetSfx2PanLong",
+    "Sound_SetSfx3PanLong",
     "SpriteSFX_QueueSFX2WithPan",
     "SpriteSFX_QueueSFX3WithPan",
     "Sprite_ApplySpeedTowardsPlayer",
@@ -146,7 +164,11 @@ EXTERNAL_STUBS = [
     "Sprite_DrawShadow",
     "Sprite_DrawWaterRipple",
     "Sprite_FloatTowardPlayer",
+    "Sprite_GiantChuchu_Long",
+    "Sprite_GiantChuchu_Prep",
+    "Sprite_InvertSpeed_X",
     "Sprite_InvertSpeed_XY",
+    "Sprite_InvertSpeed_Y",
     "Sprite_IsBelowPlayer",
     "Sprite_IsToRightOfPlayer",
     "Sprite_Move",
@@ -167,6 +189,7 @@ EXTERNAL_STUBS = [
     "Sprite_SpawnSparkleGarnish",
     "Sprite_TransmuteToBomb",
     "ThrownSprite_TileAndSpriteInteraction_long",
+    "Syrup_UploadStir",
 ]
 
 
@@ -278,11 +301,16 @@ org $1BECC5
     with tempfile.TemporaryDirectory(prefix="oos-enemy-death-audit-") as td:
         tmp = Path(td)
         rom_path = tmp / "enemies_test.sfc"
-        base = bytearray(0x200000)  # 2 MiB (banks $00-$3F)
+        base = bytearray(0x400000)  # 4 MiB (banks $00-$7F, incl. Puffstool $66/$6B)
         # Seed vanilla $06:ED98..$06:ED9F (Sprite_ApplyCalculatedDamage $D8 gate)
         # asserted by Sprites/Enemies/poltergeist.asm.
         p98 = ((0x06 & 0x7F) * 0x8000) + (0xED98 & 0x7FFF)
         base[p98 : p98 + 8] = bytes([0xBD, 0x20, 0x0E, 0xC9, 0xD8, 0x90, 0x01, 0x6B])
+        # Seed vanilla dungeon spriteset 43 Slot 1 ($00:DD04) asserted by helmet_chuchu.asm
+        # and spriteset 50 ($00:DD1F..$00:DD22) asserted by booki.asm ($00:DD23 stays 0).
+        base[lorom_pc(0x00DD04)] = 0x1E
+        p_ss50 = lorom_pc(0x00DD1F)
+        base[p_ss50 : p_ss50 + 4] = bytes([0x1F, 0x1E, 0x22, 0x56])
         rom_path.write_bytes(base)
         src_path = tmp / "main.asm"
         src_path.write_text(asm_source, encoding="utf-8")
@@ -329,11 +357,11 @@ class EnemyCpuRunner:
         self.darknut_armor = False
         self.region_c_base = 0x0900
         self.ripple_writes: list[int] = []
-        self.stubs = {addr: name for name, addr in pack.stub_addrs.items()}
+        self.stubs = {addr & 0x7FFFFF: name for name, addr in pack.stub_addrs.items()}
         self.jsr_stubs: dict[int, str] = {}
         for jname in ("Sprite_VampireBat_Draw", "Sprite_VampireBat_Main"):
             if jname in pack.labels:
-                self.jsr_stubs[pack.labels[jname]] = jname
+                self.jsr_stubs[pack.labels[jname] & 0x7FFFFF] = jname
 
         self._read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self._read(a))
         self._write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self._write(a, v))
@@ -367,7 +395,7 @@ class EnemyCpuRunner:
         return None
 
     def _read(self, a: int) -> int:
-        if a in self.stubs:
+        if (a >> 16) not in (0x7E, 0x7F) and (a & 0x7FFFFF) in self.stubs:
             return 0x6B  # RTL after stub hook runs
         off = self._ram_off(a)
         if off is not None:
@@ -467,6 +495,13 @@ class EnemyCpuRunner:
                 oam_ptr = self.get16(0x90)
                 self.ram[oam_ptr + 2] = 0x80
                 self.oam_writes.append((oam_ptr + 2, 0x80))
+        elif name == "HelmetChuchu_GetChrSlotOffset":
+            c.a = c.a & 0xFF00
+        elif name == "SkyElev_D8Pipe_IsActiveRoomLong":
+            c.c = False
+        elif name == "SeaUrchin_D4_ResolveChr_Long":
+            self.put(0x06, 0xEA + ((c.y & 0x01) << 1))
+            c.c = False
 
     def call_jsl(self, addr: int, *, x: int = 0, a: int = 0, max_steps: int = 12000) -> int:
         c = self.cpu
@@ -489,7 +524,7 @@ class EnemyCpuRunner:
 
         steps = 0
         while not (c.k == sentinel_bank and c.pc == sentinel_pc):
-            pc_addr = (c.k << 16) | c.pc
+            pc_addr = ((c.k << 16) | c.pc) & 0x7FFFFF
             if pc_addr in self.stubs:
                 self._handle_stub(self.stubs[pc_addr])
             elif pc_addr in self.jsr_stubs:
@@ -517,7 +552,7 @@ class EnemyCpuRunner:
 
         steps = 0
         while not (c.k == (addr >> 16) and c.pc == sentinel_pc):
-            pc_addr = (c.k << 16) | c.pc
+            pc_addr = ((c.k << 16) | c.pc) & 0x7FFFFF
             if pc_addr in self.stubs:
                 self._handle_stub(self.stubs[pc_addr])
             elif pc_addr in self.jsr_stubs:
@@ -547,9 +582,21 @@ class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
                 long_m = re.search(rf"{long_sym}:(.*?)\n\}}", txt, re.S)
                 self.assertIsNotNone(long_m, f"Missing {long_sym}")
                 long_body = long_m.group(1)
-                draw_pos = long_body.find(f"JSR {draw_sym}")
-                self.assertNotEqual(draw_pos, -1, f"{filename} {long_sym} missing JSR {draw_sym}")
+                tramp_m = re.fullmatch(
+                    r"\s*\{\s*(?:;[^\n]*\n\s*)*JML\s+([A-Za-z_][A-Za-z0-9_]*)(?:\|\$800000)?\s*",
+                    long_body,
+                )
+                if tramp_m:
+                    tramp_sym = tramp_m.group(1)
+                    tramp_body_m = re.search(rf"{re.escape(tramp_sym)}:(.*?)\n\}}", txt, re.S)
+                    self.assertIsNotNone(tramp_body_m, f"Missing trampoline target {tramp_sym}")
+                    long_body = tramp_body_m.group(1)
+                draw_call = re.search(rf"\b(?:JSR|JSL)\s+{re.escape(draw_sym)}(?:\|\$800000)?\b", long_body)
+                self.assertIsNotNone(draw_call, f"{filename} {long_sym} missing JSR/JSL {draw_sym}")
+                draw_pos = draw_call.start()
                 for m_beq in re.finditer(r"CMP\.b #\$06\s*:\s*BEQ\s+(\S+)", long_body):
+                    if m_beq.start() > draw_pos:
+                        continue  # post-draw branch (e.g. sea_urchin shadow skip, 7d0470206)
                     target_lbl = m_beq.group(1)
                     m_lbl = re.search(rf"(?m)^\s*{re.escape(target_lbl)}\b", long_body)
                     self.assertTrue(
@@ -576,11 +623,25 @@ class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
                 draw_m = re.search(rf"{draw_sym}:(.*?)\n\}}", txt, re.S)
                 self.assertIsNotNone(draw_m, f"Missing {draw_sym}")
                 draw_body = draw_m.group(1)
-                self.assertRegex(
-                    draw_body,
-                    r"JSL Sprite_PrepOamCoord\s*:\s*BCC\b",
-                    f"{filename} missing Sprite_PrepOamCoord Carry offscreen check",
-                )
+                if filename == "thunder_ghost.asm":
+                    self.assertRegex(
+                        draw_body,
+                        r"JSR ThunderGhost_PrepOam\s*:\s*BCC\b",
+                        f"{filename} missing ThunderGhost_PrepOam Carry offscreen check",
+                    )
+                    prep_m = re.search(r"ThunderGhost_PrepOam:(.*?)\n\}", txt, re.S)
+                    self.assertIsNotNone(prep_m, "Missing ThunderGhost_PrepOam")
+                    self.assertRegex(
+                        prep_m.group(1),
+                        r"JSL Sprite_PrepOamCoord(?:\|\$800000)?\b",
+                        f"{filename} ThunderGhost_PrepOam missing Sprite_PrepOamCoord fallback",
+                    )
+                else:
+                    self.assertRegex(
+                        draw_body,
+                        r"JSL Sprite_PrepOamCoord(?:\|\$800000)?\s*:\s*BCC\b",
+                        f"{filename} missing Sprite_PrepOamCoord Carry offscreen check",
+                    )
                 self.assertIn(
                     "CMP.b #$06",
                     draw_body,
@@ -620,6 +681,20 @@ class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
             if filename == "eon_scrub.asm":
                 self.assertRegex(txt, r"JSL Sprite_PrepOamCoord\s*:\s*BCC\b")
                 self.assertIn("CMP.b #$06", txt)
+            elif filename == "giant_helmet_chuchu.asm":
+                self.assertTrue(
+                    (ROOT / "Tests" / "test_d1_bosses_and_minish_cues.py").is_file(),
+                    "Missing dedicated Giant Helmet ChuChu test suite",
+                )
+                long_m = re.search(r"Sprite_GiantChuchu_Long:(.*?)\n\}", txt, re.S)
+                self.assertIsNotNone(long_m, "Missing Sprite_GiantChuchu_Long")
+                self.assertIn("CMP.b #$0A", long_m.group(1))
+                self.assertIn("JSR Sprite_GiantChuchu_Draw", long_m.group(1))
+                self.assertNotRegex(long_m.group(1), r"CMP\.b #\$06\s*:\s*BEQ")
+                draw_m = re.search(r"Sprite_GiantChuchu_Draw:(.*?)\n\}", txt, re.S)
+                self.assertIsNotNone(draw_m, "Missing Sprite_GiantChuchu_Draw")
+                self.assertRegex(draw_m.group(1), r"JSL Sprite_PrepOamCoord\s*:\s*BCC\b")
+                self.assertIn("CMP.b #$06", draw_m.group(1))
             else:
                 self.assertNotRegex(txt, r"CMP\.b #\$06\s*:\s*BEQ")
 
@@ -691,6 +766,13 @@ class CustomSpriteDeathCompiledTests(unittest.TestCase):
             r.offscreen = offscreen
             r.active = False
             r.put(WORLDFLAG, 0)
+            r.put(SPR_FREEZE, 1)
+            # Seed Sprite_CacheCoords ($0FD8/$0FDA) so inline PrepOam fast paths
+            # (ThunderGhost_PrepOam) match Sprite_PrepOamCoord on/off-screen state.
+            r.put16(SPR_CACHED_X, 0x0200 if offscreen else 0x0080)
+            r.put16(SPR_CACHED_Y, 0x0200 if offscreen else 0x0070)
+            # Mark Puffstool 4BPP VRAM live for (area=0, indoors=0) so Draw_Long emits OAM.
+            r.put(PUFFSTOOL_VRAM_STATE, 0x01)
             r.put(SPR_STATE + slot, state)
             r.put(SPR_TIMERA + slot, timer_a)
             r.put(SPR_ACTION + slot, action)

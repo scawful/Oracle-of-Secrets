@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -259,7 +260,7 @@ class BuildReceiptTest(unittest.TestCase):
     def test_receipt_cannot_overwrite_or_alias_base_rom(self):
         original = self.base.read_bytes()
         aliases = [self.base, self.root / "Roms/alias.json"]
-        aliases[1].hardlink_to(self.base)
+        os.link(self.base, aliases[1])
         for path in aliases:
             with self.subTest(path=path):
                 self.output = path
@@ -303,7 +304,7 @@ class BuildReceiptTest(unittest.TestCase):
                     if alias_kind == "symlink":
                         alias.symlink_to(protected)
                     else:
-                        alias.hardlink_to(protected)
+                        os.link(protected, alias)
                     self.output = alias
                     self.assertEqual(self.initialize(), 1)
                     self.assertEqual(protected.read_bytes(), before)

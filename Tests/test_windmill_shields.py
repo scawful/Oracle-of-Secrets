@@ -456,7 +456,9 @@ class WindmillDualArchAndShieldContractsTests(unittest.TestCase):
         hi = [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{4})", re.sub(r";[^\n]*", "", hi_blk))]
         self.assertEqual(len(lo), 54)
         self.assertEqual(len(hi), 54)
-        ordered = list(zip(lo, hi, strict=True))
+        if len(lo) != len(hi):
+            raise ValueError(f"ValidDoorTypesExpanded length mismatch: {len(lo)} != {len(hi)}")
+        ordered = list(zip(lo, hi))
         self.assertEqual(ordered[0], (0x00FE, 0x014A))
         self.assertEqual(ordered[1:], sorted(set(ordered[1:])))
         pairs = set(ordered)
