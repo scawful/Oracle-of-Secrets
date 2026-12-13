@@ -7,8 +7,12 @@
 ; 05 - Fortress of Secrets (OW 4B)
 ; 06 - Maku Tree Mouth-Open (SW 80)
 
-; Trigger Zora Temple from Tablet
+; Trigger Zora Temple from Tablet. Legacy fallback for sprite-less builds only:
+; Sprites/Objects/pedestal.asm owns $1EE05F-$1EE062 (JSL CheckForBook) and
+; handles Zora Temple ($1E) itself whenever the Sprites module is assembled.
+if !DISABLE_SPRITES != 0
 org $1EE061 : CMP.b #$1E ; Zora Temple Map
+endif
 
 ; InitiateDesertCutscene
 org $07866D
