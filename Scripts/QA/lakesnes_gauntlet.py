@@ -1443,12 +1443,21 @@ class LakeSnesRuntime:
                 return spent
         return spent
 
-    def _is_settled_playable(self) -> bool:
-        return (
-            self.u8(WRAM_MODULE) in PLAYABLE_MODULES
-            and self.u8(WRAM_SUB) == 0
-            and self.u8(WRAM_BRIGHT) == 0x0F
+    @staticmethod
+    def is_settled_playable_state(module: int, sub: int, bright: int) -> bool:
+        """Return True iff WRAM ($7E0010/$7E0011/$7E0013) is a settled playable frame."""
+        return module in PLAYABLE_MODULES and sub == 0 and bright == 0x0F
+
+    def is_settled_playable(self) -> bool:
+        """Return True iff the runtime is on a settled playable frame."""
+        return LakeSnesRuntime.is_settled_playable_state(
+            self.u8(WRAM_MODULE),
+            self.u8(WRAM_SUB),
+            self.u8(WRAM_BRIGHT),
         )
+
+    def _is_settled_playable(self) -> bool:
+        return self.is_settled_playable()
 
     def _select_spawn_choice(self, choice: int = 0) -> None:
         self._until(

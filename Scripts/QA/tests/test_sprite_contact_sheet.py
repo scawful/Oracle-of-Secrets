@@ -28,6 +28,7 @@ for _p in (QA_DIR, REPO_ROOT / "Scripts" / "Generate", REPO_ROOT / "Scripts" / "
 
 import combat_lab  # noqa: E402
 import dungeon_room_layout as drl  # noqa: E402
+import lakesnes_gauntlet as lg  # noqa: E402
 import scene_check  # noqa: E402
 import sprite_contact_sheet as scs  # noqa: E402
 
@@ -1891,6 +1892,8 @@ class TestRuntimeCaptureLoopFake(unittest.TestCase):
             self.assertEqual(entry_wrong["live_wram_context"]["location_id"], "0x0104")
             self.assertTrue(entry_wrong["live_wram_context"]["settled"])
             self.assertIn("route_mismatch(", entry_wrong["provenance"])
+            self.assertEqual(entry_wrong["fixture_label"], "DIAGNOSTIC (route_mismatch)")
+            self.assertIn("DIAGNOSTIC (route_mismatch)", entry_wrong["sheet_banner"])
 
             # Failing example 2: runtime never reaches a settled playable frame -> must downgrade
             # even when WRAM room happens to equal 0x0046.
@@ -1908,13 +1911,17 @@ class TestRuntimeCaptureLoopFake(unittest.TestCase):
                 cold_boot=True,
                 settle_max_frames=12,
             )
-            self.assertEqual(entry_unsettled["evidence_class"], "diagnostic_route_mismatch")
+            self.assertEqual(entry_unsettled["evidence_class"], "diagnostic_never_settled")
             self.assertTrue(entry_unsettled["diagnostic"])
             self.assertFalse(entry_unsettled["baseline_eligible"])
             self.assertEqual(entry_unsettled["settled_wait_frames"], 12)
             self.assertFalse(entry_unsettled["live_wram_context"]["settled"])
             self.assertIn("+unsettled(", entry_unsettled["provenance"])
+            self.assertNotIn("route_mismatch", entry_unsettled["provenance"])
             self.assertIn("settled playable frame", entry_unsettled["diagnostic_reason"])
+            self.assertEqual(entry_unsettled["fixture_label"], "DIAGNOSTIC (never_settled)")
+            self.assertIn("DIAGNOSTIC (never_settled)", entry_unsettled["sheet_banner"])
+            self.assertNotIn("route_mismatch", entry_unsettled["sheet_banner"])
 
             # Control: tape ends mid-transition in old room 0x0030, then settles in target room 0x0046
             # -> stays earned_play and baseline_eligible.
@@ -1938,6 +1945,117 @@ class TestRuntimeCaptureLoopFake(unittest.TestCase):
             self.assertEqual(entry_ok["live_wram_context"]["location_id"], "0x0046")
             self.assertTrue(entry_ok["live_wram_context"]["settled"])
             self.assertIsNone(entry_ok["fixture_label"])
+            self.assertNotIn("DIAGNOSTIC", entry_ok["sheet_banner"])
+
+    def test_settle_predicate_reuses_lakesnes_runtime_predicate(self) -> None:
+        vram, cgram = _make_base_vram_cgram()
+        rom = _make_synthetic_rom()
+        ctx = scs.discover_sprite_contexts(rom, 0x11, room_filter=0x0046)[0]
+        meta = {"sprite_id": "0x11", "sprite_id_int": 0x11, "name": "Hinox / Keese", "is_custom": False}
+
+        # No local copy of PLAYABLE_MODULES in sprite_contact_sheet.
+        self.assertFalse(hasattr(scs, "PLAYABLE_MODULES"))
+
+        d_dungeon = _make_scene_dump(
+            sprites=[{"slot": 0, "id": 0x11, "subtype": 0x03, "x": 100, "y": 100, "hitbox": 0x00}],
+            oam_entries=[
+                {"index": 2, "x": 50, "y": 100, "tile": 0x00, "name_table": 0, "palette": 0, "large": True},
+                {"index": 12, "x": 100, "y": 100, "tile": 0x20, "name_table": 1, "palette": 3, "large": True},
+            ],
+            vram=vram,
+            cgram=cgram,
+            link_xy=(50, 100),
+            indoors=True,
+            room_id=0x0046,
+            module=0x07,
+            submodule=0x00,
+            bright=0x0F,
+        )
+        d_fading = _make_scene_dump(
+            sprites=[{"slot": 0, "id": 0x11, "subtype": 0x03, "x": 100, "y": 100, "hitbox": 0x00}],
+            oam_entries=[
+                {"index": 2, "x": 50, "y": 100, "tile": 0x00, "name_table": 0, "palette": 0, "large": True},
+                {"index": 12, "x": 100, "y": 100, "tile": 0x20, "name_table": 1, "palette": 3, "large": True},
+            ],
+            vram=vram,
+            cgram=cgram,
+            link_xy=(50, 100),
+            indoors=True,
+            room_id=0x0046,
+            module=0x07,
+            submodule=0x00,
+            bright=0x08,
+        )
+
+        # Public predicate and backwards-compatible private alias agree on LakeSnesRuntime.
+        rt_settled = _FakeRuntime([d_dungeon], rom)
+        rt_fading = _FakeRuntime([d_fading], rom)
+        rt_real_settled = object.__new__(lg.LakeSnesRuntime)
+        rt_real_settled.u8 = rt_settled.u8  # type: ignore[assignment]
+        rt_real_fading = object.__new__(lg.LakeSnesRuntime)
+        rt_real_fading.u8 = rt_fading.u8  # type: ignore[assignment]
+        self.assertTrue(rt_real_settled.is_settled_playable())
+        self.assertTrue(rt_real_settled._is_settled_playable())
+        self.assertTrue(scs._is_settled_playable_rt(rt_real_settled))
+        self.assertTrue(scs._is_settled_playable_rt(rt_settled))
+        self.assertFalse(rt_real_fading.is_settled_playable())
+        self.assertFalse(rt_real_fading._is_settled_playable())
+        self.assertFalse(scs._is_settled_playable_rt(rt_real_fading))
+        self.assertFalse(scs._is_settled_playable_rt(rt_fading))
+
+        # Patching lakesnes_gauntlet.PLAYABLE_MODULES directly changes contact-sheet settle checks.
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(lg, "PLAYABLE_MODULES", (0x09,)):
+                rt_excluded = _FakeRuntime([d_dungeon], rom)
+                entry_excluded = scs.capture_context_with_runtime(
+                    rt_excluded,
+                    rom,
+                    ctx,
+                    meta,
+                    Path(tmp) / "excluded_mod",
+                    frames=2,
+                    stride=2,
+                    scale=3,
+                    tape=[("Right", 4)],
+                    cold_boot=True,
+                    settle_max_frames=8,
+                )
+            self.assertEqual(entry_excluded["evidence_class"], "diagnostic_never_settled")
+            self.assertTrue(entry_excluded["diagnostic"])
+            self.assertFalse(entry_excluded["baseline_eligible"])
+            self.assertFalse(entry_excluded["live_wram_context"]["settled"])
+            self.assertEqual(entry_excluded["settled_wait_frames"], 8)
+            self.assertEqual(entry_excluded["fixture_label"], "DIAGNOSTIC (never_settled)")
+            self.assertIn("DIAGNOSTIC (never_settled)", entry_excluded["sheet_banner"])
+
+            # Control: with PLAYABLE_MODULES restored, a runtime exposing public is_settled_playable()
+            # is called directly and stays earned_play.
+            called = {"count": 0}
+
+            class _RuntimeWithPublicMethod(_FakeRuntime):
+                def is_settled_playable(self) -> bool:
+                    called["count"] += 1
+                    return lg.LakeSnesRuntime.is_settled_playable(self)
+
+            rt_public = _RuntimeWithPublicMethod([d_dungeon], rom)
+            entry_public = scs.capture_context_with_runtime(
+                rt_public,
+                rom,
+                ctx,
+                meta,
+                Path(tmp) / "public_method",
+                frames=2,
+                stride=2,
+                scale=3,
+                tape=[("Right", 4)],
+                cold_boot=True,
+            )
+            self.assertGreater(called["count"], 0)
+            self.assertEqual(entry_public["evidence_class"], "earned_play")
+            self.assertFalse(entry_public["diagnostic"])
+            self.assertTrue(entry_public["baseline_eligible"])
+            self.assertTrue(entry_public["live_wram_context"]["settled"])
+            self.assertEqual(entry_public["settled_wait_frames"], 0)
 
 
 if __name__ == "__main__":
