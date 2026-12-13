@@ -530,12 +530,12 @@
       "source": {
         "file": "AGENTS.md",
         "heading": "## Room and campaign handoffs",
-        "line": 21,
+        "line": 26,
         "also_in": [
           {
             "file": "AFS:memory/agent_rules.md",
-            "heading": "## Decide, don't ask (scawful 2026-12-05)",
-            "line": 196
+            "heading": "## Gameplay scene entry (scawful, 2026-12-10)",
+            "line": 9
           },
           {
             "file": "AFS:scratchpad/lessons_learned.md",
@@ -544,8 +544,8 @@
           }
         ]
       },
-      "text": "NEVER load an emulator savestate (.mss/.state) captured on a different ROM build/SHA-256; cold-boot from .srm or use a same-SHA savestate.",
-      "quote": "NEVER load an emulator savestate (.mss/.state) from a different ROM build/SHA-256 for visual, VRAM, OAM, or gameplay proof — savestates bake old VRAM/WRAM and corrupt walls/sprites.",
+      "text": "Never load an emulator savestate, prepared battery, injected inventory, coordinate edit, or debug warp for agent playtests or graphical qualification; cold-boot from blank SRAM and replay recorded controller inputs on the same ROM.",
+      "quote": "For continuation, cold boot and replay the recorded controller inputs from registration on the same ROM. Never load an emulator savestate, start from a prepared battery, inject an inventory, change Link's coordinates, or use a debug warp for agent playtests or graphical qualification.",
       "enforced_by": [
         "Scripts/QA/savestate_guard.py",
         "Scripts/QA/tests/test_savestate_guard.py",
@@ -561,7 +561,7 @@
         "codex",
         "agy"
       ],
-      "notes": "L337 (08d3853c0) routed the repo savestate loaders through savestate_guard.py; test_savestate_guard_loaders.py fails when a loader bypasses it. L347 runs both suites as the non-required named check savestate_guard in run_fast_tests.sh and build_rom.sh. Still open (KF-002, L336): no harness hook blocks a cross-build .mss/.state load made outside the repo loaders.",
+      "notes": "AGENTS.md commit bdcb4434e tightened this rule from cross-build savestates to banning all emulator savestates, prepared batteries, injected inventory, coordinate edits, and debug warps for agent playtests/graphical qualification. L337 (08d3853c0) routed repo savestate loaders through savestate_guard.py (ROM-SHA check only); test_savestate_guard_loaders.py fails when a loader bypasses it, and L347 runs both suites in run_fast_tests.sh and build_rom.sh. Still open (KF-002, L336): no harness hook blocks .mss/.state loads outside repo loaders.",
       "evidence_match": {
         "any_regex": [
           "\\b(stale|old|cross[- ]build)\\s+savestate",
@@ -574,7 +574,7 @@
       "source": {
         "file": "AGENTS.md",
         "heading": "## Room and campaign handoffs",
-        "line": 21,
+        "line": 26,
         "also_in": [
           {
             "file": "AFS:memory/agent_rules.md",
@@ -589,7 +589,7 @@
         ]
       },
       "text": "Resolve and validate the gameplay cartridge with Scripts/Agents/rom_guard.py current/check before agent gameplay.",
-      "quote": "Before agent gameplay, resolve python3 Scripts/Agents/rom_guard.py current. Check an explicit cart with rom_guard.py check --rom PATH",
+      "quote": "Before agent gameplay, resolve python3 Scripts/Agents/rom_guard.py current and check the selected cartridge with rom_guard.py check --rom PATH.",
       "enforced_by": [
         "Scripts/Agents/rom_guard.py",
         "Scripts/Mesen2/mesen2_launch_instance.sh",
@@ -852,7 +852,7 @@
       "source": {
         "file": "Scripts/QA/CAMPAIGN.md",
         "heading": "## Private-pass proof quality loop",
-        "line": 1
+        "line": 29
       },
       "text": "Climb/door private-pass claims require oos.dungeon_proof.v1 receipts (settle oracle; no force-sub0 proven bits; black/fade/file-select fail), lane FREEZE sync, and COORD_ANSWERS fold guards for held-out softs.",
       "quote": "Private OK ≠ climb/door proven ≠ live OK. Black / fade / file-select frames fail.",
@@ -861,9 +861,11 @@
         "Scripts/QA/settle_oracle.py",
         "Scripts/Agents/coord_answers.py",
         "Scripts/Agents/lane_freeze.py",
-        "Scripts/Agents/oos_coord.py register-lane"
+        "Scripts/Agents/oos_coord.py"
       ],
-      "enforced_where": ["claude", "codex", "cursor"]
+      "enforced_where": ["build"],
+      "missing_where": ["claude", "codex", "agy"],
+      "notes": "Enforced via repo-side tools/gates (oos_coord.py register-lane/close, dungeon_proof.py, settle_oracle.py, coord_answers.py, lane_freeze.py, verify_claim_receipt.py, factory_gate.py, inbox_lint.py); no Claude, Codex, or agy harness hook enforces QA-016 directly."
     },
     {
       "id": "BUILD-001",

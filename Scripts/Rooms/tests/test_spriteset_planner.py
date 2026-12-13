@@ -139,21 +139,55 @@ class TestSpritesetPlannerRealRooms(unittest.TestCase):
         self.assertIn(frozenset(("0xA9", "0x1E")), pairs)
         self.assertIn(frozenset(("0xA9", "0x2C")), pairs)
 
-    def test_real_room_3_0035_cheep_cheep_crystal_switch_sea_urchin_slot3_conflict(self) -> None:
-        # 0xAB CheepCheep_Blooper (dynamic Slot 3 NMI 16 tiles) + 0x1E CrystalSwitch + 0xAE SeaUrchin
+    def test_real_room_3_0035_d4_sea_urchin_nmi_and_crystal_switch_carving_host_found(self) -> None:
+        # Commit 0ea4f28c8 resolved Room 0x0035's Slot 3 conflict in D4 Zora Temple:
+        #   - 0xAE SeaUrchin streams Sheet 0x8C into Slot 3 $CC-$CF/$DC-$DF (exempt in 0x34/0x35)
+        #   - 0x1E CrystalSwitch uses specific_tiles 0xE4/0xE5/0xF4/0xF5 on Slot 3 (sheet 0xC6)
+        #   - 0xAB CheepCheep_Blooper writes disjoint NMI tiles 0xC8..0xCB/0xD8..0xDB/0xE8..0xEB/0xF8..0xFB
         plan = sp.plan_spritesets(
             [],
             room_id=0x0035,
             rom=self.rom_bytes,
             root=REPO_ROOT,
         )
+        self.assertEqual(plan["status"], "HOST_FOUND")
+        self.assertTrue(plan["context"]["current_compatible"])
+        self.assertTrue(plan["intrinsic_analysis"]["intrinsically_compatible"])
+        self.assertEqual(plan["intrinsic_analysis"]["smallest_intrinsic_conflicts"], [])
+        cur_host = next(h for h in plan["compatible_spritesets"] if h["spriteset_id"] == "0x11")
+        self.assertTrue(cur_host["is_current_context_spriteset"])
+        by_sid = {a["sprite_id"]: a for a in cur_host["assignments"]}
+        self.assertEqual(by_sid["0xAE"]["kind"], "exempt")
+        self.assertEqual(by_sid["0x1E"]["slot"], 3)
+        self.assertEqual(by_sid["0x1E"]["sheet"], "0xC6")
+        self.assertEqual(by_sid["0xAB"]["vram_slots"], [3])
+        self.assertEqual(len(cur_host["tile_carvings"]), 1)
+        self.assertEqual(cur_host["tile_carvings"][0]["slot"], 3)
+        self.assertEqual(cur_host["tile_carvings"][0]["static_sprite"], "0x1E (CrystalSwitch)")
+        self.assertEqual(cur_host["tile_carvings"][0]["dynamic_writer"], "0xAB (CheepCheep_Blooper)")
+
+    def test_slot3_conflict_preserved_outside_d4_sea_urchin_override(self) -> None:
+        # Control: the exact same trio (0xAB + 0x1E + 0xAE) in a non-D4 synthetic room (0x0010,
+        # outside 0x34/0x35) still hits INTRINSIC_CONFLICT on Slot 3:
+        #   - static_vs_static: 0x1E ({0xA4, 0xAE, 0xC5, 0xC6}) vs 0xAE ({0x84, 0x8C, 0xB7, 0xC9})
+        #   - dynamic_vs_static: 0xAB (16 NMI tiles on Slot 3) vs 0xAE (uncarved Slot 3 OAM rules)
+        # 0xAB vs 0x1E does not conflict because 0x1E's specific_tiles are disjoint from 0xAB.
+        b = _build_five_real_rooms_rom()
+        b.set_room(0x0010, 0x11, [(10, 10, 0xAB), (24, 24, 0x1E), (20, 8, 0xAE)])
+        plan = sp.plan_spritesets(
+            [],
+            room_id=0x0010,
+            rom=bytes(b.rom),
+            root=REPO_ROOT,
+        )
         self.assertEqual(plan["status"], "INTRINSIC_CONFLICT")
         self.assertEqual(plan["compatible_spritesets"], [])
+        self.assertFalse(plan["context"]["current_compatible"])
         confs = plan["intrinsic_analysis"]["smallest_intrinsic_conflicts"]
         pairs = {(c["kind"], frozenset((c["sprite_a"], c["sprite_b"])), c["slot"]) for c in confs}
         self.assertIn(("static_vs_static", frozenset(("0x1E", "0xAE")), 3), pairs)
-        self.assertIn(("dynamic_vs_static", frozenset(("0xAB", "0x1E")), 3), pairs)
         self.assertIn(("dynamic_vs_static", frozenset(("0xAB", "0xAE")), 3), pairs)
+        self.assertNotIn(("dynamic_vs_static", frozenset(("0xAB", "0x1E")), 3), pairs)
 
     def test_real_room_4_008f_rollers_coexist_with_deku_leaf_vs_008e_deku_baba_clash(self) -> None:
         # Room 0x008F: 0x5D Roller_Down + 0x5F Roller_Right + 0x77 DekuLeaf -> disjoint Slot 2 tiles!

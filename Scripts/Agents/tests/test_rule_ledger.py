@@ -205,6 +205,22 @@ class RuleLedgerCheckTests(unittest.TestCase):
             self.assertIn("invalid regex", joined_err)
             self.assertIn("line 999 exceeds", joined_warn)
 
+    def test_enforced_by_path_with_cli_args_and_invalid_surface_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, afs, home, data = _make_valid_fixture(Path(tmp))
+            # Control: bare existing script path and valid surface pass strict check.
+            control = rl.check_ledger(data, repo_root=repo, afs_root=afs, home_dir=home, strict=True)
+            self.assertTrue(control.ok, msg=f"errors={control.errors} warnings={control.warnings}")
+
+            # Failing example (QA-016 regression): existing path with CLI args + invalid surface.
+            data["rules"][3]["enforced_by"] = "Scripts/Build/check_foo.py register-lane"
+            data["rules"][3]["enforced_where"] = ["claude", "codex", "cursor"]
+            res = rl.check_ledger(data, repo_root=repo, afs_root=afs, home_dir=home)
+            self.assertFalse(res.ok)
+            joined_err = "\n".join(res.errors)
+            self.assertIn("missing enforced_by path: Scripts/Build/check_foo.py register-lane", joined_err)
+            self.assertIn("invalid enforced_where values ['cursor']", joined_err)
+
 
 class QuoteVerificationTests(unittest.TestCase):
     def test_quote_match_strips_markdown_and_collapses_whitespace(self) -> None:
