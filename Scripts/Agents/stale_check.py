@@ -49,6 +49,9 @@ DEFAULTS = {
     "handoff": HOME / "Applications/Relay.app/Contents/Resources/relay_handoff.py",
 }
 PANES = {"oracle-director": "director", "oracle-tester": "tester"}
+# Senders also address the standing roles by name (claude-fd292570 wrote to claude-oracle-year-end-director).
+ROLE_ALIASES = {"director": ("claude-oracle-year-end-director", "claude-director"),
+                "tester": ("claude-oracle-private-beta-operator", "claude-oracle-tester", "claude-tester")}
 # Recipients that only a human can answer: tickets addressed here wait on scawful, not an agent.
 HUMAN = {"scawful", "user", "justin"}
 DISPATCH_OK = ("Dispatched ", "Resumed and dispatched ", "Already dispatched")
@@ -254,6 +257,19 @@ def check_heartbeat(lines: list[str], relay_lines: list[str], now, max_silent_mi
     return out
 
 
+def unread_direct(role: str, sid: str, inbox_for) -> list[dict]:
+    """Unread messages addressed to this exact session or its role alias (not family or broadcasts)."""
+    sid8 = sid[:8]
+    ids = (f"claude-{sid8}", f"claude-{sid}", sid8, sid)
+    seen, out = set(), []
+    for agent in (f"claude-{sid8}",) + ROLE_ALIASES.get(role, ()):
+        for m in inbox_for(agent):
+            if m.get("state") == "unread" and m.get("to") in ids + (agent,) and m.get("id") not in seen:
+                seen.add(m.get("id"))
+                out.append(m)
+    return sorted(out, key=lambda m: m.get("id") or "")
+
+
 def check_panes(panes: dict, agents: list[dict], inbox_for) -> list[dict]:
     out = []
     by8 = {a.get("sessionId", "")[:8]: a for a in agents}
@@ -268,14 +284,13 @@ def check_panes(panes: dict, agents: list[dict], inbox_for) -> list[dict]:
             out.append(finding("panes", "warn", name,
                                f"{role} {sid8} blocked: {waiting} (hourly delivery refuses until answered)"))
         if status in ("idle", "waiting"):
-            sid = a.get("sessionId", "")
-            unread = [m for m in inbox_for(f"claude-{sid8}")
-                      if m.get("state") == "unread" and m.get("to") in (f"claude-{sid8}", f"claude-{sid}", sid8, sid)]
+            unread = unread_direct(role, a.get("sessionId", ""), inbox_for)
             if unread:
                 out.append(finding("panes", "warn", name,
                                    f"{role} {sid8} is {status} with {len(unread)} unread direct AFS message(s); "
                                    f"oldest {unread[0].get('id')} from {unread[0].get('from')}",
-                                   unread=[m.get("id") for m in unread]))
+                                   unread=[m.get("id") for m in unread], session=a.get("sessionId"),
+                                   role=role, idle=status == "idle" and not waiting))
     for name in PANES:
         if name not in panes:
             out.append(finding("panes", "warn", name, "no tmux session attached to a Claude agent"))
