@@ -55,6 +55,7 @@ class BuildPipelineReceiptTest(unittest.TestCase):
         self.write('Scripts/Generate/export_symbols.py',
                    'import pathlib,sys\npathlib.Path(sys.argv[sys.argv.index("-o")+1]).write_text("fixture label")\n')
         self.write('Scripts/Generate/gen_wall_profiles.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Generate/sync_sprite_sets_night_p2_vram.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_zscream_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_bank_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_org_overlap.py', 'import sys\nsys.exit(0)\n')
@@ -171,6 +172,8 @@ if '--constants' in args:
         self.assertTrue(self.check('menu_icon_sheets')['required'])
         self.assertEqual(self.check('dungeon_bg_sheets')['status'], 'passed')
         self.assertTrue(self.check('dungeon_bg_sheets')['required'])
+        self.assertEqual(self.check('night_sprite_sets')['status'], 'passed')
+        self.assertTrue(self.check('night_sprite_sets')['required'])
         self.assertEqual(self.check('native_overworld_constants')['status'], 'passed')
         self.assertEqual(self.check('native_overworld_preservation')['status'], 'passed')
         self.assertEqual(self.check('wall_kit_palette_ownership')['status'], 'passed')
@@ -589,6 +592,25 @@ if '--constants' in args:
         self.assertEqual(check['status'], 'failed')
         self.assertEqual(output.read_text(), 'previous candidate')
         self.assertEqual(self.check('output_rollback')['status'], 'passed')
+
+    def test_night_sprite_sets_failure_fails_build_before_assembly(self):
+        output = self.write('Roms/oos999x.sfc', 'previous candidate')
+        self.write(
+            'Scripts/Generate/sync_sprite_sets_night_p2_vram.py',
+            'import sys\n'
+            'assert "--check" in sys.argv and "--rom" in sys.argv and "--root" in sys.argv\n'
+            'sys.stderr.write("sprite_sets_night_p2_vram.asm does not match base ROM\\n")\n'
+            'sys.exit(1)\n',
+        )
+        result = self.build()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        check = self.check('night_sprite_sets')
+        self.assertTrue(check['required'])
+        self.assertEqual(check['status'], 'failed')
+        self.assertEqual(self.receipt['finish']['stage'], 'night_sprite_sets')
+        self.assertIn('sprite_sets_night_p2_vram.asm does not match base ROM', result.stderr)
+        self.assertEqual(output.read_text(), 'previous candidate')
+        self.assertNotIn('output_rom', self.receipt['artifacts'])
 
 
 if __name__ == '__main__':

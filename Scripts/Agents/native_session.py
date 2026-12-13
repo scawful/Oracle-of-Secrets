@@ -1587,7 +1587,10 @@ def cmd_check_inputs(args) -> int:
     """Check the runtime observations from a completed LakeSnes command."""
     try:
         with args.rom.open("rb") as rom:
-            expected = hashlib.file_digest(rom, "sha256").hexdigest()
+            digest = hashlib.sha256()
+            while chunk := rom.read(65536):
+                digest.update(chunk)
+            expected = digest.hexdigest()
         consoles = set()
         complete = False
         matched = True
