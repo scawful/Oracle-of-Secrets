@@ -25,6 +25,10 @@ OPTIONS:
   --socket-force         Remove existing socket file (unsafe)
   --instance-guid GUID   Override MESEN2_INSTANCE_GUID for single-instance isolation
   --lua PATH             Lua script to load on launch
+  --play-telemetry       Opt-in: attach Scripts/Lua/play_telemetry.lua via socket (JSONL event log)
+  --no-play-telemetry    Disable play telemetry even if OOS_PLAY_TELEMETRY=1 is set
+  --telemetry-dir PATH   Play telemetry JSONL output dir (default: <home>/telemetry)
+  --telemetry-session ID Explicit play telemetry session ID (default: <instance>-<utc-ts>)
   --home PATH            MESEN2_HOME override (default: platform-specific isolated dir)
   --socket PATH          Socket path override (default: /tmp/mesen2-<instance>.sock)
   --app PATH             Mesen2 OOS.app path override
@@ -81,6 +85,9 @@ INSTANCE_GUID=""
 INSTANCE_GUID_SET=0
 SEED_PROJECT_STATES=0
 LOAD_STATE=""
+PLAY_TELEMETRY="${OOS_PLAY_TELEMETRY:-0}"
+TELEMETRY_DIR="${OOS_PLAY_TELEMETRY_DIR:-}"
+TELEMETRY_SESSION="${OOS_PLAY_TELEMETRY_SESSION_ID:-}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -104,6 +111,10 @@ while [[ $# -gt 0 ]]; do
     --reuse) REUSE=1; shift ;;
     --socket-force) SOCKET_FORCE=1; shift ;;
     --lua) LUA_SCRIPT="$2"; shift 2 ;;
+    --play-telemetry) PLAY_TELEMETRY=1; shift ;;
+    --no-play-telemetry) PLAY_TELEMETRY=0; shift ;;
+    --telemetry-dir) TELEMETRY_DIR="$2"; shift 2 ;;
+    --telemetry-session) TELEMETRY_SESSION="$2"; shift 2 ;;
     --home) HOME_DIR="$2"; HOME_DIR_SET=1; shift 2 ;;
     --socket) SOCKET_PATH="$2"; SOCKET_PATH_SET=1; shift 2 ;;
     --instance-guid) INSTANCE_GUID="$2"; INSTANCE_GUID_SET=1; shift 2 ;;
@@ -120,6 +131,11 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown arg: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+case "${PLAY_TELEMETRY}" in
+  1|true|TRUE|yes|YES) PLAY_TELEMETRY=1 ;;
+  *) PLAY_TELEMETRY=0 ;;
+esac
 
 sanitize_instance() {
   local input="$1"
@@ -485,6 +501,19 @@ export MESEN2_AGENT_TITLE="${TITLE}"
 export MESEN2_AGENT_SOURCE="${SOURCE}"
 export MESEN2_AGENT_ACTIVE=1
 
+if [[ "${PLAY_TELEMETRY}" -eq 1 ]]; then
+  if [[ -z "${TELEMETRY_DIR}" ]]; then
+    TELEMETRY_DIR="${HOME_DIR}/telemetry"
+  fi
+  if [[ -z "${TELEMETRY_SESSION}" ]]; then
+    TELEMETRY_SESSION="${INSTANCE}-$(date -u +%Y%m%dT%H%M%SZ)"
+  fi
+  mkdir -p "${TELEMETRY_DIR}"
+  export OOS_PLAY_TELEMETRY=1
+  export OOS_PLAY_TELEMETRY_DIR="${TELEMETRY_DIR}"
+  export OOS_PLAY_TELEMETRY_SESSION_ID="${TELEMETRY_SESSION}"
+fi
+
 echo "==================================="
 echo " Mesen2 OOS Isolated Instance"
 echo "==================================="
@@ -499,6 +528,9 @@ echo "Socket:   ${SOCKET_PATH}"
 echo "Binary:   ${MESEN_BIN}"
 echo "Runtime:  ${RUNTIME_NOTE}"
 echo "GUID:     ${MESEN2_INSTANCE_GUID}"
+if [[ "${PLAY_TELEMETRY}" -eq 1 ]]; then
+  echo "Telemetry: ${TELEMETRY_DIR} (session: ${TELEMETRY_SESSION})"
+fi
 echo "==================================="
 
 launch_args=()
@@ -596,12 +628,37 @@ if [[ -n "${LOAD_STATE}" ]]; then
   fi
 fi
 
+if [[ "${PLAY_TELEMETRY}" -eq 1 ]]; then
+  for _ in {1..40}; do
+    if [[ -S "${SOCKET_PATH}" ]]; then
+      break
+    fi
+    sleep 0.25
+  done
+  if [[ -S "${SOCKET_PATH}" ]]; then
+    python3 "${ROOT_DIR}/Scripts/QA/play_telemetry.py" attach \
+      --socket "${SOCKET_PATH}" \
+      --out-dir "${TELEMETRY_DIR}" \
+      --session-id "${TELEMETRY_SESSION}" \
+      --instance "${INSTANCE}" \
+      --rom "${ROM_PATH}" \
+      --source "${SOURCE}" || \
+      echo "Warning: failed to attach play telemetry on ${SOCKET_PATH}" >&2
+  else
+    echo "Warning: socket ${SOCKET_PATH} did not appear; skipped --play-telemetry" >&2
+  fi
+fi
+
 echo ""
 echo "Exports:"
 printf 'export MESEN2_HOME=%q\n' "${MESEN2_HOME}"
 printf 'export MESEN2_SOCKET_PATH=%q\n' "${MESEN2_SOCKET_PATH}"
 printf 'export MESEN2_INSTANCE=%q\n' "${MESEN2_INSTANCE}"
 printf 'export MESEN2_INSTANCE_GUID=%q\n' "${MESEN2_INSTANCE_GUID}"
+if [[ "${PLAY_TELEMETRY}" -eq 1 ]]; then
+  printf 'export OOS_PLAY_TELEMETRY_DIR=%q\n' "${TELEMETRY_DIR}"
+  printf 'export OOS_PLAY_TELEMETRY_SESSION_ID=%q\n' "${TELEMETRY_SESSION}"
+fi
 echo ""
 echo "Verify:"
 echo "  python3 ${ROOT_DIR}/Scripts/Mesen2/mesen2_client.py --socket \"${MESEN2_SOCKET_PATH}\" health"
