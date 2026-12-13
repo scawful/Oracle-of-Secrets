@@ -12,9 +12,11 @@ Verifies:
      sparkle exemption, steady arrow 256B static VRAM DMA reduction, airborne ground
      shadow priority 2 ($28/$68), fast OAM scan & NPC draw LakeSNES benchmarks
      (lakesnes-indicative pending Mesen confirmation).
-  3. Deliverable 2: OW $11 west bridge statue cleanup (`stage_ow11_bridge_statue.py`
-     dry-run/staging/protected-path guards) + real db=0x00 left-to-right bridge crossing
-     across staged oos168.sfc (and RO .yazeproj/rom when present).
+  3. Deliverable 2: Read-only OW $11 west bridge geometry verification (legacy
+     2x3 stone statue cleared; rev5 bridge open) + real db=0x00 left-to-right
+     bridge crossing across compiled/base ROM (and RO .yazeproj/rom when present).
+     The one-off `stage_ow11_bridge_statue.py` stager is retired under AGENTS.md
+     rule 1 (applied to live 2026-12-02; native edits use yaze / z3ed).
   4. Deliverable 3: Permanent KORL_Unlocked ($7EF439) in Zora Flippers & Kalyxo Boat,
      Ranch Girl pre/post-D5 curse lift, Core/sram.asm layout invariants, Eon Zora + Vasu
      + Magic Ring grant/appraisal/effects runtime, Ocarina grey icon + 0-song SFX2 $3C,
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import ctypes as C
+import hashlib
 import json
 import os
 import re
@@ -46,6 +49,7 @@ Z3ED_BIN = Path.home() / ".local" / "bin" / "z3ed"
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
 from build_receipt import EXCLUDED_DIRS, SOURCE_DIRS  # noqa: E402
+from check_org_overlap import extract_slices as _extract_org_slices, snes_to_lorom_pc as _snes_to_lorom_pc  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 
@@ -83,6 +87,182 @@ class TestBuildSourceStaging(unittest.TestCase):
             self.assertEqual({p.name for p in destination.iterdir()}, {"Core", "Oracle_main.asm"})
             self.assertEqual([p.name for p in (destination / "Core").iterdir()], ["ram.asm"])
             self.assertEqual((destination / "Core/ram.asm").read_text(), "test input")
+
+
+BANK2B_FREE_RE = re.compile(r"Bank2B Free Space:\s*(-?\d+)\s*bytes")
+RECEIPT_BANK2B_RE = re.compile(r"\$2B\s+(-?\d+)\s+B\b")
+BANK2B_MIN_FREE_BYTES = 516
+BANK2B_STREAM_START_PC = _snes_to_lorom_pc(0x2B, 0x8000)
+BANK2B_STREAM_LIMIT_PC = _snes_to_lorom_pc(0x2B, 0xE000)
+LEGACY_OW11_STATUE_TILES: tuple[tuple[int, int, int], ...] = (
+    (9, 19, 0x067B),
+    (10, 19, 0x067C),
+    (9, 20, 0x0680),
+    (10, 20, 0x0681),
+    (9, 21, 0x0686),
+    (10, 21, 0x0687),
+)
+
+
+def parse_bank2b_free_from_log(log_text: str) -> int | None:
+    """Extract Asar's Bank2B Free Space diagnostic from build output."""
+    m = BANK2B_FREE_RE.search(log_text)
+    return int(m.group(1)) if m else None
+
+
+def load_matching_bank_headroom_receipt(
+    receipt_path: Path, rom_sha256: str
+) -> tuple[int | None, dict] | None:
+    """Return (bank2b_free_bytes, check_entry) when receipt matches rom_sha256."""
+    if not receipt_path.is_file():
+        return None
+    try:
+        doc = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    out_sha = doc.get("artifacts", {}).get("output_rom", {}).get("sha256")
+    if out_sha != rom_sha256:
+        return None
+    for entry in doc.get("checks", []):
+        if entry.get("name") == "bank_headroom":
+            m = RECEIPT_BANK2B_RE.search(str(entry.get("detail", "")))
+            return (int(m.group(1)) if m else None), entry
+    return None, {}
+
+
+def compute_bank2b_free_from_sym(sym_path: Path, root: Path) -> int | None:
+    """Compute Bank $2B items-stream free bytes before $2BE000 from WLA .sym."""
+    slices = _extract_org_slices(sym_path, root, min_bank=0x2B)
+    stream = [
+        sl for sl in slices
+        if BANK2B_STREAM_START_PC <= sl.start_pc < BANK2B_STREAM_LIMIT_PC
+    ]
+    if not stream:
+        return None
+    return BANK2B_STREAM_LIMIT_PC - max(sl.end_pc for sl in stream)
+
+
+def discover_compiled_build_metadata(
+    rom_path: Path,
+    rom_bytes: bytes,
+    env: dict[str, str] | None = None,
+) -> tuple[Path | None, Path | None]:
+    """Locate build log and SHA-256-matched build receipt for a prebuilt ROM."""
+    active_env = os.environ if env is None else env
+    rom_sha = hashlib.sha256(rom_bytes).hexdigest()
+
+    env_log = active_env.get("OOS_TEST_BUILD_LOG")
+    log_path: Path | None = Path(env_log) if env_log else None
+
+    env_receipt = active_env.get("OOS_TEST_BUILD_RECEIPT")
+    receipt_path: Path | None = Path(env_receipt) if env_receipt else None
+
+    saw_sibling_receipt = False
+    if receipt_path is None:
+        for cand in (rom_path.with_suffix(".build.json"), Path(f"{rom_path}.build.json")):
+            if cand.is_file():
+                saw_sibling_receipt = True
+                if load_matching_bank_headroom_receipt(cand, rom_sha) is not None:
+                    receipt_path = cand
+                    break
+
+    if log_path is None and not (saw_sibling_receipt and receipt_path is None):
+        for cand in (rom_path.with_suffix(".asm.log"), Path(f"{rom_path}.asm.log")):
+            if cand.is_file():
+                log_path = cand
+                break
+
+    return log_path, receipt_path
+
+
+class TestBank2BHeadroomResolution(unittest.TestCase):
+    def test_parse_bank2b_free_from_log(self) -> None:
+        self.assertEqual(parse_bank2b_free_from_log("Bank2B Free Space: 525 bytes\n"), 525)
+        self.assertEqual(parse_bank2b_free_from_log("Bank2B Free Space: -4 bytes\n"), -4)
+        self.assertIsNone(parse_bank2b_free_from_log(""))
+
+    def test_matching_and_stale_receipt_discovery(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom_path = Path(tmp) / "oos168x.sfc"
+            rom_bytes = b"oracle-compiled-rom-sample"
+            rom_path.write_bytes(rom_bytes)
+            rom_sha = hashlib.sha256(rom_bytes).hexdigest()
+            receipt_path = Path(tmp) / "oos168x.build.json"
+            receipt_path.write_text(
+                json.dumps(
+                    {
+                        "artifacts": {"output_rom": {"sha256": rom_sha}},
+                        "checks": [
+                            {
+                                "name": "bank_headroom",
+                                "status": "passed",
+                                "exit_code": 0,
+                                "detail": (
+                                    "bank headroom OK: $30 1595 B, $31 1116 B, "
+                                    "$32 1214 B, $2B 525 B, $2C 1138 B, $2D 1116 B"
+                                ),
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            log_path = Path(tmp) / "oos168x.asm.log"
+            log_path.write_text("Bank2B Free Space: 525 bytes\n", encoding="utf-8")
+
+            found_log, found_receipt = discover_compiled_build_metadata(rom_path, rom_bytes, env={})
+            self.assertEqual(found_log, log_path)
+            self.assertEqual(found_receipt, receipt_path)
+            parsed = load_matching_bank_headroom_receipt(receipt_path, rom_sha)
+            self.assertIsNotNone(parsed)
+            free_b, entry = parsed
+            self.assertEqual(free_b, 525)
+            self.assertEqual(entry["status"], "passed")
+            self.assertEqual(entry["exit_code"], 0)
+
+            stale_bytes = b"different-rom-bytes"
+            stale_log, stale_receipt = discover_compiled_build_metadata(rom_path, stale_bytes, env={})
+            self.assertIsNone(stale_log)
+            self.assertIsNone(stale_receipt)
+
+    def test_compute_bank2b_free_from_sym(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sym_path = root / "oos168x.sym"
+            sym_path.write_text(
+                "\n".join(
+                    [
+                        "[source files]",
+                        "0001 00000000 Items/mock_items.asm",
+                        "0002 00000000 Sprites/Bosses/ganondorf.asm",
+                        "[addr-to-line mapping]",
+                        "2b:8000 0001:00000001",
+                        "2b:ddf2 0001:00000002",
+                        "2b:e000 0002:00000001",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(compute_bank2b_free_from_sym(sym_path, root), 525)
+
+            overrun_sym = root / "overrun.sym"
+            overrun_sym.write_text(
+                "\n".join(
+                    [
+                        "[source files]",
+                        "0001 00000000 Items/mock_items.asm",
+                        "0002 00000000 Sprites/Bosses/ganondorf.asm",
+                        "[addr-to-line mapping]",
+                        "2b:8000 0001:00000001",
+                        "2b:de05 0001:00000002",
+                        "2b:e000 0002:00000001",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(compute_bank2b_free_from_sym(overrun_sym, root), 506)
 
 
 def _lorom_pc(addr: int) -> int:
@@ -318,7 +498,10 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
     _build_stdout: str
     _work_dir: Path
     _sym_path: Path
-    _build_log_path: Path
+    _build_log_path: Path | None
+    _build_receipt_path: Path | None
+    _explicit_build_log: bool
+    _explicit_build_receipt: bool
     _lib: C.CDLL
 
     @classmethod
@@ -350,12 +533,19 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         if env_rom and env_sym and Path(env_rom).is_file() and Path(env_sym).is_file():
             rom = Path(env_rom)
             sym_path = Path(env_sym)
-            cls._build_stdout = ""
+            cls._rom = rom.read_bytes()
             cls._work_dir = ROOT
             cls._sym_path = sym_path
-            cls._build_log_path = cls._tmp_path / "asar_build.log"
-            cls._build_log_path.write_text("", encoding="utf-8")
-            cls._rom = rom.read_bytes()
+            cls._explicit_build_log = bool(os.environ.get("OOS_TEST_BUILD_LOG"))
+            cls._explicit_build_receipt = bool(os.environ.get("OOS_TEST_BUILD_RECEIPT"))
+            log_path, receipt_path = discover_compiled_build_metadata(rom, cls._rom)
+            cls._build_log_path = log_path
+            cls._build_receipt_path = receipt_path
+            cls._build_stdout = (
+                log_path.read_text(encoding="utf-8", errors="ignore")
+                if log_path is not None and log_path.is_file()
+                else ""
+            )
         else:
             work = cls._tmp_path / "src"
             stage_test_build_sources(ROOT, work)
@@ -402,6 +592,9 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
             cls._sym_path = rom.with_suffix(".sym")
             cls._build_log_path = cls._tmp_path / "asar_build.log"
             cls._build_log_path.write_text(res.stdout + "\n" + res.stderr, encoding="utf-8")
+            cls._build_receipt_path = None
+            cls._explicit_build_log = False
+            cls._explicit_build_receipt = False
             cls._rom = rom.read_bytes()
 
         sym = cls._sym_path.read_text(errors="ignore")
@@ -428,9 +621,62 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
     # 1. Bank headroom, disjoint allocations & audit invariants
     # ------------------------------------------------------------------
     def test_01_bank_and_wram_budget_invariants(self):
-        m = re.search(r"Bank2B Free Space:\s*(\d+)\s*bytes", self._build_stdout)
-        self.assertIsNotNone(m, "Missing Bank2B Free Space diagnostic")
-        self.assertGreaterEqual(int(m.group(1)), 516, "Bank $2B headroom shrank below 516 B baseline")
+        rom_sha = hashlib.sha256(self._rom).hexdigest()
+        bank2b_free: int | None = None
+        run_log_headroom_check = False
+
+        if self._explicit_build_log:
+            self.assertIsNotNone(self._build_log_path)
+            self.assertTrue(
+                self._build_log_path.is_file(),
+                f"OOS_TEST_BUILD_LOG not found: {self._build_log_path}",
+            )
+            bank2b_free = parse_bank2b_free_from_log(self._build_stdout)
+            self.assertIsNotNone(bank2b_free, "Missing Bank2B Free Space diagnostic in build log")
+            run_log_headroom_check = True
+        elif self._explicit_build_receipt:
+            self.assertIsNotNone(self._build_receipt_path)
+            self.assertTrue(
+                self._build_receipt_path.is_file(),
+                f"OOS_TEST_BUILD_RECEIPT not found: {self._build_receipt_path}",
+            )
+            parsed = load_matching_bank_headroom_receipt(self._build_receipt_path, rom_sha)
+            self.assertIsNotNone(
+                parsed,
+                f"Build receipt {self._build_receipt_path} does not match compiled ROM SHA-256",
+            )
+            bank2b_free, entry = parsed
+            self.assertEqual(entry.get("name"), "bank_headroom", f"Receipt missing bank_headroom check: {self._build_receipt_path}")
+            self.assertEqual(entry.get("status"), "passed", f"Receipt bank_headroom check failed: {entry}")
+            self.assertEqual(entry.get("exit_code"), 0, f"Receipt bank_headroom exit_code != 0: {entry}")
+            self.assertIsNotNone(bank2b_free, f"Receipt bank_headroom detail missing $2B headroom: {entry}")
+        elif self._build_receipt_path is not None and self._build_receipt_path.is_file():
+            parsed = load_matching_bank_headroom_receipt(self._build_receipt_path, rom_sha)
+            self.assertIsNotNone(
+                parsed,
+                f"Build receipt {self._build_receipt_path} does not match compiled ROM SHA-256",
+            )
+            bank2b_free, entry = parsed
+            self.assertEqual(entry.get("name"), "bank_headroom", f"Receipt missing bank_headroom check: {self._build_receipt_path}")
+            self.assertEqual(entry.get("status"), "passed", f"Receipt bank_headroom check failed: {entry}")
+            self.assertEqual(entry.get("exit_code"), 0, f"Receipt bank_headroom exit_code != 0: {entry}")
+            self.assertIsNotNone(bank2b_free, f"Receipt bank_headroom detail missing $2B headroom: {entry}")
+        elif self._build_stdout:
+            bank2b_free = parse_bank2b_free_from_log(self._build_stdout)
+            self.assertIsNotNone(bank2b_free, "Missing Bank2B Free Space diagnostic")
+            run_log_headroom_check = self._build_log_path is not None and self._build_log_path.is_file()
+        else:
+            bank2b_free = compute_bank2b_free_from_sym(self._sym_path, self._work_dir)
+            self.assertIsNotNone(
+                bank2b_free,
+                "Missing Bank2B Free Space diagnostic (no build log, matching build receipt, or Bank $2B slices in .sym)",
+            )
+
+        self.assertGreaterEqual(
+            bank2b_free,
+            BANK2B_MIN_FREE_BYTES,
+            f"Bank $2B headroom shrank below {BANK2B_MIN_FREE_BYTES} B baseline (got {bank2b_free} B)",
+        )
 
         npc_fast = self._labels["Oracle_HorseNpc_DrawFast6C"]
         scan_fast = self._labels["Oracle_Horse_FrameEndScanFast6C"]
@@ -471,11 +717,14 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
                 "--symbols", str(self._sym_path),
                 "--root", str(self._work_dir),
             ],
-            [
-                sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"),
-                "--log", str(self._build_log_path),
-            ],
         ]
+        if run_log_headroom_check and self._build_log_path is not None:
+            checks.append(
+                [
+                    sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"),
+                    "--log", str(self._build_log_path),
+                ]
+            )
         for cmd in checks:
             chk = subprocess.run(cmd, cwd=self._work_dir, capture_output=True, text=True)
             self.assertEqual(
@@ -691,48 +940,45 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         print(f"  [lakesnes-indicative (pending Mesen confirmation)] FrameEndScanFast6C={mc_scan}mc/{ins_scan}i, Sprite_HorseNPC_Long={mc_npc}mc/{ins_npc}i")
 
     # ------------------------------------------------------------------
-    # 4. Deliverable 2: OW $11 left-to-right bridge crossing & staging
+    # 4. Deliverable 2: OW $11 left-to-right bridge crossing (read-only)
     # ------------------------------------------------------------------
-    def test_04_ow11_left_to_right_bridge_crossing_and_statue_staging(self):
-        # Verify protected-path refusal (rc=3) on both shared Roms/ and .yazeproj
-        r_roms = subprocess.run(
-            [sys.executable, "Scripts/Proposals/stage_ow11_bridge_statue.py", "--stage-dir", str(MAIN_REPO / "Roms")],
-            cwd=ROOT, capture_output=True, text=True,
-        )
-        self.assertEqual(r_roms.returncode, 3)
-        r_yaze = subprocess.run(
-            [sys.executable, "Scripts/Proposals/stage_ow11_bridge_statue.py", "--stage-dir",
-             "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/staged"],
-            cwd=ROOT, capture_output=True, text=True,
-        )
-        self.assertEqual(r_yaze.returncode, 3)
-
-        # Dry-run & stage oos168.sfc into disposable TemporaryDirectory
-        stage_dir = self._tmp_path / "ow11_stage"
-        r_dry = subprocess.run(
-            [sys.executable, "Scripts/Proposals/stage_ow11_bridge_statue.py", "--rom", str(BASE_ROM), "--dry-run", "--json"],
-            cwd=ROOT, capture_output=True, text=True, check=True,
-        )
-        dry_doc = json.loads(r_dry.stdout)
-        self.assertEqual(dry_doc["status"], "legacy_statue_present")
-        self.assertEqual(len(dry_doc["pending_edits"]), 6)
-
-        subprocess.run(
-            [sys.executable, "Scripts/Proposals/stage_ow11_bridge_statue.py", "--rom", str(BASE_ROM), "--stage-dir", str(stage_dir), "--json"],
-            cwd=ROOT, capture_output=True, text=True, check=True,
-        )
-        staged_rom = stage_dir / "ow11_bridge_statue_staged.sfc"
-        rep = json.loads((stage_dir / "ow11_bridge_statue_report.json").read_text())
-        self.assertEqual(rep["applied_edits"], 6)
-        self.assertEqual(rep["post_stage"]["status"], "already_clear_legacy_bridge")
-
-        # Extract OW $11 Map16 grid from staged ROM via Scripts/Overworld/check_ow_grammar.py (RO)
-        sys.path.insert(0, str(ROOT / "Scripts/Overworld"))
+    def _assert_ow11_bridge_clear_and_crossable(
+        self,
+        rom_bytes: bytes,
+        label: str,
+        seen_grids: set[tuple[tuple[int, ...], ...]],
+    ) -> None:
+        ow_dir = str(ROOT / "Scripts/Overworld")
+        if ow_dir not in sys.path:
+            sys.path.insert(0, ow_dir)
         import check_ow_grammar as og  # noqa: E402
-        ctx = og.GrammarContext(staged_rom.read_bytes(), root=ROOT)
+
+        ctx = og.GrammarContext(rom_bytes, root=ROOT)
         grid = ctx.screen_grid(0x11)
-        self.assertEqual(grid[21][10], 0x0034, "Cleared statue corner must be grass 0x0034")
-        self.assertEqual(grid[22][11], 0x0510, "Bridge west entry at (11,22) expected")
+        legacy_left = [
+            (x, y) for x, y, expected in LEGACY_OW11_STATUE_TILES if grid[y][x] == expected
+        ]
+        self.assertEqual(
+            legacy_left, [],
+            f"{label} OW $11 still carries legacy 2x3 stone statue tile(s) at {legacy_left}",
+        )
+        self.assertEqual(
+            grid[22][12], 0x050B,
+            f"{label} OW $11 west bridge NW corner (12,22) expected 0x050B, got 0x{grid[22][12]:04X}",
+        )
+        self.assertEqual(
+            grid[23][12], 0x0510,
+            f"{label} OW $11 west bridge entry (12,23) expected 0x0510, got 0x{grid[23][12]:04X}",
+        )
+        self.assertEqual(
+            grid[24][12], 0x0510,
+            f"{label} OW $11 west bridge entry (12,24) expected 0x0510, got 0x{grid[24][12]:04X}",
+        )
+
+        grid_key = tuple(tuple(row) for row in grid)
+        if grid_key in seen_grids:
+            return
+        seen_grids.add(grid_key)
 
         # Execute REAL compiled HorseForm_ConstrainGroundInput with db=0x00 and real $0708..$070E!
         c = self._cpu()
@@ -743,14 +989,13 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
             for tx in range(32):
                 c.put16(0x7E2000 + ((ty << 6) | tx) * 2, grid[ty][tx])
 
-        # Walk Epona from west approach (x=0x200+132) across entire bridge (x=0x200+320) across multiple Y lanes!
-        for ly_start in (344, 348, 352, 360, 368):
+        for ly_start in (364, 368, 376, 384):
             c.put(0x008A, 0x11)
             c.put(0x001B, 0x00)
             c.put(0x02B2, 0x09)
-            c.put16(0x0022, 0x0200 + 132)
+            c.put16(0x0022, 0x0200 + 160)
             c.put16(0x0020, 0x0400 + ly_start)
-            for _ in range(110):
+            for _ in range(100):
                 c.put(0x00F0, 0x01)
                 c.put(0x00F2, 0x01)
                 c.put(0x002F, 0x06)
@@ -761,42 +1006,29 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
                     break
             self.assertGreaterEqual(
                 c.get16(0x0022), 0x0200 + 320,
-                f"Staged OW $11 crossing stalled at x={c.get16(0x0022)-0x200}, y={c.get16(0x0020)-0x400} from ly={ly_start}",
+                f"{label} OW $11 bridge blocked at x={c.get16(0x0022)-0x200} from ly={ly_start}",
             )
 
-        # If live yazeproj ROM is available RO, verify --dry-run == already_clear and crossing passes too
+    def test_04_ow11_left_to_right_bridge_crossing_and_statue_staging(self):
+        # Pure read-only verification of current rev5 OW $11 bridge geometry and
+        # real compiled HorseForm_ConstrainGroundInput crossing (no Python stager).
+        seen_grids: set[tuple[tuple[int, ...], ...]] = set()
+        self._assert_ow11_bridge_clear_and_crossable(self._rom, "Compiled", seen_grids)
+        if BASE_ROM.is_file():
+            self._assert_ow11_bridge_clear_and_crossable(BASE_ROM.read_bytes(), "Base", seen_grids)
         if YAZE_ROM.is_file():
-            r_yz = subprocess.run(
-                [sys.executable, "Scripts/Proposals/stage_ow11_bridge_statue.py", "--rom", str(YAZE_ROM), "--dry-run", "--json"],
-                cwd=ROOT, capture_output=True, text=True, check=True,
-            )
-            self.assertEqual(json.loads(r_yz.stdout)["status"], "already_clear")
-            y_ctx = og.GrammarContext(YAZE_ROM.read_bytes(), root=ROOT)
-            y_grid = y_ctx.screen_grid(0x11)
-            c.clear_ram()
-            for a, v in [(0x0708, 0x0400), (0x070A, 0x01F0), (0x070C, 0x0040), (0x070E, 0x003E)]:
-                c.put16(a, v)
-            for ty in range(32):
-                for tx in range(32):
-                    c.put16(0x7E2000 + ((ty << 6) | tx) * 2, y_grid[ty][tx])
-            for ly_start in (364, 368, 376, 384):
-                c.put(0x008A, 0x11)
-                c.put(0x001B, 0x00)
-                c.put(0x02B2, 0x09)
-                c.put16(0x0022, 0x0200 + 160)
-                c.put16(0x0020, 0x0400 + ly_start)
-                for _ in range(100):
-                    c.put(0x00F0, 0x01)
-                    c.put(0x00F2, 0x01)
-                    c.run_jsr(c.addr("HorseForm_ConstrainGroundInput"), db=0x00)
-                    if c.get(0x00F0) & 0x01:
-                        c.put16(0x0022, c.get16(0x0022) + 2)
-                    if c.get16(0x0022) >= 0x0200 + 320:
-                        break
-                self.assertGreaterEqual(
-                    c.get16(0x0022), 0x0200 + 320,
-                    f"Yazeproj OW $11 bridge blocked at x={c.get16(0x0022)-0x200} from ly={ly_start}",
-                )
+            self._assert_ow11_bridge_clear_and_crossable(YAZE_ROM.read_bytes(), "Yazeproj", seen_grids)
+
+    @unittest.skip(
+        "Retired under AGENTS.md rule 1 (Python ROM stagers banned/frozen): "
+        "Scripts/Proposals/stage_ow11_bridge_statue.py was a one-off pre-rev5 stager "
+        "applied to live on 2026-12-02; current rev5 base/live OW $11 is already_clear "
+        "(verified read-only in test_04). Future OW $11 tile inspection/edits are owned "
+        "by yaze or native `z3ed overworld-get-tile` / `z3ed overworld-set-tile` / "
+        "`z3ed overworld-set-tiles`."
+    )
+    def test_04b_ow11_statue_stager_retired(self):
+        raise AssertionError("Retired stager test must remain skipped under AGENTS.md rule 1")
 
     # ------------------------------------------------------------------
     # 5. Permanent KORL_Unlocked, Ranch Girl D5 curse lift & SRAM layout
