@@ -77,6 +77,15 @@ class Heartbeat(unittest.TestCase):
             hits = [f for f in sc.check_heartbeat(old[-1:], [line], NOW) if f["subject"] == "relay-goals:director"]
             self.assertEqual(len(hits), 1, line)
             self.assertIn("ValueError: ", hits[0]["detail"])
+        # Exception names that do not end in 'Error' (row 390 review follow-up 3).
+        for err in ("TimeoutExpired", "BlockingIOError", "CalledProcessError: exit 2", "KeyboardInterrupt"):
+            line = f"2026-12-13T17:25:07+00:00 [('tester', 'Active'), ('director', '{err}')]"
+            hits = [f for f in sc.check_heartbeat(old[-1:], [line], NOW) if f["subject"] == "relay-goals:director"]
+            self.assertEqual(len(hits), 1, err)
+        for ok_state in ("Active", "Ready", "Goal met", "Needs input", "Waiting for quota", "Reply received"):
+            line = f"2026-12-13T17:25:07+00:00 [('director', '{ok_state}')]"
+            self.assertEqual([f for f in sc.check_heartbeat(old[-1:], [line], NOW)
+                              if f["subject"].startswith("relay")], [], ok_state)
         healthy = ["2026-12-13T15:25:07+00:00 [('tester', 'Active'), ('director', 'Reply received')]"]
         self.assertEqual([f for f in sc.check_heartbeat(old[-1:], healthy, NOW) if f["subject"].startswith("relay")], [])
 

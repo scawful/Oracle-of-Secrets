@@ -18,7 +18,7 @@ Override with --dir PATH or OOS_COORD_DIR.
 Exit codes:
   0  ok
   1  usage/not-found error
-  2  conflict (overlapping lease/bank/WRAM or handoff already claimed)
+  2  conflict (overlapping lease/bank/WRAM, handoff already claimed, or handoff already closed)
 """
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ SCHEMA_VERSION = 1
 EXIT_CONFLICT = 2
 NEXT_ACTIONS = ("review", "fix", "land", "verify", "decision", "implement")
 LAND_STATUSES = ("ready", "blocked", "landed", "dropped")
+OPEN_HANDOFF_STATUSES = ("open", "claimed")
 
 _lease_spec = importlib.util.spec_from_file_location(
     "lane_lease", Path(__file__).with_name("lane_lease.py")
@@ -522,12 +523,36 @@ def cmd_close(args: argparse.Namespace) -> int:
     result_path = args.result_path or ""
     handoff_dir = args.handoff_dir.expanduser() if getattr(args, "handoff_dir", None) else None
     require_proof = bool(getattr(args, "require_dungeon_proof", False))
+    force = bool(getattr(args, "force", False))
     topic_blob = ""
     with locked_store(coord_dir) as (state, commit):
         h = state["handoffs"].get(args.id)
         if not h:
             print(f"Unknown handoff id: {args.id}", file=sys.stderr)
             return 1
+        current_status = h.get("status")
+        if current_status not in OPEN_HANDOFF_STATUSES and not force:
+            closed_by = h.get("closed_by") or "unknown"
+            closed_at = h.get("closed_at") or "unknown"
+            msg = (
+                f"Handoff {args.id} is already closed "
+                f"(status={current_status}, closed_by={closed_by}, closed_at={closed_at}); "
+                f"pass --force to overwrite"
+            )
+            if getattr(args, "json", False):
+                payload = {
+                    "ok": False,
+                    "reason": "already_closed",
+                    "id": args.id,
+                    "status": current_status,
+                    "closed_by": h.get("closed_by"),
+                    "closed_at": h.get("closed_at"),
+                    "message": msg,
+                }
+                print(json.dumps(payload, indent=2), file=sys.stderr)
+            else:
+                print(msg, file=sys.stderr)
+            return EXIT_CONFLICT
         topic_blob = " ".join(
             str(h.get(k) or "")
             for k in ("topic", "summary", "close_note", "result_path", "handoff_path")
@@ -564,6 +589,7 @@ def cmd_close(args: argparse.Namespace) -> int:
                 )
                 return 1
             h["dungeon_proof_path"] = str(proof_path)
+        prev_closed_by = h.get("closed_by")
         h["status"] = args.status
         h["closed_at"] = now_iso
         h["closed_by"] = args.owner
@@ -571,7 +597,18 @@ def cmd_close(args: argparse.Namespace) -> int:
             h["result_path"] = args.result_path
         if args.note:
             h["close_note"] = args.note
-        commit({"ts": now_iso, "event": "close", "id": args.id, "status": args.status, "owner": args.owner})
+        event: dict[str, Any] = {
+            "ts": now_iso,
+            "event": "close",
+            "id": args.id,
+            "status": args.status,
+            "owner": args.owner,
+        }
+        if force and current_status not in OPEN_HANDOFF_STATUSES:
+            event["forced"] = True
+            event["previous_status"] = current_status
+            event["previous_closed_by"] = prev_closed_by
+        commit(event)
     if args.json:
         print(json.dumps({"ok": True, "handoff": h}, indent=2))
     else:
@@ -817,6 +854,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--require-dungeon-proof",
         action="store_true",
         help="Always require a passing dungeon_proof receipt under --handoff-dir / handoff_path",
+    )
+    p_cl.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an already-closed handoff ticket",
     )
     p_cl.add_argument("--json", action="store_true")
 
