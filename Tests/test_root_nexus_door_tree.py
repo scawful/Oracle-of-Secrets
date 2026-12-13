@@ -16,6 +16,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_shrine_origins as tso  # noqa: E402
+from test_d3_prison_cpu import CpuMachine, load_lakesnes_lib  # noqa: E402
 
 LARGE = (0x03F0, 0x007E)
 SMALL = (0x01F0, 0x003E)
@@ -31,6 +32,7 @@ class RootNexusDoorTreeCompiledTests(unittest.TestCase):
         cls.lib = tso._get_lakesnes_lib()
         if not cls.lib:
             raise unittest.SkipTest("LakeSNES native library missing")
+        cls.cpu_lib = load_lakesnes_lib()
         cls.rom = Path(rom).read_bytes()
         cls.labels = tso._parse_wla_symbols(Path(sym))
 
@@ -58,9 +60,33 @@ class RootNexusDoorTreeCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def _resolve_exit_map(self, room_id: int) -> tuple[int, int]:
+        """Run LoadOverworldFromUnderworld ($02E4A3) through OOSX_CheckExpandedExit."""
+        m = CpuMachine(self.cpu_lib, self.rom, self.labels)
+        try:
+            m.word(0xA0, room_id)
+            stop, _ = m.run(
+                0x02E4A3,
+                p=0x30,
+                db=0x02,
+                long_return=False,
+                stop_addrs={0x02E58A, 0x02E4CE},
+            )
+            self.assertEqual(stop, 0x02E58A)
+            self.assertFalse(m.bad_writes)
+            self.assertFalse(m.mmio_writes)
+            return m.get16(0x8A), m.get16(0x040A)
+        finally:
+            m.close()
+
     def test_glade_style_doors_stay_special(self) -> None:
-        self.assertEqual(self._special(0x2A, 18, 6, SMALL), (0x17, 0x0180))
-        self.assertEqual(self._special(0x17, 26, 7, SMALL), (0x17, 0x0182))
+        maku = self._special(0x2A, 18, 6, SMALL)
+        self.assertEqual(maku, (0x17, 0x0180))
+        self.assertEqual(self._resolve_exit_map(maku[1]), (0x80, 0x80))
+
+        cove = self._special(0x17, 26, 7, SMALL)
+        self.assertEqual(cove, (0x17, 0x0182))
+        self.assertEqual(self._resolve_exit_map(cove[1]), (0x81, 0x81))
 
     def test_ow18_door_is_not_special(self) -> None:
         for screen in (0x18, 0x20):

@@ -109,8 +109,7 @@ org $0EDE29
   dw $0008, $0008, $0008, $0008
 
   ; Exit room IDs, not map numbers. $0181 also resolves to $80 (Tree House).
-  ; The $17 tree uses Cove exit #77 ($0182 -> $81). Row 2 ($0F water) is
-  ; unchanged here; its retirement (13ab73ff6) has not landed.
+  ; The $17 tree uses Cove exit #77 ($0182 -> $81). Row 2 stays disabled.
   dw $0180, $0182, $0182, $0189
 }
 
