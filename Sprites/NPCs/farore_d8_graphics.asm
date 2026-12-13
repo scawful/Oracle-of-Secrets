@@ -138,7 +138,11 @@ D8Farore_OverlayBuffer:
   JSL FaroreSwap_OverlayLinkBuffer
 .done
   PLB : PLY : PLX : PLA : PLP
+if defined("SHRINE_POWER_DARKNUT_GFX")
+  JSL ShrinePowerDarknut_OverlayBuffer
+else
   JSL IceBlock_OverlayBuffer
+endif
   RTL
 }
 
@@ -191,7 +195,11 @@ D8Farore_OverlayVram:
   JSL FaroreSwap_OverlayLinkVram
 .done
   REP #$30 : PLY : PLX : PLA : PLP
+if defined("SHRINE_POWER_DARKNUT_GFX")
+  JSL ShrinePowerDarknut_OverlayVram
+else
   JSL IceBlock_OverlayVram
+endif
   RTL
 }
 
