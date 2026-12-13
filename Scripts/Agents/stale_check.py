@@ -249,10 +249,13 @@ def check_heartbeat(lines: list[str], relay_lines: list[str], now, max_silent_mi
                            f"{streak} run(s) without a dispatch; last: {result[:120]}", streak=streak))
     if relay_lines:
         tail = relay_lines[-1]
-        # Error cells are the bare class name ('ValueError') or, after Relay QUEUE row 373,
-        # 'ValueError: <message>' (repr switches to double quotes when the message holds a ').
+        # Error cells are the bare exception class name ('ValueError', 'TimeoutExpired') or,
+        # after Relay QUEUE row 373, 'ValueError: <message>' (repr switches to double quotes
+        # when the message holds a '). Healthy states are one capitalised word or a phrase
+        # ('Active', 'Goal met'), so a CamelCase token with 2+ humps is an exception name.
         bad = [(who, err) for who, _q, err in re.findall(
-            r"\('(\w+)', (['\"])([A-Za-z]*Error(?:: (?:(?!\2).)*)?|Queue check skipped(?:(?!\2).)*|"
+            r"\('(\w+)', (['\"])((?:[A-Z][a-z]*){2,}(?:Error|Exception|Expired|Exit|Interrupt|Timeout|"
+            r"Warning|Failure|Missing|Denied|Refused)?(?:: (?:(?!\2).)*)?|Queue check skipped(?:(?!\2).)*|"
             r"Relay queue check failed)\2\)", tail)]
         if "Queue check skipped" in tail or "Relay queue check failed" in tail:
             bad.append(("relay", tail.split(" ", 1)[-1][:80]))
