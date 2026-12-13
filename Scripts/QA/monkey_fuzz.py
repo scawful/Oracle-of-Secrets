@@ -312,10 +312,15 @@ def prepare_start_state(rt: Any, spec: str, rom_bytes: bytes) -> dict[str, Any]:
         rt.boot_to_playable(use_cache=False, seed_sram=True)
     elif base.startswith("sram:"):
         srm = Path(base[5:]).expanduser()
-        rt.load_sram(srm.read_bytes())
+        sram_bytes = srm.read_bytes()
+        if not rt.load_sram(sram_bytes):
+            raise RuntimeError(
+                f"emulator rejected start SRAM {srm} "
+                f"(load_sram returned False, size={len(sram_bytes)})"
+            )
         rt.boot_to_playable(use_cache=False, seed_sram=False)
         meta["sram"] = str(srm.resolve())
-        meta["sram_sha256"] = hashlib.sha256(srm.read_bytes()).hexdigest()
+        meta["sram_sha256"] = hashlib.sha256(sram_bytes).hexdigest()
     else:
         raise ValueError(f"unknown start spec {spec!r}")
     if warp:

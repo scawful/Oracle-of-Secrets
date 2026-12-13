@@ -853,7 +853,11 @@ def cmd_capture(args) -> int:
         elif args.sram:
             blob = Path(args.sram).read_bytes()
             start.update(sram=str(args.sram), sram_sha256=hashlib.sha256(blob).hexdigest())
-            rt.load_sram(blob)
+            if not rt.load_sram(blob):
+                raise RuntimeError(
+                    f"emulator rejected capture SRAM {args.sram} "
+                    f"(load_sram returned False, size={len(blob)})"
+                )
             rt.reset(hard=True)
             if args.boot:
                 rt.boot_to_playable(slot=1, use_cache=False, seed_sram=False)

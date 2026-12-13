@@ -2244,7 +2244,12 @@ def _prepare_runtime_context(
         )
 
     if sram_path is not None:
-        rt.load_sram(sram_path.read_bytes())
+        sram_bytes = sram_path.read_bytes()
+        if not rt.load_sram(sram_bytes):
+            raise RuntimeError(
+                f"emulator rejected SRAM file {sram_path} "
+                f"(load_sram returned False, size={len(sram_bytes)})"
+            )
         rt.boot_to_playable(use_cache=False, seed_sram=False)
         if tape:
             combat_lab.apply(rt, tape)

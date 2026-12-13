@@ -7,10 +7,14 @@ injected are the known-bad frames. No emulator, no ROM.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
@@ -282,6 +286,104 @@ class RealFrame(unittest.TestCase):
         oam[first * 4 + 1] = 8
         rep = self.analyze(sc.SceneDump(**{**self.d.__dict__, "oam": bytes(oam)}))
         self.assertIn("under_hud", kinds(rep, "warn"))
+
+
+class CaptureLoadSramTests(unittest.TestCase):
+    def _run_capture(self, *, load_sram_ok: bool):
+        f = Frame()
+        f.sprite(3, 0x40, 80, 120)
+        f.obj(80, 120, 0x05)
+        dump = f.dump()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rom_path = root / "rom.sfc"
+            rom_bytes = b"\x00" * 64
+            rom_path.write_bytes(rom_bytes)
+            sram_path = root / "save.srm"
+            sram_path.write_bytes(b"\xEE" * 192)
+            out_dir = root / "out"
+
+            class _FakeCaptureRuntime:
+                def __init__(self, rb: bytes) -> None:
+                    self.rom_bytes = rb
+                    self.resets: list[bool] = []
+                    self.boot_calls: list[tuple[int, bool, bool]] = []
+                    self.steps: list[tuple[int, object]] = []
+                    self.closed = False
+
+                def __enter__(self) -> _FakeCaptureRuntime:
+                    return self
+
+                def __exit__(self, *_exc: object) -> None:
+                    self.closed = True
+
+                def load_sram(self, _blob: bytes) -> bool:
+                    return load_sram_ok
+
+                def reset(self, *, hard: bool = True) -> None:
+                    self.resets.append(hard)
+
+                def boot_to_playable(self, *, slot: int = 1, use_cache: bool = True, seed_sram: bool = True) -> None:
+                    self.boot_calls.append((slot, use_cache, seed_sram))
+
+                def step(self, frames: int, buttons: object = "") -> None:
+                    self.steps.append((frames, buttons))
+
+                def scene_dump(self) -> dict[str, object]:
+                    return {
+                        "rgba": dump.rgba,
+                        "vram": dump.vram,
+                        "cgram": dump.cgram,
+                        "oam": dump.oam,
+                        "wram": dump.wram,
+                        "save": dump.save,
+                        "ppu": dict(dump.ppu),
+                    }
+
+            holder: dict[str, _FakeCaptureRuntime] = {}
+
+            def _make_rt(rb: bytes) -> _FakeCaptureRuntime:
+                rt = _FakeCaptureRuntime(rb)
+                holder["rt"] = rt
+                return rt
+
+            args = types.SimpleNamespace(
+                rom=str(rom_path), rom_sha=None, tape=None, at="1", out=str(out_dir),
+                state=None, sram=str(sram_path), boot=True, label="test", provenance="fixture",
+                subject=None, no_placed=True, invisible=None,
+            )
+            fake_lg = types.SimpleNamespace(LakeSnesRuntime=_make_rt)
+            with mock.patch.object(sc, "SheetIndex", side_effect=lambda _rb: FakeIndex()), \
+                 mock.patch.dict(sys.modules, {"lakesnes_gauntlet": fake_lg}), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                if not load_sram_ok:
+                    with self.assertRaises(RuntimeError) as ctx:
+                        sc.cmd_capture(args)
+                    self.assertIn("load_sram returned False", str(ctx.exception))
+                    self.assertIn("size=192", str(ctx.exception))
+                    return None, holder["rt"], (out_dir / "scene_check.json").exists(), (out_dir / "f000001.scene.gz").exists()
+                rc = sc.cmd_capture(args)
+                return rc, holder["rt"], (out_dir / "scene_check.json").is_file(), (out_dir / "f000001.scene.gz").is_file()
+
+    def test_cmd_capture_sram_false_refuses_before_reset(self) -> None:
+        rc, rt, has_json, has_dump = self._run_capture(load_sram_ok=False)
+        self.assertIsNone(rc)
+        self.assertEqual(rt.resets, [])
+        self.assertEqual(rt.boot_calls, [])
+        self.assertEqual(rt.steps, [])
+        self.assertFalse(has_json)
+        self.assertFalse(has_dump)
+        self.assertTrue(rt.closed)
+
+    def test_cmd_capture_sram_true_captures_and_writes_outputs_control(self) -> None:
+        rc, rt, has_json, has_dump = self._run_capture(load_sram_ok=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(rt.resets, [True])
+        self.assertEqual(rt.boot_calls, [(1, False, False)])
+        self.assertEqual(len(rt.steps), 1)
+        self.assertTrue(has_json)
+        self.assertTrue(has_dump)
+        self.assertTrue(rt.closed)
 
 
 if __name__ == "__main__":
