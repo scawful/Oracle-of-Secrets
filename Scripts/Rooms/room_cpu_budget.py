@@ -107,12 +107,16 @@ GATE_CORRELATION_THRESHOLD = 0.60
 #   $00:8034: LDA.b $12    (2 bytes: $00:8034..$00:8035)
 #   $00:8036: BEQ $008034  (2 bytes: $00:8036..$00:8037)
 # Confirmed unchanged in Oracle by Core/fastrom_boot.asm:12 (`assert pc() == $008034`)
-# and Core/nmi_arbiter.asm:999,1016 (`JML $008034`). Masking bank bit 7 (`pc & 0x7FFFFF`)
+# and Core/nmi_arbiter.asm:991,1008 (`JML $008034`). Masking bank bit 7 (`pc & 0x7FFFFF`)
 # also matches the FastROM mirror ($80:8034..$80:8037).
 NMI_WAIT_LOOP_START = 0x008034
 NMI_WAIT_LOOP_END = 0x008037
 BIASED_SAMPLING_MODE_PREFIX = "lakesnes_frame_end_pc_trail"
 WAIT_LOOP_DOMINATED_FRAME_RATIO = 0.50
+# Majority (>=50%) wait-loop PC share across all sampled PCs catches mostly-wait
+# traces whose frames each contain a few non-wait PCs (0 pure wait-loop frames)
+# and whose sampling_mode is unknown, where unexcluded shares would be diluted >=2x.
+WAIT_LOOP_DOMINATED_PC_SHARE_RATIO = 0.50
 
 CONFIDENCE_THRESHOLDS: dict[str, dict[str, int]] = {
     "high": {"min_samples": 200, "min_active_frames": 30},
@@ -573,12 +577,14 @@ def compute_sprite_cpu_costs(
     Any sprite ID with zero attributed PC samples stays `status: "unmeasured"`
     and `median_share_per_active_instance: null` — costs are never guessed.
 
-    When `sampling_mode` starts with `lakesnes_frame_end_pc_trail` or >=50% of
+    When `sampling_mode` starts with `lakesnes_frame_end_pc_trail`, >=50% of
     non-empty sampled frames consist solely of MainGameLoop's NMI idle wait loop
-    (`$00:8034..$00:8037`), wait-loop PCs are excluded from per-frame share
-    denominators (pure wait-loop frames do not append `0.0` shares), observed
-    sprites are marked `status: "biased_sample"` with confidence capped at
-    `"low"`, and top-level `measurement_status` becomes `"biased_sample"`.
+    (`$00:8034..$00:8037`), or >=50% of all sampled PCs fall inside that wait
+    loop (`wait_loop_pc_samples / total_pc_samples`), wait-loop PCs are excluded
+    from per-frame share denominators (pure wait-loop frames do not append `0.0`
+    shares), observed sprites are marked `status: "biased_sample"` with
+    confidence capped at `"low"`, and top-level `measurement_status` becomes
+    `"biased_sample"`.
     """
     names = sprite_names if sprite_names is not None else load_sprite_names()
     if resolver is None:
@@ -594,16 +600,30 @@ def compute_sprite_cpu_costs(
     samples_list = list(frame_samples)
     nonempty_frames = 0
     pre_wait_only_frames = 0
+    pre_total_pc_samples = 0
+    pre_wait_loop_pc_samples = 0
     for s in samples_list:
         if not s.pcs:
             continue
         nonempty_frames += 1
-        if all(is_nmi_wait_loop_pc(pc) for pc in s.pcs):
+        frame_wait_pcs = sum(1 for pc in s.pcs if is_nmi_wait_loop_pc(pc))
+        pre_total_pc_samples += len(s.pcs)
+        pre_wait_loop_pc_samples += frame_wait_pcs
+        if frame_wait_pcs == len(s.pcs):
             pre_wait_only_frames += 1
 
+    wait_loop_only_frame_ratio = (
+        (pre_wait_only_frames / nonempty_frames) if nonempty_frames > 0 else 0.0
+    )
+    wait_loop_pc_share = (
+        (pre_wait_loop_pc_samples / pre_total_pc_samples) if pre_total_pc_samples > 0 else 0.0
+    )
     wait_loop_dominated = (
-        nonempty_frames > 0
-        and (pre_wait_only_frames / nonempty_frames) >= WAIT_LOOP_DOMINATED_FRAME_RATIO
+        (nonempty_frames > 0 and wait_loop_only_frame_ratio >= WAIT_LOOP_DOMINATED_FRAME_RATIO)
+        or (
+            pre_total_pc_samples > 0
+            and wait_loop_pc_share >= WAIT_LOOP_DOMINATED_PC_SHARE_RATIO
+        )
     )
     biased_sample = is_biased_sampling_mode(sampling_mode) or wait_loop_dominated
     should_exclude_wait_loop = biased_sample if exclude_wait_loop is None else bool(exclude_wait_loop)
@@ -779,6 +799,7 @@ def compute_sprite_cpu_costs(
             f"0x{NMI_WAIT_LOOP_END:06X}",
         ],
         "wait_loop_pc_samples": wait_loop_pc_samples,
+        "wait_loop_pc_share": round(wait_loop_pc_share, 6),
         "wait_loop_only_frames": wait_loop_only_frames,
         "wait_loop_excluded": bool(should_exclude_wait_loop) if total_frames_sampled > 0 else False,
         "confidence_thresholds": CONFIDENCE_THRESHOLDS,
@@ -1979,7 +2000,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         ):
             print(
                 f"error: refusing to overwrite default cost table {DEFAULT_COST_TABLE} with "
-                f"biased_sample / wait-loop-dominated data (sampling_mode={cost_doc.get('sampling_mode')!r}); "
+                "biased_sample / wait-loop-dominated data "
+                f"(sampling_mode={cost_doc.get('sampling_mode')!r}, "
+                f"wait_loop_pc_share={cost_doc.get('wait_loop_pc_share', 0.0):.3f}); "
                 "write to a scratch path or pass --allow-biased-write explicitly",
                 file=sys.stderr,
             )
