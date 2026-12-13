@@ -13,6 +13,34 @@
     "Data/graphics/dungeon_bg_sheets.json",
     "Data/graphics/snowpeak_sheet.json"
   ],
+  "matching_rules": {
+    "donor_canonical": {
+      "min_distinct_colors": 3,
+      "min_nonzero_pixels": 8,
+      "allows_flips": true,
+      "allows_palette_bijection": true
+    },
+    "vanilla_same_sheet_exact": {
+      "min_distinct_colors": 1,
+      "min_nonzero_pixels": 0,
+      "allows_flips": false,
+      "allows_palette_bijection": false,
+      "excludes_blank_and_solid": false
+    },
+    "vanilla_cross_sheet_exact": {
+      "min_distinct_colors": 2,
+      "min_nonzero_pixels": 8,
+      "allows_flips": false,
+      "allows_palette_bijection": false,
+      "excludes_blank_and_solid": true
+    },
+    "vanilla_cross_sheet_canonical": {
+      "min_distinct_colors": 3,
+      "min_nonzero_pixels": 8,
+      "allows_flips": true,
+      "allows_palette_bijection": true
+    }
+  },
   "sheets": [
     {
       "id": "spr:0x64",
@@ -4064,7 +4092,7 @@
           "end": "0x2E",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
             "sha256": "180c8df3d18f6de577dbf54919795d7131336ca8b1b46d976b5c2468b67f993d",
             "rect": [
               56,
@@ -4087,7 +4115,7 @@
           "end": "0x2F",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
             "sha256": "180c8df3d18f6de577dbf54919795d7131336ca8b1b46d976b5c2468b67f993d",
             "rect": [
               56,
@@ -4292,7 +4320,7 @@
           "end": "0x3E",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
             "sha256": "180c8df3d18f6de577dbf54919795d7131336ca8b1b46d976b5c2468b67f993d",
             "rect": [
               56,
@@ -4315,7 +4343,7 @@
           "end": "0x3F",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
             "sha256": "180c8df3d18f6de577dbf54919795d7131336ca8b1b46d976b5c2468b67f993d",
             "rect": [
               56,
@@ -15118,7 +15146,7 @@
           "end": "0x08",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               16,
@@ -15147,7 +15175,7 @@
           "end": "0x13",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               32,
@@ -15240,7 +15268,7 @@
           "end": "0x2B",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               120,
@@ -15275,7 +15303,7 @@
           "end": "0x2E",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               88,
@@ -15304,7 +15332,7 @@
           "end": "0x30",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               88,
@@ -15333,7 +15361,7 @@
           "end": "0x36",
           "class": "donor",
           "donor": {
-            "file": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+            "file": "$ORACLES_DISASM/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
             "sha256": "5c78f5b4daac60b88501048717f86ff5ca0c3f9ff4b773d3d20a94fc4eaf044f",
             "rect": [
               96,
