@@ -114,7 +114,7 @@ Menu_ItemCursorPositions:
   dw (12*64)+(10*2)     ; $1B Byrna       (row 17, col 15)
   dw (6*64)+(13*2)      ; $1C Bombchu     (row 11, col 18)
   dw (12*64)+(13*2)     ; $1D Gust Jar    (row 17, col 18)
-  dw (15*64)+(19*2)     ; $1E Garo Mask   (Equipment)
+  dw (18*64)+(16*2)     ; $1E Garo Mask   (Equipment)
   dw (6*64)+(16*2)      ; $1F Clockwork Beetle (row 11, col 21)
   dw (9*64)+(16*2)      ; $20 Switch Hook      (row 14, col 21)
   dw (12*64)+(16*2)     ; $21 Lens of Truth    (row 17, col 21)

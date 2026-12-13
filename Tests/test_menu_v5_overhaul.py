@@ -70,6 +70,9 @@ class MenuV5OverhaulTest(unittest.TestCase):
                 self.assertIsNotNone(ar, f"Unexpected cursor expression: {expr}")
                 pos_offsets.append(int(ar.group(1)) * 64 + int(ar.group(2)) * 2)
         self.assertEqual(len(pos_offsets), 34)
+        # Off-grid slots ($13..$17, $1E) must not share a cell with an active
+        # item (oracle-menu-validate --strict duplicate_component_coordinate).
+        self.assertEqual(len(set(pos_offsets)), 34, "Menu_ItemCursorPositions has duplicate cursor offsets")
 
         # Verify every active grid cell maps to exact 6x4 + Bottles coords
         # (rows [11,14,17,20], cols [6,9,12,15,18,21,24]) and stays strictly inside panel.
