@@ -790,13 +790,17 @@ def run_bg_words(
             )
 
         found = [grid[(ty + row) * GRID_TILES + tx + col] for row in range(h) for col in range(w)]
+        if len(found) != len(expected):
+            raise ValueError(
+                f"Check {label!r} word count mismatch: found {len(found)} vs expected {len(expected)}"
+            )
         differences = [
             {
                 "tile8": [tx + i % w, ty + i // w],
                 "actual": f"${actual:04X}",
                 "expected": f"${want:04X}",
             }
-            for i, (actual, want) in enumerate(zip(found, expected, strict=True))
+            for i, (actual, want) in enumerate(zip(found, expected))
             if actual != want
         ]
         total_compared += len(expected)

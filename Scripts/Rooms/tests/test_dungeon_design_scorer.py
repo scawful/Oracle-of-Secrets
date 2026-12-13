@@ -9,7 +9,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+TESTS_DIR = Path(__file__).resolve().parent
+ROOMS_DIR = TESTS_DIR.parent
+for _p in (ROOMS_DIR, TESTS_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 import alttp_room_corpus as corpus_mod
 import dungeon_design_scorer as scorer_mod
 from test_alttp_room_corpus import _make_blank_tile_rows, _synth_room_bundle
