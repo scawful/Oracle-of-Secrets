@@ -73,6 +73,10 @@ SOURCE_MANIFESTS = (
     "Data/graphics/dungeon_bg_sheets.json",
     "Data/graphics/snowpeak_sheet.json",
 )
+NON_DONOR_CATALOG_REPO_PREFIXES: tuple[str, ...] = (
+    "Data/graphics/editable",
+    "Data/graphics/npcs",
+)
 
 
 def parse_hex_int(value: Any) -> int:
@@ -858,6 +862,15 @@ def collect_donor_pngs(
     return existing, missing
 
 
+def _is_non_donor_catalog_repo_asset(path: Path, repo_root: Path) -> bool:
+    """Return True if path is a repo-owned Oracle editable/NPC asset, not an external donor."""
+    try:
+        rel = path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return False
+    return any(rel == prefix or rel.startswith(f"{prefix}/") for prefix in NON_DONOR_CATALOG_REPO_PREFIXES)
+
+
 def _collect_png_strings(
     obj: Any,
     out: list[Path],
@@ -879,17 +892,17 @@ def _collect_png_strings(
                 "png",
                 "source_png",
             ):
-                out.append(
-                    resolve_donor_path(
-                        v,
-                        repo_root,
-                        reflib=reflib,
-                        oracles_disasm=oracles_disasm,
-                        third_party=third_party,
-                        afs_project=afs_project,
-                        home=home,
-                    )
+                resolved = resolve_donor_path(
+                    v,
+                    repo_root,
+                    reflib=reflib,
+                    oracles_disasm=oracles_disasm,
+                    third_party=third_party,
+                    afs_project=afs_project,
+                    home=home,
                 )
+                if not _is_non_donor_catalog_repo_asset(resolved, repo_root):
+                    out.append(resolved)
             else:
                 _collect_png_strings(
                     v,

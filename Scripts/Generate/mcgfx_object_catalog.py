@@ -1097,6 +1097,41 @@ def resolve_catalog_path(catalog_ref: str | Path, catalog_dir: Path = DEFAULT_CA
     raise FileNotFoundError(f"Cannot resolve catalog {catalog_ref!r} under {catalog_dir}")
 
 
+_DEFAULT_WORKTREES_DIRNAME = "oracle-of-secrets-worktrees"
+
+
+def _recover_pruned_worktree_path(
+    raw: str,
+    *,
+    repo_root: Path,
+    home: Path | None = None,
+) -> str | None:
+    """Map a missing sibling-worktree path to repo-relative form if the target exists in repo_root."""
+    if raw.startswith("~/"):
+        base_home = home if home is not None else Path.home()
+        cand = base_home / raw[2:]
+    elif raw.startswith("/"):
+        cand = Path(raw)
+    else:
+        return None
+
+    if cand.exists():
+        return None
+
+    repo_resolved = repo_root.resolve()
+    worktree_dir_names = {f"{repo_resolved.name}-worktrees", _DEFAULT_WORKTREES_DIRNAME}
+    parts = cand.parts
+    for i, part in enumerate(parts):
+        if part in worktree_dir_names and i + 2 < len(parts):
+            rel_parts = parts[i + 2 :]
+            if ".." in rel_parts:
+                return None
+            rel = Path(*rel_parts)
+            if not rel.is_absolute() and (repo_resolved / rel).exists():
+                return rel.as_posix()
+    return None
+
+
 def _portabilize_catalog_path(
     raw: str,
     *,
@@ -1109,6 +1144,9 @@ def _portabilize_catalog_path(
 ) -> str:
     if not raw or raw.startswith("oracles-disasm:"):
         return raw
+    recovered = _recover_pruned_worktree_path(raw, repo_root=repo_root, home=home)
+    if recovered is not None:
+        return recovered
     return portable_donor_path(
         raw,
         repo_root,
@@ -1299,6 +1337,7 @@ def nudge_catalog_entry(
     *,
     catalog_dir: Path = DEFAULT_CATALOG_DIR,
     rebuild: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Adjust bbox (and subtile_box when present) by dx,dy,dw,dh, validate 8px grid, and rebuild PNG."""
     cpath = resolve_catalog_path(catalog_ref, catalog_dir)
@@ -1331,12 +1370,14 @@ def nudge_catalog_entry(
         "old_bbox": old_bbox,
         "new_bbox": new_bbox,
         "tile_dims": entry["tile_dims"],
+        "dry_run": dry_run,
     }
     if rebuild:
         img = rebuild_entry_image(doc, entry)
         out_png = resolve_rebuilt_png(entry)
-        out_png.parent.mkdir(parents=True, exist_ok=True)
-        img.save(out_png)
+        if not dry_run:
+            out_png.parent.mkdir(parents=True, exist_ok=True)
+            img.save(out_png)
         h_sym, v_sym = compute_pixel_symmetry(img)
         if "h_sym" in entry:
             entry["h_sym"] = h_sym
@@ -1346,7 +1387,8 @@ def nudge_catalog_entry(
         res["h_sym"] = h_sym
         res["v_sym"] = v_sym
 
-    _save_catalog_doc(cpath, doc)
+    if not dry_run:
+        _save_catalog_doc(cpath, doc)
     return res
 
 
@@ -1387,11 +1429,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-rebuild", action="store_true", help="Skip PNG rebuild on --nudge")
     ap.add_argument("--rebuild-entry", nargs=2, metavar=("CATALOG", "ID"), help="Rebuild one entry PNG from source sheet")
     ap.add_argument("--normalize-paths", action="store_true", help="Rewrite legacy absolute donor/source paths to portable form")
-    ap.add_argument("--dry-run", action="store_true", help="Report path rewrites without writing files (use with --normalize-paths)")
+    ap.add_argument("--dry-run", action="store_true", help="Report changes without writing files (use with --normalize-paths or --nudge)")
     ap.add_argument("--root", type=Path, default=REPO, help="Repository root for portable path normalization")
     ap.add_argument("--summary", action="store_true", help="Print catalog summary")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args(_preprocess_nudge_argv(argv))
+
+    if args.dry_run and not (args.normalize_paths or args.nudge):
+        ap.error("--dry-run is only supported with --normalize-paths or --nudge")
 
     if args.normalize_paths:
         res = normalize_catalog_files(
@@ -1420,8 +1465,14 @@ def main(argv: list[str] | None = None) -> int:
             _parse_int_token(dh_s),
             catalog_dir=args.dir,
             rebuild=not args.no_rebuild,
+            dry_run=args.dry_run,
         )
-        print(json.dumps(res, indent=2) if args.json else f"[ok] Nudged {res['catalog']}:{eid} {res['old_bbox']} -> {res['new_bbox']}")
+        if args.json:
+            print(json.dumps(res, indent=2))
+        elif args.dry_run:
+            print(f"[ok] dry-run: would nudge {res['catalog']}:{eid} {res['old_bbox']} -> {res['new_bbox']}")
+        else:
+            print(f"[ok] Nudged {res['catalog']}:{eid} {res['old_bbox']} -> {res['new_bbox']}")
         return 0
 
     if args.rebuild_entry:

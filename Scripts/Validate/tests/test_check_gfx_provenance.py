@@ -1189,6 +1189,62 @@ class TestCheckGfxProvenance(unittest.TestCase):
             self.assertEqual(resolved.resolve(), legacy_abs.resolve())
             self.assertTrue(any(issubclass(w.category, gp.LegacyAbsolutePathWarning) for w in caught_legacy))
 
+    def test_collect_donor_pngs_skips_repo_editable_and_npc_catalog_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo_root = base / "repo"
+            cat_dir = repo_root / "Data/graphics/mcgfx_catalog"
+            cat_dir.mkdir(parents=True)
+            fake_home = base / "home"
+            reflib = fake_home / "Zelda/ReferenceLibrary"
+
+            editable_png = repo_root / "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png"
+            npc_png = repo_root / "Data/graphics/npcs/eon_jabu_maw.png"
+            local_png = repo_root / "Data/graphics/local_donor.png"
+            ext_png = reflib / "sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png"
+            for p in (editable_png, npc_png, local_png, ext_png):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"png")
+
+            cat_doc = {
+                "schema_version": 1,
+                "sheet_inventory": {
+                    "items": [
+                        {
+                            "id": "hos_timber_a_editable",
+                            "path": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+                        },
+                        {"id": "eon_jabu_maw", "path": "Data/graphics/npcs/eon_jabu_maw.png"},
+                        {"id": "local_donor", "path": "Data/graphics/local_donor.png"},
+                        {
+                            "id": "ext_donor",
+                            "path": "$OOS_REFERENCE_LIBRARY/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+                        },
+                    ]
+                },
+                "objects": [],
+            }
+            (cat_dir / "sample_catalog.json").write_text(json.dumps(cat_doc), encoding="utf-8")
+
+            existing, missing = gp.collect_donor_pngs(
+                repo_root,
+                use_mcgfx_catalog=True,
+                reflib=reflib,
+                home=fake_home,
+            )
+            self.assertEqual(missing, [])
+            self.assertEqual({p.resolve() for p in existing}, {local_png.resolve(), ext_png.resolve()})
+
+            # Control: explicit extra_pngs are still honored even under editable/
+            existing_explicit, _ = gp.collect_donor_pngs(
+                repo_root,
+                extra_pngs=[editable_png],
+                use_mcgfx_catalog=True,
+                reflib=reflib,
+                home=fake_home,
+            )
+            self.assertIn(editable_png.resolve(), {p.resolve() for p in existing_explicit})
+
 
 if __name__ == "__main__":
     unittest.main()
