@@ -399,15 +399,18 @@
  "sync_streams": [
   {
    "remap_from": "0x00",
-   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+   "symbol": "Oracle_GlaciaEstate_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
   },
   {
    "remap_from": "0x02",
-   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+   "symbol": "Oracle_GlaciaEstate_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
   },
   {
    "remap_from": "0x0A",
-   "symbol": "Oracle_GlaciaEstate_Slot0_61"
+   "symbol": "Oracle_GlaciaEstate_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
   },
   {
    "remap_from": "0x61",
@@ -416,19 +419,23 @@
   },
   {
    "remap_from": "0x10",
-   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
   },
   {
    "remap_from": "0x11",
-   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
   },
   {
    "remap_from": "0x12",
-   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
   },
   {
    "remap_from": "0x13",
-   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
   },
   {
    "remap_from": "0x14",
@@ -437,7 +444,8 @@
   },
   {
    "remap_from": "0x15",
-   "symbol": "Oracle_GlaciaEstate_Slot2_14"
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
   },
   {
    "remap_from": "0x27",

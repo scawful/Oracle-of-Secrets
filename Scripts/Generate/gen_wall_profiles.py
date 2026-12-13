@@ -835,6 +835,18 @@ def load_kits() -> list[dict]:
                 raise SystemExit(f"{f.name}: sync_streams entry ${ss_rf:02X} needs symbol or stream_file")
             if sym is not None and (not isinstance(sym, str) or not sym.strip()):
                 raise SystemExit(f"{f.name}: sync_streams entry ${ss_rf:02X} has invalid symbol")
+            # dungeon-render resolves WallSel_KitRemap_* via kit sheet sources, but
+            # Oracle_* / other external symbols need stream_file or bind fails with
+            # "No graphics source bound for stream …".
+            if isinstance(sym, str) and sym.strip():
+                remap_ok = sym.startswith("WallSel_KitRemap_") or sym.startswith(
+                    "WallSel_SyncStream_"
+                )
+                if not remap_ok and not sf:
+                    raise SystemExit(
+                        f"{f.name}: sync_streams ${ss_rf:02X} symbol {sym} "
+                        f"needs stream_file for dungeon-render bind"
+                    )
             if sf is not None:
                 sf_path = REPO / str(sf)
                 if not sf_path.is_file():
