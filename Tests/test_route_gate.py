@@ -2,13 +2,16 @@
 """Offline tests for Scripts/QA/route_gate.py (registry, checkpoints, lag math; no emulator)."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
@@ -366,6 +369,251 @@ class FormatV2Tests(unittest.TestCase):
                    mismatch={}), v2=dict(status="complete", first_divergence=None))
         res = rg.evaluate(route, raw, None, pct=0.25, abs_frames=2, update=False, baseline_dir=Path("."))
         self.assertEqual((res["status"], res["mode"], res["lag"]), ("pass", "v2", None))
+
+
+class _FakePlanRuntime:
+    """Minimal LakeSnesRuntime double for plan_resume_points and _reopen tests."""
+
+    def __init__(self, rom_bytes: bytes, *, load_results: list[bool], mem: dict[int, int] | None = None,
+                 sram: bytes = b""):
+        self.rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
+        self._load_results = list(load_results)
+        self.mem = dict(mem or {})
+        self.sram = bytes(sram)
+        self.calls: list[tuple[str, object]] = []
+        self.closed = False
+        self.lib = types.SimpleNamespace(
+            gauntlet_read_wram8=self._read_wram8,
+            gauntlet_run_frame=self._run_frame,
+        )
+
+    def _check_open(self) -> int:
+        return 1
+
+    def _read_wram8(self, _ctx: int, addr: int) -> int:
+        return self.mem.get(addr, 0) & 0xFF
+
+    def _run_frame(self, _ctx: int, _stats: object) -> None:
+        self.mem[0x7E001A] = (self.mem.get(0x7E001A, 0) + 1) & 0xFF
+
+    def u8(self, addr: int) -> int:
+        return self.mem.get(addr, 0) & 0xFF
+
+    def u16(self, addr: int) -> int:
+        return self.u8(addr) | (self.u8(addr + 1) << 8)
+
+    def set_buttons(self, buttons: str) -> None:
+        self.calls.append(("set_buttons", buttons))
+
+    def load_sram(self, blob: bytes) -> bool:
+        self.calls.append(("load_sram", len(blob)))
+        ok = self._load_results.pop(0) if self._load_results else True
+        if ok:
+            self.sram = bytes(blob)
+        return ok
+
+    def read_sram(self) -> bytes:
+        return self.sram
+
+    def reset(self, *, hard: bool = True) -> None:
+        self.calls.append(("reset", hard))
+
+    def save_state(self) -> bytes:
+        snap = b"fake-savestate-snapshot"
+        rg.savestate_guard.register_live_snapshot(snap, rom_sha256=self.rom_sha256)
+        self.calls.append(("save_state", len(snap)))
+        return snap
+
+    def load_state(self, blob: bytes) -> None:
+        self.calls.append(("load_state", len(blob)))
+
+    def boot_to_playable(self, **kwargs) -> None:
+        self.calls.append(("boot_to_playable", kwargs))
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class LoadSramCheckTests(unittest.TestCase):
+    def _settled_mem(self) -> dict[int, int]:
+        return {
+            0x7E0010: 0x07,
+            0x7E0011: 0x00,
+            0x7E0013: 0x0F,
+            0x7E001B: 0x01,
+            0x7E0020: 472 & 0xFF,
+            0x7E0021: (472 >> 8) & 0xFF,
+            0x7E0022: 248 & 0xFF,
+            0x7E0023: (248 >> 8) & 0xFF,
+            0x7E008A: 0x36,
+            0x7E00A0: 0x98,
+            0x7E00A1: 0x00,
+            0x7E1CD8: 0x00,
+            0x7EF37A: 0x53,
+        }
+
+    def _make_plan_fixture(self, tmp: Path, *, seed_bytes: bytes = b"\x00" * 16) -> rg.Route:
+        tape = tmp / "tape.json"
+        tape.write_text(json.dumps({"inputs": [["", 3]]}))
+        seed = tmp / "seed.srm"
+        seed.write_bytes(seed_bytes)
+        return rg.Route(
+            id="plan_fixture",
+            title="plan_fixture",
+            tape_path=tape,
+            tape_key="inputs",
+            tape_order="button_frames",
+            tape_sha256=None,
+            frames=3,
+            seed_path=seed,
+            seed_sha256=None,
+            checkpoints=[rg.Checkpoint("cp1", 1, 0, {"room": {"eq": 0x98}})],
+            reopen_slot=1,
+            reopen_expect={"essences": {"eq": 0x53}},
+            slot=1,
+        )
+
+    def test_plan_resume_points_seed_load_sram_false_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            rom_bytes = b"fake-rom-seed"
+            route = self._make_plan_fixture(tmp, seed_bytes=b"\x00" * 16)
+            rt1 = _FakePlanRuntime(rom_bytes, load_results=[False], mem=self._settled_mem())
+            fake_lg = types.SimpleNamespace(LakeSnesRuntime=lambda _rom: rt1, GauntletFrameStats=ctypes.c_int)
+            with mock.patch.dict(sys.modules, {"lakesnes_gauntlet": fake_lg}):
+                with self.assertRaises(rg.RouteRefused) as ctx:
+                    rg.plan_resume_points(route, rom_bytes, tmp / "out", guard_env=None)
+            self.assertIn("load_sram", str(ctx.exception))
+            self.assertIn("size=16", str(ctx.exception))
+            self.assertEqual(rt1.calls, [("load_sram", 16)])
+            self.assertTrue(rt1.closed)
+            self.assertFalse((tmp / "out" / route.id / "plan.json").exists())
+
+    def test_plan_resume_points_restore_load_sram_false_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            rom_bytes = b"fake-rom-restore"
+            seed_bytes = b"\x00" * 16
+            saved_battery = b"\x01" * 16
+            route = self._make_plan_fixture(tmp, seed_bytes=seed_bytes)
+            rt1 = _FakePlanRuntime(rom_bytes, load_results=[True, False], mem=self._settled_mem())
+            created = []
+
+            def make_rt(_rom):
+                created.append(rt1)
+                return rt1
+
+            def fake_save_and_quit(rt):
+                rt.sram = saved_battery
+                return True
+
+            fake_lg = types.SimpleNamespace(LakeSnesRuntime=make_rt, GauntletFrameStats=ctypes.c_int)
+            with mock.patch.dict(sys.modules, {"lakesnes_gauntlet": fake_lg}):
+                with mock.patch.object(rg, "_scripted_save_and_quit", side_effect=fake_save_and_quit):
+                    with self.assertRaises(rg.RouteRefused) as ctx:
+                        rg.plan_resume_points(route, rom_bytes, tmp / "out", guard_env=None)
+            self.assertIn("restored SRAM", str(ctx.exception))
+            self.assertIn("load_sram", str(ctx.exception))
+            self.assertIn("size=16", str(ctx.exception))
+            self.assertTrue(rt1.closed)
+            self.assertEqual(len(created), 1)
+            self.assertFalse((tmp / "out" / route.id / "plan.json").exists())
+
+    def test_plan_resume_points_candidate_load_sram_false_rejects_and_true_keeps(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            rom_bytes = b"fake-rom-cand"
+            seed_bytes = b"\x00" * 16
+            saved_battery = b"\x01" * 16
+            route = self._make_plan_fixture(tmp, seed_bytes=seed_bytes)
+
+            def fake_save_and_quit(rt):
+                rt.sram = saved_battery
+                return True
+
+            # Failing example: candidate load_sram returns False -> rejected loudly, never booted or written.
+            rt1_fail = _FakePlanRuntime(rom_bytes, load_results=[True, True], mem=self._settled_mem())
+            rt2_fail = _FakePlanRuntime(rom_bytes, load_results=[False], mem=self._settled_mem())
+            rts_fail = iter([rt1_fail, rt2_fail])
+            fake_lg_fail = types.SimpleNamespace(
+                LakeSnesRuntime=lambda _rom: next(rts_fail), GauntletFrameStats=ctypes.c_int
+            )
+            with mock.patch.dict(sys.modules, {"lakesnes_gauntlet": fake_lg_fail}):
+                with mock.patch.object(rg, "_scripted_save_and_quit", side_effect=fake_save_and_quit):
+                    with mock.patch.object(rg, "_verify_resume", return_value={"status": "pass", "until": 3, "failed": []}):
+                        plan_fail = rg.plan_resume_points(route, rom_bytes, tmp / "out_fail", guard_env=None)
+            self.assertEqual(plan_fail["kept"], [])
+            self.assertEqual(len(plan_fail["rejected"]), 1)
+            rej = plan_fail["rejected"][0]
+            self.assertEqual(rej["check"], "fail")
+            self.assertIn("load_sram", rej["spawned"]["error"])
+            self.assertIn("size=16", rej["spawned"]["error"])
+            self.assertEqual(rej["mismatch"], rej["spawned"])
+            self.assertEqual(rt2_fail.calls, [("load_sram", 16)])
+            self.assertTrue(rt2_fail.closed)
+            self.assertFalse((tmp / "out_fail" / route.id / "cp1.srm").exists())
+
+            # Control: all load_sram calls return True -> candidate boots, verifies, and is kept.
+            rt1_ok = _FakePlanRuntime(rom_bytes, load_results=[True, True], mem=self._settled_mem())
+            rt2_ok = _FakePlanRuntime(rom_bytes, load_results=[True], mem=self._settled_mem())
+            rts_ok = iter([rt1_ok, rt2_ok])
+            fake_lg_ok = types.SimpleNamespace(
+                LakeSnesRuntime=lambda _rom: next(rts_ok), GauntletFrameStats=ctypes.c_int
+            )
+            with mock.patch.dict(sys.modules, {"lakesnes_gauntlet": fake_lg_ok}):
+                with mock.patch.object(rg, "_scripted_save_and_quit", side_effect=fake_save_and_quit):
+                    with mock.patch.object(rg, "_verify_resume", return_value={"status": "pass", "until": 3, "failed": []}):
+                        plan_ok = rg.plan_resume_points(route, rom_bytes, tmp / "out_ok", guard_env=None)
+            self.assertEqual(plan_ok["rejected"], [])
+            self.assertEqual(len(plan_ok["kept"]), 1)
+            self.assertEqual(plan_ok["kept"][0]["name"], "cp1")
+            self.assertTrue(any(c[0] == "boot_to_playable" for c in rt2_ok.calls))
+            self.assertEqual((tmp / "out_ok" / route.id / "cp1.srm").read_bytes(), saved_battery)
+
+    def test_reopen_load_sram_false_fails_and_true_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            rom_bytes = b"fake-rom-reopen"
+            route = self._make_plan_fixture(tmp)
+
+            # Failing example: load_sram returns False -> fail without boot_to_playable even if mem matches.
+            rt_fail = _FakePlanRuntime(rom_bytes, load_results=[False], mem=self._settled_mem())
+            fake_lg_fail = types.SimpleNamespace(LakeSnesRuntime=lambda _rom: rt_fail)
+            res_fail = rg._reopen(fake_lg_fail, rom_bytes, b"\x00" * 16, route, {})
+            self.assertEqual(res_fail["status"], "fail")
+            self.assertEqual(res_fail["slot"], 1)
+            self.assertIn("load_sram", res_fail["error"])
+            self.assertIn("size=16", res_fail["error"])
+            self.assertEqual(rt_fail.calls, [("load_sram", 16)])
+            self.assertTrue(rt_fail.closed)
+
+            status, reasons = rg.semantic_status({"checkpoints": [], "reopen": res_fail})
+            self.assertEqual(status, "fail")
+            self.assertTrue(any("load_sram" in r for r in reasons))
+            seg_eval = rg.evaluate_segment(
+                route,
+                dict(segment="00", index=0, start=0, end=3, resume=None, checkpoints=[], reopen=res_fail,
+                     events=[], end_state={}, wall_seconds=0.1),
+                None, pct=0.25, abs_frames=2,
+            )
+            self.assertEqual(seg_eval["status"], "fail")
+            self.assertTrue(any("load_sram" in r for r in seg_eval["reasons"]))
+            text = rg.format_text(
+                [dict(route=route.id, status="fail", wall_seconds=0.1, reopen=res_fail, reasons=reasons)],
+                "test.sfc",
+            )
+            self.assertIn("load_sram", text)
+
+            # Control: load_sram returns True -> boots and reads expected reopen fields.
+            rt_ok = _FakePlanRuntime(rom_bytes, load_results=[True], mem=self._settled_mem())
+            fake_lg_ok = types.SimpleNamespace(LakeSnesRuntime=lambda _rom: rt_ok)
+            res_ok = rg._reopen(fake_lg_ok, rom_bytes, b"\x00" * 0x2000, route, {})
+            self.assertEqual(res_ok["status"], "pass")
+            self.assertEqual(res_ok["observed"], {"essences": 0x53})
+            self.assertEqual(res_ok["mismatch"], {})
+            self.assertEqual(rt_ok.calls[0], ("load_sram", 0x2000))
+            self.assertEqual(rt_ok.calls[1][0], "boot_to_playable")
+            self.assertTrue(rt_ok.closed)
 
 
 if __name__ == "__main__":

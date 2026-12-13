@@ -10,6 +10,7 @@ import datetime
 from unittest.mock import patch
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -381,6 +382,165 @@ class HeavyLockTest(unittest.TestCase):
         self.assertEqual(deadline, 5400)
         self.assertIn("raised to 5400s", note)
         self.assertEqual(hl.run_cap("heavy", 0), (0, None))
+
+    # ---- run-under-lock wrapper ----
+
+    def _cli_env(self, **extra):
+        env = dict(os.environ, OOS_HEAVY_LOCK=str(hl.LOCK),
+                   OOS_HEAVY_LOCK_ARCHIVE=str(hl.ARCHIVE),
+                   OOS_BUILD_MODE_FILE=str(hl.MODE_FILE))
+        env.update(extra)
+        return env
+
+    def test_run_holds_lock_for_child_lifetime_and_releases_on_exit(self):
+        child_code = (
+            "import os, sys; "
+            "print(os.getpid(), os.environ.get('OOS_HEAVY_LOCK_LANE'), "
+            "os.environ.get('OOS_HEAVY_LOCK_OWNER_PID'), flush=True); "
+            "sys.stdin.read()"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "build",
+             "--", sys.executable, "-c", child_code],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, env=self._cli_env(),
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "child produced no output")
+            _child_pid, lane_env, owner_pid_s = line.split()
+            self.assertEqual(lane_env, "heavy")
+            self.assertEqual(int(owner_pid_s), proc.pid)
+            st = hl.status()
+            self.assertEqual(st["state"], "held")
+            self.assertEqual(st["owner"]["owner"], "runner")
+            self.assertEqual(st["owner"]["pid"], proc.pid)
+            self.assertIsNone(hl.acquire("competitor", "should wait", wait=0))
+            proc.stdin.close()
+            self.assertEqual(proc.wait(timeout=10), 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertEqual(list(hl.ARCHIVE.glob("*")), [])
+
+    def test_run_propagates_nonzero_exit_and_releases_lock(self):
+        got = subprocess.run(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "fail",
+             "--", sys.executable, "-c", "import sys; sys.exit(42)"],
+            capture_output=True, text=True, env=self._cli_env(),
+        )
+        self.assertEqual(got.returncode, 42, got.stderr)
+        self.assertEqual(hl.status()["state"], "free")
+
+    def test_run_releases_lock_when_child_is_killed(self):
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "kill-child",
+             "--", sys.executable, "-c", "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self._cli_env(),
+        )
+        try:
+            child_pid = int(proc.stdout.readline().strip())
+            self.assertEqual(hl.status()["state"], "held")
+            self.assertEqual(hl.read_owner()["pid"], proc.pid)
+            self.assertIsNone(hl.acquire("competitor", "busy", wait=0))
+            os.kill(child_pid, signal.SIGKILL)
+            self.assertEqual(proc.wait(timeout=10), 128 + signal.SIGKILL)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertEqual(list(hl.ARCHIVE.glob("*")), [])
+
+    def test_run_releases_lock_and_stops_child_on_wrapper_sigterm(self):
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "sigterm",
+             "--", sys.executable, "-c", "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self._cli_env(),
+        )
+        try:
+            child_pid = int(proc.stdout.readline().strip())
+            self.assertEqual(hl.status()["state"], "held")
+            proc.terminate()
+            self.assertEqual(proc.wait(timeout=10), 128 + signal.SIGTERM)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertIsNone(hl.process_start(child_pid))
+
+    def test_stop_child_group_escalates_to_sigkill(self):
+        child = subprocess.Popen(
+            [sys.executable, "-c",
+             "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+             "print('ready', flush=True); time.sleep(60)"],
+            stdout=subprocess.PIPE, text=True, start_new_session=True,
+        )
+        try:
+            self.assertEqual(child.stdout.readline().strip(), "ready")
+            hl._stop_child_group(child, signal.SIGTERM, term_wait=0.2)
+            self.assertEqual(child.returncode, -signal.SIGKILL)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)
+            if child.stdout is not None:
+                child.stdout.close()
+
+    def test_run_refuses_when_lock_busy_without_running_child(self):
+        token = hl.acquire("holder", "busy")
+        marker = Path(self.tmp.name) / "ran.txt"
+        try:
+            got = subprocess.run(
+                [sys.executable, str(SCRIPT), "run", "--owner", "runner", "--purpose", "blocked",
+                 "--wait", "0", "--", sys.executable, "-c",
+                 f"from pathlib import Path; Path({str(marker)!r}).write_text('ran')"],
+                capture_output=True, text=True, env=self._cli_env(),
+            )
+            self.assertEqual(got.returncode, 3)
+            self.assertFalse(marker.exists())
+            self.assertEqual(hl.read_owner()["token"], token)
+        finally:
+            hl.release(token)
+
+    def test_run_usage_exec_errors_and_flag_forwarding(self):
+        env = self._cli_env()
+        for bad in (["run", "--owner", "r", "--purpose", "p"],
+                    ["run", "--owner", "r", "--purpose", "p", "--"]):
+            got = subprocess.run([sys.executable, str(SCRIPT), *bad],
+                                 capture_output=True, text=True, env=env)
+            self.assertEqual(got.returncode, 2)
+            self.assertEqual(hl.status()["state"], "free")
+
+        missing = subprocess.run(
+            [sys.executable, str(SCRIPT), "run", "--owner", "r", "--purpose", "p",
+             "--", "/nonexistent-oos-heavy-lock-command"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(missing.returncode, 127)
+        self.assertEqual(hl.status()["state"], "free")
+
+        forwarded = subprocess.run(
+            [sys.executable, str(SCRIPT), "run", "--owner", "outer", "--purpose", "flags",
+             "--", sys.executable, "-c", "import sys; print(' '.join(sys.argv[1:]))",
+             "--owner", "inner", "--wait", "99"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(forwarded.returncode, 0, forwarded.stderr)
+        self.assertEqual(forwarded.stdout.strip(), "--owner inner --wait 99")
+        self.assertEqual(hl.status()["state"], "free")
 
 
 if __name__ == "__main__":
