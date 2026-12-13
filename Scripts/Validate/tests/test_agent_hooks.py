@@ -123,7 +123,7 @@ class CompactionTripwireTests(unittest.TestCase):
             )
             self.assertEqual(res_stop_0.stdout.strip(), "")
 
-            # 1..2 compactions -> HAND OFF NOW on both UserPromptSubmit and Stop
+            # 1..2 compactions -> checkpoint reminder (lanes hand off at 3 or 2h)
             for sid, n in (("sid1", 1), ("sid2", 2)):
                 res_up = _run_hook(
                     TRIPWIRE,
@@ -132,8 +132,7 @@ class CompactionTripwireTests(unittest.TestCase):
                     env=env,
                 )
                 up_ctx = json.loads(res_up.stdout)["hookSpecificOutput"]["additionalContext"]
-                self.assertIn(f"HAND OFF NOW: compaction #{n}", up_ctx)
-                self.assertIn("AGENTS.md rule 6", up_ctx)
+                self.assertIn(f"CHECKPOINT REMINDER: compaction #{n}", up_ctx)
 
                 res_stop = _run_hook(
                     TRIPWIRE,
@@ -141,9 +140,9 @@ class CompactionTripwireTests(unittest.TestCase):
                     {"session_id": sid, "cwd": str(cwd), "hook_event_name": "Stop"},
                     env=env,
                 )
-                self.assertIn(f"HAND OFF NOW: compaction #{n}", json.loads(res_stop.stdout)["systemMessage"])
+                self.assertIn(f"CHECKPOINT REMINDER: compaction #{n}", json.loads(res_stop.stdout)["systemMessage"])
 
-            # >=3 compactions via transcript_path -> HAND OFF NOW (OVERDUE)
+            # >=3 compactions via transcript_path -> HAND OFF NOW
             res_3 = _run_hook(
                 TRIPWIRE,
                 ["--host", "codex"],
@@ -151,7 +150,7 @@ class CompactionTripwireTests(unittest.TestCase):
                 env=env,
             )
             self.assertIn(
-                "HAND OFF NOW (OVERDUE): compaction #3",
+                "HAND OFF NOW (compaction #3",
                 json.loads(res_3.stdout)["hookSpecificOutput"]["additionalContext"],
             )
 
@@ -176,15 +175,63 @@ class CompactionTripwireTests(unittest.TestCase):
             self.assertEqual(res0.stdout.strip(), "")
 
             res1 = _run_hook(TRIPWIRE, ["--host", "claude"], {"session_id": "cl1", "cwd": str(cwd), "hook_event_name": "Stop"}, env=env)
-            self.assertIn("HAND OFF NOW: compaction #1", json.loads(res1.stdout)["systemMessage"])
+            self.assertIn("CHECKPOINT REMINDER: compaction #1", json.loads(res1.stdout)["systemMessage"])
 
             res3 = _run_hook(TRIPWIRE, ["--host", "claude"], {"session_id": "cl3", "cwd": str(cwd), "hook_event_name": "UserPromptSubmit"}, env=env)
-            self.assertIn("HAND OFF NOW (OVERDUE): compaction #3", json.loads(res3.stdout)["hookSpecificOutput"]["additionalContext"])
+            self.assertIn("HAND OFF NOW (compaction #3", json.loads(res3.stdout)["hookSpecificOutput"]["additionalContext"])
 
             # Bad JSON stdin must fail open (exit 0, no traceback)
             bad = _run_hook(TRIPWIRE, ["--host", "claude"], "{bad json", env=env)
             self.assertEqual(bad.returncode, 0)
             self.assertEqual(bad.stdout.strip(), "")
+
+
+class StandingOwnerHandoffTests(unittest.TestCase):
+    """scawful 2026-12-13: the coordinator, tester and other agents hand off consistently."""
+
+    DIRECTOR = "11111111-1111-4111-8111-111111111111"
+    TESTER = "22222222-2222-4222-8222-222222222222"
+
+    def _env(self, d: Path) -> dict[str, str]:
+        router = d / "CURRENT.md"
+        router.write_text(
+            f"| Which chat continues Justin's goal? | Claude director {self.DIRECTOR} |\n"
+            f"| Who holds the private beta controller? | Claude operator {self.TESTER} |\n",
+            encoding="utf-8",
+        )
+        sessions = d / "sessions"
+        sessions.mkdir()
+        for pid, sid, name in ((1, self.DIRECTOR, "Oracle year-end release director"),
+                               (2, self.TESTER, "Oracle private beta operator")):
+            (sessions / f"{pid}.json").write_text(json.dumps({"sessionId": sid, "kind": "bg", "name": name}))
+        return {"OOS_CLAUDE_PROJECTS_DIR": str(d / "projects"), "OOS_ORACLE_ROUTER": str(router),
+                "OOS_CLAUDE_SESSIONS_DIR": str(sessions)}
+
+    def _ctx(self, env: dict[str, str], sid: str) -> str:
+        res = _run_hook(TRIPWIRE, ["--host", "claude"], {"session_id": sid, "cwd": "/tmp",
+                        "hook_event_name": "UserPromptSubmit"}, env=env)
+        self.assertEqual(res.returncode, 0)
+        return json.loads(res.stdout)["hookSpecificOutput"]["additionalContext"] if res.stdout.strip() else ""
+
+    def test_director_hands_off_at_first_compaction_with_command(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            env = self._env(d)
+            _write_claude_session(d / "projects" / "p" / f"{self.DIRECTOR}.jsonl", self.DIRECTOR, 1)
+            ctx = self._ctx(env, self.DIRECTOR)
+            self.assertIn("HAND OFF NOW (coordinator, compaction #1; the standing director)", ctx)
+            self.assertIn(f"relay-handoff rotate --session {self.DIRECTOR} --pickup", ctx)
+
+    def test_tester_is_no_longer_exempt(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            env = self._env(d)
+            _write_claude_session(d / "projects" / "p" / f"{self.TESTER}.jsonl", self.TESTER, 1)
+            self.assertIn("CHECKPOINT REMINDER: compaction #1", self._ctx(env, self.TESTER))
+            _write_claude_session(d / "projects" / "p" / f"{self.TESTER}.jsonl", self.TESTER, 3)
+            ctx = self._ctx(env, self.TESTER)
+            self.assertIn("HAND OFF NOW (compaction #3; the standing tester)", ctx)
+            self.assertIn("relay-handoff rotate", ctx)
 
 
 class RomWriteGateTests(unittest.TestCase):
