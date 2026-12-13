@@ -32,6 +32,13 @@ PLAYABLE_MODULES = frozenset((0x07, 0x09, 0x0B))
 # (0x0E), spotlight/fall/mirror transitions (0x0F/0x10/0x11/0x15).
 GAMEPLAY_FAMILY_MODULES = frozenset((0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0E, 0x0F, 0x10, 0x11, 0x15))
 SPRITE_LOAD_MODULES = frozenset((0x06, 0x08, 0x0A))
+# Link $7E005D states (Core/ram.asm:330 LINKDO, usdasm/bank_07.asm:72-87) that
+# legitimately change $7E00EE while settled:
+#   0x01 LinkState_Pits (pit/hole fall & landing; bank_07.asm:74, 4193-4361)
+#   0x0B..0x0E LinkState_Hopping{South,Horizontally,DiagonallyUp,DiagonallyDown}OW
+#              (OW ledge jumps & cliff-to-hole drops set $EE=$02 on takeoff and
+#              STZ $EE on landing; bank_07.asm:84-87, 1967, 2052, 2216, 2698, 2987, 15243)
+PIT_OR_LEDGE_LINK_STATES = frozenset((0x01, 0x0B, 0x0C, 0x0D, 0x0E))
 
 # WRAM addresses checked per frame
 WRAM_MODULE = 0x7E0010
@@ -39,6 +46,8 @@ WRAM_SUB = 0x7E0011
 WRAM_FRAME_1A = 0x7E001A
 WRAM_INDOORS = 0x7E001B
 WRAM_TACT_STAIR = 0x7E0058
+WRAM_FALL_STATE = 0x7E005B
+WRAM_LINK_STATE = 0x7E005D
 WRAM_HDOOR = 0x7E0062
 WRAM_AREA = 0x7E008A
 WRAM_ROOM = 0x7E00A0
@@ -713,6 +722,8 @@ class FrameSnapshot:
     loaded_sprite_sheets: Sequence[int | None] | None = None
     slot_nonblank_counts: Sequence[int] | None = None
     blockset_sprite_sheets: Sequence[int | None] | None = None
+    fall_state: int = 0
+    link_state: int = 0
 
 
 @dataclass
@@ -1212,6 +1223,18 @@ class TripwireMonitor:
             )
         )
 
+    def _has_pit_or_ledge_event(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
+        return (
+            # SLIP=1 means near a pit. Only 2 and 3 independently establish a fall.
+            cur.fall_state in (2, 3)
+            or prev.fall_state in (2, 3)
+            or cur.link_state in PIT_OR_LEDGE_LINK_STATES
+            or prev.link_state in PIT_OR_LEDGE_LINK_STATES
+        )
+
+    def _has_layer_change_event(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
+        return self._has_stair_or_door_event(prev, cur) or self._has_pit_or_ledge_event(prev, cur)
+
     def _in_spc_handshake(self, cur: FrameSnapshot) -> bool:
         if is_spc_handshake_pc(cur.pc):
             return True
@@ -1422,13 +1445,13 @@ class TripwireMonitor:
                     },
                 )
 
-        # 5. $EE change without a stair/door event
+        # 5. $EE change without a stair/door/pit/ledge event
         if hit is None and cfg.enable_ee_change and prev is not None:
-            if cur.ee != prev.ee and not self._has_stair_or_door_event(prev, cur):
+            if cur.ee != prev.ee and not self._has_layer_change_event(prev, cur):
                 hit = TripwireHit(
                     name=TRIPWIRE_EE_UNEXPECTED_CHANGE,
                     frame=cur.frame,
-                    reason=f"Layer ($EE) changed {prev.ee} -> {cur.ee} without stair/door event",
+                    reason=f"Layer ($EE) changed {prev.ee} -> {cur.ee} without stair/door/pit event",
                     details={
                         "prev_ee": prev.ee,
                         "ee": cur.ee,
@@ -1436,6 +1459,10 @@ class TripwireMonitor:
                         "sub": cur.sub,
                         "room": cur.room,
                         "area": cur.area,
+                        "link_state": cur.link_state,
+                        "prev_link_state": prev.link_state,
+                        "fall_state": cur.fall_state,
+                        "prev_fall_state": prev.fall_state,
                     },
                 )
 
@@ -1558,6 +1585,8 @@ class TripwireMonitor:
                 "room": rt.u16(WRAM_ROOM),
                 "area": rt.u8(WRAM_AREA),
                 "ee": rt.u8(WRAM_LAYER_EE),
+                "fall_state": rt.u8(WRAM_FALL_STATE),
+                "link_state": rt.u8(WRAM_LINK_STATE),
                 "aa1": rt.u8(WRAM_BGSET1),
                 "hp": rt.u8(SRAM_CUR_HP),
                 "max_hp": rt.u8(SRAM_MAX_HP),
@@ -1663,6 +1692,8 @@ class TripwireMonitor:
             tact_auto_stair=rt.u8(WRAM_TACT_AUTO_STAIR),
             stair_step=rt.u8(WRAM_STAIR_STEP),
             hdoor=rt.u8(WRAM_HDOOR),
+            fall_state=rt.u8(WRAM_FALL_STATE),
+            link_state=rt.u8(WRAM_LINK_STATE),
             hp=rt.u8(SRAM_CUR_HP),
             max_hp=rt.u8(SRAM_MAX_HP),
             link_x=rt.u16(WRAM_LINK_X),

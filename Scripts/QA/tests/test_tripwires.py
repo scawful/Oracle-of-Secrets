@@ -279,6 +279,155 @@ class TestTripwireRules(unittest.TestCase):
         self.assertEqual(hit.details["prev_ee"], 0)
         self.assertEqual(hit.details["ee"], 1)
 
+    def test_ee_change_allows_village_hole_drop_and_pit_falls(self) -> None:
+        # Village cliff ledge-hop into registered hole -> room $FE
+        # (integrated-1213/tester/runs/i2/run.json, usdasm/bank_07.asm:1967,2017-2052,4342).
+        mon = tw.TripwireMonitor()
+        # Settled in Kalyxo village (OW area $23) before ledge drop.
+        self.assertIsNone(
+            mon.check_frame(tw.FrameSnapshot(frame=1, module=0x09, sub=0, area=0x23, room=0x0104, ee=0))
+        )
+        # LinkState_HoppingSouthOW ($5D=$0B) sets $EE=$02 on takeoff while module=$09, sub=0.
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(frame=2, module=0x09, sub=0, area=0x23, room=0x0104, ee=2, link_state=0x0B)
+            )
+        )
+        # Landing onto the hole sets $5D=$01 (LinkState_Pits), $5B=1 (SLIP), and STZ $EE (2 -> 0).
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(
+                    frame=3, module=0x09, sub=0, area=0x23, room=0x0104, ee=0, link_state=0x01, fall_state=1
+                )
+            )
+        )
+        # Falling into the hole ($5B=2) and transitioning via module $11 to room $FE.
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(
+                    frame=4, module=0x09, sub=0, area=0x23, room=0x0104, ee=0, link_state=0x01, fall_state=2
+                )
+            )
+        )
+        self.assertIsNone(
+            mon.check_frame(
+                tw.FrameSnapshot(
+                    frame=5, module=0x11, sub=7, area=0x00, room=0x00FE, ee=0, link_state=0x01, fall_state=3
+                )
+            )
+        )
+        self.assertIsNone(
+            mon.check_frame(tw.FrameSnapshot(frame=6, module=0x07, sub=0, area=0x00, room=0x00FE, ee=0))
+        )
+        self.assertFalse(mon.tripped)
+
+        # Horizontal/diagonal OW ledge hops ($5D=$0C/$0D/$0E) landing on solid ground ($5D=$00) pass.
+        for hop_state in (0x0C, 0x0D, 0x0E):
+            mon_hop = tw.TripwireMonitor()
+            self.assertIsNone(mon_hop.check_frame(tw.FrameSnapshot(frame=1, module=0x09, sub=0, area=0x23, ee=0)))
+            self.assertIsNone(
+                mon_hop.check_frame(
+                    tw.FrameSnapshot(frame=2, module=0x09, sub=0, area=0x23, ee=2, link_state=hop_state)
+                )
+            )
+            self.assertIsNone(
+                mon_hop.check_frame(tw.FrameSnapshot(frame=3, module=0x09, sub=0, area=0x23, ee=0, link_state=0x00))
+            )
+            self.assertFalse(mon_hop.tripped)
+
+        # Underworld pit fall changing $EE (e.g. dual-tier drop) passes.
+        mon_pit = tw.TripwireMonitor()
+        self.assertIsNone(
+            mon_pit.check_frame(
+                tw.FrameSnapshot(frame=1, module=0x07, sub=0, room=0x013B, ee=0, link_state=0x01, fall_state=2)
+            )
+        )
+        self.assertIsNone(
+            mon_pit.check_frame(
+                tw.FrameSnapshot(frame=2, module=0x07, sub=0, room=0x013B, ee=1, link_state=0x02, fall_state=0)
+            )
+        )
+        self.assertFalse(mon_pit.tripped)
+
+        # Control: unexplained $EE flip while settled on OW ($5D=0, $5B=0) still trips.
+        mon_ctrl_ow = tw.TripwireMonitor()
+        self.assertIsNone(mon_ctrl_ow.check_frame(tw.FrameSnapshot(frame=1, module=0x09, sub=0, area=0x23, ee=0)))
+        hit_ow = mon_ctrl_ow.check_frame(tw.FrameSnapshot(frame=2, module=0x09, sub=0, area=0x23, ee=2))
+        self.assertIsNotNone(hit_ow)
+        assert hit_ow is not None
+        self.assertEqual(hit_ow.name, tw.TRIPWIRE_EE_UNEXPECTED_CHANGE)
+        self.assertEqual(hit_ow.details["prev_ee"], 0)
+        self.assertEqual(hit_ow.details["ee"], 2)
+        self.assertEqual(hit_ow.details["link_state"], 0)
+        self.assertEqual(hit_ow.details["fall_state"], 0)
+
+        # Control: non-pit/non-ledge Link state (e.g. $5D=$02 recoil) does not mask $EE corruption.
+        mon_ctrl_rec = tw.TripwireMonitor()
+        self.assertIsNone(
+            mon_ctrl_rec.check_frame(tw.FrameSnapshot(frame=1, module=0x07, sub=0, room=0xCE, ee=0, link_state=0x02))
+        )
+        hit_rec = mon_ctrl_rec.check_frame(
+            tw.FrameSnapshot(frame=2, module=0x07, sub=0, room=0xCE, ee=1, link_state=0x02)
+        )
+        self.assertIsNotNone(hit_rec)
+        assert hit_rec is not None
+        self.assertEqual(hit_rec.name, tw.TRIPWIRE_EE_UNEXPECTED_CHANGE)
+
+    def test_ee_change_near_a_pit_is_not_a_fall(self) -> None:
+        # Core/ram.asm SLIP: 1 is proximity only. Keep checking ordinary walking.
+        for slip in (1, 0xFF, 2, 3):
+            with self.subTest(slip=slip):
+                mon = tw.TripwireMonitor()
+                self.assertIsNone(mon.check_frame(tw.FrameSnapshot(
+                    frame=1, module=0x07, room=0xCE, ee=0, link_state=0, fall_state=slip)))
+                hit = mon.check_frame(tw.FrameSnapshot(frame=2, module=0x07, room=0xCE, ee=1))
+                if slip in (2, 3):
+                    self.assertIsNone(hit)
+                else:
+                    self.assertIsNotNone(hit)
+                    self.assertEqual(hit.name, tw.TRIPWIRE_EE_UNEXPECTED_CHANGE)
+
+    def test_ee_pit_and_ledge_runtime_wram_reads(self) -> None:
+        rt = _FakeRuntime()
+        rt.w8(tw.WRAM_MODULE, 0x09)
+        rt.w8(tw.WRAM_SUB, 0)
+        rt.w8(tw.WRAM_AREA, 0x23)
+        rt.w16(tw.WRAM_ROOM, 0x0104)
+        mon = tw.TripwireMonitor()
+
+        # Frame 1: settled on village cliff ($EE=0, $5D=0, $5B=0).
+        rt.frames_run = 1
+        self.assertIsNone(mon.check_runtime(rt))
+
+        # Frame 2: south ledge hop takeoff ($5D=$0B, $EE=2) -> allowed.
+        rt.frames_run = 2
+        rt.w8(tw.WRAM_LINK_STATE, 0x0B)
+        rt.w8(tw.WRAM_LAYER_EE, 2)
+        self.assertIsNone(mon.check_runtime(rt))
+
+        # Frame 3: land on hole ($5D=$01, $5B=1, $EE=0) -> allowed.
+        rt.frames_run = 3
+        rt.w8(tw.WRAM_LINK_STATE, 0x01)
+        rt.w8(tw.WRAM_FALL_STATE, 1)
+        rt.w8(tw.WRAM_LAYER_EE, 0)
+        self.assertIsNone(mon.check_runtime(rt))
+
+        # Frame 4: settled back to normal ($5D=0, $5B=0, $EE=0) -> allowed.
+        rt.frames_run = 4
+        rt.w8(tw.WRAM_LINK_STATE, 0x00)
+        rt.w8(tw.WRAM_FALL_STATE, 0)
+        self.assertIsNone(mon.check_runtime(rt))
+
+        # Frame 5 (control): unexplained $EE flip with $5D=0, $5B=0 -> trips.
+        rt.frames_run = 5
+        rt.w8(tw.WRAM_LAYER_EE, 1)
+        hit = mon.check_runtime(rt)
+        self.assertIsNotNone(hit)
+        assert hit is not None
+        self.assertEqual(hit.name, tw.TRIPWIRE_EE_UNEXPECTED_CHANGE)
+        self.assertEqual(hit.details["prev_ee"], 0)
+        self.assertEqual(hit.details["ee"], 1)
+
     def test_hp_drop_configurable_threshold(self) -> None:
         mon = tw.TripwireMonitor(tw.TripwireConfig(max_hp_drop=8))  # 1 heart max
         self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07, hp=48, max_hp=48)))
