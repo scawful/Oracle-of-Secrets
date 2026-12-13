@@ -382,11 +382,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/stage_ow11_bridge_statue.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_ow51_ordinary_crossing.py",
       "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
