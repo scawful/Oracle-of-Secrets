@@ -762,6 +762,7 @@ assert (SeaZoraCast_GfxStart>>16) == ((SeaZoraCast_GfxEnd-1)>>16), "SeaZoraCast 
 ; OW Subtype Selector table (9 x 7-byte entries + $FF terminator = 64 B,
 ; $FF-filled so unlisted OW $B8 actors like LW $1E / SW $90 retain vanilla visuals).
 ; Entry format: db area_id, subtype, facing_and_flags : dw world_x, world_y
+; @table name=SeaZoraCast_OwAreaTable stride=7 terminator=$FF fields=area_id:u8,subtype:u8,facing_and_flags:u8,world_x:u16,world_y:u16 note="OW $B8 Sea Zora cast subtype selector (max 9 entries + $FF pad = 64B)"
 SeaZoraCast_OwAreaTable:
   db $A6, !Sub_SeaZora_Sentinel, $00 : dw $0E70, $0B70 ; SW $A6 (39,55) South Wreck Cove Sentinel
   ; Sea Zora region cast (Q3 A). Position = existing/added $B8 list entry (tile*16 + map origin).

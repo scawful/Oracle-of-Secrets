@@ -73,6 +73,7 @@ Menu_AddressIndex:
 ; 6x4 + Bottles cursor offsets indexed by logical item ID ($01..$22, unchanged for save compat).
 ; Absolute icon rows [11,14,17,20] -> cursor rows [6,9,12,15].
 ; Absolute icon cols [6,9,12,15,18,21,24] -> cursor cols [1,4,7,10,13,16,19].
+; @table name=Menu_ItemCursorPositions stride=2 count=34 fields=tilemap_offset:u16 note="Item menu cursor tilemap byte offsets indexed by logical item ID $01-$22"
 Menu_ItemCursorPositions:
   ; Logical IDs $01..$06
   dw menu_offset(6,1)   ; $01 Bow         (row 11, col 6)

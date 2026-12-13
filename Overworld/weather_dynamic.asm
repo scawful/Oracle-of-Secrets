@@ -55,6 +55,7 @@ Weather_Bank6DDynamicStart:
 ; their own rain ($2E, $2F). Abyss $40-$7F, special OW $80-$9F and the Lyra
 ; tail $A0-$BF stay NONE in Phase 2: the Lyra native overlay reader
 ; (Overworld/lyra_overlay_fix.asm) does not consult Weather yet.
+; @table name=Weather_BiomeClass stride=1 count=192 fields=biome_class:u8 note="Biome class per overworld area $00-$BF"
 Weather_BiomeClass:
   ;  $x0 $x1 $x2 $x3 $x4 $x5 $x6 $x7 $x8 $x9 $xA $xB $xC $xD $xE $xF
   db $01,$01,$01,$01,$01,$03,$03,$03,$01,$01,$01,$01,$01,$01,$01,$01 ; $00
@@ -78,6 +79,7 @@ assert Weather_BiomeClassEnd-Weather_BiomeClass == $C0, "Weather_BiomeClass must
 ; req_sheet is a global sprite sheet ID (SpriteBlockset byte + $73) that must
 ; be loaded in the area's active spriteset; dst must draw from that sheet.
 ; min_tier: 2 = Rain, 3 = Storm. Validated by check_sprite_sheet_compat.py.
+; @table name=Weather_SpriteSwapTable stride=4 terminator=$FF fields=req_sheet:u8,src_sprite:u8,dst_sprite:u8,min_tier:u8 note="Rain/storm overworld sprite swaps"
 Weather_SpriteSwapTable:
   db $7F, $08, $0F, $02 ; Octorok -> Octoballoon (Slot 2 sheet $7F) in rain
   db $8B, $08, $0F, $02 ; Octorok -> Octoballoon (Slot 2 sheet $8B) in rain

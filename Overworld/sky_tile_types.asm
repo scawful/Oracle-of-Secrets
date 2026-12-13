@@ -248,6 +248,7 @@ assert (SkyTileTypes_WestLanding&$FFFF)+$0201 <= $10000
 ; $1AD opens the selected arch threshold; $1E3 ($7F8/rims) is pit $20.
 ; Bridge railing/bollard chars $030 (0x8E2/8E3/8EA/8ED) and $16C/$16D (0x317)
 ; are solid $01 so Link cannot walk through north bridge rails or bridge posts into pit $20.
+; @table name=SkyTileTypes stride=1 count=512 fields=tile_type:u8 note="Selected Sky Tile8 collision table ($000-$1FF; +1 trailing M16 sentinel byte)"
 SkyTileTypes:
   db $00, $00, $00, $27, $27, $27, $00, $20, $01, $01, $01, $01, $01, $01, $01, $00 ; $000-$00F
   db $00, $00, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $64, $00, $00 ; $010-$01F
