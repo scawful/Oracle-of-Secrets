@@ -302,7 +302,7 @@ class TestOverworldTileIntegrityL324(unittest.TestCase):
                 "warning_count": 0,
                 "maps": [],
                 "findings": [
-                    {"map": "0x10", "severity": "ERROR", "code": "GFX_BLANK_NONVOID_QUAD", "message": "old"},
+                    {"map": "0x10", "severity": "ERROR", "code": "GFX_BLANK_NONVOID_QUAD", "message": "L324_BASELINED_FINDING_TEXT"},
                 ],
             }
             with mock.patch.object(coti.sic, "load_rom_bytes", return_value=b"\x00" * 64), \
@@ -322,7 +322,7 @@ class TestOverworldTileIntegrityL324(unittest.TestCase):
                 self.assertEqual(rc_write, 0)
                 self.assertIn("OOSG=v2", out_buf.getvalue())
                 self.assertIn("Ratchet", out_buf.getvalue())
-                self.assertNotIn("old", out_buf.getvalue())
+                self.assertNotIn("L324_BASELINED_FINDING_TEXT", out_buf.getvalue())
 
                 # New T16_ID_OUT_OF_RANGE finding -> exit 1 and prints [NEW ERROR]
                 rep_new = dict(fake_report)
