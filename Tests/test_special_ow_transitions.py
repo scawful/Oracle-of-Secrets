@@ -625,10 +625,13 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 f.put(0x7F0600 + 0x1C * 8 + k, b)
             f.put(0x7F1400 + 0x1B, 0x02)
             f.put(0x7F1400 + 0x1C, 0x02)
-            # PSet-only mismatch on a non-allowlisted seam: $35 (PSet $08) <-> $3D (PSet $01),
-            # identical Gfx0..7/MPal/Ov. ($33 <-> $35 is now in .ViewportSafePairs!)
+            # PSet-only mismatch: $35 (PSet $08) <-> $3D (PSet $01), identical
+            # Gfx0..7/MPal/Ov. Smooth since 2026-12-13 via .SmoothScrollBypassPairs
+            # (Loom Beach road). $38 <-> $39 keeps the non-allowlisted PSet-only control.
             f.put(0x7F1400 + 0x35, 0x08)
             f.put(0x7F1400 + 0x3D, 0x01)
+            f.put(0x7F1400 + 0x38, 0x08)
+            f.put(0x7F1400 + 0x39, 0x01)
             # Pyramid $96 cannot rebuild on $11=$01-$08.
             f.word(0x7F0400 + 0x2A * 2, 0x0096)
             # DW: $50 main sheet 0, $43 explicit animated, $5E main sheet 7.
@@ -671,8 +674,11 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x2D, 0x23, 0x02, 2, True),
                 (0x23, 0x1B, 0x08, 0, True),
                 (0x1B, 0x23, 0x04, 1, True),
-                (0x35, 0x3D, 0x04, 1, True),
-                (0x3D, 0x35, 0x08, 0, True),
+                (0x38, 0x39, 0x01, 3, True),
+                (0x39, 0x38, 0x02, 2, True),
+                # Loom Beach road bypass pairs (scawful 2026-12-13).
+                (0x35, 0x3D, 0x04, 1, False),
+                (0x3D, 0x35, 0x08, 0, False),
                 # Pyramid backdrop still mosaics.
                 (0x2A, 0x2B, 0x01, 3, True),
                 (0x2B, 0x2A, 0x02, 2, True),

@@ -36,6 +36,47 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Overworld"))
 import check_ow_grammar as g  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
+# Overworld/aux_palette_extension.asm PaletteSetLoader: sets $1F..$56 read
+# 4-byte authoring records at $45FF20; a field >= $80 keeps the loaded value.
+VANILLA_PALETTE_SETS_PC = 0x075504
+EXTENDED_PALETTE_SETS_PC = 0x22FF20  # LoROM $45:FF20
+EXTENDED_PALETTE_SET_FIRST, EXTENDED_PALETTE_SET_END = 0x1F, 0x57
+
+
+def palette_set_record(rom: bytes, ps: int) -> tuple[int, int, int]:
+    """Return (aux1, aux2, animated palette) as the game loads palette set ps."""
+    if EXTENDED_PALETTE_SET_FIRST <= ps < EXTENDED_PALETTE_SET_END:
+        base = EXTENDED_PALETTE_SETS_PC + (ps - EXTENDED_PALETTE_SET_FIRST) * 4
+        return tuple(0xFF if b >= 0x80 else b for b in rom[base:base + 3])  # type: ignore[return-value]
+    base = VANILLA_PALETTE_SETS_PC + ps * 4
+    return rom[base], rom[base + 1], rom[base + 2]
+
+
+# Aux palettes: 3 rows x 7 colors (42 bytes). $00-$13 vanilla PaletteData owaux
+# ($1BE86C); $14-$33 Aux ABI 1 records ($45F900). Aux1 fills rows 2-4, Aux2 5-7.
+VANILLA_AUX_PC, EXTENDED_AUX_PC = 0x0DE86C, 0x22F900
+EXTENDED_AUX_FIRST, EXTENDED_AUX_END = 0x14, 0x34
+
+
+def aux_palette_row(rom: bytes, index: int, row: int) -> bytes | None:
+    """Colors of one aux palette row; None when unknown ($FF keeps the loaded set)."""
+    if index >= 0x80 or not 0 <= row < 3:
+        return None
+    if index < EXTENDED_AUX_FIRST:
+        base = VANILLA_AUX_PC + index * 42
+    elif index < EXTENDED_AUX_END:
+        base = EXTENDED_AUX_PC + (index - EXTENDED_AUX_FIRST) * 42
+    else:
+        return None
+    return bytes(rom[base + row * 14: base + row * 14 + 14])
+
+
+def aux_row_differs(rom: bytes, a: int, b: int, row: int) -> bool:
+    if a == b:
+        return False
+    ra, rb = aux_palette_row(rom, a, row), aux_palette_row(rom, b, row)
+    return ra is None or rb is None or ra != rb
+
 
 def parse_viewport_safe_pairs(asm_path: Path, label: str = "ViewportSafePairs") -> list[tuple[int, int]]:
     """Extract sorted (min_parent, max_parent) byte pairs from `.ViewportSafePairs:`."""
@@ -214,9 +255,7 @@ def verify_pairs(
                     an = defs[7]
                 needed_sheets.add(an)
                 ps = md["pal_set"]
-                a1 = rom[0x075504 + ps * 4]
-                a2 = rom[0x075504 + ps * 4 + 1]
-                anp = rom[0x075504 + ps * 4 + 2]
+                a1, a2, anp = palette_set_record(rom, ps)
                 bg0 = int.from_bytes(rom[0x140000 + par * 2 : 0x140000 + par * 2 + 2], "little")
                 ov = md["overlay"]
                 if post_d4 and par == 0x1E and ov == 0x009F:
@@ -290,9 +329,9 @@ def verify_pairs(
                     cell_reasons.add(f"GFX_s{slot}({my['g8'][slot]:02X}!={other['g8'][slot]:02X})")
                 if slot == 7 and anim_diff:
                     cell_reasons.add(f"Anim({my['anim']:02X}!={other['anim']:02X})")
-                if a1_diff and hi and pr in (2, 3, 4):
+                if a1_diff and hi and pr in (2, 3, 4) and aux_row_differs(rom, my["a1"], other["a1"], pr - 2):
                     cell_reasons.add(f"Aux1({my['a1']:02X}!={other['a1']:02X})")
-                if a2_diff and hi and pr in (5, 6, 7):
+                if a2_diff and hi and pr in (5, 6, 7) and aux_row_differs(rom, my["a2"], other["a2"], pr - 5):
                     cell_reasons.add(f"Aux2({my['a2']:02X}!={other['a2']:02X})")
                 if anp_diff and (not hi) and pr == 7:
                     cell_reasons.add(f"AnimPal({my['anp']:02X}!={other['anp']:02X})")

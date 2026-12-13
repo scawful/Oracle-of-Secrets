@@ -40,7 +40,9 @@ def snes_to_pc(addr: int) -> int:
 
 
 class GateCpuHarness:
-    """Minimal LakeSnes 65816 harness for CourageGate_FrameTick."""
+    """Minimal LakeSnes 65816 harness for CourageGate_FrameTick (or tick_label)."""
+
+    tick_label = "CourageGate_FrameTick"
 
     def __init__(self, lib: C.CDLL, rom: bytes, labels: dict[str, int]):
         self.lib = lib
@@ -131,7 +133,7 @@ class GateCpuHarness:
         self.put(sp0 - 2, (sentinel_pc - 1) & 0xFF)
         c.sp = sp0 - 3
 
-        target = self.labels["CourageGate_FrameTick"] | 0x800000
+        target = self.labels[self.tick_label] | 0x800000
         c.k = (target >> 16) & 0xFF
         c.pc = target & 0xFFFF
         for _ in range(max_steps):

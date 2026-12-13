@@ -990,6 +990,13 @@ endif
   .SmoothScrollBypassPairs:
   db $23, $33   ; Wayward Village <-> Loom Beach (scawful OK 2026-12-07)
   db $33, $3A   ; Loom Beach SW page $3B <-> Lost Sea, shared coast (2026-12-10)
+  ; Loom Beach -> desert road, one beach region: $3C (parent $33) <-> $3D <-> $35.
+  ; scawful 2026-12-13: "too many mosaic transitions around loom beach".
+  ; Same main palette/overlay/animated; 0 decoded CHR differences on either seam
+  ; (check_viewport_safe_mosaics.py --discover); only palette selectors differ.
+  ; $35 <-> $36 (desert) and $2D <-> $35 (Tail Pond) keep their mosaics.
+  db $33, $3D   ; Loom Beach SE page $3C <-> south beach $3D
+  db $35, $3D   ; Beach road $35 <-> south beach $3D
   db $FF
 
   ; Sorted Light World parent-ID pairs (min, max) verified 0-conflict across
