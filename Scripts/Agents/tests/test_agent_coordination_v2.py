@@ -4,7 +4,7 @@ structured oos_coord ledger, and farm-first native_session routing.
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
@@ -253,6 +253,271 @@ class AgentCoordinationV2Tests(unittest.TestCase):
             self.assertEqual(rc_cl, 0)
             rc_rel, _ = run_coord("release", "--owner", "lane-a", "--scope", "world2", "--json")
             self.assertEqual(rc_rel, 0)
+
+    def _run_coord_capture(
+        self,
+        coord_dir: Path,
+        *argv: str,
+        now: str = "2026-12-13T19:00:00Z",
+    ) -> tuple[int, str, str]:
+        out_buf, err_buf = io.StringIO(), io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            rc = oos_coord.main(["--dir", str(coord_dir), "--now", now, *argv])
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def _create_handoff(self, coord_dir: Path, ticket_id: str) -> None:
+        rc, _, err = self._run_coord_capture(
+            coord_dir,
+            "handoff",
+            "--id",
+            ticket_id,
+            "--from",
+            "lane-a",
+            "--to",
+            "lane-b",
+            "--next",
+            "review",
+            "--topic",
+            "coord-close-guard",
+            "--summary",
+            "Verify close refuses overwriting closed tickets",
+        )
+        self.assertEqual(rc, 0, err)
+
+    def test_oos_coord_close_refuses_already_done_ticket(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-done")
+
+            rc_first, _, err_first = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-done",
+                "--owner",
+                "alice",
+                "--status",
+                "done",
+                "--note",
+                "verified complete",
+                "--result-path",
+                "scratchpad/done.md",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_first, 0, err_first)
+
+            state_path = coord_dir / "state.json"
+            events_path = coord_dir / "events.jsonl"
+            state_before = state_path.read_bytes()
+            events_before = events_path.read_bytes()
+
+            rc_dup, out_dup, err_dup = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-done",
+                "--owner",
+                "bob",
+                "--status",
+                "superseded",
+                "--note",
+                "stale sweep",
+                now="2026-12-13T19:05:00Z",
+            )
+            self.assertEqual(rc_dup, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_dup, "")
+            self.assertIn("done", err_dup)
+            self.assertIn("alice", err_dup)
+            self.assertIn("--force", err_dup)
+            self.assertEqual(state_path.read_bytes(), state_before)
+            self.assertEqual(events_path.read_bytes(), events_before)
+
+            rc_json, out_json, err_json = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-done",
+                "--owner",
+                "bob",
+                "--status",
+                "superseded",
+                "--json",
+                now="2026-12-13T19:06:00Z",
+            )
+            self.assertEqual(rc_json, oos_coord.EXIT_CONFLICT)
+            self.assertEqual(out_json, "")
+            payload = json.loads(err_json)
+            self.assertFalse(payload["ok"])
+            self.assertEqual(payload["reason"], "already_closed")
+            self.assertEqual(payload["status"], "done")
+            self.assertEqual(payload["closed_by"], "alice")
+            self.assertEqual(state_path.read_bytes(), state_before)
+            self.assertEqual(events_path.read_bytes(), events_before)
+
+    def test_oos_coord_close_refuses_already_superseded_ticket(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-sup")
+
+            rc_first, _, err_first = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-sup",
+                "--owner",
+                "director",
+                "--status",
+                "superseded",
+                "--note",
+                "replaced",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_first, 0, err_first)
+
+            state_path = coord_dir / "state.json"
+            state_before = state_path.read_bytes()
+
+            rc_second, _, err_second = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-sup",
+                "--owner",
+                "lane-b",
+                "--status",
+                "done",
+                now="2026-12-13T19:02:00Z",
+            )
+            self.assertEqual(rc_second, oos_coord.EXIT_CONFLICT)
+            self.assertIn("superseded", err_second)
+            self.assertIn("director", err_second)
+            self.assertEqual(state_path.read_bytes(), state_before)
+
+    def test_oos_coord_close_allows_open_ticket_control(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-open")
+
+            rc, out, err = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-open",
+                "--owner",
+                "carol",
+                "--status",
+                "done",
+                "--note",
+                "closed from open",
+                now="2026-12-13T19:02:00Z",
+            )
+            self.assertEqual(rc, 0, err)
+            self.assertIn("closed t-open status=done", out)
+            state = json.loads((coord_dir / "state.json").read_text(encoding="utf-8"))
+            ticket = state["handoffs"]["t-open"]
+            self.assertEqual(ticket["status"], "done")
+            self.assertEqual(ticket["closed_by"], "carol")
+            self.assertEqual(ticket["close_note"], "closed from open")
+
+    def test_oos_coord_close_allows_claimed_ticket_control(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-claimed")
+
+            rc_pu, _, err_pu = self._run_coord_capture(
+                coord_dir,
+                "pickup",
+                "--id",
+                "t-claimed",
+                "--owner",
+                "dave",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_pu, 0, err_pu)
+
+            rc_cl, out_cl, err_cl = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-claimed",
+                "--owner",
+                "eve",
+                "--status",
+                "superseded",
+                "--note",
+                "closed from claimed",
+                now="2026-12-13T19:02:00Z",
+            )
+            self.assertEqual(rc_cl, 0, err_cl)
+            self.assertIn("closed t-claimed status=superseded", out_cl)
+            state = json.loads((coord_dir / "state.json").read_text(encoding="utf-8"))
+            ticket = state["handoffs"]["t-claimed"]
+            self.assertEqual(ticket["status"], "superseded")
+            self.assertEqual(ticket["closed_by"], "eve")
+            self.assertEqual(ticket["close_note"], "closed from claimed")
+
+    def test_oos_coord_close_force_overrides_already_closed_ticket(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            coord_dir = Path(td) / "coord"
+            self._create_handoff(coord_dir, "t-force")
+
+            rc_first, _, err_first = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-force",
+                "--owner",
+                "alice",
+                "--status",
+                "done",
+                "--note",
+                "initial close",
+                now="2026-12-13T19:01:00Z",
+            )
+            self.assertEqual(rc_first, 0, err_first)
+
+            rc_force, out_force, err_force = self._run_coord_capture(
+                coord_dir,
+                "close",
+                "--id",
+                "t-force",
+                "--owner",
+                "bob",
+                "--status",
+                "superseded",
+                "--note",
+                "forced override",
+                "--force",
+                "--json",
+                now="2026-12-13T19:05:00Z",
+            )
+            self.assertEqual(rc_force, 0, err_force)
+            self.assertEqual(err_force, "")
+            data = json.loads(out_force)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["handoff"]["status"], "superseded")
+            self.assertEqual(data["handoff"]["closed_by"], "bob")
+            self.assertEqual(data["handoff"]["close_note"], "forced override")
+
+            state = json.loads((coord_dir / "state.json").read_text(encoding="utf-8"))
+            ticket = state["handoffs"]["t-force"]
+            self.assertEqual(ticket["status"], "superseded")
+            self.assertEqual(ticket["closed_by"], "bob")
+            self.assertEqual(ticket["closed_at"], "2026-12-13T19:05:00Z")
+            self.assertEqual(ticket["close_note"], "forced override")
+
+            events = [
+                json.loads(line)
+                for line in (coord_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            last_ev = events[-1]
+            self.assertEqual(last_ev["event"], "close")
+            self.assertTrue(last_ev["forced"])
+            self.assertEqual(last_ev["previous_status"], "done")
+            self.assertEqual(last_ev["previous_closed_by"], "alice")
+            self.assertEqual(last_ev["status"], "superseded")
+            self.assertEqual(last_ev["owner"], "bob")
 
     def test_native_session_farm_first_routing(self) -> None:
         fake_free = _FakeFarm({"mm": {"slots": [{"busy": False}, {"busy": True}]}})
