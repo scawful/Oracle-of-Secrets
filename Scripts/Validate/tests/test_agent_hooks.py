@@ -494,7 +494,7 @@ class RomWriteGateTests(unittest.TestCase):
             "python3 stage.py --apply --rom /Users/scawful/src/hobby/oracle-of-secrets-scratch/lane1/work.sfc",
             "python3 stage.py --apply --rom /Users/scawful/.context/projects/oracle-of-secrets/scratchpad/lane1/work.sfc",
             "python3 Scripts/Build/apply_rom_byte_patch.py --apply --rom /tmp/work.sfc",
-            "python3 Scripts/Proposals/stage_ow11_bridge_statue.py --rom /tmp/work.sfc",
+            "python3 Scripts/Proposals/stage_post_b1_night_vram_and_pits.py --rom /tmp/work.sfc",
             "python3 Scripts/QA/campaign_play.py --rom /tmp/work.sfc",
             "python3 Scripts/Overworld/check_ow_grammar.py --rom Roms/oos168x.sfc",
             'python3 -m unittest discover -s Scripts/Validate/tests -p "test_*.py"',

@@ -169,11 +169,6 @@ PROBES: dict[str, Probe] = {
         applied_check=False,
         refusal_exceptions=("RuntimeError",),
     ),
-    "stage_ow11_bridge_statue": Probe(
-        _STAGE + ("--z3ed", "{z3ed}"),
-        output="{stage}/ow11_bridge_statue_staged.sfc",
-        needs=("z3ed",),
-    ),
     "stage_ow51_ordinary_crossing": Probe(_STAGE_NAMED, needs=("z3ed",), applied_check=False),
     "stage_post_b1_night_vram_and_pits": Probe(_STAGE_NAMED),
     "stage_ranch_npcs": Probe(

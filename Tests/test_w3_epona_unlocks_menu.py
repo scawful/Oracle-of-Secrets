@@ -15,7 +15,7 @@ Verifies:
   3. Deliverable 2: Read-only OW $11 west bridge geometry verification (legacy
      2x3 stone statue cleared; rev5 bridge open) + real db=0x00 left-to-right
      bridge crossing across compiled/base ROM (and RO .yazeproj/rom when present).
-     The one-off `stage_ow11_bridge_statue.py` stager is retired under AGENTS.md
+     The one-off pre-rev5 OW $11 statue stager was deleted under AGENTS.md
      rule 1 (applied to live 2026-12-02; native edits use yaze / z3ed).
   4. Deliverable 3: Permanent KORL_Unlocked ($7EF439) in Zora Flippers & Kalyxo Boat,
      Ranch Girl pre/post-D5 curse lift, Core/sram.asm layout invariants, Eon Zora + Vasu
@@ -1018,17 +1018,6 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
             self._assert_ow11_bridge_clear_and_crossable(BASE_ROM.read_bytes(), "Base", seen_grids)
         if YAZE_ROM.is_file():
             self._assert_ow11_bridge_clear_and_crossable(YAZE_ROM.read_bytes(), "Yazeproj", seen_grids)
-
-    @unittest.skip(
-        "Retired under AGENTS.md rule 1 (Python ROM stagers banned/frozen): "
-        "Scripts/Proposals/stage_ow11_bridge_statue.py was a one-off pre-rev5 stager "
-        "applied to live on 2026-12-02; current rev5 base/live OW $11 is already_clear "
-        "(verified read-only in test_04). Future OW $11 tile inspection/edits are owned "
-        "by yaze or native `z3ed overworld-get-tile` / `z3ed overworld-set-tile` / "
-        "`z3ed overworld-set-tiles`."
-    )
-    def test_04b_ow11_statue_stager_retired(self):
-        raise AssertionError("Retired stager test must remain skipped under AGENTS.md rule 1")
 
     # ------------------------------------------------------------------
     # 5. Permanent KORL_Unlocked, Ranch Girl D5 curse lift & SRAM layout
