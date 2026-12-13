@@ -11,6 +11,23 @@ per-sheet, per-Tile8-range provenance strictly from evidence:
 Validation and ratchet modes are pure-stdlib and read-only. Literal-match population
 (--populate) reuses tile8_canonical_key and Yaze palette-strip detection from
 Scripts/Validate/check_art_preview_gate.py without duplicating canonicalization logic.
+
+Matching floor rules (also recorded under manifest["matching_rules"] by --populate):
+  - Same-sheet exact vanilla (vanilla, match_method="exact"): identical 64-pixel tile at
+    the same (global_sheet, tile_index); no floor (preserves vanilla blank/solid slots).
+  - Cross-sheet exact vanilla (vanilla, match_method="exact"): bit-for-bit identical
+    64-pixel 3bpp indices on another vanilla sheet 0..222 with no flip and no palette
+    remapping. Excludes blank and solid tiles (>=2 distinct values) and requires >=8
+    non-zero pixels (MIN_VANILLA_EXACT_DISTINCT_COLORS=2, MIN_DONOR_NONZERO_PIXELS=8).
+    Exact index identity has zero flip/bijection degrees of freedom, so 2-color non-solid
+    bevel/dither tiles qualify while sparse <8 px specks do not.
+  - Canonical bijection (donor, and cross-sheet vanilla with match_method="canonical_bijection"):
+    flip and/or palette-bijection matches require >=3 distinct values and >=8 non-zero
+    pixels (MIN_DONOR_DISTINCT_COLORS=3, MIN_DONOR_NONZERO_PIXELS=8).
+
+Portable donor paths emitted by --populate and resolved by --check-donor-hashes:
+  repo-relative, $OOS_REFERENCE_LIBRARY/, $ORACLES_DISASM/, $OOS_THIRD_PARTY/,
+  $OOS_AFS_PROJECT/, and ~/ (both $VAR/ and ${VAR}/ forms are accepted on resolution).
 """
 from __future__ import annotations
 
@@ -30,6 +47,7 @@ VALID_CLASSES = ("donor", "vanilla", "custom_approved", "unknown")
 VALID_CLASSES_SET = frozenset(VALID_CLASSES)
 VANILLA_MATCH_METHODS = frozenset({"exact", "canonical_bijection"})
 MIN_DONOR_DISTINCT_COLORS = 3
+MIN_VANILLA_EXACT_DISTINCT_COLORS = 2
 MIN_DONOR_NONZERO_PIXELS = 8
 VALID_MATCH_STRENGTHS = frozenset({"high", "medium"})
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -75,6 +93,60 @@ def tile8_has_min_donor_info(
     return distinct_values >= min_colors and nonzero_pixels >= min_nonzero_pixels
 
 
+def tile8_has_min_vanilla_exact_info(
+    tile: tuple[int, ...],
+    *,
+    min_colors: int = MIN_VANILLA_EXACT_DISTINCT_COLORS,
+    min_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
+) -> bool:
+    """Return True if an 8x8 tile qualifies for cross-sheet exact vanilla matching.
+
+    Cross-sheet exact vanilla matches require bit-for-bit identical 64-pixel 3bpp
+    indices with no flip and no palette bijection, so non-solid 2-color tiles
+    (>=2 distinct values) qualify once they have >=min_nonzero_pixels (default 8)
+    non-zero pixels. Canonical bijection matches require tile8_has_min_donor_info.
+    """
+    distinct_values, nonzero_pixels = tile8_info_metrics(tile)
+    return distinct_values >= min_colors and nonzero_pixels >= min_nonzero_pixels
+
+
+def build_matching_rules(
+    *,
+    min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
+    min_donor_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
+    min_vanilla_exact_colors: int = MIN_VANILLA_EXACT_DISTINCT_COLORS,
+) -> dict[str, Any]:
+    """Return machine-readable matching floor rules recorded in provenance.json."""
+    return {
+        "donor_canonical": {
+            "min_distinct_colors": min_donor_colors,
+            "min_nonzero_pixels": min_donor_nonzero_pixels,
+            "allows_flips": True,
+            "allows_palette_bijection": True,
+        },
+        "vanilla_same_sheet_exact": {
+            "min_distinct_colors": 1,
+            "min_nonzero_pixels": 0,
+            "allows_flips": False,
+            "allows_palette_bijection": False,
+            "excludes_blank_and_solid": False,
+        },
+        "vanilla_cross_sheet_exact": {
+            "min_distinct_colors": min_vanilla_exact_colors,
+            "min_nonzero_pixels": min_donor_nonzero_pixels,
+            "allows_flips": False,
+            "allows_palette_bijection": False,
+            "excludes_blank_and_solid": True,
+        },
+        "vanilla_cross_sheet_canonical": {
+            "min_distinct_colors": min_donor_colors,
+            "min_nonzero_pixels": min_donor_nonzero_pixels,
+            "allows_flips": True,
+            "allows_palette_bijection": True,
+        },
+    }
+
+
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -85,29 +157,108 @@ def default_reflib() -> Path:
     ).expanduser()
 
 
-def resolve_donor_path(raw: str, repo_root: Path, reflib: Path | None = None) -> Path:
-    """Resolve repo-relative, $OOS_REFERENCE_LIBRARY, ~, or absolute donor file paths."""
+def default_third_party() -> Path:
+    return Path(
+        os.environ.get("OOS_THIRD_PARTY", str(Path.home() / "src/third_party"))
+    ).expanduser()
+
+
+def default_oracles_disasm(third_party: Path | None = None) -> Path:
+    if third_party is not None:
+        return third_party / "oracles-disasm"
+    env_val = os.environ.get("ORACLES_DISASM") or os.environ.get("OOS_ORACLES_DISASM")
+    if env_val:
+        return Path(env_val).expanduser()
+    return default_third_party() / "oracles-disasm"
+
+
+def default_afs_project() -> Path:
+    return Path(
+        os.environ.get(
+            "OOS_AFS_PROJECT", str(Path.home() / ".context/projects/oracle-of-secrets")
+        )
+    ).expanduser()
+
+
+def resolve_donor_path(
+    raw: str,
+    repo_root: Path,
+    reflib: Path | None = None,
+    *,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> Path:
+    """Resolve portable ($VAR/, ${VAR}/, ~/, repo-relative) or absolute donor file paths."""
     ref = reflib if reflib is not None else default_reflib()
-    if raw.startswith("$OOS_REFERENCE_LIBRARY/"):
-        return ref / raw[len("$OOS_REFERENCE_LIBRARY/"):]
+    tp = third_party if third_party is not None else default_third_party()
+    disasm = (
+        oracles_disasm
+        if oracles_disasm is not None
+        else default_oracles_disasm(third_party=third_party)
+    )
+    afs = afs_project if afs_project is not None else default_afs_project()
+    for var_name, base_path in (
+        ("OOS_REFERENCE_LIBRARY", ref),
+        ("ORACLES_DISASM", disasm),
+        ("OOS_ORACLES_DISASM", disasm),
+        ("OOS_THIRD_PARTY", tp),
+        ("OOS_AFS_PROJECT", afs),
+    ):
+        for prefix in (f"${var_name}/", f"${{{var_name}}}/"):
+            if raw.startswith(prefix):
+                return base_path / raw[len(prefix):]
+    if home is not None and (raw == "~" or raw.startswith("~/")):
+        base_home = home.expanduser()
+        return base_home if raw == "~" else base_home / raw[2:]
     p = Path(raw).expanduser()
     if p.is_absolute():
         return p
     return repo_root / p
 
 
-def portable_donor_path(path: Path, repo_root: Path, reflib: Path | None = None) -> str:
-    """Format donor path portably (repo-relative or $OOS_REFERENCE_LIBRARY/... when possible)."""
+def portable_donor_path(
+    path: Path,
+    repo_root: Path,
+    reflib: Path | None = None,
+    *,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+) -> str:
+    """Format donor path portably (repo-relative, $VAR/..., or ~/... when possible)."""
     resolved = path.expanduser().resolve()
+    repo_res = repo_root.expanduser().resolve()
     try:
-        return resolved.relative_to(repo_root.expanduser().resolve()).as_posix()
+        rel = resolved.relative_to(repo_res)
+        if rel.parts:
+            return rel.as_posix()
     except ValueError:
         pass
     ref = (reflib if reflib is not None else default_reflib()).expanduser().resolve()
-    try:
-        return "$OOS_REFERENCE_LIBRARY/" + resolved.relative_to(ref).as_posix()
-    except ValueError:
-        pass
+    disasm = (
+        oracles_disasm
+        if oracles_disasm is not None
+        else default_oracles_disasm(third_party=third_party)
+    ).expanduser().resolve()
+    tp = (third_party if third_party is not None else default_third_party()).expanduser().resolve()
+    afs = (afs_project if afs_project is not None else default_afs_project()).expanduser().resolve()
+    home_res = (home if home is not None else Path.home()).expanduser().resolve()
+    for prefix, base in (
+        ("$OOS_REFERENCE_LIBRARY/", ref),
+        ("$ORACLES_DISASM/", disasm),
+        ("$OOS_THIRD_PARTY/", tp),
+        ("$OOS_AFS_PROJECT/", afs),
+        ("~/", home_res),
+    ):
+        try:
+            rel = resolved.relative_to(base)
+            if rel.parts:
+                return prefix + rel.as_posix()
+        except ValueError:
+            continue
     return str(resolved)
 
 
@@ -205,12 +356,65 @@ def load_expected_sheets(repo_root: Path) -> dict[str, dict[str, Any]]:
     return expected
 
 
+def _validate_matching_rules(rules: Any, *, min_donor_colors: int) -> list[str]:
+    """Validate optional top-level matching_rules metadata in provenance.json."""
+    errors: list[str] = []
+    if not isinstance(rules, dict):
+        return ["'matching_rules' must be an object"]
+    specs = (
+        ("donor_canonical", min_donor_colors, 1, None, None, None),
+        ("vanilla_same_sheet_exact", 1, 0, False, False, None),
+        ("vanilla_cross_sheet_exact", MIN_VANILLA_EXACT_DISTINCT_COLORS, 1, False, False, True),
+        ("vanilla_cross_sheet_canonical", min_donor_colors, 1, None, None, None),
+    )
+    for key, min_c, min_px, req_flips, req_bijection, req_excl_solid in specs:
+        entry = rules.get(key)
+        if not isinstance(entry, dict):
+            errors.append(f"matching_rules.{key}: must be an object")
+            continue
+        c_val = entry.get("min_distinct_colors")
+        if isinstance(c_val, bool) or not isinstance(c_val, int) or c_val < min_c:
+            errors.append(
+                f"matching_rules.{key}.min_distinct_colors: must be an integer >= {min_c}"
+            )
+        px_val = entry.get("min_nonzero_pixels")
+        if isinstance(px_val, bool) or not isinstance(px_val, int) or px_val < min_px:
+            errors.append(
+                f"matching_rules.{key}.min_nonzero_pixels: must be an integer >= {min_px}"
+            )
+        flips = entry.get("allows_flips")
+        if not isinstance(flips, bool) or (req_flips is not None and flips is not req_flips):
+            errors.append(
+                f"matching_rules.{key}.allows_flips: must be "
+                + (repr(req_flips) if req_flips is not None else "boolean")
+            )
+        bijection = entry.get("allows_palette_bijection")
+        if not isinstance(bijection, bool) or (
+            req_bijection is not None and bijection is not req_bijection
+        ):
+            errors.append(
+                f"matching_rules.{key}.allows_palette_bijection: must be "
+                + (repr(req_bijection) if req_bijection is not None else "boolean")
+            )
+        if req_excl_solid is not None:
+            excl = entry.get("excludes_blank_and_solid")
+            if excl is not req_excl_solid:
+                errors.append(
+                    f"matching_rules.{key}.excludes_blank_and_solid: must be {req_excl_solid!r}"
+                )
+    return errors
+
+
 def validate_manifest(
     manifest: Any,
     *,
     repo_root: Path | None = None,
     check_donor_hashes: bool = False,
     reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
     min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
 ) -> list[str]:
     """Validate provenance.json structure, Tile8 coverage, and evidence contracts."""
@@ -222,6 +426,12 @@ def validate_manifest(
     if manifest.get("schema_version") != 1:
         errors.append(f"Expected schema_version 1, got {manifest.get('schema_version')!r}")
 
+    if "matching_rules" in manifest:
+        errors.extend(
+            _validate_matching_rules(
+                manifest["matching_rules"], min_donor_colors=min_donor_colors
+            )
+        )
     sheets = manifest.get("sheets")
     if not isinstance(sheets, list):
         errors.append("'sheets' must be a list")
@@ -334,7 +544,15 @@ def validate_manifest(
                         f"{r_prefix}: donor.match_strength must be one of {sorted(VALID_MATCH_STRENGTHS)}"
                     )
                 if check_donor_hashes and repo_root is not None and isinstance(d_file, str) and d_file.strip():
-                    resolved = resolve_donor_path(d_file, repo_root, reflib=reflib)
+                    resolved = resolve_donor_path(
+                        d_file,
+                        repo_root,
+                        reflib=reflib,
+                        oracles_disasm=oracles_disasm,
+                        third_party=third_party,
+                        afs_project=afs_project,
+                        home=home,
+                    )
                     if not resolved.is_file():
                         errors.append(f"{r_prefix}: donor file not found: {resolved}")
                     else:
@@ -684,6 +902,10 @@ def collect_donor_pngs(
     use_donor_manifest: bool = False,
     use_mcgfx_catalog: bool = False,
     reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
 ) -> tuple[list[Path], list[str]]:
     """Collect deduplicated existing donor PNG paths from CLI, donor_manifest, and mcgfx_catalog."""
     candidates: list[Path] = []
@@ -705,7 +927,16 @@ def collect_donor_pngs(
         if cat_dir.is_dir():
             for cat_file in sorted(cat_dir.glob("*.json")):
                 data = _load_json(cat_file)
-                _collect_png_strings(data, candidates, repo_root, reflib=reflib)
+                _collect_png_strings(
+                    data,
+                    candidates,
+                    repo_root,
+                    reflib=reflib,
+                    oracles_disasm=oracles_disasm,
+                    third_party=third_party,
+                    afs_project=afs_project,
+                    home=home,
+                )
 
     existing: list[Path] = []
     missing: list[str] = []
@@ -723,7 +954,15 @@ def collect_donor_pngs(
 
 
 def _collect_png_strings(
-    obj: Any, out: list[Path], repo_root: Path, *, reflib: Path | None = None
+    obj: Any,
+    out: list[Path],
+    repo_root: Path,
+    *,
+    reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
 ) -> None:
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -735,12 +974,40 @@ def _collect_png_strings(
                 "png",
                 "source_png",
             ):
-                out.append(resolve_donor_path(v, repo_root, reflib=reflib))
+                out.append(
+                    resolve_donor_path(
+                        v,
+                        repo_root,
+                        reflib=reflib,
+                        oracles_disasm=oracles_disasm,
+                        third_party=third_party,
+                        afs_project=afs_project,
+                        home=home,
+                    )
+                )
             else:
-                _collect_png_strings(v, out, repo_root, reflib=reflib)
+                _collect_png_strings(
+                    v,
+                    out,
+                    repo_root,
+                    reflib=reflib,
+                    oracles_disasm=oracles_disasm,
+                    third_party=third_party,
+                    afs_project=afs_project,
+                    home=home,
+                )
     elif isinstance(obj, list):
         for item in obj:
-            _collect_png_strings(item, out, repo_root, reflib=reflib)
+            _collect_png_strings(
+                item,
+                out,
+                repo_root,
+                reflib=reflib,
+                oracles_disasm=oracles_disasm,
+                third_party=third_party,
+                afs_project=afs_project,
+                home=home,
+            )
 
 
 def index_donor_pngs(
@@ -748,6 +1015,10 @@ def index_donor_pngs(
     *,
     repo_root: Path,
     reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
     min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
     min_donor_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
 ) -> tuple[dict[tuple[int, ...], list[dict[str, Any]]], dict[str, Any]]:
@@ -765,7 +1036,15 @@ def index_donor_pngs(
 
     for path in donor_paths:
         file_sha = sha256_file(path)
-        rel_str = portable_donor_path(path, repo_root, reflib=reflib)
+        rel_str = portable_donor_path(
+            path,
+            repo_root,
+            reflib=reflib,
+            oracles_disasm=oracles_disasm,
+            third_party=third_party,
+            afs_project=afs_project,
+            home=home,
+        )
         files_indexed += 1
         with Image.open(path) as im:
             w, h = im.size
@@ -903,20 +1182,23 @@ def index_donor_pngs(
     return index, stats
 
 
-def index_vanilla_rom(
-    vanilla_rom_path: Path,
+def build_vanilla_index(
+    sheets: dict[int, list[tuple[int, ...]]],
+    rom_sha256: str,
     *,
     min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
     min_donor_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
 ) -> dict[str, Any]:
-    """Decode vanilla ALTTP sheets 0..222 read-only for exact/canonical provenance matching."""
+    """Build cross-sheet exact and canonical lookup indexes from decoded vanilla sheets.
+
+    Cross-sheet exact matches require identical 64-pixel indices (no flip/remapping)
+    on non-blank, non-solid tiles meeting tile8_has_min_vanilla_exact_info (>=2
+    distinct values, >=min_donor_nonzero_pixels). Cross-sheet canonical matches
+    require tile8_has_min_donor_info (>=min_donor_colors, >=min_donor_nonzero_pixels).
+    """
     _ensure_repo_imports()
     import check_art_preview_gate as gate  # noqa: E402
-    import scene_intent_common as sic  # noqa: E402
 
-    rom_bytes = sic.load_rom_bytes(vanilla_rom_path)
-    rom_sha = sha256_file(vanilla_rom_path)
-    sheets = sic.decode_sheet_chars(rom_bytes, range(sic.VANILLA_SHEET_COUNT))
     solid_key = (1,) * 64
     exact_index: dict[tuple[int, ...], tuple[int, int]] = {}
     canonical_index: dict[tuple[int, ...], tuple[int, int]] = {}
@@ -926,21 +1208,44 @@ def index_vanilla_rom(
             k = gate.tile8_canonical_key(tile)
             if k is None or k == solid_key:
                 continue
-            distinct_values, nonzero_pixels = tile8_info_metrics(tile)
-            if nonzero_pixels >= min_donor_nonzero_pixels:
+            if tile8_has_min_vanilla_exact_info(
+                tile, min_nonzero_pixels=min_donor_nonzero_pixels
+            ):
                 exact_index.setdefault(tile, (sid, tidx))
-            if (
-                distinct_values >= min_donor_colors
-                and nonzero_pixels >= min_donor_nonzero_pixels
+            if tile8_has_min_donor_info(
+                tile,
+                min_colors=min_donor_colors,
+                min_nonzero_pixels=min_donor_nonzero_pixels,
             ):
                 canonical_index.setdefault(k, (sid, tidx))
 
     return {
-        "rom_sha256": rom_sha,
+        "rom_sha256": rom_sha256,
         "by_sheet": sheets,
         "exact_index": exact_index,
         "canonical_index": canonical_index,
     }
+
+
+def index_vanilla_rom(
+    vanilla_rom_path: Path,
+    *,
+    min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
+    min_donor_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
+) -> dict[str, Any]:
+    """Decode vanilla ALTTP sheets 0..222 read-only for exact/canonical provenance matching."""
+    _ensure_repo_imports()
+    import scene_intent_common as sic  # noqa: E402
+
+    rom_bytes = sic.load_rom_bytes(vanilla_rom_path)
+    rom_sha = sha256_file(vanilla_rom_path)
+    sheets = sic.decode_sheet_chars(rom_bytes, range(sic.VANILLA_SHEET_COUNT))
+    return build_vanilla_index(
+        sheets,
+        rom_sha,
+        min_donor_colors=min_donor_colors,
+        min_donor_nonzero_pixels=min_donor_nonzero_pixels,
+    )
 
 
 def _parse_text_grid_rows(rows: list[str]) -> list[list[int]]:
@@ -1164,6 +1469,11 @@ def populate_provenance(
     vanilla_rom_path: Path | None = None,
     base_rom_path: Path | None = None,
     reflib: Path | None = None,
+    oracles_disasm: Path | None = None,
+    third_party: Path | None = None,
+    afs_project: Path | None = None,
+    home: Path | None = None,
+    vanilla_index: dict[str, Any] | None = None,
     overwrite_approved: bool = False,
     min_donor_colors: int = MIN_DONOR_DISTINCT_COLORS,
     min_donor_nonzero_pixels: int = MIN_DONOR_NONZERO_PIXELS,
@@ -1177,18 +1487,23 @@ def populate_provenance(
         donor_pngs or [],
         repo_root=repo_root,
         reflib=reflib,
+        oracles_disasm=oracles_disasm,
+        third_party=third_party,
+        afs_project=afs_project,
+        home=home,
         min_donor_colors=min_donor_colors,
         min_donor_nonzero_pixels=min_donor_nonzero_pixels,
     )
-    vanilla_idx = (
-        index_vanilla_rom(
+    if vanilla_index is not None:
+        vanilla_idx = vanilla_index
+    elif vanilla_rom_path is not None:
+        vanilla_idx = index_vanilla_rom(
             vanilla_rom_path,
             min_donor_colors=min_donor_colors,
             min_donor_nonzero_pixels=min_donor_nonzero_pixels,
         )
-        if vanilla_rom_path is not None
-        else None
-    )
+    else:
+        vanilla_idx = None
     base_rom_sheets: dict[int, list[tuple[int, ...]]] | None = None
     if base_rom_path is not None:
         base_rom_bytes = sic.load_rom_bytes(base_rom_path)
@@ -1269,6 +1584,10 @@ def populate_provenance(
                 distinct_colors >= min_donor_colors
                 and nonzero_pixels >= min_donor_nonzero_pixels
             )
+            has_min_vanilla_exact_info = (
+                distinct_colors >= MIN_VANILLA_EXACT_DISTINCT_COLORS
+                and nonzero_pixels >= min_donor_nonzero_pixels
+            )
 
             # 4. Literal canonical donor match (file, sha256, rect, palette_map)
             if has_min_info:
@@ -1298,9 +1617,11 @@ def populate_provenance(
                     records.append(best_donor_match)
                     continue
 
-            # 5. Cross-sheet vanilla match (exact pixel match first, then canonical bijection)
+            # 5. Cross-sheet vanilla match:
+            #    - exact: identical 64-pixel indices, no flip/remapping (>=2 distinct, >=8 px)
+            #    - canonical_bijection: flip/palette-remapped match (>=3 distinct, >=8 px)
             if vanilla_idx is not None:
-                if nonzero_pixels >= min_donor_nonzero_pixels:
+                if has_min_vanilla_exact_info:
                     exact_hit = vanilla_idx["exact_index"].get(tile)
                     if exact_hit is not None:
                         v_sid, v_tidx = exact_hit
@@ -1357,7 +1678,16 @@ def populate_provenance(
         updated["ranges"] = coalesce_tile_records(records)
         new_sheets.append(updated)
 
-    out_manifest = dict(manifest)
+    matching_rules = build_matching_rules(
+        min_donor_colors=min_donor_colors,
+        min_donor_nonzero_pixels=min_donor_nonzero_pixels,
+    )
+    out_manifest: dict[str, Any] = {}
+    for key, val in manifest.items():
+        if key in ("matching_rules", "sheets"):
+            continue
+        out_manifest[key] = val
+    out_manifest["matching_rules"] = matching_rules
     out_manifest["sheets"] = new_sheets
     stats = {
         "sheets_scanned": sheets_scanned,
@@ -1365,6 +1695,7 @@ def populate_provenance(
         **donor_stats,
         "target_low_info_tiles_skipped": target_low_info_tiles_skipped,
         "min_donor_colors": min_donor_colors,
+        "min_vanilla_exact_colors": MIN_VANILLA_EXACT_DISTINCT_COLORS,
         "min_donor_nonzero_pixels": min_donor_nonzero_pixels,
         "vanilla_rom_indexed": vanilla_idx is not None,
     }
@@ -1478,7 +1809,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--check-donor-hashes",
         action="store_true",
-        help="Verify every referenced donor PNG exists and matches its recorded sha256",
+        help=(
+            "Verify every referenced donor PNG exists and matches its recorded sha256 "
+            "(resolves repo-relative, $OOS_REFERENCE_LIBRARY, $ORACLES_DISASM, $OOS_THIRD_PARTY, $OOS_AFS_PROJECT, and ~ paths)"
+        ),
     )
     ap.add_argument(
         "--populate",
@@ -1514,13 +1848,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--min-donor-colors",
         type=int,
         default=MIN_DONOR_DISTINCT_COLORS,
-        help="Minimum distinct palette entries required for canonical donor/vanilla matching (default: 3)",
+        help=(
+            "Minimum distinct palette entries required for canonical donor/vanilla matching "
+            "(default: 3; cross-sheet exact vanilla requires >= 2 non-solid colors)"
+        ),
     )
     ap.add_argument(
         "--min-donor-nonzero-pixels",
         type=int,
         default=MIN_DONOR_NONZERO_PIXELS,
-        help="Minimum non-zero pixels per 8x8 tile required for canonical matching (default: 8)",
+        help=(
+            "Minimum non-zero pixels per 8x8 tile required for canonical and cross-sheet "
+            "exact vanilla matching (default: 8)"
+        ),
     )
     ap.add_argument("--json", action="store_true", help="Print JSON report to stdout")
     ap.add_argument("--out-json", type=Path, default=None, help="Write JSON report to file")

@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from PIL import Image
 
@@ -665,6 +667,361 @@ class TestCheckGfxProvenance(unittest.TestCase):
         weak_errors = "\n".join(gp.validate_manifest(bad_weak))
         self.assertIn("minimum 3 required", weak_errors)
         self.assertIn("donor.match_strength", weak_errors)
+
+    def test_portable_donor_paths_format_and_check_donor_hashes(self) -> None:
+        tile_a = [
+            [1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 2, 2, 2, 2, 0, 0, 0],
+            [1, 2, 3, 3, 0, 0, 0, 0],
+            [1, 2, 3, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0, 0],
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_home = base / "home_alice"
+            repo_root = fake_home / "src/hobby/oracle-of-secrets"
+            reflib = fake_home / "Zelda/ReferenceLibrary"
+            third_party = fake_home / "src/third_party"
+            oracles_disasm = third_party / "oracles-disasm"
+            afs_project = fake_home / ".context/projects/oracle-of-secrets"
+
+            disasm_png = oracles_disasm / "gfx_compressible/seasons/gfx_tileset_onox_castle.png"
+            other_tp_png = third_party / "other_pack/tiles.png"
+            home_png = fake_home / "Documents/Zelda/Graphics/custom_donor.png"
+            repo_png = repo_root / "Data/graphics/in_repo_donor.png"
+            reflib_png = reflib / "sources/mc_donor.png"
+            afs_png = afs_project / "scratchpad/donor.png"
+            for p in (disasm_png, other_tp_png, home_png, repo_png, reflib_png, afs_png):
+                p.parent.mkdir(parents=True, exist_ok=True)
+
+            donor_px = [0] * (128 * 32)
+            for y in range(8):
+                for x in range(8):
+                    donor_px[y * 128 + x] = tile_a[y][x]
+            donor_im = Image.new("P", (128, 32))
+            donor_im.putpalette([i for i in range(256) for _ in range(3)])
+            donor_im.putdata(donor_px)
+            for p in (disasm_png, other_tp_png, home_png, repo_png, reflib_png, afs_png):
+                donor_im.save(p)
+            disasm_sha = hashlib.sha256(disasm_png.read_bytes()).hexdigest()
+
+            root_kwargs = {
+                "reflib": reflib,
+                "oracles_disasm": oracles_disasm,
+                "third_party": third_party,
+                "afs_project": afs_project,
+                "home": fake_home,
+            }
+
+            # Example: external oracles-disasm / third_party / AFS / home paths are portable
+            self.assertEqual(
+                gp.portable_donor_path(disasm_png, repo_root, **root_kwargs),
+                "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            )
+            self.assertEqual(
+                gp.portable_donor_path(other_tp_png, repo_root, **root_kwargs),
+                "$OOS_THIRD_PARTY/other_pack/tiles.png",
+            )
+            self.assertEqual(
+                gp.portable_donor_path(afs_png, repo_root, **root_kwargs),
+                "$OOS_AFS_PROJECT/scratchpad/donor.png",
+            )
+            self.assertEqual(
+                gp.portable_donor_path(home_png, repo_root, **root_kwargs),
+                "~/Documents/Zelda/Graphics/custom_donor.png",
+            )
+
+            # Control: repo-relative and $OOS_REFERENCE_LIBRARY paths remain unchanged
+            self.assertEqual(
+                gp.portable_donor_path(repo_png, repo_root, **root_kwargs),
+                "Data/graphics/in_repo_donor.png",
+            )
+            self.assertEqual(
+                gp.portable_donor_path(reflib_png, repo_root, **root_kwargs),
+                "$OOS_REFERENCE_LIBRARY/sources/mc_donor.png",
+            )
+
+            # Both $VAR/ and ${VAR}/ forms resolve to the real file
+            self.assertEqual(
+                gp.resolve_donor_path(
+                    "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+                    repo_root,
+                    **root_kwargs,
+                ).resolve(),
+                disasm_png.resolve(),
+            )
+            self.assertEqual(
+                gp.resolve_donor_path(
+                    "${ORACLES_DISASM}/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+                    repo_root,
+                    **root_kwargs,
+                ).resolve(),
+                disasm_png.resolve(),
+            )
+            self.assertEqual(
+                gp.resolve_donor_path(
+                    "~/Documents/Zelda/Graphics/custom_donor.png",
+                    repo_root,
+                    **root_kwargs,
+                ).resolve(),
+                home_png.resolve(),
+            )
+
+            # End-to-end --populate emits $ORACLES_DISASM/... and --check-donor-hashes
+            # resolves it on a simulated second checkout via ORACLES_DISASM env var.
+            sheet_grid = _make_grid_with_tiles(
+                {0x00: _remap_tile(tile_a, {0: 0, 1: 5, 2: 6, 3: 7})}
+            )
+            sheet_path = repo_root / "Data/graphics/test_disasm_sheet.txt"
+            sheet_path.write_text(sheet_codec.grid_to_text(sheet_grid), encoding="utf-8")
+            decoded_sha = hashlib.sha256(sheet_codec.grid_to_sheet(sheet_grid)).hexdigest()
+
+            initial = _make_manifest(
+                [
+                    {
+                        "id": "oosg:0xE9:w3",
+                        "sheet_kind": "oosg_global",
+                        "global_sheet": "0xE9",
+                        "sprite_sheet": None,
+                        "worlds": [3],
+                        "flag": None,
+                        "source_manifest": "Data/graphics/source_sprite_sheets.json",
+                        "source_file": "Data/graphics/test_disasm_sheet.txt",
+                        "source_sha256": decoded_sha,
+                        "bpp": 3,
+                        "tile_count": 64,
+                        "ranges": [{"start": "0x00", "end": "0x3F", "class": "unknown"}],
+                    }
+                ]
+            )
+
+            populated, _ = gp.populate_provenance(
+                initial,
+                repo_root,
+                donor_pngs=[disasm_png],
+                **root_kwargs,
+            )
+            donor_entry = populated["sheets"][0]["ranges"][0]["donor"]
+            self.assertEqual(
+                donor_entry["file"],
+                "$ORACLES_DISASM/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+            )
+            self.assertEqual(donor_entry["sha256"], disasm_sha)
+
+            manifest_path = base / "populated_provenance.json"
+            manifest_path.write_text(json.dumps(populated), encoding="utf-8")
+
+            # Simulated second checkout at a different location resolves via ORACLES_DISASM
+            second_disasm = base / "bob_checkout/oracles-disasm"
+            second_png = second_disasm / "gfx_compressible/seasons/gfx_tileset_onox_castle.png"
+            second_png.parent.mkdir(parents=True, exist_ok=True)
+            second_png.write_bytes(disasm_png.read_bytes())
+
+            with mock.patch.dict(os.environ, {"ORACLES_DISASM": str(second_disasm)}):
+                rc_ok = gp.main(
+                    [
+                        "--root",
+                        str(repo_root),
+                        "--manifest",
+                        str(manifest_path),
+                        "--no-check-sync",
+                        "--check-donor-hashes",
+                    ]
+                )
+                self.assertEqual(rc_ok, 0)
+
+            # Missing donor under empty ORACLES_DISASM -> FAIL (rc=1)
+            empty_disasm = base / "empty_disasm"
+            empty_disasm.mkdir()
+            with mock.patch.dict(os.environ, {"ORACLES_DISASM": str(empty_disasm)}):
+                rc_missing = gp.main(
+                    [
+                        "--root",
+                        str(repo_root),
+                        "--manifest",
+                        str(manifest_path),
+                        "--no-check-sync",
+                        "--check-donor-hashes",
+                    ]
+                )
+                self.assertEqual(rc_missing, 1)
+
+            # Modified donor bytes -> SHA mismatch FAIL (rc=1)
+            second_png.write_bytes(disasm_png.read_bytes() + b"\x00")
+            with mock.patch.dict(os.environ, {"ORACLES_DISASM": str(second_disasm)}):
+                rc_mismatch = gp.main(
+                    [
+                        "--root",
+                        str(repo_root),
+                        "--manifest",
+                        str(manifest_path),
+                        "--no-check-sync",
+                        "--check-donor-hashes",
+                    ]
+                )
+                self.assertEqual(rc_mismatch, 1)
+
+    def test_cross_sheet_exact_vanilla_rule_and_schema(self) -> None:
+        # Exact 2-color diagonal bevel (indices 5 & 7, 64 nonzero px), modeled on oosg:0xEA:w2 tile 0x1F.
+        two_color_bevel = [
+            [5, 5, 7, 7, 7, 7, 7, 7],
+            [5, 5, 5, 5, 7, 7, 7, 7],
+            [5, 5, 5, 5, 5, 5, 7, 7],
+            [5, 5, 5, 5, 5, 5, 5, 5],
+            [5, 5, 5, 5, 5, 5, 5, 5],
+            [5, 5, 5, 5, 5, 5, 5, 5],
+            [5, 5, 5, 5, 5, 5, 5, 5],
+            [5, 5, 5, 5, 5, 5, 5, 5],
+        ]
+        # 2-color sparse tile (only 4 nonzero pixels < 8 floor)
+        two_color_sparse = [[5, 5, 5, 5, 0, 0, 0, 0]] + [[0] * 8 for _ in range(7)]
+        # 3-color asymmetric tile (12 nonzero pixels >= 8, 3 distinct values >= 3)
+        three_color_tile = [
+            [1, 1, 1, 1, 1, 1, 0, 0],
+            [2, 2, 2, 2, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+        ]
+        solid_tile = [[5] * 8 for _ in range(8)]
+
+        def _flat(tile8: list[list[int]]) -> tuple[int, ...]:
+            return tuple(v for row in tile8 for v in row)
+
+        self.assertTrue(gp.tile8_has_min_vanilla_exact_info(_flat(two_color_bevel)))
+        self.assertFalse(gp.tile8_has_min_donor_info(_flat(two_color_bevel)))
+        self.assertFalse(gp.tile8_has_min_vanilla_exact_info(_flat(two_color_sparse)))
+        self.assertFalse(gp.tile8_has_min_vanilla_exact_info(_flat(solid_tile)))
+        self.assertTrue(gp.tile8_has_min_donor_info(_flat(three_color_tile)))
+
+        blank_flat = (0,) * 64
+        vanilla_sheet_59 = [blank_flat] * 64
+        vanilla_sheet_59[0x08] = _flat(two_color_bevel)
+        vanilla_sheet_59[0x09] = _flat(two_color_sparse)
+        vanilla_sheet_59[0x0A] = _flat(three_color_tile)
+        vanilla_sheet_59[0x0B] = _flat(solid_tile)
+        vanilla_sha = _sha("9")
+        vanilla_idx = gp.build_vanilla_index({0x59: vanilla_sheet_59}, vanilla_sha)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gfx = root / "Data/graphics"
+            gfx.mkdir(parents=True)
+
+            sheet_grid = _make_grid_with_tiles(
+                {
+                    # Example: 2-color exact match (>=8 nonzero px, no flip, same indices) -> vanilla exact
+                    0x00: two_color_bevel,
+                    # Control 1: same 2-color tile palette-remapped -> NOT exact, below 3-color floor -> unknown
+                    0x01: _remap_tile(two_color_bevel, {5: 4, 7: 6}),
+                    # Control 2: same 2-color tile H-flipped -> NOT exact, below 3-color floor -> unknown
+                    0x02: _hflip_tile(two_color_bevel),
+                    # Control 3: 2-color sparse exact match (4 nonzero px < 8) -> unknown
+                    0x03: two_color_sparse,
+                    # Control 4: solid single-color tile -> unknown (excluded from cross-sheet match)
+                    0x04: solid_tile,
+                    # Control 5: 3-color H-flipped & remapped tile -> vanilla canonical_bijection
+                    0x05: _hflip_tile(_remap_tile(three_color_tile, {0: 0, 1: 4, 2: 5})),
+                }
+            )
+            sheet_path = gfx / "vanilla_rule_sheet.txt"
+            sheet_path.write_text(sheet_codec.grid_to_text(sheet_grid), encoding="utf-8")
+            decoded_sha = hashlib.sha256(sheet_codec.grid_to_sheet(sheet_grid)).hexdigest()
+
+            initial = _make_manifest(
+                [
+                    {
+                        "id": "oosg:0xEA:w2:ENABLE_SKY_OVERWORLD_GRAPHICS",
+                        "sheet_kind": "oosg_global",
+                        "global_sheet": "0xEA",
+                        "sprite_sheet": None,
+                        "worlds": [2],
+                        "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+                        "source_manifest": "Data/graphics/source_sprite_sheets.json",
+                        "source_file": "Data/graphics/vanilla_rule_sheet.txt",
+                        "source_sha256": decoded_sha,
+                        "bpp": 3,
+                        "tile_count": 64,
+                        "ranges": [{"start": "0x00", "end": "0x3F", "class": "unknown"}],
+                    }
+                ]
+            )
+
+            populated, stats = gp.populate_provenance(
+                initial, root, vanilla_index=vanilla_idx
+            )
+            self.assertTrue(stats["vanilla_rom_indexed"])
+            self.assertEqual(stats["min_vanilla_exact_colors"], 2)
+            self.assertEqual(stats["target_low_info_tiles_skipped"], 3)
+            self.assertEqual(gp.validate_manifest(populated), [])
+
+            rules = populated["matching_rules"]
+            self.assertEqual(rules, gp.build_matching_rules())
+            self.assertEqual(rules["vanilla_cross_sheet_exact"]["min_distinct_colors"], 2)
+            self.assertEqual(rules["vanilla_cross_sheet_exact"]["min_nonzero_pixels"], 8)
+            self.assertFalse(rules["vanilla_cross_sheet_exact"]["allows_flips"])
+            self.assertFalse(rules["vanilla_cross_sheet_exact"]["allows_palette_bijection"])
+            self.assertTrue(rules["vanilla_cross_sheet_exact"]["excludes_blank_and_solid"])
+            self.assertEqual(rules["donor_canonical"]["min_distinct_colors"], 3)
+
+            ranges = populated["sheets"][0]["ranges"]
+            self.assertEqual(ranges[0]["start"], "0x00")
+            self.assertEqual(ranges[0]["end"], "0x00")
+            self.assertEqual(ranges[0]["class"], "vanilla")
+            self.assertEqual(ranges[0]["vanilla"]["sheet"], "0x59")
+            self.assertEqual(ranges[0]["vanilla"]["match_method"], "exact")
+            self.assertEqual(ranges[0]["vanilla"]["source_tiles"], ["0x08"])
+            self.assertEqual(ranges[0]["vanilla"]["vanilla_rom_sha256"], vanilla_sha)
+
+            self.assertEqual(ranges[1]["start"], "0x01")
+            self.assertEqual(ranges[1]["end"], "0x03")
+            self.assertEqual(ranges[1]["class"], "unknown")
+            self.assertIn("Low-information Tile8", ranges[1]["note"])
+
+            self.assertEqual(ranges[2]["start"], "0x04")
+            self.assertEqual(ranges[2]["end"], "0x04")
+            self.assertEqual(ranges[2]["class"], "unknown")
+            self.assertIn("Solid single-color Tile8", ranges[2]["note"])
+
+            self.assertEqual(ranges[3]["start"], "0x05")
+            self.assertEqual(ranges[3]["end"], "0x05")
+            self.assertEqual(ranges[3]["class"], "vanilla")
+            self.assertEqual(ranges[3]["vanilla"]["sheet"], "0x59")
+            self.assertEqual(ranges[3]["vanilla"]["match_method"], "canonical_bijection")
+            self.assertEqual(ranges[3]["vanilla"]["source_tiles"], ["0x0A"])
+
+            self.assertEqual(ranges[4]["start"], "0x06")
+            self.assertEqual(ranges[4]["end"], "0x3F")
+            self.assertEqual(ranges[4]["class"], "unknown")
+            self.assertTrue(ranges[4]["blank"])
+
+        # Schema validator rejects invalid matching_rules contracts
+        bad_rules_manifest = _make_manifest(
+            [
+                {
+                    "id": "oosg:0xEA:w2",
+                    "bpp": 3,
+                    "tile_count": 64,
+                    "ranges": [{"start": "0x00", "end": "0x3F", "class": "unknown"}],
+                }
+            ]
+        )
+        bad_rules = gp.build_matching_rules()
+        bad_rules["vanilla_cross_sheet_exact"]["allows_flips"] = True
+        bad_rules["vanilla_cross_sheet_exact"]["min_distinct_colors"] = 1
+        bad_rules["donor_canonical"]["min_distinct_colors"] = 2
+        bad_rules_manifest["matching_rules"] = bad_rules
+        rule_errors = "\n".join(gp.validate_manifest(bad_rules_manifest))
+        self.assertIn("vanilla_cross_sheet_exact.allows_flips", rule_errors)
+        self.assertIn("vanilla_cross_sheet_exact.min_distinct_colors", rule_errors)
+        self.assertIn("donor_canonical.min_distinct_colors", rule_errors)
 
     def test_cli_end_to_end_write_baseline_and_ratchet(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
