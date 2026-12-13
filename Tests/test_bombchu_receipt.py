@@ -381,11 +381,27 @@ class BombchuReceiptTests(unittest.TestCase):
                 a.run(0x00D4ED,{0x00D4F1});b.run(0x00D4ED,{0x00D4F1})
                 self.assertEqual(a.state(),b.state(),(selector,flags))
 
-    def test_menu_boolean_and_equipment_levels_from_assembled_body(self):
+    def test_tower_treasure_follows_mirror_shield_independent_of_gust_jar(self):
+        rom,labels,_ = self.images[1]
+        # Dungeon $04, chest $092. The earned route already has the Gust Jar
+        # ($7EF3AE) while the chest is locked and the shield is still level 1.
+        for shield, expected in ((0,0), (1,0), (2,0), (3,1)):
+            for gust in (0,1,2,255):
+                with self.subTest(shield=shield, gust=gust):
+                    cpu=CPU(rom,p=0x31,db=0x17)
+                    cpu.put(0x040C,4)
+                    cpu.put(0x7EF35A,shield)
+                    cpu.put(0x7EF3AE,gust)
+                    cpu.put(2,0xAA);cpu.put(3,0xBB)
+                    cpu.push(0xFFEF,2)
+                    cpu.run(labels['Menu_OracleTreasureOwned'],{0x2BFFF0})
+                    self.assertEqual(cpu.read(2,2),expected)
+                    self.assertEqual((cpu.db,cpu.d,cpu.stack,cpu.p&0x30),(0x17,0,[],0x30))
+
+    def test_menu_equipment_levels_from_assembled_body(self):
         rom,labels,_ = self.images[1]
         # Explicit boundary vectors, executing production ASM (no Python predicate).
-        cases = [(4,0xAE,0,0),(4,0xAE,1,1),(4,0xAE,2,0),(4,0xAE,255,0),
-                 (0,0x5A,2,0),(0,0x5A,3,1),(0,0x5A,255,1),
+        cases = [(0,0x5A,2,0),(0,0x5A,3,1),(0,0x5A,255,1),
                  (0x10,0x59,1,0),(0x10,0x59,2,1),(0x10,0x59,3,1),
                  (6,0x54,0,0),(6,0x54,1,1),(6,0x54,2,1)]
         for dungeon,sram,value,want in cases:
