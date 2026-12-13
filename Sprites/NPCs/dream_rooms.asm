@@ -19,8 +19,8 @@
 ; !ENABLE_DREAM_ROOM_SHEETS (needs !ENABLE_DREAM_RETURN): DreamRoom_Stage
 ; for Power and Courage. The shared loader also assembles for
 ; !ENABLE_DREAM_WISDOM_SCENE. Power uses entrance $7B's north-east arena
-; landing and camera. Courage keeps its current blank room and landing;
-; art, objects and the dream return are unchanged.
+; landing and camera. Courage keeps its blank room and landing; after the
+; landing DreamCourage_Stage (dream_power.asm) adds the Captain's scene.
 ; =========================================================
 
 
@@ -45,6 +45,8 @@ DreamRoom_Stage:
   .check_courage
   CPX.b #$02 : BNE .load_sheets
     JSL DreamRoom_CourageStage
+    ; The scene before the sheets: ClearPPU then uploads its blank HUD.
+    JSL DreamCourage_Stage                ; dream_power.asm
   .load_sheets
   JSL DreamRoom_LoadSheets
   .done

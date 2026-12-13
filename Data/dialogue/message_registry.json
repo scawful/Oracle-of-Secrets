@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x2C3",
-  "next_append_id": "0x2C4",
+  "current_expanded_end": "0x2C7",
+  "next_append_id": "0x2C8",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -485,6 +485,14 @@
       "expected_content": "authored",
       "owner": "goron-cast-dialogue",
       "purpose": "Kalyxo Goron cast lines, one per speaker, approved by scawful 2026-12-08 ('Use the drafts', handoffs/goron_dialogue_fix_2026-12-08/OPTIONS.md): 0x2B8 Mine Foreman ($36); 0x2B9 Desert Guide; 0x2BA Outpost Camp Elder; 0x2BB Young Goron; 0x2BC Curled Boulder; 0x2BD Garo-rumor Scout; 0x2BE/0x2BF Punch Trainer (no Glove / Glove); 0x2C0 Cliff Scout; 0x2C1 Darmani spirit; 0x2C2 D6 Foreman ($98); 0x2C3 D6 B2 crew. Text lives in expanded_messages.json like any other expanded message; message-source-sync keeps the IDs that no longer fit Bank $2F in the overflow slots (overflow.slots) and MessageOverflow_InstallPointers points them there (2026-12-08; replaced Core/goron_dialogue_pack.asm)."
+    },
+    {
+      "start": "0x2C4",
+      "end": "0x2C7",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "dream-courage",
+      "purpose": "Courage pendant dream (D3, The Healing Revelation) in room $31: $2C4-$2C6 the Captain's lines C1-C3 (the knight trapped inside Kydreeok; decisions.org \"DECIDED Courage dream text approved: the Captain's three plain lines\", scawful 2026-10-19, line breaks as approved), $2C7 Maple when Link wakes in the hut (the same entry: unchanged from the 2026-10-15 draft D3.04). Sprites/NPCs/dream_power.asm script, maple.asm. Spilled to overflow slot bank76_freed_wardrobe by message-source-sync."
     }
   ]
 }

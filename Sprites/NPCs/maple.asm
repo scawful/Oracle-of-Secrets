@@ -22,9 +22,10 @@
 ; !MapleMsg_MemoryZelda ($0253) and !MapleMsg_MemoryReceipt ($0254) live in
 ; Sprites/NPCs/hyrule_dream.asm, which is assembled first and uses them.
 !DreamMsg_MemoryWake     = $0255
-; Dream 3 (Courage, CurrentDream = 2, room $31): safe existing Maple placeholder
-; until scawful signs off exact Dream 3 wake prose.
-!Dream3_WakeMsg          = $01B7
+; Dream 3 (Courage, CurrentDream = 2, room $31): Maple once Link is back in the
+; hut ("You were humming!"; decisions.org "DECIDED Courage dream text approved",
+; scawful 2026-10-19). The Captain's C1-C3 are $2C4-$2C6 (dream_power.asm).
+!Dream3_WakeMsg          = $02C7
 
 MapleHandler:
 {
@@ -311,6 +312,9 @@ Link_HandleDreams:
   {
     ; Stage Farore's sheet in slot 3 for Dream 3 (room $31), matching Wisdom/Power.
     LDA.b #$55 : STA.l LASTSPRSET3
+    ; Kydrog's own sheet in slot 1 for his silhouette (DreamCourage_Stage),
+    ; as Dream_Wisdom. Room $31's group keeps slot 1.
+    LDA.b #$42 : STA.l LASTSPRSET1
     LDX.b #$02
     JSR Link_WarpToRoom
     RTS

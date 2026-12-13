@@ -78,14 +78,23 @@ class Wave2SourceContractTests(unittest.TestCase):
 
     def test_dream3_courage_controller_and_bank6a_bounds(self) -> None:
         maple = (ROOT / "Sprites/NPCs/maple.asm").read_text(encoding="utf-8")
-        self.assertIn("!Dream3_WakeMsg          = $01B7", maple)
+        self.assertIn("!Dream3_WakeMsg          = $02C7", maple)
         self.assertIn("!Dream3_WakeMsg&$FF", maple)
         self.assertIn("!Dream3_WakeMsg>>8", maple)
         self.assertIn("LDA.b #$55 : STA.l LASTSPRSET3", maple)
+        self.assertIn("LDA.b #$42 : STA.l LASTSPRSET1", maple)  # Kydrog silhouette sheet
         self.assertIn("LDA.w CurrentDream : CMP.b #$02 : BCC +", maple)
 
         dr = (ROOT / "Sprites/NPCs/dream_rooms.asm").read_text(encoding="utf-8")
         self.assertIn("JSL DreamRoom_CourageStage", dr)
+        self.assertIn("JSL DreamCourage_Stage", dr)
+
+        # Dream 3 scene: the Captain's approved C1-C3 ($2C4-$2C6) through the
+        # Power script engine; Maple's wake line $2C7.
+        dp = (ROOT / "Sprites/NPCs/dream_power.asm").read_text(encoding="utf-8")
+        self.assertIn("!DreamMsg_CourageFirst = $02C4", dp)
+        self.assertIn("DreamCourage_Stage:", dp)
+        self.assertIn(".courage\n  db !DP_OpFall, $00", dp)
         self.assertIn("org $6A9F00 ; @manifest-org-bank=$6A", dr)
         self.assertIn("assert pc() <= $6AA000", dr)
 
@@ -230,7 +239,13 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             h.call("DreamRoom_Stage", long_return=True, db=0x09)
             self.assertEqual(load_sheets_calls, 1)
             self.assertEqual(h.get16(0x7E0022), 0x0278)
-            self.assertEqual(h.get16(0x7E0020), 0x0670)
+            # DreamCourage_Stage: Link hidden at screen y 48 (camera $0600 + $30)
+            self.assertEqual(h.get16(0x7E0020), 0x0630)
+            self.assertEqual(h.get(0x7E004B), 0x0C)
+            # Actors in slots 0-2: Captain, Captain (becomes the silhouette), director
+            self.assertEqual([h.get(0x7E0E20 + i) for i in range(3)], [0x73, 0x73, 0x73])
+            self.assertEqual([h.get(0x7E0E30 + i) for i in range(3)], [0xD1, 0xD1, 0xD4])
+            self.assertEqual([h.get(0x7E0DD0 + i) for i in range(3)], [0x08, 0x08, 0x08])
             self.assertEqual(h.get16(0x7E00E2), 0x0200)
             self.assertEqual(h.get16(0x7E00E8), 0x0600)
             self.assertEqual(h.get(0x7E00A9), 0x00)
@@ -260,7 +275,7 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E00AE), 0x00)
             self.assertEqual(h.get(0x7E00AF), 0x00)
 
-            # 4. Maple_SayWakeLine clears WakeLine and dispatches !Dream3_WakeMsg ($01B7)
+            # 4. Maple_SayWakeLine clears WakeLine and dispatches !Dream3_WakeMsg ($02C7)
             shown_msgs: list[int] = []
             show_uncond = self.labels["Oracle_Sprite_ShowMessageUnconditional"]
             h.stubs[show_uncond] = "ShowMsgUncond"
@@ -275,7 +290,7 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             h.put(cur_dream, 0x02)
             h.call("Maple_SayWakeLine", long_return=False, db=0x30)
             self.assertEqual(h.get16(wake_line), 0x0000)
-            self.assertEqual(shown_msgs, [0x01B7])
+            self.assertEqual(shown_msgs, [0x02C7])
         finally:
             h.close()
 
