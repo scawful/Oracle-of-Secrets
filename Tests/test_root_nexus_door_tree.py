@@ -60,7 +60,7 @@ class RootNexusDoorTreeCompiledTests(unittest.TestCase):
 
     def test_glade_style_doors_stay_special(self) -> None:
         self.assertEqual(self._special(0x2A, 18, 6, SMALL), (0x17, 0x0180))
-        self.assertEqual(self._special(0x17, 26, 7, SMALL), (0x17, 0x0181))
+        self.assertEqual(self._special(0x17, 26, 7, SMALL), (0x17, 0x0182))
 
     def test_ow18_door_is_not_special(self) -> None:
         for screen in (0x18, 0x20):
