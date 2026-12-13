@@ -696,11 +696,21 @@ def refresh_wall_art() -> None:
         placements = []
         for key, rows in (("001", zip(*north)), ("061", west),
                           ("100", zip(*corner)), ("104", zip(*miter))):
-            placements.extend(zip(words[key], (tile for row in rows for tile in row), strict=True))
+            tiles = [tile for row in rows for tile in row]
+            if len(words[key]) != len(tiles):
+                raise ValueError(
+                    f"{kit} wall class {key} length mismatch: {len(words[key])} words vs {len(tiles)} tiles"
+                )
+            placements.extend(zip(words[key], tiles))
 
         diagonal = imc.build_interior_4tile_diagonals(north)
         # Word five carries the hand-painted floor and its contact shadow.
-        placements.extend(zip(words["009"][:4], diagonal[:4], strict=True))
+        diag_words, diag_tiles = words["009"][:4], diagonal[:4]
+        if len(diag_words) != len(diag_tiles):
+            raise ValueError(
+                f"{kit} diagonal wall length mismatch: {len(diag_words)} words vs {len(diag_tiles)} tiles"
+            )
+        placements.extend(zip(diag_words, diag_tiles))
         if kit == "kalyxo_regional_caves":
             # The first three source chars of $05D are shared with the authored Veil Falls
             # bombable plug. Only the last divider tile still belongs to the donor cut.

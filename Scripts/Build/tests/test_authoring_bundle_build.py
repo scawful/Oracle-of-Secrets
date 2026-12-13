@@ -299,7 +299,7 @@ class AuthoringBundleBuildTest(unittest.TestCase):
                 self.invoke()
         self.project.write_text(self.text)
         self.target.parent.mkdir()
-        self.target.hardlink_to(self.rom)
+        os.link(self.rom, self.target)
         with self.assertRaisesRegex(ValueError, 'aliases'):
             self.invoke()
 
@@ -341,7 +341,7 @@ class AuthoringBundleBuildTest(unittest.TestCase):
             if kind == 'symlink':
                 manifest.symlink_to(policy)
             else:
-                manifest.hardlink_to(policy)
+                os.link(policy, manifest)
             with self.subTest(kind=kind), self.assertRaisesRegex(ValueError,
                     'Compiled manifest must'):
                 self.invoke()

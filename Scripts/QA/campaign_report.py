@@ -88,6 +88,14 @@ def capture_path(path: Path, capture: dict) -> Path:
     return (path.parent / capture["image"]).resolve()
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(65536):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def validate_capture(path: Path, value: object, field: str, timeline_start: int) -> None:
     require(isinstance(value, dict), field)
     require(number(value.get("frame")), f"{field}.frame")
@@ -478,11 +486,9 @@ def comparison_key(path: Path, run: dict) -> tuple | None:
             tail = parent["steps"][-1]["after"] if parent["steps"] else parent["initial"]
             if start["timeline_frame"] != tail["timeline_frame"] or run["initial"]["state"] != tail["state"]:
                 return None
-            with capture_path(path, run["initial"]).open("rb") as image:
-                initial_sha = hashlib.file_digest(image, "sha256").hexdigest()
-            with capture_path(parent_path, tail).open("rb") as image:
-                if hashlib.file_digest(image, "sha256").hexdigest() != initial_sha:
-                    return None
+            initial_sha = _sha256_file(capture_path(path, run["initial"]))
+            if _sha256_file(capture_path(parent_path, tail)) != initial_sha:
+                return None
         except (ValueError, OSError, KeyError):
             return None
         return (rom, start["prior_run"]["sha256"], runtime, initial_sha, start["kind"], start["timeline_frame"],
@@ -506,9 +512,8 @@ def comparison_key(path: Path, run: dict) -> tuple | None:
             or checkpoint.get("format") != "LakeSnes LSSF"
             or type(checkpoint.get("version")) is not int):
         return None
-    with capture_path(path, run["initial"]).open("rb") as image:
-        if hashlib.file_digest(image, "sha256").hexdigest() != observed_checkpoint["sha256"].lower():
-            return None
+    if _sha256_file(capture_path(path, run["initial"])) != observed_checkpoint["sha256"].lower():
+        return None
     return (*[digest.lower() for digest in hashes], checkpoint["format"], checkpoint["version"],
             start["timeline_frame"], start["memory"], start["inherited_history_count"], until,
             json.dumps(run["initial"]["state"], sort_keys=True))

@@ -280,6 +280,19 @@ class TraversalHistoryTest(unittest.TestCase):
             ingest(self.db, save(report, raw), "invalid")
         self.assertEqual([], records(self.db, "invalid"))
 
+    def test_sha_handles_empty_small_and_multichunk_files(self):
+        payloads = (
+            ("empty.bin", b""),
+            ("small.bin", b"oracle-of-secrets\n"),
+            ("multichunk.bin", bytes(range(256)) * 600),
+        )
+        for name, data in payloads:
+            target = self.root / name
+            target.write_bytes(data)
+            expected = hashlib.sha256(data).hexdigest()
+            self.assertEqual(expected, sha(target))
+            self.assertEqual(expected, sha(str(target)))
+
 
 if __name__ == "__main__":
     unittest.main()
