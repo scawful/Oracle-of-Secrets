@@ -405,6 +405,12 @@ echo "[*] Validating Sprite-VRAM allocations..."
 run_check sprite_vram_collisions 1 python3 "$repo_root/Scripts/Build/check_sprite_vram_collisions.py" \
   --root "$repo_root" --rom "$base_rom"
 
+# Night p2 sprite-set snapshot must match the selected base ROM's Bank $09 pointers
+# before assembly (prevents 10 opaque Asar assert failures on mismatched bases like oos168.sfc).
+echo "[*] Validating night p2 sprite-set snapshot..."
+run_check night_sprite_sets 1 python3 "$repo_root/Scripts/Generate/sync_sprite_sets_night_p2_vram.py" \
+  --root "$repo_root" --rom "$base_rom" --check
+
 current_stage="output_snapshot"
 snapshot_build_outputs
 

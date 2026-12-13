@@ -364,9 +364,10 @@ def inspect_repo_branches(
         if len(parts) < 4:
             continue
         iso_date, sha_short, branch, subject = parts
-        try:
-            cdt = datetime.fromisoformat(iso_date).astimezone(timezone.utc)
-        except ValueError:
+        parsed_cdt = _parse_iso_dt(iso_date)
+        if parsed_cdt is not None:
+            cdt = parsed_cdt.astimezone(timezone.utc)
+        else:
             cdt = cutoff - timedelta(days=1)
         is_recent = cdt >= cutoff
         raw_rows.append(

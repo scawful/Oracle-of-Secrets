@@ -84,6 +84,7 @@ class BuildRomFastAsmTests(unittest.TestCase):
         ):
             write_rel(f"Scripts/Generate/{name}", "import sys\nsys.exit(0)\n")
         write_rel("Scripts/Generate/gen_wall_profiles.py", "import sys\nsys.exit(0)\n")
+        write_rel("Scripts/Generate/sync_sprite_sets_night_p2_vram.py", "import sys\nsys.exit(0)\n")
         write_rel("Scripts/Build/check_overlay_tile16.py", "import sys\nsys.exit(0)\n")
         write_rel("Scripts/Build/check_vram_layout.py", "import sys\nsys.exit(0)\n")
         # Guardrails build_rom.sh runs around assembly; each has its own suite.

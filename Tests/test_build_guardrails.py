@@ -280,6 +280,10 @@ class TestBuildRomGuardrailWiring(unittest.TestCase):
             'run_check sprite_vram_collisions 1 python3 "$repo_root/Scripts/Build/check_sprite_vram_collisions.py"',
             content,
         )
+        self.assertIn(
+            'run_check night_sprite_sets 1 python3 "$repo_root/Scripts/Generate/sync_sprite_sets_night_p2_vram.py"',
+            content,
+        )
 
 
 if __name__ == "__main__":
