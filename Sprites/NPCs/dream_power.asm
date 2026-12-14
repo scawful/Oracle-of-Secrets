@@ -90,9 +90,13 @@ assert (!DreamMsg_CourageFirst+2)>>8 == !DreamMsg_PowerFirst>>8, "Courage lines 
 !DP_OpSfx           = $09     ; sound <argument> on SFX2 ($012E)
 !DP_OpFlash         = $0A     ; white flash on (1) or off (0)
 !DP_OpFall          = $0B     ; the Captain becomes Kydrog's silhouette
+!DP_OpHeads         = $0C     ; Kydreeok's two heads: 0 appear, 1 mid, 2 down
+!DP_OpBlade         = $0D     ; Link: 1 blade raised, 0 lowered, 2 hidden again
 
 !DP_FrameEmpty      = $0B     ; Sprite_HyruleDream_Draw frames (hyrule_dream.asm)
 !DP_FrameSilhouette = $0C
+!DP_FrameHeadsUp    = $0E     ; frames 14-16: both heads, up, mid, down
+!DP_BladeScreenY    = $008C   ; Link on screen, south of the Captain (Dream 3)
 !DP_FrameMan        = $02     ; the HyruleDream soldier, standing
 !DP_VanishFrames    = $18     ; 24 frames of blinking, then gone
 !DP_SilhouettePal   = $7EC6C2 ; OBJ palette 6 colors 1-15 (current; target at -$200)
@@ -165,8 +169,22 @@ DreamPower_Script:
   db !DP_OpWait, $18
   db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+1 ; C2
   db !DP_OpWait, $18
+  ; DRAFT D3 (scawful 2026-10-19: staging as drafted): Kydreeok's heads rise
+  ; on both sides of the Captain, Link stands with his blade up, both heads
+  ; fall at once, Link lowers the blade, then C3. The Ocarina still is not
+  ; staged (no Ocarina graphic in OBJ format on disk): RESULT.md.
+  db !DP_OpHeads, $00                     ; the silhouette gives way to the heads
+  db !DP_OpBlade, $01
+  db !DP_OpWait, $40
+  db !DP_OpHeads, $01
+  db !DP_OpWait, $0A
+  db !DP_OpHeads, $02                     ; both heads down at once
+  db !DP_OpWait, $40
+  db !DP_OpBlade, $00                     ; the blade is lowered
+  db !DP_OpWait, $30
   db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+2 ; C3
   db !DP_OpWait, $30
+  db !DP_OpBlade, $02
   db !DP_OpEnd, $00
 .end
 assert DreamPower_Script_end-DreamPower_Script < $FF, "dream scripts must fit an 8-bit index"
@@ -436,6 +454,8 @@ DreamPower_Main:
     dw DreamPower_OpSfx                   ; 9
     dw DreamPower_OpFlash                 ; A
     dw DreamPower_OpFall                  ; B
+    dw DreamPower_OpHeads                 ; C
+    dw DreamPower_OpBlade                 ; D
 
   .done
   RTS
@@ -590,6 +610,87 @@ DreamPower_OpFall:
   SEP #$20
   PLX
   LDA.b #$01 : STA.b $15                  ; upload the palettes in NMI
+  RTS
+}
+
+; Kydreeok's heads replace the silhouette (Dream 3). Argument 0 swaps slot 1
+; of OBJ name table 1 (the silhouette's sheet $42) for slot 1 of
+; Sprites/Bosses/kydreeok.bin, where the front heads sit (chars $40-$6F), and
+; fills OBJ palette 6 with the boss's head colors; 1 and 2 only change the
+; frame. The Captain's sheet (slot 2) is not touched, so he stays in the
+; scene. The silhouette actor (subtype SubSilhouette) draws the heads.
+DreamPower_OpHeads:
+{
+  LDY.b #$0F
+  .find
+    LDA.w SprState, Y : BEQ .next
+    LDA.w SprType, Y : CMP.b #Sprite_Farore : BNE .next
+    LDA.w SprSubtype, Y : CMP.b #!DreamPower_SubSilhouette : BNE .next
+      LDA.b $05 : CLC : ADC.b #!DP_FrameHeadsUp : STA.w SprFrame, Y
+      LDA.w $0E40, Y : AND.b #$E0 : ORA.b #$03 : STA.w $0E40, Y ; 4 pieces
+      BRA .found
+    .next
+    DEY : BPL .find
+  RTS                                     ; scene not staged
+  .found
+  LDA.b $05 : BNE .done
+  JSR DreamCourage_LoadHeads
+  .done
+  RTS
+}
+
+; Forced blank, 2 KB of kydreeok.bin (offset $800) to VRAM word $5400, as
+; ApplyKydreeokGraphics does for the whole 8 KB. M = 8, X = 8.
+DreamCourage_LoadHeads:
+{
+  PHX
+  REP #$20
+  LDX.b #$80 : STX.w $2100
+  STX.w $2115
+  LDA.w #$5400 : STA.w $2116
+  LDA.w #$1801 : STA.w $4300
+  LDA.w #KydreeokGraphics+$0800 : STA.w $4302
+  LDX.b #KydreeokGraphics>>16 : STX.w $4304
+  LDA.w #$0800 : STA.w $4305
+  LDX.b #$01 : STX.w $420B
+  LDX.b #$0C                              ; palette 6 colors 1-7 (current + target)
+  .color
+    LDA.l .colors, X
+    STA.l !DP_SilhouettePal, X
+    STA.l !DP_SilhouettePal-$200, X
+    DEX : DEX : BPL .color
+  SEP #$30
+  LDA.b #$01 : STA.b $15                  ; upload the palettes in NMI
+  LDA.b $13 : STA.w $2100
+  PLX
+  RTS
+
+  ; Kydreeok's part palette (kydreeok.asm ApplyPartPalette), colors 1-7.
+  .colors
+  dw $7FFF, $319B, $1596, $369E, $14A5, $7E56, $65CA
+}
+
+; Link in the Courage scene. 1: on screen south of the Captain, facing north,
+; in the vanilla sword-up pose ($03EF, LinkOAM index $24: the pose the Master
+; Sword pedestal uses); 0: the pose released (idle, blade down); 2: hidden
+; again before the return.
+DreamPower_OpBlade:
+{
+  LDA.b $05 : BEQ .lower
+  CMP.b #$02 : BEQ .hide
+    REP #$20
+    LDA.b $E8 : CLC : ADC.w #!DP_BladeScreenY : STA.b $20
+    SEP #$20
+    STZ.b $2F                             ; facing north
+    STZ.b $4B                             ; Link visible
+    LDA.b #$01 : STA.w $03EF
+    RTS
+  .lower
+  STZ.w $03EF
+  RTS
+  .hide
+  STZ.w $03EF
+  LDA.b #$0C : STA.b $4B
   RTS
 }
 
