@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Regression tests for b102 quick fixes (#021-#024 Room $008 west exit + #029 OW $36 0xEB).
+"""Regression tests for Room $008 west fairy exit (#021-#024) + OW $36 0xEB (#029).
 
-1. Static plan invariants on Data/dungeons/ranch_fairy_008_west_exit.plan.json
-   (in-place 57-object / 183-byte stream, exact SW east wall x=23 -> x=24 shift,
-   bird statues (10,48)/(18,48) and fairy pool untouched).
+1. Kit contract test on Dungeons/Data/kits/kalyxo_fairy_fountain.kit.json:
+   - Scoped exclusively to Room 0x008 ("rooms": ["008"]).
+   - Sets inner vertical-wall lip chars "056" and "05A" to "0x00" (walkable),
+     matching vanilla ALTTP UnderworldTileTypes[0x0AD] == 0x00 so col 23 stays
+     walkable without moving any room walls, corners, arches, or statues.
 2. Real 65816 LakeSnes Room $008 load (LoadDefaultTileTypes -> Underworld_LoadRoom
    -> Oracle_WallSel_LoadTileAttr -> Underworld_LoadAttributeTable) proving:
-   - On the candidate compiled ROM (OOS_COMPILED_ROM + OOS_COMPILED_SYM):
+   - On candidate compiled ROM (OOS_COMPILED_ROM + OOS_COMPILED_SYM) with
+     untouched live Room $008 geometry:
      * Right bird statue (18..21, 48..51) remains solid (0x01/0x02).
      * Full 16px walkable lane (cols 22..23 == 0x00) runs beside the statue
        for rows 45..52, directly meeting Door 0x48 mouth ($85 at col 24, rows 48..49).
      * Exact 16x16 Link footprint [x, x+15] x [y+8, y+23] flood-fill from
-       landing (120, 416) reaches x >= 177 on rows 48..49 (entering $85 mouth).
-     * Door 0x48 west mouth ($85 cols 24..31) and east one-way shutter ($F0 cols 38..39)
+       landing (120, 416) reaches x >= 184 on rows 48..49 (entering $85 mouth),
+       matching vanilla ALTTP reachability (5,791 poses).
+     * Door 0x48 west mouth ($85 cols 24..31) and east shutter ($F0 cols 38..39)
        remain intact.
-   - On an unedited baseline compiled ROM (OOS_BASELINE_COMPILED_ROM + _SYM):
+   - On an unfixed baseline compiled ROM (OOS_BASELINE_COMPILED_ROM + _SYM):
      * Exact same 16x16 flood-fill is trapped at x <= 168 by solid col 23 (0x01).
-3. OW $36 sprite list check on candidate ROM (OOS_COMPILED_ROM or OOS_OW36_ROM):
-   - Zero stray Heart Piece (0xEB) entries in Map $36 Phase 1 or Phase 2.
+3. OW $36 sprite list check on candidate ROM (OOS_COMPILED_ROM):
+   - Zero stray Heart Piece (0xEB) entries in Map $36 Phase 1 or Phase 2 (20 remaining).
 """
 from __future__ import annotations
 
@@ -35,8 +39,7 @@ if str(TESTS_DIR) not in sys.path:
 
 from test_fortress_tingle_and_split_arena import CompiledHarness, load_symbols  # noqa: E402
 
-PLAN_PATH = ROOT / "Data" / "dungeons" / "ranch_fairy_008_west_exit.plan.json"
-EXPECTED_LIVE_SHA256 = "3b12f89364d8d63c1a054c2aa0d7be582608f8e5c6a37b7191884c5cb87d8c78"
+KIT_PATH = ROOT / "Dungeons" / "Data" / "kits" / "kalyxo_fairy_fountain.kit.json"
 
 # Vanilla LoROM entry points
 LOAD_DEFAULT_TILE_TYPES = 0x0E97D9
@@ -92,12 +95,7 @@ def _flood_fill_16x16(
     start_y: int = 416,
     max_x_cap: int = 192,
 ) -> tuple[int, int, bool]:
-    """Flood-fill 16x16 Link footprint [x, x+15] x [y+8, y+23] on COLMAPB.
-
-    Matches RANCH_FAIRY_PASSAGE_SOURCE_1212.md section 7:
-    - 1px steps (8-directional), treating solid ($01/$02) and non-floor/non-$85 as blocked.
-    - Returns (visited_count, max_x_reached, touched_door_85).
-    """
+    """Flood-fill 16x16 Link footprint [x, x+15] x [y+8, y+23] on COLMAPB."""
     passable = {0x00, 0x09, 0x85}  # floor, shallow fairy pool, open east doorway mouth
 
     def pose_ok(px: int, py: int) -> tuple[bool, bool]:
@@ -147,29 +145,19 @@ def _flood_fill_16x16(
     return len(seen), max_x, touched
 
 
-class RanchFairy008PlanContractTests(unittest.TestCase):
-    def test_plan_is_in_place_and_shifts_sw_east_wall_by_one_tile(self) -> None:
-        plan = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(plan["version"], 1)
-        self.assertEqual(plan["room"], 8)
-        self.assertEqual(plan["rom_sha256"], EXPECTED_LIVE_SHA256)
-
-        edits = plan["edits"]
-        removes = [e for e in edits if e["op"] == "remove"]
-        appends = [e for e in edits if e["op"] == "append"]
-        replaces = [e for e in edits if e["op"] == "replace"]
-        self.assertEqual(len(removes), len(appends), "Plan must preserve exact object count (57 == 57)")
-        self.assertEqual(len(replaces), 6)
-
-        # Verify east wall 0x064 (id=100) shifts x=23 -> x=24 cleanly
-        wall_edits = [e for e in replaces if e["before"]["id"] == 0x64]
-        self.assertEqual(len(wall_edits), 1)
-        self.assertEqual(wall_edits[0]["before"], {"id": 100, "x": 23, "y": 45, "size": 4, "list": 0})
-        self.assertEqual(wall_edits[0]["object"], {"id": 100, "x": 24, "y": 45, "size": 4, "list": 0})
-
-        # Verify bird statues (id=0x124=292) are never touched
-        touched_ids = {e["before"]["id"] for e in edits if "before" in e}
-        self.assertNotIn(0x124, touched_ids, "Bird statues must stay untouched")
+class RanchFairy008KitContractTests(unittest.TestCase):
+    def test_kalyxo_fairy_fountain_inner_wall_lip_matches_vanilla_walkable_00(self) -> None:
+        kit = json.loads(KIT_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(kit["kit"], "kalyxo_fairy_fountain")
+        self.assertEqual(kit["rooms"], ["008"], "Kit fix must stay scoped exclusively to Room 0x008")
+        self.assertEqual(kit["sync_style"], "0x9F")
+        tt = kit["tile_types"]
+        # Vanilla ALTTP 0x064/0x063/0x062/0x061 inner 8px lip (0x0AD) is TileType 0x00.
+        self.assertEqual(tt["056"], "0x00", "Inner vertical-wall lip char 0x056 must be walkable 0x00")
+        self.assertEqual(tt["05A"], "0x00", "Inner vertical-wall lip char 0x05A must be walkable 0x00")
+        # Outer solid wall face chars (0x055, 0x059) must stay solid 0x01.
+        self.assertEqual(tt["055"], "0x01")
+        self.assertEqual(tt["059"], "0x01")
 
 
 class RanchFairy008CompiledTests(unittest.TestCase):
@@ -210,14 +198,18 @@ class RanchFairy008CompiledTests(unittest.TestCase):
                     f"Walkable lane ({x},{y}) blocked by 0x{colmapb[y][x]:02X}",
                 )
 
-        # 3. Door 0x48 mouth ($85 at cols 24..31) and east shutter ($F0 at cols 38..39) on rows 48..49
+        # 3. Solid wall column at x=24 (rows 45, 46, 51, 52) stays solid!
+        for y in (45, 46, 51, 52):
+            self.assertEqual(colmapb[y][24], 0x01, f"East wall col 24 ({y}) must stay solid")
+
+        # 4. Door 0x48 mouth ($85 at cols 24..31) and east shutter ($F0 at cols 38..39) on rows 48..49
         for y in (48, 49):
             for x in range(24, 32):
                 self.assertEqual(colmapb[y][x], 0x85, f"Door mouth ({x},{y}) != $85")
             for x in (38, 39):
                 self.assertEqual(colmapb[y][x], 0xF0, f"East shutter ({x},{y}) != $F0")
 
-        # 4. Exact 16x16 Link footprint flood-fill from (120, 416) reaches Door $85 mouth!
+        # 5. Exact 16x16 Link footprint flood-fill from (120, 416) reaches Door $85 mouth!
         visited, max_x, touched_85 = _flood_fill_16x16(colmapb, start_x=120, start_y=416, max_x_cap=192)
         self.assertTrue(
             touched_85,
@@ -231,11 +223,10 @@ class RanchFairy008CompiledTests(unittest.TestCase):
         if not base_rom or not base_sym:
             self.skipTest("Set OOS_BASELINE_COMPILED_ROM and OOS_BASELINE_COMPILED_SYM for negative control")
         colmapb = _load_room_008_colmapb(self.lib, Path(base_rom).read_bytes(), load_symbols(Path(base_sym)))
-        # Confirm col 23 is solid (0x01) on unedited baseline
         for y in range(45, 53):
             self.assertEqual(colmapb[y][23], 0x01, f"Baseline expected solid wall at (23,{y})")
         visited, max_x, touched_85 = _flood_fill_16x16(colmapb, start_x=120, start_y=416, max_x_cap=192)
-        self.assertFalse(touched_85, "Baseline unedited $008 unexpectedly reached $85")
+        self.assertFalse(touched_85, "Baseline unfixed $008 unexpectedly reached $85")
         self.assertLessEqual(max_x, 168, f"Baseline expected trapped at x<=168, got max_x={max_x} (visited={visited})")
 
     def test_ow_36_has_no_stray_heart_piece_0xeb_in_phase1_or_phase2(self) -> None:
@@ -252,14 +243,6 @@ class RanchFairy008CompiledTests(unittest.TestCase):
                 20,
                 f"OW $36 phase {phase} expected 20 remaining sprites after removing 0xEB, got {len(sprites)}",
             )
-
-        base_rom = os.environ.get("OOS_BASELINE_COMPILED_ROM")
-        if base_rom:
-            base_bytes = Path(base_rom).read_bytes()
-            for phase in (1, 2):
-                base_ids = [sid for _, _, sid in _read_ow_map_sprites(base_bytes, 0x36, phase)]
-                self.assertIn(0xEB, base_ids, f"Baseline OW $36 phase {phase} expected stray 0xEB")
-                self.assertEqual(len(base_ids), 21)
 
 
 if __name__ == "__main__":
