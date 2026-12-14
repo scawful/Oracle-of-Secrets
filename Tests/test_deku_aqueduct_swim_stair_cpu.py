@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compiled 65816 CPU checks for D-24 Aqueduct ($038) Deku swim-stair water entry."""
+from __future__ import annotations
 import os
 from pathlib import Path
 import sys
