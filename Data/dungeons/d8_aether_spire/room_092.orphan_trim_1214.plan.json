@@ -1,0 +1,6 @@
+{"version":1,"room":146,"rom_sha256":"ed89a192733e03181d7ceb49389273600354bfe998bb1b675f0d3b3ec76ca9fd","edits":[
+{"op":"remove","index":63,"before":{"id":113,"x":18,"y":48,"size":6,"list":0}},
+{"op":"remove","index":62,"before":{"id":113,"x":13,"y":48,"size":6,"list":0}},
+{"op":"remove","index":61,"before":{"id":52,"x":14,"y":57,"size":0,"list":0}},
+{"op":"remove","index":60,"before":{"id":52,"x":14,"y":48,"size":0,"list":0}}
+]}

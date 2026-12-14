@@ -1,1 +1,1 @@
-{"version":1,"room":144,"rom_sha256":"da26d55dab8c4c0bfa1ec61b09f3c73daed419495b2a5d05da73481717a81868","edits":[{"op":"remove","index":50,"before":{"id":199,"x":45,"y":45,"size":1,"list":0}}]}
+{"version":1,"room":144,"rom_sha256":"3b12f89364d8d63c1a054c2aa0d7be582608f8e5c6a37b7191884c5cb87d8c78","edits":[{"op":"remove","index":50,"before":{"id":199,"x":45,"y":45,"size":1,"list":0}}]}

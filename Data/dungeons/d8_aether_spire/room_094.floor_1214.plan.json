@@ -1,1 +1,1 @@
-{"version":1,"room":148,"rom_sha256":"da26d55dab8c4c0bfa1ec61b09f3c73daed419495b2a5d05da73481717a81868","edits":[{"op":"remove","index":50,"before":{"id":225,"x":14,"y":50,"size":1,"list":0}},{"op":"remove","index":28,"before":{"id":199,"x":42,"y":50,"size":9,"list":0}}]}
+{"version":1,"room":148,"rom_sha256":"d1f94c1916262da84f24a27cb8bbe884a8a7a90d52fb34c760b66993293e5597","edits":[{"op":"remove","index":50,"before":{"id":225,"x":14,"y":50,"size":1,"list":0}},{"op":"remove","index":28,"before":{"id":199,"x":42,"y":50,"size":9,"list":0}}]}
