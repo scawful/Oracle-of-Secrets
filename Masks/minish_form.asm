@@ -68,9 +68,11 @@ LinkState_CheckForMinishPotRim:
   JMP $DDE1 ; native TileBehavior_Hookshottables
 }
 
-; Tile $65. A full 16x16 platform (every quadrant $65) still lets Minish and
-; Moosh stand on it. A mixed tile such as $330 (one $65 corner, three solid)
-; blocks every form, so the corner cannot flicker open under one probe.
+; Tile $65. MinishTile_AllQuadrants (e7a65fd68) admits a 16x16 with at least
+; two walkable quadrants ($65/$48/$00) and only solid $01/$02 in the rest, so
+; Minish and Moosh can pass e.g. $093 [$65,$65,$01,$01]. A single-corner tile
+; such as $330 (one $65 corner, three solid) blocks every form, so the corner
+; cannot flicker open under one probe.
 ; Entry and exit are M=16, X=16. Restores $00-$07.
 LinkState_CheckMinishTile:
 {
