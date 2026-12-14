@@ -787,6 +787,89 @@ class TestSpriteRequirementsData(unittest.TestCase):
             [("0xAB", "0xAE")],
         )
 
+    def test_shrine_power_darknut_dynamic_vram_override_collision_and_control(self):
+        # Shrine of Power 0x0075/0x0084 (spr_gfx=0x5E) Darknut overlay keeps exempt: true
+        # for yaze/z3ed while compiling a 22-tile Slot 3 writer disjoint from PigMoblin (0x9C).
+        expected_tiles = {
+            *range(0xE0, 0xEA), 0xEF,
+            *range(0xF0, 0xFA), 0xFF,
+        }
+        dn_ovs = cssc.SPRITE_OVERRIDES[0x1D]
+        self.assertEqual(len(dn_ovs), 1)
+        self.assertTrue(dn_ovs[0]["exempt"])
+        for room_id in (0x0075, 0x0084):
+            dyn_spec = cssc._resolve_dynamic_vram_override(0x1D, "dungeon", room_id, -1, 0x5E)
+            self.assertIsNotNone(dyn_spec)
+            assert dyn_spec is not None
+            self.assertEqual(dyn_spec["name"], "Darknut_ShrinePower")
+            self.assertEqual(dyn_spec["vram_slots"], {3})
+            self.assertEqual(dyn_spec["tiles"], expected_tiles)
+            self.assertIsNone(cssc._resolve_sprite_requirement(0x1D, "dungeon", room_id, -1, 0x5E))
+        # Wrong spriteset on 0x0084 and unfixed sibling 0x0073 stay static_sheet (0x8E)
+        self.assertIsNone(cssc._resolve_dynamic_vram_override(0x1D, "dungeon", 0x0084, -1, 0x61))
+        self.assertIsNotNone(cssc._resolve_sprite_requirement(0x1D, "dungeon", 0x0084, -1, 0x61))
+        self.assertIsNone(cssc._resolve_dynamic_vram_override(0x1D, "dungeon", 0x0073, -1, 0x5E))
+        self.assertIsNotNone(cssc._resolve_sprite_requirement(0x1D, "dungeon", 0x0073, -1, 0x5E))
+
+        b = SyntheticRomBuilder()
+        b.set_spriteset(0x5E, [0x92, 0x93, 0x9A, 0xC5])  # Shrine of Power ($1E -> $5E)
+        b.set_spriteset(0x61, [0xB9, 0xBC, 0x8F, 0xC5])  # Kalyxo Castle ($21 -> $61)
+        b.set_spriteset(0x5D, [0x92, 0x9F, 0x98, 0xC5])  # Shrine of Courage ($1D -> $5D)
+        b.set_spriteset(0x77, [0x92, 0x9F, 0x98, 0xAB])  # Control Goriya ($37 -> $77)
+        # Clean covered Shrine of Power rooms: 0x0075 (Darknut + PigMoblin + HeartPiece)
+        # and 0x0084 (Darknut + StalfosKnight + PigMoblin)
+        b.set_room(0x0075, 0x1E, [(8, 23, 0x1D), (10, 12, 0x9C), (6, 6, 0xEB)])
+        b.set_room(0x0084, 0x1E, [(13, 21, 0x1D), (8, 8, 0x91), (10, 10, 0x9C)])
+        # Failing unfixed rooms: Power sibling 0x0073, Castle 0x0072, Courage Goriya 0x0043
+        b.set_room(0x0073, 0x1E, [(10, 11, 0x1D), (12, 12, 0x9C)])
+        b.set_room(0x0072, 0x21, [(10, 10, 0x1D)])
+        b.set_room(0x0043, 0x1D, [(5, 6, 0x2C)])
+        # Control clean Goriya room 0x00F6 (Slot 3 = 0xAB)
+        b.set_room(0x00F6, 0x37, [(10, 10, 0x2C)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        for clean_room in ("0x0075", "0x0084", "0x00F6"):
+            self.assertEqual(
+                [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == clean_room],
+                [],
+            )
+            self.assertEqual(
+                [f for f in rep["dungeon_runtime_vram_collisions"] if f["room_id"] == clean_room],
+                [],
+            )
+
+        for fail_room, exp_sid in (("0x0073", "0x1D"), ("0x0072", "0x1D"), ("0x0043", "0x2C")):
+            mis = [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == fail_room]
+            self.assertEqual([f["sprite_id"] for f in mis], [exp_sid])
+
+        # Break-it: placing 0x1E CrystalSwitch (Slot 3 tiles E4/E5/F4/F5) in 0x0075 with 0x1D
+        # must flag a runtime VRAM collision on the overlapping 4 tiles; changing 0x0084 away
+        # from spriteset 0x1E (effective 0x5E) must re-expose the 0x1D sheet mismatch.
+        b2 = SyntheticRomBuilder()
+        b2.set_spriteset(0x5E, [0x92, 0x93, 0x9A, 0xC5])
+        b2.set_spriteset(0x61, [0xB9, 0xBC, 0x8F, 0xC5])
+        b2.set_room(0x0075, 0x1E, [(8, 23, 0x1D), (12, 12, 0x1E)])
+        b2.set_room(0x0084, 0x21, [(13, 21, 0x1D)])
+
+        rep2 = cssc.scan_rom_sprite_compat(bytes(b2.rom), root=ROOT)
+        self.assertEqual(
+            [f for f in rep2["dungeon_sheet_mismatches"] if f["room_id"] == "0x0075"],
+            [],
+        )
+        r75_col = [f for f in rep2["dungeon_runtime_vram_collisions"] if f["room_id"] == "0x0075"]
+        self.assertEqual(len(r75_col), 1)
+        self.assertEqual(r75_col[0]["trigger_sprite"], "0x1D")
+        self.assertEqual(r75_col[0]["victim_sprite_id"], "0x1E")
+        self.assertEqual(r75_col[0]["colliding_slot"], 3)
+        self.assertEqual(
+            r75_col[0]["overlapping_tiles"],
+            ["0xE4", "0xE5", "0xF4", "0xF5"],
+        )
+        self.assertEqual(
+            [f["sprite_id"] for f in rep2["dungeon_sheet_mismatches"] if f["room_id"] == "0x0084"],
+            ["0x1D"],
+        )
+
     def test_cli_custom_requirements_override_restores_module_globals(self):
         import copy
         import json

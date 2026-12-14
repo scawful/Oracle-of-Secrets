@@ -364,6 +364,37 @@ class TestSpritesetPlannerSolverAndBreakIt(unittest.TestCase):
             ["0xA2", "0x82", "0xA1", "0xB2"],
         )
 
+    def test_shrine_power_darknut_override_and_control(self) -> None:
+        blocksets = {0x5E: [0x92, 0x93, 0x9A, 0xC5]}
+        # Rooms 0x0075 and 0x0084 with spriteset 0x1E (effective 0x5E) host Darknut + PigMoblin
+        # cleanly via ShrinePowerDarknut_OverlayBuffer/Vram (disjoint Slot 3 tiles).
+        in_0084 = sp.plan_spritesets(
+            "0x1D, 0x9C, 0x91",
+            room_id=0x0084,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertEqual(in_0084["status"], "HOST_FOUND")
+        self.assertEqual([h["spriteset_id"] for h in in_0084["compatible_spritesets"]], ["0x1E"])
+        # Unfixed Shrine of Power sibling 0x0073 still rejects 0x5E (no runtime overlay).
+        in_0073 = sp.plan_spritesets(
+            "0x1D, 0x9C",
+            room_id=0x0073,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertNotEqual(in_0073["status"], "HOST_FOUND")
+        self.assertEqual(in_0073["compatible_spritesets"], [])
+        # Break-it: CrystalSwitch (0x1E) collides on Slot 3 tiles E4/E5/F4/F5 with Darknut_ShrinePower.
+        clash_0075 = sp.plan_spritesets(
+            "0x1D, 0x1E",
+            room_id=0x0075,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertNotEqual(clash_0075["status"], "HOST_FOUND")
+        self.assertEqual(clash_0075["compatible_spritesets"], [])
+
     def test_dynamic_vs_dynamic_disjoint_vs_overlapping_and_boss_dma(self) -> None:
         blocksets = {0x51: [0x92, 0x93, 0x95, 0xC6]}
 
