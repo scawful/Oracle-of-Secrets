@@ -1244,7 +1244,7 @@ class TestAbyssFastRomPerf(unittest.TestCase):
             ("ow46_idle_day", 0x0024, 0x46, 11, None),
             ("ow4b_idle_day", 0x000C, 0x4B, 11, None),
             ("ow56_idle_day", 0x00F5, 0x56, 11, None),
-            ("ow5d_idle_day", 0x000F, 0x5D, 11, None),
+            ("ow5c_idle_day", 0x000F, 0x5C, 11, None),
             ("ow63_idle_day", 0x00C9, 0x63, 11, None),
             ("ow63_walk_down", 0x00C9, 0x63, 11, BTN_DOWN),
             ("ow63_night_h20", 0x00C9, 0x63, 20, None),
