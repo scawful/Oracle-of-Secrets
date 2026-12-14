@@ -1,0 +1,19 @@
+{
+  "task": "jabu-belly-1214 (agy-jabu-belly-1214, branch agy/jabu-belly-1214 311b9b9ba)",
+  "approved": "scawful 2026-12-14 ~19:08Z: 'Yes, write them' (the 3 room fixes; the $0132 pot heart was not asked and is NOT applied)",
+  "bound_to_live_rom": {"sha256": "3001f8e326a89ddac71ef023921ed62ae3d93d39c8f731cf43ec5888be5e9675", "sha1": "93baabc5"},
+  "result_rom_sha256": "da26d55dab8c4c0bfa1ec61b09f3c73daed419495b2a5d05da73481717a81868",
+  "result_rom_sha1": "477bd24e",
+  "z3ed": "~/.local/yaze/dev/current/z3ed (Dev channel)",
+  "ops_write": [
+    "z3ed dungeon-apply-object-plan --rom=<live> --room=0x132 --object-plan=Data/dungeons/jabu_0x132_peg_remove_1214.plan.json --experimental-page-tile16 --write --format=json",
+    "z3ed dungeon-remove-sprite --rom=<live> --room=0x130 --x=21 --y=24 --write --format=json",
+    "z3ed dungeon-place-sprite --rom=<live> --room=0x130 --id=0xA7 --x=17 --y=22 --experimental-page-tile16 --write --format=json",
+    "z3ed dungeon-remove-sprite --rom=<live> --room=0x133 --x=8 --y=10 --write --format=json",
+    "z3ed dungeon-remove-sprite --rom=<live> --room=0x133 --x=22 --y=22 --write --format=json",
+    "z3ed dungeon-place-sprite --rom=<live> --room=0x133 --id=0x23 --x=8 --y=10 --experimental-page-tile16 --write --format=json",
+    "z3ed dungeon-place-sprite --rom=<live> --room=0x133 --id=0x23 --x=22 --y=22 --experimental-page-tile16 --write --format=json"
+  ],
+  "readback": "dungeon-room-diff --all vs pre-write: changed rooms 0x130 (Stalfos 0xA7 (21,24)->(17,22)), 0x132 (object 0x93 removed at (32,16)), 0x133 (2x 0xAB Cheep-Cheep -> 0x23 Red Bari at (8,10),(22,22)); dungeon-doctor --all 307/19/10 before and after; rehearsal on a copy gave the same sha256",
+  "rollback": "Oracle-of-Secrets.yazeproj/backups/rom_pre_jabu_0x130_0x132_0x133_fixes_justin__20261214_190804.sfc"
+}
