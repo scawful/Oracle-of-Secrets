@@ -173,6 +173,11 @@ LooseRubble_Punch:
 org $6EE300
 FormAbilities_CutBushAt_Long:
   RTL
+D6CrewSystems_ExpressLeverOn:  ; mask-only fixture has no D6 crew systems: refuse
+  CLC
+  RTL
+D6CrewSystems_ExpressLeverOff:
+  RTL
 
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
 !FORM_ABILITIES_DEFINED = 1
