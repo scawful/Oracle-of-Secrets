@@ -18,17 +18,15 @@
 ;
 ; Phase 1 + Phase 2 Rules:
 ;   1. King of Red Lions (KORL_Unlocked $7EF439, Masks/korl_mount.asm):
-;      - On OW $30 (Kalyxo Docks), when KORL_HasAnchor == 0 and KORL_Mounted == 0,
+;      - On OW $30 (Kalyxo Docks), once KORL_Unlocked ($7EF439 & #$01) is
+;        already set and KORL_HasAnchor == 0 and KORL_Mounted == 0,
 ;        automatically seed the boat visibly moored beside the West Pier
 ;        (tx=14, ty=20; X=$00E4, Y=$0D40; facing Down $02) on verified deep
 ;        water (Tile16 $2CD, tt=$08) adjacent (<= 20 px) to walkable pier edge
-;        tx=13 ($00D0, Tile16 $FC7, tt=$00), call KORL_InitDockedMoored, and
-;        set KORL_Unlocked |= #$01.
-;      - Unlock KORL_Unlocked ($7EF439 |= #$01) whenever:
-;          * $7EF356 != 0 (Flippers owned), OR
-;          * $8A >= #$80 (< $C0, Lyra Sea / Special Overworld), OR
-;          * $8A == #$33 (Loom Beach), OR
-;          * $8A == #$30 (Kalyxo Docks).
+;        tx=13 ($00D0, Tile16 $FC7, tt=$00), and call KORL_InitDockedMoored.
+;      - Never auto-unlocks KORL_Unlocked on Flippers or area entry (ruling
+;        2026-12-06: KoRL unlocks only at Farore's Lyra Ship meeting in
+;        Dungeons/d7_cove_ship.asm).
 ;   2. Cane of Byrna (ByrnaOwned $7EF3AC = $01):
 ;      - Grant when in Rm $0117 (Spike Cave) or outdoors on Map $76 AND
 ;        CustomRods ($7EF351) != 0 (compensates for Item $18 writing Fishing Rod;

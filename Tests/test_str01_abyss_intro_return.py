@@ -488,14 +488,14 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SPR_MISCB + slot), 0x00)
         self.assertEqual(h.get(SPR_MISCE + slot), 0x00)
 
-        # 2. Interact -> TryTalk: with SavedWorld=$40, Sword=1, A pressed -> msg $0233 & SprMiscE=1.
+        # 2. Interact -> TryTalk: with SavedWorld=$40, Sword=1, A pressed -> msg $023D & SprMiscE=1.
         self._setup_girl_maku(h, slot=slot)
         h.put(JOY_NEW_A, 0x80)
         h.put(CGRAM_SUB_C, 0x2B)
         h.put(CURRENT_MASK, 0x06)  # Exercise GBC form reset in .go
         h.call_jsl("Sprite_MakuTree_Long", x=slot, db=0x25)
         self.assertEqual(h.cpu.x, slot)
-        self.assertEqual(h.messages, [0x0233])
+        self.assertEqual(h.messages, [0x023D])
         self.assertEqual(h.get(SPR_TIMERE + slot), 0x40)
         self.assertEqual(h.get(SPR_MISCE + slot), 0x01)
         self.assertEqual(h.get(SAVED_WORLD), 0x40)

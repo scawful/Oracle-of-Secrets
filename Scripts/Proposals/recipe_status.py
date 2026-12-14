@@ -58,7 +58,7 @@ class Probe:
       {z3ed}     z3ed binary                  (needs "z3ed")
     """
 
-    args: tuple[str, ...]
+    args: tuple[str, ...] = ()
     output: str = "{out}"
     needs: tuple[str, ...] = ()
     # False: the recipe cannot recognise its own output, so a refusal means
@@ -69,6 +69,8 @@ class Probe:
     # Extra exception types this recipe raises for a failed ROM precondition
     # (on top of _PRECONDITION_EXCEPTIONS). Tool failures still win.
     refusal_exceptions: tuple[str, ...] = ()
+    # Non-empty: do not run the recipe; report "unknown" with this reason.
+    unknown_reason: str = ""
 
 
 _STAGE = ("--rom", "{rom}", "--stage-dir", "{stage}")
@@ -207,6 +209,43 @@ PROBES: dict[str, Probe] = {
     ),
 }
 
+_FROZEN_STAGER_REASON = "probe would execute a frozen stager"
+_FROZEN = Probe(unknown_reason=_FROZEN_STAGER_REASON)
+FROZEN_STAGER_PROBES: tuple[str, ...] = (
+    "stage_courage_jungle_island_20261122",
+    "stage_d1_grotto_hero_rooms_20261127",
+    "stage_d2_door_surrounds_20261130",
+    "stage_d2_rescue_princess_20261130",
+    "stage_d3_prison_rooms",
+    "stage_d5_fire_rod_proto",
+    "stage_d7_dragon_ship_polish_20261124",
+    "stage_d8_fractured_spire_polish",
+    "stage_dng01_p0_softlocks",
+    "stage_dungeon_overhaul_20261123",
+    "stage_eon_jabu_quest",
+    "stage_glacia_audit_fixes_20261123",
+    "stage_glacia_citadel_exterior",
+    "stage_glacia_wave5_proposals",
+    "stage_intro_boat_boomerang",
+    "stage_jabu_ooa_and_pearl_cave",
+    "stage_lost_woods_squirrel_20261124",
+    "stage_lw_twinrova_encounters",
+    "stage_lyra_sea_currents_and_islands",
+    "stage_manhandla_arena",
+    "stage_ow01_fixes",
+    "stage_sky_cloud_purge",
+    "stage_sky_islands_synthesis_20261124",
+    "stage_upcoming_dungeons_20261123",
+    "stage_w2_oosg_consolidation",
+)
+PROBES.update(dict.fromkeys(FROZEN_STAGER_PROBES, _FROZEN))
+PROBES["stage_glacia_oldman_volcanic"] = Probe(
+    unknown_reason=(
+        "no single default recipe: --portal-option defaults to audit-only 'none' "
+        "and requires choosing among pad03, dw42_seam, or dw4b_canyon"
+    ),
+)
+
 
 @dataclass
 class Context:
@@ -318,6 +357,8 @@ def classify_failure(returncode: int, stdout: str, stderr: str,
 
 def run_once(script: Path, probe: Probe, rom_bytes: bytes, workdir: Path, ctx: Context) -> Run:
     """Run the recipe on a private copy of ``rom_bytes`` inside ``workdir``."""
+    if probe.unknown_reason:
+        return Run("broken", reason=probe.unknown_reason)
     stage = workdir / "stage"
     stage.mkdir(parents=True)
     rom = workdir / "input.sfc"
@@ -352,7 +393,7 @@ def run_once(script: Path, probe: Probe, rom_bytes: bytes, workdir: Path, ctx: C
     return Run("ok", data=output.read_bytes(), returncode=0)
 
 
-def check_recipe(script: Path, probe: Probe | None, rom_bytes: bytes, ctx: Context) -> dict:
+def check_recipe(script: Path, probe: Probe | None, rom_bytes: bytes, ctx: Context | None) -> dict:
     """Return the status row for one recipe against ``rom_bytes``."""
     name = script.stem
     row: dict = {
@@ -373,6 +414,10 @@ def check_recipe(script: Path, probe: Probe | None, rom_bytes: bytes, ctx: Conte
 
     if probe is None:
         return done("unknown", "no entry in PROBES in Scripts/Proposals/recipe_status.py")
+    if probe.unknown_reason:
+        return done("unknown", probe.unknown_reason)
+    if ctx is None:
+        raise ValueError("executable probe requires a context")
     workdir = Path(tempfile.mkdtemp(prefix=f"{name[:24]}-", dir=ctx.work_root))
     first = run_once(script, probe, rom_bytes, workdir / "first", ctx)
     if first.kind == "broken":
@@ -475,16 +520,25 @@ def run_check(rom: Path, *, only: Sequence[str] = (), z3ed: str | None = None,
         scripts = [script for script in scripts if script.stem in set(only)]
     rom_bytes = rom.read_bytes()
     rom_sha = sha256(rom_bytes)
-    needs = {need for script in scripts for need in getattr(probes.get(script.stem), "needs", ())}
-    base = Path(tempfile.mkdtemp(prefix="oos-recipe-status-", dir=work_root or "/tmp")).resolve()
+    runnable = [
+        probe
+        for script in scripts
+        for probe in (probes.get(script.stem),)
+        if probe is not None and not probe.unknown_reason
+    ]
+    base = None
+    ctx = None
     try:
-        ctx = build_context(rom_bytes, base, needs, z3ed, manifest, timeout)
+        if runnable:
+            needs = {need for probe in runnable for need in probe.needs}
+            base = Path(tempfile.mkdtemp(prefix="oos-recipe-status-", dir=work_root or "/tmp")).resolve()
+            ctx = build_context(rom_bytes, base, needs, z3ed, manifest, timeout)
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
             rows = list(
                 pool.map(lambda s: check_recipe(s, probes.get(s.stem), rom_bytes, ctx), scripts)
             )
     finally:
-        if not keep_work:
+        if base is not None and not keep_work:
             shutil.rmtree(base, ignore_errors=True)
     if sha256(rom.read_bytes()) != rom_sha:
         raise RuntimeError(f"{rom} changed while the check ran; rerun on a private copy")
@@ -492,7 +546,7 @@ def run_check(rom: Path, *, only: Sequence[str] = (), z3ed: str | None = None,
         "rom": str(rom),
         "rom_sha256": rom_sha,
         "rom_bytes": len(rom_bytes),
-        "work_dir": str(base) if keep_work else None,
+        "work_dir": str(base) if keep_work and base is not None else None,
         "summary": {status: sum(row["status"] == status for row in rows) for status in STATUSES},
         "stale_probes": sorted(set(probes) - known) if recipes is None else [],
         "recipes": rows,
@@ -544,7 +598,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"recipe_status: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2) if args.json else format_table(report))
-    if args.keep_work and not args.json:
+    if report["work_dir"] is not None and not args.json:
         print(f"scratch folder kept: {report['work_dir']}")
     return 0
 

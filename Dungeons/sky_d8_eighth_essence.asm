@@ -53,8 +53,8 @@ endif
 !D7Cove_Area       = $B7
 !D7Cove_HoldFrames = 40   ; beat on the sand before Farore rises
 ; D7Cove_Flags ($7EF4E1, Core/sram.asm): bit 0 met the King of Red Lions at
-; the ship (its own bit: Flippers already set KORL_Unlocked), bit 1 Farore
-; waits at the Lyra Ship.
+; the ship (set with KORL_GrantUnlock in Dungeons/d7_cove_ship.asm; KoRL
+; unlocks at Farore's ship meeting, not Flippers), bit 1 Farore waits there.
 !D7Cove_MetKoRL    = $01
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"

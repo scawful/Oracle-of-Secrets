@@ -21,6 +21,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
@@ -178,6 +179,21 @@ class FakeRecipeStatusTest(unittest.TestCase):
         self.assertEqual(row["status"], "unknown")
         self.assertEqual(row["detail"], "z3ed not found (pass --z3ed)")
 
+    def test_explicit_unknown_reason_skips_execution(self) -> None:
+        unrunnable = self.recipes / "stage_do_not_run.py"
+        unrunnable.write_text('raise RuntimeError("must not be invoked")\n')
+        probe = rs.Probe(unknown_reason="requires manual option choice", needs=("z3ed",))
+        self.ctx.missing = {"z3ed": "z3ed not found (pass --z3ed)"}
+        row = rs.check_recipe(unrunnable, probe, rom_with(BEFORE), self.ctx)
+        self.assertEqual(row["status"], "unknown")
+        self.assertEqual(row["detail"], "requires manual option choice")
+        self.assertIsNone(row["changed_bytes"])
+        self.assertEqual(list(self.work.iterdir()), [])
+        direct = rs.run_once(unrunnable, probe, rom_with(BEFORE), self.work / "direct", self.ctx)
+        self.assertEqual(direct.kind, "broken")
+        self.assertEqual(direct.reason, "requires manual option choice")
+        self.assertEqual(list(self.work.iterdir()), [])
+
     def test_timeout_is_unknown(self) -> None:
         slow = self.recipes / "stage_slow.py"
         slow.write_text("import time\ntime.sleep(30)\n")
@@ -248,6 +264,94 @@ class ProbeTableTest(unittest.TestCase):
                     text.format(**values)
                 except KeyError as exc:
                     self.fail(f"{name}: placeholder {exc} is used but not listed in needs")
+
+    EXPECTED_NEW_FROZEN_PROBES = (
+        "stage_courage_jungle_island_20261122",
+        "stage_d1_grotto_hero_rooms_20261127",
+        "stage_d2_door_surrounds_20261130",
+        "stage_d2_rescue_princess_20261130",
+        "stage_d3_prison_rooms",
+        "stage_d5_fire_rod_proto",
+        "stage_d7_dragon_ship_polish_20261124",
+        "stage_d8_fractured_spire_polish",
+        "stage_dng01_p0_softlocks",
+        "stage_dungeon_overhaul_20261123",
+        "stage_eon_jabu_quest",
+        "stage_glacia_audit_fixes_20261123",
+        "stage_glacia_citadel_exterior",
+        "stage_glacia_wave5_proposals",
+        "stage_intro_boat_boomerang",
+        "stage_jabu_ooa_and_pearl_cave",
+        "stage_lost_woods_squirrel_20261124",
+        "stage_lw_twinrova_encounters",
+        "stage_lyra_sea_currents_and_islands",
+        "stage_manhandla_arena",
+        "stage_ow01_fixes",
+        "stage_sky_cloud_purge",
+        "stage_sky_islands_synthesis_20261124",
+        "stage_upcoming_dungeons_20261123",
+        "stage_w2_oosg_consolidation",
+    )
+
+    def test_every_probe_has_args_or_unknown_reason(self) -> None:
+        for name, probe in rs.PROBES.items():
+            has_args = bool(probe.args)
+            has_reason = bool(probe.unknown_reason.strip())
+            self.assertNotEqual(
+                has_args, has_reason,
+                f"{name}: Probe must set exactly one of args or unknown_reason",
+            )
+
+    def test_new_frozen_stager_probes_are_explicit_unknown(self) -> None:
+        self.assertEqual(len(self.EXPECTED_NEW_FROZEN_PROBES), 25)
+        self.assertEqual(rs.FROZEN_STAGER_PROBES, self.EXPECTED_NEW_FROZEN_PROBES)
+        for name in self.EXPECTED_NEW_FROZEN_PROBES:
+            with self.subTest(recipe=name):
+                probe = rs.PROBES[name]
+                self.assertEqual(probe.args, ())
+                self.assertEqual(probe.needs, ())
+                self.assertEqual(probe.unknown_reason, "probe would execute a frozen stager")
+        glacia = rs.PROBES["stage_glacia_oldman_volcanic"]
+        self.assertEqual(glacia.args, ())
+        self.assertEqual(glacia.needs, ())
+        self.assertIn("--portal-option", glacia.unknown_reason)
+        unknown_only = set(self.EXPECTED_NEW_FROZEN_PROBES) | {"stage_glacia_oldman_volcanic"}
+        executable = set(rs.PROBES) - unknown_only
+        self.assertTrue({APPLIED, PENDING, CONFLICT}.issubset(executable))
+        for name in sorted(executable):
+            with self.subTest(existing_recipe=name):
+                self.assertTrue(rs.PROBES[name].args)
+                self.assertEqual(rs.PROBES[name].unknown_reason, "")
+
+    def test_new_unknown_probes_never_spawn_or_allocate_scratch(self) -> None:
+        targets = list(self.EXPECTED_NEW_FROZEN_PROBES) + ["stage_glacia_oldman_volcanic"]
+        rom = mock.Mock(spec=Path)
+        rom.read_bytes.return_value = BEFORE
+        with mock.patch.object(rs.subprocess, "run") as run, \
+                mock.patch.object(rs.tempfile, "mkdtemp") as scratch:
+            report = rs.run_check(rom, only=targets, keep_work=True)
+        run.assert_not_called()
+        scratch.assert_not_called()
+        self.assertIsNone(report["work_dir"])
+        self.assertEqual(report["stale_probes"], [])
+        self.assertEqual(report["rom_sha256"], rs.sha256(BEFORE))
+        self.assertEqual(
+            report["summary"],
+            {"applied": 0, "pending": 0, "conflict": 0, "unknown": len(targets)},
+        )
+        by_name = {row["recipe"]: row for row in report["recipes"]}
+        self.assertEqual(set(by_name), set(targets))
+        for name in self.EXPECTED_NEW_FROZEN_PROBES:
+            row = by_name[name]
+            self.assertEqual(row["status"], "unknown")
+            self.assertEqual(row["detail"], "probe would execute a frozen stager")
+            self.assertIsNone(row["changed_bytes"])
+            self.assertIsNone(row["output_sha256"])
+        glacia = by_name["stage_glacia_oldman_volcanic"]
+        self.assertEqual(glacia["status"], "unknown")
+        self.assertIn("--portal-option", glacia["detail"])
+        self.assertIsNone(glacia["changed_bytes"])
+        self.assertIsNone(glacia["output_sha256"])
 
 
 def find_base_rom_readonly() -> Path | None:
