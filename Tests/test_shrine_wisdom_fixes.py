@@ -438,9 +438,9 @@ class ShrineBuiltRomTests(unittest.TestCase):
         self.assertEqual(len([s for s in aa_sprs if s["sprite_id"].lower() in ("0x23", "0x24")]), 4)
 
         # 8) 0x008A alternating peg puzzle fixed: PegSwitch kept at (24,14) and y=21 pegs Orange (0x0FD3).
-        #    An arrow from the Middle Island reaches (24,14) only when custom collision $02 covers
-        #    cols 37-38/45-46 rows 28-29 (Data/dungeons/custom_collision.json room 0x8A); without it
-        #    the island-rim $01 stops the arrow at col 37. Compiled proof: test_shrine_wisdom_08a_arrow_lane.py.
+        #    The switch is hit from the east shelf. An arrow from the Middle Island stops at the
+        #    island-rim $01 (col 37); the custom-collision arrow lane for it was reverted
+        #    (scawful 2026-12-14), so room 0x8A has no custom collision.
         spr8a_out = subprocess.run(
             [z3ed, "dungeon-list-sprites", "--room=0x008A", f"--rom={rom_path}", "--format=json"],
             capture_output=True,
