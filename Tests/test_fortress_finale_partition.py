@@ -54,8 +54,11 @@ class FortressFinalePartitionContractTests(unittest.TestCase):
         portal = (ROOT / "Overworld" / "finale_breach_portal.asm").read_text(encoding="utf-8")
         self.assertNotIn("FinaleContinue_LoadCheckpointOrWorld:", portal)
         self.assertNotIn("FinaleContinueCheckpoint =", portal)
-        self.assertIn("FinaleBreach_IsUnlocked:", portal)
         self.assertIn("FinaleBreach_TrySpotWarp:", portal)
+        # FinaleBreach_IsUnlocked moved to the bank $6C Keep gate (30aa3deda).
+        self.assertIn("FinaleBreach_IsUnlocked lives in Overworld/ganondorf_keep_gate.asm", portal)
+        keep_gate = (ROOT / "Overworld" / "ganondorf_keep_gate.asm").read_text(encoding="utf-8")
+        self.assertIn("FinaleBreach_IsUnlocked:", keep_gate)
 
         ckpt = (ROOT / "Sprites" / "Bosses" / "finale_boss_checkpoint.asm").read_text(encoding="utf-8")
         self.assertIn("FinaleContinueCheckpoint = $7EC139", ckpt)
@@ -96,8 +99,11 @@ class FortressFinalePartitionContractTests(unittest.TestCase):
         breach = sym("FinaleBreach_IsUnlocked")
         self.assertGreaterEqual(ckpt, 0x348000)
         self.assertLess(ckpt, 0x34BC00)
-        self.assertGreaterEqual(breach, 0x348000)
-        self.assertLess(breach, 0x34BC00)
+        # 30aa3deda moved FinaleBreach_IsUnlocked into the bank $6C overworld
+        # slice ($6CA000-$6CA7FF, Overworld/overworld.asm) with the Keep gates;
+        # bank $34 had 8 bytes left.
+        self.assertGreaterEqual(breach, 0x6CA000)
+        self.assertLess(breach, 0x6CA800)
 
         def expected_jsl(target: int) -> bytes:
             return bytes([0x22, target & 0xFF, (target >> 8) & 0xFF, (target >> 16) & 0xFF])
