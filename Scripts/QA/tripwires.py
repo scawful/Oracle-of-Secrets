@@ -640,7 +640,9 @@ class TripwireConfig:
     # `black_screen_frames` consecutive frames after leaving the title, outside
     # BLACK_SCREEN_EXEMPT_MODULES. Room/area loads blank for well under 120
     # frames; 900 frames (15 s) leaves a wide margin for long fades.
-    enable_black_screen: bool = False
+    # For diagnostic replays set OOS_TRIPWIRE_BLACK_SCREEN=1 with --tripwires.
+    enable_black_screen: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_BLACK_SCREEN") == "1")
     black_screen_frames: int = 900
     # Lag streak (opt-in; off by default; OOS_TRIPWIRE_LAG_STREAK=1 enables).
     # Fires after `lag_streak_frames` consecutive game-loop lag frames inside

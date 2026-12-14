@@ -493,6 +493,30 @@ class TestTripwireRules(unittest.TestCase):
 
 
 class TestTripwireRunnerWiring(unittest.TestCase):
+    def test_maku_entry_black_screen_diagnostic(self):
+        # i63 on 91c67bba stayed dark in the room $012 landing wipe.
+        with mock.patch.dict(os.environ, OOS_TRIPWIRE_BLACK_SCREEN="0"):
+            self.assertFalse(tw.make_monitor(True).config.enable_black_screen)
+        with mock.patch.dict(os.environ, OOS_TRIPWIRE_BLACK_SCREEN="1"):
+            monitor = tw.make_monitor(True)
+            self.assertIsNone(tw.make_monitor(False))
+
+        def frame(i, dark=True):
+            return tw.FrameSnapshot(frame=i, module=7, room=0x12, sub=15,
+                                    forced_blank=dark, brightness=0 if dark else 15)
+
+        # A visible frame between two short fades resets the streak.
+        for i in range(1, 602):
+            self.assertIsNone(monitor.check_frame(frame(i, i != 601)))
+        for i in range(602, 1502):
+            self.assertIsNone(monitor.check_frame(frame(i)))
+        hit = monitor.check_frame(frame(1502))
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit.name, tw.TRIPWIRE_BLACK_SCREEN)
+        self.assertEqual(hit.details["streak_frames"], 901)
+        self.assertEqual(hit.details["room"], 0x12)
+        self.assertEqual(tw.receipt_summary(monitor)["hit"]["frame"], 1502)
+
     """Review 2026-12-02 HIGH 5: tripwires must be switchable and must fail runs."""
 
     def test_receipt_records_off_when_not_attached(self) -> None:
