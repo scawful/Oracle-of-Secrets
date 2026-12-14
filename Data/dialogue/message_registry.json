@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x2EE",
-  "next_append_id": "0x2EF",
+  "current_expanded_end": "0x2F0",
+  "next_append_id": "0x2F1",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -509,6 +509,22 @@
       "expected_content": "authored",
       "owner": "wind-tribe-cape",
       "purpose": "Roc's Cape receipt line \"You got the Roc's Cape!\" (wording approved by scawful 2026-12-11, handoffs/oracle-astra-dungeon-1211/wind.md 'Approved pickup text'; ID $02EE per director QUEUE row 487). Shown by BombchuReceipt_LoadMessage (Items/bombchu_receipt.asm RocsCape_ReceiptMessage) when receipt $21 lands at Cape level ($7EF34D >= 2), e.g. the keyless Wind Tribe Tower $012E big chest; first Feather keeps $0074. Spilled to overflow slot bank76_freed_wardrobe by message-source-sync."
+    },
+    {
+      "start": "0x2EF",
+      "end": "0x2EF",
+      "status": "reserved-placeholder",
+      "expected_content": "placeholder",
+      "owner": "fos-redesign",
+      "purpose": "Held for the Fortress of Secrets Dark Link defeat line (Sprites/Bosses/dark_link.asm OpenDoor), open scawful ask 'Farore silence vs $02EF'. The FoS lane's draft (old message 311) was never approved and is not carried; no caller. Empty so $2F0 keeps its ID."
+    },
+    {
+      "start": "0x2F0",
+      "end": "0x2F0",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "d7-galleon-redesign",
+      "purpose": "D7 docks ferryman foreshadow \"That ship out there? / No ferry goes near it. / Soar aboard instead.\" shown once after six essences (Sprites/NPCs/ferryman.asm, D7Gal_FerryTold set only when the solicited box opened). Words approved by scawful 2026-12-14 ('first one is fine'); markup [2]/[3]. Text in Core/d7_galleon_dialogue.asm (Bank $31), pointer installed by D7Galleon_InstallMessagePointers after MessageOverflow_InstallPointers (Core/minish_tutorials.asm); the bundle entry is an empty placeholder (ASM-hosted). Renumbered $2C5 -> $2C9 -> $2F0 off text-pack-1. The Farore Meadow Blade mid-fight line (was $2CA) was cut, no id used."
     }
   ]
 }

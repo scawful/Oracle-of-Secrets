@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 354,
+    "expanded": 356,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1774,6 +1774,16 @@
       "bank": "expanded",
       "id": 353,
       "text": "You got the Roc's Cape!"
+    },
+    {
+      "bank": "expanded",
+      "id": 354,
+      "text": ""
+    },
+    {
+      "bank": "expanded",
+      "id": 355,
+      "text": ""
     }
   ],
   "overflow": {

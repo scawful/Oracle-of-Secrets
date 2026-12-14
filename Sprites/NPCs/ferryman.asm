@@ -58,6 +58,8 @@ endif
 !FerryMsg_Prompt_ToDocks  = $0259
 !FerryMsg_Blocked         = $025A   ; follower/world/indoors refusal reuses F3
 !FerryMsg_Declined        = $025A   ; F3 "Suit yourself."
+!D7Msg_FerryRefuse        = $02F0   ; Offshore galleon foreshadow (D7 redesign)
+!D7_ESSENCE_SIX           = $77     ; D1-D6 crystals before D7
 
 ; Docks guard: shared sprite !Sprite_Ferryman with SprSubtype = 1, spawned by code
 ; at west pier tile (11,15) of area $30 (cell key $00FB, pixel X=$00B0 Y=$0CF0).
@@ -548,7 +550,9 @@ Ferryman_ProcessState:
 
   LDA.l Ferryman_MenuState
   BEQ .state_idle
-  CMP.b #$01 : BEQ .state_wait_choice
+  CMP.b #$01 : BNE +
+    JMP .state_wait_choice
+  +
   CMP.b #$03 : BEQ .state_crossing_done
   LDA.b #$00 : STA.l Ferryman_MenuState
 .done
@@ -566,6 +570,19 @@ Ferryman_ProcessState:
     JSL $05E1A7                          ; Sprite_ShowSolicitedMessage
     RTS
 .harbor_open
+  ; After six essences: one-shot foreshadow that the offshore galleon is Soaring-only.
+  LDA.l Crystals : CMP.b #!D7_ESSENCE_SIX : BNE .no_galleon_tip
+  LDA.l D7GalleonFlags : AND.b #!D7Gal_FerryTold : BNE .no_galleon_tip
+    ; Solicited: it only shows on an adjacent, facing A-press (carry set = shown). Spend the
+    ; one-shot flag only when the box opened; otherwise fall through to the normal prompt.
+    PHY                                  ; Y = StopTable byte offset, needed by .no_galleon_tip
+    LDA.b #!D7Msg_FerryRefuse&$FF : LDY.b #!D7Msg_FerryRefuse>>8
+    JSL $05E1A7                          ; Sprite_ShowSolicitedMessage; C=1 shown
+    PLY                                  ; PLY leaves carry alone
+    BCC .no_galleon_tip
+    LDA.l D7GalleonFlags : ORA.b #!D7Gal_FerryTold : STA.l D7GalleonFlags
+    RTS
+.no_galleon_tip
   ; First check if ferry crossing preconditions allow prompt, else show blocked msg on talk
   PHX
   TYX
@@ -594,7 +611,9 @@ Ferryman_ProcessState:
     RTS
 
 .state_wait_choice
-  LDA.b $10 : CMP.b #$0E : BEQ .done     ; Wait for dialog box module ($0E) to finish
+  LDA.b $10 : CMP.b #$0E : BNE +
+    RTS                                  ; Wait for dialog box module ($0E) to finish
+  +
   LDA.l $7E1CE8 : BNE .declined          ; 0 = Yes, nonzero = No
 
   ; Yes selected -> attempt real kalyxo_boat.asm crossing
@@ -632,4 +651,4 @@ Ferryman_ProcessState:
 }
 
 Ferryman_Bank6B_End:
-assert pc() <= $6B9000, "Ferryman overlapped Garo Bank $6B slice ($6B9000)"
+assert pc() <= $6B8500, "Ferryman overlapped LyraSeaQuests Bank $6B slice ($6B8500)"

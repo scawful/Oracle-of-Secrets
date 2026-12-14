@@ -36,7 +36,6 @@
 !KydrogPhase           = SprMiscB ; per-sprite slot ($0DB0,X) - avoids $7A Goldstar collision
 !WalkSpeed             = 10       ; 0x01
 !KydrogRescueStage     = SprMiscF ; cleared on prep and death; no reader (rescue text: d7_farore_rescue.asm)
-!Kydrog_InterventionMsg = $FFFF   ; sentinel: $02CA Meadow Blade line awaits scawful's dialogue OK
 !Kydrog_DeathRiseFrames = $60     ; 96 frames ascending spirit beat before vanilla explosion
 !Kydrog_RiseCeilingY    = 40      ; head top stays at screen y >= 40 (HUD meter ends at y 34)
 
@@ -529,7 +528,7 @@ KydrogBoss_CheckIfDeadLong:
   RTL
 }
 
-; Action $0D: Farore intervenes mid-fight, awakening the Meadow Blade before Phase 2.
+; Action $0D: Phase 1 -> 2 stagger beat (SprTimerD $78 frames, harmless, no message box).
 ; Entry: M=8, X=8, X = Kydrog slot.
 KydrogBoss_FaroreInterventionLong:
 {
@@ -538,34 +537,13 @@ KydrogBoss_FaroreInterventionLong:
   STZ.w SprYSpeed, X
   LDA.b #$0C : STA.w SprFrame, X ; stunned/recoil pose
 
-  ; Gentle emerald/gold aura flicker
-  LDA.b $1A : LSR #2 : AND.b #$03 : STA.w SprFlash, X
-
-  LDA.w SprMiscD, X : BNE .beat_running
-    LDA.b #$01 : STA.w SprMiscD, X
-if defined("CUTSCENE_DIRECTOR_DEFINED")
-    PHX : PHY
-    LDA.b #$14 : LDX.b #$10 : LDY.b #$5F ; 20f tremor + 16f emerald Farore pulse
-    JSL CsDir_TriggerFx|$800000
-    LDA.b #!CsEmote_Sparkle : LDY.b #$38 : LDX.b #!CsSlot_Link
-    JSL CsDir_SpawnEmote|$800000
-    PLY : PLX
-endif
-    if !Kydrog_InterventionMsg != $FFFF
-      PHX
-      LDA.b #!Kydrog_InterventionMsg : LDY.b #!Kydrog_InterventionMsg>>8
-      JSL $05E219 ; Sprite_ShowMessageUnconditional
-      PLX
-    endif
-  .beat_running
-
-  ; Emit emerald/gold sparkle bursts around Link's coordinates every 8 frames.
-  LDA.w SprTimerD, X : AND.b #$07 : BNE .no_sparkle
-    JSR KydrogBoss_SpawnSparkleNearLink
-  .no_sparkle
+  ; Plain stagger: no dialogue box and no Farore aura/pulse/sparkle. Farore is not part of
+  ; the fight until Kydrog is defeated (scawful: "she's not even apart of the fight until
+  ; after link defeats kydrog"). The Meadow Blade line ($02CA) was cut (scawful 2026-12-14:
+  ; "just cut it"). SprTimerD times the beat.
 
   LDA.w SprTimerD, X : BNE .wait_timer
-    ; End intervention beat -> Meadow Blade tell: denser sword damage + Phase 2 rush
+    ; End stagger beat -> denser sword damage + Phase 2 rush
     LDA.w SprDefl, X : AND.b #$FB : STA.w SprDefl, X
     %SetHarmless(0)
     STZ.w SprFlash, X

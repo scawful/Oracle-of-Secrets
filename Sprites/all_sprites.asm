@@ -444,6 +444,8 @@ incsrc "Sprites/Objects/minecart_shared_stop.asm"
 
 ; D7 Dread Galleon exterior approach (boarding camera + boat_obj restore).
 incsrc "Overworld/d7_galleon_approach.asm"
+; D7 docks ferryman foreshadow text $2F0 + its pointer install.
+incsrc "Core/d7_galleon_dialogue.asm"
 
 assert pc() <= $320000, "Bank $31 sprite region overflow"
 assert pc() >= $318000, "Bank $31 sprite code left its bank (org without pushpc/pullpc?)"

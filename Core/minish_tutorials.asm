@@ -77,6 +77,9 @@ MinishTutorialPointers:
   LDA.l $7F71C2+($2EC*3) : STA.l $7F71C2+($136*3)
   LDA.l $7F71C2+($2ED*3) : STA.l $7F71C2+($137*3)
   REP #$20
+  ; D7 docks ferryman foreshadow $2F0 (ASM-hosted, Core/d7_galleon_dialogue.asm).
+  ; After the overflow install so a spilled $2F0 stub can never overwrite it.
+  JSL D7Galleon_InstallMessagePointers
 if !ENABLE_MINISH_WORLD_CONTENT == 1
   JSL MinishWorld_InstallMessagePointers
 endif

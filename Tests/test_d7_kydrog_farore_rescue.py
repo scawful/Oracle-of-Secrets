@@ -173,13 +173,13 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         finally:
             cpu.close()
 
-    def test_kydrog_farore_intervention_sparkles_and_restore(self):
+    def test_kydrog_phase2_stagger_is_plain_and_restores(self):
         cpu = self._cpu()
         try:
             slot = 2
             cpu.put(SPR_STATE + slot, 0x09)
             cpu.put(SPR_ACTION + slot, 0x0D)
-            cpu.put(SPR_TIMERD + slot, 0x40)  # mod 8 == 0 -> emit sparkle
+            cpu.put(SPR_TIMERD + slot, 0x40)  # mod 8 == 0: the old sparkle frame
             cpu.put(SPR_MISCD + slot, 0x00)
             cpu.put(SPR_NBROAM + slot, 0x80)
             cpu.put(SPR_DEFL + slot, 0x84)
@@ -189,19 +189,21 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             cpu.word(LINK_X, 0x0080)
             cpu.put(SPR_LAYER_P, 0x00)
 
+            for anc in range(10):
+                cpu.put(ANCILLA_TYPE + anc, 0x00)
+            cpu.put(SPR_FLASH + slot, 0x00)
+
             cpu.call("KydrogBoss_FaroreInterventionLong", x=slot)
             self.assertEqual(cpu.get(SPR_XSPEED + slot), 0x00)
             self.assertEqual(cpu.get(SPR_YSPEED + slot), 0x00)
             self.assertEqual(cpu.get(SPR_FRAME + slot), 0x0C)
-            self.assertEqual(cpu.get(SPR_MISCD + slot), 0x01)
-            # Ancilla $3C allocated at slot 9 with signed-wrapped coords ($00FA, $007C)
-            self.assertEqual(cpu.get(ANCILLA_TYPE + 9), 0x3C)
-            y_hi = cpu.get(ANCILLA_YH + 9)
-            y_lo = cpu.get(ANCILLA_YL + 9)
-            x_hi = cpu.get(ANCILLA_XH + 9)
-            x_lo = cpu.get(ANCILLA_XL + 9)
-            self.assertEqual((y_hi << 8) | y_lo, 0x00FA)
-            self.assertEqual((x_hi << 8) | x_lo, 0x007C)
+            # Plain stagger (scawful 2026-12-14: Farore is not part of the fight until Kydrog
+            # is defeated): no aura flicker, no once-per-beat Farore pulse, no sparkle ancilla.
+            self.assertEqual(cpu.get(SPR_MISCD + slot), 0x00)
+            self.assertEqual(cpu.get(SPR_FLASH + slot), 0x00)
+            for anc in range(10):
+                self.assertNotEqual(cpu.get(ANCILLA_TYPE + anc), 0x3C)
+            self.assertEqual(cpu.get(SPR_ACTION + slot), 0x0D)  # timer still running
 
             # When SprTimerD hits 0 -> clears harmless/impervious & enters WalkState ($01)
             cpu.put(SPR_TIMERD + slot, 0x00)

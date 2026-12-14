@@ -1134,7 +1134,7 @@ ShipC3PlateFlags          = $7EF44C
 D7GalleonFlags            = $7EF44D
                                  ; bits 0-1 free
   !D7Gal_CrowsNest        = $04
-  !D7Gal_FerryTold        = $08  ; docks foreshadow line shown once (needs dialogue OK)
+  !D7Gal_FerryTold        = $08  ; docks foreshadow $2F0 shown once (words OK scawful 2026-12-14)
   !D7Gal_TourDone         = $10  ; Soaring hull camera tour finished
 
 ; Stage A Dungeon IDs $1C and $1E small-key and death-count slots ($7EF450..$7EF455)
