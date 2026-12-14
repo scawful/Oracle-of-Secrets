@@ -46,6 +46,9 @@ SPRID_BLADE_BROTHER = 0x87
 
 EXPECTED_IDLE_DELTA = [3, 4, 11, 12, 19, 20]
 
+# MidframeGuards_NmiDispatch continuations ($008B50 / $008B2A, title-range $008B67).
+NMI_DISPATCH_EXITS = {0x008B50, 0x008B2A, 0x008B67}
+
 
 def _lorom_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
@@ -377,6 +380,135 @@ class SwiftbladeWaywardTimingTests(unittest.TestCase):
         self._drain_transition(h_s_fast, "Blade_SwiftTimingUpload", resident=1, pending=10)
         self._drain_transition(h_s_fast, "Blade_SwiftTimingUpload", resident=10, pending=1)
         self.assertEqual(self._snapshot_blade_vram(h_s_fast), self._snapshot_blade_vram(h_s_stock))
+
+    def _run_dispatch(self, h: CycleSnesHarness, limit: int = 200000) -> int:
+        """One NMI through MidframeGuards_NmiDispatch (entry ABI of $008B25)."""
+        cpu = h.cpu
+        cpu.e = False
+        cpu.mf = True
+        cpu.xf = False
+        cpu.i = True
+        cpu.d = False
+        cpu.db = 0x00
+        cpu.dp = 0x0000
+        cpu.x = 0x0040
+        cpu.y = 0x0000
+        cpu.a = 0x0000
+        cpu.sp = 0x01F0
+        target = self._lookup("MidframeGuards_NmiDispatch") | 0x800000
+        cpu.k = (target >> 16) & 0xFF
+        cpu.pc = target & 0xFFFF
+        cpu.stopped = False
+        for _ in range(limit):
+            pc = ((cpu.k << 16) | cpu.pc) & 0x7FFFFF
+            if pc in NMI_DISPATCH_EXITS:
+                self.assertEqual(cpu.sp, 0x01F0, "dispatcher stack imbalance")
+                self.assertTrue(cpu.mf)
+                self.assertFalse(cpu.xf)
+                self.assertEqual(cpu.db, 0x00)
+                self.assertEqual(cpu.x, 0x0040)
+                return pc
+            h.lib.cpu_runOpcode(h.p)
+        raise AssertionError("Instruction ceiling in MidframeGuards_NmiDispatch")
+
+    def _library_return_first_resident(self, *, custom_dma_used: int) -> tuple[int, int]:
+        """Model the $49 -> $23 return recorded by the tester (v6 c34, f72209-f72261).
+
+        Per frame, through the real NMI dispatcher: module $10 spotlight open
+        (36 frames), module $09 sub $0A door walk (16 frames), then $09/$00 with
+        control. Blade_Prep clears the resident pose at spotlight frame 1 and
+        Blade_Draw requests pose 1 from spotlight frame 3 (as in the trace).
+        Returns (frame index the pose became resident, control frame index).
+        """
+        h = self._make_harness(custom_dma_used=custom_dma_used)
+        h.put(BLADE_RESIDENT, 0)
+        h.put(BLADE_PENDING, 0)
+        h.put(BLADE_CURSOR, 0)
+        timeline = [(0x10, 0x01)] * 36 + [(0x09, 0x0A)] * 16 + [(0x09, 0x00)] * 40
+        control = 52
+        for i, (module, sub) in enumerate(timeline):
+            h.put(0x10, module)
+            h.put(0x11, sub)
+            h.put16(VBLANK_BUDGET_REM, 608)
+            h.put16(VBLANK_FRAME_SPENT, 0)
+            h.put(NMI_CUSTOM_DMA_USED, custom_dma_used)
+            if i >= 2 and h.get(BLADE_RESIDENT) != 1 and h.get(BLADE_CURSOR) == 0:
+                h.put(BLADE_PENDING, 1)  # Blade_Draw .queue
+            self._run_dispatch(h)
+            if h.get(BLADE_RESIDENT) == 1:
+                return i, control
+        raise AssertionError("Swiftblade pose never became resident")
+
+    def test_library_return_resident_before_control(self) -> None:
+        # Failing example (row 614 cart ca70a66b1): uploads wait for $09/$00, so the
+        # pose lands 12-16 NMIs after control. Fixed: it lands during the iris.
+        for cdu in (0, 1):
+            frame, control = self._library_return_first_resident(custom_dma_used=cdu)
+            print(f"\n[swiftblade return] custom_dma_used={cdu}: resident at frame {frame}, "
+                  f"control at {control} ({frame - control:+d} frames)", file=sys.stderr)
+            self.assertLess(frame, control, "Swiftblade first pose still lands after control")
+            self.assertLess(frame, 36, "first load should finish inside the spotlight")
+
+        # VRAM parity: the spotlight first load equals the stock gameplay first load.
+        h_stock = self._make_harness()
+        self._drain_transition(h_stock, "Blade_NmiUpload", resident=0, pending=1)
+        h_spot = self._make_harness()
+        h_spot.put(0x10, 0x10)
+        h_spot.put(0x11, 0x01)
+        calls = self._drain_transition(h_spot, "Blade_SwiftTimingUpload", resident=0, pending=1)
+        self.assertEqual(len(calls), 12)
+        self.assertTrue(all(int(c["tiles"]) <= 4 for c in calls))
+        self.assertEqual(self._snapshot_blade_vram(h_spot), self._snapshot_blade_vram(h_stock))
+
+    def test_spotlight_gate_controls(self) -> None:
+        # Spotlight with a resident pose (idle swap) is not streamed: stock cancel, no DMA.
+        h = self._make_harness()
+        h.put(0x10, 0x10)
+        h.put(0x11, 0x01)
+        h.put(BLADE_RESIDENT, 1)
+        h.put(BLADE_PENDING, 2)
+        h.put(BLADE_CURSOR, 0)
+        _, carry, n_dma = self._call_upload(h, "Blade_SwiftTimingUpload")
+        self.assertFalse(carry)
+        self.assertEqual(n_dma, 0)
+        self.assertEqual(h.get(BLADE_PENDING), 0)
+        self.assertEqual(h.get(BLADE_RESIDENT), 1)
+
+        # Door walk ($09/$0A), spotlight close ($0F), spotlight indoors, $19 reload and
+        # another area: no Blade DMA through the dispatcher.
+        cases = (
+            {"module": 0x09, "sub": 0x0A},
+            {"module": 0x0F, "sub": 0x01},
+            {"module": 0x10, "sub": 0x01, "indoors": 1},
+            {"module": 0x10, "sub": 0x01, "reload_flag": 1},
+            {"module": 0x10, "sub": 0x01, "area": 0x2D},
+        )
+        for case in cases:
+            kw = {k: v for k, v in case.items() if k not in ("module", "sub")}
+            h = self._make_harness(**kw)
+            h.put(0x10, case["module"])
+            h.put(0x11, case["sub"])
+            h.put(BLADE_RESIDENT, 0)
+            h.put(BLADE_PENDING, 1)
+            h.put(BLADE_CURSOR, 0)
+            dma0 = len(h.dma_writes)
+            self._run_dispatch(h)
+            self.assertEqual(len(h.dma_writes) - dma0, 0, f"unexpected Blade DMA for {case}")
+            self.assertEqual(h.get(BLADE_RESIDENT), 0, f"{case}")
+            self.assertEqual(h.get(BLADE_CURSOR), 0, f"{case}")
+
+        # The dispatcher spotlight path streams one bounded batch.
+        h = self._make_harness()
+        h.put(0x10, 0x10)
+        h.put(0x11, 0x01)
+        h.put(BLADE_RESIDENT, 0)
+        h.put(BLADE_PENDING, 1)
+        h.put(BLADE_CURSOR, 0)
+        dma0 = len(h.dma_writes)
+        self._run_dispatch(h)
+        self.assertEqual(len(h.dma_writes) - dma0, 4)
+        self.assertEqual(h.get(BLADE_CURSOR), 4)
+        self.assertEqual(h.get(NMI_CUSTOM_DMA_USED), 1)
 
     def test_corrupt_cursor_guard(self) -> None:
         for res, pend, bad_cur in ((1, 2, 6), (0, 1, 48)):

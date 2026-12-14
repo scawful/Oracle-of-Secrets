@@ -112,6 +112,16 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     LDA.b $10
     CMP.b #$07 : BEQ .module_ok
     CMP.b #$09 : BEQ .module_ok
+    if defined("BLADE_BROTHERS_NMI")
+      ; Spotlight open ($10=$10) after leaving a building: only the Blade
+      ; first load may stream, so Swiftblade is resident before control returns.
+      CMP.b #$10 : BNE +
+        LDA.l Blade_Pending : BEQ .vanilla_continue
+        JSL Blade_SwiftTimingUpload|$800000
+        BCC .vanilla_continue
+        BRL .done_custom_dma
+      +
+    endif
     CMP.b #$0B : BNE .vanilla_continue
   .module_ok
     if defined("GOLDSTAR_NMI_UPLOAD")
