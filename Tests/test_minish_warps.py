@@ -391,9 +391,57 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                 self.assertIn(b"\xC9\x50\x01", window, f"{sym_name} missing CMP.w #$0150")
                 self.assertNotIn(b"\xC9\x40\x01", window, f"{sym_name} kept stale CMP.w #$0140")
 
+            # Derive expected OOSR v2 ($0140..$014F) bindings from wall_profiles.json + kit sync_styles
+            # (unassigned slots stay $00; bound interiors e.g. $0147/$0148/$014D/$014F match config).
+            wp_cfg = json.loads(
+                (REPO_ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            wp_by_name = {p["name"]: p for p in wp_cfg["profiles"]}
+            expected_oosr2_prof = bytearray(16)
+            expected_oosr2_sync = bytearray(16)
+            for grp in wp_cfg["groups"]:
+                if grp.get("world") is not None:
+                    continue
+                oosr2_rids = [int(r, 16) for r in grp["rooms"] if 0x0140 <= int(r, 16) < 0x0150]
+                if not oosr2_rids:
+                    continue
+                prof = wp_by_name[grp["profile"]]
+                kit_name = prof.get("kit")
+                sync_val = 0
+                if kit_name:
+                    kit_doc = json.loads(
+                        (REPO_ROOT / "Dungeons/Data/kits" / f"{kit_name}.kit.json").read_text(
+                            encoding="utf-8"
+                        )
+                    )
+                    raw_sync = kit_doc.get("sync_style")
+                    if raw_sync is not None:
+                        sync_val = (
+                            int(raw_sync.strip().lstrip("$"), 16)
+                            if isinstance(raw_sync, str)
+                            else int(raw_sync)
+                        )
+                for rid in oosr2_rids:
+                    expected_oosr2_prof[rid - 0x0140] = prof["id"]
+                    expected_oosr2_sync[rid - 0x0140] = sync_val
+
             # 4) WallSel_GetSyncStyle 65816 CPU check on $0140..$014F vs $0150
             sync_pc = _snes_to_pc(self._sym("WallSel_RoomSyncStyle"))
-            self.assertEqual(self.rom_bytes[sync_pc + 0x140 : sync_pc + 0x150], b"\x00" * 16)
+            self.assertEqual(
+                self.rom_bytes[sync_pc + 0x140 : sync_pc + 0x150],
+                bytes(expected_oosr2_sync),
+            )
+            for rid, expected_a in (
+                (0x014D, expected_oosr2_sync[0x0D]),
+                (0x014F, expected_oosr2_sync[0x0F]),
+                (0x0150, 0x00),
+            ):
+                cpu.clear_state()
+                cpu.word(ROOM_INDEX, rid)
+                cpu.call("WallSel_GetSyncStyle", db=0x63, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.cpu.a & 0xFF, expected_a, f"live room=${rid:03X}")
             cpu.rom[sync_pc + 0x140] = 0x03
             cpu.rom[sync_pc + 0x14F] = 0x02
 
@@ -403,10 +451,20 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                 cpu.call("WallSel_GetSyncStyle", db=0x63, long_call=True, m8=True, x8=True)
                 self.assertEqual(cpu.cpu.a & 0xFF, expected_a, f"room=${rid:03X}")
 
-            # 5) WallSel_RoomProfile $0140..$014F are 16 zero-default bytes, and WallSel_HeaderGfx clamps >= $0150
+            # 5) WallSel_RoomProfile $0140..$014F matches wall_profiles.json, and WallSel_HeaderGfx clamps >= $0150
             prof_pc = _snes_to_pc(self._sym("WallSel_RoomProfile"))
-            self.assertEqual(self.rom_bytes[prof_pc + 0x140 : prof_pc + 0x150], b"\x00" * 16)
+            self.assertEqual(
+                self.rom_bytes[prof_pc + 0x140 : prof_pc + 0x150],
+                bytes(expected_oosr2_prof),
+            )
+            bs_pc = _snes_to_pc(self._sym("WallSel_ProfileBlockset"))
             # Test WallSel_HeaderGfx at $014F vs $0150: $0D/$0E points to [$00, $09] in RAM ($7E1000)
+            p14f = expected_oosr2_prof[0x0F]
+            expected_bs_14f = (
+                self.rom_bytes[bs_pc + p14f - 1]
+                if p14f and self.rom_bytes[bs_pc + p14f - 1] != 0xFF
+                else 0x09
+            )
             cpu.clear_state()
             cpu.put(0x7E1001, 0x09)
             cpu.put(0x7E0AA2, 0x00)
@@ -414,7 +472,22 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.put(0x7E000F, 0x7E)
             cpu.word(ROOM_INDEX, 0x014F)
             cpu.call("WallSel_HeaderGfx", db=0x44, long_call=True, m8=True, x8=True, y=0)
-            self.assertEqual(cpu.get(0x7E0AA2), 0x09)
+            self.assertEqual(cpu.get(0x7E0AA2), expected_bs_14f)
+
+            # Active bounds check: patch $014F to profile 2 (private blockset != $FF) while $0150 stays clamped
+            private_bs = self.rom_bytes[bs_pc + 1]
+            self.assertNotEqual(private_bs, 0xFF)
+            cpu.rom[prof_pc + 0x14F] = 0x02
+            cpu.rom[prof_pc + 0x150] = 0x02
+
+            cpu.clear_state()
+            cpu.put(0x7E1001, 0x09)
+            cpu.put(0x7E0AA2, 0x00)
+            cpu.word(0x7E000D, 0x1000)
+            cpu.put(0x7E000F, 0x7E)
+            cpu.word(ROOM_INDEX, 0x014F)
+            cpu.call("WallSel_HeaderGfx", db=0x44, long_call=True, m8=True, x8=True, y=0)
+            self.assertEqual(cpu.get(0x7E0AA2), private_bs)
 
             cpu.clear_state()
             cpu.put(0x7E1001, 0x09)
