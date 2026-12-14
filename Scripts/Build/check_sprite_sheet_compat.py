@@ -183,7 +183,35 @@ def _parse_alt_slot(raw_alt: Any, field_name: str) -> tuple[int, set[int]] | Non
     return (int(slot), sheets)
 
 
-def _validate_and_compile_override(ov: Any, ctx: str) -> dict[str, Any]:
+def _validate_and_compile_dynamic_vram(dv: Any, name: str, ctx: str) -> dict[str, Any]:
+    if not isinstance(dv, dict):
+        raise ValueError(f"{ctx}: expected object")
+    for skey in ("reads_slots", "vram_slots"):
+        vals = dv.get(skey)
+        if not isinstance(vals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in vals):
+            raise ValueError(f"{ctx}.{skey}: expected list of ints 0..3")
+    drec: dict[str, Any] = {
+        "name": name,
+        "reads_slots": {int(x) for x in dv["reads_slots"]},
+        "vram_slots": {int(x) for x in dv["vram_slots"]},
+    }
+    if "full_slots" in dv:
+        fvals = dv["full_slots"]
+        if not isinstance(fvals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in fvals):
+            raise ValueError(f"{ctx}.full_slots: expected list of ints 0..3")
+        drec["full_slots"] = {int(x) for x in fvals}
+    if "tiles" in dv:
+        drec["tiles"] = _parse_sheet_set(dv["tiles"], f"{ctx}.tiles", allow_empty=False)
+    if "boss_dma" in dv:
+        if not isinstance(dv["boss_dma"], bool):
+            raise ValueError(f"{ctx}.boss_dma: expected bool")
+        drec["boss_dma"] = bool(dv["boss_dma"])
+    return drec
+
+
+def _validate_and_compile_override(
+    ov: Any, ctx: str, *, default_name: str | None = None
+) -> dict[str, Any]:
     if not isinstance(ov, dict):
         raise ValueError(f"{ctx}: override must be an object")
     raw_when = ov.get("when")
@@ -249,7 +277,21 @@ def _validate_and_compile_override(ov: Any, ctx: str) -> dict[str, Any]:
             raise ValueError(f"{ctx}.when.contract_area_set: unsupported contract key {cas!r}")
         compiled_when["contract_area_set"] = cas
 
-    if ov.get("exempt") is True:
+    has_exempt = ov.get("exempt") is True
+    has_dynamic_vram = "dynamic_vram" in ov and ov["dynamic_vram"] is not None
+    if has_dynamic_vram:
+        raw_name = ov.get("name", default_name)
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise ValueError(f"{ctx}.name: expected non-empty string")
+        drec = _validate_and_compile_dynamic_vram(
+            ov["dynamic_vram"], raw_name, f"{ctx}.dynamic_vram"
+        )
+        return {
+            "when": compiled_when,
+            "exempt": has_exempt,
+            "dynamic_vram": drec,
+        }
+    if has_exempt:
         return {"when": compiled_when, "exempt": True}
 
     name = ov.get("name")
@@ -329,7 +371,9 @@ def validate_sprite_requirements_doc(doc: Any) -> dict[str, Any]:
         if not isinstance(overrides, list):
             raise ValueError(f"{ctx}.overrides: expected list")
         for oidx, ov in enumerate(overrides):
-            _validate_and_compile_override(ov, f"{ctx}.overrides[{oidx}]")
+            _validate_and_compile_override(
+                ov, f"{ctx}.overrides[{oidx}]", default_name=str(name)
+            )
 
         pal_row = entry["palette_row"]
         if pal_row is not None and (not _is_strict_int(pal_row) or not (0 <= pal_row <= 7)):
@@ -340,21 +384,9 @@ def validate_sprite_requirements_doc(doc: Any) -> dict[str, Any]:
             raise ValueError(f"{ctx}.oam_tiles_max: expected null or int 1..128, got {oam_max!r}")
 
         if kind == "dynamic_vram":
-            dv = entry.get("dynamic_vram")
-            if not isinstance(dv, dict):
-                raise ValueError(f"{ctx}.dynamic_vram: required object for kind='dynamic_vram'")
-            for skey in ("reads_slots", "vram_slots"):
-                vals = dv.get(skey)
-                if not isinstance(vals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in vals):
-                    raise ValueError(f"{ctx}.dynamic_vram.{skey}: expected list of ints 0..3")
-            if "full_slots" in dv:
-                fvals = dv["full_slots"]
-                if not isinstance(fvals, list) or not all(_is_strict_int(x) and 0 <= x <= 3 for x in fvals):
-                    raise ValueError(f"{ctx}.dynamic_vram.full_slots: expected list of ints 0..3")
-            if "tiles" in dv:
-                _parse_sheet_set(dv["tiles"], f"{ctx}.dynamic_vram.tiles", allow_empty=False)
-            if "boss_dma" in dv and not isinstance(dv["boss_dma"], bool):
-                raise ValueError(f"{ctx}.dynamic_vram.boss_dma: expected bool")
+            _validate_and_compile_dynamic_vram(
+                entry.get("dynamic_vram"), str(name), f"{ctx}.dynamic_vram"
+            )
 
         if "shadowed_static_rule" in entry and entry["shadowed_static_rule"] is not None:
             sr = entry["shadowed_static_rule"]
@@ -427,19 +459,9 @@ def build_runtime_tables(doc: dict[str, Any]) -> dict[str, Any]:
                     entry["shadowed_static_rule"], f"{ctx}.shadowed_static_rule"
                 )
         elif kind == "dynamic_vram":
-            dv = entry["dynamic_vram"]
-            drec: dict[str, Any] = {
-                "name": str(entry["name"]),
-                "reads_slots": {int(x) for x in dv["reads_slots"]},
-                "vram_slots": {int(x) for x in dv["vram_slots"]},
-            }
-            if "full_slots" in dv:
-                drec["full_slots"] = {int(x) for x in dv["full_slots"]}
-            if "tiles" in dv:
-                drec["tiles"] = _parse_sheet_set(dv["tiles"], f"{ctx}.dynamic_vram.tiles")
-            if "boss_dma" in dv:
-                drec["boss_dma"] = bool(dv["boss_dma"])
-            dynamic_vram[sid] = drec
+            dynamic_vram[sid] = _validate_and_compile_dynamic_vram(
+                entry["dynamic_vram"], str(entry["name"]), f"{ctx}.dynamic_vram"
+            )
             if entry.get("shadowed_static_rule"):
                 sheet_rules[sid] = _compile_static_rule_dict(
                     entry["shadowed_static_rule"], f"{ctx}.shadowed_static_rule"
@@ -449,7 +471,9 @@ def build_runtime_tables(doc: dict[str, Any]) -> dict[str, Any]:
 
         if entry["overrides"]:
             overrides[sid] = [
-                _validate_and_compile_override(ov, f"{ctx}.overrides[{oidx}]")
+                _validate_and_compile_override(
+                    ov, f"{ctx}.overrides[{oidx}]", default_name=str(entry["name"])
+                )
                 for oidx, ov in enumerate(entry["overrides"])
             ]
 
@@ -709,6 +733,32 @@ def _match_override_when(
     return True
 
 
+def _resolve_dynamic_vram_override(
+    sid: int,
+    scope: str,
+    context_id: int = -1,
+    phase: int = -1,
+    spr_gfx: int = -1,
+    sheets: list[int] | None = None,
+    contracts: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Return matching context-scoped dynamic_vram spec from SPRITE_OVERRIDES, or None."""
+    for ov in SPRITE_OVERRIDES.get(sid, ()):
+        if _match_override_when(
+            ov["when"],
+            scope=scope,
+            context_id=context_id,
+            phase=phase,
+            spr_gfx=spr_gfx,
+            sheets=sheets,
+            contracts=contracts,
+        ):
+            if ov.get("dynamic_vram") is not None:
+                return ov["dynamic_vram"]
+            return None
+    return None
+
+
 def _resolve_sprite_requirement(
     sid: int,
     scope: str,
@@ -738,7 +788,7 @@ def _resolve_sprite_requirement(
             sheets=sheets,
             contracts=contracts,
         ):
-            if ov.get("exempt"):
+            if ov.get("exempt") or ov.get("dynamic_vram") is not None:
                 return None
             alt = ov.get("alt_slot")
             if alt is not None:
@@ -1073,8 +1123,14 @@ def _detect_runtime_vram_collisions(
         })
 
     # 6. Staged NMI Slot 2/3 tile uploaders co-present with static slot consumers
-    for dyn_id in sorted(spr_ids & set(DYNAMIC_VRAM_SPRITES)):
-        dyn = DYNAMIC_VRAM_SPRITES[dyn_id]
+    for dyn_id in sorted(spr_ids):
+        dyn = DYNAMIC_VRAM_SPRITES.get(dyn_id)
+        if dyn is None:
+            dyn = _resolve_dynamic_vram_override(
+                dyn_id, scope, context_id, phase, spr_gfx, eff_sheets, contracts
+            )
+        if dyn is None:
+            continue
         tiles = dyn.get("tiles")
         if not tiles or dyn.get("boss_dma"):
             continue
@@ -2366,6 +2422,10 @@ def declared_slots_for_sprite_entry(entry: dict[str, Any]) -> set[int]:
             slots.add(int(ov["slot"]))
         if ov.get("alt_slot") is not None:
             slots.add(int(ov["alt_slot"]["slot"]))
+        ov_dv = ov.get("dynamic_vram")
+        if isinstance(ov_dv, dict):
+            for sl in ov_dv.get("vram_slots", []) or []:
+                slots.add(int(sl))
     dv = entry.get("dynamic_vram")
     if isinstance(dv, dict):
         for sl in dv.get("vram_slots", []) or []:

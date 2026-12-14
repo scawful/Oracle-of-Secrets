@@ -141,7 +141,7 @@ class TestSpritesetPlannerRealRooms(unittest.TestCase):
 
     def test_real_room_3_0035_d4_sea_urchin_nmi_and_crystal_switch_carving_host_found(self) -> None:
         # Commit 0ea4f28c8 resolved Room 0x0035's Slot 3 conflict in D4 Zora Temple:
-        #   - 0xAE SeaUrchin streams Sheet 0x8C into Slot 3 $CC-$CF/$DC-$DF (exempt in 0x34/0x35)
+        #   - 0xAE SeaUrchin_D4 streams Sheet 0x8C into Slot 3 $CC-$CF/$DC-$DF (dynamic_vram in 0x34/0x35)
         #   - 0x1E CrystalSwitch uses specific_tiles 0xE4/0xE5/0xF4/0xF5 on Slot 3 (sheet 0xC6)
         #   - 0xAB CheepCheep_Blooper writes disjoint NMI tiles 0xC8..0xCB/0xD8..0xDB/0xE8..0xEB/0xF8..0xFB
         plan = sp.plan_spritesets(
@@ -157,14 +157,89 @@ class TestSpritesetPlannerRealRooms(unittest.TestCase):
         cur_host = next(h for h in plan["compatible_spritesets"] if h["spriteset_id"] == "0x11")
         self.assertTrue(cur_host["is_current_context_spriteset"])
         by_sid = {a["sprite_id"]: a for a in cur_host["assignments"]}
-        self.assertEqual(by_sid["0xAE"]["kind"], "exempt")
+        self.assertEqual(by_sid["0xAE"]["kind"], "dynamic_vram")
+        self.assertEqual(by_sid["0xAE"]["vram_slots"], [3])
+        self.assertEqual(by_sid["0xAE"]["sub_slot_tiles_count"], 8)
         self.assertEqual(by_sid["0x1E"]["slot"], 3)
         self.assertEqual(by_sid["0x1E"]["sheet"], "0xC6")
         self.assertEqual(by_sid["0xAB"]["vram_slots"], [3])
-        self.assertEqual(len(cur_host["tile_carvings"]), 1)
-        self.assertEqual(cur_host["tile_carvings"][0]["slot"], 3)
-        self.assertEqual(cur_host["tile_carvings"][0]["static_sprite"], "0x1E (CrystalSwitch)")
-        self.assertEqual(cur_host["tile_carvings"][0]["dynamic_writer"], "0xAB (CheepCheep_Blooper)")
+        self.assertEqual(len(cur_host["tile_carvings"]), 2)
+        carved = {
+            (c["slot"], c["static_sprite"], c["dynamic_writer"], c["dynamic_tiles_count"])
+            for c in cur_host["tile_carvings"]
+        }
+        self.assertEqual(
+            carved,
+            {
+                (3, "0x1E (CrystalSwitch)", "0xAB (CheepCheep_Blooper)", 16),
+                (3, "0x1E (CrystalSwitch)", "0xAE (SeaUrchin_D4)", 8),
+            },
+        )
+        req_ae = next(r for r in plan["requested_sprites"] if r["id"] == "0xAE")
+        self.assertEqual(req_ae["kind"], "dynamic_vram")
+        self.assertEqual(req_ae["vram_slots"], [3])
+        self.assertEqual(req_ae["sub_slot_tiles"], 8)
+
+    def test_d4_sea_urchin_dynamic_vram_catches_slot3_conflicts_and_allows_disjoint_controls(self) -> None:
+        # L446/L472: 0xAE SeaUrchin_D4's Slot 3 $CC-$CF/$DC-$DF tiles are visible to the planner in 0x34/0x35.
+        blocksets = {
+            0x51: [0x92, 0x93, 0x95, 0xC6],
+            0x52: [0x92, 0x93, 0x95, 0xAB],  # Goriya 0x2C Slot 3 sheet
+            0x53: [0x92, 0x93, 0x95, 0xB5],  # KydrogNPC 0x7B Slot 3 sheet
+        }
+        expected_overlap = ["0xCC", "0xCD", "0xCE", "0xCF", "0xDC", "0xDD", "0xDE", "0xDF"]
+
+        # Failing example 1: overlapping dynamic Slot 3 writer 0x9C PigMoblin in room 0x0035
+        dyn_clash = sp.plan_spritesets(
+            "0xAE, 0x9C",
+            room_id=0x0035,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertEqual(dyn_clash["status"], "INTRINSIC_CONFLICT")
+        self.assertEqual(dyn_clash["compatible_spritesets"], [])
+        c_dyn = dyn_clash["intrinsic_analysis"]["smallest_intrinsic_conflicts"][0]
+        self.assertEqual(c_dyn["kind"], "dynamic_vs_dynamic")
+        self.assertEqual(c_dyn["slot"], 3)
+        self.assertEqual(c_dyn["overlapping_tiles"], expected_overlap)
+
+        # Failing example 2: uncarved static Slot 3 sprite 0x2C Goriya in room 0x0034
+        static_clash = sp.plan_spritesets(
+            "0xAE, 0x2C",
+            room_id=0x0034,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertEqual(static_clash["status"], "INTRINSIC_CONFLICT")
+        self.assertEqual(static_clash["compatible_spritesets"], [])
+        c_static = static_clash["intrinsic_analysis"]["smallest_intrinsic_conflicts"][0]
+        self.assertEqual(c_static["kind"], "dynamic_vs_static")
+        self.assertEqual(c_static["slot"], 3)
+        self.assertEqual(c_static["sprite_a"], "0xAE")
+        self.assertEqual(c_static["sprite_b"], "0x2C")
+
+        # Failing example 3: tile-carved static Slot 3 sprite 0x7B KydrogNPC overlapping $CC-$CF/$DC-$DF
+        tile_clash = sp.plan_spritesets(
+            "0xAE, 0x7B",
+            room_id=0x0035,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertEqual(tile_clash["status"], "INTRINSIC_CONFLICT")
+        c_tile = tile_clash["intrinsic_analysis"]["smallest_intrinsic_conflicts"][0]
+        self.assertEqual(c_tile["kind"], "dynamic_vs_static")
+        self.assertEqual(c_tile["slot"], 3)
+        self.assertEqual(c_tile["overlapping_tiles"], expected_overlap)
+
+        # Control: disjoint Slot 3 NMI writer 0xB4 NightPoe ($EC-$EF/$FC-$FF) still coexists cleanly
+        disjoint_ctrl = sp.plan_spritesets(
+            "0xAE, 0xB4",
+            room_id=0x0035,
+            blocksets=blocksets,
+            root=REPO_ROOT,
+        )
+        self.assertEqual(disjoint_ctrl["status"], "HOST_FOUND")
+        self.assertTrue(disjoint_ctrl["intrinsic_analysis"]["intrinsically_compatible"])
 
     def test_slot3_conflict_preserved_outside_d4_sea_urchin_override(self) -> None:
         # Control: the exact same trio (0xAB + 0x1E + 0xAE) in a non-D4 synthetic room (0x0010,

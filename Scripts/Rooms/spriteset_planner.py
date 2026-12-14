@@ -373,6 +373,8 @@ def _build_runtime_writers(
     blockset_id: int,
     contracts: dict[str, Any],
     *,
+    phase: int = -1,
+    sheets: list[int] | None = None,
     include_spriteset_bound_hooks: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[int, list[tuple[str, int, set[int], set[int] | None]]]]:
     """Collect all dynamic-VRAM and scene-hook writers for a sprite set + context.
@@ -449,8 +451,14 @@ def _build_runtime_writers(
             "self_exempt": {0xB8},
         })
 
-    for dyn_id in sorted(spr_ids & set(cssc.DYNAMIC_VRAM_SPRITES)):
-        dyn = cssc.DYNAMIC_VRAM_SPRITES[dyn_id]
+    for dyn_id in sorted(spr_ids):
+        dyn = cssc.DYNAMIC_VRAM_SPRITES.get(dyn_id)
+        if dyn is None:
+            dyn = cssc._resolve_dynamic_vram_override(
+                dyn_id, scope, context_id, phase, blockset_id, sheets, contracts
+            )
+        if dyn is None:
+            continue
         vram_slots = set(dyn.get("vram_slots", set()))
         full_slots = set(dyn.get("full_slots", set()))
         if dyn_id == 0xA9:
@@ -562,8 +570,12 @@ def _sprite_options_for_context(
 
     if sid in cssc.PAGE0_INDEPENDENT_SPRITES:
         return {"kind": "page0", "name": cssc.PAGE0_INDEPENDENT_SPRITES[sid], "options": []}
-    if sid in cssc.DYNAMIC_VRAM_SPRITES:
-        dyn = cssc.DYNAMIC_VRAM_SPRITES[sid]
+    dyn = cssc.DYNAMIC_VRAM_SPRITES.get(sid)
+    if dyn is None:
+        dyn = cssc._resolve_dynamic_vram_override(
+            sid, scope, context_id, phase, blockset_id, sheets, contracts
+        )
+    if dyn is not None:
         read_opts = []
         for rslot in sorted(dyn.get("reads_slots", set())):
             # If a future dynamic_vram entry also reads a static sheet via shadowed_static_rule
@@ -576,7 +588,7 @@ def _sprite_options_for_context(
                     "specific_tiles": cssc._specific_tiles_for_sprite(sid, rslot, scope, context_id, blockset_id),
                     "is_alt": False,
                 })
-        return {"kind": "dynamic_vram", "name": dyn["name"], "options": read_opts}
+        return {"kind": "dynamic_vram", "name": dyn["name"], "options": read_opts, "dynamic_vram": dyn}
 
     resolved = cssc._resolve_sprite_requirement(
         sid, scope, context_id, phase, blockset_id, sheets, contracts
@@ -647,7 +659,8 @@ def evaluate_blockset(
     )
 
     writers, reader_overrides = _build_runtime_writers(
-        spr_set, scope, context_id, blockset_id, contracts, include_spriteset_bound_hooks=True
+        spr_set, scope, context_id, blockset_id, contracts,
+        phase=phase, sheets=eff_sheets, include_spriteset_bound_hooks=True,
     )
 
     writer_conflicts: list[dict[str, Any]] = []
@@ -706,15 +719,16 @@ def evaluate_blockset(
             continue
 
         if kind == "dynamic_vram" and not info["options"]:
+            dyn_spec = info.get("dynamic_vram") or cssc.DYNAMIC_VRAM_SPRITES[sid]
             dyn_w = [w for w in writers if w["owner_id"] == sid]
             used_slots = sorted({sl for w in dyn_w for sl in w["slots"]})
-            tiles = cssc.DYNAMIC_VRAM_SPRITES[sid].get("tiles")
+            tiles = dyn_spec.get("tiles")
             assignments.append({
                 "sprite_id": _fmt_hex2(sid),
                 "name": name,
                 "kind": "dynamic_vram",
                 "vram_slots": used_slots,
-                "sub_slot_tiles_count": len(tiles) if (tiles and not cssc.DYNAMIC_VRAM_SPRITES[sid].get("boss_dma")) else None,
+                "sub_slot_tiles_count": len(tiles) if (tiles and not dyn_spec.get("boss_dma")) else None,
             })
             continue
 
@@ -834,7 +848,8 @@ def _solve_intrinsic_conflicts(
     spr_set = set(sprite_ids)
     # Build context writers that fire regardless of spriteset ID.
     writers, reader_overrides = _build_runtime_writers(
-        spr_set, scope, context_id, -1, contracts, include_spriteset_bound_hooks=False
+        spr_set, scope, context_id, -1, contracts,
+        phase=phase, sheets=None, include_spriteset_bound_hooks=False,
     )
 
     fixed_conflicts: list[dict[str, Any]] = []
@@ -1172,23 +1187,48 @@ def plan_spritesets(
 
         eff_phase = phase if phase is not None else (context_info["phase"] if context_info and "phase" in context_info else -1)
 
+        primary_scope = "dungeon" if scope in ("dungeon", "both") else "ow"
+        primary_cid = room_id if room_id is not None else (map_id if map_id is not None else -1)
+        primary_phase = eff_phase if primary_scope == "ow" else -1
+        ctx_sheets = (
+            context_info["loaded_sheets"]
+            if context_info and "loaded_sheets" in context_info
+            else None
+        )
+
         requested_meta = []
         for sid in parsed_sprites:
             entry = cssc.SPRITE_REQUIREMENTS_BY_ID.get(sid)
-            kind = entry.get("kind", "static_sheet") if entry else (
-                "page0" if sid in cssc.PAGE0_INDEPENDENT_SPRITES
-                else "dynamic_vram" if sid in cssc.DYNAMIC_VRAM_SPRITES
-                else "static_sheet" if sid in cssc.SPRITE_SHEET_RULES
-                else "unmapped"
+            ctx_dyn = (
+                cssc._resolve_dynamic_vram_override(
+                    sid,
+                    primary_scope,
+                    primary_cid,
+                    primary_phase,
+                    current_blockset_id if current_blockset_id is not None else -1,
+                    ctx_sheets,
+                    contracts,
+                )
+                if sid not in cssc.DYNAMIC_VRAM_SPRITES and scope != "both"
+                else None
             )
+            if ctx_dyn is not None:
+                kind = "dynamic_vram"
+            else:
+                kind = entry.get("kind", "static_sheet") if entry else (
+                    "page0" if sid in cssc.PAGE0_INDEPENDENT_SPRITES
+                    else "dynamic_vram" if sid in cssc.DYNAMIC_VRAM_SPRITES
+                    else "static_sheet" if sid in cssc.SPRITE_SHEET_RULES
+                    else "unmapped"
+                )
             rec: dict[str, Any] = {
                 "id": _fmt_hex2(sid),
                 "id_int": sid,
-                "name": sprite_display_name(sid),
+                "name": ctx_dyn["name"] if ctx_dyn is not None else sprite_display_name(sid),
                 "kind": kind,
             }
             if kind == "dynamic_vram":
-                dv = cssc.DYNAMIC_VRAM_SPRITES[sid]
+                dv = ctx_dyn if ctx_dyn is not None else cssc.DYNAMIC_VRAM_SPRITES[sid]
                 rec["vram_slots"] = sorted(dv.get("vram_slots", set()))
                 if dv.get("full_slots"):
                     rec["full_slots"] = sorted(dv["full_slots"])
@@ -1251,13 +1291,11 @@ def plan_spritesets(
                         "tile_carvings": ev["tile_carvings"],
                     })
 
-        primary_scope = "dungeon" if scope in ("dungeon", "both") else "ow"
-        primary_cid = room_id if room_id is not None else (map_id if map_id is not None else -1)
         intrinsic = _solve_intrinsic_conflicts(
             sprite_ids=parsed_sprites,
             scope=primary_scope,
             context_id=primary_cid,
-            phase=eff_phase if primary_scope == "ow" else -1,
+            phase=primary_phase,
             contracts=contracts,
         )
 
