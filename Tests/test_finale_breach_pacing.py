@@ -234,21 +234,34 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
     def test_lupo_pad_gate_and_breach_unlock_conditions(self) -> None:
         h = self.make_harness(0x07)
         try:
-            # FinaleBreach_IsUnlocked: locked when all 3 flags clear
-            h.put(0x7EF3D4, 0x00)
-            h.put(0x7EF3D6, 0x00)
-            h.put(0x7EF280 + 0x4B, 0x00)
+            # FinaleBreach_IsUnlocked (Overworld/ganondorf_keep_gate.asm since
+            # 30aa3deda): the Maku Seed ($7EF3D4 bit 1) opens the breach only
+            # once the Keep Ganondorf is won ($7EF259 bit 3). decisions.org
+            # 2026-12-06 Q1 (LW Ganondorf before D9) and 2026-12-09 item 10
+            # ("The finale breach/seed gate requires the Keep win").
+            def set_flags(seed: int = 0, keep: int = 0, fortress_done: int = 0, fortress_open: int = 0) -> None:
+                h.put(0x7EF3D4, seed)
+                h.put(0x7EF259, keep)
+                h.put(0x7EF3D6, fortress_done)
+                h.put(0x7EF280 + 0x4B, fortress_open)
+
+            # Locked when all flags are clear
+            set_flags()
             h.call("FinaleBreach_IsUnlocked", long_return=True, db=0x07)
             self.assertFalse(h.cpu.c)
 
-            # Each unlock path opens the breach
-            for addr, bit in ((0x7EF3D4, 0x02), (0x7EF3D6, 0x80), (0x7EF280 + 0x4B, 0x20)):
-                h.put(0x7EF3D4, 0x00)
-                h.put(0x7EF3D6, 0x00)
-                h.put(0x7EF280 + 0x4B, 0x00)
-                h.put(addr, bit)
+            # Seed alone or Keep win alone stays locked
+            for kwargs in ({"seed": 0x02}, {"keep": 0x08}):
+                set_flags(**kwargs)
                 h.call("FinaleBreach_IsUnlocked", long_return=True, db=0x07)
-                self.assertTrue(h.cpu.c, f"Expected unlock when {addr:#x} |= {bit:#x}")
+                self.assertFalse(h.cpu.c, f"Breach must stay locked with only {kwargs}")
+
+            # Each unlock path opens the breach
+            for kwargs in ({"seed": 0x02, "keep": 0x08}, {"fortress_done": 0x80}, {"fortress_open": 0x20}):
+                set_flags(**kwargs)
+                h.call("FinaleBreach_IsUnlocked", long_return=True, db=0x07)
+                self.assertTrue(h.cpu.c, f"Expected unlock with {kwargs}")
+            set_flags()
 
             # LupoPadGate_Check: LW $02 -> DW $42 is ungated (2026-11-22)
             h.put(0x02DB, 0x00)
@@ -272,9 +285,10 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
             self.assertEqual(h.get(0x02DB), 0x01)
             self.assertEqual(h.get(0x7E012E), 0x3C)
 
-            # LW $0B physical pad unlocked (Maku Seed) -> allow
+            # LW $0B physical pad unlocked (Maku Seed + Keep won) -> allow
             h.put(0x02DB, 0x00)
             h.put(0x7EF3D4, 0x02)
+            h.put(0x7EF259, 0x08)
             h.put(0x7E012E, 0x00)
             stop = h.call_until("LupoPadGate_Check", {0x07D159}, long_return=True, db=0x07)
             self.assertNotEqual(stop, 0x07D159, "Unlocked LW $0B pad must allow warp")
@@ -349,6 +363,7 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
 
                 # 2. Unlocked LW $0B at ($07C0, $0400): jumps cleanly to $07D156 (JSR Mirror_TryToWarp)
                 h.put(0x7EF3D4, 0x02)
+                h.put(0x7EF259, 0x08)  # Keep Ganondorf won (required with the Seed)
                 setup_spot(0x0B)
                 sp_before = h.cpu.sp
                 stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
