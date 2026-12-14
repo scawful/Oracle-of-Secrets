@@ -85,11 +85,14 @@ UPLOADERS: dict[str, UploaderSpec] = {
         frozenset({0x84, 0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xAA, 0xAB, 0xAC, 0xBA, 0xBB}),
         "Sprites/Enemies/deku_baba.asm",
     ),
+    # Post-5f7fab160 (Sprites/Enemies/pig_moblin.asm:25-34, 847-888):
+    # stages 1-4 write $5C00-$5DFF ($C0-$DF); stage 5 writes $5EA0/$5FA0 ($EA,$EB,$FA,$FB)
+    # and $5EC0/$5FC0 ($EC,$ED,$FC,$FD), overlapping NightPoe ($EC/$FC) and LyraSea ($C8/$CA/$EA).
     "PigMoblin": UploaderSpec(
         "PigMoblin",
         3,
-        "$5C00-$5F7F",
-        frozenset({0xC0, 0xC2, 0xC4, 0xC6, 0xCC, 0xCE, 0xE0, 0xE2, 0xE4, 0xE6}),
+        "$5C00-$5FDF",
+        frozenset(range(0xC0, 0xE0)) | frozenset({0xEA, 0xEB, 0xEC, 0xED, 0xFA, 0xFB, 0xFC, 0xFD}),
         "Sprites/Enemies/pig_moblin.asm",
     ),
     "LyraSea": UploaderSpec(
@@ -391,6 +394,30 @@ def _detect_active_uploaders(
     return dyn, static_s1
 
 
+def _find_slot_chr_overlaps(
+    slot_idx: int,
+    dyn: list[str],
+    sids: set[int],
+) -> list[tuple[str, str, list[int]]]:
+    """Return (writer_a, writer_b, sorted_overlap_chr) pairs for Slot 2 or Slot 3."""
+    slot_dyn = [u for u in dyn if UPLOADERS[u].slot == slot_idx]
+    claims: list[tuple[str, frozenset[int]]] = [
+        (u, UPLOADERS[u].chr_blocks) for u in slot_dyn
+    ]
+    if 0xA9 in sids:
+        r = range(0x80, 0xC0) if slot_idx == 2 else range(0xC0, 0x100)
+        claims.append(("Wolfos", frozenset(r)))
+    overlaps: list[tuple[str, str, list[int]]] = []
+    for i in range(len(claims)):
+        for j in range(i + 1, len(claims)):
+            u_a, chr_a = claims[i]
+            u_b, chr_b = claims[j]
+            overlap = sorted(chr_a & chr_b)
+            if overlap:
+                overlaps.append((u_a, u_b, overlap))
+    return overlaps
+
+
 def scan_spriteset_slot_ownership(
     rom: bytes,
     *,
@@ -513,28 +540,16 @@ def scan_spriteset_slot_ownership(
 
         # Check 4: Slot 2 & Slot 3 exact CHR sub-range collisions across dynamic writers + Wolfos ($5800-$5FFF)
         for slot_idx in (2, 3):
-            slot_dyn = [u for u in dyn if UPLOADERS[u].slot == slot_idx]
-            claims: list[tuple[str, frozenset[int]]] = [
-                (u, UPLOADERS[u].chr_blocks) for u in slot_dyn
-            ]
-            if 0xA9 in sids:
-                r = range(0x80, 0xC0) if slot_idx == 2 else range(0xC0, 0x100)
-                claims.append(("Wolfos", frozenset(r)))
-            for i in range(len(claims)):
-                for j in range(i + 1, len(claims)):
-                    u_a, chr_a = claims[i]
-                    u_b, chr_b = claims[j]
-                    overlap = sorted(chr_a & chr_b)
-                    if overlap:
-                        conflicts.append({
-                            "kind": f"slot{slot_idx}_chr_overlap",
-                            "severity": "error",
-                            "key": key,
-                            "slot": slot_idx,
-                            "writers": [u_a, u_b],
-                            "overlap_chr": [f"0x{c:02X}" for c in overlap[:16]],
-                            "message": f"{key} Slot {slot_idx}: {u_a} and {u_b} overlap CHR {[hex(c) for c in overlap[:8]]}",
-                        })
+            for u_a, u_b, overlap in _find_slot_chr_overlaps(slot_idx, dyn, sids):
+                conflicts.append({
+                    "kind": f"slot{slot_idx}_chr_overlap",
+                    "severity": "error",
+                    "key": key,
+                    "slot": slot_idx,
+                    "writers": [u_a, u_b],
+                    "overlap_chr": [f"0x{c:02X}" for c in overlap[:16]],
+                    "message": f"{key} Slot {slot_idx}: {u_a} and {u_b} overlap CHR {[hex(c) for c in overlap[:8]]}",
+                })
 
     for m in range(capacity):
         parent = sic.area_parent_id(rom, m) if m < 0xA0 else rom[native_tables["parent"] + m]
