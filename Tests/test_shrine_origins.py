@@ -42,6 +42,7 @@ for _p in (TESTS_DIR, PROPOSALS_DIR, GENERATE_DIR):
 from d4_compiled_fight_check import Cpu  # noqa: E402
 import stage_shrine_origins as staging  # noqa: E402
 import validate_custom_collision_source as vcc  # noqa: E402
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 
 
 # Shared WRAM / SRAM addresses (verified in Core/symbols.asm, Core/sram.asm, Core/ram.asm, Masks/all_masks.asm)
@@ -182,8 +183,54 @@ def _parse_wla_symbols(sym_path: Path) -> dict[str, int]:
     return labels
 
 
+class _ShadowBuildDirs:
+    """Cleanup handle for a revision5 shadow build (own tmp + oosx shadow tree)."""
+
+    def __init__(self, own: tempfile.TemporaryDirectory, shadow_td) -> None:
+        self._own = own
+        self._shadow_td = shadow_td
+
+    def cleanup(self) -> None:
+        try:
+            self._shadow_td.cleanup()
+        finally:
+            self._own.cleanup()
+
+
+def _build_shadow_rom_rev5(base_rom: Path, asar: str, z3ed: str, rom_prepatch=None):
+    """Revision5 base ROM: build through the shared oosx shadow harness.
+
+    The ordinary native-overworld stage refuses revision5 sources
+    (lyra_native_loaders.py "Ordinary Build requires the installed revision3 or
+    revision4 special-overworld format"); build_rom.sh passes
+    --experimental-page-tile16 with a project context for them.
+    oosx_t._shadow_assemble (row 573, d5fa38ade) binds a copy of the .yazeproj
+    bundle to the base ROM and runs the same constants/seal/verify stages.
+    """
+    tmp = tempfile.TemporaryDirectory(prefix="oos-origins-rom-")
+    tdir = Path(tmp.name)
+    rom_path = tdir / "oos168_test.sfc"
+    sym_path = tdir / "oos168_test.sym"
+    log_path = tdir / "oos168_test.log"
+    try:
+        source = base_rom
+        if rom_prepatch is not None:
+            source = tdir / "base_prepatched.sfc"
+            source.write_bytes(rom_prepatch(base_rom.read_bytes()))
+        stdout, _shadow, shadow_td = oosx_t._shadow_assemble(
+            source, rom_path, sym_path, asar, z3ed
+        )
+    except BaseException:
+        tmp.cleanup()
+        raise
+    log_path.write_text(stdout, encoding="utf-8")
+    return _ShadowBuildDirs(tmp, shadow_td), rom_path, sym_path, log_path, stdout
+
+
 def _build_shadow_rom(base_rom: Path, asar: str, z3ed: str, rom_prepatch=None):
     """Build Oracle_main.asm cleanly inside a TemporaryDirectory (caller owns cleanup)."""
+    if oosx_t._detect_native_ow_revision(base_rom) == 5:
+        return _build_shadow_rom_rev5(base_rom, asar, z3ed, rom_prepatch)
     tmp = tempfile.TemporaryDirectory(prefix="oos-origins-rom-")
     tdir = Path(tmp.name)
     shadow = tdir / "src"
@@ -490,11 +537,21 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         self.assertEqual(self._snes_read(0x05F0DC, 3), self.labels["Oracle_ShrineCaretaker_Elder"])
         self.assertEqual(self._snes_read(0x07D826, 2), self.labels["Oracle_LinkState_CheckForMinishPotRim"] & 0xFFFF)
 
-        # 4. Run build-safety scripts against our isolated artifacts.
+        # 4. Run build-safety scripts against our isolated artifacts. Shadow
+        # builds record sources under a scratch prefix; normalize them to
+        # repo-relative paths so the source-keyed allowlists match, as
+        # test_oosx_stage_a_expansion does (row 573).
+        norm_sym = self.sym_path.with_name("oos168_test.norm.sym")
+        norm_sym.write_text(
+            oosx_t._normalize_sym_source_files(
+                self.sym_path.read_text(encoding="utf-8", errors="replace"), ROOT
+            ),
+            encoding="utf-8",
+        )
         for cmd in (
             [sys.executable, str(ROOT / "Scripts" / "Build" / "bank_headroom.py"), "--log", str(self.log_path)],
-            [sys.executable, str(ROOT / "Scripts" / "Build" / "check_zscream_overlap.py"), "--symbols", str(self.sym_path)],
-            [sys.executable, str(ROOT / "Scripts" / "Build" / "check_org_overlap.py"), "--symbols", str(self.sym_path)],
+            [sys.executable, str(ROOT / "Scripts" / "Build" / "check_zscream_overlap.py"), "--symbols", str(norm_sym)],
+            [sys.executable, str(ROOT / "Scripts" / "Build" / "check_org_overlap.py"), "--symbols", str(norm_sym)],
             [sys.executable, str(ROOT / "Scripts" / "Build" / "verify_feature_flags.py"), "--strict"],
         ):
             res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
