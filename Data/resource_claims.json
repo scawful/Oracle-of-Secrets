@@ -39,15 +39,6 @@
       "mode": "exclusive"
     },
     {
-      "id": "w2-oosg-lyra-loh-ed",
-      "surface": "oosg_sheet",
-      "resource": "oosg:w2:0xED",
-      "owner": "agy/lyra-q245-q246-20261124",
-      "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
-      "label": "Lyra Q245 LOH animated water + frame sheet (repointed onto freed World-2 slot $ED; avoids live $FA/$FB)",
-      "mode": "exclusive"
-    },
-    {
       "id": "w2-oosg-lyra-loh-f2",
       "surface": "oosg_sheet",
       "resource": "oosg:w2:0xF2",
