@@ -386,6 +386,9 @@ incsrc "Sprites/Bosses/wolfos.asm"
 pushpc
 org $35F800
 Bank35SpriteTail_CodeStart:
+  ; Slot-aware $B0 chr base shared by Booki ($CC) and ThunderGhost ($CD, bank $33 JSL).
+  incsrc "Sprites/sprite_sheet_b0_slot.asm"
+
   %log_start("booki", !LOG_SPRITES)
   incsrc "Sprites/Enemies/booki.asm"
   %log_end("booki", !LOG_SPRITES)

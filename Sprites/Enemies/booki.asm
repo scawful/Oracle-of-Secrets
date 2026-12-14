@@ -307,6 +307,10 @@ Sprite_Booki_Draw:
   AND.b #$0E : STA $08
   LDA.w SprMiscC, X : STA $09
 
+  ; Row 602: .chr numbers are Slot-0 values of sheet $B0; $0A = chr base of
+  ; the slot that holds $B0 (preserves X/Y). All .chr values are < $40, so ORA.
+  JSL Sprite_SheetB0_GetChrSlotOffset|$800000 : STA.b $0A
+
   PHX
   LDX .nbr_of_tiles, Y ; amount of tiles -1
   LDY.b #$00
@@ -334,7 +338,7 @@ Sprite_Booki_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : STA ($90), Y
+  LDA .chr, X : ORA.b $0A : STA ($90), Y
   INY
 
   LDA.b $09 : BEQ .ToRight

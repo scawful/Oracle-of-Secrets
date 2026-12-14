@@ -88,6 +88,8 @@ Sprite_ThunderGhost_Prep:
   STZ.w SprMiscD, X
   STZ.w SprMiscE, X
   LDA.b #$FF : STA.w SprMiscF, X
+  ; Row 602: cache the chr base of the slot holding sheet $B0 (room-constant).
+  JSL Sprite_SheetB0_GetChrSlotOffset|$800000 : STA.w SprMiscB, X
   PLB
   RTL
 
@@ -317,6 +319,7 @@ ThunderGhost_SpawnBolt:
   .spawned
   ; Y = bolt slot. Sprite_SpawnDynamically already copied SprFloor and reset timers/round/gfx.
   PLA : STA.w SprMiscA, Y
+  JSL Sprite_SheetB0_GetChrSlotOffset|$800000 : STA.w SprMiscB, Y ; Row 602 chr-base cache
   LDA.w SprX, X : STA.w SprX, Y
   LDA.w SprXH, X : STA.w SprXH, Y
   LDA.w SprY, X : STA.w SprY, Y
@@ -480,6 +483,8 @@ ThunderBolt_Fast:
   JSR ThunderGhost_PrepOam : BCC .bolt_on_screen
     JMP .after_draw
   .bolt_on_screen
+    ; Row 602: chr base of the slot that holds sheet $B0 (cached in SprMiscB at spawn/prep).
+    LDA.w SprMiscB, X : STA.b $0A : STZ.b $0B
     ; Fast interior 16-bit unrolled bolt emit (frames 6..9, no shadow, hi-OAM always 0,0,2).
     ; Mask SprFlash to low 3 palette bits ($07); upper bits ($20/$30) hold dungeon priority!
     LDA.w SprFlash, X : AND.b #$07 : ORA.b $01 : ORA.b $03 : BNE .bolt_slow_draw
@@ -492,11 +497,11 @@ ThunderBolt_Fast:
       AND.w #$00FF : TAX
       LDY.b $90
       LDA.b $04 : CLC : ADC.w ThunderGhost_EmitFrame_tile_xy+0, X : STA.w $0000, Y
-      LDA.w ThunderGhost_EmitFrame_tile_cp+0, X : STA.w $0002, Y
+      LDA.w ThunderGhost_EmitFrame_tile_cp+0, X : ORA.b $0A : STA.w $0002, Y
       LDA.b $04 : CLC : ADC.w ThunderGhost_EmitFrame_tile_xy+2, X : STA.w $0004, Y
-      LDA.w ThunderGhost_EmitFrame_tile_cp+2, X : STA.w $0006, Y
+      LDA.w ThunderGhost_EmitFrame_tile_cp+2, X : ORA.b $0A : STA.w $0006, Y
       LDA.b $04 : CLC : ADC.w ThunderGhost_EmitFrame_tile_xy+4, X : STA.w $0008, Y
-      LDA.w ThunderGhost_EmitFrame_tile_cp+4, X : STA.w $000A, Y
+      LDA.w ThunderGhost_EmitFrame_tile_cp+4, X : ORA.b $0A : STA.w $000A, Y
       LDY.b $92
       LDA.w #$0000 : STA.w $0000, Y
       SEP #$20
@@ -669,6 +674,11 @@ Sprite_ThunderGhost_Draw:
 ; Returns Carry clear if inline shadow already emitted, Carry set if caller needs slow shadow.
 ThunderGhost_EmitFrame:
 {
+  ; Row 602: tile_cp chr numbers are Slot-0 values of sheet $B0. $0A/$0B = chr base
+  ; of the slot that holds $B0, cached per sprite in SprMiscB by Prep/SpawnBolt (a
+  ; per-frame lookup blew the lag budget). All chr values are < $40, so ORA. The slow
+  ; path moves it to $0B because it reuses $0A.
+  LDA.w SprMiscB, X : STA.b $0A : STZ.b $0B
   LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : CMP.b #$0A : BCC +
     LDA.b #$00
   +
@@ -690,11 +700,11 @@ ThunderGhost_EmitFrame:
     AND.w #$00FF : TAX
     LDY.b $90
     LDA.b $04 : CLC : ADC.w .tile_xy+0, X : STA.w $0000, Y
-    LDA.w .tile_cp+0, X : EOR.b $08 : STA.w $0002, Y
+    LDA.w .tile_cp+0, X : ORA.b $0A : EOR.b $08 : STA.w $0002, Y
     LDA.b $04 : CLC : ADC.w .tile_xy+2, X : STA.w $0004, Y
-    LDA.w .tile_cp+2, X : EOR.b $08 : STA.w $0006, Y
+    LDA.w .tile_cp+2, X : ORA.b $0A : EOR.b $08 : STA.w $0006, Y
     LDA.b $04 : CLC : ADC.w .tile_xy+4, X : STA.w $0008, Y
-    LDA.w .tile_cp+4, X : EOR.b $08 : STA.w $000A, Y
+    LDA.w .tile_cp+4, X : ORA.b $0A : EOR.b $08 : STA.w $000A, Y
     LDA.b $0E : BEQ .no_fast_shadow
       ; Inline shadow at OAM slot 7 (+$1C, hi-OAM +7 = $02) while Y == $90.
       LDA.b $0C : CLC : ADC.w #$0A00 : STA.w $001C, Y
@@ -716,6 +726,7 @@ ThunderGhost_EmitFrame:
     SEP #$10 : PLX : SEC : RTS
 
 .slow_draw
+  LDA.b $0A : STA.b $0B
   PHX
   TYX
   LDA.b #$04 : CPY.b #$0C : BCS + : LDA.b #$02 : + : STA.b $0C
@@ -738,7 +749,7 @@ ThunderGhost_EmitFrame:
   BCC .y_ok
     LDA.b #$F0 : STA.b ($90), Y
   .y_ok
-  INY : LDA.w .tile_cp, X : STA.b ($90), Y
+  INY : LDA.w .tile_cp, X : ORA.b $0B : STA.b ($90), Y
   INY : LDA.w .tile_cp+1, X : EOR.b $09 : STA.b ($90), Y
   PHY : TYA : LSR #2 : TAY
   LSR.b $0C : LDA.b $07 : BCC + : ORA.b #$02 : + : STA.b ($92), Y

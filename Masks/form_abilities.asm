@@ -227,16 +227,9 @@ FormAbilities_ApplyDirDrag:
 ;   $05/$06 = center Y16 (or LinkY $20)
 ; Preserves Link state; scans sprite slots Y = 0..15 ($0F..0).
 ; ==============================================================================
-FormAbilities_DekuSpinHitSprites:
-  LDA.b #$8A                           ; keep room-placed spike blocks on their authored axis
-  BRA FormAbilities_RadialHitSprites_scan
-
 FormAbilities_RadialHitSprites:
 {
-  LDA.b #$FF                           ; other abilities use their ordinary target filters
-.scan
   PHB : PHX : PHY
-  PHA                                  ; additional sprite type to exclude on this call
   LDA.b #$7E : PHA : PLB
   LDY.b #$0F
   .spr_loop
@@ -250,8 +243,8 @@ FormAbilities_RadialHitSprites:
     CMP.b #$79 : BEQ .skip_spr
     CMP.b #$B2 : BEQ .skip_spr
     CMP.b #$D5 : BCS .skip_spr
-    CMP 1,S : BNE +                    ; only Deku spin requests the $8A check
-      LDA.w $0E90, Y : BEQ .skip_spr   ; preserve the separate Mothula-spawned variant
+    CMP.b #$8A : BNE +                 ; row 585: every radial mask attack spares the room
+      LDA.w $0E90, Y : BEQ .skip_spr   ; spike block ($8A, $0E90==0); Mothula-spawned one is still hit
     +
     LDA.w $0E40, Y : BMI .skip_spr             ; SprNbrOAM bit 7 = harmless/NPC
     LDA.w $0E60, Y : BIT.b #$40 : BNE .skip_spr ; SprGfxProps bit 6 = impervious
@@ -310,7 +303,7 @@ FormAbilities_RadialHitSprites:
     DEY : BMI .done
     BRL .spr_loop
   .done
-    PLA : PLY : PLX : PLB
+    PLY : PLX : PLB
     RTS
 
   .apply_hit
@@ -658,7 +651,7 @@ FormAbilities_TickDekuSpin:
       LDA.b #$18 : STA.b $02
       LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
       LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
-      JSR FormAbilities_DekuSpinHitSprites
+      JSR FormAbilities_RadialHitSprites
       JSR FormAbilities_SpinCutFoliage
     .ret
     RTS
@@ -1614,7 +1607,7 @@ FormAbilities_HandleBButton:
     LDA.b #$18 : STA.b $02
     LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
     LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
-    JSR FormAbilities_DekuSpinHitSprites
+    JSR FormAbilities_RadialHitSprites
     JSR FormAbilities_SpinCutFoliage
     BRL .exit
 
