@@ -1099,6 +1099,11 @@ AbyssGbcNpc_SmallFairy_Main:
   ; spikes). Fall back cleanly to vanilla Page-0 Fairy!
   LDA.b $1B
   BNE .not_ow_conflict
+  ; The outgoing $62 fairy can tick with $8A already set to Girl Maku's
+  ; screen. Her talking pose uses slot 3. Keep the fairy on OBJ page 0.
+  LDA.b $8A
+  CMP.b #!GirlMakuArea
+  BEQ .vanilla
   LDA.l AbyssNpc_AreaKeyHi
   CMP.b #$80
   BNE .not_ow_conflict

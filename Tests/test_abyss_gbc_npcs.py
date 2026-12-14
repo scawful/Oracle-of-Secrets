@@ -556,6 +556,50 @@ class AbyssGbcNpcsTests(unittest.TestCase):
                 return
         raise AssertionError(f"Failed to stage pack {pack_id}")
 
+    def test_small_fairy_leaves_girl_maku_scroll_upload_alone(self) -> None:
+        fairy = self.labels["Oracle_AbyssGbcNpc_SmallFairy_Main"]
+        for sword in (0, 1):
+            with self.subTest(sword=sword):
+                f = self.new_fix()
+                try:
+                    f.setup_sprite(12, world=0x40, ow_area=0x62)
+                    self._ready_ensure(f, 2, 0, indoors=0, ow_area=0x62)
+                    f.put(0x7EF359, sword)
+                    f.put(0x8A, 0x5A)
+                    f.put(0x11, 0x14)
+                    f.put(0x0412, 4)
+                    f.put(0x19, 0)
+                    row = bytes(range(256)) * 8
+                    f.ram[0x11800:0x12000] = row
+                    f.traps = {0x06CF94: "page_zero_fairy", 0x06CFAA: "pack_fairy"}
+                    self.assertEqual(f.call_long(fairy, x=12), 0x06CF94)
+                    self.assertEqual(f.ram[0x11800:0x12000], row)
+                    self.assertEqual((f.get(0x0412), f.get(0x19)), (4, 0))
+                finally:
+                    f.close()
+
+    def test_small_fairy_ow62_keeps_all_four_pack2_uploads(self) -> None:
+        fairy = self.labels["Oracle_AbyssGbcNpc_SmallFairy_Main"]
+        f = self.new_fix()
+        try:
+            f.setup_sprite(12, world=0x40, indoors=0, ow_area=0x62)
+            f.put(0x0412, 0x10)
+            f.put(0x19, 0)
+            f.traps = {0x06CF94: "page_zero_fairy", 0x06CFAA: "pack_fairy"}
+            steps = []
+            for _ in range(5):
+                f.cpu.sp = 0x01FF
+                hit = f.call_long(fairy, x=12, limit=140000)
+                steps.append((hit, f.get(0x19), f.rword(0x0118)))
+                if f.get(0x19) != 0:
+                    f.put(0x19, 0)
+            self.assertEqual([s[0] for s in steps], [0x06CFAA] * 5)
+            self.assertEqual([s[1] for s in steps], [0x5C, 0x5D, 0x5E, 0x5F, 0x00])
+            self.assertEqual([s[2] for s in steps[:4]], [0x1800, 0x1A00, 0x1C00, 0x1E00])
+            self.assertEqual(f.read_oam_slots(1)[0]["tile"], 0xCC)
+        finally:
+            f.close()
+
     def test_abyss_draw_handlers_and_oam_layouts(self) -> None:
         f = self.new_fix()
         try:
