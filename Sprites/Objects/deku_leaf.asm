@@ -38,6 +38,9 @@ Sprite_DekuLeaf_Long:
   LDA.w SprSubtype, X : BEQ +
     JML RootNexus_Device_Long
   +
+  ; Execute Bank $31 Deku Flower/Whirlpool logic via FastROM mirror ($B1: 6 mc vs 8 mc).
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
   LDA.b $1B : BNE .deku_flower
   LDA.b $8A : CMP.b #$3D : BEQ .whirlpool
@@ -84,8 +87,7 @@ Sprite_DekuLeaf_Main:
 
   WaitForPlayer:
   {
-    %StartOnFrame(0)
-    %PlayAnimation(0, 0, 10)
+    STZ.w SprFrame, X
 
     ; Tick launch recoil & leaf-flutter burst countdown (24 -> 0 frames).
     LDA.w SprMiscD, X : BEQ +
@@ -98,6 +100,8 @@ Sprite_DekuLeaf_Main:
     +
 
     ; 16-bit proximity check (40 px) while in Deku form -> approach breathing pulse.
+    ; If Deku Link is >= 40 px away on either axis, CheckIfPlayerIsOn (+-9x+-18) is
+    ; guaranteed false, so fast-skip directly to .not_on_flower.
     STZ.w SprMiscC, X
     LDA.w $02B2 : CMP.b #$01 : BNE .proximity_done
       REP #$20
@@ -112,6 +116,7 @@ Sprite_DekuLeaf_Main:
       BRA .proximity_done
       .prox_far
       SEP #$20
+      JMP .not_on_flower
     .proximity_done
 
     JSR CheckIfPlayerIsOn : BCS + : JMP .not_on_flower : +
@@ -532,11 +537,46 @@ DekuLeaf_DrawFrame:
   PHX
   ; Fast 16-bit interior path when $00 in [$08..$E7] and $02 in [$08..$D7]:
   ; every tile has dx/dy in {-8, +8} -> strictly inside [0..239] x [0..223],
-  ; x_msb=0, 16x16 ($02). Writes 4 tiles via DB=$31 (mirrors low WRAM $0800+).
-  LDA.b $01 : ORA.b $03 : BNE .clip_path
-  LDA.b $00 : SEC : SBC.b #$08 : CMP.b #$E0 : BCS .clip_path
-  LDA.b $02 : SEC : SBC.b #$08 : CMP.b #$D0 : BCS .clip_path
+  ; x_msb=0, 16x16 ($02). Writes 4 tiles via DB=$B1 (mirrors low WRAM $0800+).
+  LDA.b $01 : ORA.b $03 : BNE .to_clip_path
+  LDA.b $00 : SEC : SBC.b #$08 : CMP.b #$E0 : BCS .to_clip_path
+  LDA.b $02 : SEC : SBC.b #$08 : CMP.b #$D0 : BCC .interior_fast
+.to_clip_path
+  JMP .clip_path
+.interior_fast
 
+  ; Unrolled 16-bit fast interior path for Deku Flower Open Pad (Y=0) & Coiled Bud (Y=4).
+  ; Preserves $00..$03 (read by DekuLeaf_DrawLaunchBurst) and emits exact .clip_path OAM order.
+  TYA : BEQ .flower_open_fast
+  CMP.b #$04 : BNE .whirlpool_fast
+    LDA.b #$A0 : BRA .flower_unrolled
+.flower_open_fast
+  LDA.b #$80
+.flower_unrolled
+  STA.b $04
+  LDA.b #$23 : STA.b $05 ; $04/$05 = $2380 (open) or $23A0 (coiled bud)
+  LDA.b $00 : SEC : SBC.b #$08 : STA.b $08 : STA.b $0E ; x_l
+  CLC : ADC.b #$10 : STA.b $0A : STA.b $0C             ; x_r
+  LDA.b $02 : SEC : SBC.b #$08 : STA.b $09 : STA.b $0B ; y_t
+  CLC : ADC.b #$10 : STA.b $0D : STA.b $0F             ; y_b
+  REP #$30
+  LDY.b $90
+  LDA.b $08 : STA.w $0000, Y           ; Slot 0: (x_l, y_t)
+  LDA.b $0A : STA.w $0004, Y           ; Slot 1: (x_r, y_t)
+  LDA.b $0C : STA.w $0008, Y           ; Slot 2: (x_r, y_b)
+  LDA.b $0E : STA.w $000C, Y           ; Slot 3: (x_l, y_b)
+  LDA.b $04 : STA.w $0002, Y           ; Slot 0: $2380 / $23A0
+  ORA.w #$4000 : STA.w $0006, Y        ; Slot 1: $6380 / $63A0
+  CLC : ADC.w #$0002 : STA.w $000A, Y  ; Slot 2: $6382 / $63A2
+  AND.w #$BFFF : STA.w $000E, Y        ; Slot 3: $2382 / $23A2
+  LDY.b $92
+  LDA.w #$0202 : STA.w $0000, Y : STA.w $0002, Y
+  SEP #$30
+  PLX
+  SEC
+  RTS
+
+.whirlpool_fast
   ; Fast interior: 4 tiles in reverse index order (start+3 down to start), exact match to .nextTile.
   LDA.b $06 : CLC : ADC.b #$03 : STA.b $07 ; current tile index
   LDX.b #$00                               ; byte offset into OAM (0, 4, 8, 12)

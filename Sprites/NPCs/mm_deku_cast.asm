@@ -686,9 +686,12 @@ MMDeku_KingMain:
   LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
 
 .check_proximity
-  JSL Sprite_DirectionToFacePlayer
-  ; King faces Down when Link is vertically below, or turns R/L when Link stands beside.
-  TYA : STA.w SprMiscC, X
+  ; Update facing at 15 Hz ($1A & 3 == 0) to avoid redundant SlowROM facing math every frame.
+  LDA.b $1A : AND.b #$03 : BNE .face_done
+    JSL Sprite_DirectionToFacePlayer
+    ; King faces Down when Link is vertically below, or turns R/L when Link stands beside.
+    TYA : STA.w SprMiscC, X
+.face_done
 
   ; Form-aware dialogue:
   ;   Human Link ($02B2 != 1) -> Y=$00 (!MMDekuMsg_King / Human)
@@ -785,9 +788,11 @@ MMDeku_VillageScrubMain:
 {
   JSL Sprite_PlayerCantPassThrough
 
-  ; Track player L/R facing (SprMiscC: 0=Right -> H-flip, else normal)
-  JSL Sprite_DirectionToFacePlayer
-  TYA : STA.w SprMiscC, X
+  ; Track player L/R facing at 15 Hz ($1A & 3 == 0; SprMiscC: 0=Right -> H-flip, else normal)
+  LDA.b $1A : AND.b #$03 : BNE .face_done
+    JSL Sprite_DirectionToFacePlayer
+    TYA : STA.w SprMiscC, X
+.face_done
 
   ; Count down active celebratory hop/chatter timer
   LDA.w SprTimerA, X : BEQ .select_pose
@@ -1088,13 +1093,13 @@ MMDeku_ShowMessageIdx:
 ; Computes 16-bit screen coords ($00/$01 = SprX - $E2, $02/$03 = SprY - $E8).
 MMDeku_CalcScreenXY:
 {
-  LDA.w SprX, X  : STA.b $00
-  LDA.w SprXH, X : STA.b $01
-  LDA.w SprY, X  : STA.b $02
-  LDA.w SprYH, X : STA.b $03
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20
-  LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
-  LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
+  SEC : SBC.b $E2 : STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $E8 : STA.b $02
   SEP #$20
   RTS
 }
@@ -1651,6 +1656,34 @@ MMDeku_DrawVillageScrub:
   PLX
   PHA
 
+  JSR MMDeku_IsInteriorScreen : BCS + : BRL .two_part_clip : +
+    ; Fast 16-bit interior OAM write for Poses 1..5 (dy in [-14..+10], dx=0; DB=$00 mirrors low WRAM).
+    PLA : CLC : ADC.b $02 : STA.b $0B       ; Tile 1 Bot Y = y + bot_dy
+    LDA.b $02 : CLC : ADC.b $06 : STA.b $09 ; Tile 0 Top Y = y + top_dy
+    LDA.b $00 : STA.b $08 : STA.b $0A : STA.b $0C ; Tile 0/1/2 X = x
+    LDA.b $02 : CLC : ADC.b #$0A : STA.b $0D ; Tile 2 Shadow Y = y + 10
+    LDA.b $07 : XBA : LDA.b $04             ; A16 = (attr<<8)|top_chr
+    PHX
+    REP #$30
+    LDY.b $90
+    STA.w $0002, Y                          ; Tile 0 CHR+PROP
+    LDA.b $08 : STA.w $0000, Y              ; Tile 0 X,Y
+    LDA.b $0A : STA.w $0004, Y              ; Tile 1 X,Y
+    LDA.b $0C : STA.w $0008, Y              ; Tile 2 Shadow X,Y
+    LDA.w #$286C : STA.w $000A, Y           ; Tile 2 Shadow CHR+PROP
+    LDA.w #$F000 : STA.w $000C, Y           ; Tile 3 Hidden X=0, Y=$F0
+    LDA.w #$286C : STA.w $000E, Y           ; Tile 3 Hidden CHR+PROP
+    SEP #$20
+    LDA.b $07 : XBA : LDA.b $05             ; Tile 1 CHR+PROP
+    REP #$20
+    STA.w $0006, Y
+    LDY.b $92
+    LDA.w #$0202 : STA.w $0000, Y : STA.w $0002, Y
+    SEP #$30
+    PLX
+    RTS
+
+.two_part_clip
   LDY.b #$00
 
   ; Tile 0: Top 16x16 at (x, y + sext($06))

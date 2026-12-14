@@ -32,6 +32,7 @@ from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 import test_wind_tribe_4bpp as wt_test  # noqa: E402
 import test_mm_deku_cast as deku_test  # noqa: E402
+import test_deku_polish as deku_polish_test  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -460,6 +461,194 @@ class TestNpcPerfGuards(unittest.TestCase):
                 )
         finally:
             h.close()
+
+    def test_06_mm_deku_two_part_pose_interior_vs_edge_oam_parity(self) -> None:
+        lib, rom, labels, *_ = deku_test._build_compiled_fixture()
+        h = deku_test.Harness(lib, rom, labels)
+        try:
+            slot = 3
+            # Exercise all 5 .two_part_pose frames (F1 Talk, F2 Chirp, F3 Peek, F4 Burrow, F5 Hop)
+            # across both H-flip facing values (0=Right H-flip, 1=Left normal) by driving
+            # MMDeku_DrawVillageScrub through TestDekuScrub_Long with active poses / SprFrame.
+            for frame, facing, timer_a, sub, mask, lx_off in (
+                (1, 0, 10, 6, 1, 0x200),  # F1 Talk (chatter burst, $1A=8)
+                (1, 1, 10, 6, 1, 0x200),  # F1 Talk (facing left)
+                (2, 0, 10, 6, 1, 0x200),  # F2 Chirp (chatter burst, $1A=0)
+                (3, 0, 0, 7, 0, 0x008),   # F3 Peek (Merchant human close)
+                (3, 1, 0, 7, 0, 0x008),   # F3 Peek (facing left)
+                (4, 0, 0, 6, 0, 0x008),   # F4 Burrow (Citizen human close)
+                (4, 1, 0, 6, 0, 0x008),   # F4 Burrow (facing left)
+                (5, 0, 10, 8, 1, 0x200),  # F5 Hop (Scout celebratory hop, $1A=8)
+                (5, 1, 10, 8, 1, 0x200),  # F5 Hop (facing left)
+            ):
+                def run_pose(sx: int, sy: int) -> tuple[list[tuple[int, int, int, int, int]], int]:
+                    h.ram[:] = bytes(len(h.ram))
+                    h.put(deku_test.VRAM_STATE, 1)
+                    h.put(deku_test.LAST_AREA, 0xA8)
+                    h.put(deku_test.LAST_IND, 0)
+                    h.put(deku_test.AREA_IDX, 0xA8)
+                    h.put(deku_test.INDOORS, 0)
+                    # Keep $1A odd (1 or 9) so Sprite_DirectionToFacePlayer doesn't overwrite our facing
+                    h.put(deku_test.FRAME_CTR, 0x09 if frame in (1, 5) else 0x01)
+                    h.put(0x7E02B2, mask)
+                    h.put16(deku_test.LINK_X, (sx + lx_off) & 0xFFFF)
+                    h.put16(deku_test.LINK_Y, sy & 0xFFFF)
+                    h.put(deku_test.SPR_STATE + slot, 0x09)
+                    h.put(deku_test.SPR_TYPE + slot, 0xA0)
+                    h.put(deku_test.SPR_SUB + slot, sub)
+                    h.put(deku_test.SPR_MISCC + slot, facing)
+                    h.put(deku_test.SPR_TMRA + slot, timer_a)
+                    h.put(deku_test.SPR_X + slot, sx & 0xFF)
+                    h.put(deku_test.SPR_XH + slot, (sx >> 8) & 0xFF)
+                    h.put(deku_test.SPR_Y + slot, sy & 0xFF)
+                    h.put(deku_test.SPR_YH + slot, (sy >> 8) & 0xFF)
+                    h.put16(0x7E0090, 0x0800)
+                    h.put16(0x7E0092, 0x0A00)
+                    ops = h.call_jsl("TestDekuScrub_Long", x=slot, dbr=0x65)
+                    self.assertEqual(h.get(deku_test.SPR_FRM + slot), frame)
+                    oam = []
+                    for i in range(4):
+                        ox = h.get(deku_test.OAM + i * 4)
+                        oy = h.get(deku_test.OAM + i * 4 + 1)
+                        oc = h.get(deku_test.OAM + i * 4 + 2)
+                        op = h.get(deku_test.OAM + i * 4 + 3)
+                        oh = h.get(deku_test.OAM_HI + i)
+                        oam.append(((ox - sx) & 0xFF, (oy - sy) & 0xFF, oc, op, oh))
+                    return oam, ops
+
+                fast_oam, fast_ops = run_pose(0x80, 0x70)   # interior -> fast unrolled .two_part_pose
+                edge_oam, edge_ops = run_pose(0x80, 0x13)   # sy=$13 < $14 -> .two_part_clip
+                self.assertEqual(
+                    fast_oam,
+                    edge_oam,
+                    f"MMDeku .two_part_pose F{frame} facing={facing} interior OAM mismatch vs clip",
+                )
+                self.assertLess(
+                    fast_ops,
+                    edge_ops,
+                    f"MMDeku .two_part_pose F{frame} interior ({fast_ops} ops) should beat clip ({edge_ops} ops)",
+                )
+        finally:
+            h.close()
+
+    def test_07_mm_deku_face_player_15hz_throttle(self) -> None:
+        lib, rom, labels, *_ = deku_test._build_compiled_fixture()
+        h = deku_test.Harness(lib, rom, labels)
+        try:
+            slot = 2
+            for sub in (3, 6):
+                # Warm up lazy palette sync so throttled vs refresh op counts are apples-to-apples
+                h.ram[:] = bytes(len(h.ram))
+                h.put(deku_test.VRAM_STATE, 1)
+                h.put(deku_test.LAST_AREA, 0xA8)
+                h.put(deku_test.AREA_IDX, 0xA8)
+                h.put(deku_test.FRAME_CTR, 0x04)
+                h.put16(deku_test.LINK_X, 0x0040)
+                h.put16(deku_test.LINK_Y, 0x0070)
+                h.put(deku_test.SPR_STATE + slot, 0x09)
+                h.put(deku_test.SPR_TYPE + slot, 0xA0)
+                h.put(deku_test.SPR_SUB + slot, sub)
+                h.put(deku_test.SPR_X + slot, 0x80)
+                h.put(deku_test.SPR_Y + slot, 0x70)
+                h.put16(0x7E0090, 0x0800)
+                h.put16(0x7E0092, 0x0A00)
+                h.call_jsl("TestDekuScrub_Long", x=slot, dbr=0x65)
+
+                # Frame $1A = 1 (throttled): preserves sentinel SprMiscC=0x55 without calling FacePlayer
+                h.put(deku_test.FRAME_CTR, 0x01)
+                h.put(deku_test.SPR_MISCC + slot, 0x55)
+                throttled_ops = h.call_jsl("TestDekuScrub_Long", x=slot, dbr=0x65)
+                self.assertEqual(h.get(deku_test.SPR_MISCC + slot), 0x55, f"sub={sub} should skip FacePlayer on $1A=1")
+
+                # Frame $1A = 4 ($1A & 3 == 0): refreshes SprMiscC from Sprite_DirectionToFacePlayer
+                h.put(deku_test.FRAME_CTR, 0x04)
+                h.put(deku_test.SPR_MISCC + slot, 0x55)
+                refresh_ops = h.call_jsl("TestDekuScrub_Long", x=slot, dbr=0x65)
+                self.assertNotEqual(h.get(deku_test.SPR_MISCC + slot), 0x55, f"sub={sub} should update FacePlayer on $1A=4")
+                self.assertLess(throttled_ops, refresh_ops)
+        finally:
+            h.close()
+
+    def test_08_deku_leaf_fast_interior_oam_parity_and_fastrom(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oos-deku-leaf-perf-") as tmp:
+            td = Path(tmp)
+            rom, labels = deku_polish_test._assemble_fixture(td / "asm")
+            # Verify Sprite_DekuLeaf_Long dispatches into FastROM Bank $B1 after the Subtype 1+ check
+            entry_pc = _lorom_pc(labels["Sprite_DekuLeaf_Long"])
+            self.assertEqual(rom[entry_pc + 9], 0x5C, "Sprite_DekuLeaf_Long should JML to FastROM")
+            self.assertEqual(rom[entry_pc + 12], 0xB1, "Sprite_DekuLeaf_Long should target Bank $B1")
+
+            # Compare DekuLeaf_DrawFrame interior fast path vs .clip_path for Frame 0 (Open) & Frame 4 (Bud)
+            slot = 2
+            vram_state_off = labels["DekuLeaf_VramState"] - 0x7E0000
+            last_area_off = labels["DekuLeaf_LastArea"] - 0x7E0000
+            last_ind_off = labels["DekuLeaf_LastInd"] - 0x7E0000
+            for frame, act, link_dx, misc_e in (
+                (0, 0, 0x60, 0),  # Frame 0: Open Pad, Link far (WaitForPlayer fast-skips CheckIfPlayerIsOn)
+                (4, 1, 0x00, 1),  # Frame 4: Coiled Bud (burrowed Deku Link)
+            ):
+                def run_leaf(sx: int, sy: int) -> tuple[list[tuple[int, int, int, int, int]], tuple[int, int], int]:
+                    fx = deku_polish_test.DekuFixture(self.lib, rom, labels)
+                    try:
+                        fx.prep_oam_sx = sx
+                        fx.prep_oam_sy = sy
+                        fx.ram[vram_state_off] = 1
+                        fx.ram[last_area_off] = 0xA8
+                        fx.ram[last_ind_off] = 0
+                        fx.ram[0x1B] = 0
+                        fx.ram[0x8A] = 0xA8
+                        fx.ram[0x02B2] = 0x01  # Deku Mask
+                        fx.ram[0x0DD0 + slot] = 0x09
+                        fx.ram[0x0E20 + slot] = 0x77
+                        fx.ram[0x0E30 + slot] = 0x00  # Deku Flower subtype
+                        fx.ram[0x0D80 + slot] = act
+                        fx.ram[0x0DC0 + slot] = frame
+                        fx.ram[0x0EB0 + slot] = misc_e
+                        fx.ram[0x0D10 + slot] = sx & 0xFF
+                        fx.ram[0x0D30 + slot] = (sx >> 8) & 0xFF
+                        fx.ram[0x0D00 + slot] = sy & 0xFF
+                        fx.ram[0x0D20 + slot] = (sy >> 8) & 0xFF
+                        lx = (sx + link_dx) & 0xFFFF
+                        fx.ram[0x22] = lx & 0xFF
+                        fx.ram[0x23] = (lx >> 8) & 0xFF
+                        fx.ram[0x20] = sy & 0xFF
+                        fx.ram[0x21] = (sy >> 8) & 0xFF
+                        steps = fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+                        oam_base = fx.ram[0x90] | (fx.ram[0x91] << 8)
+                        oam_hi = fx.ram[0x92] | (fx.ram[0x93] << 8)
+                        oam = []
+                        for i in range(4):
+                            ox = fx.ram[oam_base + i * 4]
+                            oy = fx.ram[oam_base + i * 4 + 1]
+                            oc = fx.ram[oam_base + i * 4 + 2]
+                            op = fx.ram[oam_base + i * 4 + 3]
+                            oh = fx.ram[oam_hi + i]
+                            oam.append(((ox - sx) & 0xFF, (oy - sy) & 0xFF, oc, op, oh))
+                        dp00 = fx.ram[0x00] | (fx.ram[0x01] << 8)
+                        dp02 = fx.ram[0x02] | (fx.ram[0x03] << 8)
+                        return oam, (dp00, dp02), steps
+                    finally:
+                        self.lib.cpu_free(fx.p)
+
+                # Interior (0x80, 0x70) takes unrolled .flower_unrolled;
+                # (0xE8, 0x70) triggers .clip_path ($E8-$08=$E0 >= $E0) while all 4 tiles remain strictly [0..240] onscreen!
+                fast_oam, fast_dp, fast_steps = run_leaf(0x80, 0x70)
+                clip_oam, clip_dp, clip_steps = run_leaf(0xE8, 0x70)
+                expected_chr0 = 0x80 if frame == 0 else 0xA0
+                self.assertEqual(fast_oam[0][2], expected_chr0, f"Expected Frame {frame} CHR ${expected_chr0:02X}")
+                self.assertEqual(
+                    fast_oam,
+                    clip_oam,
+                    f"DekuLeaf Frame {frame} interior OAM mismatch vs .clip_path",
+                )
+                # $00/$02 must be preserved for DekuLeaf_DrawLaunchBurst
+                self.assertEqual(fast_dp, (0x0080, 0x0070))
+                self.assertEqual(clip_dp, (0x00E8, 0x0070))
+                self.assertLess(
+                    fast_steps,
+                    clip_steps,
+                    f"DekuLeaf Frame {frame} interior ({fast_steps} ops) should beat .clip_path ({clip_steps} ops)",
+                )
 
 
 if __name__ == "__main__":
