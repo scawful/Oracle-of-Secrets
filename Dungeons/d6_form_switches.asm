@@ -18,8 +18,9 @@
 ; Subtypes with low bits 7 ($0F, $17) cannot be placed (room sprite data reads
 ; them as overlords), so stakes and bumpers drive channels 0..6.
 ;
-; Wrong tries clink (SFX2 $05) and leave the channel alone: a sword, a dash or
-; any mask on a stake; a sword or a Goron punch on a bumper.
+; Wrong tries clink (SFX2 $05) and leave the channel alone: a sword, a dash, a
+; masked hit or a Goron punch on a stake; a sword, the Hammer or a Goron punch
+; on a bumper. A Goron roll into a stake is solid and silent (wall bonk).
 ;
 ; Graphics: the ordinary Mineswitch lever tiles (OAM $64 on, $66 off, second
 ; name table, 16x16) with a different palette row per kind: lever SP-3 ($37),

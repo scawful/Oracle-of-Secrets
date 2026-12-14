@@ -230,7 +230,46 @@ class D6FormSwitches(unittest.TestCase):
                 self.assertEqual(self.channel(sub & 7), 0)
                 self.assertEqual(self.channel(sub), 0)
 
+    def test_goron_roll_scan_is_silent_on_stake_and_bumper(self):
+        # The roll/bonk scan also calls Goron_HitMineswitch_Near; the bumper's
+        # own contact check owns the roll, so the scan must not clink or write.
+        for sub in (STAKE, BUMPER):
+            with self.subTest(subtype=hex(sub)):
+                self.place(sub)
+                self.f.put(MASK, GORON)
+                self.f.put(ROLL_STATE, 2)
+                sfx2, sfx3 = self.punch()
+                self.assertEqual((sfx2, sfx3), (0, 0))
+                self.assertEqual(self.channel(sub & 7), 0)
+                self.assertEqual(self.channel(sub), 0)
+                self.assertEqual(self.f.get(0x0DF0 + SLOT), 0, "no cooldown set")
+
     # -- controls: ordinary levers unchanged -------------------------------------
+    def test_subtype_boundaries_stay_ordinary(self):
+        # $07 and $18 sit just outside the form-switch range: ordinary levers
+        # that take the sword and write SwitchRam[subtype].
+        for sub in (0x07, 0x18):
+            with self.subTest(subtype=hex(sub)):
+                self.f.put(SWITCH_RAM + sub, 0)
+                self.place(sub)
+                self.link_below(sword=True)
+                _, sfx3 = self.run_frame()
+                self.assertEqual(sfx3, SWITCH_SFX)
+                self.assertEqual(self.channel(sub), 1)
+                self.assertEqual(self.f.get(0x0803), 0x37, "lever palette")
+
+    def test_express_lever_subtype_1e_unchanged(self):
+        # $87 express lever: before the Brakeman rescue a hit buzzes, stays off.
+        self.f.put(0x7EF448, 0)
+        self.place(0x1E)
+        self.assertEqual(self.f.get(0x0D80 + SLOT), 2, "express lever prep (off)")
+        self.link_below(hammer=True, sword=False)
+        sfx2, _ = self.run_frame()
+        self.assertEqual(sfx2, 0x3C, "refusal buzz")
+        self.assertEqual(self.f.get(0x0D80 + SLOT), 2)
+        self.assertEqual(self.f.get(0x7EF448), 0)
+
+
     def test_ordinary_lever_still_flips_on_sword(self):
         self.place(LEVER)
         self.link_below(sword=True)
