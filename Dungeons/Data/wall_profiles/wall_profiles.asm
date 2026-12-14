@@ -57,7 +57,7 @@
 ; group abyss_gbc_volcanic -> abyss_gbc_ee_p5: 004 013 014 015 023 024
 ; group abyss_gbc_caves -> abyss_gbc_ee_p5: 0D0 0D1 0D2 0F6 112 117 123 125
 ; group abyss_gbc_fire_fairy -> abyss_gbc_ee_p3: 02D 03D 116
-; group abyss_gbc_houses -> abyss_gbc_ec_p5: 0C9 00F 0F4 0F5 100 110 11C
+; group abyss_gbc_houses -> abyss_gbc_ec_p5: 0C9 00F 01F 0F4 0F5 100 110 11C
 ; group abyss_gbc_rites_boss -> abyss_gbc_ec_p5: 00D
 ; group abyss_gbc_rites_hall -> abyss_gbc_ec_p3: 01D
 ; group abyss_gbc_shared_houses -> abyss_gbc_ec_p5: 102 107
@@ -129,7 +129,7 @@ WallSel_Sub2Class:  ; indexed by obj-$100
 ; profile per room ID ($A0), 0 = none
 WallSel_RoomProfile:
   db $2A, $18, $04, $12, $04, $04, $0A, $14, $23, $01, $01, $01, $04, $06, $19, $06
-  db $2A, $0C, $0C, $04, $04, $04, $0A, $14, $0A, $01, $01, $01, $04, $07, $19, $00
+  db $2A, $0C, $0C, $04, $04, $04, $0A, $14, $0A, $01, $01, $01, $04, $07, $19, $06
   db $20, $0C, $0C, $04, $04, $0A, $0A, $0A, $0A, $1A, $01, $01, $11, $05, $19, $11
   db $1A, $01, $14, $14, $0A, $0A, $0A, $0A, $0A, $1A, $01, $01, $11, $05, $19, $19
   db $0C, $0C, $0C, $14, $0A, $0A, $0A, $1A, $1A, $1A, $01, $01, $04, $04, $19, $19
