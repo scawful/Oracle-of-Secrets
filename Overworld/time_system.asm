@@ -976,13 +976,21 @@ TimeSystem_PalStage1:
   RTL
 }
 
+; Stage 2 reloads sword, shield and Link (SP-5/SP-7). Vanilla
+; Palettes_LoadMultiple_Arbitrary ($1BEF88) and Oracle's mask/shield loaders
+; also store those colors straight into the CGRAM mirror ($7EC5xx) and
+; INC $15, so NMI would show them 2 frames before Stage 4 commits BG/HUD
+; (F10). Hold $15 at its entry value: Stage 4's copy + INC $15 uploads all
+; 512 colors on one frame. Requests made before Stage 2 stay pending.
 TimeSystem_PalStage2:
 {
+  LDA.b $15 : PHA
   LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
   JSL RomToPaletteBuffer_Stage2
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
   LDA.b #$03 : STA.l AbyssFastRom_PalStage
+  PLA : STA.b $15
   RTL
 }
 
