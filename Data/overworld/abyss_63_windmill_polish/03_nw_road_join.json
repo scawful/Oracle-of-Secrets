@@ -12,16 +12,5 @@
   {"map":"0x63","x":27,"y":16,"before":"0x305","after":"0x307"},
   {"map":"0x63","x":28,"y":16,"before":"0x172","after":"0x341"},
   {"map":"0x63","x":25,"y":17,"before":"0x306","after":"0xCFC"},
-  {"map":"0x63","x":28,"y":17,"before":"0x340","after":"0xCFC"},
-
-  {"map":"0x63","x":11,"y":10,"before":"0x036","after":"0x172"},
-  {"map":"0x63","x":10,"y":10,"before":"0x172","after":"0x07A"},
-  {"map":"0x63","x":9,"y":10,"before":"0x172","after":"0x07A"},
-  {"map":"0x63","x":11,"y":14,"before":"0x172","after":"0x036"},
-  {"map":"0x63","x":17,"y":9,"before":"0x036","after":"0x07A"},
-  {"map":"0x63","x":24,"y":10,"before":"0x036","after":"0x07A"},
-  {"map":"0x63","x":29,"y":10,"before":"0x172","after":"0x036"},
-  {"map":"0x63","x":19,"y":23,"before":"0x036","after":"0x172"},
-  {"map":"0x63","x":19,"y":26,"before":"0x036","after":"0x172"},
-  {"map":"0x63","x":23,"y":28,"before":"0x036","after":"0x172"}
+  {"map":"0x63","x":28,"y":17,"before":"0x340","after":"0xCFC"}
 ]
