@@ -183,6 +183,9 @@ StretchMushroom_Idle:
   LDA.b $5D : CMP.b #$02 : BEQ .skip_solid
   LDA.b $24 : BEQ .do_solid : BPL .skip_solid
 .do_solid
+  ; A short (tier-0) launch can land Link a few px inside this root's solid box;
+  ; the barrier below then freezes him on every axis (trap). Ease him out first.
+  JSR StretchMushroom_EjectLinkFromRoot
   JSL Sprite_PlayerCantPassThrough
 .skip_solid
 
@@ -324,6 +327,64 @@ StretchMushroom_Recoil:
     STZ.w SprAction, X
     STZ.w SprMiscB, X
 .done
+  RTS
+}
+
+;-------------------------------------------------------------------------------
+; Free grounded Link whose START-of-frame position ($0FC2/$0FC4, set by Link_Main)
+; already overlaps this root's solid box. Sprite_PlayerCantPassThrough (vanilla
+; Sprite_BehaveAsBarrier, Sprite_SetupHitBox00, height 0: overlap when
+; dx = X-SprX in [-11,11] and dy = Y-SprY in [-16,7]) blocks Link only by
+; restoring $22/$20 from $0FC2/$0FC4 (Sprite_HaltAllMovement ->
+; Sprite_CancelHookshot) while he overlaps. A landing inside the box (tier-0
+; launch, X 5270 vs root 5280) therefore trapped him on every axis. Here the saved
+; start position is moved 1 px outward along the least-penetration axis (X on
+; ties); $22/$20 are left to the barrier, so a Link who starts outside the box
+; is blocked exactly as before. Entry/exit: M=8, X=8, X=sprite slot, DBR=$00.
+; Clobbers $00-$06.
+;-------------------------------------------------------------------------------
+StretchMushroom_EjectLinkFromRoot:
+{
+  LDA.b $5D : BEQ .grounded               ; only Link's normal ground state
+.out
+  RTS
+.grounded
+  LDA.b $EE : CMP.w $0F20, X : BNE .out   ; same layer, as the barrier checks
+  REP #$20
+  LDA.w $0FC2 : SEC : SBC.w $0FD8 : STA.b $00   ; start dx
+  CLC : ADC.w #$000B : CMP.w #$0017 : BCS .out16
+  LDA.w $0FC4 : SEC : SBC.w $0FDA : STA.b $02   ; start dy
+  CLC : ADC.w #$0010 : CMP.w #$0018 : BCS .out16
+
+  ; Distance to clear on X: west (dx<0) = dx+12, else east = 12-dx
+  LDA.b $00 : BMI .x_west
+    LDA.w #$000C : SEC : SBC.b $00 : BRA .x_dist
+.x_west
+    LDA.b $00 : CLC : ADC.w #$000C
+.x_dist
+  STA.b $04
+
+  ; Distance to clear on Y: north (dy<=-5) = dy+17, else south = 8-dy
+  LDA.b $02 : CLC : ADC.w #$0004 : BMI .y_north
+    LDA.w #$0008 : SEC : SBC.b $02 : BRA .y_dist
+.y_north
+    LDA.b $02 : CLC : ADC.w #$0011
+.y_dist
+  STA.b $06
+
+  LDA.b $06 : CMP.b $04 : BCC .push_y            ; Y strictly shorter -> Y, ties -> X
+    LDA.b $00 : BMI .px_west
+      INC.w $0FC2 : BRA .pushed
+.px_west
+      DEC.w $0FC2 : BRA .pushed
+.push_y
+    LDA.b $02 : CLC : ADC.w #$0004 : BMI .py_north
+      INC.w $0FC4 : BRA .pushed
+.py_north
+      DEC.w $0FC4
+.pushed
+.out16
+  SEP #$20
   RTS
 }
 
