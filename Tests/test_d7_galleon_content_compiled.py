@@ -7,10 +7,11 @@ Reads OOS_TEST_ROM / OOS_TEST_SYM (sibling .sym if unset). Skips when unset
 unless OOS_TEST_ROM_REQUIRED=1.
 
 Cases:
-  1. $D5 crow's-nest: north-half pad (room-local Y < $60, $21 bit0 clear)
-     shows message $00BF once and sets D7GalleonFlags bit 2. Controls: lower
-     pad, south cabin (same Y low, $21 bit0 set), room $D6, flag already set,
-     Link moving ($11 != 0), outdoors.
+  1. $D5 crow's-nest: north-half statue alcove (room-local Y < $60, $21
+     bit0 clear, $23 bit0 set) shows message $00BF once and sets
+     D7GalleonFlags bit 2. Controls: lower pad, south cabin ($21 bit0 set),
+     west deck strip ($23 bit0 clear), room $D6, flag already set, Link
+     moving ($11 != 0), outdoors.
   2. Kydrog Phase 2 tell: swords (D1-D5) deal 2, bombs 4, into $7F6CB0.
   3. Boarding pan on OW $38: OnBoatLoad arms $78 frames; input is locked
      (CUTSCENE $7E02E4 = 1) while the pan goes east and returns
@@ -41,6 +42,8 @@ TOUR_DONE = 0x10
 CUTSCENE = 0x7E02E4
 D5_NORTH_Y = 0x1A00  # room $D5 (row D) north half
 D5_SOUTH_Y = 0x1B00  # same room, south cabin
+D5_ALCOVE_X = 0x0B60  # room $D5 (col 5, X base $0A00) east-half statue alcove
+D5_WEST_X = 0x0A40    # west deck strip by the bookshelf (also Y < $60)
 A4_BASE_Y = 0x1400   # room $A4 (row A, odd col) Y base
 SPR_X, SPR_XH, SPR_Y, SPR_YH = 0x0D10, 0x0D30, 0x0D00, 0x0D20
 SPR_CACHED_X, SPR_CACHED_Y = 0x0FD8, 0x0FDA
@@ -93,13 +96,15 @@ class D7GalleonContent(unittest.TestCase):
         return f.get(at) | (f.get(at + 1) << 8)
 
     # 1. Crow's-nest cue -------------------------------------------------
-    def crows(self, *, room=0xD5, y_low=0x40, base=D5_NORTH_Y, moving=0, indoors=1, flags=0x00):
+    def crows(self, *, room=0xD5, y_low=0x40, base=D5_NORTH_Y, x=D5_ALCOVE_X,
+              moving=0, indoors=1, flags=0x00):
         f = self.fresh()
         f.put(0x1B, indoors)
         f.word(0xA0, room)
         f.put(0x11, moving)
         f.put(0x14, 0)
         f.word(0x20, base | y_low)
+        f.word(0x22, x)
         f.put(D7_FLAGS, flags)
         shown = []
 
@@ -119,7 +124,8 @@ class D7GalleonContent(unittest.TestCase):
         self.assertEqual(shown2, [], "second visit must stay quiet")
 
     def test_crows_nest_controls(self):
-        for kw in ({"y_low": 0x80}, {"base": D5_SOUTH_Y}, {"room": 0xD6}, {"moving": 1}, {"indoors": 0}):
+        for kw in ({"y_low": 0x80}, {"base": D5_SOUTH_Y}, {"x": D5_WEST_X},
+                   {"room": 0xD6}, {"moving": 1}, {"indoors": 0}):
             with self.subTest(**kw):
                 f, shown = self.crows(**kw)
                 self.assertEqual(shown, [])
