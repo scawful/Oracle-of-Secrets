@@ -58,6 +58,11 @@ Sprite_RotatingTrack_Prep:
   PHB : PHK : PLB
   LDA.b #$80 : STA.w SprDefl, X
 
+  ; Channel 5 follows the Lift Engineer's rescue (Dungeons/d6_crew_systems.asm).
+  LDA.w SprSubtype, X : CMP.b #$05 : BNE .not_engineer_channel
+    JSL D6CrewSystems_EngineerChannelSync
+  .not_engineer_channel
+
   LDA.b $11 : BEQ .room_ready
     LDA.b #$FF : STA.w SprAction, X
     PLB
