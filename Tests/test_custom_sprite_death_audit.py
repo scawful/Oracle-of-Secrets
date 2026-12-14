@@ -185,6 +185,7 @@ EXTERNAL_STUBS = [
     "Sprite_SetSpawnedCoordinates",
     "Sprite_SetSpawnedCoords",
     "Sprite_SetupHitBox",
+    "Sprite_SheetB0_GetChrSlotOffset",
     "Sprite_SpawnDynamically",
     "Sprite_SpawnSparkleGarnish",
     "Sprite_TransmuteToBomb",

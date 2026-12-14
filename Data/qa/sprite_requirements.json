@@ -4325,7 +4325,12 @@
       "allowed_sheets": [
         "0xB0"
       ],
-      "alt_slot": null,
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xB0"
+        ]
+      },
       "scope": "both",
       "overrides": [],
       "palette_row": null,
@@ -4343,7 +4348,12 @@
         "0xAF",
         "0xB0"
       ],
-      "alt_slot": null,
+      "alt_slot": {
+        "slot": 2,
+        "allowed_sheets": [
+          "0xB0"
+        ]
+      },
       "scope": "both",
       "overrides": [],
       "palette_row": null,

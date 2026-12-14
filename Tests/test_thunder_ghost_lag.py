@@ -85,6 +85,7 @@ endmacro
 
 org $318000
 incsrc "{ROOT / 'Core/sprite_functions.asm'}"
+incsrc "{ROOT / 'Sprites/sprite_sheet_b0_slot.asm'}"
 incsrc "{ROOT / 'Sprites/Enemies/thunder_ghost.asm'}"
 """,
         encoding="utf-8",
