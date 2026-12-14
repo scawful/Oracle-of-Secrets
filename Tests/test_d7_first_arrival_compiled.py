@@ -164,6 +164,13 @@ class D7FirstArrival(unittest.TestCase):
         f.put(0x11, 0x00)
         f.put(0x1B, 0x00)
         f.put(GAME_STATE, 0x02)
+        # Map16 mask words $0708-$070E are 0, so the pier anchor index is 0:
+        # seed $7E2000 with the source stop's open plank tile (Boat_OpenTiles).
+        source = 1 - stop
+        open_tiles = self.sym("Boat_OpenTiles")
+        tile_pc = ((open_tiles >> 16) & 0x7F) * 0x8000 + (open_tiles & 0x7FFF) + 2 * source
+        f.put(0x7E2000, self.rom[tile_pc])
+        f.put(0x7E2001, self.rom[tile_pc + 1])
         f.cpu.a = stop
         run_until(f, self.sym("Boat_StartCrossingFromNpc"), db=0x00, limit=200000)
         return bool(f.cpu.c), f.get(0x10)
