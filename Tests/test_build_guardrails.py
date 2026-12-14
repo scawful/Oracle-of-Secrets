@@ -235,6 +235,51 @@ class TestOverworldOverlayAndDoorsGuardrail(unittest.TestCase):
                 self.assertEqual(rain["stream_source"], "OOSV")
                 self.assertEqual(any(f.code == "rain_overlay_non_slot7" for f in findings), expected_error)
 
+    def test_canopy_checks_selected_runtime_stream_not_clean_physical_map(self) -> None:
+        aud = coti.OverworldTileIntegrityAuditor(self.live_rom, root=REPO_ROOT)
+        table = aud.ctx.map32_table
+
+        def slots_for(quads):
+            return {
+                (word & 0x3FF) // 64
+                for tid in quads
+                for word in struct.unpack_from("<4H", self.live_rom, self.t16_base + tid * 8)
+            }
+
+        good = next(i for i, quads in enumerate(table) if slots_for(quads) == {4})
+        # Prefer a Slot-7-only (rain) Map32 where every LW canopy host shares 0x5B,
+        # proving overlay_unexpected_slot catches foreign slots even without sheet divergence.
+        bad = next(
+            (i for i, quads in enumerate(table) if slots_for(quads) == {7}),
+            next(i for i, quads in enumerate(table) if not slots_for(quads).issubset({4})),
+        )
+        for map32_id, expected_error in ((good, False), (bad, True)):
+            with self.subTest(map32_id=map32_id):
+                # Disposable synthetic OOSV table populating slot 14 (0x9E) only;
+                # physical map $9E and its native streams remain untouched.
+                mutated = bytearray(self.live_rom)
+                base = 0x2EE000
+                mutated[base:base + 0x120] = bytes(0x120)
+                mutated[base:base + 4] = b"OOSV"
+                struct.pack_into("<5H", mutated, base + 4, 1, 16, 0x90, 8, 3)
+                for offset, pointer in ((0x10, 0x5DE020), (0x14, 0x5DE050),
+                                        (0x20 + 14 * 3, 0x5DE100),
+                                        (0x50 + 14 * 3, 0x5DE110)):
+                    mutated[base + offset:base + offset + 3] = pointer.to_bytes(3, "little")
+                # LC-LZ2 byte-fill command, 256 Map32 cells per plane.
+                mutated[base + 0x100:base + 0x104] = bytes((0xE4, 0xFF, map32_id >> 8, 0xFF))
+                mutated[base + 0x110:base + 0x114] = bytes((0xE4, 0xFF, map32_id & 0xFF, 0xFF))
+                findings, summary = ow_guard.audit_subscreen_overlays(bytes(mutated), aud, REPO_ROOT)
+                canopy = next(row for row in summary["overlays"] if row["overlay"] == "0x9E")
+                self.assertEqual(canopy["stream_source"], "OOSV")
+                self.assertEqual(
+                    any(
+                        f.code == "overlay_unexpected_slot" and f.details["overlay"] == "0x9E"
+                        for f in findings
+                    ),
+                    expected_error,
+                )
+
     def test_catches_non_rain_overlay_slot_divergence(self) -> None:
         # Overlay 0x95 uses Slot 1 across hosts 0x04..0x07 (all 0x2D).
         # Mutate area 0x04 Slot 1 from 0x2D to 0x3B and verify failure.

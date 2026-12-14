@@ -56,6 +56,18 @@ SNOW_OVERLAY_ID = 0x9D
 RAIN_REQUIRED_SLOT = 7
 RAIN_REQUIRED_SHEET = 0x5B
 
+# Allowed Tile8 slots per non-0x9F subscreen overlay.
+# 0x9F Rain is enforced separately via RAIN_REQUIRED_SLOT (Slot 7 == 0x5B);
+# 0x96 Pyramid/Red Rock is a full 8-slot backdrop and uses sheet invariance only.
+OVERLAY_ALLOWED_SLOTS: dict[int, frozenset[int]] = {
+    0x93: frozenset({1}),
+    0x94: frozenset({7}),
+    0x95: frozenset({1, 5}),
+    0x97: frozenset({3, 5}),
+    0x9D: frozenset({3, 5}),
+    0x9E: frozenset({4}),
+}
+
 # Default Alpine biome areas from Overworld/weather_dynamic.asm (Weather_BiomeClass == !WB_ALPINE = 3).
 DEFAULT_ALPINE_AREAS: tuple[int, ...] = (0x05, 0x06, 0x07)
 
@@ -258,14 +270,11 @@ def audit_subscreen_overlays(
         # The runtime prefers relocated OOSV streams over the same-numbered
         # physical map. Those streams may retain stale Map32 indices after a
         # native map save repacks the dictionary; auditing the physical map
-        # alone misses the building-sized blocks this draws in the rain.
+        # alone misses the wrong-tile square patches this draws on overlays.
         try:
-            # Rain has a global slot contract. Other overlays can additionally
-            # use host-specific resident remaps; retain their existing checks
-            # until this auditor models that separate runtime lookup.
-            relocated = (_oosv_overlay_tile16_set(
-                rom, {}, ov_id, map32_cache={"table": ctx.map32_table})
-                if ov_id == RAIN_OVERLAY_ID else None)
+            relocated = _oosv_overlay_tile16_set(
+                rom, {}, ov_id, map32_cache={"table": ctx.map32_table}
+            )
         except (ValueError, IndexError, struct.error) as exc:
             findings.append(AuditFinding(
                 check="overlay_slot_invariance", code="overlay_stream_invalid",
@@ -359,6 +368,7 @@ def audit_subscreen_overlays(
             continue
 
         # General slot-invariance check for 0x9D Snow and all Pool_OverlayTable overlays.
+        allowed_slots = OVERLAY_ALLOWED_SLOTS.get(ov_id)
         for slot, chars in sorted(slot_chars.items()):
             if slot >= 8:
                 t16_id, quad, sample_ch = slot_sample_t16[slot]
@@ -392,6 +402,30 @@ def audit_subscreen_overlays(
                 "chars": len(chars),
                 "sheets": [f"0x{s:02X}" for s in sorted(distinct_sheets)],
             }
+
+            if allowed_slots is not None and slot not in allowed_slots:
+                t16_id, quad, sample_ch = slot_sample_t16[slot]
+                findings.append(
+                    AuditFinding(
+                        check="overlay_slot_invariance",
+                        code="overlay_unexpected_slot",
+                        message=(
+                            f"Overlay 0x{ov_id:02X} ({ov_summary['stream_source']}) uses unexpected "
+                            f"Tile8 Slot {slot} (e.g. Tile16 0x{t16_id:03X} q{quad} char 0x{sample_ch:03X}; "
+                            f"{len(chars)} char(s)); allowed slots: {sorted(allowed_slots)}."
+                        ),
+                        details={
+                            "overlay": f"0x{ov_id:02X}",
+                            "slot": slot,
+                            "allowed_slots": sorted(allowed_slots),
+                            "stream_source": ov_summary["stream_source"],
+                            "sample_tile16": f"0x{t16_id:03X}",
+                            "sample_quad": quad,
+                            "chars": [f"0x{c:03X}" for c in sorted(chars)],
+                        },
+                    )
+                )
+                continue
 
             if len(distinct_sheets) <= 1:
                 continue

@@ -81,43 +81,44 @@ assert pc() == $5DE020
 ; ($000000 = unpopulated spare slot -> Lyra_SubHigh falls back to legacy/native)
 OOSV_Map32HighPtrs:
   dl $000000                      ; $90 (spare)
-  dl OOSV_Stream_9E_High          ; $91 Minish outdoor sunbeams (reuses canopy light-shaft stream)
+  ; Un-reclaimed overlays ($93-$97, $9D-$9F, plus $91 aliasing $9E) still own
+  ; their physical maps. Bind each to the base ROM's live native Map32 stream
+  ; so Yaze Map32 dictionary repacks never leave OOSV pointing at stale indices.
+  ; Keep $9C (Fortress Lava bg, blanked 2026-11-16) on its frozen incbin.
+  dl read3($02F94D+($9E*3))       ; $91 Minish outdoor sunbeams (reuses live $9E canopy stream)
   dl $000000                      ; $92 (spare)
-  dl OOSV_Stream_93_High          ; $93 Triforce curtain
-  dl OOSV_Stream_94_High          ; $94 Sky clouds (!SKY_CLOUD_OVERLAY)
-  dl OOSV_Stream_95_High          ; $95 Sky bg / Death Mountain
-  dl OOSV_Stream_96_High          ; $96 Pyramid / Red Rock bg
-  dl OOSV_Stream_97_High          ; $97 Fog 1
+  dl read3($02F94D+($93*3))       ; $93 Triforce curtain, current native high stream
+  dl read3($02F94D+($94*3))       ; $94 Sky clouds (!SKY_CLOUD_OVERLAY), current native high stream
+  dl read3($02F94D+($95*3))       ; $95 Sky bg / Death Mountain, current native high stream
+  dl read3($02F94D+($96*3))       ; $96 Pyramid / Red Rock bg, current native high stream
+  dl read3($02F94D+($97*3))       ; $97 Fog 1, current native high stream
   dl $000000                      ; $98 (spare)
   dl $000000                      ; $99 (spare)
   dl $000000                      ; $9A (spare)
   dl $000000                      ; $9B (spare)
   dl OOSV_Stream_9C_High          ; $9C Lava bg
-  dl OOSV_Stream_97_High          ; $9D Fog 2 / Alpine Snow (deduped with $97)
-  dl OOSV_Stream_9E_High          ; $9E Tree canopy
-  ; Rain still owns physical $9F. Bind its native saved stream to this build's
-  ; Map32 dictionary; frozen incbins retain indices that native saves repack.
-  ; The runtime-overlay guard checks these selected bytes, not just map $9F.
+  dl read3($02F94D+($9D*3))       ; $9D Fog 2 / Alpine Snow, current native high stream
+  dl read3($02F94D+($9E*3))       ; $9E Tree canopy, current native high stream
   dl read3($02F94D+($9F*3))       ; $9F Rain, current native high stream
 assert pc() == $5DE050
 
 ; 16 x 3-byte 24-bit LoROM pointers to LC-LZ2 compressed Map32 Low streams
 OOSV_Map32LowPtrs:
   dl $000000                      ; $90 (spare)
-  dl OOSV_Stream_9E_Low           ; $91 Minish outdoor sunbeams (reuses canopy light-shaft stream)
+  dl read3($02FB2D+($9E*3))       ; $91 Minish outdoor sunbeams (reuses live $9E canopy stream)
   dl $000000                      ; $92 (spare)
-  dl OOSV_Stream_93_Low           ; $93 Triforce curtain
-  dl OOSV_Stream_94_Low           ; $94 Sky clouds (!SKY_CLOUD_OVERLAY)
-  dl OOSV_Stream_95_Low           ; $95 Sky bg / Death Mountain
-  dl OOSV_Stream_96_Low           ; $96 Pyramid / Red Rock bg
-  dl OOSV_Stream_97_Low           ; $97 Fog 1
+  dl read3($02FB2D+($93*3))       ; $93 Triforce curtain, current native low stream
+  dl read3($02FB2D+($94*3))       ; $94 Sky clouds (!SKY_CLOUD_OVERLAY), current native low stream
+  dl read3($02FB2D+($95*3))       ; $95 Sky bg / Death Mountain, current native low stream
+  dl read3($02FB2D+($96*3))       ; $96 Pyramid / Red Rock bg, current native low stream
+  dl read3($02FB2D+($97*3))       ; $97 Fog 1, current native low stream
   dl $000000                      ; $98 (spare)
   dl $000000                      ; $99 (spare)
   dl $000000                      ; $9A (spare)
   dl $000000                      ; $9B (spare)
   dl OOSV_Stream_9C_Low           ; $9C Lava bg
-  dl OOSV_Stream_97_Low           ; $9D Fog 2 / Alpine Snow (deduped with $97)
-  dl OOSV_Stream_9E_Low           ; $9E Tree canopy
+  dl read3($02FB2D+($9D*3))       ; $9D Fog 2 / Alpine Snow, current native low stream
+  dl read3($02FB2D+($9E*3))       ; $9E Tree canopy, current native low stream
   dl read3($02FB2D+($9F*3))       ; $9F Rain, current native low stream
 assert pc() == $5DE080
 
