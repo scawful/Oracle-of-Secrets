@@ -12,8 +12,11 @@
 !ManhandlaSpore = $0A
 !ManhandlaNeckStretch = $12
 !ManhandlaNeckNearWall = $08
-!ManhandlaBloomWarn = $60
-!ManhandlaBloomRelease = $48
+; Warning to release is 36 frames (was 24). CPU harness Tests/d1_manhandla_fairness_check.py:
+; a Link on a flank spawn point had only 8 (west) / 14 (east) frames after the cue to start
+; walking away; at 36 he has 20 / 26.
+!ManhandlaBloomWarn = $66
+!ManhandlaBloomRelease = $42
 !ManhandlaGuardPieces = 11
 !ManhandlaBloomPieces = 18
 !ManhandlaBloomUpload = $A0
