@@ -97,8 +97,9 @@ class TestSpritesetSlotOwnership(unittest.TestCase):
             (0x00A8, 1): ([0x89, 0x80, 0x8A, 0x8E], {0x34, 0x30}),
             # Conflict B: OW $05 p1 with DekuLeaf ($77) AND Wolfos ($A9) colliding in Slot 2
             (0x0005, 1): ([0xB0, 0xBC, 0x7F, 0xC9], {0x77, 0xA9}),
-            # Clean Disjoint Set: OW $06 p1 with DekuLeaf ($77) + DekuBaba ($86) + PigMoblin ($9C) + LyraSea ($AB) + NightPoe ($B4)
-            (0x0006, 1): ([0xBB, 0xBC, 0x86, 0x87], {0x77, 0x86, 0x9C, 0xAB, 0xB4}),
+            # Clean Disjoint Set: OW $06 p1 with DekuLeaf ($77) + DekuBaba ($86) + LyraSea ($AB) + NightPoe ($B4)
+            # (Since 5f7fab160, PigMoblin $9C writes $C8/$CA/$EA/$EC/$FC and clashes with LyraSea and NightPoe.)
+            (0x0006, 1): ([0xBB, 0xBC, 0x86, 0x87], {0x77, 0x86, 0xAB, 0xB4}),
         }
         rep = so.scan_spriteset_slot_ownership(
             self.oos_rom,
@@ -139,6 +140,84 @@ class TestSpritesetSlotOwnership(unittest.TestCase):
         rep_overlap = so.scan_spriteset_slot_ownership(self.oos_rom, wayward_src_override=bad_sched)
         self.assertGreater(rep_overlap["wayward_multipack_overlap_hours"], 0)
         self.assertEqual(rep_overlap["conflicts_by_kind"].get("wayward_multipack_schedule_overlap", 0), 1)
+
+    def test_06_pig_moblin_post_5f7fab160_conflicts_with_night_poe_and_lyra_sea(self) -> None:
+        overrides = {
+            # Failing example: PigMoblin ($9C) + NightPoe ($B4) overlap on $EC/$FC (5f7fab160)
+            (0x0006, 1): ([0xBB, 0xBC, 0x86, 0x87], {0x9C, 0xB4}),
+            # Failing example: PigMoblin ($9C) + LyraSea ($AB) overlap on $C8/$CA/$EA (5f7fab160)
+            (0x0007, 1): ([0xBB, 0xBC, 0x86, 0x87], {0x9C, 0xAB}),
+            # Unchanged controls: solo PigMoblin ($9C) and solo NightPoe ($B4) both pass
+            (0x0008, 1): ([0xBB, 0xBC, 0x86, 0x87], {0x9C}),
+            (0x0009, 1): ([0xBB, 0xBC, 0x86, 0x87], {0xB4}),
+        }
+        rep = so.scan_spriteset_slot_ownership(
+            self.oos_rom,
+            synthetic_ow_overrides=overrides,
+        )
+        c_both_poe = [c for c in rep["conflicts"] if c["key"] == "ow:0x06:p1"]
+        c_both_sea = [c for c in rep["conflicts"] if c["key"] == "ow:0x07:p1"]
+        c_only_pig = [c for c in rep["conflicts"] if c["key"] == "ow:0x08:p1"]
+        c_only_poe = [c for c in rep["conflicts"] if c["key"] == "ow:0x09:p1"]
+
+        self.assertEqual(len(c_both_poe), 1, f"Expected 1 PigMoblin+NightPoe conflict, got {c_both_poe}")
+        self.assertEqual(c_both_poe[0]["kind"], "slot3_chr_overlap")
+        self.assertEqual(c_both_poe[0]["slot"], 3)
+        self.assertEqual(c_both_poe[0]["writers"], ["PigMoblin", "NightPoe"])
+        self.assertEqual(c_both_poe[0]["overlap_chr"], ["0xEC", "0xFC"])
+
+        self.assertEqual(len(c_both_sea), 1, f"Expected 1 PigMoblin+LyraSea conflict, got {c_both_sea}")
+        self.assertEqual(c_both_sea[0]["kind"], "slot3_chr_overlap")
+        self.assertEqual(c_both_sea[0]["slot"], 3)
+        self.assertEqual(c_both_sea[0]["writers"], ["PigMoblin", "LyraSea"])
+        self.assertEqual(c_both_sea[0]["overlap_chr"], ["0xC8", "0xCA", "0xEA"])
+
+        self.assertEqual(c_only_pig, [], f"Solo PigMoblin control should pass, got {c_only_pig}")
+        self.assertEqual(c_only_poe, [], f"Solo NightPoe control should pass, got {c_only_poe}")
+
+
+class TestPigMoblinSlotOwnershipUnit(unittest.TestCase):
+    """ROM-free unit checks for PigMoblin post-5f7fab160 Slot 3 ownership."""
+
+    def _slot3_overlaps(self, sids: set[int], *, scope: str = "dungeon") -> list[tuple[str, str, list[int]]]:
+        dyn, _ = so._detect_active_uploaders(
+            scope=scope,
+            loc_id=0x0073 if scope == "dungeon" else 0x0006,
+            phase=None if scope == "dungeon" else 1,
+            sids=sids,
+            sheets=[0xBB, 0xBC, 0x86, 0x87],
+            wayward_contract=so.WaywardContract(has_gamestate_ge2_guard=True),
+            goron_ow_areas=set(),
+            seazora_ow_areas=set(),
+            mmdeku_ow_areas=set(),
+        )
+        return so._find_slot_chr_overlaps(3, dyn, sids)
+
+    def test_pig_moblin_uploader_spec_matches_5f7fab160_asm(self) -> None:
+        spec = so.UPLOADERS["PigMoblin"]
+        self.assertEqual(spec.slot, 3)
+        self.assertEqual(spec.vram_range, "$5C00-$5FDF")
+        expected_chr = frozenset(range(0xC0, 0xE0)) | frozenset(
+            {0xEA, 0xEB, 0xEC, 0xED, 0xFA, 0xFB, 0xFC, 0xFD}
+        )
+        self.assertEqual(spec.chr_blocks, expected_chr)
+        # Pre-5f7fab160 Darknut-conflicting slots ($E0-$E6) must no longer be claimed.
+        self.assertTrue(spec.chr_blocks.isdisjoint({0xE0, 0xE2, 0xE4, 0xE6}))
+
+    def test_pig_moblin_and_night_poe_flagged_while_solo_controls_pass(self) -> None:
+        for scope in ("dungeon", "ow"):
+            with self.subTest(scope=scope):
+                self.assertEqual(
+                    self._slot3_overlaps({0x9C, 0xB4}, scope=scope),
+                    [("PigMoblin", "NightPoe", [0xEC, 0xFC])],
+                )
+                self.assertEqual(
+                    self._slot3_overlaps({0x9C, 0xAB}, scope=scope),
+                    [("PigMoblin", "LyraSea", [0xC8, 0xCA, 0xEA])],
+                )
+                self.assertEqual(self._slot3_overlaps({0x9C}, scope=scope), [])
+                self.assertEqual(self._slot3_overlaps({0xB4}, scope=scope), [])
+                self.assertEqual(self._slot3_overlaps({0xAB, 0xB4}, scope=scope), [])
 
 
 if __name__ == "__main__":
