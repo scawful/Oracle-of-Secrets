@@ -49,6 +49,7 @@ WAIT_LOOP_HI = 0x008040
 # LowRAM / WRAM constants grounded in Overworld/time_system.asm & Core/symbols.asm
 ADDR_MODE = 0x7E0010
 ADDR_SUBMODE = 0x7E0011
+ADDR_INIDISP_MIRROR = 0x7E0013
 ADDR_FRAME = 0x7E001A
 ADDR_INDOORS = 0x7E001B
 ADDR_TM = 0x7E001C
@@ -1283,8 +1284,41 @@ class TestAbyssFastRomPerf(unittest.TestCase):
         self.assertEqual(s_bird["lags"], 0, "Lag frame with $0AF4 bird active in Abyss $63")
         metrics.append(("ow63_bird_active", s_bird))
 
-        # Smooth screen transitions with aligned camera bounds ($40->$51 and $63->$65)
-        # Verify complete settlement back to sub=$00, 0 playable/pan lag frames, and zero NMI overrun.
+        # Screen transitions with aligned camera bounds ($40->$51 and $63->$65).
+        # Both take the mosaic path (Module $09 sub $0D->$0E..$15->$16->$08->$00).
+        # Measured on master 796decc1e/57468d37e (LakeSNES): $40->$51 returns to sub $00
+        # at frame 198, $63->$65 at frame 178. Fade frames ($0D mosaic fade-out, $16
+        # Module09_FadeBackInFromMosaic -> ApplyPaletteFilter $00E914) may lag: Link has
+        # no control and the cost is the palette filter plus the room's sprites
+        # (overseer ruling 2026-12-14). Lag is therefore counted only on frames where,
+        # before and after the frame, Module is $09 and either
+        #   - sub $00 (Module09_00_PlayerControl: Link has control, camera follows), or
+        #   - sub $06/$14 (Overworld_RunScrollTransition: camera panning) with the
+        #     INIDISP mirror $13 == $0F (screen fully lit; the mosaic path pans under
+        #     forced blank $13 == $80, which is a fade frame, not a visible pan).
+        # Any lag on those frames fails. After settling, Link keeps walking for
+        # POST_SETTLE_FRAMES frames of player control so the strict check is not vacuous.
+        SETTLE_LIMIT = 240
+        POST_SETTLE_FRAMES = 30
+        PAN_SUBMODES = (0x06, 0x14)
+
+        def strict_frame_state() -> bool:
+            if h.rb(ADDR_MODE) != 0x09:
+                return False
+            sub = h.rb(ADDR_SUBMODE)
+            if sub == 0x00:
+                return True
+            return sub in PAN_SUBMODES and h.rb(ADDR_INIDISP_MIRROR) == 0x0F
+
+        def measured_row() -> dict:
+            strict_pre = strict_frame_state()
+            sm_pre = h.rb(ADDR_SUBMODE)
+            rm = h.step_measured()
+            rm["sm_pre"] = sm_pre
+            rm["sm_post"] = h.rb(ADDR_SUBMODE)
+            rm["strict"] = strict_pre and strict_frame_state()
+            return rm
+
         for s_tag, room, from_area, want_area, px, py, cx, cy, btn in [
             ("scroll_40_to_51", 0x0020, 0x40, 0x51, 0x02C0, 0x03E0, 0x0200, 0x031E, BTN_DOWN),
             ("scroll_63_to_65", 0x00C9, 0x63, 0x65, 0x09E0, 0x0890, 0x0900, 0x080B, BTN_RIGHT),
@@ -1298,31 +1332,34 @@ class TestAbyssFastRomPerf(unittest.TestCase):
             h.lib.abyss_set_button(h.ctx, btn, True)
             s_rows = []
             settled = False
-            for f_idx in range(180):
-                sm_pre = h.rb(ADDR_SUBMODE)
-                rm = h.step_measured()
-                sm_post = h.rb(ADDR_SUBMODE)
-                rm["sm_pre"] = sm_pre
-                rm["sm_post"] = sm_post
+            for f_idx in range(SETTLE_LIMIT):
+                rm = measured_row()
                 s_rows.append(rm)
                 if h.rb(ADDR_AREA) != from_area:
                     h.lib.abyss_clear_buttons(h.ctx)
-                if f_idx > 15 and sm_post == 0x00:
+                if f_idx > 15 and rm["sm_post"] == 0x00:
                     settled = True
                     break
             h.lib.abyss_clear_buttons(h.ctx)
-            self.assertTrue(settled, f"{s_tag} did not settle to sub=$00")
+            self.assertTrue(settled, f"{s_tag} did not settle to sub=$00 within {SETTLE_LIMIT} frames")
             self.assertEqual(h.rb(ADDR_AREA), want_area, f"{s_tag} landed in ${h.rb(ADDR_AREA):02X}")
-            play_pan_lags = sum(
-                1 for x in s_rows
-                if x["lag"] and x["sm_pre"] in (0x00, 0x06, 0x0D) and x["sm_post"] in (0x00, 0x06, 0x0D)
+            settle_frames = len(s_rows)
+            h.lib.abyss_set_button(h.ctx, btn, True)
+            for _ in range(POST_SETTLE_FRAMES):
+                s_rows.append(measured_row())
+            h.lib.abyss_clear_buttons(h.ctx)
+            strict_rows = [x for x in s_rows if x["strict"]]
+            self.assertGreaterEqual(
+                len(strict_rows), POST_SETTLE_FRAMES,
+                f"{s_tag} measured only {len(strict_rows)} player-control/visible-pan frames",
             )
+            play_pan_lags = sum(1 for x in strict_rows if x["lag"])
             self.assertEqual(play_pan_lags, 0, f"{s_tag} had visible play/pan lag (lakesnes-indicative)")
             max_nmi = max(x["nmi"] for x in s_rows)
             self.assertLessEqual(max_nmi, 2500, f"{s_tag} NMI overrun risk: max_nmi={max_nmi}")
-            acts = [x["act"] for x in s_rows if x["sm_pre"] in (0x00, 0x06, 0x0D)] or [x["act"] for x in s_rows]
+            acts = [x["act"] for x in strict_rows]
             metrics.append((s_tag, {
-                "frames": len(s_rows),
+                "frames": settle_frames,
                 "avg_act": sum(acts) // len(acts),
                 "max_act": max(acts),
                 "avg_nmi": sum(x["nmi"] for x in s_rows) // len(s_rows),
