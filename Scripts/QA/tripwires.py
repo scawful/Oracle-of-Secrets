@@ -86,6 +86,23 @@ TRIPWIRE_OAM_ALLOC_OVERLAP = "oam_alloc_overlap"
 # Counted in the run summary, not a hit: the vanilla kill-frame write (see
 # gauntlet_shim.c kill_frame_match and TripwireConfig.oam_kill_frame_strict).
 OAM_KILL_FRAME_OVERRUN = "oam_kill_frame_overrun"
+# Counted in the run summary, not a hit: the vanilla absorbable shadow write (F6c; see
+# gauntlet_shim.c absorb_shadow_match and TripwireConfig.oam_absorb_shadow_strict).
+OAM_ABSORB_SHADOW_OVERRUN = "oam_absorb_shadow_overrun"
+# Counted in the run summary, not a hit: the vanilla Save & Quit return to the title
+# module (see TripwireMonitor._is_save_and_quit_return).
+SAVE_AND_QUIT_RETURN = "save_and_quit_return"
+# Vanilla Save & Quit reaches module $00 only through GameOver_SaveAndQuit ($09F604),
+# whose JSL InitializeTriforceIntro ($0CF0E2) does STZ $10 / LDA #$0A : STA $11
+# ($0CF10C-$0CF110). Two callers lead there via GameOver_FadeAndRevive with $B0 = 1:
+#   - pause menu: Module0E_0B_SaveMenu ($00FA2B) sets $10 = $17, $11 = $01;
+#     Module17_01 ($09F7B1) counts $13 down, sets $B0 = 1, JMPs FadeAndRevive.
+#   - Game Over menu: Module12 sub $09 GameOver_SaveAndOrContinue ($09F4C1) falls
+#     into FadeAndRevive with the chosen $B0; $B0 = 1 branches at $09F5A9.
+SAVE_AND_QUIT_TITLE_SUB = 0x0A
+SAVE_AND_QUIT_MODULE = 0x17
+GAME_OVER_MODULE = 0x12
+GAME_OVER_CHOICE_SUB = 0x09
 # Vanilla SpriteDraw_Shadow ($06DC64) through its RTS ($06DCCE).
 SHADOW_ROUTINE_START = 0x06DC64
 SHADOW_ROUTINE_END = 0x06DCCE
@@ -640,6 +657,15 @@ class TripwireConfig:
     # makes the kill-frame write a hard `oam_alloc_overrun` again.
     oam_kill_frame_strict: bool = field(
         default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT") == "1")
+    # The vanilla absorbable shadow write (F6c): while a fresh drop's $0E10 timer
+    # runs, SpriteDraw_Absorbable re-allocates a fixed 12-byte (3-slot) region C
+    # window, and SpriteDraw_Shadow stores at slot ($0E40 & $1F) = 3 for bomb and
+    # arrow refills ($0E40 = $83), one slot past it, every frame for 48 frames.
+    # Only that store, still inside region C, is counted as
+    # `oam_absorb_shadow_overrun`; OOS_TRIPWIRE_OAM_ABSORB_SHADOW_STRICT=1 makes it
+    # a hard `oam_alloc_overrun` again.
+    oam_absorb_shadow_strict: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_ABSORB_SHADOW_STRICT") == "1")
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)
@@ -732,6 +758,14 @@ class FrameSnapshot:
     oam_kill_frame_e40: int = 0
     oam_kill_frame_state: int = 0
     oam_kill_frame_slots: int = 0
+    oam_absorb_shadow_pc: int = 0
+    oam_absorb_shadow_addr: int = 0
+    oam_absorb_shadow_base: int = 0
+    oam_absorb_shadow_size: int = 0
+    oam_absorb_shadow_sprite: int = 0
+    oam_absorb_shadow_e40: int = 0
+    oam_absorb_shadow_state: int = 0
+    oam_absorb_shadow_slots: int = 0
     ee: int = 0
     tact_stair: int = 0
     tact_auto_stair: int = 0
@@ -804,6 +838,15 @@ class TripwireMonitor:
         self.oam_kill_frame_frames: int = 0
         self.oam_kill_frame_first: dict[str, Any] | None = None
         self.oam_kill_frame_last: dict[str, Any] | None = None
+        # Vanilla absorbable shadow OAM writes (counted, not failed).
+        self.oam_absorb_shadow_count: int = 0
+        self.oam_absorb_shadow_frames: int = 0
+        self.oam_absorb_shadow_first: dict[str, Any] | None = None
+        self.oam_absorb_shadow_last: dict[str, Any] | None = None
+        # Vanilla Save & Quit returns to the title module (counted, not failed).
+        self.save_and_quit_count: int = 0
+        self.save_and_quit_first: dict[str, Any] | None = None
+        self.save_and_quit_last: dict[str, Any] | None = None
         self._stuck_key: tuple[int, ...] | None = None
         self._stuck_streak: int = 0
         self._stuck_dir_frames: dict[str, int] = {}
@@ -833,6 +876,13 @@ class TripwireMonitor:
         self.oam_kill_frame_frames = 0
         self.oam_kill_frame_first = None
         self.oam_kill_frame_last = None
+        self.oam_absorb_shadow_count = 0
+        self.oam_absorb_shadow_frames = 0
+        self.oam_absorb_shadow_first = None
+        self.oam_absorb_shadow_last = None
+        self.save_and_quit_count = 0
+        self.save_and_quit_first = None
+        self.save_and_quit_last = None
         self._reset_stuck()
         self._black_streak = 0
         self._lag_streak = 0
@@ -1281,6 +1331,22 @@ class TripwireMonitor:
     def _has_layer_change_event(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
         return self._has_stair_or_door_event(prev, cur) or self._has_pit_or_ledge_event(prev, cur)
 
+    @staticmethod
+    def _is_save_and_quit_return(prev: FrameSnapshot | None, cur: FrameSnapshot) -> bool:
+        """Module $00 entered through vanilla GameOver_SaveAndQuit on this frame.
+
+        Only the frame that enters $00 qualifies: the predecessor must be the pause
+        Save & Quit module $17, or the Game Over choice (module $12 sub $09), and
+        InitializeTriforceIntro must have set the title submodule $0A. A drop to $00
+        from gameplay ($07/$09/...), from another module, with no predecessor (after
+        a discontinuity) or with any other submodule stays a `module_zero` hit.
+        """
+        if prev is None or cur.module != 0x00 or cur.sub != SAVE_AND_QUIT_TITLE_SUB:
+            return False
+        if prev.module == SAVE_AND_QUIT_MODULE:
+            return True
+        return prev.module == GAME_OVER_MODULE and prev.sub == GAME_OVER_CHOICE_SUB
+
     def _in_spc_handshake(self, cur: FrameSnapshot) -> bool:
         if is_spc_handshake_pc(cur.pc):
             return True
@@ -1311,6 +1377,21 @@ class TripwireMonitor:
         hit: TripwireHit | None = None
 
         # 1. Module ($10) -> $00 outside title
+        if self._has_left_title and self._is_save_and_quit_return(prev, cur):
+            # Vanilla Save & Quit: the game is back on the title, as at cold boot,
+            # so title-gated rules rearm when it leaves $00 again (file select).
+            self._has_left_title = False
+            sq = {
+                "frame": cur.frame,
+                "prev_module": f"${prev.module:02X}" if prev else None,
+                "prev_sub": f"${prev.sub:02X}" if prev else None,
+                "room": cur.room,
+                "area": cur.area,
+            }
+            self.save_and_quit_count += 1
+            if self.save_and_quit_first is None:
+                self.save_and_quit_first = sq
+            self.save_and_quit_last = sq
         if hit is None and cfg.enable_module_zero:
             if self._has_left_title and cur.module == 0x00:
                 hit = TripwireHit(
@@ -1461,6 +1542,28 @@ class TripwireMonitor:
                 if self.oam_kill_frame_first is None:
                     self.oam_kill_frame_first = kill
                 self.oam_kill_frame_last = kill
+        if cfg.enable_oam_alloc and self._has_left_title and cur.oam_absorb_shadow_slots:
+            shadow = self._absorb_shadow_details(cur)
+            if (hit is None and cfg.oam_absorb_shadow_strict and cfg.enable_oam_alloc_overrun
+                    and cur.oam_alloc_overrun_pc == 0):
+                hit = TripwireHit(
+                    name=TRIPWIRE_OAM_ALLOC_OVERRUN,
+                    frame=cur.frame,
+                    reason=(
+                        f"OAM write past its allocation at PC ${cur.oam_absorb_shadow_pc:06X} -> "
+                        f"${cur.oam_absorb_shadow_addr:04X} (vanilla absorbable shadow write, strict mode; "
+                        f"window ${cur.oam_absorb_shadow_base:04X}+{cur.oam_absorb_shadow_size} B from "
+                        f"$06D251; sprite ${cur.oam_absorb_shadow_sprite >> 8:02X} slot "
+                        f"{cur.oam_absorb_shadow_sprite & 0xFF}, $0E40=${cur.oam_absorb_shadow_e40:02X})"
+                    ),
+                    details={**shadow, "absorb_shadow": True},
+                )
+            else:
+                self.oam_absorb_shadow_count += shadow["sprites"]
+                self.oam_absorb_shadow_frames += 1
+                if self.oam_absorb_shadow_first is None:
+                    self.oam_absorb_shadow_first = shadow
+                self.oam_absorb_shadow_last = shadow
         if hit is None and cfg.enable_oam_alloc and self._has_left_title:
             if cur.oam_alloc_overrun_pc != 0 and cfg.enable_oam_alloc_overrun:
                 hit = TripwireHit(
@@ -1691,6 +1794,25 @@ class TripwireMonitor:
                 (cur.oam_kill_frame_addr - cur.oam_kill_frame_base) // 4 - cur.oam_kill_frame_size // 4 + 1)
         return details
 
+    @staticmethod
+    def _absorb_shadow_details(cur: FrameSnapshot) -> dict[str, Any]:
+        return {
+            "frame": cur.frame,
+            "pc": f"${cur.oam_absorb_shadow_pc:06X}",
+            "addr": f"${cur.oam_absorb_shadow_addr:04X}",
+            "base": f"${cur.oam_absorb_shadow_base:04X}",
+            "size": cur.oam_absorb_shadow_size,
+            "window_caller": "$06D251",
+            "sprite_type": cur.oam_absorb_shadow_sprite >> 8,
+            "sprite_slot": cur.oam_absorb_shadow_sprite & 0xFF,
+            "state": cur.oam_absorb_shadow_state,
+            "e40": cur.oam_absorb_shadow_e40,
+            "sprites": bin(cur.oam_absorb_shadow_slots & 0xFFFF).count("1"),
+            "module": cur.module,
+            "room": cur.room,
+            "area": cur.area,
+        }
+
     def check_runtime(self, rt: Any, stats: Any = None) -> TripwireHit | None:
         """Read current frame state from a LakeSnesRuntime and evaluate tripwires."""
         if self.first_hit is not None:
@@ -1734,6 +1856,9 @@ class TripwireMonitor:
                 "oam_alloc_overrun_state", "oam_kill_frame_pc", "oam_kill_frame_addr",
                 "oam_kill_frame_base", "oam_kill_frame_size", "oam_kill_frame_sprite",
                 "oam_kill_frame_e40", "oam_kill_frame_state", "oam_kill_frame_slots",
+                "oam_absorb_shadow_pc", "oam_absorb_shadow_addr", "oam_absorb_shadow_base",
+                "oam_absorb_shadow_size", "oam_absorb_shadow_sprite", "oam_absorb_shadow_e40",
+                "oam_absorb_shadow_state", "oam_absorb_shadow_slots",
             )
         } if stats is not None else {}
 
@@ -1853,6 +1978,19 @@ def receipt_summary(monitor: TripwireMonitor | None) -> dict[str, Any]:
             "frames": monitor.oam_kill_frame_frames,
             "first": monitor.oam_kill_frame_first,
             "last": monitor.oam_kill_frame_last,
+        },
+        # Vanilla absorbable shadow OAM writes (F6c): counted, never a run failure.
+        OAM_ABSORB_SHADOW_OVERRUN: {
+            "count": monitor.oam_absorb_shadow_count,
+            "frames": monitor.oam_absorb_shadow_frames,
+            "first": monitor.oam_absorb_shadow_first,
+            "last": monitor.oam_absorb_shadow_last,
+        },
+        # Vanilla Save & Quit returns to the title module: counted, never a run failure.
+        SAVE_AND_QUIT_RETURN: {
+            "count": monitor.save_and_quit_count,
+            "first": monitor.save_and_quit_first,
+            "last": monitor.save_and_quit_last,
         },
     }
 
