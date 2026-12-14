@@ -7,6 +7,10 @@
     "vanilla": "Local usdasm reference; bind explicitly"
   },
   "sources": {
+    "shared:Sprites/Objects/stretch_mushroom.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Objects/stretch_mushroom.asm"
+    },
     "shared:Sprites/Bosses/manhandla_grotto.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/manhandla_grotto.asm"
@@ -6177,6 +6181,27 @@
       "anchors": [
         "GalleonTour_Timer           = $7EDD98",
         "GalleonTour_WramEnd         = $7EDD99"
+      ]
+    },
+    {
+      "id": "d1_peg_pending_wram_7edd99",
+      "owner": "D1 Mushroom Grotto crystal-peg graphics refresh flag (D1Peg_Pending, $7EDD99)",
+      "space": "wram",
+      "base": 8314265,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile byte in the free gap ($7EDD99-$7EDDFF) directly after GalleonTour_WramEnd and below KingDodongo ($7EDE00). 0 = idle, 1 = entrance restored a red peg colour and the graphics still show colour 0, 2 = Module07_16 graphics refresh running (D1Peg_FinishFlip skips the attribute flip).",
+      "reset": "Written 0 by D1Peg_EntryRestore on every dungeon entrance load; cleared by Intro_Clear1kbBlocksOfWRAM.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Sprites/Objects/stretch_mushroom.asm",
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "D1Peg_Pending               = $7EDD99",
+        "D1Peg_WramEnd               = $7EDD9A"
       ]
     },
     {

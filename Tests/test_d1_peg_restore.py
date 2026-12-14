@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_fortress_tingle_and_split_arena import CompiledHarness, ROM_PATH, SYM_PATH, load_symbols  # noqa: E402
 
 PEGCOLOR = 0x7EC172
-PENDING = 0x7EDD98
+PENDING = 0x7EDD99
 SAVE = 0x7EF075
 ATTR = 0x7F2000
 FINISH = 0x0297A9  # Module07_16_UpdatePegs_FinishUp

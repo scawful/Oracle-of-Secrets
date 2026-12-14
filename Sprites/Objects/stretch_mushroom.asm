@@ -816,7 +816,7 @@ StretchMushroom_TurnstilePath:
 ; Pending = 2; D1Peg_FinishFlip then skips the attribute flip, which would undo
 ; the collision. Without this the first real hit only recoloured the switch and
 ; left collision and graphics out of step (tester F-PEG).
-!D1Peg_Pending = $7EDD98
+!D1Peg_Pending = D1Peg_Pending ; $7EDD99, Core/symbols.asm + Config/allocation_ownership.json
 
 ; Replaces Sprite_1E_CrystalSwitch "LDA.l $7EC172 : AND.b #$01" (M=8, X=8).
 ; Out: A = PEGCOLOR & 1 (caller TAYs it). Preserves X, Y.
