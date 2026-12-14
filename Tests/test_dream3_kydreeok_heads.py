@@ -6,6 +6,9 @@ Sprites/NPCs/hyrule_dream.asm (frames 14-16, Kydreeok's two heads):
   * the heads' OAM entries (position, char, palette, flip, size),
   * the VRAM upload (slot 1 of OBJ name table 1 only, bytes of kydreeok.bin),
   * the palette words, Link's pose bytes, and the script order,
+  * the Ocarina still (OpOcarina, frame 17): its OAM piece, the 2bpp -> 4bpp
+    VRAM copy of the four HUD tiles (pixel indices identical to the HUD
+    sheet), the palette words, and that no SRAM byte changes,
   * the C1 scene is unchanged: frames 0-13 draw the same OAM, and the first
     script ops (OpFall, Wait, C1) are byte-identical, against the base
     commit 241f6b517 assembled by the same harness.
@@ -92,7 +95,9 @@ def _assemble(root: Path, folder: Path, ops: bool = True) -> tuple[bytes, dict[s
         + ("Call_OpHeads:\n"
         "  PHB : PHK : PLB : JSR DreamPower_OpHeads : PLB : RTL\n"
         "Call_OpBlade:\n"
-        "  PHB : PHK : PLB : JSR DreamPower_OpBlade : PLB : RTL\n" if ops else "")
+        "  PHB : PHK : PLB : JSR DreamPower_OpBlade : PLB : RTL\n"
+        "Call_OpOcarina:\n"
+        "  PHB : PHK : PLB : JSR DreamPower_OpOcarina : PLB : RTL\n" if ops else "")
         +
         "}\n"
         "namespace off\n",
@@ -117,12 +122,44 @@ class PpuFixture(TraceFixture):
         self.regs: dict[int, int] = {}
         self.reg_log: list[tuple[int, int]] = []
         self.vram = bytearray(b"\xEE" * 0x20000)
+        self.vmadd = 0
+        self.vmain = 0
+        self.prefetch = 0
+
+    def _load_prefetch(self) -> None:
+        a = (self.vmadd * 2) & 0x1FFFE
+        self.prefetch = self.vram[a] | self.vram[a + 1] << 8
+
+    def read(self, adr: int) -> int:
+        bank, lo = (adr >> 16) & 0x7F, adr & 0xFFFF
+        if bank < 0x40 and lo in (0x2139, 0x213A):  # VMDATAL/H read (prefetch model)
+            if lo == 0x2139:
+                v = self.prefetch & 0xFF
+                if not self.vmain & 0x80:
+                    self.vmadd = (self.vmadd + 1) & 0xFFFF
+                    self._load_prefetch()
+            else:
+                v = self.prefetch >> 8
+                if self.vmain & 0x80:
+                    self.vmadd = (self.vmadd + 1) & 0xFFFF
+                    self._load_prefetch()
+            return v
+        return super().read(adr)
 
     def write(self, adr: int, val: int) -> None:
         bank, lo = (adr >> 16) & 0x7F, adr & 0xFFFF
         if bank < 0x40 and (0x2100 <= lo <= 0x21FF or 0x4200 <= lo <= 0x43FF):
             self.regs[lo] = val & 0xFF
             self.reg_log.append((lo, val & 0xFF))
+            if lo == 0x2115:
+                self.vmain = val & 0xFF
+            elif lo in (0x2116, 0x2117):
+                self.vmadd = self.regs.get(0x2116, 0) | self.regs.get(0x2117, 0) << 8
+                self._load_prefetch()
+            elif lo in (0x2118, 0x2119):
+                self.vram[((self.vmadd * 2) & 0x1FFFE) + (lo - 0x2118)] = val & 0xFF
+                if (lo == 0x2119) == bool(self.vmain & 0x80):
+                    self.vmadd = (self.vmadd + 1) & 0xFFFF
             if lo == 0x420B and val & 1:
                 self._dma0()
             return
@@ -312,6 +349,101 @@ class DreamThreeHeadsTests(unittest.TestCase):
         finally:
             fx.close()
 
+    # -- Ocarina still -------------------------------------------------------
+    @staticmethod
+    def _hud_sheet_6b() -> bytes:
+        sys.path.insert(0, str(ROOT / "Scripts/Generate"))
+        import lz2  # noqa: E402  (repo LC-LZ2 reader, test oracle only)
+        out = lz2.decompress((ROOT / "Core/Generated/menu_icons/sheets/spr6B.bin").read_bytes(), 0)
+        return bytes(out[0] if isinstance(out, tuple) else out)
+
+    @staticmethod
+    def _pixels_2bpp(t: bytes) -> list[list[int]]:
+        return [[((t[2 * r] >> (7 - x)) & 1) | (((t[2 * r + 1] >> (7 - x)) & 1) << 1) for x in range(8)] for r in range(8)]
+
+    @staticmethod
+    def _pixels_4bpp(t: bytes) -> list[list[int]]:
+        return [[sum(((t[(0 if p < 2 else 16) + 2 * r + (p & 1)] >> (7 - x)) & 1) << p for p in range(4))
+                 for x in range(8)] for r in range(8)]
+
+    def test_ocarina_frame_17_oam(self) -> None:
+        fx = self._fixture()
+        fx.put(SprFrame + 5, 17)
+        fx.call_jsl(self.labels["Call_Draw"], x=5, db=0x30)
+        got = _oam(fx, 1)[0]
+        fx.close()
+        self.assertEqual(got[:4], (120, 80 - 24, 0xC0, 0x3D))   # slot 3 char $C0, name table 1, palette 6
+        self.assertEqual(got[4] & 0x03, 0x02, "16x16, x < 256")
+
+    def test_op_ocarina_still_vram_palette_and_no_sram(self) -> None:
+        sheet = self._hud_sheet_6b()
+        self.assertEqual(len(sheet), 0x800)
+        fx = self._fixture()
+        try:
+            slot = 6
+            fx.put(SprState + slot, 0x08)
+            fx.put(SprType + slot, 0x73)
+            fx.put(SprSubtype + slot, 0xD8)
+            fx.put(SprFrame + slot, 16)             # heads down
+            fx.put(0x0E40 + slot, 0x03)
+            fx.ram[0x13] = 0x0F
+            fx.vram[0xE800:0xF000] = sheet          # HUD sheet $6B at word $7400 (6A, 6B, 69 from $7000)
+            vram_before = bytes(fx.vram)
+            sram_before = bytes(fx.ram[0xF000:0x10000])
+            palette_6_c4 = fx.read_w(0x7EC6CA)
+            fx.ram[0x05] = 0x01
+            fx.call_jsl(self.labels["Call_OpOcarina"], x=2, db=0x30)
+            self.assertEqual(fx.get(SprFrame + slot), 17)
+            self.assertEqual(fx.get(0x0E40 + slot) & 0x1F, 0, "1 OAM piece")
+            self.assertEqual(fx.regs[0x2100], 0x0F, "INIDISP restored from $13")
+            self.assertEqual(fx.ram[0x15], 0x01)
+            # Source tiles: sheet $6B bytes $540 $550 $640 $650 (HUD tiles $D4 $D5 $E4 $E5).
+            src = [0x540, 0x550, 0x640, 0x650]
+            dst_bytes = [0xB800, 0xB820, 0xBA00, 0xBA20]   # words $5C00 $5C10 $5D00 $5D10
+            touched = set()
+            for s0, d0 in zip(src, dst_bytes):
+                tile2 = sheet[s0:s0 + 16]
+                tile4 = bytes(fx.vram[d0:d0 + 32])
+                self.assertEqual(tile4, tile2 + bytes(16), f"4bpp = 2bpp planes + zero planes ({s0:#x})")
+                self.assertEqual(self._pixels_4bpp(tile4), self._pixels_2bpp(tile2), "same pixel indices")
+                touched.update(range(d0, d0 + 32))
+            changed = {i for i in range(len(vram_before)) if vram_before[i] != fx.vram[i]}
+            self.assertTrue(changed <= touched, "only the four tiles changed")
+            self.assertEqual(bytes(fx.vram[0xE800:0xF000]), sheet, "HUD source tiles untouched")
+            self.assertTrue(any(any(r) for r in self._pixels_2bpp(sheet[0x540:0x550])), "icon tile is not blank")
+            # Palette 6 colors 1-3: HUD palette 3 (blue, white, black); color 4 and up left alone.
+            for i, w in enumerate((0x720B, 0x7FFF, 0x0000)):
+                self.assertEqual(fx.read_w(0x7EC6C2 + 2 * i), w)
+                self.assertEqual(fx.read_w(0x7EC4C2 + 2 * i), w)
+            self.assertEqual(fx.read_w(0x7EC6CA), palette_6_c4)
+            self.assertEqual(bytes(fx.ram[0xF000:0x10000]), sram_before, "no SRAM write, no item")
+            # Hide: frame back to empty, no PPU register touched.
+            fx.reg_log.clear()
+            fx.ram[0x05] = 0x00
+            fx.call_jsl(self.labels["Call_OpOcarina"], x=2, db=0x30)
+            self.assertEqual(fx.get(SprFrame + slot), 0x0B)
+            self.assertEqual(fx.reg_log, [])
+        finally:
+            fx.close()
+
+    def test_ocarina_pixel_art_is_the_menu_icon(self) -> None:
+        # The converted tiles are the menu icon's: OcarinaGFX entry 0 names
+        # tiles $0D4 $0D5 $0E4 $0E5 (HUD sheets 6A,6B,69 -> tile 0x80+n = sheet 6B).
+        text = (ROOT / "Menu/menu_gfx_table.asm").read_text()
+        m = re.search(r"OcarinaGFX:\s*(?:;.*\n\s*)?dw \$2CD4, \$2CD5, \$2CE4, \$2CE5", text)
+        self.assertIsNotNone(m, "menu icon tiles changed: re-derive the offsets")
+        for tile, off in ((0xD4, 0x540), (0xD5, 0x550), (0xE4, 0x640), (0xE5, 0x650)):
+            self.assertEqual((tile - 0x80) * 16, off)
+
+    def test_op_ocarina_without_scene_is_a_noop(self) -> None:
+        fx = self._fixture()
+        try:
+            fx.ram[0x05] = 0x01
+            fx.call_jsl(self.labels["Call_OpOcarina"], x=2, db=0x30)
+            self.assertEqual(fx.reg_log, [])
+        finally:
+            fx.close()
+
     def _script(self, labels: dict[str, int], rom: bytes) -> bytes:
         start = labels["DreamPower_Script_courage"]
         end = labels["DreamPower_Script_end"]
@@ -328,11 +460,11 @@ class DreamThreeHeadsTests(unittest.TestCase):
         first = 0xBE  # C1 = $2C4 - $206
         self.assertEqual(ops[0], (0x0B, 0x00))
         self.assertEqual([a for o, a in ops if o == 0x02], [first, first + 1, first + 2], "C1, C2, C3 in order")
-        order = [(o, a) for o, a in ops if o in (0x02, 0x0C, 0x0D)]
+        order = [(o, a) for o, a in ops if o in (0x02, 0x0C, 0x0D, 0x0E)]
         self.assertEqual(
             order,
             [(2, first), (2, first + 1), (0x0C, 0), (0x0D, 1), (0x0C, 1), (0x0C, 2),
-             (0x0D, 0), (2, first + 2), (0x0D, 2)],
+             (0x0D, 0), (0x0E, 1), (2, first + 2), (0x0E, 0), (0x0D, 2)],
         )
         self.assertEqual(names[-1], 0x04, "single exit last")
         self.assertLess(self.labels["DreamPower_Script_end"] - self.labels["DreamPower_Script"], 0xFF)

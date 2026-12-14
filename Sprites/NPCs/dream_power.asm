@@ -92,10 +92,12 @@ assert (!DreamMsg_CourageFirst+2)>>8 == !DreamMsg_PowerFirst>>8, "Courage lines 
 !DP_OpFall          = $0B     ; the Captain becomes Kydrog's silhouette
 !DP_OpHeads         = $0C     ; Kydreeok's two heads: 0 appear, 1 mid, 2 down
 !DP_OpBlade         = $0D     ; Link: 1 blade raised, 0 lowered, 2 hidden again
+!DP_OpOcarina       = $0E     ; the Ocarina still: 1 shown, 0 gone (no song, no item)
 
 !DP_FrameEmpty      = $0B     ; Sprite_HyruleDream_Draw frames (hyrule_dream.asm)
 !DP_FrameSilhouette = $0C
 !DP_FrameHeadsUp    = $0E     ; frames 14-16: both heads, up, mid, down
+!DP_FrameOcarina    = $11     ; frame 17: the Ocarina still (16x16, chars $C0/$C1/$D0/$D1)
 !DP_BladeScreenY    = $008C   ; Link on screen, south of the Captain (Dream 3)
 !DP_FrameMan        = $02     ; the HyruleDream soldier, standing
 !DP_VanishFrames    = $18     ; 24 frames of blinking, then gone
@@ -171,8 +173,8 @@ DreamPower_Script:
   db !DP_OpWait, $18
   ; DRAFT D3 (scawful 2026-10-19: staging as drafted): Kydreeok's heads rise
   ; on both sides of the Captain, Link stands with his blade up, both heads
-  ; fall at once, Link lowers the blade, then C3. The Ocarina still is not
-  ; staged (no Ocarina graphic in OBJ format on disk): RESULT.md.
+  ; fall at once, Link lowers the blade, a still Ocarina image, then C3
+  ; (decisions.org: no song plays, no boss event, no item).
   db !DP_OpHeads, $00                     ; the silhouette gives way to the heads
   db !DP_OpBlade, $01
   db !DP_OpWait, $40
@@ -182,8 +184,11 @@ DreamPower_Script:
   db !DP_OpWait, $40
   db !DP_OpBlade, $00                     ; the blade is lowered
   db !DP_OpWait, $30
+  db !DP_OpOcarina, $01                   ; a still Ocarina image where the heads were
+  db !DP_OpWait, $18
   db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+2 ; C3
   db !DP_OpWait, $30
+  db !DP_OpOcarina, $00
   db !DP_OpBlade, $02
   db !DP_OpEnd, $00
 .end
@@ -456,6 +461,7 @@ DreamPower_Main:
     dw DreamPower_OpFall                  ; B
     dw DreamPower_OpHeads                 ; C
     dw DreamPower_OpBlade                 ; D
+    dw DreamPower_OpOcarina               ; E
 
   .done
   RTS
@@ -692,6 +698,85 @@ DreamPower_OpBlade:
   STZ.w $03EF
   LDA.b #$0C : STA.b $4B
   RTS
+}
+
+; The Ocarina still (Dream 3): the silhouette actor draws frame 17, one
+; 16x16 piece, in place of the heads. Argument 1 loads the art and shows it;
+; 0 puts the actor back to the empty frame. Nothing is written to SRAM and no
+; song is started. A scene without the silhouette actor does nothing.
+DreamPower_OpOcarina:
+{
+  LDA.b $05 : STA.b $06                   ; the argument before the loader uses DP
+  LDY.b #$0F
+  .find
+    LDA.w SprState, Y : BEQ .next
+    LDA.w SprType, Y : CMP.b #Sprite_Farore : BNE .next
+    LDA.w SprSubtype, Y : CMP.b #!DreamPower_SubSilhouette : BNE .next
+      LDA.b $06 : BEQ .gone
+      LDA.b #!DP_FrameOcarina : STA.w SprFrame, Y
+      LDA.w $0E40, Y : AND.b #$E0 : STA.w $0E40, Y ; 1 OAM piece
+      BRA .show
+      .gone
+      LDA.b #!DP_FrameEmpty : STA.w SprFrame, Y
+      RTS
+    .next
+    DEY : BPL .find
+  RTS                                     ; scene not staged
+  .show
+  JSR DreamCourage_LoadOcarina
+  RTS
+}
+
+; Forced blank. The Ocarina's four 8x8 tiles are the menu icon's HUD tiles
+; ($0D4 $0D5 / $0E4 $0E5 of the HUD sheets, menu_gfx_table.asm OcarinaGFX;
+; sheet $6B bytes $540/$550/$640/$650, Core/Generated/menu_icons/sheets/
+; spr6B.bin after LC-LZ2). The HUD sheets sit in VRAM as 2bpp tiles from word
+; $7000, so each tile is read back from there (word $76A0 $76A8 $7720 $7728)
+; and written as a 4bpp OBJ tile: the same eight rows are bitplanes 0 and 1,
+; bitplanes 2 and 3 are zero, so every pixel keeps its 2-bit index. They go to
+; slot 3 of OBJ name table 1 (chars $C0 $C1 $D0 $D1 = words $5C00 $5C10 $5D00
+; $5D10). The colors are HUD palette 3 as Menu/menu_palette.asm sets it
+; ($1BD67A: $5987E0 blue, $F9F9F9 white; color 3 black, vanilla) in OBJ
+; palette 6 colors 1-3 (the heads are gone). M = 8, X = 8.
+DreamCourage_LoadOcarina:
+{
+  PHX : PHY
+  SEP #$20
+  LDA.b #$80 : STA.w $2100 : STA.w $2115  ; forced blank, step after the high byte
+  REP #$30
+  LDY.w #$0000
+  .tile
+    LDX.w #$0000
+    .row
+      TXA : CLC : ADC.w .src, Y : STA.w $2116
+      LDA.w $2139                         ; low + high byte of one row
+      STA.b $07
+      TXA : CLC : ADC.w .dst, Y : STA.w $2116
+      LDA.b $07 : STA.w $2118
+      INX : CPX.w #$0008 : BNE .row
+    LDX.w #$0008                          ; bitplanes 2 and 3: zero
+    .zero
+      STZ.w $2118
+      DEX : BNE .zero
+    INY : INY : CPY.w #$0008 : BNE .tile
+  LDX.w #$0004
+  .color
+    LDA.l .colors, X
+    STA.l !DP_SilhouettePal, X
+    STA.l !DP_SilhouettePal-$200, X
+    DEX : DEX : BPL .color
+  SEP #$30
+  LDA.b #$01 : STA.b $15                  ; upload the palettes in NMI
+  LDA.b $13 : STA.w $2100
+  PLY : PLX
+  RTS
+
+  .src
+  dw $76A0, $76A8, $7720, $7728
+  .dst
+  dw $5C00, $5C10, $5D00, $5D10
+  .colors
+  dw $720B, $7FFF, $0000
 }
 
 ; ---------------------------------------------------------
