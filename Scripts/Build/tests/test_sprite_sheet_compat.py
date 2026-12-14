@@ -629,6 +629,51 @@ class TestSpriteSheetCompat(unittest.TestCase):
              for c in cols if c["room_id"] == "0x0036"},
         )
 
+    def test_l624_room_002b_eyestatue_no_draw_no_puffstool_collision(self):
+        # Vanilla EyeStatue ($38) draws 0 OAM tiles (usdasm bank_05.asm:18308-18343),
+        # so Puffstool ($B1, Slot 3 $C0-$DF) in $002B does not overwrite it.
+        self.assertIn(0x38, cssc.PAGE0_INDEPENDENT_SPRITES)
+        self.assertNotIn(0x38, cssc.SPRITE_SHEET_RULES)
+
+        rom = SyntheticRomBuilder()
+        rom.set_spriteset(0x6F, [0xB0, 0x91, 0xB8, 0xC5])  # $002B ss=0x2F -> eff 0x6F
+        rom.set_room(0x002B, 0x2F, [(10, 10, 0xB1), (14, 14, 0x38)])
+        # True collision control on the same spriteset: Wolfos ($A9) still hits SpikeBlock ($8A), not $38.
+        rom.set_room(0x002C, 0x2F, [(10, 10, 0xA9), (14, 14, 0x8A), (18, 14, 0x38)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        cols = report["dungeon_runtime_vram_collisions"]
+        self.assertEqual([m for m in report["dungeon_sheet_mismatches"] if m["room_id"] == "0x002B"], [])
+        self.assertEqual([c for c in cols if c["room_id"] == "0x002B"], [])
+        self.assertEqual(
+            {(c["trigger_sprite"], c["victim_sprite_id"], c["colliding_slot"])
+             for c in cols if c["room_id"] == "0x002C"},
+            {("0xA9", "0x8A", 3)},
+        )
+
+    def test_l624_room_0123_shopkeeper_is_nicethief_slot0_no_puffstool_collision(self):
+        # SpritePrep_Shopkeeper matches $A0=$23 at .rooms[9] (usdasm bank_06.asm:2486) and
+        # runs SpritePrep_NiceThief_WithGift, so $BB in $0123 draws SpriteDraw_Thief from
+        # Slot 0 $81. It never reads Slot 3, where Puffstool uploads $C0-$DF indoors.
+        rom = SyntheticRomBuilder()
+        rom.set_spriteset(0x78, [0x81, 0x82, 0x8B, 0xC3])  # $0123 ss=0x38 -> eff 0x78
+        # Failing example before row 624: r4 $0123 roster (Puffstool, $BB, Octorok) reported B1 over BB.
+        rom.set_room(0x0123, 0x38, [(8, 8, 0xB1), (12, 12, 0xBB), (16, 16, 0x08)])
+        # Control: the narrowing is room-scoped. Generic $BB in $0120 (same spriteset)
+        # still reads Slot 3 via alt_slot and still collides with Puffstool.
+        rom.set_room(0x0120, 0x38, [(8, 8, 0xB1), (12, 12, 0xBB)])
+        # True collision control (row 604): Wolfos ($A9, whole Slot 3) over SpikeBlock ($8A).
+        rom.set_spriteset(0x51, [0x92, 0x93, 0x95, 0xC6])
+        rom.set_room(0x0036, 0x11, [(20, 11, 0x8A), (8, 8, 0xA9)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        cols = report["dungeon_runtime_vram_collisions"]
+        self.assertEqual([m for m in report["dungeon_sheet_mismatches"] if m["room_id"] == "0x0123"], [])
+        self.assertEqual([c for c in cols if c["room_id"] == "0x0123"], [])
+        self.assertEqual(
+            {(c["room_id"], c["trigger_sprite"], c["victim_sprite_id"], c["colliding_slot"])
+             for c in cols if c["room_id"] in ("0x0120", "0x0036")},
+            {("0x0120", "0xB1", "0xBB", 3), ("0x0036", "0xA9", "0x8A", 3)},
+        )
+
     def test_abyss_underwater_maps_exempt_seabed_floor_and_keep_solid_and_land_guards(self):
         # Example (fails before exemption): OW $7D ph2 SeaUrchins at (11,16) and (11,19)
         # plus strict water enemy 0xAB on OW $70 ph1 over seabed floor [0x00]*4.
