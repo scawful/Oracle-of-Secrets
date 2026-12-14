@@ -420,6 +420,27 @@ class TestSkyLoomi4Bpp(unittest.TestCase):
             self.assertEqual(h.cpu.a & 0xFF, expected)
         self.assertEqual(h.dmas, [(0x5400 + s * 0x80, gfx + s * 0x100, 0x0100) for s in range(8)])
 
+    def test_room_013f_4f_rescue_peak_streams_all_8_stages(self) -> None:
+        h = self._new()
+        ensure = h.addr("SkyLoomi_EnsureVramLoaded")
+        nmi = h.addr("SkyLoomi_NmiUpload")
+        gfx = h.addr("SkyLoomi_GfxStart")
+
+        h.put(0x10, 0x07)
+        h.put(0x1B, 0x01)
+        h.put16(0xA0, 0x013F)
+        h.put16(0x0ADC, 0xCAFE)
+        h.call_jsl(ensure, mf=True, xf=True, dbr=0x32)
+        self.assertEqual(h.get(WRAM_VRAM_STATE), 0x80)
+        self.assertEqual(h.get(WRAM_LAST_AREA), 0x3F)
+        self.assertEqual(h.get(WRAM_LAST_IND), 0x81)
+
+        for s in range(8):
+            h.call_jsl(nmi, mf=True, xf=False, dbr=0x00)
+            self.assertTrue(h.cpu.c, f"$013F NMI stage {s} aborted")
+        self.assertEqual(h.get(WRAM_VRAM_STATE), 0x01)
+        self.assertEqual(h.dmas, [(0x5400 + s * 0x80, gfx + s * 0x100, 0x0100) for s in range(8)])
+
 
 if __name__ == "__main__":
     unittest.main()

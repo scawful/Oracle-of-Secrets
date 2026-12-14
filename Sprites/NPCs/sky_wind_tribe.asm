@@ -153,8 +153,10 @@ Sprite_WindTribe_Prep:
   db $FF
 
   .roster_room_f7 ; (uw_x [0..31], uw_y [0..31], subtype) inside Room $00F7 Wind Tribe Temple 1F
-  db  7,  6, $00 ; North Wind Crest Dais — Elder Gregal
-  db  9,  7, $02 ; North Dais East Archive — Matriarch Siroc
+  db  6,  4, $00 ; North Dais West (solid floor north of west pit) — Elder Gregal
+  db  7,  6, $00 ; Legacy North Wind Crest Dais coordinate — Elder Gregal
+  db 10, 11, $02 ; Nave East (solid floor south of east pit) — Matriarch Siroc
+  db  9,  7, $02 ; Legacy North Dais East coordinate — Matriarch Siroc
   db  5, 18, $01 ; Processional Nave West — Maiden Hailey
   db 10, 18, $03 ; Processional Nave East — Wind-Bell Scholar
   db 10, 24, $03 ; South Foyer East — Foyer Scholar
@@ -440,6 +442,7 @@ WindTribe_NmiUpload:
   LDA.b $A0
   CMP.w #$00F7 : BEQ .ctx_ok16
   CMP.w #$0065 : BEQ .ctx_ok16
+  CMP.w #$013F : BEQ .ctx_ok16
   CMP.w #$0129 : BCC .abort16
   CMP.w #$012E : BCC .ctx_ok16
 .abort16

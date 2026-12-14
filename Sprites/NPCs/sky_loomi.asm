@@ -643,6 +643,7 @@ SkyLoomi_CheckCtx:
   LDA.b $A0
   CMP.w #$00F7 : BEQ .ok16
   CMP.w #$0065 : BEQ .ok16
+  CMP.w #$013F : BEQ .ok16
   CMP.w #$0129 : BCC .bad16
   CMP.w #$012E : BCC .ok16
 if !ENABLE_MINISH_WORLD_CONTENT == 1
