@@ -188,6 +188,46 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
             lib.cpu_runOpcode(ptr)
         raise AssertionError(f'{label_name} exceeded step limit')
 
+    def test_cove_tree_arrival_uses_staging_instead_of_direct_dma(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, _, image, labels = assemble(directory, constants())
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            rom = bytearray(image)
+            directory_pc = N.pc(0x4E8000)
+            struct.pack_into('<H', rom, directory_pc + 0x81 * 2, 0x8180)
+            struct.pack_into('<HHBB', rom, directory_pc + 0x180, 1, 0x8196, 1, 3)
+            struct.pack_into('<HH', rom, directory_pc + 0x180 + 13, 1, 0x819D)
+            rom[directory_pc + 0x196 : directory_pc + 0x1A5] = bytes.fromhex(
+                '00804f00200004' '00804f00207f0004')
+            pixels = bytes(range(256)) * 4
+            rom[N.pc(0x4F8000) : N.pc(0x4F8000) + len(pixels)] = pixels
+            expected_dma = [(0x2000, 0x4F8000, 0x0400)]
+
+            cases = (
+                (0x0B, 0x1A, 0x82, []),
+                (0x0B, 0x1A, 0x81, expected_dma),
+                (0x08, 0x01, 0x82, expected_dma),
+            )
+            for module, submodule, entry, expected in cases:
+                with self.subTest(module=module, submodule=submodule, entry=entry):
+                    cpu, ram, dmas = self._run_routine(
+                        rom, labels, 'Oracle_SpecialOverworldGraphicsNormalLoad',
+                        ram_init={0x7E0010: module, 0x7E0011: submodule, 0x7E008A: 0x81,
+                                  0x7E00A0: entry, 0x7E00A1: 0x01, 0x7E04CB: 0x22},
+                        x8=True,
+                    )
+                    self.assertEqual(dmas, expected)
+                    self.assertEqual((cpu.a, cpu.x, cpu.y, cpu.db, cpu.dp), (0xB55A, 0x34, 0x78, 0, 0))
+                    self.assertTrue(cpu.mf and cpu.xf)
+                    self.assertEqual((ram[0x04CB], ram[0x1E88]), (0xFF, 0x22))
+
+            _, ram, dmas = self._run_routine(
+                rom, labels, 'Oracle_SpecialOverworldGraphicsStageMain',
+                ram_init={0x7E008A: 0x81}, x8=True,
+            )
+            self.assertEqual(dmas, [])
+            self.assertEqual(ram[0x12000 : 0x12000 + len(pixels)], pixels)
+
     def test_normal_load_accepts_bg_and_protects_both_obj_pages(self):
         with tempfile.TemporaryDirectory() as directory:
             result, _, image, labels = assemble(directory, constants())

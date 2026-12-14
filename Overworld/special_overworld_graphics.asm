@@ -63,9 +63,8 @@ SpecialGraphicsLookup:
   RTS
 }
 
-; Existing blanked normal-load callback owns channel0 and VRAM. No additional
-; NMI transfer is introduced. Preserve full A/P/X/Y, including hidden B; DB/D
-; are untouched. BG1/BG2 characters occupy VRAM words $2000..$3FFF.
+; Direct background DMA on channel 0. Preserve full A/P/X/Y, including
+; hidden B; DB/D are untouched. BG1/BG2 characters occupy words $2000..$3FFF.
 ; OBSEL selects $4000 for the first OBJ table and $5000 for the second.
 SpecialOverworldGraphicsNormalLoad:
 {
@@ -73,6 +72,14 @@ SpecialOverworldGraphicsNormalLoad:
   JSR SpecialGraphicsLookup : BNE .profile
   JMP .done
 .profile
+  ; The Cove tree transition runs at brightness zero after forced blank ends.
+  ; Its native stage records cover the same three main sheets, and the
+  ; transition's BlockGFXCheck uploads them through NMI before the fade-in.
+  ; Keep the cache invalidation and let NMI perform the only background copy.
+  LDA.l $7E008A : CMP.w #$0081 : BNE .direct
+  LDA.l $7E0010 : CMP.w #$1A0B : BNE .direct
+  LDA.l $7E00A0 : CMP.w #$0182 : BEQ .invalidate
+.direct
   LDA.l !SpecialGraphicsDataBank+!GfxRT_NormalCount, X : TAY
   LDA.l !SpecialGraphicsDataBank+!GfxRT_NormalPtr, X : TAX
   CPY.w #$0000 : BEQ .invalidate
