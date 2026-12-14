@@ -2,6 +2,10 @@
 !D8Farore_A6WorldX = $0C38
 !D8Farore_A6WorldY = $1440
 !D8Farore_A6Layer  = 0
+; Indoor off-plate [A]-talk message ID. $FFFF suppresses speech until scawful
+; approves a dedicated indoor companion line (TOWER_OFF_PLATE_TEXT_1211.md:
+; $0070 is the Castle Meadow Blade telepathy line and must not fire in D8).
+!D8Farore_OffPlateMsg = $FFFF
 
 ; Regular ALTTP follower breadcrumb ring buffer (reuses vanilla $7E1A00..$7E1A77
 ; and $02CF/$02D3 while $7EF3CC == 0, which always holds in D8):
@@ -137,8 +141,10 @@ D8Farore_Follow:
     STZ.w SprMiscA,X
     JSR D8Farore_ApplyIdlePose
     LDA.b #$18 : STA.l D8Farore_HoldTouchGrace
-    LDY.b #$00 : LDA.b #$70
+if !D8Farore_OffPlateMsg != $FFFF
+    LDY.b #(!D8Farore_OffPlateMsg>>8) : LDA.b #(!D8Farore_OffPlateMsg&$FF)
     JSL Sprite_ShowMessageUnconditional
+endif
     JMP .done
 
   .follow_check_idle
