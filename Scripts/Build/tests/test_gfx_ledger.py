@@ -246,8 +246,17 @@ class AsmAndJsonLoaders(unittest.TestCase):
         self.assertIn(0xE3, claims[0])
         self.assertIn(0xF7, claims[1])
         self.assertIn(0xEB, claims[2])
-        self.assertNotIn(0xED, claims[2])
-        self.assertNotIn(0xF2, claims[2])
+        # W2 has no free slot: $F2 is Goron Coast (unflagged, 6f1464e9c); $ED/$FA/$FB
+        # are ENABLE_MINISH_WORLD_CONTENT-flagged rows over live Sky $94 / Dragon Ship
+        # $AD/$B5; $FC stays omitted from W2 JSON (Seashore base ROM) while claimed in
+        # W0/W3/W4.
+        self.assertIn(0xF2, claims[2])
+        self.assertEqual([c["flag"] for c in claims[2][0xF2]], [""])
+        self.assertIn(0xED, claims[2])
+        self.assertEqual([c["flag"] for c in claims[2][0xED]], ["ENABLE_MINISH_WORLD_CONTENT"])
+        self.assertIn(0xFC, claims[0])
+        self.assertIn(0xFC, claims[4])
+        self.assertNotIn(0xFC, claims[2])
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -260,6 +269,36 @@ class AsmAndJsonLoaders(unittest.TestCase):
             }))
             _, bad_errs = g.scan_window_claims(root)
             self.assertTrue(any("conflicting claims" in e for e in bad_errs), bad_errs)
+
+    def test_scan_window_claims_validates_flagged_entries_regardless_of_flag_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Config").mkdir(parents=True)
+            (root / "Config" / "feature_flags.asm").write_text("!ENABLE_MINISH_WORLD_CONTENT = 0\n")
+            (root / "Data" / "graphics").mkdir(parents=True)
+            spec_path = root / "Data" / "graphics" / "source_sprite_sheets.json"
+            # Control: one default + one flagged entry on the same slot is allowed.
+            spec_path.write_text(json.dumps({
+                "sheets": [
+                    {"global_sheet": "0xE8", "source": "default.txt", "worlds": [3]},
+                    {"global_sheet": "0xE8", "source": "flagged.txt", "worlds": [3],
+                     "flag": "ENABLE_MINISH_WORLD_CONTENT"},
+                ]
+            }))
+            claims, errs = g.scan_window_claims(root)
+            self.assertEqual(errs, [])
+            self.assertEqual([c["flag"] for c in claims[3][0xE8]], ["", "ENABLE_MINISH_WORLD_CONTENT"])
+            # Duplicate identical flag still fails even when that flag is 0.
+            spec_path.write_text(json.dumps({
+                "sheets": [
+                    {"global_sheet": "0xED", "source": "a.txt", "worlds": [2],
+                     "flag": "ENABLE_MINISH_WORLD_CONTENT"},
+                    {"global_sheet": "0xED", "source": "b.txt", "worlds": [2],
+                     "flag": "ENABLE_MINISH_WORLD_CONTENT"},
+                ]
+            }))
+            _, dup_errs = g.scan_window_claims(root)
+            self.assertTrue(any("conflicting claims" in e for e in dup_errs), dup_errs)
 
     def test_read_oosg_window_ptrs_validates_and_fails_closed(self):
         rom = bytearray(0x400000)
