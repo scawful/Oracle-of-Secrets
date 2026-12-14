@@ -65,6 +65,8 @@ CUSTOM_ENEMIES = [
 # Non-custom / hook-only files in Sprites/Enemies/ audited for absence of _Long vanish bugs.
 AUX_ENEMY_FILES = [
     "business_scrub_shield.asm",
+    "castle_darknut.asm",
+    "castle_darknut_data.asm",
     "chain_chomp_opt.asm",
     "custom_guard.asm",
     "darknut_weapon_hitbox.asm",
