@@ -2481,7 +2481,7 @@
           "display_label": "Mineswitch (Channel Index)",
           "subtype_const": "",
           "notes": "D6 minecart lever switch (subtype = SwitchRam channel 0..N)",
-          "placement_notes": "Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode"
+          "placement_notes": "Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode; $08-$0E = Hammer stake (ch sub&7); $10-$16 = Goron roll bumper (ch sub&7); $1E = $87 express lever"
         }
       ]
     },
