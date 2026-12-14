@@ -19,6 +19,8 @@ Exercises the real Asar-assembled 65816 ROM bytes for:
      mid-air Y), B Dive Drop ($05) -> Ground Pound Slam ($06, $011A=8, 36px hit),
      A Bear Charge ($02, $2C speed from both $5D=$11 and $5D=$00) -> Y Dash-Swoop,
      and safe Moosh_EndHover.
+  7. Deku B spin through the overworld tile handler, including a blocked
+     southern approach, grass, protected masonry and a full BG update queue.
 """
 from __future__ import annotations
 
@@ -798,35 +800,49 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         finally:
             f.close()
 
-        # 5) Deku Spin overworld bush cut calls $1BBD7A with $0301 == 2 on $0036 bush tile
-        f = self._fx()
-        try:
-            f.put(0x02B2, 0x01)
-            f.put(0xF4, 0x80)
-            f.put(0x1B, 0x00)
-            f.word(0x20, 0x0200)
-            f.word(0x22, 0x0200)
-            f.word(0xE8, 0x0180)
-            f.word(0xE2, 0x0180)
-            f.word(0x0708, 0x0200)
-            f.word(0x070A, 0x003F)
-            f.word(0x070C, 0x0000)
-            f.word(0x070E, 0x003E)
-            f.word(0x1000, 0x0000)
-            # Probe 3 (Right): X = $0214 -> >> 3 = $42 & $3E = 2; Y = $020A -> ($020A-$0200)&$3F = $0A * 8 = $50 -> off $52
-            f.word(0x7E2000 + 0x52, 0x0036)
-            cuts = []
-            _run_until(
-                f,
-                0x079CD9,
-                db=0x07,
-                long_return=False,
-                jsl_stubs={0x1BBD7A: lambda fx: cuts.append((fx.get(0x0301), fx.get(0x00), fx.get(0x02)))},
-            )
-            self.assertGreaterEqual(len(cuts), 1, "Deku spin adjacent to bush $0036 must call $1BBD7A")
-            self.assertTrue(all(c[0] == 0x02 for c in cuts), f"Expected sword cut class $02, got {cuts}")
-        finally:
-            f.close()
+    def test_deku_spin_overworld_foliage(self) -> None:
+        # Exercise the real B dispatch and $1BBD7A. The $0301 hammer bit ($02)
+        # acts on pegs, so a stub that expects it would hide a failed bush cut.
+        # Link is at local (256, 256 + dy). The south bush starts 24 px
+        # below Link's origin at contact, beyond the former +20 px probe.
+        for name, area, dy, tx, ty, tile, expected, queue in (
+            ("east",  0x15, 0, 17, 16, 0x0036, 0x0DC7, 0),
+            ("south", 0x15, 8, 16, 18, 0x0036, 0x0DC7, 0),
+            ("west",  0x15, 0, 15, 16, 0x0036, 0x0DC7, 0),
+            ("north", 0x15, 0, 16, 15, 0x0036, 0x0DC7, 0),
+            ("grass", 0x15, 0, 17, 16, 0x037E, 0x0DC5, 0),
+            ("brick", 0x22, 0, 17, 16, 0x072A, 0x072A, 0),
+            ("beyond reach", 0x15, 0, 16, 18, 0x0036, 0x0036, 0),
+            ("full queue", 0x15, 0, 17, 16, 0x0036, 0x0036, 0xD0),
+        ):
+            with self.subTest(case=name):
+                f = self._fx(area=area)
+                try:
+                    f.put(0x02B2, 0x01)  # Deku
+                    f.put(0xF4, 0x80)    # fresh B
+                    f.word(0x20, 0x0200 + dy)
+                    # Synthetic 512x512 map at (256, 256), 64 Tile16s per WRAM row.
+                    f.word(0x0708, 0x0100)
+                    f.word(0x070A, 0x01F0)
+                    f.word(0x070C, 0x0100 >> 3)
+                    f.word(0x070E, 0x003E)
+                    f.word(0x1000, queue)
+                    offset = 2 * (64 * ty + tx)
+                    f.word(0x7E2000 + offset, tile)
+                    want = bytearray(f.ram[0x2000:0x4000])
+                    want[offset:offset + 2] = expected.to_bytes(2, "little")
+
+                    _run_until(f, 0x079CD9, db=0x07, long_return=False)
+
+                    self.assertGreater(f.get(self._sym("DekuSpin_Timer")), 0)
+                    actual = int.from_bytes(f.ram[0x2000 + offset:0x2002 + offset], "little")
+                    self.assertEqual(actual, expected, f"Tile16 ${actual:04X} != ${expected:04X}")
+                    self.assertEqual(f.ram[0x2000:0x4000], want)
+                    queue_end = f.get(0x1000) | (f.get(0x1001) << 8)
+                    self.assertEqual(queue_end, queue + (0x10 if tile != expected else 0))
+                    self.assertEqual((f.get(0x0301), f.get(0x037A)), (0, 0))
+                finally:
+                    f.close()
 
 
 if __name__ == "__main__":
