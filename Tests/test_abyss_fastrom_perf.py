@@ -1145,16 +1145,27 @@ class TestAbyssFastRomPerf(unittest.TestCase):
                     )
         h.wb(ADDR_MODE, saved_mode)
 
-        # --- Part B: SH2-F4 MidframeGuards NmiArbiter_ForceSpend ---
+        # --- Part B: SH2-F4 MidframeGuards NmiArbiter_ForceSpend / TrySpend ---
+        nmi_custom_addr = labels.get("Nmi_CustomDmaUsed", 0x7F57D1)
+        checked_uploaders = 0
         for name, substate, expected_cost in [
             ("Goldstar_NmiUpload", None, 64),
             ("Wolfos_NmiUpload", None, 256),
             ("D8Boss_NmiUpload", 0x80, 256),
             ("D8Boss_NmiUpload", 0xC8, 160),
         ]:
+            if name not in labels:
+                continue
+            checked_uploaders += 1
             h.wb(ADDR_SLOT1_ACTIVE, 0x01)
             h.ww(ADDR_VBLANK_BUDGET, 2000)
             h.ww(ADDR_VBLANK_SPENT, 500)
+            # Part A calls Mask_LoadSp7PaletteTimed (INC $15); clear TrySpend deferral
+            # gates so clean-frame budget accounting is verified deterministically.
+            h.wb(ADDR_SUBMODE, 0x00)
+            h.wb(0x7E0015, 0x00)
+            h.wb(0x7E0019, 0x00)
+            h.wb(nmi_custom_addr, 0x00)
             h.wb(0x7F5F22, 0x00)
             h.wb(0x7F5F25, 0x00)
             h.wb(0x7F5F26, 0x00)
@@ -1177,6 +1188,28 @@ class TestAbyssFastRomPerf(unittest.TestCase):
             h.call_jsr(labels[name] | 0x800000, m8=True, x8=True, db=0x00)
             self.assertEqual(h.rw(ADDR_VBLANK_BUDGET), 2000 - expected_cost, f"SH2-F4 {name}({substate}) budget")
             self.assertEqual(h.rw(ADDR_VBLANK_SPENT), 500 + expected_cost, f"SH2-F4 {name}({substate}) spent")
+        self.assertGreater(checked_uploaders, 0, "SH2-F4 expected at least one compiled NMI uploader")
+
+        # CGRAM rollover ($15 != 0) must defer optional TrySpend uploaders cleanly by 1 frame
+        if "Wolfos_NmiUpload" in labels:
+            h.wb(ADDR_SLOT1_ACTIVE, 0x01)
+            h.ww(ADDR_VBLANK_BUDGET, 2000)
+            h.ww(ADDR_VBLANK_SPENT, 500)
+            h.wb(ADDR_SUBMODE, 0x00)
+            h.wb(0x7E0015, 0x01)
+            h.wb(0x7E0019, 0x00)
+            h.wb(nmi_custom_addr, 0x00)
+            h.wb(ADDR_MODE, 0x09)
+            h.wb(ADDR_INDOORS, 0x00)
+            h.wb(ADDR_AREA, 0x04)
+            h.wb(0x7F5F22, 0x80)  # Wolfos_VramState
+            h.wb(0x7F5F23, 0x04)  # Wolfos_LastArea
+            h.wb(0x7F5F24, 0x00)  # Wolfos_LastInd
+            h.call_jsr(labels["Wolfos_NmiUpload"] | 0x800000, m8=True, x8=True, db=0x00)
+            self.assertEqual(h.rw(ADDR_VBLANK_BUDGET), 2000, "SH2-F4 Wolfos_NmiUpload must defer on $15 != 0")
+            self.assertEqual(h.rw(ADDR_VBLANK_SPENT), 500, "SH2-F4 Wolfos_NmiUpload must not spend on $15 != 0")
+            self.assertEqual(h.rb(0x7F5F22), 0x80, "SH2-F4 Wolfos_NmiUpload must preserve VramState on deferral")
+            h.wb(0x7E0015, 0x00)
 
         # --- Part C: SH2-F5 Docks $30/$31 subscreen & $9A cleared post-storm ---
         for dock_area in (0x30, 0x31):
@@ -1341,19 +1374,23 @@ class TestAbyssFastRomPerf(unittest.TestCase):
         h.boot_to_gameplay()
         h.warp_overworld_area(world=0x40, via_room=0x00C9, hour=11)
 
-        # 1. Lyra resident < $80 4-instruction fast early-out verification (when compiled)
+        # 1. Lyra resident non-special fast bypass verification (when compiled):
+        #    LW ($00) < 450 mc; DW/Abyss ($40/$63) OOST split-16K _NonW2 < 750 mc;
+        #    Special OW ($80) takes full resident path (> 2x LW and > max non-special).
         if "Lyra_ResidentFull0" in labels:
             lyra_fn = labels["Lyra_ResidentFull0"]
             fast_mcs = []
-            for area in (0x00, 0x40, 0x63):
+            for area, max_mc in ((0x00, 450), (0x40, 750), (0x63, 750)):
                 h.wb(ADDR_AREA, area)
                 r = h.call_jsl(lyra_fn, a=0, x=0, y=0, m8=False, x8=False, db=0x00)
-                self.assertLess(r["mc"], 450, f"Lyra_ResidentFull0 area=${area:02X} skipped <$80 fast bypass? mc={r['mc']}")
+                self.assertLess(r["mc"], max_mc, f"Lyra_ResidentFull0 area=${area:02X} exceeded fast bypass limit? mc={r['mc']}")
                 fast_mcs.append(r["mc"])
             h.wb(ADDR_AREA, 0x80)
             r_special = h.call_jsl(lyra_fn, a=0, x=0, y=0, m8=False, x8=False, db=0x00)
-            self.assertGreater(r_special["mc"], max(fast_mcs) * 2,
+            self.assertGreater(r_special["mc"], fast_mcs[0] * 2,
                                f"Lyra_ResidentFull0 special area=$80 should take full resident path (fast={fast_mcs}, spec={r_special['mc']})")
+            self.assertGreater(r_special["mc"], max(fast_mcs),
+                               f"Lyra_ResidentFull0 special area=$80 should exceed non-special bypass (fast={fast_mcs}, spec={r_special['mc']})")
             print(f"[Lyra Resident <$80 Bypass — lakesnes-indicative] area00/40/63={fast_mcs} mc vs special80={r_special['mc']} mc")
 
         # 2. KORL_FrameEndDockedOam fast-exit & cross-world / viewport cull

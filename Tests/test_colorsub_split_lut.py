@@ -490,11 +490,14 @@ class TestColorSubSplitLut(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(colorsub_gen.TOTAL_LUT_BYTES, 19008)
 
-        # Verify Bank $68 bounds ($688900..$688FFF before Slingshot $689000, $68F000..$68FFFF dispatcher)
+        # Verify Bank $68 bounds ($688900..$688D5F before tile_type_fast $688D60,
+        # $68F000..$68F3FF dispatcher, $68F400..$68F7FF split tint/stage helpers before Wayward $68F800)
         self.assertGreaterEqual(self.syms["LoadDayNight_LutFast"], 0x688900)
-        self.assertLessEqual(self.syms["TimeSystem_Bank68LutEnd"], 0x689000)
+        self.assertLessEqual(self.syms["TimeSystem_Bank68LutEnd"], 0x688D60)
         self.assertEqual(self.syms["ColorSubEffect_Full64KLUT"], 0x68F000)
-        self.assertLessEqual(self.syms["ColorSubLut_DispatcherEnd"], 0x690000)
+        self.assertLessEqual(self.syms["ColorSubLut_DispatcherEnd"], 0x68F400)
+        self.assertEqual(self.syms["TimeSystem_Bank68SplitStart"], 0x68F400)
+        self.assertLessEqual(self.syms["TimeSystem_Bank68SplitEnd"], 0x68F800)
 
         # Verify Bank $6D table layout ($ED:8000..$ED:CA3F, exact 19,008 B, <= $EDCB00)
         self.assertEqual(self.syms["ColorSubLut_TablesStart"], 0xED8000)
@@ -670,21 +673,25 @@ class TestColorSubSplitLut(unittest.TestCase):
         self.assertEqual(bytes(self.lib.emu_rb(self.emu, i) for i in range(16)), dp_pattern)
         self.assertEqual(self.lib.emu_rw(self.emu, TIME_SUBCOLOR), 0x5294)
 
-        # 3. BatchTintAuxBuffer preserves P (M=8/X=8 entry!), X, Y, DBR, DP, SP, TimeState
-        r_bat = self.lib.emu_call_jsl(self.emu, batch_target, 0xAB, 0x34, 0x78, 0x28, 0x0000, 1, 1, 200000)
-        self.assertEqual(r_bat.status, 0)
-        self.assertEqual(r_bat.x, 0x34)
-        self.assertEqual(r_bat.y, 0x78)
-        self.assertEqual(r_bat.db, 0x28)
-        self.assertEqual(r_bat.dp, 0x0000)
-        self.assertEqual(r_bat.mf, 1)
-        self.assertEqual(r_bat.xf, 1)
-        self.assertEqual(r_bat.sp, 0x01FF)
-        self.assertEqual(bytes(self.lib.emu_rb(self.emu, i) for i in range(16)), dp_pattern)
-        self.assertEqual(self.lib.emu_rw(self.emu, TIME_SUBCOLOR), 0x5294)
+        # 3. BatchTintAuxBuffer + Half1/Half2 preserve P (M=8/X=8 entry!), X, Y, DBR, DP, SP, TimeState
+        for sym_name in ("BatchTintAuxBuffer", "BatchTintAuxBuffer_Half1", "BatchTintAuxBuffer_Half2"):
+            target = self.syms[sym_name] | 0x800000
+            r_bat = self.lib.emu_call_jsl(self.emu, target, 0xAB, 0x34, 0x78, 0x28, 0x0000, 1, 1, 200000)
+            self.assertEqual(r_bat.status, 0, sym_name)
+            self.assertEqual(r_bat.x, 0x34, sym_name)
+            self.assertEqual(r_bat.y, 0x78, sym_name)
+            self.assertEqual(r_bat.db, 0x28, sym_name)
+            self.assertEqual(r_bat.dp, 0x0000, sym_name)
+            self.assertEqual(r_bat.mf, 1, sym_name)
+            self.assertEqual(r_bat.xf, 1, sym_name)
+            self.assertEqual(r_bat.sp, 0x01FF, sym_name)
+            self.assertEqual(bytes(self.lib.emu_rb(self.emu, i) for i in range(16)), dp_pattern, sym_name)
+            self.assertEqual(self.lib.emu_rw(self.emu, TIME_SUBCOLOR), 0x5294, sym_name)
 
     def test_04_batch_tint_full_256_cgram_all_phases_and_guards(self) -> None:
         batch_target = self.syms["BatchTintAuxBuffer"] | 0x800000
+        half1_target = self.syms["BatchTintAuxBuffer_Half1"] | 0x800000
+        half2_target = self.syms["BatchTintAuxBuffer_Half2"] | 0x800000
         rng = random.Random(20261122)
 
         self.lib.emu_wb(self.emu, 0x001B, 0x00)
@@ -718,21 +725,53 @@ class TestColorSubSplitLut(unittest.TestCase):
                     exp = colorsub_gen.compute_vanilla_colorsub(initial[i], hour)
                     self.assertEqual(got, exp, f"Batch mismatch h={hour} off=${off:03X} in=${initial[i]:04X}")
 
+            # Verify Half1 ($7EC400..$7EC4DF) + Half2 ($7EC342..$7EC3FF) are disjoint and match full batch
+            for i, col in enumerate(initial):
+                self.lib.emu_ww(self.emu, PAL_BUF_300 + i * 2, col)
+            r1 = self.lib.emu_call_jsl(self.emu, half1_target, 0, 0x1111, 0x2222, 0x34, 0x0000, 0, 0, 200000)
+            self.assertEqual(r1.status, 0)
+            self.assertEqual((r1.x, r1.y, r1.db, r1.sp), (0x1111, 0x2222, 0x34, 0x01FF))
+            for i in range(256):
+                off = i * 2
+                got = self.lib.emu_rw(self.emu, PAL_BUF_300 + off)
+                if off < 0x100 or off >= 0x1E0 or is_day:
+                    self.assertEqual(got, initial[i], f"Half1 modified outside [$100..$1DE] h={hour} off=${off:03X}")
+                else:
+                    exp = colorsub_gen.compute_vanilla_colorsub(initial[i], hour)
+                    self.assertEqual(got, exp, f"Half1 mismatch h={hour} off=${off:03X} in=${initial[i]:04X}")
+
+            r2 = self.lib.emu_call_jsl(self.emu, half2_target, 0, 0x1111, 0x2222, 0x34, 0x0000, 0, 0, 200000)
+            self.assertEqual(r2.status, 0)
+            self.assertEqual((r2.x, r2.y, r2.db, r2.sp), (0x1111, 0x2222, 0x34, 0x01FF))
+            for i in range(256):
+                off = i * 2
+                got = self.lib.emu_rw(self.emu, PAL_BUF_300 + off)
+                if off < 0x42 or off >= 0x1E0 or is_day:
+                    self.assertEqual(got, initial[i], f"Half1+Half2 modified guard h={hour} off=${off:03X}")
+                else:
+                    exp = colorsub_gen.compute_vanilla_colorsub(initial[i], hour)
+                    self.assertEqual(got, exp, f"Half1+Half2 mismatch h={hour} off=${off:03X} in=${initial[i]:04X}")
+
         # Indoors ($1B=1) and non-overworld mode ($10=$04) must leave entire buffer untouched
         for indoors, mode in ((1, 0x09), (0, 0x04), (0, 0x12)):
             self.lib.emu_wb(self.emu, 0x001B, indoors)
             self.lib.emu_wb(self.emu, 0x0010, mode)
             self.lib.emu_wb(self.emu, TIME_HOURS, 20)
-            self.lib.emu_ww(self.emu, PAL_BUF_300 + 0x42, 0x7FFF)
-            r = self.lib.emu_call_jsl(self.emu, batch_target, 0, 0, 0, 0x00, 0x0000, 0, 0, 20000)
-            self.assertEqual(r.status, 0)
-            self.assertEqual(self.lib.emu_rw(self.emu, PAL_BUF_300 + 0x42), 0x7FFF)
+            for target in (batch_target, half1_target, half2_target):
+                self.lib.emu_ww(self.emu, PAL_BUF_300 + 0x42, 0x7FFF)
+                self.lib.emu_ww(self.emu, PAL_BUF_300 + 0x100, 0x7FFF)
+                r = self.lib.emu_call_jsl(self.emu, target, 0, 0, 0, 0x00, 0x0000, 0, 0, 20000)
+                self.assertEqual(r.status, 0)
+                self.assertEqual(self.lib.emu_rw(self.emu, PAL_BUF_300 + 0x42), 0x7FFF)
+                self.assertEqual(self.lib.emu_rw(self.emu, PAL_BUF_300 + 0x100), 0x7FFF)
 
     def test_05_fastrom_cycle_and_scanline_benchmark(self) -> None:
         base_scalar = self.syms["Baseline_ColorSubEffect"]  # Bank $34 SlowROM
         cs_split = self.syms["ColorSubEffect_Full64KLUT"] | 0x800000
         ldn_split = self.syms["LoadDayNightPaletteEffect"] | 0x800000
         batch_split = self.syms["BatchTintAuxBuffer"] | 0x800000
+        half1_split = self.syms["BatchTintAuxBuffer_Half1"] | 0x800000
+        half2_split = self.syms["BatchTintAuxBuffer_Half2"] | 0x800000
 
         self.lib.emu_wb(self.emu, 0x001B, 0x00)
         self.lib.emu_wb(self.emu, 0x0010, 0x09)
@@ -750,20 +789,30 @@ class TestColorSubSplitLut(unittest.TestCase):
         r_split_night = self.lib.emu_call_jsl(self.emu, cs_split, 0, 0, 0, 0x00, 0x0000, 0, 0, 10000)
         r_ldn_night = self.lib.emu_call_jsl(self.emu, ldn_split, 0x4673, 0x0042, 0, 0x00, 0x0000, 0, 0, 10000)
         r_batch_night = self.lib.emu_call_jsl(self.emu, batch_split, 0, 0, 0, 0x00, 0x0000, 0, 0, 200000)
+        r_half1_night = self.lib.emu_call_jsl(self.emu, half1_split, 0, 0, 0, 0x00, 0x0000, 0, 0, 200000)
+        r_half2_night = self.lib.emu_call_jsl(self.emu, half2_split, 0, 0, 0, 0x00, 0x0000, 0, 0, 200000)
 
         day_pct = 100.0 * (r_base_day.mc - r_split_day.mc) / r_base_day.mc
         night_pct = 100.0 * (r_base_night.mc - r_split_night.mc) / r_base_night.mc
         batch_sl = r_batch_night.mc / MASTER_CYCLES_PER_SCANLINE
+        half1_sl = r_half1_night.mc / MASTER_CYCLES_PER_SCANLINE
+        half2_sl = r_half2_night.mc / MASTER_CYCLES_PER_SCANLINE
         print(
             f"\n[FastROM 65816 Benchmark]\n"
             f"  ColorSub Day   h=12: scalar={r_base_day.mc} mc -> split={r_split_day.mc} mc (-{day_pct:.1f}%)\n"
             f"  ColorSub Night h=20: scalar={r_base_night.mc} mc -> split={r_split_night.mc} mc (-{night_pct:.1f}%)\n"
             f"  LoadDayNight   h=20: {r_ldn_night.mc} mc ({r_ldn_night.mc / MASTER_CYCLES_PER_SCANLINE:.2f} scanlines)\n"
-            f"  BatchTint 207c h=20: {r_batch_night.mc} mc ({batch_sl:.1f} scanlines / 224 active = {100.0 * batch_sl / 224.0:.1f}% frame)"
+            f"  BatchTint 207c h=20: {r_batch_night.mc} mc ({batch_sl:.1f} scanlines / 224 active = {100.0 * batch_sl / 224.0:.1f}% frame)\n"
+            f"  BatchTint H1   h=20: {r_half1_night.mc} mc ({half1_sl:.1f} scanlines, 112 colors)\n"
+            f"  BatchTint H2   h=20: {r_half2_night.mc} mc ({half2_sl:.1f} scanlines, 95 colors)"
         )
         self.assertGreater(day_pct, 75.0)
         self.assertGreater(night_pct, 55.0)
+        self.assertLessEqual(r_ldn_night.mc, 1000, f"LoadDayNight_LutFast regressed above 1000 mc: {r_ldn_night.mc}")
+        self.assertLessEqual(r_batch_night.mc, 88180, f"BatchTintAuxBuffer 207c regressed above 88,180 mc: {r_batch_night.mc}")
         self.assertLess(batch_sl, 80.0, "BatchTintAuxBuffer 207-color pass must stay well under 80 scanlines")
+        self.assertLess(half1_sl, 42.0, "BatchTintAuxBuffer_Half1 must stay under 42 scanlines")
+        self.assertLess(half2_sl, 36.0, "BatchTintAuxBuffer_Half2 must stay under 36 scanlines")
 
 
 if __name__ == "__main__":
