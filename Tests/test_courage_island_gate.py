@@ -196,9 +196,9 @@ incsrc "{GATE_ASM}"
             encoding="utf-8",
         )
         proc = subprocess.run(
-            [asar, "--no-title-check", "--fix-checksum=off", "--symbols=wla",
+            [asar, "--no-title-check", "--fix-checksum=off", f"-I{ROOT}", "--symbols=wla",
              f"--symbols-path={sym_path}", str(asm_path), str(rom_path)],
-            capture_output=True, text=True,
+            cwd=str(ROOT), capture_output=True, text=True,
         )
         assert proc.returncode == 0, proc.stdout + proc.stderr
         cls.rom = rom_path.read_bytes()
