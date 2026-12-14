@@ -3,13 +3,15 @@
 
 Verifies:
 1. NmiArbiter_Mode17Bytes[$09/$0A] accurately reserves 4096 B (unchanged controls
-   preserved), and mode $0A / $0710=$0A does not starve subsequent frames while
+   preserved). On the mode $0A frame ($0710=$0A) NmiArbiter_BeginVBlank returns
+   C=0; the sprite/AnimBG skip is taken by the vanilla $00:89E7 LDA $0710 : BEQ
+   fall-through to JMP .skip_sprite_updates. The next frame's budget is reset, and
    $11 != 0 still denies optional AnimBG DMA even with 736 B free.
 2. Path A (PowerStairQueueBg at $02:8E1D): all D4 stair/fall submodules ($06/$07/
    $0E/$11) and Power Shrine ($074->$075) populate the full 512 B overlap tail
    ($7F:1E00..$7F:1FFF -> VRAM $3B00..$3BFF) from $7E:($0ADC) with 0 extra VBlank B,
    while non-$3B00, outdoors, overworld, and non-phase controls stay untouched.
-3. Path B (AbyssGbc_SyncStyle -> AbyssGbc_UploadAnimBgVram): style-boundary door
+3. Path B (AbyssGbc_SyncStyle -> AnimBg_UploadVramForceBlank, bank $44): style-boundary door
    crossings ($37 W0 -> $36 and $36 -> $37) write all 1024 B of VRAM $3B00..$3CFF
    while force-blank ($2100=$80) is active and 0 VBlank DMA bytes are spent, while
    same-style ($35 -> $36) and invalid-phase controls write 0 VRAM bytes.
@@ -134,6 +136,30 @@ class D4WaterStairArrivalTests(unittest.TestCase):
         )
         cls.d4_rom = bytes(rom)
 
+    # Vanilla NMI_DoUpdates bytes after the arbiter hook (usdasm bank_00 #_0089E7..#_0089EC):
+    # LDA.w $0710 : BEQ .do_sprite_updates ($0089EF) : JMP.w .skip_sprite_updates ($8B67).
+    VANILLA_0089E7 = bytes([0xAD, 0x10, 0x07, 0xF0, 0x03, 0x4C, 0x67, 0x8B])
+    NMI_DO_SPRITES = 0x0089EF
+    NMI_SKIP_SPRITES = 0x008B67
+
+    def _run_nmi_sprite_decision(self, h: "VramHarness") -> tuple[int, bool, bool]:
+        """Run the compiled $0089E0 hook (JSL NmiArbiter_BeginVBlank : BCS $0089EC) plus the
+        vanilla $0089E7 tail. Returns (exit_pc, carry_at_0089E7, reached_0089E7)."""
+        c = h.cpu
+        c.sp, c.dp, c.db = 0x01F0, 0x0000, 0x00
+        c.mf, c.xf, c.e, c.d, c.c = True, True, False, False, False
+        c.k, c.pc = 0x00, 0x89E0
+        carry_at_e7, reached_e7 = False, False
+        for _ in range(50000):
+            cur = ((c.k << 16) | c.pc) & 0x7FFFFF
+            if cur == 0x0089E7:
+                reached_e7, carry_at_e7 = True, bool(c.c)
+            if cur in (self.NMI_DO_SPRITES, self.NMI_SKIP_SPRITES):
+                self.assertEqual(c.sp, 0x01F0, "stack drift through BeginVBlank hook")
+                return cur, carry_at_e7, reached_e7
+            h.lib.cpu_runOpcode(h.p)
+        raise AssertionError(f"NMI sprite decision did not resolve (stuck at {c.k:02X}:{c.pc:04X})")
+
     def test_01_mode09_0a_table_and_disproof_of_starvation(self) -> None:
         tbl = lorom_pc(self.arb_labels["Oracle_NmiArbiter_Mode17Bytes"])
         vals = struct.unpack_from("<25H", self.arb_rom, tbl)
@@ -143,15 +169,28 @@ class D4WaterStairArrivalTests(unittest.TestCase):
         self.assertEqual((vals[0x00], vals[0x06], vals[0x08], vals[0x0B], vals[0x0C], vals[0x0D], vals[0x12]),
                          (0, 2048, 1024, 1024, 4096, 4096, 2048))
 
-        h = VramHarness(self.lib, self.arb_rom, self.arb_labels)
+        hook = lorom_pc(0x0089E0)
+        self.assertEqual(self.arb_rom[hook], 0x22)  # JSL NmiArbiter_BeginVBlank
+        self.assertEqual(self.arb_rom[hook + 4 : hook + 6], bytes([0xB0, 0x06]))  # BCS $0089EC
+        nmi_rom = bytearray(self.arb_rom)
+        nmi_rom[lorom_pc(0x0089E7) : lorom_pc(0x0089E7) + len(self.VANILLA_0089E7)] = self.VANILLA_0089E7
+
+        h = VramHarness(self.lib, bytes(nmi_rom), self.arb_labels)
         try:
-            # Frame 1: $17=$0A, $0710=$0A -> mandatory 544+4096, budget clamps to 0, skips sprites.
+            # Frame 1: $17=$0A, $0710=$0A -> mandatory 544+4096, budget clamps to 0.
+            # BeginVBlank returns C=0 (it never sets VBlank_LinkAdjusted bit 7 while $0710 != 0),
+            # so BCS falls through and the vanilla $00:89E7 LDA $0710 : BEQ takes the sprite skip.
             h.w8(0x10, 0x07); h.w8(0x11, 0x0E); h.w8(0x17, 0x0A); h.w8(0x0710, 0x0A)
             h.call_jsl(h.addr("NmiArbiter_BeginVBlank"), mf=True, xf=True)
             self.assertEqual(h.u16(h.addr("VBlank_MandatoryBytes")), 544 + 4096)
             self.assertEqual(h.u16(h.addr("VBlank_BudgetRem")), 0)
-            self.assertTrue(h.cpu.c)
+            self.assertFalse(h.cpu.c)
+            self.assertEqual(h.u8(h.addr("VBlank_LinkAdjusted")) & 0x80, 0)
             self.assertEqual(h.u16(h.addr("NmiArbiter_AnimYieldCnt")), 0)
+            exit_pc, carry_e7, reached_e7 = self._run_nmi_sprite_decision(h)
+            self.assertTrue(reached_e7, "BCS must fall through to vanilla $0089E7 on the $0710=$0A frame")
+            self.assertFalse(carry_e7)
+            self.assertEqual(exit_pc, self.NMI_SKIP_SPRITES, "vanilla $0710 != 0 branch must skip sprite/AnimBG updates")
 
             # Frame 2: next idle frame completely resets budget (no starvation carried over).
             h.w8(0x11, 0x00); h.w8(0x17, 0x00); h.w8(0x0710, 0x00)
@@ -159,6 +198,10 @@ class D4WaterStairArrivalTests(unittest.TestCase):
             self.assertEqual(h.u16(h.addr("VBlank_MandatoryBytes")), 544 + 1280)
             self.assertEqual(h.u16(h.addr("VBlank_BudgetRem")), 736)
             self.assertFalse(h.cpu.c)
+            # Control: the same compiled path runs sprite updates on the idle frame.
+            exit_pc, _, reached_e7 = self._run_nmi_sprite_decision(h)
+            self.assertTrue(reached_e7)
+            self.assertEqual(exit_pc, self.NMI_DO_SPRITES)
 
             # Frame 3: $11 != 0 denies AnimBG even with 736 B free.
             h.w8(0x11, 0x02)

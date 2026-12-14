@@ -551,6 +551,34 @@ PowerStairQueueBg:
   RTL
 }
 
+; Upload the active 1024-byte animated dungeon tile frame ($7E:($0ADC)) directly
+; to VRAM $3B00..$3CFF while force-blank ($2100=$80) is active. Called from
+; AbyssGbc_SyncStyle.ret (Dungeons/abyss_gbc_interiors.asm) after $00:D337 (row 628).
+; Entry/Exit: M=8, X=8, arbitrary DBR preserved; zero VBlank DMA bytes.
+AnimBg_UploadVramForceBlank:
+{
+  REP #$30
+  LDA.l $7E0134 : CMP.w #$3B00 : BNE .done
+  LDA.l $7E0ADC
+  CMP.w #$A680 : BEQ .upload
+  CMP.w #$AA80 : BEQ .upload
+  CMP.w #$AE80 : BNE .done
+.upload
+  TAX
+  SEP #$20
+  LDA.b #$80 : STA.l $002115       ; word increment on $2119
+  REP #$20
+  LDA.w #$3B00 : STA.l $002116     ; VRAM word $3B00 (bytes $7600..$79FF)
+  LDY.w #$0200                     ; 512 words = 1024 bytes
+.loop
+  LDA.l $7E0000,X : STA.l $002118
+  INX #2
+  DEY : BNE .loop
+.done
+  SEP #$30
+  RTL
+}
+
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
 assert (WallSel_SlotSrc&$FF0000) == ((WallSel_SlotTables_End-1)&$FF0000), "WallSel_SlotSrc/SlotLen crosses a bank"
