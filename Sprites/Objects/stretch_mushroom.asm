@@ -183,6 +183,9 @@ StretchMushroom_Idle:
   LDA.b $5D : CMP.b #$02 : BEQ .skip_solid
   LDA.b $24 : BEQ .do_solid : BPL .skip_solid
 .do_solid
+  ; A short (tier-0) launch can land Link a few px inside this root's solid box;
+  ; the barrier below then freezes him on every axis (trap). Ease him out first.
+  JSR StretchMushroom_EjectLinkFromRoot
   JSL Sprite_PlayerCantPassThrough
 .skip_solid
 
@@ -324,6 +327,67 @@ StretchMushroom_Recoil:
     STZ.w SprAction, X
     STZ.w SprMiscB, X
 .done
+  RTS
+}
+
+;-------------------------------------------------------------------------------
+; Eject grounded Link from the mushroom root's solid box, 1 px per frame.
+; Sprite_PlayerCantPassThrough (Sprite_SetupHitBox00, height 0) overlaps when
+; dx = LinkX-SprX in [-11,11] and dy = LinkY-SprY in [-16,7]; it halts Link's
+; movement ($5E) and (via Sprite_CancelHookshot) restores Link to his start-of-frame
+; position $0FC2/$0FC4 on every axis, so a landing inside the box (e.g. Link X 5270
+; vs root 5280) used to leave him unable to move up/down. Pushes along the axis
+; with the least penetration (a launch lands just past the root, so that is the
+; launch direction). Entry/exit: M=8, X=8, X=sprite slot, DBR=$00. Clobbers $00-$07.
+;-------------------------------------------------------------------------------
+StretchMushroom_EjectLinkFromRoot:
+{
+  LDA.b $5D : BEQ .grounded               ; only Link's normal ground state
+.out
+  RTS
+.grounded
+  LDA.b $EE : CMP.w $0F20, X : BNE .out   ; same layer, as the barrier checks
+  REP #$20
+  LDA.b $22 : SEC : SBC.w $0FD8 : STA.b $00     ; dx
+  CLC : ADC.w #$000B : CMP.w #$0017 : BCS .out16
+  LDA.b $20 : SEC : SBC.w $0FDA : STA.b $02     ; dy
+  CLC : ADC.w #$0010 : CMP.w #$0018 : BCS .out16
+
+  ; Distance to clear on X: west (dx<0) = dx+12, else east = 12-dx
+  LDA.b $00 : BMI .x_west
+    LDA.w #$000C : SEC : SBC.b $00 : BRA .x_dist
+.x_west
+    LDA.b $00 : CLC : ADC.w #$000C
+.x_dist
+  STA.b $04
+
+  ; Distance to clear on Y: north (dy<=-5) = dy+17, else south = 8-dy
+  LDA.b $02 : CLC : ADC.w #$0005 : BMI .y_north
+    LDA.w #$0008 : SEC : SBC.b $02 : BRA .y_dist
+.y_north
+    LDA.b $02 : CLC : ADC.w #$0011
+.y_dist
+  STA.b $06
+
+  LDA.b $06 : CMP.b $04 : BCC .push_y            ; Y strictly shorter -> Y, ties -> X
+    LDA.b $00 : BMI .px_west
+      INC.b $22 : BRA .pushed
+.px_west
+      DEC.b $22 : BRA .pushed
+.push_y
+    LDA.b $02 : CLC : ADC.w #$0005 : BMI .py_north
+      INC.b $20 : BRA .pushed
+.py_north
+      DEC.b $20
+.pushed
+  ; The barrier's Sprite_CancelHookshot restores Link to $0FC2/$0FC4 (his position
+  ; at the start of this frame) whenever he still overlaps, so move that too.
+  LDA.b $22 : STA.w $0FC2
+  LDA.b $20 : STA.w $0FC4
+  SEP #$20
+  RTS
+.out16
+  SEP #$20
   RTS
 }
 
