@@ -116,8 +116,8 @@
 !KydOrder_Fly  = 2
 !KydOrder_Roar = 3
 
-!Kyd_CrouchTime = 32 ; flight / swoop telegraph
-!Kyd_DiveWarn   = 28 ; last glide frames: hover, the shadow flashes
+!Kyd_CrouchTime = 40 ; flight / swoop telegraph (approved PLAN.md 40; Q333 had cut it to 32)
+!Kyd_DiveWarn   = 40 ; last glide frames: hover, the shadow flashes (approved PLAN.md 40; Q333 had cut it to 28)
 !Kyd_SlamTime   = 48 ; heads stuck on the floor after a dive
 !Kyd_WalkSpeed  = 24 ; 1.5 px a frame stomp
 
@@ -1350,9 +1350,9 @@ org $3AAA00
 ; Knob values by stage: rows are knobs (see !KydKnob_*), columns are
 ; stages 1, 2, 3. Frames. Tighter endgame cadence with sharp punish windows.
 Kydreeok_KnobTable:
-  db  34,  28,  24 ; 0 bite telegraph
-  db  34,  32,  28 ; 1 breath / sweep telegraph
-  db  24,  20,  18 ; 2 fireball telegraph
+  db  40,  32,  28 ; 0 bite telegraph (approved PLAN.md; Q333 had cut to 34,28,24)
+  db  40,  40,  32 ; 1 breath / sweep telegraph (approved PLAN.md; Q333 had cut to 34,32,28)
+  db  28,  24,  24 ; 2 fireball telegraph (approved PLAN.md; Q333 had cut to 24,20,18)
   db  56,  48,  36 ; 3 stuck after a bite
   db  64,  54,  40 ; 4 pant after a breath / sweep
   db  48,  44,  36 ; 5 knocked down by a shot
