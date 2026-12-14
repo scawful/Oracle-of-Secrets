@@ -1001,7 +1001,12 @@
       "allowed_sheets": [
         "0xAB"
       ],
-      "alt_slot": null,
+      "alt_slot": {
+        "slot": 1,
+        "allowed_sheets": [
+          "0xAB"
+        ]
+      },
       "scope": "both",
       "overrides": [],
       "palette_row": null,
