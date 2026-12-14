@@ -521,8 +521,40 @@ def collect_asm_hex_defines(files: list[Path]) -> dict[str, int]:
     return defines
 
 
+def collect_overworld_called_routines(files: list[Path], root: Path) -> set[str]:
+    """Collect named routine labels invoked via JSL/JML from active Overworld/ ASM.
+
+    Overworld routines relocated into bank-budget slots under Dungeons/ (for
+    example SkyElev_CheckOw84Door in Dungeons/sky_elevation.asm, called from
+    Overworld/entrances.asm) still run in overworld mode where $7E2000 holds
+    Tile16 IDs, while dungeon-only routines under Dungeons/ use $7E2000 as the
+    BG1/BG2 8x8 tilemap buffer and must remain excluded.
+    """
+    root = root.resolve()
+    called: set[str] = set()
+    call_re = re.compile(r"\bJ[SM]L(?:\.l)?\s+([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE)
+    for path in files:
+        try:
+            rel = str(path.relative_to(root))
+        except ValueError:
+            continue
+        if not rel.startswith("Overworld/"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            code = raw.split(";", 1)[0]
+            for target in call_re.findall(code):
+                called.add(target)
+                if target.startswith("Oracle_"):
+                    called.add(target[len("Oracle_"):])
+    return called
+
+
 def extract_asm_draw_persist_refs(root: Path = ROOT) -> dict[int, set[str]]:
-    """Scan all active non-dungeon ASM files for:
+    """Scan active non-dungeon ASM files (plus Overworld/-called routines in Dungeons/) for:
       - Overworld_DrawMap16_Persist / Anywhere (+ symbolic !HorseGame_DrawMap16Persist) callers
       - Symbolic !Define = $0xxx constants passed via LDA.w / LDY.w / dw / CMP.w / read2($3D8000+...)
       - dw Tile16 tables (OverworldDoorStyles, Boat_*Tiles, HorseGame_OverlayTable,
@@ -534,6 +566,7 @@ def extract_asm_draw_persist_refs(root: Path = ROOT) -> dict[int, set[str]]:
     refs: dict[int, set[str]] = {}
     files = collect_active_asm_files(root)
     defines = collect_asm_hex_defines(files)
+    overworld_called_routines = collect_overworld_called_routines(files, root)
 
     def resolve_tok(tok: str, *, allow_short_hex: bool = False) -> int | None:
         tok = tok.strip()
@@ -553,10 +586,12 @@ def extract_asm_draw_persist_refs(root: Path = ROOT) -> dict[int, set[str]]:
         r"read[1234]\(\s*\$3D8000\s*\+\s*\(\s*(\$[0-9A-Fa-f]{1,4}|![A-Za-z_][A-Za-z0-9_]*)\s*\*\s*8\s*\)",
         re.IGNORECASE,
     )
+    dungeon_boundary_re = re.compile(r"^\s*(?:\}|pushpc\b|pullpc\b|org\b)", re.IGNORECASE)
 
     for path in files:
         rel = str(path.relative_to(root))
-        if rel.startswith("Dungeons/"):
+        in_dungeon_file = rel.startswith("Dungeons/")
+        if in_dungeon_file and not overworld_called_routines:
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -584,10 +619,24 @@ def extract_asm_draw_persist_refs(root: Path = ROOT) -> dict[int, set[str]]:
                 cur_label = lbl_name
                 if not lbl_name.startswith("."):
                     cur_routine = lbl_name
-                if lbl_name in ASM_DW_TILE16_TABLES or lbl_name == "HorseGame_OverlayTable":
+                if in_dungeon_file and cur_routine not in overworld_called_routines:
+                    active_table = None
+                elif lbl_name in ASM_DW_TILE16_TABLES or lbl_name == "HorseGame_OverlayTable":
                     active_table = lbl_name
                 elif active_table and lbl_name != active_table:
                     active_table = None
+            elif in_dungeon_file and dungeon_boundary_re.match(code):
+                cur_routine = rel
+                active_table = None
+                recent_lda.clear()
+                acc_from_7e2000 = False
+                continue
+
+            if in_dungeon_file and cur_routine not in overworld_called_routines:
+                active_table = None
+                recent_lda.clear()
+                acc_from_7e2000 = False
+                continue
 
             # Compile-time read1..4($3D8000+(<id>*8))
             for tok in read3d_re.findall(code):
