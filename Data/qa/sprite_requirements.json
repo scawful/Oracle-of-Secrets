@@ -1221,22 +1221,17 @@
     {
       "id": "0x38",
       "name": "EyeStatue",
-      "kind": "static_sheet",
-      "slot": 3,
-      "allowed_sheets": [
-        "0xC5",
-        "0xC6"
-      ],
-      "alt_slot": {
-        "slot": 0,
-        "allowed_sheets": [
-          "0x92"
-        ]
-      },
+      "kind": "page0",
+      "slot": null,
+      "allowed_sheets": [],
+      "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "provenance": {
+        "kind": "no-draw trigger (0 OAM tiles, reads no Page 1 CHR slot): usdasm bank_06.asm:4131,12098-12101 -> bank_05.asm:18308-18343 Sprite_38_EyeStatue calls Sprite_PrepOAMCoord_long and Sprite_DirectionToFaceLink_Bank05 then increments $0642; never calls SpriteDraw_* or writes OAM; bank_0D.asm:5861; zero Oracle hooks on $38/$0692F3/$06C03F/$05E62B."
+      }
     },
     {
       "id": "0x39",
@@ -3992,6 +3987,7 @@
             "scope": "dungeon",
             "context_ids": [
               "0x011E",
+              "0x0123",
               "0x0124",
               "0x0125"
             ]
@@ -4002,7 +3998,7 @@
             "0x81"
           ],
           "alt_slot": null,
-          "note": "SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81)."
+          "note": "SpritePrep_Shopkeeper routes $011E/$0123/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81). $0123: the room scan compares $A0 only and .rooms[9] is $23 (usdasm bank_06.asm:2486; jump table :2535 SpritePrep_NiceThief_WithGift sets $0E80=2). Indoors LyraTalker_Prep keeps the vanilla scan and no Oracle org touches $068BE4-$068C35, so NiceThiefWithGift ($1EEEFA) runs and the Ravio branch of AbyssGbcNpc_Shopkeeper_Draw (hooked at $1EEF1B/$1EEF94, types 0/1 only) is not reached in $0123 (row 624)."
         },
         {
           "when": {
