@@ -713,8 +713,9 @@ OOSR_StairOverrides:
   dw $00BB : db $01 : dw $012F ; Glacia Maiden Threshold (0x0BB stair0 -> 0x12F)
   dw $0028 : db $01 : dw $012A ; Zora Temple Entrance (0x028 stair0 0x139@(30,34) -> 0x12A Rotunda)
   dw $012A : db $00 : dw $012B ; 0x12A Rotunda holewarp chute -> 0x12B Main Drain (when staged)
-  ; 5 reserved expansion slots + terminator (27 bytes)
-  fillbyte $FF : fill 27
+  dw $0134 : db $00 : dw $0130 ; Jabu-Jabu Sanctuary warp pad (0x134 0xFCA -> 0x130 Entry Gullet)
+  ; 4 reserved expansion slots + terminator (22 bytes)
+  fillbyte $FF : fill 22
 
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"
