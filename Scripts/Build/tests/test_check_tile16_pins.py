@@ -157,7 +157,7 @@ class CheckTile16PinsTests(unittest.TestCase):
         expected_ids = {
             # Vanilla Bank $02/$1B open doors, patched Castle gate ($02ACF2), & weather vane
             0x0DB4, 0x0DB5,
-            0x045E, 0x045F, 0x0467, 0x0468,
+            0x04A9, 0x0527, 0x0549, 0x0EEC,
             0x0E24,
             # Overworld/entrances.asm (+ Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door) doorway triggers + OverworldDoorStyles
             # (0x0F98/0x0F99 retired in 214f8aa9f; Wayward R24 matches $0126/$01A9 below arch)

@@ -1141,46 +1141,6 @@
         "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
       ]
     },
-    "45E": {
-      "def": "2e3d1f3d481d491d",
-      "categories": [
-        "bank02_map32_update"
-      ],
-      "policy": "block",
-      "users": [
-        "liftables_palette_fix.asm:$02ACF2"
-      ]
-    },
-    "45F": {
-      "def": "1f7d2e7d495d485d",
-      "categories": [
-        "bank02_map32_update"
-      ],
-      "policy": "block",
-      "users": [
-        "liftables_palette_fix.asm:$02ACF2"
-      ]
-    },
-    "467": {
-      "def": "681d691d581d591d",
-      "categories": [
-        "bank02_map32_update"
-      ],
-      "policy": "block",
-      "users": [
-        "liftables_palette_fix.asm:$02ACF2"
-      ]
-    },
-    "468": {
-      "def": "695d685d595d585d",
-      "categories": [
-        "bank02_map32_update"
-      ],
-      "policy": "block",
-      "users": [
-        "liftables_palette_fix.asm:$02ACF2"
-      ]
-    },
     "476": {
       "def": "ef09e848ef09f808",
       "categories": [
@@ -1225,6 +1185,16 @@
         "Overworld/overlays.asm:.doInit"
       ]
     },
+    "4A9": {
+      "def": "563d563d4a1dfe1c",
+      "categories": [
+        "bank02_map32_update"
+      ],
+      "policy": "block",
+      "users": [
+        "liftables_palette_fix.asm:$02ACF2"
+      ]
+    },
     "4E2": {
       "def": "fdcced4ced4cfdcc",
       "categories": [
@@ -1257,6 +1227,16 @@
         "Overworld/entrances.asm:.crenel_check_right_tile"
       ]
     },
+    "527": {
+      "def": "567d567dfe5c4a5d",
+      "categories": [
+        "bank02_map32_update"
+      ],
+      "policy": "block",
+      "users": [
+        "liftables_palette_fix.asm:$02ACF2"
+      ]
+    },
     "530": {
       "def": "0b1d1b1d0b1d1b1d",
       "categories": [
@@ -1267,6 +1247,16 @@
       "users": [
         "Overworld/overlays.asm:.doInit",
         "ov1E"
+      ]
+    },
+    "549": {
+      "def": "5a1dfe1c6a1dff1c",
+      "categories": [
+        "bank02_map32_update"
+      ],
+      "policy": "block",
+      "users": [
+        "liftables_palette_fix.asm:$02ACF2"
       ]
     },
     "56D": {
@@ -5234,6 +5224,16 @@
       "policy": "block",
       "users": [
         "ov5E"
+      ]
+    },
+    "EEC": {
+      "def": "fe5c5a5dff5c6a5d",
+      "categories": [
+        "bank02_map32_update"
+      ],
+      "policy": "block",
+      "users": [
+        "liftables_palette_fix.asm:$02ACF2"
       ]
     },
     "EF2": {

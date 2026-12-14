@@ -607,6 +607,15 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
         ]
         self.assertEqual(words, expected)
 
+    def test_castle_gate_map32_update_tiles_use_open_frames(self):
+        pc = snes_to_pc(0x02ACF2)
+        words = [int.from_bytes(self.rom[pc + i * 2:pc + i * 2 + 2], "little") for i in range(8)]
+        expected = [
+            0x04A9, 0x0527, 0x0549, 0x0EEC,  # castle doors 2/3 open (shows fully open)
+            0x04A9, 0x0527, 0x0549, 0x0EEC,  # castle doors fully open
+        ]
+        self.assertEqual(words, expected)
+
     def test_ancilla24_gravestone_syncs_bg6_hi_to_sp6_lo_on_ow0f_only(self):
         target = self.labels["Liftables_SyncGraveStonePal"]
         bg6_hi_aux = [0x4110, 0x4552, 0x4994, 0x4DD6, 0x5218, 0x565A, 0x5A9C]
