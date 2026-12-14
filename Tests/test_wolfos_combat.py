@@ -465,6 +465,25 @@ class WolfosHarness:
         self.put(FRAME_CTR, (self.get(FRAME_CTR) + 1) & 0xFF)
 
 
+
+def _dma_sizes(hw_writes):
+    """Byte counts of each channel-0 DMA ($420B = 1) in a (reg, value) write log."""
+    das, sizes = 0, []
+    for reg, val in hw_writes:
+        if reg == 0x4305:
+            das = (das & 0xFF00) | val
+        elif reg == 0x4306:
+            das = (das & 0x00FF) | (val << 8)
+        elif reg == 0x420B and val & 1:
+            sizes.append(das)
+    return sizes
+
+
+# Blanked fast path walks Wolfos_StageSegs: 16 stage bases (stages 12/14 split around the
+# crystal-switch tiles $E4/$E5/$F4/$F5) plus two copies of the frame-1 body tiles to $8C/$9C.
+WOLFOS_FAST_DMA_SIZES = [256] * 12 + [128, 64, 64, 256, 128, 64, 64, 256]
+
+
 class TestWolfosCombat(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -563,8 +582,7 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual([v for reg, v in hb.hw_writes if reg == 0x2100], [], "Blanked fast path must never write $2100!")
         self.assertIn((0x2116, 0x00), hb.hw_writes)
         self.assertIn((0x2117, 0x58), hb.hw_writes)
-        self.assertIn((0x4305, 0x00), hb.hw_writes)
-        self.assertIn((0x4306, 0x10), hb.hw_writes)
+        self.assertEqual(_dma_sizes(hb.hw_writes), WOLFOS_FAST_DMA_SIZES)
         self.assertIn((0x420B, 0x01), hb.hw_writes)
 
         # Variant 3 — Ice Wolfos (Snowpeak $04): OAM Pal 6 C1..C7; INIDISPQ=$80 blanked fast path!
@@ -583,8 +601,7 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual([v for reg, v in h2.hw_writes if reg == 0x2100], [])
         self.assertIn((0x2116, 0x00), h2.hw_writes)
         self.assertIn((0x2117, 0x58), h2.hw_writes)
-        self.assertIn((0x4305, 0x00), h2.hw_writes)
-        self.assertIn((0x4306, 0x10), h2.hw_writes)
+        self.assertEqual(_dma_sizes(h2.hw_writes), WOLFOS_FAST_DMA_SIZES)
         self.assertIn((0x420B, 0x01), h2.hw_writes)
         self.assertEqual(h2.get(WOLFOS_VRAM_STATE), 0x01)
 

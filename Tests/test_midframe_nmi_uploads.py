@@ -556,6 +556,17 @@ class MidframeDmaHarness:
         raise AssertionError("Instruction ceiling in MidframeGuards_NmiDispatch")
 
 
+def _wolfos_expected_vram(art: bytes) -> bytes:
+    """VRAM after a Wolfos load into zeroed VRAM: art tiles $64/$65/$74/$75 (OAM $E4/$E5/$F4/$F5,
+    the Shrine of Courage crystal-switch tiles) are skipped and copied to art tiles $0C/$0D/$1C/$1D."""
+    out = bytearray(art)
+    for src in (0x64, 0x65, 0x74, 0x75):
+        out[src * 32:src * 32 + 32] = bytes(32)
+    for dst, src in ((0x0C, 0x64), (0x0D, 0x65), (0x1C, 0x74), (0x1D, 0x75)):
+        out[dst * 32:dst * 32 + 32] = art[src * 32:src * 32 + 32]
+    return bytes(out)
+
+
 class TestMidframeNmiUploads(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -627,13 +638,17 @@ class TestMidframeNmiUploads(unittest.TestCase):
             cont = h.run_nmi_8b25(gamemode=0x09)
             self.assertEqual(cont, ADDR_NMI_8B50)
             self.assertEqual(h.inidisp_writes, [])
-            self.assertEqual(len(h.dma_transfers), 1)
-            vmadd, _, count = h.dma_transfers[0]
-            self.assertEqual(vmadd, 0x5800 + frame * 0x0080)
-            self.assertEqual(count, 256)
+            # Stages 12/14 skip the crystal-switch tiles $E4/$E5/$F4/$F5 (128 B + 64 B) and
+            # carry the 64 B copies of the frame-1 body tiles to $8C/$8D / $9C/$9D, so every
+            # stage moves exactly 256 B (= the NmiArbiter_TrySpend request).
+            want = {12: [(0x5E00, 128), (0x5E60, 64), (0x58C0, 64)],
+                    14: [(0x5F00, 128), (0x5F60, 64), (0x59C0, 64)]}
+            got = [(v, c) for (v, _, c) in h.dma_transfers]
+            self.assertEqual(got, want.get(frame, [(0x5800 + frame * 0x0080, 256)]))
+            self.assertEqual(sum(c for _, c in got), 256, f"stage {frame} must move 256 B")
 
         self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
-        self.assertEqual(bytes(h.vram[0xB000:0xC000]), ice_4bpp)
+        self.assertEqual(bytes(h.vram[0xB000:0xC000]), _wolfos_expected_vram(ice_4bpp))
 
         # Second spawn in the same cached area does not restart streaming
         h.clear_monitors()
@@ -660,10 +675,11 @@ class TestMidframeNmiUploads(unittest.TestCase):
         h.call_jsl("Test_CallWolfosApply")
 
         self.assertEqual(h.inidisp_writes, [])
-        self.assertEqual(len(h.dma_transfers), 1)
         self.assertEqual(h.dma_transfers[0][0], 0x5800)
-        self.assertEqual(h.dma_transfers[0][2], 4096)
-        self.assertEqual(bytes(h.vram[0xB000:0xC000]), ice_4bpp)
+        # 16 stage bases + 4 split/copy segments, 4096 - 128 (skipped) + 128 (copies) bytes
+        self.assertEqual(len(h.dma_transfers), 20)
+        self.assertEqual(sum(c for (_, _, c) in h.dma_transfers), 4096)
+        self.assertEqual(bytes(h.vram[0xB000:0xC000]), _wolfos_expected_vram(ice_4bpp))
         self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
 
     def test_d8boss_loadgfx_restores_inidispq_and_clears_nmi_state(self) -> None:

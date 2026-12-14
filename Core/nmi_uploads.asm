@@ -346,13 +346,13 @@ endif
     Wolfos_NmiUpload:
     {
       LDA.b $1B : BNE .indoors_key
-        LDA.l Wolfos_LastArea : CMP.b $8A : BNE .abort
-        LDA.l Wolfos_LastInd  : BNE .abort
+        LDA.l Wolfos_LastArea : CMP.b $8A : BEQ + : BRL .abort : +
+        LDA.l Wolfos_LastInd  : BEQ + : BRL .abort : +
         BRA .key_ok
       .indoors_key
-        LDA.l Wolfos_LastArea : CMP.b $A0 : BNE .abort
+        LDA.l Wolfos_LastArea : CMP.b $A0 : BEQ + : BRL .abort : +
         LDA.b $A1 : AND.b #$01 : ORA.b #$80
-        CMP.l Wolfos_LastInd : BNE .abort
+        CMP.l Wolfos_LastInd : BEQ + : BRL .abort : +
       .key_ok
       if defined("NMI_ARBITER_DEFINED")
         REP #$20 : LDA.w #256 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
@@ -361,18 +361,34 @@ endif
         +
       endif
 
+      ; Each stage runs the Wolfos_StageSegs entries tagged with its stage number,
+      ; found via Wolfos_StageIdx (no table scan). Every stage moves exactly 256 B in
+      ; one to three DMAs (stages 12/14 skip the crystal-switch tiles $E4/$E5/$F4/$F5
+      ; and add the 64 B copies to $8C../$9C..; see wolfos.asm). X=16 on entry.
+      PHX
       REP #$20
-      LDA.l Wolfos_VramState : AND.w #$000F
-      XBA
-      PHA
-      CLC : ADC.w #Wolfos_Art4bpp : STA.w $4302
-      PLA : LSR : CLC : ADC.w #$5800 : STA.w $2116
+      LDA.l Wolfos_VramState : AND.w #$000F : PHA   ; stage on stack (1,S)
+      ASL : TAX
+      LDA.l Wolfos_StageIdx, X : TAX
       LDA.w #$1801 : STA.w $4300
-      LDA.w #$0100 : STA.w $4305
       SEP #$20
       LDA.b #$80 : STA.w $2115
       LDA.b #Wolfos_Art4bpp>>16 : STA.w $4304
-      LDA.b #$01 : STA.w $420B
+    .seg_loop
+      REP #$20
+      LDA.l Wolfos_StageSegs, X : CMP $01,S : BNE .seg_done
+        LDA.l Wolfos_StageSegs+2, X : STA.w $4302
+        LDA.l Wolfos_StageSegs+4, X : STA.w $2116
+        LDA.l Wolfos_StageSegs+6, X : STA.w $4305
+        SEP #$20
+        LDA.b #$01 : STA.w $420B
+        REP #$20
+        TXA : CLC : ADC.w #$0008 : TAX
+        BRA .seg_loop
+    .seg_done
+      PLA                                             ; M=16 here (pops the stage word)
+      SEP #$20
+      PLX
 
       LDA.l Wolfos_VramState : INC A
       CMP.b #$90 : BCC .more
