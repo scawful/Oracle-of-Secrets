@@ -85,7 +85,12 @@ Sprite_LeverSwitch_Prep_Ordinary:
     .selector_ready
   endif
 
+  CPY.b #!D6ExpressLever_Subtype : BNE .channel_lever
+    JSL D6CrewSystems_ExpressLeverPrep
+    BRA .action_ready
+  .channel_lever
   LDA.w SwitchRam, Y : STA.w SprAction, X : STA.w SprFrame, X
+  .action_ready
   LDA.b #$00 : STA.w SprTileDie, X
   STZ.w SprBulletproof, X
 
@@ -146,13 +151,17 @@ Sprite_LeverSwitch_Main:
     RTS
   }
 
+  ; D6 express lever ($87 east apron, subtype !D6ExpressLever_Subtype).
+  ; Dungeons/d6_crew_systems.asm owns its state (D6CrewFlags bit4). Before
+  ; the Brakeman rescue a hit buzzes and the lever stays off.
   SpeedSwitchOff:
   {
     %PlayAnimation(0,0,4)
-    JSL Sprite_CheckDamageFromPlayer : BCC .NoDamage
-      LDA.b #$25 : STA $012F
-      LDA.b #$01 : STA $36
-      %GotoAction(3)
+    LDA.w SprTimerA, X : BNE .NoDamage
+      JSL Sprite_CheckDamageFromPlayer : BCC .NoDamage
+        LDA #$10 : STA.w SprTimerA, X
+        JSL D6CrewSystems_ExpressLeverOn : BCC .NoDamage
+        %GotoAction(3)
     .NoDamage
     RTS
   }
@@ -160,10 +169,11 @@ Sprite_LeverSwitch_Main:
   SpeedSwitchOn:
   {
     %PlayAnimation(1,1,4)
-    JSL Sprite_CheckDamageFromPlayer : BCC .NoDamage
-      LDA #$25 : STA $012F
-      STZ.w $36
-      %GotoAction(2)
+    LDA.w SprTimerA, X : BNE .NoDamage
+      JSL Sprite_CheckDamageFromPlayer : BCC .NoDamage
+        LDA #$10 : STA.w SprTimerA, X
+        JSL D6CrewSystems_ExpressLeverOff
+        %GotoAction(2)
     .NoDamage
     RTS
   }

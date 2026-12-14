@@ -257,17 +257,21 @@ class TestGoronD6Integration(unittest.TestCase):
         self.assertEqual(f.get(0x7E0241), 0x00)
         self.assertEqual(f.get(0x7E012F), 0x25)
 
-        # SpeedSwitch: Action 2 -> 3 sets $36=1, Action 3 -> 2 clears $36=0
+        # Express lever (actions 2/3): D6CrewSystems decides; this mask-only
+        # fixture stubs it to refuse, so 2 stays 2 with the cooldown set.
+        # 3 -> 2 always turns it off. $36 is never written (shared scratch).
+        # The real engage path is Tests/test_d6_express_payoff.py.
         f.put(0x0DF0, 0x00)
         f.put(0x0D80, 0x02)
-        f.put(0x7E0036, 0x00)
-        _call_jsl(f, "Goron_HitAtPoint_TestLong", a=4, dbr=0x7E)
-        self.assertEqual(f.get(0x0D80), 0x03)
-        self.assertEqual(f.get(0x7E0036), 0x01)
-        f.put(0x0DF0, 0x00)
+        f.put(0x7E0036, 0x5A)
         _call_jsl(f, "Goron_HitAtPoint_TestLong", a=4, dbr=0x7E)
         self.assertEqual(f.get(0x0D80), 0x02)
-        self.assertEqual(f.get(0x7E0036), 0x00)
+        self.assertEqual(f.get(0x0DF0), 0x10)
+        f.put(0x0DF0, 0x00)
+        f.put(0x0D80, 0x03)
+        _call_jsl(f, "Goron_HitAtPoint_TestLong", a=4, dbr=0x7E)
+        self.assertEqual(f.get(0x0D80), 0x02)
+        self.assertEqual(f.get(0x7E0036), 0x5A)
 
         # Bombchu targets in $00D7 and $00D9 must NOT toggle
         for chu_room in (0x00D7, 0x00D9):

@@ -1113,6 +1113,8 @@ D6CrewFlags               = $7EF448
   !D6Crew_F1Rescued       = $02 ; Quarry Brakeman freed in $87 -> hub lever ch3
   !D6Crew_B1Rescued       = $04 ; Lift Engineer freed in $B8
   !D6Crew_B2Rescued       = $08 ; Blast Veteran freed in $D7
+  !D6Crew_ExpressOn       = $10 ; $87 express lever engaged (needs bit1): Track 3 runs fast
+!D6ExpressLever_Subtype   = $1E ; Mineswitch subtype for that lever (not a SwitchRam channel; low bits 7 = overlord)
 ; Red Rock region quests ($7EF449), decisions.org 2026-12-05 "Garo Outpost ... Biggoron".
 ; Inside FreeBlock_Dreams and the five-page checksummed save; zero on new files.
 RedRockQuestFlags         = $7EF449

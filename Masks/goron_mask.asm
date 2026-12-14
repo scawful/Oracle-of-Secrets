@@ -1222,22 +1222,30 @@ Goron_HitMineswitch_Near:
   LDA.w !GORON_SPR_SUBTYPE, Y : TAX
   LDA.b #$01 : STA.w !GORON_SWITCH_RAM, X
   STA.w SprAction, Y : STA.w !GORON_SPR_FRAME, Y
-  BRA .finish_sfx
+  BRA .finish_channel
 
 .on_to_off
   LDA.w !GORON_SPR_SUBTYPE, Y : TAX
   LDA.b #$00 : STA.w !GORON_SWITCH_RAM, X
   STA.w SprAction, Y : STA.w !GORON_SPR_FRAME, Y
+
+.finish_channel
   BRA .finish_sfx
 
 .speed_to_on
-  LDA.b #$01 : STA.b $36
+  ; D6 express lever: a punch is an accepted hit, same as the sword
+  ; (Dungeons/d6_crew_systems.asm plays the chime or the refusal buzz).
+  LDA.b #$10 : STA.w SprTimerA, Y
+  JSL D6CrewSystems_ExpressLeverOn : BCC .speed_done
   LDA.b #$03 : STA.w SprAction, Y
-  BRA .finish_sfx
+  LDA.b #$01 : STA.w !GORON_SPR_FRAME, Y
+.speed_done
+  RTS
 
 .speed_to_off
-  STZ.b $36
+  JSL D6CrewSystems_ExpressLeverOff
   LDA.b #$02 : STA.w SprAction, Y
+  LDA.b #$00 : STA.w !GORON_SPR_FRAME, Y
 
 .finish_sfx
   LDA.b #$10 : STA.w SprTimerA, Y

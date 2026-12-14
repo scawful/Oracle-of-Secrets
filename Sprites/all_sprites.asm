@@ -585,6 +585,9 @@ org Bank79SpriteOverflow_HelmetChuchuEnd ; @manifest-org-bank=$79
   %log_start("goron_d6_crew", !LOG_SPRITES)
   incsrc "Sprites/NPCs/goron_d6_crew.asm"
   %log_end("goron_d6_crew", !LOG_SPRITES)
+  %log_start("d6_crew_systems", !LOG_SPRITES)
+  incsrc "Dungeons/d6_crew_systems.asm"
+  %log_end("d6_crew_systems", !LOG_SPRITES)
 if !ENABLE_D8_FARORE_GRAPHICS == 1
   !SHRINE_POWER_DARKNUT_GFX = 1 ; both indoor load paths chain through this wrapper
   incsrc "Sprites/Enemies/shrine_power_darknut_gfx.asm"

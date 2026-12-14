@@ -557,6 +557,7 @@ Sprite_Minecart_Main:
 
     JSR InitMovement
     JSL D6Cart_ApproachSpeed
+    JSL D6Cart_ExpressSpeed
 
     JSL Sprite_MoveVert
 
@@ -593,6 +594,7 @@ Sprite_Minecart_Main:
 
     JSR InitMovement
     JSL D6Cart_HaulSpeed
+    JSL D6Cart_ExpressSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -622,6 +624,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveSouth_Coast
 
     JSR InitMovement
+    JSL D6Cart_ExpressSpeed
 
     JSL Sprite_MoveVert
 
@@ -657,6 +660,7 @@ Sprite_Minecart_Main:
 
     JSR InitMovement
     JSL D6Cart_HaulSpeed
+    JSL D6Cart_ExpressSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -2583,6 +2587,38 @@ D6Cart_ApproachSpeed:
 
   .restore
   SEP #$20
+  .done
+  RTL
+}
+
+; D6 Brakeman express (Dungeons/d6_crew_systems.asm, D6.md item 1). With the
+; Brakeman rescued and the $87 express lever engaged, a ridden Track 3 cart
+; runs at twice the ordinary speed in $88 and $87, in every direction, so the
+; long ride past the island visibly takes half the time. 6 px/frame stays
+; under the 8 px track cell, so no stop, corner or junction is skipped.
+; Called after the move action has loaded its speed. Coasting carts and
+; every other track keep their speed. Entry/exit M=8 X=8, X = cart slot.
+!D6CartExpressSpeed = 96          ; 6 px/frame
+D6Cart_ExpressSpeed:
+{
+  LDA.b $1B : BEQ .done
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$87 : BEQ .room
+  CMP.b #$88 : BNE .done
+  .room
+  LDA.w SprSubtype, X : CMP.b #$03 : BNE .done
+  LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ .done
+  JSL D6CrewSystems_ExpressActive : BCC .done
+  LDA.w SprMiscB, X : BEQ .north
+  CMP.b #$01 : BEQ .east
+  CMP.b #$02 : BEQ .south
+    LDA.b #-!D6CartExpressSpeed : STA.w SprXSpeed, X : RTL
+  .north
+    LDA.b #-!D6CartExpressSpeed : STA.w SprYSpeed, X : RTL
+  .east
+    LDA.b #!D6CartExpressSpeed : STA.w SprXSpeed, X : RTL
+  .south
+    LDA.b #!D6CartExpressSpeed : STA.w SprYSpeed, X
   .done
   RTL
 }
