@@ -2085,6 +2085,7 @@ endif ; [ACT1_REDROCK_GATE_REMOVE]
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick|$800000
 endif
+  JSL D7Galleon_OverworldTick|$800000
 if defined("LYRA_SEA_QUESTS_DEFINED")
   JSL LyraQuests_FrameTick|$800000
 endif

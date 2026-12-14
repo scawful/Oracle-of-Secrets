@@ -425,6 +425,9 @@ incsrc "Sprites/Enemies/darknut_weapon_hitbox.asm"
 ; full: the occupancy check is emitted in Items/all_items.asm (bank $2B).
 incsrc "Sprites/Objects/minecart_shared_stop.asm"
 
+; D7 Dread Galleon exterior approach (boarding camera + boat_obj restore).
+incsrc "Overworld/d7_galleon_approach.asm"
+
 assert pc() <= $320000, "Bank $31 sprite region overflow"
 assert pc() >= $318000, "Bank $31 sprite code left its bank (org without pushpc/pullpc?)"
 print "Bank31 Free Space: ", dec($320000-pc()), " bytes"

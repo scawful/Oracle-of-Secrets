@@ -41,6 +41,8 @@ BossReinject:             skip 1  ; $7E1EA7 fairy revive in room $00: bosses re-
 FinaleBeat:               skip 1  ; $7E1EA8 0 Kydreeok not dead yet, N>1 placeholder beat counting down, 1 Ganondorf may spawn
 WallSel_Buffer:           skip 32 ; $7E1EA9-$7E1EC8 Dungeons/wall_profile_selector.asm span window (read via $01:1EA9 mirror)
 SongTintContext:          skip 2  ; $7E1EC9 $1B and area ($8A) or room ($A0) the tint started in
+GalleonBoard_VramState:   skip 1  ; $7E1ECB D7 boarding boat_obj restore: $80..$9F = NMI DMA step, else idle (Overworld/d7_galleon_approach.asm)
+GalleonTour_Timer:        skip 1  ; $7E1ECC D7 first-landing hull pan frames left (0 = idle)
 assert pc() <= $7E1F00, "Core/symbols.asm WRAM block overflows free RAM $7E1E70-$7E1EFF"
 }
 base off
