@@ -97,6 +97,8 @@ def _build_fixture() -> tuple[bytes, dict[str, int]]:
 
         # Vanilla preimages checked by asserts in overlays.asm and impa.asm
         put_bytes(0x1BCAC4, bytes.fromhex("8D E4 02 8D C1 0F 8D 10 07 3A 0A AA FC BA CA 6B"))
+        # $079657: LinkState_Swimming .not_diving STZ.b $3A : STZ.b $3C (overlays.asm:1663)
+        put_bytes(0x079657, bytes.fromhex("64 3A 64 3C"))
         put_bytes(0x05ED50, bytes.fromhex("A9 01 8F CC F3 7E"))
         # Vanilla Zelda_AtSanctuary ($05EE0C..$05EE4A)
         put_bytes(
@@ -194,6 +196,7 @@ org $30FE94 : Sprite_HyruleDream_Prep: RTS
 org $30FE95 : Sprite_HyruleDream_Draw: RTS
 org $30FE96 : Sprite_HyruleDream_Main: RTS
 org $30FE98 : Sprite_MoveVert: RTL
+org $30FE9A : GanondorfKeep_IsWon: CLC : RTL ; Overworld/ganondorf_keep_gate.asm (overlays.asm:1162)
 
 ; Wrapper to invoke vanilla Zelda_AtSanctuary ($05EE0C) via JSL
 org $05FF00

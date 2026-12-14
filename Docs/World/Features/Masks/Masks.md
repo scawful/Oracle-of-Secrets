@@ -28,7 +28,7 @@ Reference for Link's transformation masks, forms, and Wardrobe outfits on `maste
 | `$0C` | **Frog Mask** | Slot 8 | `FrogMaskOwned` (`$7EF467`) | Yes (+ Tongue Lash) | **Unplaced** (`Masks/extra_masks.asm`, Bank `$7C`, mouth-anchored elastic tongue) |
 | `$0D` | **Fierce Deity Mask** | Slot 9 | `FierceDeityMaskOwned` (`$7EF468`) | Yes (+ 8 MP Helix Spin) | **Unplaced** (`Masks/extra_masks.asm`, Bank `$7D`, 360° Helix Tempest Spin + 4 radial beams) |
 
-*(Grid **Slot 5** is the **Stone Mask / Magic Cape** [`$7EF350`, `$19`], granted by the Happy Mask Salesman in `Rm 0x11F`. **King of Red Lions** sailing mount is tracked separately via `KORL_Unlocked` `$7EF439`, unlocked alongside Sea Zora Flippers in `Sprites/NPCs/zora.asm`.)*
+*(Grid **Slot 5** is the **Stone Mask / Magic Cape** [`$7EF350`, `$19`], granted by the Happy Mask Salesman in `Rm 0x11F`. **King of Red Lions** sailing mount is tracked separately via `KORL_Unlocked` `$7EF439` bit 0, granted at Farore's post-D7 Lyra Ship meeting in `Dungeons/d7_cove_ship.asm` via `KORL_GrantUnlock` in `Items/korl_unlock.asm`.)*
 
 ## 3. Equippable Mask Abilities
 

@@ -32,10 +32,12 @@
 ;        CustomRods ($7EF351) != 0 (compensates for Item $18 writing Fishing Rod;
 ;        preserves $7EF351 for Maple -> Portal Rod).
 ;   3. Song of Time / Song of Secrets ($7EF34C -> >= $06) + SkySoaringLearned ($7EF3B2 = $A5):
-;      - Grant ONLY when Flute ($7EF34C) >= $04 (Song of Soaring or later learned)
+;      - Grant ONLY when six essences are earned (Crystals $7EF37A & #$77 == #$77,
+;        D1-D6) AND Song of Soaring ($03) is learned (Ocarina_SongLearned_Long)
 ;        AND in Rm $0012 (Hall of Secrets), OW $23 (Wayward Village), or
-;        $8A >= #$80 (< $C0, Lyra/Sky). Ensures SkySoaringLearned=$A5 and
-;        raises Flute to at least $06 without downgrading $07.
+;        $8A >= #$80 (< $C0, Lyra/Sky). Ensures SkySoaringLearned=$A5, grants
+;        Ocarina songs $04/$05 (if enabled), and raises Flute to at least $06
+;        without downgrading $07.
 ;   4. Bow Lv1 ($7EF340 = $01, plus >= 10 Arrows $7EF377 if 0):
 ;      - Grant ONLY when Bow ($7EF340) == 0 AND (Pendants != 0 OR Crystals != 0).
 ;        Never downgrades Silver Bow ($03/$04).
@@ -208,7 +210,7 @@ Beta1_EvalOutdoorRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     JSR Beta1_GrantByrnaIfRod
 
   .chk_songs
-  ; Rule 3 (OW): OW $23 or Special OW ($8A in $80..$BF) + Flute >= $04 -> Songs 4-5 + SkySoaring
+  ; Rule 3 (OW): OW $23 or Special OW ($8A in $80..$BF) + 6 essences ($77) & Soaring ($03) -> Songs 4-5 + SkySoaring
   LDA.b $8A : CMP.b #$23 : BEQ .songs_loc_ok
   CMP.b #$80 : BCC .chk_abyss_shield
   CMP.b #$C0 : BCS .chk_abyss_shield
