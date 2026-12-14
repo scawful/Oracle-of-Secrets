@@ -1967,9 +1967,10 @@ HelixTempest_CycloneAoE_Near:
 
 .not_proj
   LDA.w SprRecoil, Y : BEQ + : BRL .next : +
-  LDA.w SprType, Y : EOR.b #$8A : ORA.w $0E90, Y : BEQ .next ; row 585: spare the room-placed spike block
+  LDA.w SprType, Y : EOR.b #$8A : ORA.w $0E90, Y : BEQ .spared ; row 585: spare the room-placed spike block
   LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
     JSL HelixTempest_HitCrystal_Long|$800000
+.spared
     BRA .next
 .not_sw
   CMP.b #$D8 : BCS .next
