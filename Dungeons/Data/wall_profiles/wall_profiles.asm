@@ -3265,7 +3265,6 @@ WallSel_SyncStyleTileAttr:
   CMP.b #$A7 : BEQ .sync_tt_body_9
   CMP.b #$A4 : BEQ .sync_tt_body_9
   CMP.b #$9D : BEQ .sync_tt_body_9
-  CMP.b #$9F : BEQ .sync_tt_body_9
   CMP.b #$8C : BEQ .sync_tt_body_9
   CMP.b #$8D : BEQ .sync_tt_body_9
   CMP.b #$8E : BEQ .sync_tt_body_9
@@ -3357,12 +3356,51 @@ WallSel_SyncStyleTileAttr:
   PLX
   RTL
 .sync_tt_next_11
-  CMP.b #$A2 : BEQ .sync_tt_body_12
-  CMP.b #$A8 : BEQ .sync_tt_body_12
-  CMP.b #$A0 : BEQ .sync_tt_body_12
-  CMP.b #$A1 : BEQ .sync_tt_body_12
-  BRL .sync_tt_next_12
-.sync_tt_body_12
+  CMP.b #$9F : BEQ + : BRL .sync_tt_next_12 : +
+  PHX
+  LDA.b #$00
+  STA.l $7EFE00+$056
+  STA.l $7EFE00+$05A
+  LDA.b #$01
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$043,X : DEX : BPL -
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$048
+  STA.l $7EFE00+$04C
+  STA.l $7EFE00+$04F
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$052,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$057,X : DEX : BPL -
+  STA.l $7EFE00+$05B
+  STA.l $7EFE00+$05C
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$05F,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$064,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$069,X : DEX : BPL -
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$06F,X : DEX : BPL -
+  STA.l $7EFE00+$07F
+  STA.l $7EFE00+$0C0
+  STA.l $7EFE00+$0C2
+  PLX
+  RTL
+.sync_tt_next_12
+  CMP.b #$A2 : BEQ .sync_tt_body_13
+  CMP.b #$A8 : BEQ .sync_tt_body_13
+  CMP.b #$A0 : BEQ .sync_tt_body_13
+  CMP.b #$A1 : BEQ .sync_tt_body_13
+  BRL .sync_tt_next_13
+.sync_tt_body_13
   PHX
   LDA.b #$00
   STA.l $7EFE00+$049
@@ -3403,8 +3441,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0A6,X : DEX : BPL -
   PLX
   RTL
-.sync_tt_next_12
-  CMP.b #$9A : BEQ + : BRL .sync_tt_next_13 : +
+.sync_tt_next_13
+  CMP.b #$9A : BEQ + : BRL .sync_tt_next_14 : +
   PHX
   LDA.b #$00
   STA.l $7EFE00+$00B
@@ -3464,8 +3502,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$07F
   PLX
   RTL
-.sync_tt_next_13
-  CMP.b #$9B : BEQ + : BRL .sync_tt_next_14 : +
+.sync_tt_next_14
+  CMP.b #$9B : BEQ + : BRL .sync_tt_next_15 : +
   PHX
   LDA.b #$00
   LDX.b #$03
@@ -3510,8 +3548,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$063
   PLX
   RTL
-.sync_tt_next_14
-  CMP.b #$8B : BEQ + : BRL .sync_tt_next_15 : +
+.sync_tt_next_15
+  CMP.b #$8B : BEQ + : BRL .sync_tt_next_16 : +
   PHX
   LDA.b #$00
   STA.l $7EFE00+$040
@@ -3572,8 +3610,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$07D
   PLX
   RTL
-.sync_tt_next_15
-  CMP.b #$A5 : BEQ + : BRL .sync_tt_next_16 : +
+.sync_tt_next_16
+  CMP.b #$A5 : BEQ + : BRL .sync_tt_next_17 : +
   PHX
   LDA.b #$00
   STA.l $7EFE00+$0A8
@@ -3589,8 +3627,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0B8
   PLX
   RTL
-.sync_tt_next_16
-  CMP.b #$85 : BEQ + : BRL .sync_tt_next_17 : +
+.sync_tt_next_17
+  CMP.b #$85 : BEQ + : BRL .sync_tt_next_18 : +
   PHX
   LDA.b #$00
   STA.l $7EFE00+$03D
@@ -3689,8 +3727,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$06A
   PLX
   RTL
-.sync_tt_next_17
-  CMP.b #$A3 : BEQ + : BRL .sync_tt_next_18 : +
+.sync_tt_next_18
+  CMP.b #$A3 : BEQ + : BRL .sync_tt_next_19 : +
   PHX
   LDA.b #$00
   STA.l $7EFE00+$0CB
@@ -3721,7 +3759,7 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0F1
   PLX
   RTL
-.sync_tt_next_18
+.sync_tt_next_19
   RTL
 assert pc() <= $62D800, "WallSel_RoomSyncStyle exceeded $62C800-$62D7FF"
 pullpc
