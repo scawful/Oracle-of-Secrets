@@ -15,7 +15,6 @@ confirmation` per repo verification policy.
 """
 from __future__ import annotations
 
-import re
 import struct
 import subprocess
 import sys
@@ -38,26 +37,45 @@ def snes_to_pc(addr: int) -> int:
 class OOSR16BitStairsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.asar = pb1.find_asar()
-        cls.base_rom = pb1.find_base_rom_readonly()
-        cls.z3ed = pb1.find_z3ed()
         cls.lib = pb1.get_lakesnes_lib()
-        if not cls.asar or not cls.base_rom:
-            raise unittest.SkipTest("asar or base ROM missing")
-
+        cls._shadow_td = None
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-oosr-stairs-")
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "oosr_stairs.sfc"
-        cls.sym_path = tdir / "oosr_stairs.sym"
-        stdout, shadow, shadow_td = oosx._shadow_assemble(
-            cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
-        )
-        cls._shadow_td = shadow_td
-        cls.shadow_dir = shadow
+        try:
+            prebuilt = oosx._resolve_prebuilt_rom_and_sym()
+            if prebuilt is not None:
+                cls.rom_path, cls.sym_path = prebuilt
+                cls.shadow_dir = ROOT
+                cls.build_stdout = ""
+                cls.build_log_path = oosx._resolve_prebuilt_build_log(cls.rom_path)
+                cls.rom_bytes = cls.rom_path.read_bytes()
+                cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+                return
 
-        cls.build_stdout = stdout
-        cls.rom_bytes = cls.rom_path.read_bytes()
-        cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+            cls.asar = pb1.find_asar()
+            cls.base_rom = oosx._find_shadow_base_rom()
+            cls.z3ed = oosx._find_z3ed_for_shadow()
+            if not cls.asar or not cls.base_rom:
+                raise unittest.SkipTest("asar or base ROM missing")
+
+            tdir = Path(cls._tmp.name)
+            cls.rom_path = tdir / "oosr_stairs.sfc"
+            cls.sym_path = tdir / "oosr_stairs.sym"
+            stdout, shadow, shadow_td = oosx._shadow_assemble(
+                cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
+            )
+            cls._shadow_td = shadow_td
+            cls.shadow_dir = shadow
+            cls.build_stdout = stdout
+            cls.build_log_path = None
+            cls.rom_bytes = cls.rom_path.read_bytes()
+            cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+        except BaseException:
+            if cls._shadow_td is not None:
+                cls._shadow_td.cleanup()
+                cls._shadow_td = None
+            cls._tmp.cleanup()
+            cls._tmp = None
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -85,21 +103,22 @@ class OOSR16BitStairsTests(unittest.TestCase):
             self.assertEqual(self.rom_bytes[p + 4 : p + 6], b"\xEA\xEA", f"expected NOP #2 at ${site:06X}")
 
         raw_sym = self.sym_path.read_text(encoding="utf-8")
-        norm_sym = re.sub(r"(?:/private)?/var/folders/[^ ]+?/src/", str(ROOT.resolve()) + "/", raw_sym)
+        norm_sym = oosx._normalize_sym_source_files(raw_sym, ROOT, (self.shadow_dir,))
         nsym = Path(self._tmp.name) / "norm.sym"
         nsym.write_text(norm_sym, encoding="utf-8")
-        shadow_sym = re.sub(r"(?:/private)?/var/folders/[^ ]+?/src/", "", raw_sym)
-        ssym = Path(self._tmp.name) / "shadow_norm.sym"
-        ssym.write_text(shadow_sym, encoding="utf-8")
-        log_p = Path(self._tmp.name) / "build.log"
-        log_p.write_text(self.build_stdout, encoding="utf-8")
-        for cmd in (
+        checks = [
             [sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(nsym)],
             [sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(nsym)],
-            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(ssym), "--root", str(self.shadow_dir.resolve())],
+            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(nsym), "--root", str(self.shadow_dir.resolve())],
             [sys.executable, str(ROOT / "Scripts/Build/verify_feature_flags.py"), "--strict"],
-            [sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"), "--log", str(log_p)],
-        ):
+        ]
+        log_p = self.build_log_path
+        if log_p is None and self.build_stdout:
+            log_p = Path(self._tmp.name) / "build.log"
+            log_p.write_text(self.build_stdout, encoding="utf-8")
+        if log_p is not None and log_p.is_file():
+            checks.append([sys.executable, str(ROOT / "Scripts/Build/bank_headroom.py"), "--log", str(log_p)])
+        for cmd in checks:
             r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{cmd[1]} failed:\n{r.stdout}\n{r.stderr}")
 

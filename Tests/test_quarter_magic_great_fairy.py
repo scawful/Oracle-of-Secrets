@@ -29,37 +29,41 @@ HUD_HALF_MAGIC_ADDR = 0x7EC72A
 class QuarterMagicGreatFairyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        import os
-
         cls.lib = pb1.get_lakesnes_lib()
-        env_rom = os.environ.get("OOS_TEST_ROM")
-        env_sym = os.environ.get("OOS_TEST_SYM")
-        if env_rom and env_sym and Path(env_rom).is_file() and Path(env_sym).is_file():
-            cls._tmp = None
-            cls._shadow_td = None
-            cls.rom_path = Path(env_rom)
-            cls.sym_path = Path(env_sym)
+        cls._tmp = None
+        cls._shadow_td = None
+        prebuilt = oosx._resolve_prebuilt_rom_and_sym()
+        if prebuilt is not None:
+            cls.rom_path, cls.sym_path = prebuilt
             cls.rom_bytes = cls.rom_path.read_bytes()
             cls.labels = pb1.parse_wla_symbols(cls.sym_path)
             return
 
         cls.asar = pb1.find_asar()
-        cls.base_rom = pb1.find_base_rom_readonly()
-        cls.z3ed = pb1.find_z3ed()
+        cls.base_rom = oosx._find_shadow_base_rom()
+        cls.z3ed = oosx._find_z3ed_for_shadow()
         if not cls.asar or not cls.base_rom:
             raise unittest.SkipTest("asar or base ROM missing")
 
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-qmagic-")
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "qmagic.sfc"
-        cls.sym_path = tdir / "qmagic.sym"
-        stdout, shadow, shadow_td = oosx._shadow_assemble(
-            cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
-        )
-        cls._shadow_td = shadow_td
-        cls.build_stdout = stdout
-        cls.rom_bytes = cls.rom_path.read_bytes()
-        cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+        try:
+            tdir = Path(cls._tmp.name)
+            cls.rom_path = tdir / "qmagic.sfc"
+            cls.sym_path = tdir / "qmagic.sym"
+            stdout, shadow, shadow_td = oosx._shadow_assemble(
+                cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
+            )
+            cls._shadow_td = shadow_td
+            cls.build_stdout = stdout
+            cls.rom_bytes = cls.rom_path.read_bytes()
+            cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+        except BaseException:
+            if cls._shadow_td is not None:
+                cls._shadow_td.cleanup()
+                cls._shadow_td = None
+            cls._tmp.cleanup()
+            cls._tmp = None
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:

@@ -16,8 +16,6 @@ Verifies:
 """
 from __future__ import annotations
 
-import os
-import re
 import struct
 import subprocess
 import sys
@@ -43,34 +41,43 @@ class OOSRDoorOverridesTests(unittest.TestCase):
         cls.lib = pb1.get_lakesnes_lib()
         cls._shadow_td = None
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-oosr-doors-")
-        env_rom = os.environ.get("OOS_COMPILED_ROM") or os.environ.get("OOS_D4_PROTO_ROM")
-        env_sym = os.environ.get("OOS_COMPILED_SYM") or os.environ.get("OOS_D4_PROTO_SYM")
-        if env_rom and env_sym and Path(env_rom).is_file() and Path(env_sym).is_file():
-            cls.rom_path = Path(env_rom)
-            cls.sym_path = Path(env_sym)
-            cls.shadow_dir = ROOT
-            cls.build_stdout = ""
+        try:
+            prebuilt = oosx._resolve_prebuilt_rom_and_sym(
+                extra_rom_vars=("OOS_COMPILED_ROM", "OOS_D4_PROTO_ROM"),
+                extra_sym_vars=("OOS_COMPILED_SYM", "OOS_D4_PROTO_SYM"),
+            )
+            if prebuilt is not None:
+                cls.rom_path, cls.sym_path = prebuilt
+                cls.shadow_dir = ROOT
+                cls.build_stdout = ""
+                cls.rom_bytes = cls.rom_path.read_bytes()
+                cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+                return
+
+            cls.asar = pb1.find_asar()
+            cls.base_rom = oosx._find_shadow_base_rom()
+            cls.z3ed = oosx._find_z3ed_for_shadow()
+            if not cls.asar or not cls.base_rom:
+                raise unittest.SkipTest("asar or base ROM missing")
+
+            tdir = Path(cls._tmp.name)
+            cls.rom_path = tdir / "oosr_doors.sfc"
+            cls.sym_path = tdir / "oosr_doors.sym"
+            stdout, shadow, shadow_td = oosx._shadow_assemble(
+                cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
+            )
+            cls._shadow_td = shadow_td
+            cls.shadow_dir = shadow
+            cls.build_stdout = stdout
             cls.rom_bytes = cls.rom_path.read_bytes()
             cls.labels = pb1.parse_wla_symbols(cls.sym_path)
-            return
-
-        cls.asar = pb1.find_asar()
-        cls.base_rom = pb1.find_base_rom_readonly()
-        cls.z3ed = pb1.find_z3ed()
-        if not cls.asar or not cls.base_rom:
-            raise unittest.SkipTest("asar or base ROM missing")
-
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "oosr_doors.sfc"
-        cls.sym_path = tdir / "oosr_doors.sym"
-        stdout, shadow, shadow_td = oosx._shadow_assemble(
-            cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
-        )
-        cls._shadow_td = shadow_td
-        cls.shadow_dir = shadow
-        cls.build_stdout = stdout
-        cls.rom_bytes = cls.rom_path.read_bytes()
-        cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+        except BaseException:
+            if cls._shadow_td is not None:
+                cls._shadow_td.cleanup()
+                cls._shadow_td = None
+            cls._tmp.cleanup()
+            cls._tmp = None
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -135,12 +142,9 @@ class OOSRDoorOverridesTests(unittest.TestCase):
 
         # Overlap checks
         raw_sym = self.sym_path.read_text(encoding="utf-8")
-        norm_sym = re.sub(r"(?:/private)?/var/folders/[^ ]+?/src/", str(ROOT.resolve()) + "/", raw_sym)
+        norm_sym = oosx._normalize_sym_source_files(raw_sym, ROOT, (self.shadow_dir,))
         nsym = Path(self._tmp.name) / "norm.sym"
         nsym.write_text(norm_sym, encoding="utf-8")
-        shadow_sym = re.sub(r"(?:/private)?/var/folders/[^ ]+?/src/", "", raw_sym)
-        ssym = Path(self._tmp.name) / "shadow_norm.sym"
-        ssym.write_text(shadow_sym, encoding="utf-8")
         for cmd in (
             [sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(nsym)],
             [sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(nsym)],
@@ -149,7 +153,7 @@ class OOSRDoorOverridesTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, f"{cmd[1]} failed:\n{r.stdout}\n{r.stderr}")
         # Verify zero org byte-span overlaps in OOSR/D4 banks ($50, $64, $6C, $6F)
         r_org = subprocess.run(
-            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(ssym), "--root", str(self.shadow_dir.resolve())],
+            [sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"), "--symbols", str(nsym), "--root", str(self.shadow_dir.resolve())],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
