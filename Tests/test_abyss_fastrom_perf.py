@@ -1250,10 +1250,24 @@ class TestAbyssFastRomPerf(unittest.TestCase):
             ("ow63_night_h20", 0x00C9, 0x63, 20, None),
             ("ow70_idle_day", 0x00F6, 0x70, 11, None),
         ]
+        # Since 8489e1b8e, Masks/gbc_form.asm gives Mermaid Link ($0E) instead of
+        # GBC Link ($06) on overworld areas where Mermaid_IsUnderwaterArea
+        # (Masks/mermaid_form.asm) is true: $70-$75 and $78-$7D. The label is only
+        # assembled when !MERMAID_FORM_DEFINED is set (Masks/all_masks.asm).
+        mermaid_built = "Mermaid_IsUnderwaterArea" in labels
+
+        def expected_abyss_mask(area: int) -> tuple[int, str]:
+            if mermaid_built and (0x70 <= area <= 0x75 or 0x78 <= area <= 0x7D):
+                return 0x0E, "Mermaid Link"
+            return 0x06, "GBC Link"
+
         for tag, room, expected_area, hr, btn in abyss_warps:
             landed = h.warp_overworld_area(world=0x40, via_room=room, hour=hr)
             self.assertEqual(landed, expected_area, f"Expected Abyss area ${expected_area:02X}")
-            self.assertEqual(h.rb(ADDR_CURRENT_MASK), 0x06, f"Expected GBC Link on ${expected_area:02X}")
+            want_mask, form_name = expected_abyss_mask(expected_area)
+            self.assertEqual(
+                h.rb(ADDR_CURRENT_MASK), want_mask, f"Expected {form_name} on ${expected_area:02X}"
+            )
             sp7_before = [h.rw(ADDR_PAL_SP7_LIVE + i * 2) for i in range(16)]
             s = h.measure_series(45, hold_btn=btn)
             sp7_after = [h.rw(ADDR_PAL_SP7_LIVE + i * 2) for i in range(16)]
