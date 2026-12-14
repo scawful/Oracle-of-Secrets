@@ -86,6 +86,9 @@ TRIPWIRE_OAM_ALLOC_OVERLAP = "oam_alloc_overlap"
 # Counted in the run summary, not a hit: the vanilla kill-frame write (see
 # gauntlet_shim.c kill_frame_match and TripwireConfig.oam_kill_frame_strict).
 OAM_KILL_FRAME_OVERRUN = "oam_kill_frame_overrun"
+# Counted in the run summary, not a hit: the vanilla absorbable shadow write (F6c; see
+# gauntlet_shim.c absorb_shadow_match and TripwireConfig.oam_absorb_shadow_strict).
+OAM_ABSORB_SHADOW_OVERRUN = "oam_absorb_shadow_overrun"
 # Vanilla SpriteDraw_Shadow ($06DC64) through its RTS ($06DCCE).
 SHADOW_ROUTINE_START = 0x06DC64
 SHADOW_ROUTINE_END = 0x06DCCE
@@ -640,6 +643,15 @@ class TripwireConfig:
     # makes the kill-frame write a hard `oam_alloc_overrun` again.
     oam_kill_frame_strict: bool = field(
         default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT") == "1")
+    # The vanilla absorbable shadow write (F6c): while a fresh drop's $0E10 timer
+    # runs, SpriteDraw_Absorbable re-allocates a fixed 12-byte (3-slot) region C
+    # window, and SpriteDraw_Shadow stores at slot ($0E40 & $1F) = 3 for bomb and
+    # arrow refills ($0E40 = $83), one slot past it, every frame for 48 frames.
+    # Only that store, still inside region C, is counted as
+    # `oam_absorb_shadow_overrun`; OOS_TRIPWIRE_OAM_ABSORB_SHADOW_STRICT=1 makes it
+    # a hard `oam_alloc_overrun` again.
+    oam_absorb_shadow_strict: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_ABSORB_SHADOW_STRICT") == "1")
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)
@@ -732,6 +744,14 @@ class FrameSnapshot:
     oam_kill_frame_e40: int = 0
     oam_kill_frame_state: int = 0
     oam_kill_frame_slots: int = 0
+    oam_absorb_shadow_pc: int = 0
+    oam_absorb_shadow_addr: int = 0
+    oam_absorb_shadow_base: int = 0
+    oam_absorb_shadow_size: int = 0
+    oam_absorb_shadow_sprite: int = 0
+    oam_absorb_shadow_e40: int = 0
+    oam_absorb_shadow_state: int = 0
+    oam_absorb_shadow_slots: int = 0
     ee: int = 0
     tact_stair: int = 0
     tact_auto_stair: int = 0
@@ -804,6 +824,11 @@ class TripwireMonitor:
         self.oam_kill_frame_frames: int = 0
         self.oam_kill_frame_first: dict[str, Any] | None = None
         self.oam_kill_frame_last: dict[str, Any] | None = None
+        # Vanilla absorbable shadow OAM writes (counted, not failed).
+        self.oam_absorb_shadow_count: int = 0
+        self.oam_absorb_shadow_frames: int = 0
+        self.oam_absorb_shadow_first: dict[str, Any] | None = None
+        self.oam_absorb_shadow_last: dict[str, Any] | None = None
         self._stuck_key: tuple[int, ...] | None = None
         self._stuck_streak: int = 0
         self._stuck_dir_frames: dict[str, int] = {}
@@ -833,6 +858,10 @@ class TripwireMonitor:
         self.oam_kill_frame_frames = 0
         self.oam_kill_frame_first = None
         self.oam_kill_frame_last = None
+        self.oam_absorb_shadow_count = 0
+        self.oam_absorb_shadow_frames = 0
+        self.oam_absorb_shadow_first = None
+        self.oam_absorb_shadow_last = None
         self._reset_stuck()
         self._black_streak = 0
         self._lag_streak = 0
@@ -1461,6 +1490,28 @@ class TripwireMonitor:
                 if self.oam_kill_frame_first is None:
                     self.oam_kill_frame_first = kill
                 self.oam_kill_frame_last = kill
+        if cfg.enable_oam_alloc and self._has_left_title and cur.oam_absorb_shadow_slots:
+            shadow = self._absorb_shadow_details(cur)
+            if (hit is None and cfg.oam_absorb_shadow_strict and cfg.enable_oam_alloc_overrun
+                    and cur.oam_alloc_overrun_pc == 0):
+                hit = TripwireHit(
+                    name=TRIPWIRE_OAM_ALLOC_OVERRUN,
+                    frame=cur.frame,
+                    reason=(
+                        f"OAM write past its allocation at PC ${cur.oam_absorb_shadow_pc:06X} -> "
+                        f"${cur.oam_absorb_shadow_addr:04X} (vanilla absorbable shadow write, strict mode; "
+                        f"window ${cur.oam_absorb_shadow_base:04X}+{cur.oam_absorb_shadow_size} B from "
+                        f"$06D251; sprite ${cur.oam_absorb_shadow_sprite >> 8:02X} slot "
+                        f"{cur.oam_absorb_shadow_sprite & 0xFF}, $0E40=${cur.oam_absorb_shadow_e40:02X})"
+                    ),
+                    details={**shadow, "absorb_shadow": True},
+                )
+            else:
+                self.oam_absorb_shadow_count += shadow["sprites"]
+                self.oam_absorb_shadow_frames += 1
+                if self.oam_absorb_shadow_first is None:
+                    self.oam_absorb_shadow_first = shadow
+                self.oam_absorb_shadow_last = shadow
         if hit is None and cfg.enable_oam_alloc and self._has_left_title:
             if cur.oam_alloc_overrun_pc != 0 and cfg.enable_oam_alloc_overrun:
                 hit = TripwireHit(
@@ -1691,6 +1742,25 @@ class TripwireMonitor:
                 (cur.oam_kill_frame_addr - cur.oam_kill_frame_base) // 4 - cur.oam_kill_frame_size // 4 + 1)
         return details
 
+    @staticmethod
+    def _absorb_shadow_details(cur: FrameSnapshot) -> dict[str, Any]:
+        return {
+            "frame": cur.frame,
+            "pc": f"${cur.oam_absorb_shadow_pc:06X}",
+            "addr": f"${cur.oam_absorb_shadow_addr:04X}",
+            "base": f"${cur.oam_absorb_shadow_base:04X}",
+            "size": cur.oam_absorb_shadow_size,
+            "window_caller": "$06D251",
+            "sprite_type": cur.oam_absorb_shadow_sprite >> 8,
+            "sprite_slot": cur.oam_absorb_shadow_sprite & 0xFF,
+            "state": cur.oam_absorb_shadow_state,
+            "e40": cur.oam_absorb_shadow_e40,
+            "sprites": bin(cur.oam_absorb_shadow_slots & 0xFFFF).count("1"),
+            "module": cur.module,
+            "room": cur.room,
+            "area": cur.area,
+        }
+
     def check_runtime(self, rt: Any, stats: Any = None) -> TripwireHit | None:
         """Read current frame state from a LakeSnesRuntime and evaluate tripwires."""
         if self.first_hit is not None:
@@ -1734,6 +1804,9 @@ class TripwireMonitor:
                 "oam_alloc_overrun_state", "oam_kill_frame_pc", "oam_kill_frame_addr",
                 "oam_kill_frame_base", "oam_kill_frame_size", "oam_kill_frame_sprite",
                 "oam_kill_frame_e40", "oam_kill_frame_state", "oam_kill_frame_slots",
+                "oam_absorb_shadow_pc", "oam_absorb_shadow_addr", "oam_absorb_shadow_base",
+                "oam_absorb_shadow_size", "oam_absorb_shadow_sprite", "oam_absorb_shadow_e40",
+                "oam_absorb_shadow_state", "oam_absorb_shadow_slots",
             )
         } if stats is not None else {}
 
@@ -1853,6 +1926,13 @@ def receipt_summary(monitor: TripwireMonitor | None) -> dict[str, Any]:
             "frames": monitor.oam_kill_frame_frames,
             "first": monitor.oam_kill_frame_first,
             "last": monitor.oam_kill_frame_last,
+        },
+        # Vanilla absorbable shadow OAM writes (F6c): counted, never a run failure.
+        OAM_ABSORB_SHADOW_OVERRUN: {
+            "count": monitor.oam_absorb_shadow_count,
+            "frames": monitor.oam_absorb_shadow_frames,
+            "first": monitor.oam_absorb_shadow_first,
+            "last": monitor.oam_absorb_shadow_last,
         },
     }
 

@@ -130,6 +130,7 @@ def run(rom_path: Path, ids: list[int], subtypes: list[int], frames: int, copies
                     "reason": hit.reason if hit else None,
                     "details": hit.details if hit else None,
                     "kill_frame_overruns": mon.oam_kill_frame_count,
+                    "absorb_shadow_overruns": mon.oam_absorb_shadow_count,
                 })
                 rt.attach_tripwires(None)
     return results

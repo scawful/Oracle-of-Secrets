@@ -116,7 +116,20 @@ typedef struct GauntletFrameStats {
   uint8_t  oam_kill_frame_state;
   uint16_t oam_kill_frame_slots;   /* bitmask of sprite slots that made a kill-frame write */
   uint16_t oam_alloc_overrun_state; /* $0DD0 of the sprite at the hard overrun */
-  uint16_t reserved3;
+  uint16_t oam_absorb_shadow_slots;  /* bitmask of sprite slots that made an absorbable shadow write */
+  /* Vanilla absorbable shadow write (counted, not failed): while a fresh drop's $0E10 timer
+     runs, SpriteDraw_Absorbable ($06D247-$06D24E) re-allocates a fixed 12 bytes (3 slots)
+     from region C, but SpriteDraw_Shadow ($06DC9B) stores at slot ($0E40 & $1F), which is 3
+     for $DC-$DE/$E1/$E2 ($0E40 = $83): the shadow lands 1 slot past the window. See
+     gauntlet_oam_absorb_shadow_match. */
+  uint32_t oam_absorb_shadow_pc;
+  uint16_t oam_absorb_shadow_addr;
+  uint16_t oam_absorb_shadow_base;
+  uint16_t oam_absorb_shadow_size;
+  uint16_t oam_absorb_shadow_sprite; /* type << 8 | slot */
+  uint8_t  oam_absorb_shadow_e40;
+  uint8_t  oam_absorb_shadow_state;
+  uint16_t reserved4;
 } GauntletFrameStats;
 
 typedef struct GauntletPpuSnapshot {
@@ -236,6 +249,36 @@ int gauntlet_oam_kill_frame_match(uint8_t state, uint8_t e40, uint16_t window_si
   return kill_frame_match(state, e40, window_size, store_slot, window_caller, same_slot);
 }
 
+/* Absorbable shadow pattern (F6c). All of:
+   - the window is SpriteDraw_Absorbable's region C allocation (JSL return $06D251):
+     a fixed 12 bytes (3 slots), taken while the drop's $0E10 timer is non-zero
+     (Sprite_SpawnSecret $0682CE sets $30 for pot/bush/rock drops);
+   - same sprite slot, a vanilla absorbable type ($D8-$E6) with (e40 & $1F) == 3;
+   - the store comes from vanilla SpriteDraw_Shadow ($06DC64-$06DCEE) at slot 3 of the
+     window (one slot past it), and that slot is still inside region C ($0000-$002F),
+     so it cannot reach region A's windows ($0030+), which earlier sprites already own.
+   Anything else stays a hard oam_alloc_overrun. window_base is the OAM byte offset. */
+static inline int absorb_shadow_match(uint8_t type, uint8_t e40, uint16_t window_base, uint16_t window_size,
+                                      uint32_t store_slot, uint32_t window_caller, int same_slot,
+                                      uint32_t store_pc) {
+  if (!same_slot || window_size != 12u) return 0;
+  if ((window_caller & 0x7FFFFFu) != 0x06D251u) return 0;
+  if (type < 0xD8u || type > 0xE6u || (e40 & 0x1Fu) != 3u) return 0;
+  uint32_t pc = store_pc & 0x7FFFFFu;
+  if (pc < 0x06DC64u || pc > 0x06DCEEu) return 0;
+  if (store_slot != 3u) return 0;
+  if ((uint32_t)window_base + (store_slot + 1u) * 4u > 0x30u) return 0;
+  return 1;
+}
+
+/* Exported for unit tests of the classifier alone. */
+int gauntlet_oam_absorb_shadow_match(uint8_t type, uint8_t e40, uint16_t window_base, uint16_t window_size,
+                                     uint32_t store_slot, uint32_t window_caller, int same_slot,
+                                     uint32_t store_pc) {
+  return absorb_shadow_match(type, e40, window_base, window_size, store_slot, window_caller, same_slot,
+                             store_pc);
+}
+
 /* Vanilla allocator ABI: $0683D3 OAM_ResetRegionBases starts a sprite frame;
    $0DBB0A (.execute) enters with A8 = bytes; $0DBB56 runs right after $90/$92
    hold the final allocation (every path, including Oracle's guard, ends there). */
@@ -343,6 +386,21 @@ static inline void track_oam_alloc(GauntletContext* ctx, GauntletFrameStats* sta
           stats->oam_kill_frame_state = state;
         }
         stats->oam_kill_frame_slots |= (uint16_t)(1u << slot);
+        return;
+      }
+      uint8_t type = snes->ram[0x0E20u + slot];
+      if (absorb_shadow_match(type, e40, off, z, store_slot, ctx->oam_alloc_caller[i],
+                              ctx->oam_alloc_slot[i] == slot, op_pc)) {
+        if (stats->oam_absorb_shadow_slots == 0) {
+          stats->oam_absorb_shadow_pc = op_pc;
+          stats->oam_absorb_shadow_addr = (uint16_t)(ptr + idx);
+          stats->oam_absorb_shadow_base = (uint16_t)(0x0800u + off);
+          stats->oam_absorb_shadow_size = z;
+          stats->oam_absorb_shadow_sprite = (uint16_t)(((uint16_t)type << 8) | slot);
+          stats->oam_absorb_shadow_e40 = e40;
+          stats->oam_absorb_shadow_state = state;
+        }
+        stats->oam_absorb_shadow_slots |= (uint16_t)(1u << slot);
         return;
       }
       stats->oam_alloc_overrun_pc = op_pc;

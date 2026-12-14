@@ -243,7 +243,15 @@ class GauntletFrameStats(C.Structure):
         ("oam_kill_frame_state", C.c_uint8),
         ("oam_kill_frame_slots", C.c_uint16),
         ("oam_alloc_overrun_state", C.c_uint16),
-        ("reserved3", C.c_uint16),
+        ("oam_absorb_shadow_slots", C.c_uint16),
+        ("oam_absorb_shadow_pc", C.c_uint32),
+        ("oam_absorb_shadow_addr", C.c_uint16),
+        ("oam_absorb_shadow_base", C.c_uint16),
+        ("oam_absorb_shadow_size", C.c_uint16),
+        ("oam_absorb_shadow_sprite", C.c_uint16),
+        ("oam_absorb_shadow_e40", C.c_uint8),
+        ("oam_absorb_shadow_state", C.c_uint8),
+        ("reserved4", C.c_uint16),
     ]
 
 
@@ -447,6 +455,11 @@ def _configure_shim_signatures(lib: C.CDLL) -> C.CDLL:
         C.c_uint8, C.c_uint8, C.c_uint16, C.c_uint32, C.c_uint32, C.c_int
     ]
     lib.gauntlet_oam_kill_frame_match.restype = C.c_int
+
+    lib.gauntlet_oam_absorb_shadow_match.argtypes = [
+        C.c_uint8, C.c_uint8, C.c_uint16, C.c_uint16, C.c_uint32, C.c_uint32, C.c_int, C.c_uint32
+    ]
+    lib.gauntlet_oam_absorb_shadow_match.restype = C.c_int
 
     lib.gauntlet_debug_call_long.argtypes = [
         C.c_void_p, C.c_uint32, C.c_uint16, C.c_uint8, C.c_int, C.POINTER(GauntletFrameStats)
@@ -1845,7 +1858,9 @@ def format_text_report(report: dict[str, Any]) -> str:
         + (f" HIT {report['hit']['name']} @frame {report['hit']['frame']}: {report['hit']['reason']}"
            if report.get("hit") else "")
         + (f" (vanilla kill-frame OAM writes counted: {report['oam_kill_frame_overrun']['count']})"
-           if (report.get("oam_kill_frame_overrun") or {}).get("count") else ""),
+           if (report.get("oam_kill_frame_overrun") or {}).get("count") else "")
+        + (f" (vanilla absorbable shadow OAM writes counted: {report['oam_absorb_shadow_overrun']['count']})"
+           if (report.get("oam_absorb_shadow_overrun") or {}).get("count") else ""),
     ]
     for sc in report["scenarios"]:
         tag = "PASS" if sc["passed"] else "FAIL"
