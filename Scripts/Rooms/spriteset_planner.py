@@ -452,11 +452,9 @@ def _build_runtime_writers(
         })
 
     for dyn_id in sorted(spr_ids):
-        dyn = cssc.DYNAMIC_VRAM_SPRITES.get(dyn_id)
-        if dyn is None:
-            dyn = cssc._resolve_dynamic_vram_override(
-                dyn_id, scope, context_id, phase, blockset_id, sheets, contracts
-            )
+        dyn = cssc._resolve_active_dynamic_vram(
+            dyn_id, scope, context_id, phase, blockset_id, sheets, contracts
+        )
         if dyn is None:
             continue
         vram_slots = set(dyn.get("vram_slots", set()))
@@ -570,11 +568,9 @@ def _sprite_options_for_context(
 
     if sid in cssc.PAGE0_INDEPENDENT_SPRITES:
         return {"kind": "page0", "name": cssc.PAGE0_INDEPENDENT_SPRITES[sid], "options": []}
-    dyn = cssc.DYNAMIC_VRAM_SPRITES.get(sid)
-    if dyn is None:
-        dyn = cssc._resolve_dynamic_vram_override(
-            sid, scope, context_id, phase, blockset_id, sheets, contracts
-        )
+    dyn = cssc._resolve_active_dynamic_vram(
+        sid, scope, context_id, phase, blockset_id, sheets, contracts
+    )
     if dyn is not None:
         read_opts = []
         for rslot in sorted(dyn.get("reads_slots", set())):
@@ -1200,7 +1196,7 @@ def plan_spritesets(
         for sid in parsed_sprites:
             entry = cssc.SPRITE_REQUIREMENTS_BY_ID.get(sid)
             ctx_dyn = (
-                cssc._resolve_dynamic_vram_override(
+                cssc._resolve_active_dynamic_vram(
                     sid,
                     primary_scope,
                     primary_cid,
@@ -1209,15 +1205,16 @@ def plan_spritesets(
                     ctx_sheets,
                     contracts,
                 )
-                if sid not in cssc.DYNAMIC_VRAM_SPRITES and scope != "both"
-                else None
+                if scope != "both"
+                else cssc.DYNAMIC_VRAM_SPRITES.get(sid)
             )
             if ctx_dyn is not None:
                 kind = "dynamic_vram"
+            elif sid in cssc.DYNAMIC_VRAM_SPRITES:
+                kind = "exempt"
             else:
                 kind = entry.get("kind", "static_sheet") if entry else (
                     "page0" if sid in cssc.PAGE0_INDEPENDENT_SPRITES
-                    else "dynamic_vram" if sid in cssc.DYNAMIC_VRAM_SPRITES
                     else "static_sheet" if sid in cssc.SPRITE_SHEET_RULES
                     else "unmapped"
                 )

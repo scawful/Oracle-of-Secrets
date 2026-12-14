@@ -538,7 +538,25 @@
         ]
       },
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x011A"
+            ]
+          },
+          "exempt": true,
+          "name": "ChurchCast_Priest",
+          "dynamic_vram": {
+            "reads_slots": [],
+            "vram_slots": [
+              1
+            ]
+          },
+          "note": "Graveyard Church ($011A): ShrineCaretaker hook ($05F23A -> ChurchCast_Draw) streams church_cast.4bpp into Slot 1 ($5400-$57FF) via WaywardNpc_EnsurePack."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -1890,22 +1908,24 @@
       "id": "0x5B",
       "name": "Spark_CW",
       "kind": "static_sheet",
-      "slot": 2,
+      "slot": 0,
       "allowed_sheets": [
-        "0x95",
-        "0x9A",
-        "0x9B",
-        "0xA1",
-        "0xB0"
+        "0x92"
       ],
-      "alt_slot": {
-        "slot": 0,
-        "allowed_sheets": [
-          "0x92"
-        ]
-      },
+      "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
+      "specific_tiles": [
+        {
+          "slot": 0,
+          "tiles": [
+            "0x28",
+            "0x29",
+            "0x38",
+            "0x39"
+          ]
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -1913,22 +1933,24 @@
       "id": "0x5C",
       "name": "Spark_CCW",
       "kind": "static_sheet",
-      "slot": 2,
+      "slot": 0,
       "allowed_sheets": [
-        "0x95",
-        "0x9A",
-        "0x9B",
-        "0xA1",
-        "0xB0"
+        "0x92"
       ],
-      "alt_slot": {
-        "slot": 0,
-        "allowed_sheets": [
-          "0x92"
-        ]
-      },
+      "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
+      "specific_tiles": [
+        {
+          "slot": 0,
+          "tiles": [
+            "0x28",
+            "0x29",
+            "0x38",
+            "0x39"
+          ]
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
@@ -2826,25 +2848,30 @@
       "id": "0x8A",
       "name": "SpikeBlock",
       "kind": "static_sheet",
-      "slot": 2,
+      "slot": 3,
       "allowed_sheets": [
-        "0x8F",
-        "0x95",
-        "0x99",
-        "0x9A",
-        "0x9C"
+        "0xC5",
+        "0xC6"
       ],
-      "alt_slot": {
-        "slot": 3,
-        "allowed_sheets": [
-          "0xC5",
-          "0xC6"
-        ]
-      },
+      "alt_slot": null,
       "scope": "dungeon",
       "overrides": [],
+      "specific_tiles": [
+        {
+          "slot": 3,
+          "tiles": [
+            "0xE6",
+            "0xE7",
+            "0xF6",
+            "0xF7"
+          ]
+        }
+      ],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "provenance": {
+        "specific_tiles": "usdasm bank_1E.asm:10409 SpriteDraw_SingleLarge_long; bank_06.asm:17549 ClassToChar[$8A]=$42, bank_06.asm:17221 IDtoClass[$42+$0DC0]=$E6 ($E8 is frame 1, used only by Hoarder $3E bank_06.asm:17473); SpikeBlock never writes $0DC0 (reset bank_0D.asm:7862; Dungeons/spike_subtype.asm sets speed only). $E8/$E9/$F8/$F9 are blank in 0xC6 (Dungeons/d4_water_control.asm:1271-1273)."
+      }
     },
     {
       "id": "0x8B",
@@ -3626,24 +3653,95 @@
       ],
       "alt_slot": null,
       "scope": "dungeon",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0091",
+              "0x0094",
+              "0x0095",
+              "0x00A0",
+              "0x00A6",
+              "0x00A7",
+              "0x00B0"
+            ]
+          },
+          "exempt": true,
+          "note": "D8 pipe rooms (Dungeons/sky_elevation.asm SkyElev_D8Pipe_IsActiveRoomLong): $B0 routes to vanilla Sprite_B0_Pipe_Right (invisible trigger, 0 OAM tiles)."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },
     {
       "id": "0xB1",
       "name": "Puffstool",
-      "kind": "static_sheet",
-      "slot": 3,
-      "allowed_sheets": [
-        "0xAE",
-        "0xC3"
-      ],
+      "kind": "dynamic_vram",
+      "slot": null,
+      "allowed_sheets": [],
       "alt_slot": null,
       "scope": "both",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0091",
+              "0x0094",
+              "0x0095",
+              "0x00A0",
+              "0x00A6",
+              "0x00A7",
+              "0x00B0"
+            ]
+          },
+          "exempt": true,
+          "note": "D8 pipe rooms (Dungeons/sky_elevation.asm SkyElev_D8Pipe_IsActiveRoomLong): $B1 routes to vanilla Sprite_B1_Pipe_Left before Puffstool_EnsureVramLoaded (0 OAM tiles, no VRAM DMA)."
+        }
+      ],
       "palette_row": null,
-      "oam_tiles_max": null
+      "oam_tiles_max": null,
+      "dynamic_vram": {
+        "reads_slots": [],
+        "vram_slots": [
+          3
+        ],
+        "tiles": [
+          "0xC0",
+          "0xC1",
+          "0xC2",
+          "0xC3",
+          "0xC4",
+          "0xC5",
+          "0xC6",
+          "0xC7",
+          "0xC8",
+          "0xC9",
+          "0xCA",
+          "0xCB",
+          "0xCC",
+          "0xCD",
+          "0xCE",
+          "0xCF",
+          "0xD0",
+          "0xD1",
+          "0xD2",
+          "0xD3",
+          "0xD4",
+          "0xD5",
+          "0xD6",
+          "0xD7",
+          "0xD8",
+          "0xD9",
+          "0xDA",
+          "0xDB",
+          "0xDC",
+          "0xDD",
+          "0xDE",
+          "0xDF"
+        ]
+      }
     },
     {
       "id": "0xB2",
@@ -3802,6 +3900,34 @@
             "0xE2"
           ],
           "alt_slot": null
+        },
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0117",
+              "0x011E"
+            ]
+          },
+          "exempt": true,
+          "note": "Eon Jabu quest indoor grotto sparkle ($0117 ent $41 / $011E ent $3D): EonJabu_Route (Sprites/NPCs/eon_jabu_quest.asm:29-46) intercepts $B8 subtype $06 before Zora draw."
+        },
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0145"
+            ]
+          },
+          "exempt": true,
+          "name": "SeaZoraCast_Hall",
+          "dynamic_vram": {
+            "reads_slots": [],
+            "vram_slots": [
+              1
+            ]
+          },
+          "note": "Sea Zora Hall ($0145, commit ee287e128): SeaZoraCast subtypes $08-$0C stream 2048B 4bpp into Slot 1 ($5400-$57FF) via SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm)."
         }
       ],
       "palette_row": null,

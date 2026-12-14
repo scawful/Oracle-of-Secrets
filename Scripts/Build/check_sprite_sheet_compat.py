@@ -772,6 +772,32 @@ def _resolve_dynamic_vram_override(
     return None
 
 
+def _resolve_active_dynamic_vram(
+    sid: int,
+    scope: str,
+    context_id: int = -1,
+    phase: int = -1,
+    spr_gfx: int = -1,
+    sheets: list[int] | None = None,
+    contracts: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Return active dynamic_vram spec for sid in this context, honoring exempt overrides."""
+    for ov in SPRITE_OVERRIDES.get(sid, ()):
+        if _match_override_when(
+            ov["when"],
+            scope=scope,
+            context_id=context_id,
+            phase=phase,
+            spr_gfx=spr_gfx,
+            sheets=sheets,
+            contracts=contracts,
+        ):
+            if ov.get("dynamic_vram") is not None:
+                return ov["dynamic_vram"]
+            return None
+    return DYNAMIC_VRAM_SPRITES.get(sid)
+
+
 def _resolve_sprite_requirement(
     sid: int,
     scope: str,
@@ -1137,11 +1163,9 @@ def _detect_runtime_vram_collisions(
 
     # 6. Staged NMI Slot 2/3 tile uploaders co-present with static slot consumers
     for dyn_id in sorted(spr_ids):
-        dyn = DYNAMIC_VRAM_SPRITES.get(dyn_id)
-        if dyn is None:
-            dyn = _resolve_dynamic_vram_override(
-                dyn_id, scope, context_id, phase, spr_gfx, eff_sheets, contracts
-            )
+        dyn = _resolve_active_dynamic_vram(
+            dyn_id, scope, context_id, phase, spr_gfx, eff_sheets, contracts
+        )
         if dyn is None:
             continue
         tiles = dyn.get("tiles")
