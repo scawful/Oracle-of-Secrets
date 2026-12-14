@@ -295,3 +295,13 @@ cp /tmp/custom_collision.json Data/dungeons/custom_collision.json
 python3 Scripts/Generate/validate_custom_collision_source.py \
   --root . --rom Roms/oos168.sfc
 ```
+
+## Object labels
+
+`object_labels.json` names vanilla dungeon object ids that Oracle repurposes,
+for example `0x11C` (vanilla "Large brazier") is a Minish pot in every
+underworld room. z3ed `dungeon-list-objects`, `dungeon-describe-room
+--include-objects` and `dungeon-room-diff` find this file next to the
+manifest's expanded object catalog, under the project code folder, or through
+`--object-labels <path>`. They print the Oracle name and keep the vanilla name
+in `vanilla_name`. Cite the ASM that repurposes an id in each entry's `source`.
