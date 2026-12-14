@@ -741,6 +741,30 @@ class TestFaroreD8Follower(unittest.TestCase):
         self.assertEqual(f.get(0x7F5F92), 0, "touch-release must clear HoldActive")
         self.assertEqual(f.get(0x0DC6), 0x00, "must return to Down Idle ($00)")
 
+    def test_off_plate_a_does_not_fire_castle_0070_speech(self) -> None:
+        # TOWER_OFF_PLATE_TEXT_1211.md: pressing [A] beside Farore on plain floor
+        # in Tower ($91) must turn her to face Link in idle pose without firing
+        # Castle Meadow Blade telepathy $0070 ("My voice reaches you, not my hand.").
+        f = self._new_fixture()
+        _setup_d8_room(f, room=0x91, link_x=0x13F, link_y=0x1378)
+        _stage_companion(f, x=0x130, y=0x1378, placed=1)
+        f.tile = lambda tx, ty: 0x00  # plain floor (off both plates)
+        f.put(0x7F5FA0, 0)            # initially facing Up
+        f.put(0xF6, 0x80)             # press [A]
+        f.cpu.db = 0x30
+        f.call("D8Farore_Follow", long_return=True)
+        f.put(0xF6, 0x00)
+
+        self.assertEqual(f.get(0x7F5F92), 0, "off-plate [A] must not latch HoldActive")
+        self.assertEqual(f.get(0x7F5FA0), 3, "FaceLink must turn Farore East toward Link")
+        self.assertEqual(f.get(0x0DC6), 0x09, "must enter Right Idle ($09)")
+        self.assertEqual(f.get(0x7F5F93), 0x18, "HoldTouchGrace must be set to $18")
+        self.assertEqual(
+            f.messages,
+            [],
+            f"off-plate [A] must not fire Castle $0070 telepathy speech: {f.messages}",
+        )
+
     # ------------------------------------------------------------------
     # 3. Grounded OAM poses, layer priority, shadow sync & zero floating
     # ------------------------------------------------------------------

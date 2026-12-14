@@ -13,6 +13,16 @@ older nonzero-only tools do not satisfy this contract.
 
 ## Current provenance
 
+The December 10 Wind Tribe Tower restore adds vent collision in rooms
+`$12E`, `$13B`, and `$13F`. A full native export from the matched editable
+ROM retains the 44 previous collision maps.
+
+- source: 47 rooms, 5,942 explicit tiles
+- source SHA-256: `7c57a72b7d8c45f655348bf7f29008296e42d692d07a008beb8a958f14c0951f`
+- matching private editable ROM SHA-256: `11404275060a560c3affcc36b6cc446491cfe2fa46c069151c801d820c7ab991`
+
+## Earlier revisions
+
 The December 5 D4 Zora Temple Layout A adds the room `$45` shelf: seven
 explicit floor cells at x51–57, y49 (tiles 3187–3193). The other 42 rooms keep
 their previous collision maps. The matching editable is a private copy. The
@@ -21,8 +31,6 @@ live project ROM has not been written yet.
 - source: 43 rooms, 5,600 explicit tiles
 - source SHA-256: `91ff001d7107cbdb0612b79f86b88d21c07a318343c2f9aa7311b9983d3c7bd9`
 - matching private editable ROM SHA-256: `3b64d13dd5c084a7bac62ac69e0b4dc9026727d27e58ad4cb5d04333868f4f20`
-
-## Earlier revisions
 
 The December 3 Snowpeak repair adds 259 floor and slope cells in the Old Man’s
 hallway (`$E5`).
