@@ -575,7 +575,7 @@ Menu_OracleTreasureOwned:
 
   ; Index = $040C / 2. Low byte of the $7EF3xx SRAM address.
   .sram
-  db $5A ; $00 S3 Shrine of Courage: Mirror Shield, room $053 (item $06)
+  db $5B ; $00 S3 Shrine of Courage: Red Mail, room $053 big chest (item $23; live 3001f8e3)
   db $00 ; $02 none (spawn points)
   db $5A ; $04 Tower of the Triforce: Mirror Shield, room $092 (item $06)
   db $54 ; $06 S2 Shrine of Power: Power Glove, room $074 (item $1B)
@@ -591,7 +591,7 @@ Menu_OracleTreasureOwned:
   db $5B ; $1A D8 Fortress of Secrets: Red Mail, room $05C (item $23)
   ; Owned when the SRAM byte is at least this value (0 = no treasure).
   .value
-  db $03, $00, $03, $01, $00, $01, $01, $01, $02, $01, $01, $01, $01, $02
+  db $02, $00, $03, $01, $00, $01, $01, $01, $02, $01, $01, $01, $01, $02
 }
 
 ; $06EEB6-$06EEDB LOCAL

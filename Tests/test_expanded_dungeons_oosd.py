@@ -92,7 +92,8 @@ class ExpandedDungeonsOOSDTests(unittest.TestCase):
         # Verify canonical JSON matches SRAM contract
         self.assertEqual(len(self.registry["dungeons"]), 32)
         by_id = {int(d["id"], 16): d for d in self.registry["dungeons"]}
-        self.assertIn("Shrine of Courage", by_id[0x1C]["name"])
+        self.assertIn("Shrine of Courage", by_id[0x00]["name"])  # S3 = $00 (scawful 2026-10-19)
+        self.assertEqual(by_id[0x1C]["tier"], "reserved")
         self.assertIn("Jabu-Jabu", by_id[0x20]["name"])
         self.assertIn("Root Nexus", by_id[0x22]["name"])
         self.assertIn("Shadow Crypt", by_id[0x24]["name"])
@@ -129,10 +130,10 @@ class ExpandedDungeonsOOSDTests(unittest.TestCase):
             c.put(0x7EF46A, 0xA7)  # MAGICRINGS_EX
             c.put(0x7EF481, 0x5E)  # first free byte after ExtendedDungeonMap
 
-            # Save distinct Small Key counts across ALL 16 extended dungeons ($20..$3E) + $10 (D3) + $1C (Courage) + $1E (Docks)
+            # Save distinct Small Key counts across ALL 16 extended dungeons ($20..$3E) + $10 (D3) + $1C (reserved) + $1E (Docks)
             test_dungeons = [
                 (0x10, 3),  # D3 Kalyxo Castle
-                (0x1C, 2),  # S3 Shrine of Courage
+                (0x1C, 2),  # reserved slot $1C (KeysDungeon1C)
                 (0x1E, 4),  # Intro Docks
             ] + [(0x20 + i * 2, (i + 1) & 0x0F) for i in range(16)]
 

@@ -544,7 +544,7 @@ OOSX_LoadItemReceiptMask:
 OOSX_LoadDungeonKeys:
   JML OOSD_LoadDungeonKeys
 
-; Stores $7EF36F into $040C's slot ($00..$1A -> $7EF37C,X; $1C/$1E -> $7EF450/51; $20..$3E -> $7EF46B..$7EF47A).
+; Stores $7EF36F into $040C's own slot ($00..$1A -> $7EF37C+ID/2, no $02 alias; $1C/$1E -> $7EF450/51; $20..$3E -> $7EF46B..$7EF47A).
 OOSX_SaveDungeonKeys:
   JML OOSD_SaveDungeonKeys
 
@@ -730,6 +730,9 @@ OOSD_LoadItemReceiptMask:
 }
 
 ; Exit: A = small key count for $040C ($00..$3E even; $FF if outside dungeon), P/X/DBR preserved.
+; Every even ID owns one slot. Vanilla aliased $02 (Hyrule Castle) onto $00's slot
+; $7EF37C; Oracle's $00 is S3 Shrine of Courage (scawful 2026-10-19: "give S3 its own
+; dungeon ID $00 so keys and maps stop leaking"), so $02 now uses $7EF37D.
 OOSD_LoadDungeonKeys:
 {
   PHP : SEP #$30
@@ -740,10 +743,7 @@ OOSD_LoadDungeonKeys:
   CMP.b #$20 : BCS .slot_ext
   CMP.b #$1C : BEQ .slot_1c
   CMP.b #$1E : BEQ .slot_1e
-  CMP.b #$02 : BNE +
-    LDA.b #$00
-  +
-  LSR A : TAX
+  LSR A : TAX ; $02 keeps its own slot $7EF37D (no vanilla $02->$00 alias)
   LDA.l $7EF37C, X
   BRA .done
 .slot_1c
@@ -776,10 +776,7 @@ OOSD_SaveDungeonKeys:
   CMP.b #$20 : BCS .slot_ext
   CMP.b #$1C : BEQ .slot_1c
   CMP.b #$1E : BEQ .slot_1e
-  CMP.b #$02 : BNE +
-    LDA.b #$00
-  +
-  LSR A : TAX
+  LSR A : TAX ; $02 keeps its own slot $7EF37D (no vanilla $02->$00 alias)
   LDA.l $7EF36F
   STA.l $7EF37C, X
   BRA .done

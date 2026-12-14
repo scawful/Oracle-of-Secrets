@@ -401,7 +401,8 @@ class BombchuReceiptTests(unittest.TestCase):
     def test_menu_equipment_levels_from_assembled_body(self):
         rom,labels,_ = self.images[1]
         # Explicit boundary vectors, executing production ASM (no Python predicate).
-        cases = [(0,0x5A,2,0),(0,0x5A,3,1),(0,0x5A,255,1),
+        # $00 = S3 Shrine of Courage: $053 big chest is Red Mail (Armor $7EF35B >= 2).
+        cases = [(0,0x5B,1,0),(0,0x5B,2,1),(0,0x5B,255,1),
                  (0x10,0x59,1,0),(0x10,0x59,2,1),(0x10,0x59,3,1),
                  (6,0x54,0,0),(6,0x54,1,1),(6,0x54,2,1)]
         for dungeon,sram,value,want in cases:
