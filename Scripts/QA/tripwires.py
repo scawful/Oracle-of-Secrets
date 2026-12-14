@@ -340,8 +340,13 @@ class SpriteSheetRequirements:
                         when["contract_area"] = str(raw_when["contract_area"])
                     if "contract_area_set" in raw_when:
                         when["contract_area_set"] = str(raw_when["contract_area_set"])
-                    if ov.get("exempt") is True:
-                        compiled_ovs.append({"when": when, "exempt": True})
+                    has_exempt = ov.get("exempt") is True
+                    has_dyn = ov.get("dynamic_vram") is not None
+                    if has_exempt or has_dyn:
+                        ov_rec: dict[str, Any] = {"when": when, "exempt": has_exempt}
+                        if has_dyn:
+                            ov_rec["dynamic_vram"] = True
+                        compiled_ovs.append(ov_rec)
                     else:
                         compiled_ovs.append({
                             "when": when,
@@ -383,8 +388,13 @@ class SpriteSheetRequirements:
         for sid, ovs in getattr(cssc, "SPRITE_OVERRIDES", {}).items():
             compiled_ovs: list[dict[str, Any]] = []
             for ov in ovs:
-                if ov.get("exempt"):
-                    compiled_ovs.append({"when": dict(ov["when"]), "exempt": True})
+                has_exempt = bool(ov.get("exempt"))
+                has_dyn = ov.get("dynamic_vram") is not None
+                if has_exempt or has_dyn:
+                    ov_rec: dict[str, Any] = {"when": dict(ov["when"]), "exempt": has_exempt}
+                    if has_dyn:
+                        ov_rec["dynamic_vram"] = True
+                    compiled_ovs.append(ov_rec)
                 else:
                     alt = ov.get("alt_slot")
                     compiled_ovs.append({
@@ -480,7 +490,7 @@ class SpriteSheetRequirements:
                 sheets=sheets,
                 contracts=contracts,
             ):
-                if ov.get("exempt"):
+                if ov.get("exempt") or ov.get("dynamic_vram"):
                     return None
                 return (ov["name"], ov["slot"], ov["sheets"], ov.get("alt_slot"))
         return (rule["name"], rule["slot"], rule["sheets"], rule.get("alt_slot"))

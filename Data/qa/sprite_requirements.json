@@ -3533,7 +3533,24 @@
             ]
           },
           "exempt": true,
-          "note": "SeaUrchin_D4_NmiUpload (Dungeons/d4_living_water.asm, !SEA_URCHIN_D4_NMI_UPLOAD = 1) streams verbatim Sheet 0x8C 256B 4BPP tiles into Slot 3 $CC-$CF/$DC-$DF ($5CC0/$5DC0/$5CE0/$5DE0) in D4 Zora Temple ($040C == $16), avoiding CheepCheep_Blooper ($C8/$CA/$E8/$EA) and CrystalSwitch ($E4)."
+          "name": "SeaUrchin_D4",
+          "dynamic_vram": {
+            "reads_slots": [],
+            "vram_slots": [
+              3
+            ],
+            "tiles": [
+              "0xCC",
+              "0xCD",
+              "0xCE",
+              "0xCF",
+              "0xDC",
+              "0xDD",
+              "0xDE",
+              "0xDF"
+            ]
+          },
+          "note": "SeaUrchin_D4_NmiUpload (Dungeons/d4_living_water.asm:1065-1121, !SEA_URCHIN_D4_NMI_UPLOAD = 1) streams verbatim Sheet 0x8C 256B 4BPP tiles into Slot 3 $CC-$CF/$DC-$DF ($5CC0/$5DC0/$5CE0/$5DE0) in D4 Zora Temple ($040C == $16), avoiding CheepCheep_Blooper ($C8/$CA/$E8/$EA) and CrystalSwitch ($E4). Keeps exempt: true alongside dynamic_vram so yaze/z3ed does not report a false missing_sheet SPR-GFX-001."
         }
       ],
       "palette_row": null,

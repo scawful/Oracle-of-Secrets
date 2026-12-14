@@ -233,6 +233,9 @@ Copy0716:
   RTL
 NewOverworld_SetCameraBounds:
   RTL
+JabuWater_IsJabuRoom:
+  CLC : RTL
+incsrc "{ROOT}/Overworld/mermaids_cave_music.asm"
 
 org $5F8000
 SWWorldMap_Tiles:
@@ -454,6 +457,11 @@ class SpecialOverworldQualityTests(unittest.TestCase):
             # and $A5 = $38 (authored non-zero music nibble -> MUST be preserved!)
             f.put(tbl_base + 0xA3, 0x50)
             f.put(tbl_base + 0xA5, 0x38)
+            # Seed Abyss underwater ($70) and beach ($76) cache bytes to verify
+            # UnderwaterMusic_ApplyCacheSlot rewrites $70-$75/$78-$7D to slot $0E
+            # while preserving ambience and leaving non-underwater $76 untouched.
+            f.put(0x7EC900 + 0x70, 0x19)
+            f.put(0x7EC900 + 0x76, 0x19)
             # Entry contract from $02C4BC: M=8, X=16, saved DBR ($02) pushed on stack before JML
             _run_call(
                 f,
@@ -469,6 +477,11 @@ class SpecialOverworldQualityTests(unittest.TestCase):
                 self.assertEqual(got, want, f"phase {phase} area ${area:02X}: got ${got:02X}, want ${want:02X}")
             self.assertEqual(f.get(0x7EC900 + 0xA3), 0x5C, f"phase {phase}: $50 silent low nibble must fallback")
             self.assertEqual(f.get(0x7EC900 + 0xA5), 0x38, f"phase {phase}: authored $38 must be preserved")
+            self.assertEqual(f.get(0x7EC900 + 0x70), 0x1E, f"phase {phase}: underwater $70 must keep ambience $10 + slot $0E")
+            self.assertEqual(f.get(0x7EC900 + 0x75), 0x0E, f"phase {phase}: underwater $75 must get slot $0E")
+            self.assertEqual(f.get(0x7EC900 + 0x76), 0x19, f"phase {phase}: beach $76 must stay untouched")
+            self.assertEqual(f.get(0x7EC900 + 0x78), 0x0E, f"phase {phase}: underwater $78 must get slot $0E")
+            self.assertEqual(f.get(0x7EC900 + 0x7D), 0x0E, f"phase {phase}: underwater $7D must get slot $0E")
 
     def test_finish_special_entry_syncs_music_and_ambience_on_special_ow(self) -> None:
         f = self._fresh_q()
@@ -795,11 +808,18 @@ class TestEntranceDoorStyleGuardAndWindmill(unittest.TestCase):
         put_bytes(0x02EEF7, bytes.fromhex("A9A40D9F00207E"))
         put_bytes(0x02EF1A, bytes.fromhex("9F02207E"))
         put_bytes(0x02EF26, bytes.fromhex("9C9606"))
+        put_bytes(0x1BC954, bytes.fromhex("A9A40D"))
+        put_bytes(0x1BC95B, bytes.fromhex("A9A60D"))
         # Vanilla OW entrance tables ($1BB96F/$1BBA71/$1BBB73) empty ($FFFF)
         for i in range(129):
             put_u16(0x1BB96F + i * 2, 0xFFFF)
             put_u16(0x1BBA71 + i * 2, 0xFFFF)
             buf[snes_to_pc(0x1BBB73 + i)] = 0xFF
+        # Vanilla row 41 (DW $63 Windmill $035E -> Ent $33), as on the real cart:
+        # OW01_WindmillCenter (668263f1c) normalizes centered cell $0360 to $035E.
+        put_u16(0x1BB96F + 41 * 2, 0x0063)
+        put_u16(0x1BBA71 + 41 * 2, 0x035E)
+        buf[snes_to_pc(0x1BBB73 + 41)] = 0x33
 
         # Seed Map16 definitions at $3D8000:
         #   0x0856 / 0x0858 / 0x085B: SW $99 Pirate Ship stairs (0x085B TL=$48E9!)
@@ -832,6 +852,10 @@ Overworld_DrawMap16_Persist:
   STA.l $7E2000, X
   PHA : SEP #$20 : LDA.l $7F1200 : INC A : STA.l $7F1200 : REP #$20 : PLA
   RTL
+SeaZoraRegion_DoorCell:
+  CLC : RTL
+OverworldEntrance_GateAllowed:
+  SEC : RTL
 org $1BC983
   RTL
 org $0EDD40
@@ -873,7 +897,7 @@ incsrc "{ROOT}/Overworld/door_pattern_lookup.asm"
             self.assertEqual(rword(f, 0x7E2000 + 0x0836), 0x0858, "SW $99 stair right tile must stay $0858")
             self.assertEqual(f.get(0x7E012F), 0, "Door-open SFX $15 must NOT play on stairs")
 
-            # 2. Real closed wooden door (0x00FB, 0x00FC) MUST still open to ($0DA4, $0DA6)!
+            # 2. Real closed wooden door (0x00FB, 0x00FC) MUST still open to ($0126, $01A9)!
             f.word(0x7E040A, 0x0023)
             f.word(0x7E2000 + 0x0836, 0x00FB)
             f.word(0x7E2000 + 0x0838, 0x00FC)
@@ -881,8 +905,8 @@ incsrc "{ROOT}/Overworld/door_pattern_lookup.asm"
             f.put(0x7E012F, 0)
             _run_call(f, entry)
             self.assertEqual(f.get(0x7F1200), 1, "Real wooden house door must open")
-            self.assertEqual(rword(f, 0x7E2000 + 0x0836), 0x0DA4)
-            self.assertEqual(rword(f, 0x7E2000 + 0x0838), 0x0DA6)
+            self.assertEqual(rword(f, 0x7E2000 + 0x0836), 0x0126)
+            self.assertEqual(rword(f, 0x7E2000 + 0x0838), 0x01A9)
             self.assertEqual(f.get(0x7E012F), 0x15)
 
             # 3. DW $63 Windmill dual-arch expanded cells ($035C->FE6, $0360->FE8, $0362->FE9) -> Ent $33!

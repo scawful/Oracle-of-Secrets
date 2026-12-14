@@ -1206,14 +1206,31 @@ class TestTripwireWave1Additions(unittest.TestCase):
                 PAGE0_INDEPENDENT_SPRITES={0x03: "Page0Fallback"},
                 DYNAMIC_VRAM_SPRITES={0x09: {"name": "DynFallback"}},
                 SPRITE_SHEET_RULES={
-                    0x42: {"name": "SoldierFallback", "slot": 1, "sheets": {0xBC}, "scope": "both", "alt_slot": None}
+                    0x42: {"name": "SoldierFallback", "slot": 1, "sheets": {0xBC}, "scope": "both", "alt_slot": None},
+                    0xAE: {"name": "SeaUrchin", "slot": 3, "sheets": {0x8C}, "scope": "both", "alt_slot": None},
+                    0xAF: {"name": "DynOnlyTest", "slot": 3, "sheets": {0x82}, "scope": "both", "alt_slot": None},
                 },
-                SPRITE_OVERRIDES={},
+                SPRITE_OVERRIDES={
+                    0xAE: [{
+                        "when": {"scope": "dungeon", "context_ids": frozenset({0x34, 0x35})},
+                        "exempt": True,
+                        "dynamic_vram": {"name": "SeaUrchin_D4", "reads_slots": set(), "vram_slots": {3}},
+                    }],
+                    0xAF: [{
+                        "when": {"scope": "dungeon", "context_ids": frozenset({0x35})},
+                        "exempt": False,
+                        "dynamic_vram": {"name": "DynOnlyTest_D4", "reads_slots": set(), "vram_slots": {3}},
+                    }],
+                },
             )
             reqs_fb = tw.SpriteSheetRequirements.from_compat_module(fake_cssc)
             self.assertIsNone(reqs_fb.resolve(0x03, "dungeon", 0x10))
             self.assertIsNone(reqs_fb.resolve(0x09, "dungeon", 0x10))
             self.assertEqual(reqs_fb.resolve(0x42, "dungeon", 0x10), ("SoldierFallback", 1, frozenset({0xBC}), None))
+            self.assertIsNone(reqs_fb.resolve(0xAE, "dungeon", 0x35))
+            self.assertEqual(reqs_fb.resolve(0xAE, "dungeon", 0x10), ("SeaUrchin", 3, frozenset({0x8C}), None))
+            self.assertIsNone(reqs_fb.resolve(0xAF, "dungeon", 0x35))
+            self.assertEqual(reqs_fb.resolve(0xAF, "dungeon", 0x10), ("DynOnlyTest", 3, frozenset({0x82}), None))
 
             # 4. If repo Data/qa/sprite_requirements.json is present, default loader parses it cleanly.
             if tw.DEFAULT_SPRITE_REQUIREMENTS_PATH.is_file():
@@ -1225,6 +1242,13 @@ class TestTripwireWave1Additions(unittest.TestCase):
                 assert resolved_42 is not None
                 self.assertEqual(resolved_42[1], 1)
                 self.assertIn(0xBC, resolved_42[2])
+                self.assertIsNone(reqs_real.resolve(0xAE, "dungeon", 0x34))
+                self.assertIsNone(reqs_real.resolve(0xAE, "dungeon", 0x35))
+                resolved_ae_10 = reqs_real.resolve(0xAE, "dungeon", 0x10)
+                self.assertIsNotNone(resolved_ae_10)
+                assert resolved_ae_10 is not None
+                self.assertEqual(resolved_ae_10[1], 3)
+                self.assertIn(0x8C, resolved_ae_10[2])
 
 
 if __name__ == "__main__":

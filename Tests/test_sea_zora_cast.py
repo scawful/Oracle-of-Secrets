@@ -139,6 +139,8 @@ EonJabu_ElderTalk               = $30FE84
 EonJabu_PrepareVillageActor     = $30FE88
 EonJabu_ResidentTalk            = $30FE8C
 KORL_GrantUnlock                = $30FE90
+Sprite_MoveHoriz                = $30FE94
+Sprite_InvertSpeed_XY           = $30FE98
 
 org $30FE40 : CLC : RTL
 org $30FE50 : CLC : RTL
@@ -153,6 +155,8 @@ org $30FE84 : CLC : RTL
 org $30FE88 : CLC : RTL
 org $30FE8C : CLC : RTL
 org $30FE90 : RTL
+org $30FE94 : RTL
+org $30FE98 : RTL
 
 org $308000
 incsrc "Core/sprite_new_table.asm"
@@ -476,7 +480,12 @@ class SeaZoraCastTests(unittest.TestCase):
             0x99, SUB_DOCKER, 0x00, 0x10, 0x03, 0x60, 0x07,
             0xA2, SUB_CITIZEN, 0x00, 0xE0, 0x04, 0x70, 0x09,
         ]))
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 35 : ow_tbl_pc + 64]))
+        # Fishing village citizen rows (e6ac94edc): $A0/$A1 at $02D0,$0930
+        self.assertEqual(bytes(self.rom[ow_tbl_pc + 35 : ow_tbl_pc + 49]), bytes([
+            0xA0, SUB_CITIZEN, 0x00, 0xD0, 0x02, 0x30, 0x09,
+            0xA1, SUB_CITIZEN, 0x00, 0xD0, 0x02, 0x30, 0x09,
+        ]))
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 49 : ow_tbl_pc + 64]))
 
     def test_nmi_8_stage_dma_and_slot1_mutual_exclusion(self):
         h = self.make_h()
@@ -733,7 +742,7 @@ class SeaZoraCastTests(unittest.TestCase):
         for sub, lx, ly, t1a, exp_face, exp_frame, exp_msg in [
             (SUB_ELDER, 0x0168, 0x0160, 0x20, 1, 1, 0x01A4),
             (SUB_GUITAR, 0x0138, 0x0160, 0x10, 2, 1, 0x01A5),
-            (SUB_CITIZEN, 0x0150, 0x0178, 0x00, 0, 0, 0x01A6),
+            (SUB_CITIZEN, 0x0150, 0x0178, 0x00, 0, 0, 0x01A5),
             (SUB_DOCKER, 0x0138, 0x0160, 0x20, 2, 1, 0x01A5),
         ]:
             h.msg_log.clear()
@@ -761,6 +770,22 @@ class SeaZoraCastTests(unittest.TestCase):
         h.put(0x1A, 0x20)
         h.run_jsl(self.labels["SeaZoraCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.oam_slots(1)[0][1], 0x4F)
+
+        # Dialogue gating (d95cfcd4a / b2746deff): Flippers pre-D4 -> $01A4; post-D4 -> $01A6
+        h.put(SPR_SUBTYPE, SUB_CITIZEN)
+        h.put(SPR_MISCB, 0)
+        h.put(0x1A, 0x00)
+        h.put16(LINK_X, 0x0150)
+        h.put16(LINK_Y, 0x0178)
+        for flippers, crystals, exp_msg in [
+            (0x01, 0x00, 0x01A4),
+            (0x00, 0x20, 0x01A6),
+        ]:
+            h.msg_log.clear()
+            h.put(0x7EF356, flippers)
+            h.put(0x7EF37A, crystals)
+            h.run_jsl(self.labels["SeaZoraCast_LongHook"], x=0, dbr=0x2C)
+            self.assertEqual(h.msg_log, [exp_msg])
 
     def test_proposal_safeguards_and_contracts(self):
         with self.assertRaises(RuntimeError):
@@ -801,6 +826,7 @@ class SeaZoraCastTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="oos-iz1-test-") as td:
             stage = Path(td)
             for rel in (
+                "Data/graphics/yaze_editable_manifest.json",
                 entry["compiled_4bpp"],
                 *entry["compiled_extra"],
                 entry["editable_png"],

@@ -609,11 +609,104 @@ class TestSpriteRequirementsData(unittest.TestCase):
                 clone_first(overrides=[{"when": {"bogus_pred": 1}, "exempt": True}])
             )
 
+        # Combining exempt: true and dynamic_vram is accepted (keeps yaze exempt while
+        # compiling a dynamic_vram writer for Oracle's compat checker and planner).
+        paired_tables = cssc.build_runtime_tables(
+            clone_first(overrides=[{
+                "when": {"scope": "dungeon", "context_ids": ["0x35"]},
+                "exempt": True,
+                "name": "Raven_D4",
+                "dynamic_vram": {
+                    "reads_slots": [],
+                    "vram_slots": [3],
+                    "tiles": ["0xCC", "0xCD"],
+                },
+            }])
+        )
+        paired_ov = paired_tables["overrides"][0x00][0]
+        self.assertTrue(paired_ov["exempt"])
+        self.assertEqual(
+            paired_ov["dynamic_vram"],
+            {
+                "name": "Raven_D4",
+                "reads_slots": set(),
+                "vram_slots": {3},
+                "tiles": {0xCC, 0xCD},
+            },
+        )
+
+        # Malformed dynamic_vram override (out-of-bounds slot / empty tiles), even with exempt: true
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(
+                clone_first(overrides=[{
+                    "when": {"scope": "dungeon", "context_ids": ["0x35"]},
+                    "exempt": True,
+                    "dynamic_vram": {"reads_slots": [], "vram_slots": [4], "tiles": ["0xCC"]},
+                }])
+            )
+        with self.assertRaises(ValueError):
+            cssc.validate_sprite_requirements_doc(
+                clone_first(overrides=[{
+                    "when": {"scope": "dungeon", "context_ids": ["0x35"]},
+                    "dynamic_vram": {"reads_slots": [], "vram_slots": [3], "tiles": []},
+                }])
+            )
+
         # Duplicate sprite ID
         dup = clone_first()
         dup["sprites"].append(dict(dup["sprites"][0]))
         with self.assertRaises(ValueError):
             cssc.validate_sprite_requirements_doc(dup)
+
+    def test_d4_sea_urchin_dynamic_vram_override_collision_and_control(self):
+        # D4 SeaUrchin override keeps exempt: true for yaze/z3ed while compiling a Slot 3 writer
+        ae_ovs = cssc.SPRITE_OVERRIDES[0xAE]
+        self.assertEqual(len(ae_ovs), 1)
+        self.assertTrue(ae_ovs[0]["exempt"])
+        dyn_spec = cssc._resolve_dynamic_vram_override(0xAE, "dungeon", 0x35)
+        self.assertIsNotNone(dyn_spec)
+        assert dyn_spec is not None
+        self.assertEqual(dyn_spec["name"], "SeaUrchin_D4")
+        self.assertEqual(dyn_spec["vram_slots"], {3})
+        self.assertEqual(
+            dyn_spec["tiles"],
+            {0xCC, 0xCD, 0xCE, 0xCF, 0xDC, 0xDD, 0xDE, 0xDF},
+        )
+        self.assertIsNone(cssc._resolve_sprite_requirement(0xAE, "dungeon", 0x35))
+        self.assertIsNone(cssc._resolve_dynamic_vram_override(0xAE, "dungeon", 0x10))
+
+        b = SyntheticRomBuilder()
+        b.set_spriteset(0x51, [0x92, 0x93, 0x95, 0xC6])
+        b.set_spriteset(0x52, [0x92, 0x93, 0x95, 0xAB])
+        # Clean D4 Room 0x0035: 0xAB + 0x1E (specific_tiles E4/E5/F4/F5) + 0xAE (dynamic Slot 3 CC..CF/DC..DF)
+        b.set_room(0x0035, 0x11, [(6, 6, 0xAB), (10, 10, 0x1E), (12, 8, 0xAE)])
+        # Failing D4 Room 0x0034: 0xAE + uncarved static Slot 3 sprite 0x2C (Goriya) must flag runtime collision
+        b.set_room(0x0034, 0x12, [(8, 8, 0xAE), (14, 14, 0x2C)])
+        # Control non-D4 Room 0x0010: 0xAE stays static_sheet (mismatch against 0xC6 + collision with 0xAB)
+        b.set_room(0x0010, 0x11, [(6, 6, 0xAB), (10, 10, 0x1E), (12, 8, 0xAE)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+
+        r35_mis = [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == "0x0035"]
+        r35_col = [f for f in rep["dungeon_runtime_vram_collisions"] if f["room_id"] == "0x0035"]
+        self.assertEqual(r35_mis, [])
+        self.assertEqual(r35_col, [])
+
+        r34_mis = [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == "0x0034"]
+        r34_col = [f for f in rep["dungeon_runtime_vram_collisions"] if f["room_id"] == "0x0034"]
+        self.assertEqual(r34_mis, [])
+        self.assertEqual(len(r34_col), 1)
+        self.assertEqual(r34_col[0]["trigger_sprite"], "0xAE")
+        self.assertEqual(r34_col[0]["victim_sprite_id"], "0x2C")
+        self.assertEqual(r34_col[0]["colliding_slot"], 3)
+
+        r10_mis = [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == "0x0010"]
+        r10_col = [f for f in rep["dungeon_runtime_vram_collisions"] if f["room_id"] == "0x0010"]
+        self.assertEqual([f["sprite_id"] for f in r10_mis], ["0xAE"])
+        self.assertEqual(
+            [(f["trigger_sprite"], f["victim_sprite_id"]) for f in r10_col],
+            [("0xAB", "0xAE")],
+        )
 
     def test_cli_custom_requirements_override_restores_module_globals(self):
         import copy
