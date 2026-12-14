@@ -36,8 +36,11 @@ else:
     from lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
 
 SCHEMA = "oracle.campaign-play.v1"
-ACTIONS = frozenset(("neutral", *(name.lower() for name in BUTTON_BITS)))
 DIRECTIONS = frozenset(("up", "down", "left", "right"))
+# Grabbing a switch requires A and the direction on the same controller frames.
+# Keep this spelling identical for submitted batches and both replay paths.
+SINGLE_BUTTONS = frozenset(("neutral", *(name.lower() for name in BUTTON_BITS)))
+ACTIONS = SINGLE_BUTTONS | frozenset("a+" + direction for direction in DIRECTIONS)
 SMOKE = ("start", "start", "a", "start", "a", "right", "down", "a")
 STATE_KEYS = ("module", "sub", "bright_q", "indoors", "area", "room", "x", "y", "z",
               "game_state", "saved_world", "msg_sub", "message")
@@ -240,10 +243,10 @@ def capture(runtime: LakeSnesRuntime, out: Path, filename: str, timeline_start: 
     return result
 
 
-def valid_decision(value: dict) -> dict:
+def valid_decision(value: dict, *, scripted=False) -> dict:
     if not isinstance(value, dict) or not isinstance(value.get("action"), str):
         raise ValueError("Controller decision must provide an action string")
-    if value["action"] not in ACTIONS:
+    if value["action"] not in (ACTIONS if scripted else SINGLE_BUTTONS):
         raise ValueError("Controller decision used an unsupported action")
     for key in ("expectation", "cue"):
         if not isinstance(value.get(key), str) or len(value[key]) > 1000:
@@ -264,7 +267,7 @@ def valid_decision(value: dict) -> dict:
 
 
 def history_entry(value: dict) -> dict:
-    decision = valid_decision(value)
+    decision = valid_decision(value, scripted=True)
     if "visible_outcome" in value:
         outcome = value["visible_outcome"]
         if not isinstance(outcome, str) or len(outcome) > 1000:
@@ -440,7 +443,7 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                 if remaining <= 0:
                     raise PlanningBudgetExpired("Campaign planning reached the wall budget")
                 budget_limited = remaining <= limits["model_timeout"]
-                seen = [valid_decision(item) if read_screen else dict(item) for item in history]
+                seen = [valid_decision(item, scripted=True) if read_screen else dict(item) for item in history]
                 decision = choose(observation, seen,
                                   endpoint=endpoint, model=model,
                                   timeout=min(limits["model_timeout"], remaining))
@@ -454,7 +457,7 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
         if time.monotonic() >= deadline:
             stop_after_planning()
             break
-        decision = valid_decision(decision)
+        decision = valid_decision(decision, scripted=choose is None and director is None)
         schedule = schedule or input_schedule(decision["action"], capacity)
         event = {"step": index + 1, **decision, **detail, "input": schedule,
                  "before": before, "after": None}

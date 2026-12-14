@@ -44,6 +44,21 @@ class ControlsTest(unittest.TestCase):
         )
 
     def test_live_then_replay(self):
+        self.check_live_then_replay("a")
+
+    def test_grab_direction_replays_as_one_held_input(self):
+        from lakesnes_gauntlet import parse_buttons_mask
+        for direction in ("up", "down", "left", "right"):
+            name = "a+" + direction
+            self.assertEqual(parse_buttons_mask(name), parse_buttons_mask("A") | parse_buttons_mask(direction))
+            with self.subTest(name=name):
+                self.assertEqual(controls.schedules([name + ":12:3"], play.ACTIONS, 15, 1)[0]["button"], name)
+        for name in ("up+down", "down+a", "a+down+b", "a+start", "a+down:601"):
+            with self.assertRaises(ValueError):
+                controls.schedules([name], play.ACTIONS, 999, 1)
+        self.check_live_then_replay("a+down")
+
+    def check_live_then_replay(self, grab):
         runtime = RecordingRuntime()
         published = controls.publish
 
@@ -52,7 +67,7 @@ class ControlsTest(unittest.TestCase):
             if state["status"] != "ready":
                 return
             frame = state["timeline_frame"]
-            commands = {2: ["right:7", "a:3:2"], 14: ["neutral:20"], 34: []}
+            commands = {2: ["right:7", grab + ":3:2"], 14: ["neutral:20"], 34: []}
             self.assertEqual(runtime.frames_run, frame)
             self.assertTrue((out / state["image"]).is_file())
             with self.assertRaises(ValueError):
@@ -74,14 +89,18 @@ class ControlsTest(unittest.TestCase):
             )
         self.assertEqual(self.run["control_batches"], 2)
         self.assertEqual(self.run["stop_reason"], "operator_finished")
-        self.assertEqual(self.run["script"], ["right", "a", "neutral"])
+        self.assertEqual(self.run["script"], ["right", grab, "neutral"])
         self.assertEqual(
-            runtime.inputs, [(2, ""), (7, "RIGHT"), (0, ""), (3, "A"), (2, ""), (20, ""), (0, "")]
+            runtime.inputs, [(2, ""), (7, "RIGHT"), (0, ""), (3, grab.upper()), (2, ""), (20, ""), (0, "")]
         )
         self.run["status"] = "complete"
         play.campaign_journal.write(self.out, self.run, "final")
         path = self.out / "run.json"
         receipt = campaign_report.load_run(path)
+        self.assertEqual([play.history_entry(step)["action"] for step in receipt["player_history"]],
+                         self.run["script"])
+        with self.assertRaisesRegex(ValueError, "unsupported action"):
+            play.valid_decision(dict(action="a+down", cue="", expectation=""))
         fresh = RecordingRuntime()
         fresh.reset = lambda hard: None
         fresh.screenshot_rgba = lambda: Image.open(BytesIO(PNG_FIXTURE)).convert("RGBA").tobytes()

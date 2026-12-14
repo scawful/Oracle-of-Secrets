@@ -125,6 +125,11 @@ python3 Scripts/QA/campaign_controls.py "$OUT" status
 ```
 
 Wait for the next ready picture and read its new frame before each send.
+For a pull switch, face it and hold A while moving away. For example,
+`a:6:0 a+down:20:4` keeps A held into the Down input, then releases both for
+four frames. The scripted runner, live controls and replay accept `a+up`,
+`a+down`, `a+left` and `a+right`. Check the resulting pose and shutter before
+continuing. Each combined hold is a single recorded input.
 Each batch accepts up to 32 buttons with optional hold and release times in
 frames. A bare button uses the normal scripted timing. To end, run
 `python3 Scripts/QA/campaign_controls.py "$OUT" finish "$FRAME"` at the latest
