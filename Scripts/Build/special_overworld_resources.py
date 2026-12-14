@@ -13,7 +13,9 @@ import re
 import struct
 import sys
 
-from area_graphics_transfers import resident_characters, resident_metadata
+from area_graphics_transfers import (
+    physical_page_display_words, resident_characters, resident_metadata,
+)
 import lyra_native_loaders as native
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Generate'))
@@ -1239,6 +1241,47 @@ def _order_shared_static_chr(areas):
                     static_chr=_payload(b''.join(ordered), tile_count=len(ordered), format='snes4bpp'))
 
 
+def _apply_physical_page_display(areas, rules, metadata, area_display, art_overrides):
+    """Mirror final packed display words, preserving semantic and overlay rows."""
+    if not rules:
+        return
+    pages = {page: area for area in areas for page in area['maps']}
+    needed = {(r['page'], r[field]) for r in rules for field in ('tile16', 'donor_tile16')}
+    rows = {key: {} for key in needed}
+    for area in areas:
+        for row in area['remaps']:
+            key = row['map_id'], row['tile16_id']
+            if key in rows:
+                q = row['quadrant']
+                _require(q not in rows[key], f'DUPLICATE_DISPLAY_QUADRANT {key} {q}')
+                rows[key][q] = row
+
+    changes = []
+    for rule in rules:
+        page, parent = rule['page'], rule['parent_map']
+        _require(page in pages and pages[page]['parent_map_id'] == parent,
+                 f'DISPLAY_PARENT_MISMATCH page={page:02X} parent={parent:02X}')
+        area_words = metadata.get(parent, {}).get('display_words', {})
+        art_tiles = (area_display.get(parent) or {}).get('tiles', {})
+        for prefix in ('', 'donor_'):
+            tile = rule[prefix + 'tile16']
+            label = f'page={page:02X} tile={tile:03X}'
+            _require(tile not in area_words and (page, tile) not in art_overrides
+                     and not any((page, tile, q) in art_tiles for q in range(4)),
+                     f'CONFLICTING_DISPLAY_WORDS {label}')
+            group = rows[page, tile]
+            _require(group.keys() == {0, 1, 2, 3}, f'MISSING_DISPLAY_TILE {label}')
+            _require([group[q]['source_word'] for q in range(4)] == rule[prefix + 'source_words'],
+                     f'DISPLAY_SOURCE_MISMATCH {label}')
+        target = rows[page, rule['tile16']]
+        donor = rows[page, rule['donor_tile16']]
+        for q in range(4):
+            changes.append((target[q], donor[q ^ 1]['target_word'] ^ 0x4000))
+    # Reject a stale rule anywhere in the set before altering the plan.
+    for row, display in changes:
+        row['target_word'] = display
+
+
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                               experimental_page_tile16=False, overlay_asset_contexts=None,
                               oosv_overlay_dir=None):
@@ -1362,6 +1405,7 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     silver_arch = load_silver_arch(graphics_root, page_definitions) if experimental_page_tile16 else {}
     transfers = resident_characters(graphics_root)
     metadata = resident_metadata(graphics_root)
+    page_rules = physical_page_display_words(graphics_root)
     resident_areas = [area for area in areas if area['resident_required']]
     area_display = {
         area['parent_map_id']: (None if area['parent_map_id'] in metadata else
@@ -1396,13 +1440,20 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
         if pid in extracted_by_id:
             kwargs['_extracted'] = extracted_by_id[pid]
         planned.append(_plan_area(area, tiles, assets, definitions, read_sheet, **kwargs))
+    guarded_pages = {rule['page'] for rule in page_rules}
+    before_art = [(row, row['target_word']) for area in planned
+                  if guarded_pages.intersection(area['maps']) for row in area['remaps']
+                  if row['map_id'] in guarded_pages]
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     _apply_crescent_island_art(planned, graphics_root)
+    art_overrides = {(row['map_id'], row['tile16_id']) for row, old in before_art
+                     if row['target_word'] != old}
     if experimental_page_tile16:
         for area in planned:
             _compact_invariant_animation(area)
         if value['directory_revision'] == 5:
             _order_shared_static_chr(planned)
+    _apply_physical_page_display(planned, page_rules, metadata, area_display, art_overrides)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],

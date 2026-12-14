@@ -1,0 +1,27 @@
+{
+  "description": "D-27 (Discord #030-#033, #037): Volcanic Coast ($B0/$B1/$B8/$B9) 9 mountain stair assemblies — guarded physical_page_display_words mirroring left stair column (0x070F, 0x09D5, 0x0AA1, 0x0BBE, 0x09C8) onto right stair column (0x0AB2, 0x0AB9, 0x0ABD, 0x0AD4, 0x0ECE). Zero editable ROM map/tile16 byte edits required; merge top-level physical_page_display_words array into Oracle-of-Secrets.yazeproj/assets/graphics-preview/preview-v1.json on Justin OK.",
+  "source_qualification": "GORON_VOLCANIC_4622_INDEPENDENT_1212.md / GORON_STAIR_DONOR_1212.md (approved B0 2x PNG SHA-256 58b8f43568a33f898f9e60179fdda54869d68f80d0e3e18b05595c4608144497, 11520 native px diff inside 9 right stair columns, 0px on all other 188 maps)",
+  "target_manifest": "Oracle-of-Secrets.yazeproj/assets/graphics-preview/preview-v1.json",
+  "physical_page_display_words": [
+    {"parent_map": 176, "page": 176, "tile16": 2738, "source_words": [20801, 20800, 20817, 20816], "donor_tile16": 1807, "donor_source_words": [2109, 2110, 2341, 2111], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 176, "tile16": 2745, "source_words": [4416, 4417, 4432, 4433], "donor_tile16": 2517, "donor_source_words": [2338, 2346, 2067, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 176, "tile16": 2749, "source_words": [38079, 4443, 38076, 4442], "donor_tile16": 2721, "donor_source_words": [2072, 2380, 2382, 2381], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 176, "tile16": 2772, "source_words": [4410, 20794, 4281, 4281], "donor_tile16": 3006, "donor_source_words": [2048, 2380, 2390, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 176, "tile16": 3790, "source_words": [5158, 6240, 3151, 5169], "donor_tile16": 2504, "donor_source_words": [2377, 2363, 2378, 2376], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 177, "tile16": 2738, "source_words": [20801, 20800, 20817, 20816], "donor_tile16": 1807, "donor_source_words": [2109, 2110, 2341, 2111], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 177, "tile16": 2745, "source_words": [4416, 4417, 4432, 4433], "donor_tile16": 2517, "donor_source_words": [2338, 2346, 2067, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 177, "tile16": 2749, "source_words": [38079, 4443, 38076, 4442], "donor_tile16": 2721, "donor_source_words": [2072, 2380, 2382, 2381], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 177, "tile16": 2772, "source_words": [4410, 20794, 4281, 4281], "donor_tile16": 3006, "donor_source_words": [2048, 2380, 2390, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 177, "tile16": 3790, "source_words": [5158, 6240, 3151, 5169], "donor_tile16": 2504, "donor_source_words": [2377, 2363, 2378, 2376], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 184, "tile16": 2738, "source_words": [20801, 20800, 20817, 20816], "donor_tile16": 1807, "donor_source_words": [2109, 2110, 2341, 2111], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 184, "tile16": 2745, "source_words": [4416, 4417, 4432, 4433], "donor_tile16": 2517, "donor_source_words": [2338, 2346, 2067, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 184, "tile16": 2749, "source_words": [38079, 4443, 38076, 4442], "donor_tile16": 2721, "donor_source_words": [2072, 2380, 2382, 2381], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 184, "tile16": 2772, "source_words": [4410, 20794, 4281, 4281], "donor_tile16": 3006, "donor_source_words": [2048, 2380, 2390, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 184, "tile16": 3790, "source_words": [5158, 6240, 3151, 5169], "donor_tile16": 2504, "donor_source_words": [2377, 2363, 2378, 2376], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 185, "tile16": 2738, "source_words": [20801, 20800, 20817, 20816], "donor_tile16": 1807, "donor_source_words": [2109, 2110, 2341, 2111], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 185, "tile16": 2745, "source_words": [4416, 4417, 4432, 4433], "donor_tile16": 2517, "donor_source_words": [2338, 2346, 2067, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 185, "tile16": 2749, "source_words": [38079, 4443, 38076, 4442], "donor_tile16": 2721, "donor_source_words": [2072, 2380, 2382, 2381], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 185, "tile16": 2772, "source_words": [4410, 20794, 4281, 4281], "donor_tile16": 3006, "donor_source_words": [2048, 2380, 2390, 2347], "transform": "mirror_x"},
+    {"parent_map": 176, "page": 185, "tile16": 3790, "source_words": [5158, 6240, 3151, 5169], "donor_tile16": 2504, "donor_source_words": [2377, 2363, 2378, 2376], "transform": "mirror_x"}
+  ]
+}
