@@ -843,10 +843,15 @@ class TestD3PrisonCpu(unittest.TestCase):
                 m = self._new()
                 m.seed_pattern(REGIONS)
                 for addr, val, w in (
-                    (0x7E0010, mod, 1), (0x7E0011, 0x17, 1), (0x7E001B, 0, 1),
-                    (0x7E00A0, 0x0154, 2), (0x7E040C, 0xFF, 1), (FLAGS, flags, 1), (SWORD, sword, 1),
+                    (0x7E0010, mod, 1), (0x7E0011, 0x17, 1), (0x7E001B, 1 if helper == PROF else 0, 1),
+                    (0x7E00A0, 0x0154, 2), (0x7E040C, 0x10 if helper == PROF else 0xFF, 1),
+                    (FLAGS, flags, 1), (SWORD, sword, 1),
                 ):
                     m.put(addr, val) if w == 1 else m.word(addr, val)
+                if helper == PROF:
+                    # Post-Underworld_LoadEntrance Castle prison entrance $32 in Light World (#043 guard).
+                    m.put(0x7EF3CA, 0)
+                    m.word(0x7E010E, 0x0032)
                 before = m.snapshot(REGIONS)
                 x, y = (0x47, 0x5A) if (p & 0x10) else (0x0154, 0xA65A)
                 m.run(self._sym(helper), a=0xBE11, x=x, y=y, p=p, db=db)
