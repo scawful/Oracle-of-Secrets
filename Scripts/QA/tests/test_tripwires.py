@@ -256,6 +256,46 @@ class TestTripwireRules(unittest.TestCase):
         self.assertIsNone(off.check_frame(tw.FrameSnapshot(
             frame=2, module=0x09, oam_alloc_overlap_base=0x1D0, oam_alloc_overlap_size=32)))
 
+    def test_oam_kill_frame_write_is_counted_not_failed(self) -> None:
+        kill = dict(oam_kill_frame_pc=0x06DCA5, oam_kill_frame_addr=0x082C, oam_kill_frame_base=0x0800,
+                    oam_kill_frame_size=32, oam_kill_frame_sprite=0x0503, oam_kill_frame_e40=0x0B,
+                    oam_kill_frame_state=6, oam_kill_frame_slots=1 << 3)
+        with mock.patch.dict(os.environ, {}):
+            os.environ.pop("OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT", None)
+            mon = tw.TripwireMonitor()
+        self.assertFalse(mon.config.oam_kill_frame_strict)
+        # Boot code before the title is not counted.
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=1, module=0x00, **kill)))
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=2, module=0x07, room=0x1A, **kill)))
+        self.assertIsNone(mon.check_frame(tw.FrameSnapshot(
+            frame=3, module=0x07, **{**kill, "oam_kill_frame_slots": 0b11})))
+        self.assertFalse(mon.tripped)
+        summary = tw.receipt_summary(mon)[tw.OAM_KILL_FRAME_OVERRUN]
+        self.assertEqual((summary["count"], summary["frames"]), (3, 2))
+        first = summary["first"]
+        self.assertEqual((first["frame"], first["pc"], first["sprite_type"], first["sprite_slot"]),
+                         (2, "$06DCA5", 0x05, 3))
+        self.assertEqual((first["slots_past"], first["state"], first["shadow_routine"]), (4, 6, True))
+        self.assertEqual(summary["last"]["frame"], 3)
+        # A hard overrun in the same frame as a kill-frame write still trips.
+        hit = mon.check_frame(tw.FrameSnapshot(
+            frame=4, module=0x07, oam_alloc_overrun_pc=0x30CE02, oam_alloc_overrun_addr=0x0808,
+            oam_alloc_overrun_base=0x0800, oam_alloc_overrun_size=8, oam_alloc_overrun_sprite=0x1403,
+            oam_alloc_overrun_state=9, **kill))
+        assert hit is not None
+        self.assertEqual(hit.name, tw.TRIPWIRE_OAM_ALLOC_OVERRUN)
+        self.assertEqual(hit.details["state"], 9)
+        self.assertEqual(tw.receipt_summary(mon)[tw.OAM_KILL_FRAME_OVERRUN]["count"], 4)
+        # Strict mode restores the hard failure; a fresh monitor reports zero.
+        with mock.patch.dict(os.environ, {"OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT": "1"}):
+            strict = tw.TripwireMonitor()
+        self.assertIsNone(strict.check_frame(tw.FrameSnapshot(frame=1, module=0x07)))
+        shit = strict.check_frame(tw.FrameSnapshot(frame=2, module=0x07, **kill))
+        assert shit is not None
+        self.assertEqual(shit.name, tw.TRIPWIRE_OAM_ALLOC_OVERRUN)
+        self.assertTrue(shit.details["kill_frame"])
+        self.assertEqual(tw.receipt_summary(tw.make_monitor(True))[tw.OAM_KILL_FRAME_OVERRUN]["count"], 0)
+
     def test_ee_change_requires_stair_or_door_event(self) -> None:
         mon = tw.TripwireMonitor()
         self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07, sub=0, room=0xCE, ee=0)))

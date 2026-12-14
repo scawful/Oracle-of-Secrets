@@ -129,6 +129,7 @@ def run(rom_path: Path, ids: list[int], subtypes: list[int], frames: int, copies
                     "hit": hit.name if hit else None,
                     "reason": hit.reason if hit else None,
                     "details": hit.details if hit else None,
+                    "kill_frame_overruns": mon.oam_kill_frame_count,
                 })
                 rt.attach_tripwires(None)
     return results
@@ -149,7 +150,8 @@ def main() -> int:
     args.out.write_text(json.dumps({"rom": str(args.rom), "results": results}, indent=1) + "\n")
     oam = [r for r in results if r["hit"] in OAM_NAMES]
     print(f"{len(results)} spawns in {time.time() - t0:.0f}s; OAM hits {len(oam)}; other hits "
-          f"{sum(1 for r in results if r['hit'] and r['hit'] not in OAM_NAMES)}")
+          f"{sum(1 for r in results if r['hit'] and r['hit'] not in OAM_NAMES)}; vanilla kill-frame "
+          f"writes counted {sum(r['kill_frame_overruns'] for r in results)}")
     for r in oam:
         print(f"  ${r['id']:02X}/{r['subtype']}: {r['reason']}")
     return 0

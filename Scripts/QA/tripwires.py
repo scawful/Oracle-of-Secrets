@@ -83,6 +83,12 @@ TRIPWIRE_AA1_CHANGED = "aa1_changed"
 TRIPWIRE_OAM_OVERFLOW = "oam_overflow"
 TRIPWIRE_OAM_ALLOC_OVERRUN = "oam_alloc_overrun"
 TRIPWIRE_OAM_ALLOC_OVERLAP = "oam_alloc_overlap"
+# Counted in the run summary, not a hit: the vanilla kill-frame write (see
+# gauntlet_shim.c kill_frame_match and TripwireConfig.oam_kill_frame_strict).
+OAM_KILL_FRAME_OVERRUN = "oam_kill_frame_overrun"
+# Vanilla SpriteDraw_Shadow ($06DC64) through its RTS ($06DCCE).
+SHADOW_ROUTINE_START = 0x06DC64
+SHADOW_ROUTINE_END = 0x06DCCE
 TRIPWIRE_EE_UNEXPECTED_CHANGE = "ee_unexpected_change"
 TRIPWIRE_HP_DROP = "hp_drop"
 TRIPWIRE_STUCK = "stuck"
@@ -624,6 +630,16 @@ class TripwireConfig:
     enable_oam_alloc: bool = True
     enable_oam_alloc_overrun: bool = field(
         default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_OVERRUN") != "0")
+    # The vanilla kill-frame write (the killing hit adds 4, or 2 for a burn, to
+    # $0E40 after Sprite_TimersAndOAM sized the window; the sprite draws once
+    # more and its shadow lands up to that many slots past its window) is
+    # cosmetic, one frame long and done by vanilla Bari/Crab/Stalfos/Pokey too.
+    # The shim reports it separately; it is counted in the run summary as
+    # `oam_kill_frame_overrun` and does not fail the run. Every other overrun
+    # stays a hard `oam_alloc_overrun`. OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT=1
+    # makes the kill-frame write a hard `oam_alloc_overrun` again.
+    oam_kill_frame_strict: bool = field(
+        default_factory=lambda: os.environ.get("OOS_TRIPWIRE_OAM_KILL_FRAME_STRICT") == "1")
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)
@@ -707,6 +723,15 @@ class FrameSnapshot:
     oam_alloc_overlap_caller: int = 0
     oam_alloc_overlap_with_caller: int = 0
     oam_alloc_overrun_caller: int = 0
+    oam_alloc_overrun_state: int = 0
+    oam_kill_frame_pc: int = 0
+    oam_kill_frame_addr: int = 0
+    oam_kill_frame_base: int = 0
+    oam_kill_frame_size: int = 0
+    oam_kill_frame_sprite: int = 0
+    oam_kill_frame_e40: int = 0
+    oam_kill_frame_state: int = 0
+    oam_kill_frame_slots: int = 0
     ee: int = 0
     tact_stair: int = 0
     tact_auto_stair: int = 0
@@ -774,6 +799,11 @@ class TripwireMonitor:
         self._has_left_title: bool = False
         self._spc_hang_streak: int = 0
         self.frames_checked: int = 0
+        # Vanilla kill-frame OAM writes (counted, not failed).
+        self.oam_kill_frame_count: int = 0
+        self.oam_kill_frame_frames: int = 0
+        self.oam_kill_frame_first: dict[str, Any] | None = None
+        self.oam_kill_frame_last: dict[str, Any] | None = None
         self._stuck_key: tuple[int, ...] | None = None
         self._stuck_streak: int = 0
         self._stuck_dir_frames: dict[str, int] = {}
@@ -799,6 +829,10 @@ class TripwireMonitor:
         self._has_left_title = False
         self._spc_hang_streak = 0
         self.frames_checked = 0
+        self.oam_kill_frame_count = 0
+        self.oam_kill_frame_frames = 0
+        self.oam_kill_frame_first = None
+        self.oam_kill_frame_last = None
         self._reset_stuck()
         self._black_streak = 0
         self._lag_streak = 0
@@ -1405,6 +1439,28 @@ class TripwireMonitor:
                 )
 
         # 4b. Sprite OAM allocation windows (shim-only; zero when not reported)
+        if cfg.enable_oam_alloc and self._has_left_title and cur.oam_kill_frame_slots:
+            kill = self._kill_frame_details(cur)
+            if (hit is None and cfg.oam_kill_frame_strict and cfg.enable_oam_alloc_overrun
+                    and cur.oam_alloc_overrun_pc == 0):
+                hit = TripwireHit(
+                    name=TRIPWIRE_OAM_ALLOC_OVERRUN,
+                    frame=cur.frame,
+                    reason=(
+                        f"OAM write past its allocation at PC ${cur.oam_kill_frame_pc:06X} -> "
+                        f"${cur.oam_kill_frame_addr:04X} (vanilla kill-frame write, strict mode; window "
+                        f"${cur.oam_kill_frame_base:04X}+{cur.oam_kill_frame_size} B; sprite "
+                        f"${cur.oam_kill_frame_sprite >> 8:02X} slot {cur.oam_kill_frame_sprite & 0xFF}, "
+                        f"state ${cur.oam_kill_frame_state:02X}, $0E40=${cur.oam_kill_frame_e40:02X})"
+                    ),
+                    details={**kill, "kill_frame": True},
+                )
+            else:
+                self.oam_kill_frame_count += kill["sprites"]
+                self.oam_kill_frame_frames += 1
+                if self.oam_kill_frame_first is None:
+                    self.oam_kill_frame_first = kill
+                self.oam_kill_frame_last = kill
         if hit is None and cfg.enable_oam_alloc and self._has_left_title:
             if cur.oam_alloc_overrun_pc != 0 and cfg.enable_oam_alloc_overrun:
                 hit = TripwireHit(
@@ -1425,6 +1481,7 @@ class TripwireMonitor:
                         "sprite_type": cur.oam_alloc_overrun_sprite >> 8,
                         "sprite_slot": cur.oam_alloc_overrun_sprite & 0xFF,
                         "e40": cur.oam_alloc_overrun_e40,
+                        "state": cur.oam_alloc_overrun_state,
                         "window_caller": f"${cur.oam_alloc_overrun_caller:06X}",
                         "module": cur.module,
                         "room": cur.room,
@@ -1610,6 +1667,30 @@ class TripwireMonitor:
         hit.artifacts = artifacts
         return artifacts
 
+    @staticmethod
+    def _kill_frame_details(cur: FrameSnapshot) -> dict[str, Any]:
+        pc = cur.oam_kill_frame_pc
+        details: dict[str, Any] = {
+            "frame": cur.frame,
+            "pc": f"${pc:06X}",
+            "shadow_routine": SHADOW_ROUTINE_START <= (pc & 0x7FFFFF) <= SHADOW_ROUTINE_END,
+            "addr": f"${cur.oam_kill_frame_addr:04X}",
+            "base": f"${cur.oam_kill_frame_base:04X}",
+            "size": cur.oam_kill_frame_size,
+            "sprite_type": cur.oam_kill_frame_sprite >> 8,
+            "sprite_slot": cur.oam_kill_frame_sprite & 0xFF,
+            "state": cur.oam_kill_frame_state,
+            "e40": cur.oam_kill_frame_e40,
+            "sprites": bin(cur.oam_kill_frame_slots & 0xFFFF).count("1"),
+            "module": cur.module,
+            "room": cur.room,
+            "area": cur.area,
+        }
+        if 0x0800 <= cur.oam_kill_frame_addr < 0x0A00 and cur.oam_kill_frame_size:
+            details["slots_past"] = (
+                (cur.oam_kill_frame_addr - cur.oam_kill_frame_base) // 4 - cur.oam_kill_frame_size // 4 + 1)
+        return details
+
     def check_runtime(self, rt: Any, stats: Any = None) -> TripwireHit | None:
         """Read current frame state from a LakeSnesRuntime and evaluate tripwires."""
         if self.first_hit is not None:
@@ -1650,6 +1731,9 @@ class TripwireMonitor:
                 "oam_alloc_overlap_with", "oam_alloc_overlap_with_size", "oam_alloc_overlap_sprite",
                 "oam_alloc_overrun_sprite", "oam_alloc_overrun_e40", "oam_alloc_overlap_caller",
                 "oam_alloc_overlap_with_caller", "oam_alloc_overrun_caller",
+                "oam_alloc_overrun_state", "oam_kill_frame_pc", "oam_kill_frame_addr",
+                "oam_kill_frame_base", "oam_kill_frame_size", "oam_kill_frame_sprite",
+                "oam_kill_frame_e40", "oam_kill_frame_state", "oam_kill_frame_slots",
             )
         } if stats is not None else {}
 
@@ -1763,6 +1847,13 @@ def receipt_summary(monitor: TripwireMonitor | None) -> dict[str, Any]:
         "tripwires": "on",
         "frames_checked": monitor.frames_checked,
         "hit": monitor.first_hit.to_dict() if monitor.first_hit is not None else None,
+        # Vanilla kill-frame OAM writes: counted, never a run failure.
+        OAM_KILL_FRAME_OVERRUN: {
+            "count": monitor.oam_kill_frame_count,
+            "frames": monitor.oam_kill_frame_frames,
+            "first": monitor.oam_kill_frame_first,
+            "last": monitor.oam_kill_frame_last,
+        },
     }
 
 

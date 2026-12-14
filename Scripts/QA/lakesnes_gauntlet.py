@@ -234,6 +234,16 @@ class GauntletFrameStats(C.Structure):
         ("oam_alloc_overlap_caller", C.c_uint32),
         ("oam_alloc_overlap_with_caller", C.c_uint32),
         ("oam_alloc_overrun_caller", C.c_uint32),
+        ("oam_kill_frame_pc", C.c_uint32),
+        ("oam_kill_frame_addr", C.c_uint16),
+        ("oam_kill_frame_base", C.c_uint16),
+        ("oam_kill_frame_size", C.c_uint16),
+        ("oam_kill_frame_sprite", C.c_uint16),
+        ("oam_kill_frame_e40", C.c_uint8),
+        ("oam_kill_frame_state", C.c_uint8),
+        ("oam_kill_frame_slots", C.c_uint16),
+        ("oam_alloc_overrun_state", C.c_uint16),
+        ("reserved3", C.c_uint16),
     ]
 
 
@@ -432,6 +442,16 @@ def _configure_shim_signatures(lib: C.CDLL) -> C.CDLL:
         C.c_void_p, C.POINTER(C.c_uint32), C.c_int, C.POINTER(C.c_uint32)
     ]
     lib.gauntlet_get_pc_trail.restype = C.c_int
+
+    lib.gauntlet_oam_kill_frame_match.argtypes = [
+        C.c_uint8, C.c_uint8, C.c_uint16, C.c_uint32, C.c_uint32, C.c_int
+    ]
+    lib.gauntlet_oam_kill_frame_match.restype = C.c_int
+
+    lib.gauntlet_debug_call_long.argtypes = [
+        C.c_void_p, C.c_uint32, C.c_uint16, C.c_uint8, C.c_int, C.POINTER(GauntletFrameStats)
+    ]
+    lib.gauntlet_debug_call_long.restype = C.c_int
     return lib
 
 
@@ -1823,7 +1843,9 @@ def format_text_report(report: dict[str, Any]) -> str:
         f"scenarios: {report['passed']}/{report['total_scenarios']} passed, {report['failed']} failed",
         f"tripwires: {report.get('tripwires', 'off')}"
         + (f" HIT {report['hit']['name']} @frame {report['hit']['frame']}: {report['hit']['reason']}"
-           if report.get("hit") else ""),
+           if report.get("hit") else "")
+        + (f" (vanilla kill-frame OAM writes counted: {report['oam_kill_frame_overrun']['count']})"
+           if (report.get("oam_kill_frame_overrun") or {}).get("count") else ""),
     ]
     for sc in report["scenarios"]:
         tag = "PASS" if sc["passed"] else "FAIL"
