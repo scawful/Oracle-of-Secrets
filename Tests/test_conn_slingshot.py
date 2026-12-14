@@ -57,6 +57,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
 import apply_slingshot_bow_chests as chest_stager  # noqa: E402
 import generate_showcase_srm as gsrm  # noqa: E402
 from test_w3_epona_unlocks_menu import FullRomCpu, stage_test_build_sources  # noqa: E402
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 
@@ -430,6 +431,35 @@ class ConnSlingshotTests(unittest.TestCase):
         )
 
         # Isolated full ROM build inside tempdir (never touches Roms/ or live .yazeproj)
+        if oosx_t._detect_native_ow_revision(BASE_ROM) == 5:
+            # Revision5 base (Roms/oos168.sfc since 2026-12-06): the path below
+            # passes --experimental-page-tile16 but binds a project only when
+            # OOS_PROJECT_CONTEXT/YAZE_PROJECT_FILE is set, so lyra_native_loaders.py
+            # refuses it ("Experimental native Build requires managed cache and
+            # project context"). Build through the shared harness, which binds a
+            # .yazeproj copy like a Yaze Build (row 573, d5fa38ade; as
+            # 2b98c09d6/9bcbb406d), and normalize the shadow's scratch-prefixed
+            # .sym sources so the overlap allowlists match.
+            rom = cls._tmp_path / "oos168x.sfc"
+            sym_path = rom.with_suffix(".sym")
+            stdout, shadow, shadow_td = oosx_t._shadow_assemble(
+                BASE_ROM, rom, sym_path, str(ASAR_BIN), str(Z3ED_BIN)
+            )
+            cls.addClassCleanup(shadow_td.cleanup)
+            cls._work_dir = shadow
+            cls._rom_path = rom
+            cls._rom = rom.read_bytes()
+            cls._build_log = stdout
+            cls._labels, _ = _parse_sym(sym_path)
+            cls._overlap_sym = cls._tmp_path / "oos168x.norm.sym"
+            cls._overlap_sym.write_text(
+                oosx_t._normalize_sym_source_files(
+                    sym_path.read_text(encoding="utf-8", errors="replace"), ROOT
+                ),
+                encoding="utf-8",
+            )
+            return
+
         work = cls._tmp_path / "src"
         stage_test_build_sources(ROOT, work)
         (work / "Roms").mkdir(exist_ok=True)
@@ -513,6 +543,7 @@ class ConnSlingshotTests(unittest.TestCase):
         cls._rom = rom.read_bytes()
         cls._build_log = res.stdout + "\n" + res.stderr
         cls._labels, _ = _parse_sym(rom.with_suffix(".sym"))
+        cls._overlap_sym = rom.with_suffix(".sym")
 
     def _new_cpu(self) -> FullRomCpu:
         cpu = FullRomCpu(self._cpu_lib, self._rom, self._labels)
@@ -610,10 +641,12 @@ class ConnSlingshotTests(unittest.TestCase):
         self.assertGreaterEqual(self._labels["Oracle_Slingshot_CodeStart"], 0x689000)
         self.assertLessEqual(self._labels["Oracle_Slingshot_CodeEnd"], 0x68A000)
 
-        sym_rel = str(self._rom_path.with_suffix(".sym"))
+        # Same .sym as before for an ordinary build (the scripts' default
+        # Roms/oos168x.sym); the normalized one for a revision5 shadow build.
+        sym_rel = str(self._overlap_sym)
         for cmd in (
-            [sys.executable, "Scripts/Build/check_zscream_overlap.py"],
-            [sys.executable, "Scripts/Build/check_bank_overlap.py"],
+            [sys.executable, "Scripts/Build/check_zscream_overlap.py", "--symbols", sym_rel],
+            [sys.executable, "Scripts/Build/check_bank_overlap.py", "--symbols", sym_rel],
             [sys.executable, "Scripts/Build/check_org_overlap.py", "--symbols", sym_rel, "--root", str(self._work_dir)],
             [str(Z3ED_BIN), "oracle-menu-validate", f"--project={ROOT}"],
         ):

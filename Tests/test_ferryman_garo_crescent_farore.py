@@ -25,6 +25,8 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "Tests"))
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 DEFAULT_LAKESNES = Path("/Users/scawful/src/hobby/lakesnes")
 DEFAULT_ASAR = Path("/Users/scawful/src/third_party/asar-repo/build/asar/bin/asar")
 
@@ -267,6 +269,20 @@ def parse_wla_symbols(sym_path: Path) -> dict[str, int]:
 def build_isolated_rom(tmpdir: Path, base_rom: Path, asar: Path) -> tuple[Path, Path, dict[str, int], str]:
     out_rom = tmpdir / "test_oos168.sfc"
     out_sym = tmpdir / "test_oos168.sym"
+    if oosx_t._detect_native_ow_revision(base_rom) == 5:
+        # Revision5 base (Roms/oos168.sfc since 2026-12-06): the ordinary
+        # native-overworld stage below refuses it (lyra_native_loaders.py
+        # "Ordinary Build requires the installed revision3 or revision4
+        # special-overworld format"), and the path below writes into the repo's
+        # own .cache when it is absent or assembles against a stale one. Build
+        # through the shared harness, which binds a .yazeproj copy and passes
+        # --experimental-page-tile16 like a Yaze Build (row 573, d5fa38ade; as
+        # 2b98c09d6/9bcbb406d).
+        log, _shadow, shadow_td = oosx_t._shadow_assemble(
+            base_rom, out_rom, out_sym, str(asar), None
+        )
+        shadow_td.cleanup()
+        return out_rom, out_sym, parse_wla_symbols(out_sym), log
     shutil.copyfile(base_rom, out_rom)
 
     # Ensure build inputs exist (generated cleanly in worktree only if absent)

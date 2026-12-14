@@ -38,6 +38,8 @@ sys.path.insert(0, str(REPO_ROOT / "Scripts" / "Proposals"))
 sys.path.insert(0, str(REPO_ROOT / "Scripts" / "Tools"))
 import scene_intent_common as sic  # noqa: E402
 import stage_intro_docks_fixes as sidf  # noqa: E402
+sys.path.insert(0, str(REPO_ROOT / "Tests"))
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 
 
 CPU_SHIM_C = r"""
@@ -350,6 +352,32 @@ def build_isolated_worktree_rom(
     patch_wayward_gs2_guard: bool = False,
     stage_sprset_3c: bool = True,
 ) -> tuple[Path, Path, dict[str, int], str]:
+    if (
+        not with_yaze_ctx
+        and not patch_wayward_gs2_guard
+        and oosx_t._detect_native_ow_revision(base_rom) == 5
+    ):
+        # Revision5 base (Roms/oos168.sfc since 2026-12-06) without the live
+        # project: the ordinary native-overworld stage below refuses it
+        # (lyra_native_loaders.py "Ordinary Build requires the installed
+        # revision3 or revision4 special-overworld format"). With no source
+        # patch the workspace equals the checkout, so build through the shared
+        # harness, which binds a .yazeproj copy, passes
+        # --experimental-page-tile16 and rebinds the night rosters like a Yaze
+        # Build (row 573, d5fa38ade; as 2b98c09d6/9bcbb406d).
+        out_rom = tmp_dir / f"{name}.sfc"
+        out_sym = tmp_dir / f"{name}.sym"
+        log, _shadow, shadow_td = oosx_t._shadow_assemble(
+            base_rom, out_rom, out_sym, str(asar), None
+        )
+        shadow_td.cleanup()
+        if stage_sprset_3c:
+            staged = sidf.plan_or_stage(
+                out_rom, stage_dir=tmp_dir / f"stage_{name}", output_name=f"{name}_staged.sfc", overwrite=True
+            )
+            out_rom = Path(staged["staged"])
+        return out_rom, out_sym, parse_wla_labels(out_sym), log
+
     ws = (tmp_dir / f"ws_{name}").resolve()
     clone_worktree_to(ws)
     if patch_wayward_gs2_guard:

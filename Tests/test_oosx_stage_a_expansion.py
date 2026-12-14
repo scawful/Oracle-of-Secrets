@@ -6,7 +6,9 @@ confirmation` per repo verification policy.
 """
 from __future__ import annotations
 
+import configparser
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -43,6 +45,7 @@ DEFAULT_YAZE_BUNDLE = (
     Path.home() / "Zelda" / "Projects" / "Oracle-of-Secrets" / "Oracle-of-Secrets.yazeproj"
 )
 _REV5_BUNDLE_ENTRIES = ("project.yaze", "manifest.json", "assets", "project")
+_AUTHORING_BUNDLE_BUILD = ROOT / "Scripts" / "Build" / "authoring_bundle_build.py"
 _SYM_SOURCE_ANCHORS = (
     "/Oracle_main.asm",
     "/Core/message.asm",
@@ -162,12 +165,74 @@ def _make_tree_writable(root: Path) -> None:
         root.chmod(root.stat().st_mode | 0o200)
 
 
+def _project_admits_page_tile16(project_file: Path) -> bool:
+    """Read [feature_flags] experimental_page_tile16 the way a real Yaze Build does.
+
+    Uses authoring_bundle_build._admits_page_tile16 itself, so the spellings
+    ("true", "1", "yes"; anything else or absent is off) cannot drift from the
+    Build that decides whether build_rom.sh gets --experimental-page-tile16.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "_oos_authoring_bundle_build", _AUTHORING_BUNDLE_BUILD
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(project_file, encoding="utf-8")
+    return module._admits_page_tile16(config)
+
+
+def _rev5_native_args(
+    base_rom: Path,
+    ctx_dir: Path,
+    *,
+    project_context: Path | None = None,
+    bundle_dir: Path | None = None,
+    code_folder: Path | None = None,
+) -> tuple[Path, list[str]]:
+    """Native-overworld stage inputs for base_rom: (lyra_rom, extra lyra args).
+
+    Revision3/4 or no directory: (base_rom, []). Revision5: binds a copy of the
+    project (project_context, else the .yazeproj bundle staged into ctx_dir with
+    code_folder, default ROOT) and returns
+    ["--experimental-page-tile16", "--project-context", ctx]. As in a real
+    Yaze Build, a project whose experimental_page_tile16 flag is off is
+    refused: Build would not pass the flag, and lyra_native_loaders.py refuses
+    revision5 without it.
+    """
+    if _detect_native_ow_revision(base_rom) != 5:
+        return base_rom, []
+    lyra_rom = base_rom
+    ctx_file = project_context
+    if ctx_file is None:
+        resolved_bundle = _find_project_bundle(bundle_dir=bundle_dir)
+        if resolved_bundle is None:
+            raise unittest.SkipTest(
+                "rev5 base ROM requires a .yazeproj bundle for --project-context "
+                "(set OOS_PROJECT_BUNDLE / YAZE_PROJECT_FILE or pass "
+                "OOS_TEST_ROM + OOS_TEST_SYM)"
+            )
+        lyra_rom, ctx_file = _stage_rev5_project_context(
+            resolved_bundle, base_rom, ctx_dir, code_folder=code_folder
+        )
+    if not _project_admits_page_tile16(Path(ctx_file)):
+        raise RuntimeError(
+            f"{ctx_file}: [feature_flags] experimental_page_tile16 is not on, so a "
+            "Yaze Build of this project would not pass --experimental-page-tile16 "
+            "and lyra_native_loaders.py refuses the revision5 base ROM "
+            f"{base_rom}"
+        )
+    return lyra_rom, ["--experimental-page-tile16", "--project-context", str(ctx_file)]
+
+
 def _stage_rev5_project_context(
     bundle_dir: Path,
     base_rom: Path,
     ctx_dir: Path,
+    *,
+    code_folder: Path | None = None,
 ) -> tuple[Path, Path]:
-    """Copy a read-only .yazeproj descriptor into ctx_dir and bind it to base_rom + ROOT."""
+    """Copy a read-only .yazeproj descriptor into ctx_dir and bind it to base_rom + code_folder (default ROOT)."""
     ctx_dir.mkdir(parents=True, exist_ok=True)
     for item in _REV5_BUNDLE_ENTRIES:
         src = bundle_dir / item
@@ -180,7 +245,7 @@ def _stage_rev5_project_context(
     rom_copy = ctx_dir / "rom"
     shutil.copyfile(base_rom, rom_copy)
     sha1 = hashlib.sha1(rom_copy.read_bytes()).hexdigest()
-    root_resolved = ROOT.resolve()
+    root_resolved = (ROOT if code_folder is None else code_folder).resolve()
     py = ctx_dir / "project.yaze"
     py.chmod(py.stat().st_mode | 0o200)
     txt = py.read_text(encoding="utf-8")
@@ -415,22 +480,14 @@ def _shadow_assemble(
         resolved_z3ed = _find_z3ed_for_shadow(z3ed_bin)
         lyra_rom = base_rom
         native_args = ["--build-cache", str(shadow / ".cache")]
-        if run_lyra and _detect_native_ow_revision(base_rom) == 5:
-            ctx_file = project_context
-            if ctx_file is None:
-                resolved_bundle = _find_project_bundle(bundle_dir=bundle_dir)
-                if resolved_bundle is None:
-                    raise unittest.SkipTest(
-                        "rev5 base ROM requires a .yazeproj bundle for --project-context "
-                        "(set OOS_PROJECT_BUNDLE / YAZE_PROJECT_FILE or pass "
-                        "OOS_TEST_ROM + OOS_TEST_SYM)"
-                    )
-                lyra_rom, ctx_file = _stage_rev5_project_context(
-                    resolved_bundle, base_rom, tdir / "project_ctx"
-                )
-            native_args.extend(
-                ["--experimental-page-tile16", "--project-context", str(ctx_file)]
+        if run_lyra:
+            lyra_rom, rev5_args = _rev5_native_args(
+                base_rom,
+                tdir / "project_ctx",
+                project_context=project_context,
+                bundle_dir=bundle_dir,
             )
+            native_args.extend(rev5_args)
         if resolved_z3ed:
             native_args.extend(["--z3ed", resolved_z3ed])
 
@@ -1243,6 +1300,77 @@ class ShadowAssembleHelperTests(unittest.TestCase):
                 for call in lyra_calls:
                     self.assertNotIn("--experimental-page-tile16", call)
                     self.assertNotIn("--project-context", call)
+
+    def test_project_admits_page_tile16_matches_yaze_build_spellings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            py = Path(tmp) / "project.yaze"
+            cases = {
+                "experimental_page_tile16=true\n": True,
+                "experimental_page_tile16=1\n": True,
+                "experimental_page_tile16=yes\n": True,
+                "experimental_page_tile16=false\n": False,
+                "experimental_page_tile16=True\n": False,
+                "experimental_page_tile16=\n": False,
+                "": False,
+            }
+            for line, want in cases.items():
+                with self.subTest(line=line):
+                    py.write_text("[files]\nrom_filename=rom\n[feature_flags]\n" + line, encoding="utf-8")
+                    self.assertIs(_project_admits_page_tile16(py), want)
+
+    def test_shadow_assemble_rev5_refuses_project_without_page_tile16_flag(self) -> None:
+        for explicit in (False, True):
+            with self.subTest(explicit_project_context=explicit), tempfile.TemporaryDirectory() as tmp:
+                tdir = Path(tmp)
+                base_rom = tdir / "rev5_base.sfc"
+                self._make_fake_rom(base_rom, revision=5)
+                bundle = tdir / "Oracle.yazeproj"
+                orig_py = self._make_fake_bundle(bundle)
+                orig_py.write_text(
+                    orig_py.read_text(encoding="utf-8").replace(
+                        "experimental_page_tile16=true", "experimental_page_tile16=false"
+                    ),
+                    encoding="utf-8",
+                )
+                recorded: list[list[str]] = []
+
+                def fake_run(cmd, **kwargs):
+                    recorded.append([str(c) for c in cmd])
+                    return subprocess.CompletedProcess(cmd, 0, stdout="ok\n", stderr="")
+
+                kwargs = {"project_context": orig_py} if explicit else {"bundle_dir": bundle}
+                with mock.patch.object(subprocess, "run", side_effect=fake_run):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        _shadow_assemble(
+                            base_rom, tdir / "out.sfc", tdir / "out.sym",
+                            "/fake/asar", "/fake/z3ed", **kwargs,
+                        )
+                self.assertIn("experimental_page_tile16", str(ctx.exception))
+                self.assertEqual(
+                    [c for c in recorded if any("lyra_native_loaders.py" in a for a in c)], []
+                )
+
+    def test_rev5_native_args_binds_code_folder_and_skips_non_rev5(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            rev4 = tdir / "rev4.sfc"
+            self._make_fake_rom(rev4, revision=4)
+            self.assertEqual(_rev5_native_args(rev4, tdir / "unused"), (rev4, []))
+            self.assertFalse((tdir / "unused").exists())
+
+            rev5 = tdir / "rev5.sfc"
+            self._make_fake_rom(rev5, revision=5)
+            bundle = tdir / "Oracle.yazeproj"
+            self._make_fake_bundle(bundle)
+            code = tdir / "clone"
+            code.mkdir()
+            lyra_rom, args = _rev5_native_args(
+                rev5, tdir / "ctx", bundle_dir=bundle, code_folder=code
+            )
+            self.assertEqual(lyra_rom, tdir / "ctx" / "rom")
+            self.assertEqual(args[:2], ["--experimental-page-tile16", "--project-context"])
+            ctx_txt = Path(args[2]).read_text(encoding="utf-8")
+            self.assertIn(f"code_folder={code.resolve()}", ctx_txt)
 
     def test_shadow_assemble_rev5_without_bundle_skips_with_reason(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
