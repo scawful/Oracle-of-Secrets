@@ -809,11 +809,28 @@ StretchMushroom_TurnstilePath:
 !D1Peg_SaveByte = $7EF075
 !D1Peg_SaveBit  = $08
 
+; The entrance load restores PEGCOLOR = 1 (so $01B8D5 builds the room's peg
+; collision for red) but vanilla only ever draws the colour-0 peg graphics at
+; load. !D1Peg_Pending = 1 marks "graphics still colour 0". The first in-room
+; frame of a crystal switch runs Module07_16 (3 peg-graphics upload steps) with
+; Pending = 2; D1Peg_FinishFlip then skips the attribute flip, which would undo
+; the collision. Without this the first real hit only recoloured the switch and
+; left collision and graphics out of step (tester F-PEG).
+!D1Peg_Pending = $7EDD98
+
 ; Replaces Sprite_1E_CrystalSwitch "LDA.l $7EC172 : AND.b #$01" (M=8, X=8).
 ; Out: A = PEGCOLOR & 1 (caller TAYs it). Preserves X, Y.
 D1Peg_SwitchSync:
 {
   LDA.l $7E040C : CMP.b #!D1Peg_Dungeon : BNE .done
+    LDA.l !D1Peg_Pending : BEQ .sync
+      CMP.b #$01 : BNE .sync                      ; 2 = upload running
+      LDA.l $7E0010 : CMP.b #$07 : BNE .sync      ; wait for plain gameplay
+      LDA.l $7E0011 : BNE .sync
+      LDA.b #$02 : STA.l !D1Peg_Pending
+      LDA.b #$16 : STA.l $7E0011
+      BRA .done
+.sync
     LDA.l $7EC172 : AND.b #$01 : BEQ .clear
       LDA.l !D1Peg_SaveByte : ORA.b #!D1Peg_SaveBit : BRA .store
 .clear
@@ -831,13 +848,30 @@ D1Peg_EntryRestore:
 {
   STA.l $7EC172
   SEP #$20
+  LDA.b #$00 : STA.l !D1Peg_Pending
   LDA.l $7E040C : CMP.b #!D1Peg_Dungeon : BNE .done
   LDA.l !D1Peg_SaveByte : AND.b #!D1Peg_SaveBit : BEQ .done
     LDA.b #$01 : STA.l $7EC172
+    STA.l !D1Peg_Pending
 .done
   REP #$20
   LDA.w #$0000
   RTL
+}
+
+; Replaces Module07_16_UpdatePegs_FinishUp "JSL Underworld_FlipCrystalPegAttribute"
+; (M=8). Pending = 2: graphics-only refresh, keep the attributes.
+D1Peg_FinishFlip:
+{
+  PHP
+  SEP #$20
+  LDA.l !D1Peg_Pending : CMP.b #$02 : BNE .flip
+  LDA.b #$00 : STA.l !D1Peg_Pending
+  PLP
+  RTL
+.flip
+  PLP
+  JML $01C22A ; vanilla Underworld_FlipCrystalPegAttribute
 }
 
 ; ------------------------------------------------------------------------------
@@ -1500,6 +1534,11 @@ org $06B8D8 ; @hook module=Sprites name=D1Peg_SwitchSync kind=jsl target=D1Peg_S
   TAY
   NOP #2
   assert pc() == $06B8DF
+
+assert read1($008000) == $00 || read4($0297A9) == $01C22A22, "D1Peg FinishUp flip moved"
+org $0297A9 ; @hook module=Dungeons name=D1Peg_FinishFlip kind=jsl target=D1Peg_FinishFlip expected_m=8 expected_x=16 expected_exit_m=8 expected_exit_x=16 protected_size=4
+  JSL D1Peg_FinishFlip
+  assert pc() == $0297AD
 
 assert read1($008000) == $00 || read4($02DB63) == $7EC1728F, "D1Peg EntryRestore site moved"
 org $02DB63 ; @hook module=Dungeons name=D1Peg_EntryRestore kind=jsl target=D1Peg_EntryRestore expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=4
