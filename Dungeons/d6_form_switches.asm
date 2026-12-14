@@ -137,7 +137,7 @@ D6FormSwitch_Main:
   JSL Sprite_PlayerCantPassThrough
   LDA.w SprTimerA, X : BNE .done
 
-  LDA.w SprSubtype, X : CMP.b #!D6FS_BumperFirst : BCS .bumper
+  LDA.w SprSubtype, X : CMP.b #!D6FS_BumperFirst : BCS D6FormSwitch_Bumper
 
   ; --- Hammer stake ---
   JSR D6FormSwitch_Struck : BCC .done
@@ -146,10 +146,15 @@ D6FormSwitch_Main:
   JSR D6FormSwitch_Toggle
   LDA.b #$10 : STA.w SprTimerA, X
   LDA.b #$25 : STA.w $012F ; the ordinary lever's switch sound
+.done
   RTS
+.clink
+  JMP D6FormSwitch_Clink
+}
 
-  ; --- Goron roll bumper ---
-.bumper
+; --- Goron roll bumper (tail of D6FormSwitch_Main; cooldown already 0) ---
+D6FormSwitch_Bumper:
+{
   LDA.w !CurrentMask : CMP.b #!D6FS_GoronForm : BNE .bumper_hit
   LDA.l Goron_RollState : CMP.b #$02 : BEQ .rolling
   CMP.b #$03 : BNE .bumper_hit
@@ -169,11 +174,15 @@ D6FormSwitch_Main:
   RTS
 
 .bumper_hit
-  JSR D6FormSwitch_Struck : BCC .done
-.clink
+  JSR D6FormSwitch_Struck : BCS D6FormSwitch_Clink
+  RTS
+}
+
+; Wrong tool: clink, short cooldown, channel unchanged.
+D6FormSwitch_Clink:
+{
   LDA.b #$05 : STA.w $012E
   LDA.b #$08 : STA.w SprTimerA, X
-.done
   RTS
 }
 
