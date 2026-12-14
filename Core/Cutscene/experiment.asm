@@ -10,7 +10,8 @@
 ; 1. Arrival_SpotlightGate sends the new file here (module $0D).
 ; 2. %exp_area loads a screen with vanilla Module08_OverworldLoad, one step
 ;    per frame, under forced blank (the ZSCustomOverworld hooks build it):
-;    - Kalyxo: $A0 = room $0E6, whose exit leads to OW $2D.
+;    - Kalyxo: room $0E6 selects OW $2D. Exp_LoadStagedArea frames the pond
+;      independently of the cave's gameplay exit before the map upload.
 ;    - Abyss: $A0 = room $124, which takes LoadCachedEntranceProperties; the
 ;      cache ($7EC140) holds the $2D camera with area $6D (Exp_CacheScreen).
 ;      World flag $7EF3CA = $40 for the load, back to 0 for the next Kalyxo
@@ -202,8 +203,8 @@ macro exp_sink(actor)              ; the rise in reverse
   %exp_pose(<actor>, !ExpP_Hide)
 endmacro
 
-; Stage (screen px, top-left of the actor's lower 16x16 tile; the camera is
-; room $0E6's exit camera). Kalyxo $2D: the pond is a U of water around a
+; Stage (screen px, top-left of the actor's lower 16x16 tile).
+; Kalyxo $2D: the pond is a U of water around a
 ; paved island (x 96-160, y 112-168); banks left (x < 64) and right
 ; (x > 192). The text box is at the top (glyph rows y 80-127), so the actors
 ; stand below it. The Abyss ($6D) is the same camera on the mirror screen.
@@ -824,7 +825,7 @@ Exp_LoadStep:
   LDA.b #$08 : STA.b $10
   PHB
   LDA.b #$00 : PHA : PLB
-  JSL Experiment_OverworldLoad
+  JSL Exp_LoadStagedArea
   PLB
   SEP #$30
   ; Each load step can queue its area song before the visible scene returns.
@@ -1338,4 +1339,37 @@ Exp_DrawMirror:
   db 0, -14, 14, -14
   .props
   db 0, $75, $35, $75
+}
+
+; Called only by Exp_LoadStep under forced blank, DB=$00, M/X 8-bit.
+; Step 0 has just loaded the cave exit when $11 becomes 1. Both Kalyxo
+; shots need the original island framing before step 1 snapshots the map
+; and step 2 builds it. The Abyss takes this same view from Exp_CacheScreen.
+Exp_LoadStagedArea:
+{
+  JSL Experiment_OverworldLoad
+  SEP #$30
+  LDA.b $11 : CMP.b #$01 : BNE .done
+  LDA.l Exp_Area : BNE .done
+  LDA.b $8A : CMP.b #$2D : BNE .done
+  REP #$20
+  LDA.b $A0 : CMP.w #!ExpArea_Room : BNE .restore
+
+  ; Pond scroll and shadows. Keep the hidden player and its position
+  ; cache in the same frame of reference until Exp_SetupScreen places text.
+  LDA.w #$0A38 : STA.b $E6 : STA.b $E8 : STA.w $0122 : STA.w $0124
+  LDA.w #$0A00 : STA.b $E0 : STA.b $E2 : STA.w $011E : STA.w $0120
+  LDA.w #$0A88 : STA.b $20 : STA.l $7E0FC4
+  LDA.w #$0A78 : STA.b $22 : STA.l $7E0FC2
+
+  ; Map origin and its two indices, as in OOSX_CheckExpandedExit.
+  LDA.w #$0180 : STA.b $84
+  LDA.w #$001B : STA.b $88
+  LDA.w #$0018 : STA.b $86
+  LDA.w #$0AA7 : STA.w $0618 : DEC A : DEC A : STA.w $061A
+  LDA.w #$0A7F : STA.w $061C : DEC A : DEC A : STA.w $061E
+  .restore
+  SEP #$20
+  .done
+  RTL
 }
