@@ -84,6 +84,76 @@ class SwarmHealthTests(unittest.TestCase):
             self.assertEqual(locks["held_total"], 1)
             self.assertEqual(locks["stale_total"], 1)
 
+    def test_collect_heavy_locks_respects_live_child_pid(self) -> None:
+        dead_proc = subprocess.Popen(["/usr/bin/true"])
+        dead_proc.wait()
+        dead = dead_proc.pid
+        hl = sh._load_heavy_lock()
+        my_start = hl.process_start(os.getpid())
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            orphan_held = root / "heavy.lock"
+            orphan_dead = root / "mesen.lock"
+            orphan_reused = root / "mesen.lock.1"
+            for slot in (orphan_held, orphan_dead, orphan_reused):
+                slot.mkdir()
+            (orphan_held / "owner").write_text(
+                json.dumps({
+                    "owner": "builder",
+                    "purpose": "build",
+                    "pid": dead,
+                    "child_pid": os.getpid(),
+                    "child_pid_start": my_start,
+                }),
+                encoding="utf-8",
+            )
+            (orphan_dead / "owner").write_text(
+                json.dumps({"owner": "gone", "purpose": "old", "pid": dead, "child_pid": dead}),
+                encoding="utf-8",
+            )
+            (orphan_reused / "owner").write_text(
+                json.dumps({
+                    "owner": "reused",
+                    "purpose": "old",
+                    "pid": dead,
+                    "child_pid": os.getpid(),
+                    "child_pid_start": "Mon Jan  1 00:00:00 2001",
+                }),
+                encoding="utf-8",
+            )
+            locks = sh.collect_heavy_locks(
+                root / "no_mode",
+                lock_map={"heavy": [orphan_held], "mesen": [orphan_dead, orphan_reused]},
+            )
+            self.assertEqual(locks["held_total"], 1)
+            self.assertEqual(locks["stale_total"], 2)
+            self.assertEqual(locks["lanes"]["heavy"]["held"], 1)
+            self.assertEqual(locks["lanes"]["heavy"]["stale"], 0)
+            self.assertEqual(locks["lanes"]["heavy"]["slots"][0]["state"], "held")
+            self.assertEqual(locks["lanes"]["heavy"]["slots"][0]["child_pid"], os.getpid())
+            self.assertEqual([s["state"] for s in locks["lanes"]["mesen"]["slots"]], ["stale", "stale"])
+
+            bundle = root / "Bundle.yazeproj"
+            bundle.mkdir()
+            (bundle / "rom").write_bytes(b"ROM")
+            empty_q = lambda lane: {"run_cap_s": 900, "holders": [], "queue": []}
+            with patch.object(sh, "LOCK_SLOT_MAP", {"heavy": [orphan_held]}), patch.object(
+                sh, "_fetch_json", return_value=(None, "offline")
+            ):
+                snap = sh.collect_swarm_health(
+                    oos_repo=root / "no", yaze_repo=root / "no", bundle_dir=bundle,
+                    leases_file=root / "none.json", build_mode_file=root / "no_mode",
+                    runway_state_file=root / "none_runway.json",
+                    codex_sessions_dir=root / "no-codex", brain_dir=root / "no-brain",
+                    ps_output="", mesen_queue=sh.collect_mesen_queue(empty_q),
+                    lakesnes_queue=sh.collect_lakesnes_queue(empty_q),
+                    run_stalls={"available": True, "active_runs": 0, "no_progress_stalls": [],
+                                "repeated_deaths": [], "long_queue_waits": [], "warnings": []},
+                )
+            self.assertEqual(snap["heavy_locks"]["held_total"], 1)
+            self.assertEqual(snap["heavy_locks"]["stale_total"], 0)
+            self.assertFalse(any("stale lock slot(s)" in w for w in snap["warnings"]))
+
     def test_collect_swarm_health_schema_worktrees_and_drift(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

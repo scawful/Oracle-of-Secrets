@@ -346,6 +346,25 @@ def slot_status(path: Path) -> dict:
     return {"state": "stale", "reason": reason, "owner": owner}
 
 
+def active_slot_pids(path: Path) -> set[int]:
+    """Return live (non-reused, or uninspectable) owner PIDs holding `path`."""
+    if not path.is_dir():
+        return set()
+    owner = read_owner(path)
+    if not isinstance(owner, dict):
+        return set()
+    live: set[int] = set()
+    pid = owner.get("pid")
+    if type(pid) is int and pid > 0:
+        if _pid_liveness(pid, recorded_start(owner))[0] == "held":
+            live.add(pid)
+    child_pid = owner.get("child_pid")
+    if type(child_pid) is int and child_pid > 0 and child_pid != pid:
+        if _pid_liveness(child_pid, recorded_child_start(owner), label="child pid")[0] == "held":
+            live.add(child_pid)
+    return live
+
+
 def status(lane: str = "heavy") -> dict:
     """For a single lane: the first non-free slot (or free first slot), plus 'lane',
     'mode', 'capacity', and 'slots'. For `all`: {'mode': ..., 'lanes': {...}}."""
@@ -703,21 +722,31 @@ def _attach_child_owner(token: str, child_pid: int, child_start: str | None = No
 
 
 def _record_run_child(token: str, child: subprocess.Popen, lane: str = "heavy") -> bool:
-    """Attach a live `run_locked` child's PID and start time to the slot's owner file."""
+    """Attach a live `run_locked` child's PID and start time to the slot's owner file.
+
+    Writes `child_pid` first (without spawning `/bin/ps`) to narrow the window where
+    an immediate wrapper SIGKILL after `Popen` could leave the slot unprotected, then
+    records `child_pid_start` in a second write for PID-reuse checks.
+
+    Returns True when `child_pid` (and `child_pid_start` when inspectable) is recorded
+    or the child has already exited and no longer needs orphan protection. Returns
+    False when recording fails while the child is still running.
+    """
     if child.poll() is not None:
-        return False
-    child_start: str | None = None
+        return True
+    if not _attach_child_owner(token, child.pid, None, lane=lane):
+        return child.poll() is not None
+    if child.poll() is not None:
+        return True
     try:
         child_start = process_start(child.pid)
     except ProcessInspectionError:
-        if child.poll() is not None:
-            return False
-    else:
-        if child_start is None:
-            return False
-    if child.poll() is not None:
-        return False
-    return _attach_child_owner(token, child.pid, child_start, lane=lane)
+        return True  # child_pid is already recorded; keep slot protected
+    if child_start is None or child.poll() is not None:
+        return True
+    if not _attach_child_owner(token, child.pid, child_start, lane=lane):
+        return child.poll() is not None
+    return True
 
 
 def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, poll: float = 60,
@@ -789,7 +818,11 @@ def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, po
                         deferring = False
                     if pending_signal is not None:
                         raise _RunSignal(pending_signal)
-                    _record_run_child(token, child, lane=lane)
+                    if not _record_run_child(token, child, lane=lane) and log:
+                        log(
+                            f"warning: {lane} lock failed to record child pid {child.pid}; "
+                            "slot may be reclaimed if wrapper is SIGKILLed"
+                        )
                     rc = child.wait()
                     exit_code = 128 - rc if rc < 0 else rc
                 except FileNotFoundError as exc:

@@ -406,6 +406,20 @@ def collect_lane_leases(leases_file: Path, *, now: datetime | None = None) -> di
     return result
 
 
+def _load_heavy_lock():
+    mod = sys.modules.get("heavy_lock")
+    if mod is not None and hasattr(mod, "slot_status"):
+        return mod
+    hl_path = Path(__file__).resolve().with_name("heavy_lock.py")
+    spec = importlib.util.spec_from_file_location("heavy_lock", hl_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {hl_path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["heavy_lock"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def collect_heavy_locks(
     mode_file: Path,
     lock_map: dict[str, list[Path]] | None = None,
@@ -417,38 +431,64 @@ def collect_heavy_locks(
         if raw_mode in ("desk", "laptop"):
             mode = raw_mode
 
+    hl = None
+    try:
+        hl = _load_heavy_lock()
+    except Exception:  # noqa: BLE001
+        hl = None
+
     lanes_out: dict[str, Any] = {}
     held_total = 0
     stale_total = 0
     for lane, paths in (lock_map or LOCK_SLOT_MAP).items():
         slots: list[dict[str, Any]] = []
         for path in paths:
-            if not path.exists():
-                slots.append({"path": str(path), "state": "free"})
-                continue
-            owner_file = path / "owner"
-            owner_meta: dict[str, Any] = {}
-            if owner_file.is_file():
-                try:
-                    owner_meta = json.loads(owner_file.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    owner_meta = {"raw": owner_file.read_text(encoding="utf-8", errors="replace").strip()}
+            reason: str | None = None
+            if hl is not None:
+                st = hl.slot_status(path)
+                state = st["state"]
+                if state == "free":
+                    slots.append({"path": str(path), "state": "free"})
+                    continue
+                raw_owner = st.get("owner")
+                owner_meta = raw_owner if isinstance(raw_owner, dict) else {}
+                reason = st.get("reason")
+            else:
+                if not path.exists():
+                    slots.append({"path": str(path), "state": "free"})
+                    continue
+                owner_file = path / "owner"
+                owner_meta = {}
+                if owner_file.is_file():
+                    try:
+                        parsed = json.loads(owner_file.read_text(encoding="utf-8"))
+                        owner_meta = parsed if isinstance(parsed, dict) else {}
+                    except (OSError, json.JSONDecodeError):
+                        owner_meta = {
+                            "raw": owner_file.read_text(encoding="utf-8", errors="replace").strip()
+                        }
+                pid_val = owner_meta.get("pid")
+                child_pid_val = owner_meta.get("child_pid")
+                pid_alive = type(pid_val) is int and _pid_alive(pid_val)
+                child_alive = type(child_pid_val) is int and _pid_alive(child_pid_val)
+                state = "held" if (pid_alive or child_alive or type(pid_val) is not int) else "stale"
             pid = owner_meta.get("pid")
-            alive = isinstance(pid, int) and _pid_alive(pid)
-            state = "held" if alive or not isinstance(pid, int) else "stale"
             if state == "held":
                 held_total += 1
             else:
                 stale_total += 1
-            slots.append(
-                {
-                    "path": str(path),
-                    "state": state,
-                    "owner": owner_meta.get("owner"),
-                    "purpose": owner_meta.get("purpose"),
-                    "pid": pid,
-                }
-            )
+            slot_entry: dict[str, Any] = {
+                "path": str(path),
+                "state": state,
+                "owner": owner_meta.get("owner"),
+                "purpose": owner_meta.get("purpose"),
+                "pid": pid,
+            }
+            if owner_meta.get("child_pid") is not None:
+                slot_entry["child_pid"] = owner_meta.get("child_pid")
+            if reason:
+                slot_entry["reason"] = reason
+            slots.append(slot_entry)
         lanes_out[lane] = {
             "held": sum(1 for s in slots if s["state"] == "held"),
             "stale": sum(1 for s in slots if s["state"] == "stale"),

@@ -300,8 +300,8 @@
           "y": "$09F0"
         }
       ],
-      "notes": "Paused (active=false); upgraded to 1:1 Capcom MC Curio Peddler with .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows.",
-      "status": "paused",
+      "notes": "Active Pack 1 Wave 2 NPC (activated in 214f8aa9f); upgraded to 1:1 Capcom MC Curio Peddler with .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows.",
+      "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
       "room_scope": "",
@@ -389,8 +389,8 @@
           "y": "$0710"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Postman stride frames with Ranch<->Village parcel quest retained.",
-      "status": "paused",
+      "notes": "Active Pack 1 Wave 2 NPC (activated in 214f8aa9f); upgraded to 1:1 Capcom MC Postman stride frames with Ranch<->Village parcel quest retained.",
+      "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
       "room_scope": "",
@@ -476,8 +476,8 @@
           "y": "$0B00"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Red-Headband Overalls Carpenter.",
-      "status": "paused",
+      "notes": "Active Pack 1 Wave 2 NPC (activated in 214f8aa9f); upgraded to 1:1 Capcom MC Red-Headband Overalls Carpenter.",
+      "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
       "room_scope": "",
@@ -667,8 +667,8 @@
           "y": "$0910"
         }
       ],
-      "notes": "Disabled Wave 2 placeholder elder; upgraded art to 1:1 Capcom MC Staff Elder while $11 MC Elder ships in Pack 2.",
-      "status": "paused",
+      "notes": "Active Pack 1 Wave 2 elder (activated in 214f8aa9f); upgraded art to 1:1 Capcom MC Staff Elder while $11 MC Elder ships in Pack 2.",
+      "status": "shipped",
       "region": "wayward_village",
       "world_scope": "Any",
       "room_scope": "$0119",

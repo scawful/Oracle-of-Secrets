@@ -27,6 +27,18 @@ CAM_X = 0x00E2
 CAM_Y = 0x00E8
 
 
+def active_wayward_subtypes(roster: dict) -> set[int]:
+    """Derive allowed Wayward ($30) runtime subtypes from active roster entries."""
+    return {
+        int(n["subtype"])
+        for n in roster["npcs"]
+        if gen_npc_roster.is_wayward_entry(n)
+        and bool(n.get("active"))
+        and int(n.get("pack_id", -1)) >= 0
+        and int(n.get("subtype", -1)) >= 0
+    }
+
+
 def make_harness_asm() -> str:
     return r"""
 lorom
@@ -175,6 +187,10 @@ class NpcRosterAndTradingTest(unittest.TestCase):
             "anju", "sweet_granny", "wise_elder", "talon", "mc_elder", "ranch_hand", "malon_driver",
         ):
             self.assertTrue(by_id[req_active]["active"], f"{req_active} must be active")
+            self.assertEqual(
+                by_id[req_active]["status"], "shipped",
+                f"{req_active} is active and must have status='shipped'",
+            )
         for req_paused in ("mc_woman", "mc_ingo", "mc_carpenters"):
             self.assertFalse(by_id[req_paused]["active"], f"{req_paused} must be inactive")
         for idx in range(1, 19):
@@ -398,6 +414,12 @@ class NpcRosterAndTradingTest(unittest.TestCase):
                     )
 
     def test_06_inactive_donors_and_legacy_npcs_never_spawn(self) -> None:
+        roster = json.loads((ROOT / "Data/npcs/npc_roster.json").read_text(encoding="utf-8"))
+        allowed_subtypes = active_wayward_subtypes(roster)
+        self.assertTrue(
+            allowed_subtypes,
+            "Expected at least one active Wayward ($30) subtype in Data/npcs/npc_roster.json",
+        )
         for area in (0x00, 0x0A, 0x11, 0x12, 0x1A, 0x23, 0x2A):
             for cured in (0, 1):
                 for hr in range(24):
@@ -411,9 +433,35 @@ class NpcRosterAndTradingTest(unittest.TestCase):
                         if h.get(wt.SPR_STATE + slot) and h.get(wt.SPR_TYPE + slot) == wt.SPR_ID_WAYWARD:
                             sub = h.get(wt.SPR_SUBTYPE + slot)
                             self.assertIn(
-                                sub, (0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x0B, 0x0F, 0x10, 0x11, 0x12, 0x13),
-                                f"Paused/disabled subtype ${sub:02X} spawned on OW ${area:02X} hr={hr} cured={cured}",
+                                sub, allowed_subtypes,
+                                f"Inactive/non-active subtype ${sub:02X} spawned on OW ${area:02X} hr={hr} cured={cured}",
                             )
+
+
+class ActiveWaywardSubtypesTest(unittest.TestCase):
+    def test_filters_inactive_unallocated_and_non_wayward_entries(self) -> None:
+        synthetic = {
+            "npcs": [
+                {"npc_id": "ok_active", "sprite_id": "$30", "subtype": 2, "active": True, "pack_id": 1},
+                {"npc_id": "inactive_sub", "sprite_id": "$30", "subtype": 5, "active": False, "pack_id": 1},
+                {"npc_id": "catalog_donor", "sprite_id": "$30", "subtype": -1, "active": False, "pack_id": -1},
+                {"npc_id": "active_no_pack", "sprite_id": "$30", "subtype": 7, "active": True, "pack_id": -1},
+                {"npc_id": "non_wayward_pack", "sprite_id": "$16", "subtype": 9, "active": True, "pack_id": 4},
+            ]
+        }
+        self.assertEqual(active_wayward_subtypes(synthetic), {2})
+
+    def test_live_roster_active_wayward_entries_are_shipped(self) -> None:
+        roster = json.loads((ROOT / "Data/npcs/npc_roster.json").read_text(encoding="utf-8"))
+        subtypes = active_wayward_subtypes(roster)
+        self.assertTrue(subtypes)
+        for npc in roster["npcs"]:
+            if gen_npc_roster.is_wayward_entry(npc) and npc.get("active"):
+                self.assertEqual(
+                    npc.get("status"), "shipped",
+                    f"Active Wayward NPC {npc['npc_id']} has non-shipped status={npc.get('status')!r}",
+                )
+                self.assertIn(int(npc["subtype"]), subtypes)
 
 
 if __name__ == "__main__":
