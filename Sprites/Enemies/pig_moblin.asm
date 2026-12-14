@@ -29,9 +29,9 @@
 ;   Stage $82 -> $83: $5CC0/$5DC0 ($CC UpBody1) & $5CE0/$5DE0 ($CE DnBody1)
 ;   Stage $83 -> $84: $5C80/$5D80 ($C8 RtHead)  & $5CA0/$5DA0 ($CA RtBody0)
 ;   Stage $84 -> $01: $5EA0/$5FA0 ($EA RtBody1) & $5EC0/$5FC0 ($EC Swords)
-; Leaves Darknut ($E0-$E9/$EF/$F0-$F9/$FF), NightPoe ($EE/$FE), Cheep-Cheep ($E8),
-; Epona ($5000/$5100), Gust Jar ($4070/$4090), Bombchu ($42E0/$43E0),
-; Lily Pad ($4420/$4520/$47C0), and pickups ($4600-$47FF) completely untouched.
+; Leaves Darknut ($E0-$E9/$EF/$F0-$F9/$FF), NightPoe lantern ($EE/$FE), Cheep-Cheep ($E8),
+; Epona ($5000/$5100), Gust Jar ($4070/$4090), Bombchu ($42E0/$43E0), Lily Pad ($4420/$4520/$47C0),
+; pickups ($4600-$47FF) alone. Overwrites NightPoe body ($EC/$FC, night_poe.asm:468-470), LyraSea $C8/$CA/$EA.
 ; ==============================================================================
 
 !SPRID                  = Sprite_PigMoblin

@@ -186,8 +186,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$87` | 135 | `Sprite_BladeBrother` | `$01` | `!Sub_Blade_Wave` | `SpecialOW` | OW $A0 | Waveblade | Map selects the trainer; moving second spin |
 | `$88` | 136 | `Sprite_Manhandla` | `$00` | — | `UW` | Room $005A | Manhandla (D1 Boss) | Room $005A streams its Manhandla OBJ atlas via VBlank; place only subtype $00 |
 | `$8E` | 142 | `Sprite_SwapDiamond` | `$00` | — | `Any` | Any | Swap Diamond | Fixed Switch Hook swap target; solid and indestructible |
-| `$9C` | 156 | `Sprite_PigMoblin` | `$00` | `!Sub_PigMoblin_Green` | `Any` | Any | Pig Moblin (Green Fortress Guard) | 12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$E0-$E6; invariant LW/UW/Eon |
-| `$9C` | 156 | `Sprite_BlueMoblin` | `$01` | `!Sub_PigMoblin_Blue` | `Any` | Any | Pig Moblin (Blue Elite Captain) | 20 HP; full-heart bump; brisker lunge; universal Pal 2; NMI SP3 $C0-$CE/$E0-$E6 |
+| `$9C` | 156 | `Sprite_PigMoblin` | `$00` | `!Sub_PigMoblin_Green` | `Any` | Any | Pig Moblin (Green Fortress Guard) | 12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$EA/$EC; invariant LW/UW/Eon |
+| `$9C` | 156 | `Sprite_BlueMoblin` | `$01` | `!Sub_PigMoblin_Blue` | `Any` | Any | Pig Moblin (Blue Elite Captain) | 20 HP; full-heart bump; brisker lunge; universal Pal 2; NMI SP3 $C0-$CE/$EA/$EC |
 | `$9E` | 158 | `Sprite_MakuTree` | `$00` | — | `LW` | Any | Maku Tree | Slot 2 $C8; Hall of Secrets quest hub |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |

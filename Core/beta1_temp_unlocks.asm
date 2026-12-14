@@ -307,8 +307,8 @@ endif
   RTS
 }
 
-; Gate: the Kaepora beat (six essences) with Soaring learned. Was Flute >= 4,
-; which Soaring after D1 (decisions.org 2026-11-23) now reaches far earlier.
+; Gate: six essences (D1-D6) and Song of Soaring. Kaepora teaches Soaring as soon
+; as Link has the Ocarina (eon_owl.asm:53-56), so the essence check holds these back.
 Beta1_GrantLateSongsAndSky: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 {
   LDA.l Crystals : AND.b #$77 : CMP.b #$77 : BNE .done
