@@ -171,6 +171,159 @@ Call_StillOnPortal:
                 h.call_jsl(hold_fn, db=0x3A, mf=True, xf=True)
                 self.assertEqual(bool(h.cpu.c), want_hold, f"{label}: quads={quads}")
 
+    def test_ow28_minish_cell_form_and_time_invariance_compiled(self) -> None:
+        """L583: OW $28 Tile16 (24,18) [$65,$65,$01,$01] blocks Human ($00) and
+        passes Minish ($05) identically across day/night TimeState.Hours and
+        left/right entry probes (i11 passed as Minish, i40 blocked as Human).
+        """
+        lib = get_lakesnes_lib()
+        asar = find_asar()
+        if lib is None or asar is None:
+            self.skipTest("LakeSnes or asar unavailable")
+
+        form_asm = _text("Masks/minish_form.asm")
+        check_start = form_asm.index("LinkState_CheckMinishTile:")
+        check_end = form_asm.index("CheckForMinishLift:", check_start)
+        check_src = form_asm[check_start:check_end]
+
+        masks_asm = _text("Masks/mask_routines.asm")
+        mask_start = masks_asm.index("MinishTile_AllQuadrants:")
+        mask_end = masks_asm.index("MinishPortal_Tick:", mask_start)
+        mask_src = masks_asm[mask_start:mask_end]
+
+        d3_asm = _text("Dungeons/d3_prison_hall.asm")
+        allow_start = d3_asm.index("D3Prison_AllowMinishOrMooshTile:")
+        allow_end = d3_asm.index("pushpc", allow_start)
+        allow_src = d3_asm[allow_start:allow_end]
+
+        # Stub Overworld_GetTileTypeAtLocation ($00882E) for OW $28 Tile16 (24,18):
+        # world origin Y=$0B20 (2560 + 18*16), X/8=$0030 (384/8). Uses $1F04 as
+        # scratch (never touching DP $0E/$0F collision mask), clobbers DP $06
+        # ($0934), and runs SEP #$30 like the real vanilla routine.
+        harness_asm = f"""
+lorom
+MinishPortal_GetTileType = $00882E
+org $00882E
+Stub_00882E:
+  PHP
+  REP #$20
+  LDA.b $00 : AND.w #$FFF0 : CMP.w #$0B20 : BNE .bad_coord
+  LDA.b $02 : AND.w #$FFFE : CMP.w #$0030 : BEQ .valid_coord
+.bad_coord
+    LDA.w #$0934 : STA.b $06
+    SEP #$30
+    LDA.b #$02
+    PLP
+    RTL
+.valid_coord
+  SEP #$30
+  LDA.b $00 : AND.b #$08 : LSR #2
+  STA.w $1F04
+  LDA.b $02 : AND.b #$01 : ORA.w $1F04
+  TAX
+  LDA.w $1F00, X
+  PHA
+  REP #$30
+  LDA.w #$0934 : STA.b $06
+  SEP #$30
+  PLA
+  PLP
+  RTL
+
+org $0993C2
+  RTL
+
+org $07F8A0
+{check_src}
+
+org $3A8000
+{mask_src}
+
+org $558000
+D3Prison_IsTinyPrisonGap:
+  CLC : RTL
+{allow_src}
+"""
+        with tempfile.TemporaryDirectory(prefix="oos-ow28-minish-") as td:
+            tmp = Path(td)
+            asm_p = tmp / "ow28_minish.asm"
+            rom_p = tmp / "ow28_minish.sfc"
+            sym_p = tmp / "ow28_minish.sym"
+            rom_p.write_bytes(bytes(0x60 * 0x8000))
+            asm_p.write_text(harness_asm, encoding="utf-8")
+            res = subprocess.run(
+                [asar, "--no-title-check", "--fix-checksum=off", "--symbols=wla",
+                 f"--symbols-path={sym_p}", str(asm_p), str(rom_p)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res.returncode, 0, f"asar failed:\n{res.stdout}\n{res.stderr}")
+            rom = rom_p.read_bytes()
+            labels = parse_sym(sym_p)
+
+        check_fn = labels["LinkState_CheckMinishTile"]
+        probe_mask = 0x0002  # TileDetect_Movement_Horizontal probe 2 ($07CE6E)
+        probe_y = 0x0B20     # Link Y=2832 ($0B10) + $10 = 2848 (top row of Tile16 row 18)
+
+        # TimeState ($7EE000..$7EE005): i11 day 2:44pm ($0E) vs i40 night 7:26pm ($13)
+        time_states = (
+            ("day_i11_14h44", 0x0E, 44, 0x01),
+            ("night_i40_19h26", 0x13, 26, 0x03),
+        )
+        # Approach probes: leftward from X=408 hits TR ($0031), rightward from X=368 hits TL ($0030)
+        approaches = (
+            ("leftward_i11_tr", 0x0031, 0x02),
+            ("rightward_i40_tl", 0x0030, 0x01),
+        )
+        tile_cases = (
+            # Example (i40 night block) + i11 day Minish pass on OW $28 (24,18)
+            ("ow28_24_18_human_blocked", (0x65, 0x65, 0x01, 0x01), 0x00, False),
+            ("ow28_24_18_minish_passes", (0x65, 0x65, 0x01, 0x01), 0x05, True),
+            # Control: full-$65 platform lets Minish through in both states, blocks Human
+            ("ctrl_full65_minish_passes", (0x65, 0x65, 0x65, 0x65), 0x05, True),
+            ("ctrl_full65_human_blocked", (0x65, 0x65, 0x65, 0x65), 0x00, False),
+            # Negative control: single-corner mixed solid ($330) blocks every form
+            ("neg_mixed330_minish_blocked", (0x02, 0x02, 0x02, 0x65), 0x05, False),
+            ("neg_mixed330_human_blocked", (0x02, 0x02, 0x02, 0x65), 0x00, False),
+        )
+
+        for time_label, hours, minutes, phase in time_states:
+            for dir_label, probe_x8, dpad in approaches:
+                for case_label, quads, form, want_pass in tile_cases:
+                    with self.subTest(time=time_label, approach=dir_label, case=case_label):
+                        h = CpuHarness(lib, rom, labels, default_db=0x07)
+                        h.put(0x7E001B, 0x00)      # outdoors
+                        h.put(0x7E008A, 0x28)      # OW area $28
+                        h.put(0x7EE000, hours)     # TimeState.Hours
+                        h.put(0x7EE001, minutes)   # TimeState.Minutes
+                        h.put(0x7EE005, phase)     # TimeState.GfxLastPhase
+                        h.put(0x7E02B2, form)      # CurrentForm ($00=Human, $05=Minish)
+                        h.put(0x7E02B3, 0xA5)      # sentinel high byte; must be masked off
+                        h.put(0x7E00F0, dpad)      # d-pad held for PassThroughCue
+                        h.put(0x7E001A, 0x00)      # frame counter mod 16 == 0
+                        for idx, val in enumerate(quads):
+                            h.put(0x7E1F00 + idx, val)
+                        h.put16(0x7E0000, probe_y)
+                        h.put16(0x7E0002, probe_x8)
+                        h.put16(0x7E0006, 0x0065)  # TileDetection_Execute_overworld $06
+                        h.put16(0x7E000A, probe_mask)
+                        h.put16(0x7E000E, 0x0000)
+                        h.put16(0x7E0343, 0x0000)
+
+                        h.call_jsr(check_fn, db=0x07, mf=False, xf=False)
+
+                        if want_pass:
+                            self.assertEqual(h.get16(0x7E000E), 0x0000, "unexpected block bit")
+                            self.assertEqual(h.get16(0x7E0343), probe_mask, "expected pass-through bit")
+                        else:
+                            self.assertEqual(h.get16(0x7E000E), probe_mask, "expected block bit")
+                            self.assertEqual(h.get16(0x7E0343), 0x0000, "unexpected pass-through bit")
+                        self.assertFalse(h.cpu.mf, "M=16 must be preserved")
+                        self.assertFalse(h.cpu.xf, "X=16 must be preserved")
+                        self.assertEqual(h.get16(0x7E0000), probe_y)
+                        self.assertEqual(h.get16(0x7E0002), probe_x8)
+                        self.assertEqual(h.get16(0x7E0006), 0x0065)
+                        self.assertEqual(h.get(0x7EE000), hours)
+
 
     def test_volcano_pads_are_return_only(self) -> None:
         src = _text("Overworld/lupo_pad_gate.asm")
