@@ -796,6 +796,8 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         h = self.make()
         self.addCleanup(h.close)
         h.put(AREA_INDEX, 0x50)
+        h.put(MODE, 0x09)
+        h.put(SUBMODE, 0x00)
         h.put(MOON_PEARL, 0x01)
         h.put(SPR_STATE + slot, 0x09)
         h.put(SPR_ACTION + slot, 0x00)

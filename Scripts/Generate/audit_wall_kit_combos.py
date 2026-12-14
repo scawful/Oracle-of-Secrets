@@ -7,9 +7,10 @@ hardware verification. Enforces five reusable rules across all dungeon kits:
   R1  Walkable trim vs collision parity ($00 inner-rim positions must use
       trim glyphs $0AC-$0AF/$0AB rather than solid rock painted over walkable
       collision).
-  R2  Upper/lower trim & diagonal palette coherence (upper walls/corners/
-      diagonals agree with each other and with wall decals $090/$091/$0B6/$0B7;
-      lower walls/corners/diagonals share one lower trim palette).
+  R2  Upper/lower trim & diagonal palette coherence (upper walls/corners agree
+      with each other and with wall decals $090/$091/$0B6/$0B7; each diagonal
+      family — A $009-$00C, B $00D-$010, C $011-$014 — is internally coherent;
+      lower walls/corners share one lower trim palette).
   R3  Animated tile band ($1B0-$1BF), $02:811E animated sheet binding, and
       Row 7 LOW ice/water ramp monotonicity (catches corrupted $5E spiral
       bindings on ice blocksets and dark-indigo luminance inversions).
@@ -74,6 +75,17 @@ LOWER_RIM_SLOTS: dict[int, tuple[int, ...]] = {
     0x011: (4,), 0x012: (0,), 0x013: (4,), 0x014: (0,),
 }
 
+# Vanilla ALTTP defines three independent diagonal wall families with distinct
+# rim palettes (usdasm/bank_00.asm:4910-4978):
+#   diag_a ($009-$00C): upper diagonal wall A (vanilla $0AB on pal 5)
+#   diag_b ($00D-$010): upper diagonal wall B (vanilla $0AB on pal 3)
+#   diag_c ($011-$014): lower diagonal wall C (vanilla $0AB on pal 4)
+DIAG_FAMILY_BY_CLASS: dict[int, str] = {
+    0x009: "diag_a", 0x00A: "diag_a", 0x00B: "diag_a", 0x00C: "diag_a",
+    0x00D: "diag_b", 0x00E: "diag_b", 0x00F: "diag_b", 0x010: "diag_b",
+    0x011: "diag_c", 0x012: "diag_c", 0x013: "diag_c", 0x014: "diag_c",
+}
+
 
 def snes_to_rgb(w: int) -> tuple[int, int, int]:
     return ((w & 31) << 3, ((w >> 5) & 31) << 3, ((w >> 10) & 31) << 3)
@@ -103,6 +115,89 @@ def parse_animated_sheet_table(path: Path = GLOBAL_COLLISION_ASM) -> list[int]:
                 if tok:
                     out.append(gw.hx(tok))
     return out
+
+
+def inspect_rims(
+    kname: str,
+    cls_words: dict[int, list[int]],
+    cmap: dict[int, int],
+    tt_map: dict[int, int],
+    rim_map: dict[int, tuple[int, ...]],
+    tier: str,
+    findings: list[dict],
+) -> tuple[set[int], bool, bool]:
+    """Check R1/R2 walkable rim collision and palette coherence for one tier."""
+    def add(severity: str, rule: str, target: str, message: str) -> None:
+        findings.append({
+            "severity": severity,
+            "rule": rule,
+            "target": target,
+            "message": message,
+        })
+
+    trim_pals: set[int] = set()
+    wall_lip_pals: set[int] = set()
+    diag_floor_pals: dict[str, set[int]] = {}
+    solid_pals: set[int] = set()
+    uses_dynamic_solid = False
+    uses_explicit_lip = False
+    for cid, slots in rim_map.items():
+        ws = cls_words.get(cid)
+        if not ws:
+            continue
+        for idx in slots:
+            w = ws[idx]
+            raw_ch = w & 0x3FF
+            remapped = cmap.get(raw_ch, raw_ch)
+            pal = (w >> 10) & 7
+            # R1: A rim slot must be a walkable trim glyph ($0AB-$0AF),
+            # an explicit walkable inner wall-lip ($00 via WallSel_LoadTileAttr / e625641d),
+            # or explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
+            is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
+            is_explicit_walkable_lip = (remapped in tt_map and tt_map[remapped] == 0x00)
+            is_custom_diag_trim = (
+                cid in DIAG_FAMILY_BY_CLASS
+                and (raw_ch in cmap or remapped in tt_map)
+                and tt_map.get(remapped, 0) == 0
+            )
+            is_vanilla_trim = (not is_explicit_walkable_lip and remapped in VANILLA_TRIM_CHARS)
+            if is_dynamic_solid:
+                uses_dynamic_solid = True
+                solid_pals.add(pal)
+            elif is_custom_diag_trim:
+                uses_explicit_lip = True
+                # Check palette coherence per ALTTP diagonal family ($009-$00C vs $00D-$010
+                # vs $011-$014); vanilla ALTTP splits A (pal 5) and B (pal 3), and D3 Kalyxo
+                # (4c4836e19) uses $009-$00C transparent pal 5 vs $00D-$010 cobble pal 3.
+                fam = DIAG_FAMILY_BY_CLASS[cid]
+                diag_floor_pals.setdefault(fam, set()).add(pal)
+            elif is_explicit_walkable_lip:
+                uses_explicit_lip = True
+                # Commit 109826a45 (scawful 2026-11-30): D3 barracks $072 intentionally draws
+                # Cave-of-Flames wood corner beams ($E8 on $100-$103) with pal 2 brown while
+                # stone wall lips ($001/$061/$104-$107) stay pal 5.
+                if not (kname == "d3_kalyxo_sewer_072" and cid in (0x100, 0x101, 0x102, 0x103)):
+                    wall_lip_pals.add(pal)
+            elif is_vanilla_trim:
+                trim_pals.add(pal)
+            else:
+                add("error", "R1_TRIM_COLLISION_PARITY", f"{kname}:${cid:03X}[{idx}]",
+                    f"{tier} walkable rim uses non-trim glyph ${raw_ch:03X}->${remapped:03X} "
+                    f"(disagrees with $00 collision and lacks dynamic WallSel tile_type)")
+    if len(trim_pals) > 1:
+        add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}",
+            f"{tier} walkable wall/corner/diagonal rim trims mix multiple palettes {sorted(trim_pals)}")
+    if len(wall_lip_pals) > 1:
+        add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:lip",
+            f"{tier} explicit $00 inner wall-lip tiles mix multiple palettes {sorted(wall_lip_pals)}")
+    for fam, pals in sorted(diag_floor_pals.items()):
+        if len(pals) > 1:
+            add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:{fam}",
+                f"{tier} diagonal family {fam} floor transitions mix multiple palettes {sorted(pals)}")
+    if len(solid_pals) > 1:
+        add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:solid",
+            f"{tier} dynamic solid rock rim slots mix multiple palettes {sorted(solid_pals)}")
+    return trim_pals, uses_dynamic_solid, uses_explicit_lip
 
 
 def audit_kits(rom_bytes: bytes | None = None) -> dict:
@@ -152,69 +247,12 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
         if profile and kit.get("classes"):
             wdoc = json.loads((gw.DATA_DIR / profile["words"]).read_text(encoding="utf-8"))
             cls_words = {gw.hx(k): [gw.hx(w) for w in v] for k, v in wdoc["classes"].items()}
-
-            def inspect_rims(rim_map: dict[int, tuple[int, ...]], tier: str) -> tuple[set[int], bool, bool]:
-                trim_pals: set[int] = set()
-                wall_lip_pals: set[int] = set()
-                diag_floor_pals: set[int] = set()
-                solid_pals: set[int] = set()
-                uses_dynamic_solid = False
-                uses_explicit_lip = False
-                for cid, slots in rim_map.items():
-                    ws = cls_words.get(cid)
-                    if not ws:
-                        continue
-                    for idx in slots:
-                        w = ws[idx]
-                        raw_ch = w & 0x3FF
-                        remapped = cmap.get(raw_ch, raw_ch)
-                        pal = (w >> 10) & 7
-                        # R1: A rim slot must be a walkable trim glyph ($0AB-$0AF),
-                        # an explicit walkable inner wall-lip ($00 via WallSel_LoadTileAttr / e625641d),
-                        # or explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
-                        is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
-                        is_explicit_walkable_lip = (remapped in tt_map and tt_map[remapped] == 0x00)
-                        is_custom_diag_trim = (
-                            0x009 <= cid <= 0x014
-                            and (raw_ch in cmap or remapped in tt_map)
-                            and tt_map.get(remapped, 0) == 0
-                        )
-                        is_vanilla_trim = (not is_explicit_walkable_lip and remapped in VANILLA_TRIM_CHARS)
-                        if is_dynamic_solid:
-                            uses_dynamic_solid = True
-                            solid_pals.add(pal)
-                        elif is_custom_diag_trim:
-                            uses_explicit_lip = True
-                            diag_floor_pals.add(pal)
-                        elif is_explicit_walkable_lip:
-                            uses_explicit_lip = True
-                            # Commit 109826a45 (scawful 2026-11-30): D3 barracks $072 intentionally draws
-                            # Cave-of-Flames wood corner beams ($E8 on $100-$103) with pal 2 brown while
-                            # stone wall lips ($001/$061/$104-$107) stay pal 5.
-                            if not (kname == "d3_kalyxo_sewer_072" and cid in (0x100, 0x101, 0x102, 0x103)):
-                                wall_lip_pals.add(pal)
-                        elif is_vanilla_trim:
-                            trim_pals.add(pal)
-                        else:
-                            add("error", "R1_TRIM_COLLISION_PARITY", f"{kname}:${cid:03X}[{idx}]",
-                                f"{tier} walkable rim uses non-trim glyph ${raw_ch:03X}->${remapped:03X} "
-                                f"(disagrees with $00 collision and lacks dynamic WallSel tile_type)")
-                if len(trim_pals) > 1:
-                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}",
-                        f"{tier} walkable wall/corner/diagonal rim trims mix multiple palettes {sorted(trim_pals)}")
-                if len(wall_lip_pals) > 1:
-                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:lip",
-                        f"{tier} explicit $00 inner wall-lip tiles mix multiple palettes {sorted(wall_lip_pals)}")
-                if len(diag_floor_pals) > 1:
-                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:diag",
-                        f"{tier} diagonal floor transitions mix multiple palettes {sorted(diag_floor_pals)}")
-                if len(solid_pals) > 1:
-                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:solid",
-                        f"{tier} dynamic solid rock rim slots mix multiple palettes {sorted(solid_pals)}")
-                return trim_pals, uses_dynamic_solid, uses_explicit_lip
-
-            upper_pals, upper_dyn, _ = inspect_rims(UPPER_RIM_SLOTS, "upper")
-            lower_pals, lower_dyn, _ = inspect_rims(LOWER_RIM_SLOTS, "lower")
+            upper_pals, upper_dyn, _ = inspect_rims(
+                kname, cls_words, cmap, tt_map, UPPER_RIM_SLOTS, "upper", findings
+            )
+            lower_pals, lower_dyn, _ = inspect_rims(
+                kname, cls_words, cmap, tt_map, LOWER_RIM_SLOTS, "lower", findings
+            )
             if upper_pals and upper_pals != {3} and "glacia" in kname and not upper_dyn:
                 # Vanilla ice decals $090/$091/$0B6/$0B7 always emit $0AC/$0AD on p3.
                 add("warning", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:upper",

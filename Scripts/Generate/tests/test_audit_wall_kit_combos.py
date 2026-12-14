@@ -84,6 +84,63 @@ class WallKitComboAuditTests(unittest.TestCase):
         # Lapis accent stays strictly on Row 2 LOW (Triforce dais), never leaking blue onto Row 2 HIGH walls
         self.assertEqual(finale.get("accent_half"), "low")
 
+    def test_d3_kalyxo_upper_diagonals_split_families_a_and_b(self):
+        # Commit 4c4836e19 intentionally splits D3 Kalyxo upper diagonals like vanilla ALTTP
+        # (usdasm/bank_00.asm:4910-4955): $009-$00C use transparent marble rim $081 (pal 5),
+        # while $00D-$010 use opaque cobble rim $09A (pal 3).
+        for kname in ("d3_kalyxo_castle", "d3_kalyxo_main", "d3_kalyxo_throne_059"):
+            kit = json.loads((gw.KITS_DIR / f"{kname}.kit.json").read_text(encoding="utf-8"))
+            wdoc = json.loads((gw.DATA_DIR / f"{kname}.words.json").read_text(encoding="utf-8"))
+            cls = {gw.hx(k): [gw.hx(w) for w in v] for k, v in wdoc["classes"].items()}
+            cmap = {gw.hx(k): gw.hx(v) for k, v in kit.get("char_map", {}).items()}
+            tt_map = {gw.hx(k): gw.hx(v) for k, v in kit.get("tile_types", {}).items()}
+            for diag in range(0x009, 0x00D):
+                idx = 4 if (diag & 1) else 0
+                self.assertEqual(cls[diag][idx] & 0x1FFF, (5 << 10) | 0x081)
+            for diag in range(0x00D, 0x011):
+                idx = 4 if (diag & 1) else 0
+                self.assertEqual(cls[diag][idx] & 0x1FFF, (3 << 10) | 0x09A)
+            findings: list[dict] = []
+            aw.inspect_rims(kname, cls, cmap, tt_map, aw.UPPER_RIM_SLOTS, "upper", findings)
+            r2_errs = [
+                f for f in findings
+                if f["severity"] == "error" and f["rule"] == "R2_TRIM_DECAL_PALETTE_PARITY"
+            ]
+            self.assertEqual(r2_errs, [], f"Unexpected R2 errors for {kname}: {r2_errs}")
+
+    def test_diagonal_r2_rejects_mixed_palettes_within_same_family(self):
+        def diag_words(rim_map_pal: dict[int, tuple[int, int]]) -> dict[int, list[int]]:
+            out: dict[int, list[int]] = {}
+            for cid, (ch, pal) in rim_map_pal.items():
+                w = (pal << 10) | ch
+                out[cid] = [0, 0, 0, 0, w] if (cid & 1) else [w, 0, 0, 0, 0]
+            return out
+
+        tt_map = {0x081: 0x00, 0x09A: 0x00, 0x07A: 0x00}
+        # Split across A ($009-$00C pal 5) and B ($00D-$010 pal 3) is valid.
+        split_ok: list[dict] = []
+        aw.inspect_rims(
+            "synthetic",
+            diag_words({
+                0x009: (0x081, 5), 0x00A: (0x081, 5), 0x00B: (0x081, 5), 0x00C: (0x081, 5),
+                0x00D: (0x09A, 3), 0x00E: (0x09A, 3), 0x00F: (0x09A, 3), 0x010: (0x09A, 3),
+            }),
+            {}, tt_map, aw.UPPER_RIM_SLOTS, "upper", split_ok,
+        )
+        self.assertEqual(split_ok, [])
+
+        # Mixing palettes within any single diagonal family (A, B, or C) must still fail R2.
+        for rim_slots, tier, fam, bad_map in (
+            (aw.UPPER_RIM_SLOTS, "upper", "diag_a", {0x009: (0x081, 5), 0x00A: (0x081, 3)}),
+            (aw.UPPER_RIM_SLOTS, "upper", "diag_b", {0x00D: (0x09A, 3), 0x00E: (0x09A, 5)}),
+            (aw.LOWER_RIM_SLOTS, "lower", "diag_c", {0x011: (0x07A, 4), 0x012: (0x07A, 3)}),
+        ):
+            bad: list[dict] = []
+            aw.inspect_rims("synthetic", diag_words(bad_map), {}, tt_map, rim_slots, tier, bad)
+            self.assertEqual(len(bad), 1, f"Expected 1 R2 error for {fam}, got {bad}")
+            self.assertEqual(bad[0]["rule"], "R2_TRIM_DECAL_PALETTE_PARITY")
+            self.assertEqual(bad[0]["target"], f"synthetic:{tier}:{fam}")
+
 
 if __name__ == "__main__":
     unittest.main()

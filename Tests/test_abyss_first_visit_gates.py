@@ -99,10 +99,34 @@ class TestAbyssFirstVisitGates(unittest.TestCase):
         self.assertEqual(h.messages, [0x00E6])
         self.assertEqual(h.get(str01.EON_OWL_FLAGS), 0x00)
 
+        # EonOwl_Idle requires normal overworld play (MODE=$09, SUBMODE=$00;
+        # EonOwl_CarrySetIfLinkFree from 128abe0e6 / scawful OK 2026-12-09).
+        for mode, submode, label in (
+            (0x00, 0x00, "non-overworld mode $00 stays idle"),
+            (0x0F, 0x00, "door spotlight mode $0F stays idle"),
+            (0x09, 0x01, "overworld transition submode $01 stays idle"),
+        ):
+            with self.subTest(label=label):
+                h = self.make()
+                self.addCleanup(h.close)
+                h.put(str01.AREA_INDEX, 0x50)
+                h.put(str01.MODE, mode)
+                h.put(str01.SUBMODE, submode)
+                h.put(str01.MOON_PEARL, 0x01)
+                h.put(str01.SPR_STATE + slot, 0x09)
+                h.put(str01.SPR_ACTION + slot, 0x00)
+                h.set_spr_pos(slot, 0x0200, 0x0200)
+                h.set_link_pos(0x0210, 0x0210)
+                h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
+                self.assertEqual(h.get(str01.SPR_ACTION + slot), 0x00)
+                self.assertEqual(h.messages, [])
+
         # Talking on $50 sets EonOwl_SwordTalked ($02), shows $00E6, and enters fly-away ($02).
         h = self.make()
         self.addCleanup(h.close)
         h.put(str01.AREA_INDEX, 0x50)
+        h.put(str01.MODE, 0x09)
+        h.put(str01.SUBMODE, 0x00)
         h.put(str01.MOON_PEARL, 0x01)
         h.put(str01.SPR_STATE + slot, 0x09)
         h.put(str01.SPR_ACTION + slot, 0x00)
