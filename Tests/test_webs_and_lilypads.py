@@ -85,6 +85,18 @@ Deku_HitProbeWidth:
 Deku_HitProbeHeight:
   db 12, 12, 16, 16
 
+; Out-of-image routines the web file references (loose_rubble.asm, minecart_gate.asm).
+org $31F100
+DungeonWeb_ClearAll:
+  RTL
+MinecartGate_PrepOrWeb:
+  ; Mirrors minecart_gate.asm:18-20 (legacy path): the real routine does PHB, and
+  ; web_prep ends in PLB : RTL, so the stub must push DBR or the RTL pops garbage.
+  PHB
+  JML Sprite_DungeonWeb_Prep_web_prep
+MinecartGate_Dispatch:
+  RTL
+
 org $308000
 incsrc "Core/sprite_new_table.asm"
 
