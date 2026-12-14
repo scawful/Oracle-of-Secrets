@@ -114,6 +114,11 @@ to the standalone runner with enough decisions, frames and wall time for the tri
 The runner replays the same-ROM parent once. Without a parent, register a new
 file from blank SRAM. An optional `--script` runs before the first pause.
 
+For long walks, use `--decisions 1536` with live controls or a local informed
+`--route` or `--until` run. Supply the expected ROM SHA and enable tripwires.
+The longer run keeps all input records and the existing frame and time limits.
+Model calls, checkpoint exports and initial scripts retain the 512 limit.
+
 In a second terminal, inspect the reported PNG under `$OUT` and use the exact
 `timeline_frame` as `$FRAME`. These example inputs hold Right for 20 frames,
 then press A for four frames and release for eight.

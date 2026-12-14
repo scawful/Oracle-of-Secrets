@@ -838,8 +838,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             args.script_actions = ()
     if any(action not in ACTIONS for action in args.script_actions):
         parser.error("--script includes an unsupported action")
-    if not 1 <= args.decisions <= 512 or len(args.script_actions) > 512:
-        parser.error("The decision and script limits are 1 through 512")
+    # A return trip with the Jar takes more than 512 navigation decisions.
+    # Avoid an extra cold replay mid-route without extending any model budget.
+    local_trip = (args.live_controls or
+                  (args.mode == "informed" and (args.route or args.until)))
+    guarded = (args.expected_rom_sha256 and args.tripwires and not args.export_checkpoint
+               and not args.model and not args.endpoint and args.consult_model is None)
+    decision_limit = 1536 if local_trip and guarded else 512
+    if not 1 <= args.decisions <= decision_limit or len(args.script_actions) > 512:
+        parser.error(f"Use 1–{decision_limit} decisions and at most 512 scripted inputs")
     if not 1 <= args.max_frames <= 120000 or not 0 <= args.warmup_frames <= min(1800, args.max_frames):
         parser.error("Use 1–120000 max frames and 0–1800 warmup frames within that budget")
     if not 0 < args.model_timeout <= 3600 or not 0 < args.timeout <= 3600:

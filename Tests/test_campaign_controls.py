@@ -161,6 +161,51 @@ class ControlsTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     play.parse_args(bad)
 
+    def test_long_local_trip_requires_pinned_tripwires_and_no_model(self):
+        base = ["--rom", "x", "--decisions", "1536"]
+        guards = ["--tripwires", "--expected-rom-sha256", "a" * 64]
+        walk = ["--mode", "informed", "--until", "stop:D1"]
+        live = ["--mode", "scripted", "--live-controls"]
+        for mode in (walk, live):
+            self.assertEqual(play.parse_args(base + guards + mode).decisions, 1536)
+        with patch("sys.stderr"):
+            for bad in (guards[1:] + walk, guards[:1] + walk, guards + ["--mode", "scripted"],
+                        guards + walk + ["--consult-model", "auto"],
+                        guards + walk + ["--model", "x", "--endpoint", "http://localhost"],
+                        guards + walk + ["--decisions", "1537"],
+                        guards + live + ["--script", ",".join(["a"] * 513)]):
+                with self.subTest(case=bad[:5]), self.assertRaises(SystemExit):
+                    play.parse_args(base + bad)
+
+    def test_long_live_trip_replays_beyond_history_window(self):
+        runtime = RecordingRuntime()
+        self.run["limits"].update(decisions=513, max_frames=600)
+        play.campaign_journal.write(self.out, self.run, "start")
+
+        published = controls.publish
+
+        def publish(out, state):
+            published(out, state)
+            if state["status"] == "ready":
+                count = min(32, state["decisions_left"])
+                controls.submit(out, state["timeline_frame"], ["right:1:0"] * count)
+
+        with patch.object(controls, "publish", side_effect=publish):
+            play.execute_loop(runtime, self.out, self.run, script=(), deadline=time.monotonic() + 30,
+                              controls=controls.Controls(self.out, play.ACTIONS),
+                              journal=play.campaign_journal.write)
+        self.run["status"] = "complete"
+        play.campaign_journal.write(self.out, self.run, "final")
+        path = self.out / "run.json"
+        receipt = campaign_report.load_run(path)
+        self.assertEqual(len(receipt["player_history"]), 512)
+        self.assertEqual(len(receipt["steps"]), 513)
+        fresh = RecordingRuntime()
+        fresh.reset = lambda hard: None
+        fresh.screenshot_rgba = lambda: Image.open(BytesIO(PNG_FIXTURE)).convert("RGBA").tobytes()
+        replay(fresh, [(path, receipt)], play.ACTIONS)
+        self.assertEqual(runtime.inputs, fresh.inputs)
+
     def test_cli_submit(self):
         controls.publish(
             self.out,
