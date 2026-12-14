@@ -237,6 +237,7 @@ assert pc() == DoorSurrounds_Bank2C_Before, "door surrounds consumed bank $2C"
 
 ; Ship ($C3) Somaria Boss-Key plate owns bank $62 ($62C000..$62FFFF); 0 B in $2C/$2B.
 ShipC3_Bank2C_Before = pc()
+incsrc "Dungeons/d7_crows_nest.asm"
 incsrc "Dungeons/ship_c3_somaria_chest.asm"
 assert pc() == ShipC3_Bank2C_Before, "ship_c3_somaria_chest consumed bank $2C"
 

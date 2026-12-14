@@ -1130,6 +1130,12 @@ assert RedRockQuestFlags == $7EF449 && RedRockQuestFlags < $7EF44C, "RedRockQues
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
 ShipC3PlateFlags          = $7EF44C
   !ShipC3_PlateSolved     = $01
+; D7 exterior / crow-nest one-shots share the reserved ShipC3 dword.
+D7GalleonFlags            = $7EF44D
+                                 ; bits 0-1 free
+  !D7Gal_CrowsNest        = $04
+  !D7Gal_FerryTold        = $08  ; docks foreshadow line shown once (needs dialogue OK)
+  !D7Gal_TourDone         = $10  ; Soaring hull camera tour finished
 
 ; Stage A Dungeon IDs $1C and $1E small-key and death-count slots ($7EF450..$7EF455)
 ; Inside FreeBlock_Dreams ($7EF43E..$7EF49E), covered by $7EF000..$7EF4FF checksum.

@@ -36,7 +36,7 @@
 !KydrogPhase           = SprMiscB ; per-sprite slot ($0DB0,X) - avoids $7A Goldstar collision
 !WalkSpeed             = 10       ; 0x01
 !KydrogRescueStage     = SprMiscF ; cleared on prep and death; no reader (rescue text: d7_farore_rescue.asm)
-!Kydrog_InterventionMsg = $FFFF   ; sentinel no-op until canon dialogue ID lands
+!Kydrog_InterventionMsg = $FFFF   ; sentinel: $02CA Meadow Blade line awaits scawful's dialogue OK
 !Kydrog_DeathRiseFrames = $60     ; 96 frames ascending spirit beat before vanilla explosion
 !Kydrog_RiseCeilingY    = 40      ; head top stays at screen y >= 40 (HUD meter ends at y 34)
 
@@ -227,11 +227,14 @@ Sprite_KydrogBoss_Main:
       RTS
     .not_taunting
 
-    ;   JSL GetRandomInt : AND.b #$0F : BNE .not_absconding
-    ;     LDA.b #$20 : STA.w SprTimerD, X
-    ;     %GotoAction(12) ; Goto KydrogBoss_Abscond
-    ;     RTS
-    ; .not_absconding
+    ; Phase 1+: wire slam (Ascend/Descend). Phase 0 teaches walk/summons only.
+    LDA.w !KydrogPhase, X : BEQ .no_slam
+      JSL GetRandomInt : AND.b #$1F : BNE .no_slam
+        LDA.b #$28 : STA.w SprTimerD, X
+        STZ.w !ConsecutiveHits, X
+        %GotoAction($0A) ; KydrogBoss_Ascend
+        RTS
+    .no_slam
 
     LDA #$50 : STA.b $09
     JSL Sprite_DirectionToFacePlayer
@@ -562,11 +565,13 @@ endif
   .no_sparkle
 
   LDA.w SprTimerD, X : BNE .wait_timer
-    ; End intervention beat -> restore vulnerability and rush into Phase 2
+    ; End intervention beat -> Meadow Blade tell: denser sword damage + Phase 2 rush
     LDA.w SprDefl, X : AND.b #$FB : STA.w SprDefl, X
     %SetHarmless(0)
     STZ.w SprFlash, X
     STZ.w SprMiscD, X
+    JSR KydrogBoss_Set_Damage_Phase2
+    LDA.b #$05 : STA.w SprBump, X ; Phase 2 contact class step-down from intro 7
     LDA.b #$01 : STA.w SprAction, X ; KydrogBoss_WalkState
     LDA.b #$1B : STA.w $012F ; Chime ready for Phase 2
   .wait_timer
@@ -697,6 +702,23 @@ Kydrog_SparkleOffY:
 Kydrog_SparkleOffX:
   db $FC, $06, $04, $FA
 
+; Post-Farore Phase 2: Meadow Blade tell — swords deal 2, bombs stay strong.
+; Must live in this $30FC80 bank so FaroreInterventionLong can JSR it.
+KydrogBoss_Set_Damage_Phase2:
+{
+  PHX
+  LDX.b #$00
+  .loop
+  LDA .damageProperties, X : STA $7F6CB0, X
+  INX : CPX.b #$10 : BNE .loop
+  PLX
+  RTS
+
+  .damageProperties
+  db $00, $02, $02, $02, $02, $02, $01, $00, $04, $02, $00, $01, $03, $01, $00, $01
+      ;BA   D1   D2   D3   D4   D5   AR   HS   BM   SA   PD   FR   IR   BB   ET   QU
+}
+
 assert pc() <= $310000
 pullpc
 
@@ -785,7 +807,20 @@ Sprite_Offspring_Spawn:
   STA.w SprX, Y : XBA : STA.w SprXH, Y
 
   REP #$20
-  LDA.w SprCachedY : CLC : ADC.w #$001E
+  ; Keep adds on the arena floor (was Y+$1E into the south wall). Clamp the
+  ; room-local Y (low 9 bits; rooms are 512 px and $A4 sits at Y $1400) to
+  ; $0088..$01A8, then put the room base back.
+  LDA.w SprCachedY : CLC : ADC.w #$0008
+  PHA
+  AND.w #$01FF
+  CMP.w #$01B0 : BCC +
+    LDA.w #$01A8
+  +
+  CMP.w #$0080 : BCS ++
+    LDA.w #$0088
+  ++
+  STA.b $00
+  PLA : AND.w #$FE00 : ORA.b $00
   SEP #$20
   STA.w SprY, Y : XBA : STA.w SprYH, Y
 

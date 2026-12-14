@@ -29,6 +29,7 @@ endif
     JSR ApplyGraphics1
     JSR ApplyGraphics2
     PLB
+    JSL D7Galleon_OnBoatLoad
   .boat_area
   RTL
 }

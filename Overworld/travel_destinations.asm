@@ -13,6 +13,16 @@
 TravelDest_ScreenIDs = $02EAE5            ; LoadTransport_screen_id (8 words)
 TravelPicker_MoveDone = $0AB7D3           ; FluteMenu_HandleSelection after the move code
 
+; D7 first arrival (decisions.org 2026-11-24 item 1: D7 needs Crystals == $77;
+; beat sheet 22-23: the Dread Galleon is reached by Song of Soaring; no dock).
+; Kalyxo stop 5 is OW $38. It also shows once all six D1-D6 crystals are held,
+; so the first boarding needs no earlier visit. The visited bit is still set on
+; arrival by TravelDest_MarkVisited.
+!TravelDest_GalleonCrystals = !Crystal_D1_MushroomGrotto|!Crystal_D2_TailPalace|!Crystal_D3_KalyxoCastle|!Crystal_D4_ZoraTemple|!Crystal_D5_GlaciaEstate|!Crystal_D6_GoronMines
+!TravelDest_GalleonBit      = $20         ; TravelDest_Bits index 5
+assert !TravelDest_GalleonCrystals == $77, "D7 Galleon crystal mask moved"
+assert read2(TravelDest_ScreenIDs+10) == $0038, "Soaring stop 5 is no longer OW $38 (D7 Galleon)"
+
 ; ---------------------------------------------------------
 ; Area-load hook. Replaces the JSL to Oracle_CheckIfNight in
 ; LoadOverworldSprites_Interupt ($09C4C7), which runs on every overworld
@@ -87,7 +97,8 @@ TravelPicker_ActiveWorld:
 
 ; ---------------------------------------------------------
 ; M8/X8 -> returns A = 8-bit unlocked destination mask (preserves X, Y).
-;   0 (Kalyxo LW): TravelSpotsVisited ($7EF412); returns $01 fallback if 0 and
+;   0 (Kalyxo LW): TravelSpotsVisited ($7EF412), plus stop 5 ($38, D7) when
+;                  Crystals holds D1-D6 ($77); returns $01 fallback if 0 and
 ;                  Soaring_OriginWorld == 2 so Link can never be trapped on Lyra Sea.
 ;   1 (Eon Abyss): AbyssTravelSpotsVisited | !AbyssSoaring_BaselineMask ($03).
 ;   2 (Lyra Sea):  SpecialTravelSpotsVisited & $7F (visited only), OR $80 iff SkySoaringLearned == $A5.
@@ -96,6 +107,11 @@ TravelPicker_GetMask:
   JSR TravelPicker_ActiveWorld
   CMP.b #$02 : BEQ .special_world
   CMP.b #$01 : BEQ .abyss_world
+    ; D7 first arrival: the Dread Galleon stop opens once D1-D6 are clear.
+    LDA.l Crystals : AND.b #!TravelDest_GalleonCrystals
+    CMP.b #!TravelDest_GalleonCrystals : BNE .lw_visits
+      LDA.l TravelSpotsVisited : ORA.b #!TravelDest_GalleonBit : RTS
+    .lw_visits
     LDA.l TravelSpotsVisited : BNE .lw_done
     LDA.l Soaring_OriginWorld : CMP.b #$02 : BNE .lw_zero
       LDA.b #$01 : RTS

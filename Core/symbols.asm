@@ -655,6 +655,12 @@ OverlayHdma_ActivePreset    = $7EDD95 ; 1B: currently armed hdma_preset (0=off, 
 OverlayHdma_WramEnd         = $7EDD98
 assert OverlayHdma_WramStart == GbcMech_WramEnd && OverlayHdma_WramEnd <= $7EDE00, "OverlayHdma WRAM overlapped GbcMech or $7EDE00"
 
+; D7 Dread Galleon first-landing pan frames left (0 = idle), Overworld/d7_galleon_approach.asm.
+; Strictly after OverlayHdma_WramEnd ($7EDD98) and below KingDodongo ($7EDE00).
+GalleonTour_Timer           = $7EDD98 ; 1B
+GalleonTour_WramEnd         = $7EDD99
+assert GalleonTour_Timer == OverlayHdma_WramEnd && GalleonTour_WramEnd <= $7EDE00, "D7 Galleon pan WRAM overlapped OverlayHdma or $7EDE00"
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this
