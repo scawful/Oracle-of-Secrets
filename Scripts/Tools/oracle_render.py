@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Run a channel z3ed against a matched Oracle project, or print its binding."""
+from __future__ import annotations
+
 import argparse
 import configparser
 import hashlib
