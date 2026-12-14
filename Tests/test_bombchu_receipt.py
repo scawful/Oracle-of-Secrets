@@ -398,13 +398,31 @@ class BombchuReceiptTests(unittest.TestCase):
                     self.assertEqual(cpu.read(2,2),expected)
                     self.assertEqual((cpu.db,cpu.d,cpu.stack,cpu.p&0x30),(0x17,0,[],0x30))
 
+    def test_fortress_treasure_follows_portal_rod_not_red_mail(self):
+        rom,labels,_ = self.images[1]
+        # Dungeon $1A, room $05C big chest = receipt $5C (Portal Rod -> $7EF3A6).
+        # Red Mail ($7EF35B) belongs to Courage $053 and must not light the Fortress icon.
+        for rod in (0,1):
+            for armor in (0,1,2,255):
+                with self.subTest(rod=rod, armor=armor):
+                    cpu=CPU(rom,p=0x31,db=0x17)
+                    cpu.put(0x040C,0x1A)
+                    cpu.put(0x7EF3A6,rod)
+                    cpu.put(0x7EF35B,armor)
+                    cpu.put(2,0xAA);cpu.put(3,0xBB)
+                    cpu.push(0xFFEF,2)
+                    cpu.run(labels['Menu_OracleTreasureOwned'],{0x2BFFF0})
+                    self.assertEqual((cpu.read(2,1),cpu.read(3,1)),(rod,0))
+
     def test_menu_equipment_levels_from_assembled_body(self):
         rom,labels,_ = self.images[1]
         # Explicit boundary vectors, executing production ASM (no Python predicate).
         # $00 = S3 Shrine of Courage: $053 big chest is Red Mail (Armor $7EF35B >= 2).
         cases = [(0,0x5B,1,0),(0,0x5B,2,1),(0,0x5B,255,1),
                  (0x10,0x59,1,0),(0x10,0x59,2,1),(0x10,0x59,3,1),
-                 (6,0x54,0,0),(6,0x54,1,1),(6,0x54,2,1)]
+                 (6,0x54,0,0),(6,0x54,1,1),(6,0x54,2,1),
+                 # $0C D1: Slingshot (receipt $4E) shares the $7EF340 Bow slot (>= 1).
+                 (0x0C,0x40,0,0),(0x0C,0x40,1,1),(0x0C,0x40,2,1)]
         for dungeon,sram,value,want in cases:
             cpu=CPU(rom,p=0x31,db=0x17)
             cpu.put(0x040C,dungeon);cpu.put(0x7EF300+sram,value)

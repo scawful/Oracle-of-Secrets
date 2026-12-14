@@ -577,21 +577,21 @@ Menu_OracleTreasureOwned:
   .sram
   db $5B ; $00 S3 Shrine of Courage: Red Mail, room $053 big chest (item $23; live 3001f8e3)
   db $00 ; $02 none (spawn points)
-  db $5A ; $04 Tower of the Triforce: Mirror Shield, room $092 (item $06)
+  db $5A ; $04 D8 Sky (Aether Spire): Mirror Shield, room $092 big chest (item $06)
   db $54 ; $06 S2 Shrine of Power: Power Glove, room $074 (item $1B)
   db $00 ; $08 none (Final Boss Route)
   db $4D ; $0A D2 Tail Palace: Roc's Feather, room $07F (item $21)
-  db $40 ; $0C D1 Mushroom Grotto: Bow, room $02A (item $0B)
+  db $40 ; $0C D1 Mushroom Grotto: Slingshot (shares the $7EF340 Bow slot, >= 1), room $02A (item $4E)
   db $4B ; $0E D6 Goron Mines: Hammer, room $088 (item $09)
   db $59 ; $10 D3 Kalyxo Castle: sword level 2, room $056 (item $01)
   db $45 ; $12 D5 Glacia Estate: Fire Rod, room $0CC (item $07)
   db $56 ; $14 S1 Shrine of Wisdom: Flippers, shrine keeper Zora in room $09A (item $1E)
   db $42 ; $16 D4 Zora Temple: Hookshot, room $036 (item $0A)
   db $50 ; $18 D7 Dragon Ship: Cane of Somaria, room $0B3 (item $15)
-  db $5B ; $1A D8 Fortress of Secrets: Red Mail, room $05C (item $23)
+  db $A6 ; $1A (PortalRodOwned $7EF3A6) Fortress of Secrets: Portal Rod, room $05C (receipt $5C -> $7EF3A6 = 1)
   ; Owned when the SRAM byte is at least this value (0 = no treasure).
   .value
-  db $02, $00, $03, $01, $00, $01, $01, $01, $02, $01, $01, $01, $01, $02
+  db $02, $00, $03, $01, $00, $01, $01, $01, $02, $01, $01, $01, $01, $01
 }
 
 ; $06EEB6-$06EEDB LOCAL
