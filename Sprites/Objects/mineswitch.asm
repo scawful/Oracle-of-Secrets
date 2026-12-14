@@ -38,6 +38,8 @@
 Sprite_LeverSwitch_Long:
 {
   PHB : PHK : PLB
+  ; Subtypes $08-$17: Hammer stake / Goron roll bumper (Dungeons/d6_form_switches.asm).
+  JSL D6FormSwitch_Long : BCS .SpriteIsNotActive
   JSR Sprite_LeverSwitch_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_LeverSwitch_Main

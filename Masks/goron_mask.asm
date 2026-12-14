@@ -1200,6 +1200,8 @@ Goron_HitBossPoint_Near:
 
 Goron_HitMineswitch_Near:
 {
+  ; Hammer stakes and roll bumpers own their form gate (Dungeons/d6_form_switches.asm).
+  JSL D6FormSwitch_PunchGuard : BCS .skip
   ; Exclude stationary Bombchu targets ($D7, $D9, and $97 (9,20) north-shutter target).
   LDA.b $1B : BEQ .eligible
   LDA.b $A1 : BNE .eligible
