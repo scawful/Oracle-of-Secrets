@@ -1,0 +1,14 @@
+{
+  "task": "d6-encounters-1214",
+  "bound_to_live_rom": {"sha256": "61babdbbb72529c50455aaf32f56a4b15b5ea5ed5c1be1a6c66b04e62361785d", "sha1": "fba3464f56004ed575572940dabd5c7981d5348d", "note": "live after the $98/$88 wall repairs"},
+  "result_rom_sha256_if_all_three_applied": "c9eadc63041c552d3fcb75875b255bfb726f21b34eb5510430a93866c10a2f3a",
+  "result_rom_sha1": "fe852d802170a18259091db18e129768602f4276",
+  "pot_stream_sha256_room_0x78_before": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+  "ops_dry_run": [
+    "z3ed dungeon-move-sprite --room=0xA9 --index=2 --x=25 --y=9 --rom=<live> --manifest=Roms/hack_manifest.json --format json",
+    "z3ed dungeon-set-pot-item --room=0xA9 --index=0 --expect-position=0x0630 --expect-item=0x09 --item=0x0B --rom=<live> --manifest=Roms/hack_manifest.json --format json",
+    "z3ed dungeon-append-pot-item --room=0x78 --x=56 --y=24 --item=0x0B --expect-count=0 --expect-stream-sha256=ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb --rom=<live> --manifest=Roms/hack_manifest.json --format json"
+  ],
+  "ops_write": "same three commands with --write inserted before --format, in this order",
+  "note": "Re-bound 2026-12-14 to the post-wall-repair live ROM; applied to a private copy, readback and doctor/sprite-load-audit clean, 9 bytes differ."
+}
