@@ -108,6 +108,7 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
     image[_snes_to_pc(0x0E9659):_snes_to_pc(0x0E9919)] = b"\xAA" * (0x0E9919 - 0x0E9659)
     image[_snes_to_pc(0x0E97F5):_snes_to_pc(0x0E97FD)] = bytes([0xBF, 0x19, 0x97, 0x0E, 0x9F, 0xC0, 0xFE, 0x7E])
     image[_snes_to_pc(0x01B641):_snes_to_pc(0x01B647)] = bytes([0xC8, 0xB7, 0x0D, 0x8D, 0xA2, 0x0A])
+    image[_snes_to_pc(0x028E1D):_snes_to_pc(0x028E24)] = bytes([0xA9, 0x0A, 0x85, 0x17, 0x8D, 0x10, 0x07])
 
     struct.pack_into("<I", image, _snes_to_pc(0x00E219), 0x00A930C2)
     struct.pack_into("<I", image, _snes_to_pc(0x00E21D), 0x21168D20)
@@ -224,6 +225,16 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
             if room_profile[r] == pid:
                 room_hdr_reqs[r] = (req_bs, base_pal)
 
+    for k in kits:
+        for rs in k.get("room_sheets") or []:
+            r = gw.hx(rs["room"])
+            bs = gw.hx(k["base_blockset"])
+            rf = gw.hx(rs["remap_from"])
+            slot = int(rs["slot"])
+            image[_snes_to_pc(gw.AA2_ROWS + bs * 4 + (slot - 3))] = rf
+            _, prev_pal = room_hdr_reqs.get(r, (None, None))
+            room_hdr_reqs[r] = (bs, prev_pal)
+
     for pid, ps in pal_set_for_pid.items():
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
@@ -283,6 +294,7 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
     asm_path = folder / "harness.asm"
     asm_path.write_text(
         "lorom\n"
+        f'incsrc "{(ROOT / "Config" / "feature_flags.asm").as_posix()}"\n'
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
         "!SHRINE_POWER_LAVA_ANIM = 0\n"
@@ -296,6 +308,7 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
         "Oracle_RoomState_TestRoom_Long: CLC : RTL\n"
         "Dodongo_LoadLavaPalette: RTL\n"
         "SourceGlobalSheet_E6_w3 = $44A000\n"
+        "MinishVillage_Sheet58 = $44A000\n"
         "org $02811E : db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
         "namespace Oracle\n"
         f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n'
