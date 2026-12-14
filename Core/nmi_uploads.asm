@@ -214,7 +214,7 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     endif
     if defined("BLADE_BROTHERS_NMI")
       LDA.l Blade_Pending : BEQ +
-        JSL Blade_NmiUpload|$800000
+        JSL Blade_SwiftTimingUpload|$800000
         BCS .done_custom_dma
       +
     endif

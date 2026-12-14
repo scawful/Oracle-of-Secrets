@@ -381,5 +381,188 @@ Blade_EndLesson:
 .done
   RTS
 }
+
+!Blade_FirstLoadBatch = 4
+!Blade_IdleBatch      = 6
+!Blade_TileBudget     = 80
+
+; Swiftblade ($23) bounded NMI uploader:
+; - Idle 1 <-> 2 transitions transfer only the 6 changed tiles (.deltaIdx / .deltaDest)
+;   with one hoisted NmiArbiter_TrySpend call, completing atomically in 1 VBlank.
+; - First load (Blade_Resident == 0, 48 tiles) streams up to !Blade_FirstLoadBatch (4)
+;   tiles per VBlank with one hoisted NmiArbiter_TrySpend call so every frame stays
+;   inside Wayward's remaining VBlank headroom.
+; - Spin poses (3..10), Waveblade ($A0), cancellation, and invalidation fall back
+;   unchanged to stock Blade_NmiUpload.
+Blade_SwiftTimingUpload:
+{
+  LDA.b $1B : BNE .fallback
+  LDA.b $10 : CMP.b #$09 : BNE .fallback
+  LDA.b $11 : ORA.b $19 : BNE .fallback
+  LDA.w $0412 : BEQ + : CMP.b #$10 : BCC .fallback : +
+  LDA.b $8A : CMP.b #$23 : BNE .fallback
+  LDA.l Blade_Pending : DEC A : CMP.b #2 : BCS .fallback
+  LDA.l Blade_Resident : CMP.b #3 : BCS .fallback
+  CMP.l Blade_Pending : BNE .enter
+.fallback
+  JML Blade_NmiUpload|$800000
+.enter
+  REP #$20
+  PHX : PHY
+  LDA.b $04 : PHA
+  LDA.b $06 : PHA
+  LDA.b $08 : PHA
+
+  ; $06 = cursor (0..total), $04 = target batch count (1..max_batch).
+  LDA.l Blade_Cursor : AND.w #$00FF : STA.b $06
+  LDA.l Blade_Resident : AND.w #$00FF : BEQ .cap_first
+  LDA.w #6 : SEC : SBC.b $06 : BEQ .complete_none : BMI .complete_none
+  CMP.w #!Blade_IdleBatch+1 : BCC .have_count
+  LDA.w #!Blade_IdleBatch : BRA .have_count
+.complete_none
+  BRL .complete_zero
+.cap_first
+  LDA.w #48 : SEC : SBC.b $06 : BEQ .complete_none : BMI .complete_none
+  CMP.w #!Blade_FirstLoadBatch+1 : BCC .have_count
+  LDA.w #!Blade_FirstLoadBatch
+.have_count
+  STA.b $04
+
+  ; Hoist NmiArbiter_TrySpend to one call per VBlank batch while keeping exact
+  ; 80-unit/tile accounting and VBlank_BudgetRem / Nmi_CustomDmaUsed / $15 gating.
+  LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .dma_setup
+  LDA.l Nmi_CustomDmaUsed : AND.w #$00FF : BEQ .check_budget
+    LDA.b $04 : CMP.w #4 : BCC .check_budget
+    LDA.w #3 : STA.b $04 ; keep single request < 256 B when CustomDmaUsed != 0
+.check_budget
+  ; Fast path: full target batch fits in VBlank_BudgetRem (normal 736-unit frames).
+  LDA.b $04 : ASL : TAX
+  LDA.l VBlank_BudgetRem : BMI .try_deny
+  SEC : SBC.l .cost_tbl,X : BPL .do_spend
+  ; Slow path: partial budget (< target * 80) -> find floor(VBlank_BudgetRem / 80).
+  LDA.l VBlank_BudgetRem
+  LDX.w #0
+.fit_budget
+  SEC : SBC.w #!Blade_TileBudget : BMI .fit_done
+  INX
+  CPX.b $04 : BCC .fit_budget
+.fit_done
+  TXA : BEQ .try_deny
+  STA.b $04
+  ASL : TAX
+.do_spend
+  LDA.l .cost_tbl,X
+  JSL NmiArbiter_TrySpend|$800000 : BCC .dma_setup
+  BRL .restore_none
+.try_deny
+  ; Preserve exact arbiter deny path when <80 units remain.
+  LDA.w #!Blade_TileBudget : JSL NmiArbiter_TrySpend|$800000 : BCC .single_granted
+  BRL .restore_none
+.single_granted
+  LDA.w #1 : STA.b $04
+
+.dma_setup
+  SEP #$20
+  LDA.b #Blade_SwiftChr>>16 : STA.w $4304
+  LDA.b #$80 : STA.w $2115
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+
+  LDA.l Blade_Resident : AND.w #$00FF : BNE +
+    BRL .first_enter
+  +
+.idle_enter
+  ; $08 = new cursor (cursor + count), $04 = end word offset, Y = start word offset.
+  ; Pose 1 uses slice 0..10 (words 0..5); pose 2 uses slice 12..22 (words 6..11).
+  LDA.b $06 : CLC : ADC.b $04 : STA.b $08
+  ASL : STA.b $04
+  LDA.b $06 : ASL : TAY
+  LDA.l Blade_Pending : AND.w #$00FF : CMP.w #2 : BNE .idle_loop
+    LDA.b $04 : CLC : ADC.w #12 : STA.b $04
+    TYA : CLC : ADC.w #12 : TAY
+.idle_loop
+  TYX
+  LDA.l .deltaDest,X : STA.w $2116
+  LDA.l .deltaIdx,X : TAX
+  LDA.l Blade_Poses,X
+  AND.w #$00FF : ASL #5 : CLC : ADC.w #Blade_SwiftChr&$FFFF : STA.w $4302
+  LDA.w #32 : STA.w $4305
+  SEP #$20 : LDA.b #$01 : STA.w $420B : REP #$20
+  INY #2
+  CPY.b $04 : BCC .idle_loop
+  LDA.b $08 : CMP.w #6 : BCC +
+    BRL .complete_idle
+  +
+  SEP #$20 : STA.l Blade_Cursor
+  BRL .restore_xfer
+
+.first_enter
+  ; $08 = pose base offset (0 for pose 1, 32 for pose 2).
+  ; Y = cursor * 2, $04 = (cursor + count) * 2.
+  LDA.l Blade_Pending : AND.w #$00FF : DEC A : ASL #5 : STA.b $08
+  LDA.b $06 : CLC : ADC.b $04 : ASL : STA.b $04
+  LDA.b $06 : ASL : TAY
+.first_loop
+  TYX
+  LDA.l Blade_NmiUpload_dest,X : STA.w $2116
+  CPY.w #64 : BCS .first_rim
+  TYA : LSR : CLC : ADC.b $08 : TAX
+  LDA.l Blade_Poses,X
+  BRA .first_dma
+.first_rim
+  TYA : SEC : SBC.w #64 : LSR : TAX
+  LDA.l Blade_RimIds,X
+.first_dma
+  AND.w #$00FF : ASL #5 : CLC : ADC.w #Blade_SwiftChr&$FFFF : STA.w $4302
+  LDA.w #32 : STA.w $4305
+  SEP #$20 : LDA.b #$01 : STA.w $420B : REP #$20
+  INY #2
+  CPY.b $04 : BCC .first_loop
+  TYA : LSR : CMP.w #48 : BCS .complete_first
+  SEP #$20 : STA.l Blade_Cursor
+  BRA .restore_xfer
+
+.complete_first
+  SEP #$20
+  JSL Blade_SyncRim|$800000
+  BRA .finish_state
+.complete_idle
+  ; Idle 1 <-> 2 never enters or leaves wide pose 10; Blade_Draw already emitted $84/$8E/$A4/$AE.
+  SEP #$20
+.finish_state
+  LDA.l Blade_Pending : STA.l Blade_Resident
+  LDA.b #0 : STA.l Blade_Pending : STA.l Blade_Cursor
+.restore_xfer
+  LDA.b #$7E : STA.w $4304
+  REP #$20 : LDA.w $0ADC : STA.w $4302
+  PLA : STA.b $08
+  PLA : STA.b $06
+  PLA : STA.b $04
+  PLY : PLX
+  SEP #$20 : SEC : RTL
+
+.complete_zero
+  SEP #$20
+  JSL Blade_SyncRim|$800000
+  LDA.l Blade_Pending : STA.l Blade_Resident
+  LDA.b #0 : STA.l Blade_Pending : STA.l Blade_Cursor
+  REP #$20
+.restore_none
+  PLA : STA.b $08
+  PLA : STA.b $06
+  PLA : STA.b $04
+  PLY : PLX
+  SEP #$20 : CLC : RTL
+
+.cost_tbl
+  dw 0, 80, 160, 240, 320, 400, 480
+.deltaIdx
+  dw 3, 4, 11, 12, 19, 20
+  dw 35, 36, 43, 44, 51, 52
+.deltaDest
+  dw $5870, $58A0, $5970, $59A0, $5A70, $5AA0
+  dw $5870, $58A0, $5970, $59A0, $5A70, $5AA0
+}
+Blade_SwiftTimingEnd:
 assert pc() <= $6E0000
 pullpc
