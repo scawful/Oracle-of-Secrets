@@ -1742,7 +1742,7 @@ HudTransfer_CgramPending  = $7E023C ; 1B: non-zero if $15 CGRAM deferred 1 frame
 Slot1_ArbiterSpare        = $7E023D ; 3B reserved ($7E023D..$7E023F)
 assert Slot1_ArbiterSpare+3 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
 
-SwitchRam_Start           = $7E0240 ; 32B ($7E0240..$7E025F): D6 minecart switch channels 0..31
+SwitchRam_Start           = $7E0240 ; 32B ($7E0240..$7E025F): D6 minecart switch channels 0..31. Mineswitch subtype $1E (30) is the $87 express lever, not channel 30 (state in D6CrewFlags bit4)
 SwitchRam_End             = $7E0260
 assert Slot1_ArbiterSpare+3 <= SwitchRam_Start, "NMI arbiter LowRAM overlapped SwitchRam ($0240)"
 assert SwitchRam_End <= $7E0268, "SwitchRam overlapped switch_hook ($0268)"

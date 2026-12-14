@@ -35,7 +35,7 @@ CREW = 0x7EF448
 RESCUED = 0x02  # D6CrewFlags bit1, Quarry Brakeman
 EXPRESS_ON = 0x10  # D6CrewFlags bit4, express lever engaged
 SUBTYPE = 0x1E  # !D6ExpressLever_Subtype
-LEVER_CELL = (23, 19)  # $87 east apron, below the channel 2 lever
+LEVER_CELL = (23, 20)  # $87 east apron, 3 cells below the channel 2 lever (23,17): out of one spin attack
 ACTIONS = {"North": 2, "East": 3, "South": 4, "West": 5}
 DIRS = {"North": 0, "East": 1, "South": 2, "West": 3}
 
