@@ -85,6 +85,15 @@ Deku_HitProbeWidth:
 Deku_HitProbeHeight:
   db 12, 12, 16, 16
 
+; Out-of-image routines the web file references (loose_rubble.asm, minecart_gate.asm).
+org $31F100
+DungeonWeb_ClearAll:
+  RTL
+MinecartGate_PrepOrWeb:
+  RTL
+MinecartGate_Dispatch:
+  RTL
+
 org $308000
 incsrc "Core/sprite_new_table.asm"
 
