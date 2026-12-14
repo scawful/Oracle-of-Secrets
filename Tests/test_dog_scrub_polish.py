@@ -560,6 +560,12 @@ class DogScrubFixture(Fixture):
                 self.put(0x0DD0 + s, 0x09)
                 self.put(0x0E20 + s, spr_id)
                 self.put(0x0E30 + s, 0x00)
+                # Match vanilla SpritePrep_LoadProperties / SpritePrep_ResetProperties ($0DB818/$0DB8B3)
+                self.put(0x0D80 + s, 0x00)
+                self.put(0x0D90 + s, 0x00)
+                self.put(0x0DC0 + s, 0x00)
+                self.put(0x0E00 + s, 0x00)
+                self.put(0x0E40 + s, 0x08)
                 self.put(0x0D40 + s, 0x00)
                 self.put(0x0D50 + s, 0x00)
                 self.put(0x0F20 + s, 0x00)
@@ -1475,6 +1481,136 @@ def case_eon_scrub_draw_parity_and_oam_preservation(f: DogScrubFixture):
     assert f.shadow_calls == 0
 
 
+def case_scrub_peashot_spawn_frame_oam_window_and_draw_parity(f: DogScrubFixture):
+    """PeaShot spawn frame 0 stays inside its 2-slot OAM window (tile + shadow);
+    scrub body frame 0 (3 tiles) and PeaShot frames 10-12 stay unchanged."""
+    def oam_write_offsets(writes: list[tuple[int, int]]) -> tuple[set[int], set[int]]:
+        low: set[int] = set()
+        high: set[int] = set()
+        for addr, _ in writes:
+            off = Fixture.ram_offset(addr)
+            if off is None:
+                continue
+            if 0x0800 <= off < 0x0A00:
+                low.add(off)
+            elif 0x0A00 <= off < 0x0AA0:
+                high.add(off)
+        return low, high
+
+    # (1) LW & Eon Abyss PeaShot spawn frame 0: Draw runs before Main, so
+    #     SpawnPeaShot must initialize SprFrame (10 LW, 13 Eon) to a 1-tile
+    #     projectile frame. Fails on master where SprFrame=0 draws 3 body tiles
+    #     (12 B) into LW's 8-byte (SprNbrOAM=1 -> 2 slots) window.
+    spawn_cases = [
+        ("LW",     0x00, 0, 15, 10, 11, (124, 104, 0x86, 0x2B, 0x00)),
+        ("DW_Eon", 0x40, 1, 14, 13, 13, (120, 100, 0x2A, 0x33, 0x02)),
+    ]
+    for world_name, worldflag, parent, child, spawn_frame, next_frame, want_tile in spawn_cases:
+        f.put(0x0FFF, worldflag)
+        f.screen = (120, 100)
+        f.offscreen = False
+        f.put(0x0E20 + parent, 0x14)
+        f.put(0x0E30 + parent, 0x00)
+        f.put(0x0DD0 + parent, 0x09)
+        f.put(0x0D80 + parent, 0x01)  # Attack
+        f.put(0x0DF0 + parent, 0x00)  # Fire on this tick
+        f.put(0x0EB0 + parent, 0xFF)
+        f._set_spr_xy(parent, 0x0100, 0x0100)
+        f.word(0x22, 0x0100)
+        f.word(0x20, 0x0140)  # Link 64 px south
+        # Pre-seed stale child state to verify Sprite_SpawnDynamically reset
+        f.put(0x0D90 + child, 0x0C)
+        f.put(0x0DC0 + child, 0x03)
+        f.put(0x0B89 + child, 0x00)
+        f.next_spawn_slot = child
+        f.call_jsl("Sprite_BusinessScrub_Long", x=parent)
+        assert f.get(0x0EB0 + parent) == child, f"{world_name}: parent did not record child slot"
+        assert f.get(0x0E30 + child) == 0x01, f"{world_name}: child must have PeaShot subtype"
+        assert f.get(0x0D80 + child) == 0x06, f"{world_name}: child must start in PeaShot action"
+        assert f.get(0x0E40 + child) == 0x01, f"{world_name}: PeaShot must allocate SprNbrOAM=1"
+        assert f.get(0x0D90 + child) == spawn_frame, (
+            f"{world_name}: spawn frame must be {spawn_frame}, got {f.get(0x0D90 + child)}"
+        )
+
+        # First tick on the spawned PeaShot (frame 0): Sprite_TimersAndOAM grants
+        # ((SprNbrOAM & $1F) + 1) * 4 = 8 B (slot 0 tile + slot 1 shadow).
+        window_slots = (f.get(0x0E40 + child) & 0x1F) + 1
+        window_bytes = window_slots * 4
+        assert window_slots == 2 and window_bytes == 8
+
+        f.clear_oam()
+        f.writes.clear()
+        f.shadow_calls = 0
+        f.call_jsl("Sprite_BusinessScrub_Long", x=child)
+        low_writes, high_writes = oam_write_offsets(f.writes)
+        assert low_writes <= set(range(f.oam_base, f.oam_base + window_bytes)), (
+            f"{world_name}: spawn-frame low OAM overrun: {sorted(hex(a) for a in low_writes)}"
+        )
+        assert high_writes <= set(range(f.oam_hi_base, f.oam_hi_base + window_slots)), (
+            f"{world_name}: spawn-frame high OAM overrun: {sorted(hex(a) for a in high_writes)}"
+        )
+        # Draw must occupy only slot 0, leaving slot 1 free for Sprite_DrawShadow.
+        assert low_writes == set(range(f.oam_base, f.oam_base + 4)), (
+            f"{world_name}: spawn-frame draw must write only 1 tile (4 B): {sorted(hex(a) for a in low_writes)}"
+        )
+        assert high_writes == {f.oam_hi_base}, (
+            f"{world_name}: spawn-frame draw must write only 1 high-OAM byte: {sorted(hex(a) for a in high_writes)}"
+        )
+        assert f.oam_tiles(1) == [want_tile], f"{world_name}: spawn-frame tile mismatch: {f.oam_tiles(1)}"
+        assert f.shadow_calls == 1, f"{world_name}: PeaShot must call Sprite_DrawShadow once"
+        assert f.get(0x0D90 + child) == next_frame, (
+            f"{world_name}: post-frame-0 SprFrame expected {next_frame}, got {f.get(0x0D90 + child)}"
+        )
+        assert f.get(0x0E00 + child) == 3, f"{world_name}: PlayAnimation should arm SprTimerB=3"
+
+    # (2) Control: LW Business Scrub body frame 0 still draws all 3 tiles unchanged.
+    body_slot = 2
+    f.put(0x0FFF, 0x00)
+    f.screen = (120, 100)
+    f.offscreen = False
+    f.put(0x0E20 + body_slot, 0x14)
+    f.put(0x0E30 + body_slot, 0x00)
+    f.put(0x0DD0 + body_slot, 0x08)  # Skip Main AI so draw frame stays fixed
+    f.put(0x0D90 + body_slot, 0x00)
+    f.put(0x0DC0 + body_slot, 0x00)
+    f.put(0x0B89 + body_slot, 0x00)
+    f.put(0x0E40 + body_slot, 0x08)
+    f.clear_oam()
+    f.writes.clear()
+    f.shadow_calls = 0
+    f.call_jsl("Sprite_BusinessScrub_Long", x=body_slot)
+    low_writes, high_writes = oam_write_offsets(f.writes)
+    assert low_writes == set(range(f.oam_base, f.oam_base + 12))
+    assert high_writes == set(range(f.oam_hi_base, f.oam_hi_base + 3))
+    assert f.oam_tiles(3) == [
+        (128, 108, 0xB5, 0x2B, 0x00),
+        (120, 108, 0xB4, 0x2B, 0x00),
+        (120, 92, 0x84, 0x2B, 0x02),
+    ]
+    assert f.shadow_calls == 0
+
+    # (3) Control: LW PeaShot frames 10-12 each draw 1 tile unchanged inside slot 0.
+    shot_slot = 5
+    f.put(0x0FFF, 0x00)
+    f.put(0x0E20 + shot_slot, 0x14)
+    f.put(0x0E30 + shot_slot, 0x01)
+    f.put(0x0DD0 + shot_slot, 0x08)  # Skip Main AI so draw frame stays fixed
+    f.put(0x0DC0 + shot_slot, 0x00)
+    f.put(0x0B89 + shot_slot, 0x00)
+    f.put(0x0E40 + shot_slot, 0x01)
+    for frame, want_chr in ((10, 0x86), (11, 0x96), (12, 0x97)):
+        f.clear_oam()
+        f.writes.clear()
+        f.shadow_calls = 0
+        f.put(0x0D90 + shot_slot, frame)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=shot_slot)
+        low_writes, high_writes = oam_write_offsets(f.writes)
+        assert low_writes == set(range(f.oam_base, f.oam_base + 4)), f"Frame {frame} low OAM mismatch"
+        assert high_writes == {f.oam_hi_base}, f"Frame {frame} high OAM mismatch"
+        assert f.oam_tiles(1) == [(124, 104, want_chr, 0x2B, 0x00)], f"Frame {frame} tile mismatch"
+        assert f.shadow_calls == 1
+
+
 ALL_CASES = [
     ("dog_carried_region_c_and_no_shadow",                  case_dog_carried_region_c_and_no_shadow),
     ("dog_grounded_defer_to_player_and_shadow",             case_dog_grounded_defer_to_player_and_shadow),
@@ -1490,6 +1626,7 @@ ALL_CASES = [
     ("shield_reflects_both_lw_and_eon_peashots",            case_shield_reflects_both_lw_and_eon_peashots),
     ("eon_scrub_recoil_daze_and_animation_parity",          case_eon_scrub_recoil_daze_and_animation_parity),
     ("eon_scrub_draw_parity_and_oam_preservation",          case_eon_scrub_draw_parity_and_oam_preservation),
+    ("scrub_peashot_spawn_frame_oam_window_and_draw_parity", case_scrub_peashot_spawn_frame_oam_window_and_draw_parity),
 ]
 
 
@@ -1590,6 +1727,10 @@ def test_eon_scrub_recoil_daze_and_animation_parity():
 
 def test_eon_scrub_draw_parity_and_oam_preservation():
     _run_case("eon_scrub_draw_parity_and_oam_preservation")
+
+
+def test_scrub_peashot_spawn_frame_oam_window_and_draw_parity():
+    _run_case("scrub_peashot_spawn_frame_oam_window_and_draw_parity")
 
 
 def main():

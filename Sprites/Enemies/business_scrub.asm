@@ -382,6 +382,16 @@ SpawnPeaShot:
   LDA.b #$02 : STA.w SprMiscC, Y
   LDA.b #$01 : STA.w SprBump, Y
   LDA.b #$01 : STA.w SprNbrOAM, Y
+  ; Initialize PeaShot frame at spawn so frame-0 draw (which runs before Main)
+  ; emits a 1-tile nut inside the 2-slot (tile + shadow) OAM window instead of
+  ; frame 0's multi-tile body (3 tiles in LW, 2 tiles in Eon Abyss).
+  LDA.w WORLDFLAG : BNE .eon_frame
+    LDA.b #$0A ; LW PeaShot frame 10 (1 tile)
+    BRA .set_frame
+  .eon_frame
+    LDA.b #$0D ; EonScrub PeaShot frame 13 (1 tile)
+  .set_frame
+  STA.w SprFrame, Y
   LDA.b #$FF : STA.w SprHealth, Y ; Stay alive on sword deflect so nut reflects back
   LDA.w SprFloor, X : STA.w SprFloor, Y
 
