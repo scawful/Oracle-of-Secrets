@@ -27,17 +27,31 @@ WolfPalette:
 ; Uses reserved bits 1..4 of WolfDigFlags ($7EF3A0, Core/sram.asm); other digs retain RNG.
 !WolfDig_CrenelVine     = $02  ; LW $36 (21, 5) NW Vine/Climb Overlook -> 20 Rupees ($36)
 !WolfDig_GaroSwitchback = $04  ; LW $3F (57,36) East Switchback Ruin Alcove -> 50 Rupees ($41)
-!WolfDig_CalderaRidge   = $08  ; SW $B0 ( 9, 1) NW Volcanic Terrace Alcove -> 10 Bombs ($31)
+!WolfDig_CalderaRidge   = $08  ; SW $B0 (10,12) NW Volcanic Terrace pocket -> 10 Bombs ($31)
 !WolfDig_CalderaShore   = $10  ; SW $B9 (50,55) SE Volcanic Shore Ruin Alcove -> 100 Rupees ($40)
 !WolfDig_CustomTile16   = $0FF2
 
-; 7-byte records: db area_parent : dw x_px, y_px : db flag_mask, item_id (terminated by $FF)
+; 7-byte records: db area_parent : dw world_x_px, world_y_px : db flag_mask, item_id
+; (terminated by $FF). WolfDig_SpawnPrize and the Wolf Scent beacon in
+; Masks/form_abilities.asm compare these words with Link's world position
+; ($22/$20) and the camera ($E2/$E8). An overworld screen's world origin is
+; X = (screen & 7) * $200, Y = ((screen & $3F) >> 3) * $200, so area-local tile
+; coordinates (the 64x64 x,y that z3ed overworld-get-tile and map plans use)
+; must be offset by the parent screen's origin. Before this macro the $36 and
+; $B0 rows stored area-local pixels, which no Link position can reach there.
+macro WolfDigCache(parent, tile_x, tile_y, flag, item)
+  db <parent>
+  dw ((<parent>&$07)<<9)+(<tile_x><<4)
+  dw (((<parent>&$3F)>>3)<<9)+(<tile_y><<4)
+  db <flag>, <item>
+endmacro
+
 WolfDig_CacheTable:
-  db $00 : dw $0130, $0090 : db !WolfDig_RanchCache,     $36 ; Ranch cache (20 Rupees)
-  db $36 : dw $0150, $0050 : db !WolfDig_CrenelVine,     $36 ; Mt. Crenel NW Vine Overlook (20 Rupees)
-  db $36 : dw $0390, $0240 : db !WolfDig_GaroSwitchback, $41 ; Garo Desert East Ruin Alcove (50 Rupees)
-  db $B0 : dw $0090, $0010 : db !WolfDig_CalderaRidge,   $31 ; Caldera NW Ridge Alcove (10 Bombs)
-  db $B0 : dw $0320, $0370 : db !WolfDig_CalderaShore,   $40 ; Caldera SE Volcanic Shore Alcove (100 Rupees)
+  %WolfDigCache($00, 19,  9, !WolfDig_RanchCache,     $36) ; Ranch cache (20 Rupees), world ($0130,$0090)
+  %WolfDigCache($36, 21,  5, !WolfDig_CrenelVine,     $36) ; Mt. Crenel NW Vine Overlook (20 Rupees), world ($0D50,$0C50)
+  %WolfDigCache($36, 57, 36, !WolfDig_GaroSwitchback, $41) ; Garo Desert East Ruin Alcove (50 Rupees), world ($0F90,$0E40)
+  %WolfDigCache($B0, 10, 12, !WolfDig_CalderaRidge,   $31) ; Caldera NW terrace pocket (10 Bombs), world ($00A0,$0CC0); was (9,1) inside the north cliff
+  %WolfDigCache($B0, 50, 55, !WolfDig_CalderaShore,   $40) ; Caldera SE Volcanic Shore Alcove (100 Rupees), world ($0320,$0F70)
   db $FF
 
 ; Admit custom Mt. Crenel soft-ash Wolf Dig Tile16 ($0FF2) into Overworld_ShovelCheck
