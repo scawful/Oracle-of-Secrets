@@ -83,23 +83,23 @@ macro LyraResidentWord(name, old, quadrant, source, full, destination, stash)
 if defined("ABYSS_TILE16_BANK_ACTIVE")
 if <full> == 1
   if <quadrant> == $0000
-    JML AbyssTile16_Full0|$800000
+    JML AbyssTile16_Full0_NonW2|$800000
   elseif <quadrant> == $0002
-    JML AbyssTile16_Full1|$800000
+    JML AbyssTile16_Full1_NonW2|$800000
   elseif <quadrant> == $0004
-    JML AbyssTile16_Full2|$800000
+    JML AbyssTile16_Full2_NonW2|$800000
   else
-    JML AbyssTile16_Full3|$800000
+    JML AbyssTile16_Full3_NonW2|$800000
   endif
 else
   if <quadrant> == $0000
-    JML AbyssTile16_Read0|$800000
+    JML AbyssTile16_Read0_NonW2|$800000
   elseif <quadrant> == $0002
-    JML AbyssTile16_Read2|$800000
+    JML AbyssTile16_Read2_NonW2|$800000
   elseif <quadrant> == $0004
-    JML AbyssTile16_Read4|$800000
+    JML AbyssTile16_Read4_NonW2|$800000
   else
-    JML AbyssTile16_Read6|$800000
+    JML AbyssTile16_Read6_NonW2|$800000
   endif
 endif
 else

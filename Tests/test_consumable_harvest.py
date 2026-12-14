@@ -64,6 +64,7 @@ WRAM_LAST_AREA = 0x7F57F8
 WRAM_LATCH_LO = 0x7F57F9
 WRAM_LATCH_HI = 0x7F57FA
 WRAM_COOLDOWN = 0x7F57FB
+WRAM_AWARD = 0x7F57FF
 
 # Game WRAM mirrors (bank $7E)
 RAM_GAMEMODE = 0x7E0010
@@ -132,6 +133,8 @@ def _assemble_harvest(folder: Path) -> tuple[bytes, dict[str, int]]:
         f"ConsumableHarvest_LatchLo  = ${WRAM_LATCH_LO:06X}\n"
         f"ConsumableHarvest_LatchHi  = ${WRAM_LATCH_HI:06X}\n"
         f"ConsumableHarvest_Cooldown = ${WRAM_COOLDOWN:06X}\n"
+        f"ConsumableHarvest_Award = ${WRAM_AWARD:06X}\n"
+        "Lens_Active = $7F5FE2\nLens_LoadedItemId = $7ECF37\nLens_RevealArtReady = $7ECF38\n"
         "org $328000\n"
         f'incsrc "{HARVEST_ASM.as_posix()}"\n',
         encoding="utf-8",
@@ -161,9 +164,9 @@ def _assemble_harvest(folder: Path) -> tuple[bytes, dict[str, int]]:
     return rom_path.read_bytes(), labels
 
 
-def _run_tick(f: Fixture, *, m8: bool = True, x8: bool = True) -> None:
+def _run_tick(f: Fixture, *, m8: bool = True, x8: bool = True, label: str = "ConsumableHarvest_FrameTick") -> None:
     c = f.cpu
-    addr = f.addr("ConsumableHarvest_FrameTick")
+    addr = f.addr(label)
     sp = c.sp
     c.k = addr >> 16
     c.pc = addr & 0xFFFF
@@ -241,7 +244,7 @@ class ConsumableHarvestContractTests(unittest.TestCase):
 
     def test_wram_and_hook_wiring(self) -> None:
         sym_text = SYMBOLS_ASM.read_text(encoding="utf-8")
-        self.assertIn("assert Horse_CgiCache_End < $7F57F8", sym_text)
+        self.assertIn("assert ConsumableHarvest_Award+1 == $7F5800", sym_text)
         self.assertIn("ConsumableHarvest_LastArea = $7F57F8", sym_text)
         self.assertIn("ConsumableHarvest_LatchLo  = $7F57F9", sym_text)
         self.assertIn("ConsumableHarvest_LatchHi  = $7F57FA", sym_text)
@@ -261,7 +264,15 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-harvest-cpu-")
         tmp_path = Path(cls._tmp.name)
         cls.lib = _build_cpu_lib(tmp_path)
-        cls.rom, cls.labels = _assemble_harvest(tmp_path)
+        if os.environ.get("OOS_TEST_ROM"):
+            path = Path(os.environ["OOS_TEST_ROM"])
+            cls.rom = path.read_bytes()
+            cls.labels = {
+                m[3].removeprefix("Oracle_"): int(m[1] + m[2], 16)
+                for m in re.finditer(r"(?m)^([\da-fA-F]{2}):([\da-fA-F]{4}) (\S+)$", path.with_suffix(".sym").read_text())
+            }
+        else:
+            cls.rom, cls.labels = _assemble_harvest(tmp_path)
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -331,7 +342,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
                 _run_tick(f)
 
                 sram_addr = sram_by_supply[row["supply"]]
-                self.assertEqual(f.get(sram_addr), 1, f"Pin {idx} ({row['id']}) did not increment SRAM")
+                self.assertEqual(f.get(sram_addr), 2 if row["supply"] == "banana" else 1, f"Pin {idx} ({row['id']}) did not increment SRAM")
                 self.assertEqual(f.get(RAM_SFX3), 0x0B, f"Pin {idx} missing SFX3.$0B")
                 self.assertEqual(f.get(WRAM_COOLDOWN), 12)
                 if idx < 8:
@@ -358,7 +369,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
             # 1 tile diagonal (15,17) -> accepted!
             self._set_area_and_pos(f, 0xA5, 15, 17)
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 1)
+            self.assertEqual(f.get(SRAM_BANANAS), 2)
             self.assertEqual(f.get(WRAM_LATCH_LO), 0x01)
 
             # Drain cooldown (12 ticks)
@@ -368,12 +379,12 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
 
             # Same pin cannot be harvested twice on the same visit
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 1)
+            self.assertEqual(f.get(SRAM_BANANAS), 2)
 
             # Second palm on same map ($A5, 6,8) still harvests!
             self._set_area_and_pos(f, 0xA5, 6, 8)
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 2)
+            self.assertEqual(f.get(SRAM_BANANAS), 4)
             self.assertEqual(f.get(WRAM_LATCH_LO), 0x03)
 
             # Drain cooldown and open pause menu ($10=$0E): latches MUST persist
@@ -383,7 +394,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
             _run_tick(f)
             f.put(RAM_GAMEMODE, 0x09)
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 2)
+            self.assertEqual(f.get(SRAM_BANANAS), 4)
             self.assertEqual(f.get(WRAM_LATCH_LO), 0x03)
 
             # Entering an interior ($1B=1) resets LastArea -> re-entering $A5 respawns palms
@@ -392,7 +403,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
             self.assertEqual(f.get(WRAM_LAST_AREA), 0xFF)
             f.put(RAM_INDOORS, 0x00)
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 3)
+            self.assertEqual(f.get(SRAM_BANANAS), 6)
 
             # Leaving to another OW screen ($A4) and returning also resets latches
             self._set_area_and_pos(f, 0xA4, 10, 10)
@@ -400,7 +411,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
             self.assertEqual(f.get(WRAM_LAST_AREA), 0xA4)
             self._set_area_and_pos(f, 0xA5, 16, 16)
             _run_tick(f)
-            self.assertEqual(f.get(SRAM_BANANAS), 4)
+            self.assertEqual(f.get(SRAM_BANANAS), 8)
         finally:
             f.close()
 
@@ -460,6 +471,80 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
             self.assertEqual(f.get(WRAM_LATCH_LO), 0)
         finally:
             f.close()
+
+    def test_banana_award_cap_latch_and_buffer_ownership(self) -> None:
+        for count, expected in ((0, 2), (8, 10), (9, 10), (10, 10)):
+            with self.subTest(count=count):
+                f = self._new_fixture()
+                try:
+                    self._set_area_and_pos(f, 0x33, 7, 40, wide=True, tall=True)
+                    f.put(SRAM_BANANAS, count)
+                    f.put(RAM_JOY1B_NEW, 0x80)
+                    _run_tick(f)
+                    self.assertEqual(f.get(SRAM_BANANAS), expected)
+                    self.assertEqual(f.get(WRAM_AWARD), 0x80 if count < 10 else 0)
+                    if count == 10:
+                        continue
+                    # A Lens or receipt cannot have its graphics overwritten.
+                    f.put(0x7F5FE2, 1)
+                    f.put(0x7EBD40, 0xA5)
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 0x80)
+                    self.assertEqual(f.get(0x7EBD40), 0xA5)
+                    f.put(0x7F5FE2, 0)
+                    f.put(0x7E0C4A, 0x22)
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 0x80)
+                    self.assertEqual(f.get(0x7EBD40), 0xA5)
+                    f.put(0x7E0C4A, 0)
+                    before = [f.get(0x7E0000 + i) for i in range(16)]
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 48)
+                    art = (ROOT / "Data/graphics/items/banana_award/compiled/tiles.4bpp").read_bytes()
+                    self.assertEqual(bytes(f.get(0x7EBD40 + i) for i in range(128)), art)
+                    self.assertEqual([f.get(0x7E0000 + i) for i in range(16)], before)
+                    self.assertEqual(f.get(0x7ECF37), 0xFF)
+                    self.assertEqual(f.get(0x7ECF38), 0)
+                    # A later receipt cancels display without altering its new art.
+                    f.put(0x7EBD40, 0x5A)
+                    f.put(0x7E0C4A, 0x22)
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 0)
+                    self.assertEqual(f.get(0x7EBD40), 0x5A)
+                finally:
+                    f.close()
+
+    @unittest.skipUnless(os.environ.get("OOS_TEST_ROM"), "full ROM supplies the actual native OAM allocator")
+    def test_native_award_oam_expiry_clipping_and_exhaustion(self) -> None:
+        for x, y, used, visible in ((80,100,0,True), (240,218,44,True), (241,100,0,False), (80,41,0,False), (80,219,0,False), (80,100,48,False)):
+            with self.subTest(x=x, y=y, used=used):
+                f = self._new_fixture()
+                try:
+                    f.put(WRAM_LAST_AREA, 0x33)
+                    f.put(RAM_OW_AREA, 0x33)
+                    self._put16(f, RAM_LINK_X, x)
+                    self._put16(f, RAM_LINK_Y, y)
+                    self._put16(f, 0x7E0FE4, used)
+                    for i in range(16):
+                        f.put(0x7E0000+i, 0xA0+i)
+                    before = [f.get(0x7E0000+i) for i in range(16)]
+                    f.put(WRAM_AWARD, 1)
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 0)
+                    self.assertEqual([f.get(0x7E0000+i) for i in range(16)], before)
+                    self.assertEqual(f.get(0x7E0FE4), used + (4 if visible else 0))
+                    if visible:
+                        self.assertEqual([f.get(0x7E0800+used+i) for i in range(4)], [x,y-18,0x24,0x32])
+                        self.assertEqual(f.get(0x7E0A20+used//4), 2)
+                    # Expired award must neither allocate nor draw again.
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(0x7E0FE4), used + (4 if visible else 0))
+                    f.put(WRAM_AWARD, 48)
+                    f.put(RAM_OW_AREA, 0x23)
+                    _run_tick(f, label="ConsumableHarvest_RenderAward")
+                    self.assertEqual(f.get(WRAM_AWARD), 0)
+                finally:
+                    f.close()
 
 
 class ApplyConsumableIslandsSafetyTests(unittest.TestCase):

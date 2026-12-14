@@ -221,15 +221,60 @@ macro AbyssTile16_DefineReadW2Y(name, quad_offset)
   TXA : BIT.w #$4000 : BNE .w2_hi
   LDA.l !OOST_WORLD2_LO_FAST+<quad_offset>, X
   PLX
-  PHA : PLA
+  ORA.w #$0000
   RTL
 .w2_hi:
   LDA.l !OOST_WORLD2_HI_BASE_FAST+<quad_offset>, X
   PLX
-  PHA : PLA
+  ORA.w #$0000
   RTL
 .w0:
   LDA.w $8000+<quad_offset>, Y
+  RTL
+endmacro
+
+; Direct World-1-or-World-0 readers for callers that already excluded World 2
+; ($80..$BF) via LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0080 : BEQ ?special
+; (special_overworld_resident.asm). Entry A = ($8A & $C0) ^ $80:
+;   World 1 ($40..$7F) => $00C0; World 0 ($00..$3F) => $0080; $C0..$FF => $0040.
+; Preserves C, V, D, I, M, X; sets N/Z from loaded Tile16 word.
+macro AbyssTile16_DefineReadNonW2(name, quad_offset)
+<name>:
+  EOR.w #$00C0 : BNE .world0
+  LDA.l $7E001B : AND.w #$00FF : BNE .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
+  TXA : BIT.w #$4000 : BNE .w1_hi
+  LDA.l !OOST_WORLD1_LO_FAST+<quad_offset>, X
+  RTL
+.w1_hi:
+  LDA.l !OOST_WORLD1_HI_BASE_FAST+<quad_offset>, X
+  RTL
+.world0:
+  LDA.l !OOST_WORLD0_MAP16_FAST+<quad_offset>, X
+  RTL
+endmacro
+
+macro AbyssTile16_DefineFullNonW2(name, quad_offset, dest)
+<name>:
+  EOR.w #$00C0 : BNE .world0
+  LDA.l $7E001B : AND.w #$00FF : BNE .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
+  PHX : TYX
+  TXA : BIT.w #$4000 : BNE .w1_hi
+  LDA.l !OOST_WORLD1_LO_FAST+<quad_offset>, X
+  PLX
+  STA.l <dest>, X
+  ORA.w #$0000
+  RTL
+.w1_hi:
+  LDA.l !OOST_WORLD1_HI_BASE_FAST+<quad_offset>, X
+  PLX
+  STA.l <dest>, X
+  ORA.w #$0000
+  RTL
+.world0:
+  LDA.w $8000+<quad_offset>, Y
+  STA.l <dest>, X
   RTL
 endmacro
 
@@ -256,6 +301,16 @@ AbyssTile16_CodeStart:
 %AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_2, $0002)
 %AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_4, $0004)
 %AbyssTile16_DefineReadW2Y(AbyssTile16_ReadW2Y_6, $0006)
+
+%AbyssTile16_DefineReadNonW2(AbyssTile16_Read0_NonW2, $0000)
+%AbyssTile16_DefineReadNonW2(AbyssTile16_Read2_NonW2, $0002)
+%AbyssTile16_DefineReadNonW2(AbyssTile16_Read4_NonW2, $0004)
+%AbyssTile16_DefineReadNonW2(AbyssTile16_Read6_NonW2, $0006)
+
+%AbyssTile16_DefineFullNonW2(AbyssTile16_Full0_NonW2, $0000, $7F2000)
+%AbyssTile16_DefineFullNonW2(AbyssTile16_Full1_NonW2, $0002, $7F2000)
+%AbyssTile16_DefineFullNonW2(AbyssTile16_Full2_NonW2, $0004, $7F2040)
+%AbyssTile16_DefineFullNonW2(AbyssTile16_Full3_NonW2, $0006, $7F2040)
 
 AbyssTile16_CodeEnd:
 assert pc() <= !OOST_CODE_LIMIT, "AbyssTile16 Bank $6A code exceeded $6A:F000..$6A:F7FF"

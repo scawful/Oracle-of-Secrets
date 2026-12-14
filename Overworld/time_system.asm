@@ -440,10 +440,18 @@ RunClock:
     LDA.b #$00 : STA.l AbyssFastRom_PalStage
     BRA .normal_tick
   .check_stage
-    LDA.l AbyssFastRom_PalStage
-    CMP.b #$02 : BEQ .run_stage2
-    CMP.b #$03 : BEQ .run_stage3
-    LDA.b #$00 : STA.l AbyssFastRom_PalStage
+    ; Advance clock during staged reload; restart at Stage 1 if a new active hour starts.
+    JSR TimeSystem_IncrementTime : BCC .dispatch_stage
+      LDA.l TimeState.Hours
+      BEQ .dispatch_stage
+      CMP.b #$05 : BCC .dispatch_stage
+      CMP.b #$09 : BCC .start_stage1
+      CMP.b #$11 : BCC .dispatch_stage
+      CMP.b #$17 : BEQ .dispatch_stage
+      BRA .start_stage1
+  .dispatch_stage
+    JSL TimeSystem_PalStageStep|$800000
+    RTS
   .normal_tick
     JSR TimeSystem_IncrementTime : BCC .return
     ; Skip redundant full-CGRAM reloads on hours that keep identical
@@ -456,21 +464,6 @@ RunClock:
     CMP.b #$17 : BEQ .return
   .start_stage1
     JSL TimeSystem_PalStage1|$800000
-    RTS
-  .run_stage2
-    JSR TimeSystem_IncrementTime
-    JSL TimeSystem_PalStage2|$800000
-    RTS
-  .run_stage3
-    JSR TimeSystem_IncrementTime : BCC +
-      LDA.l TimeState.Hours
-      BEQ +
-      CMP.b #$05 : BCC +
-      CMP.b #$09 : BCC .start_stage1
-      CMP.b #$11 : BCC +
-      CMP.b #$17 : BEQ +
-    +
-    JSL TimeSystem_PalStage3|$800000
     RTS
   else
     JSR TimeSystem_IncrementTime : BCC .return
@@ -798,7 +791,7 @@ org $1BEF84 : JSL LoadDayNightPaletteEffect|$800000 ; @hook module=Overworld nam
 pullpc
 AbyssFastRom_PalSubColor = $7F5F42 ; 2B scratch within W3 WRAM $7F5F42..$7F5F51
 AbyssFastRom_BatchFlag   = $7F5F44 ; 2B batch-tint bypass flag ($0001 during UpdatePalettes)
-AbyssFastRom_PalStage    = $7F5F46 ; 1B staged hourly palette pipeline (0=idle, 2..3=pending)
+AbyssFastRom_PalStage    = $7F5F46 ; 1B staged hourly palette pipeline (0=idle, 2..4=pending)
 assert AbyssFastRom_PalStage+1 <= $7F5F52
 
 LoadDayNightPaletteEffect:
@@ -890,27 +883,42 @@ LoadDayNight_LutFast:
   dw .phase7&$FFFF, .phase8&$FFFF, .phase0&$FFFF, .phase0&$FFFF
 }
 
-macro AbyssBatchSplitPhase(bg10_tbl, r5_tbl)
-  LDY.w #$019C
+macro AbyssBatchSplitPhase(base_addr, bg10_tbl, r5_tbl)
 ?loop:
-  LDA.w $C342, Y
+  LDA.w <base_addr>, Y
   AND.w #$001F : ASL : TAX
   LDA.l <r5_tbl>, X
   STA 1, S
-  LDA.w $C342, Y
+  LDA.w <base_addr>, Y
   LSR #4 : AND.w #$07FE : TAX
   LDA.l <bg10_tbl>, X
   ORA 1, S
-  STA.w $C342, Y
+  STA.w <base_addr>, Y
   DEY #2 : BPL ?loop
   JMP .done_plb
 endmacro
 
-; Batch-tints $7EC342..$7EC4DF (207 colors) once per hour transition outdoors in $05..$11.
+; Batch-tints $7EC342..$7EC3FF (95 colors, BG + lower aux) outdoors in $05..$11.
+; Second half of the two-frame hourly tint split (pairs with BatchTintAuxBuffer_Half1).
+; Preserves P, X, Y, DBR, DP, and all TimeState fields (NMI-safe 2B stack slot).
+BatchTintAuxBuffer_Half2:
+{
+  PHP : REP #$30 : PHX : PHY
+  LDY.w #$00BC
+  BRA BatchTintAuxBuffer_Common
+}
+
+; Batch-tints $7EC342..$7EC4DF (207 colors) outdoors in $05..$11 (<= 88,180 mc exact).
+; Falls straight into BatchTintAuxBuffer_Common with zero dispatch overhead.
 ; Preserves P, X, Y, DBR, DP, and all TimeState fields (NMI-safe 2B stack slot).
 BatchTintAuxBuffer:
 {
   PHP : REP #$30 : PHX : PHY
+  LDY.w #$019C
+}
+
+BatchTintAuxBuffer_Common:
+{
   LDA.b $1B : AND.w #$00FF : BNE .done
   LDA.b $10 : AND.w #$00FF
   SEC : SBC.w #$0005
@@ -930,15 +938,15 @@ BatchTintAuxBuffer:
 .done:
   PLY : PLX : PLP
   RTL
-.p0: %AbyssBatchSplitPhase(ColorSubLut_Phase0_BG10, ColorSubLut_Phase0_R5)
-.p1: %AbyssBatchSplitPhase(ColorSubLut_Phase1_BG10, ColorSubLut_Phase1_R5)
-.p2: %AbyssBatchSplitPhase(ColorSubLut_Phase2_BG10, ColorSubLut_Phase2_R5)
-.p3: %AbyssBatchSplitPhase(ColorSubLut_Phase3_BG10, ColorSubLut_Phase3_R5)
-.p4: %AbyssBatchSplitPhase(ColorSubLut_Phase4_BG10, ColorSubLut_Phase4_R5)
-.p5: %AbyssBatchSplitPhase(ColorSubLut_Phase5_BG10, ColorSubLut_Phase5_R5)
-.p6: %AbyssBatchSplitPhase(ColorSubLut_Phase6_BG10, ColorSubLut_Phase6_R5)
-.p7: %AbyssBatchSplitPhase(ColorSubLut_Phase7_BG10, ColorSubLut_Phase7_R5)
-.p8: %AbyssBatchSplitPhase(ColorSubLut_Phase8_BG10, ColorSubLut_Phase8_R5)
+.p0: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase0_BG10, ColorSubLut_Phase0_R5)
+.p1: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase1_BG10, ColorSubLut_Phase1_R5)
+.p2: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase2_BG10, ColorSubLut_Phase2_R5)
+.p3: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase3_BG10, ColorSubLut_Phase3_R5)
+.p4: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase4_BG10, ColorSubLut_Phase4_R5)
+.p5: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase5_BG10, ColorSubLut_Phase5_R5)
+.p6: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase6_BG10, ColorSubLut_Phase6_R5)
+.p7: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase7_BG10, ColorSubLut_Phase7_R5)
+.p8: %AbyssBatchSplitPhase($C342, ColorSubLut_Phase8_BG10, ColorSubLut_Phase8_R5)
 .batch_dispatch:
   dw .p0&$FFFF, .p0&$FFFF, .p0&$FFFF, .p0&$FFFF
   dw .p0&$FFFF, .p1&$FFFF, .p2&$FFFF, .p3&$FFFF
@@ -968,26 +976,110 @@ TimeSystem_PalStage1:
   RTL
 }
 
+; Stage 2 reloads sword, shield and Link (SP-5/SP-7). Vanilla
+; Palettes_LoadMultiple_Arbitrary ($1BEF88) and Oracle's mask/shield loaders
+; also store those colors straight into the CGRAM mirror ($7EC5xx) and
+; INC $15, so NMI would show them 2 frames before Stage 4 commits BG/HUD
+; (F10). Hold $15 at its entry value: Stage 4's copy + INC $15 uploads all
+; 512 colors on one frame. Requests made before Stage 2 stay pending.
 TimeSystem_PalStage2:
 {
+  LDA.b $15 : PHA
   LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
   JSL RomToPaletteBuffer_Stage2
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
   LDA.b #$03 : STA.l AbyssFastRom_PalStage
+  PLA : STA.b $15
   RTL
 }
 
 TimeSystem_PalStage3:
 {
-  LDA.b #$00 : STA.l AbyssFastRom_PalStage
   if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
   LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
   JSL Oracle_SpecialOverworldPaletteCompleteBuffer
   LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
   endif
-  JSL BatchTintAuxBuffer|$800000
+  JSL BatchTintAuxBuffer_Half1|$800000
+  LDA.b #$04 : STA.l AbyssFastRom_PalStage
+  RTL
+}
+TimeSystem_Bank68LutEnd:
+assert pc() <= $688D60, "LoadDayNight_LutFast/BatchTintAuxBuffer exceeded Bank $68 slice ($688900..$688D5F, before tile_type_fast $688D60)"
+print "Bank68 TimeSystem LUT Slice End:  ", pc, " (used ", dec(TimeSystem_Bank68LutEnd-LoadDayNight_LutFast), " B, free ", dec($688D60-TimeSystem_Bank68LutEnd), " B before $688D60)"
+
+; Registered Bank $68 split slice ($68F400..$68F7FF): sits strictly between
+; ColorSubLut_DispatcherEnd ($68F353) and WaywardTileTypes ($68F800).
+assert ColorSubLut_DispatcherEnd <= $68F400, "ColorSubLut_DispatcherEnd overlapped TimeSystem Bank $68 split slice ($68F400)"
+org $68F400 ; @manifest-org-bank=$68
+TimeSystem_Bank68SplitStart:
+
+; Batch-tints $7EC400..$7EC4DF (112 colors, sprites + upper aux) outdoors in $05..$11.
+; First half of the two-frame hourly tint split (pairs with BatchTintAuxBuffer_Half2).
+; Direct $C400,Y indexing avoids page crossings, DP relocation, and CPY overhead.
+; Preserves P, X, Y, DBR, DP, and all TimeState fields (NMI-safe 2B stack slot).
+BatchTintAuxBuffer_Half1:
+{
+  PHP : REP #$30 : PHX : PHY
+  LDY.w #$00DE
+  LDA.b $1B : AND.w #$00FF : BNE .done
+  LDA.b $10 : AND.w #$00FF
+  SEC : SBC.w #$0005
+  CMP.w #$000D : BCS .done
+  LDA.l TimeState.Hours : AND.w #$00FF
+  CMP.w #$0008 : BCC .active
+  CMP.w #$0011 : BCC .done
+.active
+  CMP.w #$0018 : BCS .done
+  ASL : TAX
+  PHB : PEA.w $7E7E : PLB : PLB
+  PHA
+  JMP (.batch_dispatch, X)
+.done_plb:
+  PLX
+  PLB
+.done:
+  PLY : PLX : PLP
+  RTL
+.p0: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase0_BG10, ColorSubLut_Phase0_R5)
+.p1: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase1_BG10, ColorSubLut_Phase1_R5)
+.p2: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase2_BG10, ColorSubLut_Phase2_R5)
+.p3: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase3_BG10, ColorSubLut_Phase3_R5)
+.p4: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase4_BG10, ColorSubLut_Phase4_R5)
+.p5: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase5_BG10, ColorSubLut_Phase5_R5)
+.p6: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase6_BG10, ColorSubLut_Phase6_R5)
+.p7: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase7_BG10, ColorSubLut_Phase7_R5)
+.p8: %AbyssBatchSplitPhase($C400, ColorSubLut_Phase8_BG10, ColorSubLut_Phase8_R5)
+.batch_dispatch:
+  dw .p0&$FFFF, .p0&$FFFF, .p0&$FFFF, .p0&$FFFF
+  dw .p0&$FFFF, .p1&$FFFF, .p2&$FFFF, .p3&$FFFF
+  dw .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF
+  dw .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF
+  dw .done_plb&$FFFF, .p4&$FFFF, .p5&$FFFF, .p6&$FFFF
+  dw .p7&$FFFF, .p8&$FFFF, .p0&$FFFF, .p0&$FFFF
+}
+
+; Dispatch pending staged hourly palette step (M=8, X=8; FastROM bank $E8).
+TimeSystem_PalStageStep:
+{
+  LDA.l AbyssFastRom_PalStage
+  CMP.b #$02 : BNE .not_s2
+    JMP TimeSystem_PalStage2
+.not_s2
+  CMP.b #$03 : BNE .not_s3
+    JMP TimeSystem_PalStage3
+.not_s3
+  CMP.b #$04 : BEQ TimeSystem_PalStage4
+  LDA.b #$00 : STA.l AbyssFastRom_PalStage
+  RTL
+}
+
+TimeSystem_PalStage4:
+{
+  LDA.b #$00 : STA.l AbyssFastRom_PalStage
+  JSL BatchTintAuxBuffer_Half2|$800000
   JSL PaletteBufferToEffective
   if !DISABLE_MASKS == 0
     LDA.l $7E02B2 : BEQ .skip_mask_tint
@@ -1004,9 +1096,9 @@ TimeSystem_PalStage3:
   INC.b $15
   RTL
 }
-TimeSystem_Bank68LutEnd:
-assert pc() <= $689000, "LoadDayNight_LutFast/BatchTintAuxBuffer exceeded Bank $68 slice ($688900..$688FFF, before Slingshot $689000)"
-print "Bank68 TimeSystem LUT Slice End:  ", pc, " (used ", dec(TimeSystem_Bank68LutEnd-LoadDayNight_LutFast), " B, free ", dec($689000-TimeSystem_Bank68LutEnd), " B before $689000)"
+TimeSystem_Bank68SplitEnd:
+assert pc() <= $68F800, "TimeSystem Bank $68 split slice exceeded $68F400..$68F7FF (before WaywardTileTypes $68F800)"
+print "Bank68 TimeSystem Split Slice:    ", pc, " (used ", dec(TimeSystem_Bank68SplitEnd-TimeSystem_Bank68SplitStart), " B, free ", dec($68F800-TimeSystem_Bank68SplitEnd), " B before $68F800)"
 pullpc
 endif
 

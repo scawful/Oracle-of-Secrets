@@ -222,6 +222,11 @@ endif
   PLY : PLX
 
   .done
+if defined("CONSUMABLE_HARVEST_DEFINED")
+  PHX : PHY
+  JSL ConsumableHarvest_RenderAward|$800000
+  PLY : PLX
+endif
 if defined("COL21_ITEMS_DEFINED")
   PHX : PHY
   JSL Col21Items_RenderOam|$800000

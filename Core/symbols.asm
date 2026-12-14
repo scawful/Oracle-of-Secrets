@@ -830,6 +830,8 @@ ConsumableHarvest_LastArea = $7F57F8 ; cached $8A ($FF resets latches on OW re-e
 ConsumableHarvest_LatchLo  = $7F57F9 ; per-visit harvested bitmask for pins 0..7
 ConsumableHarvest_LatchHi  = $7F57FA ; per-visit harvested bitmask for pins 8..11
 ConsumableHarvest_Cooldown = $7F57FB ; frame debounce (12 pickup, 24 bag-full)
+ConsumableHarvest_Award   = $7F57FF ; $80=pending banana art, otherwise visible frames remaining
+assert ConsumableHarvest_Award+1 == $7F5800, "Banana award must end before Goldstar ancilla WRAM"
 PigMoblin_VramState        = $7F57FC ; 0=idle, $80..$84=5-stage NMI DMA, $01=live
 PigMoblin_LastArea         = $7F57FD ; cached $8A (OW) or $A0 low byte (UW)
 PigMoblin_LastInd          = $7F57FE ; cached $00 (OW) or $80|($A1&1) (UW)

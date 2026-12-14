@@ -4480,16 +4480,16 @@
     },
     {
       "id": "colorsub_dispatcher_bank68",
-      "owner": "ColorSub Split-Channel LUT fast dispatcher ($68F000-$68FFFF)",
+      "owner": "ColorSub Split-Channel LUT fast dispatcher ($68F000-$68F3FF)",
       "space": "snes_rom",
       "base": 6877184,
-      "size": 4096,
+      "size": 1024,
       "status": "shared",
       "condition": {
         "DISABLE_OVERWORLD": 0
       },
       "lifetime": "Read-only 65816 FastROM ($E8) dispatcher for ColorSubEffect_Full64KLUT.",
-      "reset": "Build owns this region; bounded by assert pc() <= $690000.",
+      "reset": "Build owns this region; bounded by assert ColorSubLut_DispatcherEnd <= $68F400 in Overworld/time_system.asm (851 B used).",
       "save": "Not persisted.",
       "provenance": [
         "shared:Overworld/colorsub_lut.asm"
@@ -4498,6 +4498,29 @@
         "org $68F000 ; @manifest-org-bank=$68",
         "ColorSubEffect_Full64KLUT:",
         "ColorSubLut_DispatcherEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "timesystem_pal_split_bank68",
+      "owner": "TimeSystem two-frame hourly palette split helpers ($68F400-$68F7FF)",
+      "space": "snes_rom",
+      "base": 6878208,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "Read-only 65816 FastROM ($E8) BatchTintAuxBuffer_Half1, TimeSystem_PalStageStep, and TimeSystem_PalStage4 strictly between ColorSubLut_DispatcherEnd ($68F353) and WaywardTileTypes ($68F800).",
+      "reset": "Build owns this region; bounded by assert ColorSubLut_DispatcherEnd <= $68F400 and assert pc() <= $68F800.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Overworld/time_system.asm"
+      ],
+      "anchors": [
+        "org $68F400 ; @manifest-org-bank=$68",
+        "TimeSystem_Bank68SplitStart:",
+        "TimeSystem_Bank68SplitEnd:"
       ],
       "aliases": []
     },
@@ -7964,6 +7987,29 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "DekuLeaf_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "consumable_banana_award_wram_7f57ff",
+      "owner": "Consumable harvest banana award timer",
+      "space": "wram",
+      "base": 8345599,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile frame countdown; high bit means pending native item-art upload.",
+      "reset": "Cleared by consumable harvest on area change, interior entry, reload and award expiry.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "ConsumableHarvest_Award   = $7F57FF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "ConsumableHarvest_Award",
         "bank00_mirror": false
       }
     },

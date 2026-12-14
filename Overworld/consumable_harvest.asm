@@ -11,7 +11,7 @@
 ;
 ; Runtime footprint:
 ;   - Bank $32 (included by Sprites/all_sprites.asm), 0 bytes in Bank $2B
-;   - 4 transient WRAM bytes ($7F57F8-$7F57FB inside UNUSED_7F5000)
+;   - 5 transient WRAM bytes ($7F57F8-$7F57FB and $7F57FF)
 ;   - Zero DP ($00-$0F) scratch usage; stack-relative area_x / area_y only
 ;   - Called once per frame from LinkMain_FrameHook (Masks/mask_routines.asm)
 ; =========================================================
@@ -58,6 +58,7 @@ ConsumableHarvest_FrameTick:
     STA.l ConsumableHarvest_LatchLo
     STA.l ConsumableHarvest_LatchHi
     STA.l ConsumableHarvest_Cooldown
+    STA.l ConsumableHarvest_Award
   .same_area
 
   ; Skip while cutscenes/menus freeze player control.
@@ -80,6 +81,7 @@ ConsumableHarvest_FrameTick:
   BRA .exit
 
 .reset_and_exit
+  LDA.b #$00 : STA.l ConsumableHarvest_Award
   LDA.b #$FF : STA.l ConsumableHarvest_LastArea
 .exit
   PLB
@@ -188,6 +190,9 @@ ConsumableHarvest_FrameTick:
       INC A
     .store_harvest
     STA.l Bananas, X
+    CPX.b #$00 : BNE .no_banana_award
+      LDA.b #$80 : STA.l ConsumableHarvest_Award
+    .no_banana_award
 
     ; Latch pin Y so it yields once per area visit.
     CPY.b #$08 : BCS .set_latch_hi
@@ -256,3 +261,82 @@ ConsumableHarvest_PinKind:
 
 ConsumableHarvest_BitMask:
   db $01, $02, $04, $08, $10, $20, $40, $80, $01, $02, $04, $08, $10, $20, $40, $80
+
+; Nonblocking banana award, post-Ancilla (M/X=8, caller saves X/Y).
+; Uses the native item-get buffer/NMI upload, never writes hardware in gameplay.
+; A receipt or Lens owns that buffer first. Pending feedback waits for them;
+; an already displayed award stops immediately when another owner needs it.
+; Preserves DBR and DP $00..$0F. No inventory/Link-state writes here.
+ConsumableHarvest_RenderAward:
+{
+  LDA.l ConsumableHarvest_Award : BNE .active
+    RTL
+.active
+  LDA.b $10 : CMP.b #$09 : BNE .return
+  LDA.b $11 : ORA.b $1B : BNE .return
+  LDA.b $8A : CMP.l ConsumableHarvest_LastArea : BNE .cancel
+  LDA.w $02DA : BNE .busy
+  LDA.l Lens_Active : BNE .busy
+  LDX.b #$09
+.check_receipt
+  LDA.w $0C4A, X : CMP.b #$22 : BEQ .busy
+  CMP.b #$35 : BEQ .busy
+  DEX : BPL .check_receipt
+  BRA .ready
+.busy
+  LDA.l ConsumableHarvest_Award : BMI .return
+.cancel
+  LDA.b #$00 : STA.l ConsumableHarvest_Award
+.return
+  RTL
+.ready
+  LDA.l ConsumableHarvest_Award : BPL .draw
+  ; Literal menu banana silhouette, recolored to resident OBJ1 gold/orange.
+  ; No decompressor scratch or scene graphics are overwritten.
+  REP #$20
+  LDX.b #$7E
+.copy
+  LDA.l ConsumableHarvest_BananaArt, X : STA.l $7EBD40, X
+  DEX #2 : BPL .copy
+  SEP #$20
+  LDA.b #$30 : STA.l ConsumableHarvest_Award
+  ; Lens must reload its own art after this temporary buffer owner.
+  LDA.b #$FF : STA.l Lens_LoadedItemId
+  LDA.b #$00 : STA.l Lens_RevealArtReady
+  RTL ; first OAM follows the next NMI, so no stale item flashes
+.draw
+  DEC A : STA.l ConsumableHarvest_Award
+  PHB
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $0E : PHA
+  SEP #$20
+  LDA.b #$00 : PHA : PLB
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2
+  CMP.w #$00F1 : BCS .restore
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.w #$0012
+  CMP.w #$0018 : BCC .restore
+  CMP.w #$00C9 : BCS .restore
+  STA.b $02
+  ; Region C has twelve slots. Never let its allocator wrap over other OAM.
+  LDA.w $0FE4 : CMP.w #$002D : BCS .restore
+  SEP #$20
+  LDA.b #$04 : JSL $0DBA88
+  LDY.b #$00
+  LDA.b $00 : STA.b ($90), Y : INY
+  LDA.b $02 : STA.b ($90), Y : INY
+  LDA.b #$24 : STA.b ($90), Y : INY
+  LDA.b #$32 : STA.b ($90), Y
+  LDA.b #$02 : STA.b ($92)
+  REP #$20
+.restore
+  PLA : STA.b $0E : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLB
+  RTL
+}
+
+ConsumableHarvest_BananaArt:
+  incbin "Data/graphics/items/banana_award/compiled/tiles.4bpp"
+assert pc()-ConsumableHarvest_BananaArt == 128
