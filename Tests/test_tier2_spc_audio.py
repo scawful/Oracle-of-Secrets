@@ -21,6 +21,7 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("assert read1($1A897E) == $3F && read2($1A897F) == $0C66", src)
         self.assertIn("assert read1($1A8A1B) == $3F && read2($1A8A1C) == $09F7", src)
         self.assertIn("assert read1($1A8B18) == $CD && read1($1A8B19) == $00", src)
+        self.assertIn("assert read1($1A86F1) == $C5 && read2($1A86F2) == $03CF", src)
         # Must patch all Block 0 hooks cleanly
         self.assertIn("org $19FE41\n  db $5F : dw Tier3_SongCommandExt", src)
         self.assertIn("org $1A81E0\n  dw Tier3_EchoFilterPresets", src)
@@ -29,6 +30,11 @@ class TestTier2SpcAudio(unittest.TestCase):
         self.assertIn("org $1A897E\n  db $3F : dw Tier2_ResumeCleanup", src)
         self.assertIn("org $1A8A1B\n  db $3F : dw Tier3_WriteSfx1Vol", src)
         self.assertIn("org $1A8B18\n  db $5F : dw Tier2_ChangeSfxInstrument", src)
+        # F5: the 1-voice InitSFX1 path must release SFX2/SFX3 from Voice 7
+        self.assertIn("org $1A86F1\n  db $3F : dw Tier2_Sfx1ClaimV7", src)
+        claim = src.split("Tier2_Sfx1ClaimV7:", 1)[1].split("ret", 1)[0]
+        for line in ("mov.w $03CF, A", "tclr.w $03CB, A", "tclr.w $03CD, A"):
+            self.assertIn(line, claim)
         # Must upload into verified free ARAM regions and terminate cleanly
         self.assertIn("dw Tier2SpcCodeEnd-Tier2SpcCodeStart, $040F", src)
         self.assertIn("dw Tier2SfxInstEnd-Tier2SfxInstStart, $3EE1", src)
