@@ -1137,13 +1137,14 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         return tuple(self.rom[base + armor] / 8 for armor in range(3))
 
     def test_14_contact_damage_is_measured_not_the_census_table(self) -> None:
-        """Body = 1 heart on green, fireball = 2 hearts (vanilla $70), never the ROM table's 4."""
+        """Body = 1 heart on green, fireball = 2 hearts (vanilla $70), whatever the static table says."""
         if self.lib is None or self.rom is None:
             self.skipTest("LakeSNES or candidate ROM unavailable")
-        # The base ROM table is what a static census reads: class 6 = 4 hearts for both.
-        table_bump = self.rom[_snes_to_pc(0x0DB266 + 0x70 | 0x8000)]
-        self.assertEqual(self._bump_hearts(table_bump)[0], 4.0, "census table value")
-        self.assertEqual(self._bump_hearts(self.rom[_snes_to_pc(0x0DB266 + 0x92 | 0x8000)])[0], 4.0)
+        # The static ROM table is what a census reads. Informational only: the
+        # runtime results below are the contract, and the table may be corrected.
+        for sid in (0x70, 0x92):
+            table_bump = self.rom[_snes_to_pc(0x0DB266 + sid | 0x8000)]
+            print(f"census table ${sid:02X}: bump ${table_bump:02X} = {self._bump_hearts(table_bump)} hearts")
 
         h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
         # Body: PrepHook in room $C8 sets the runtime bump class.
@@ -1186,17 +1187,21 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         for sa in (0x0683E6, 0x8683E6):
             h.stub_rtl[sa] = lambda hc: setattr(hc.cpu, "c", overlap["hit"])
         h.write_wram(0x1B, 1)
-        for name, hammer, height, hit, floor_ok, breaks in (
-            ("hammer on landed pile", 0x0A, 0, True, True, True),
-            ("sword-only swing", 0x00, 0, True, True, False),
-            ("pile still falling", 0x0A, 24, True, True, False),
-            ("hammer misses", 0x0A, 0, False, True, False),
-            ("other floor", 0x0A, 0, True, False, False),
+        # $44 = $80 is the Hammer wind-up frame (no hit box yet), as in the vanilla
+        # Helmasaur mask check ($1E:8385); it must not break the pile.
+        for name, hammer, link44, height, hit, floor_ok, breaks in (
+            ("hammer on landed pile", 0x0A, 0x00, 0, True, True, True),
+            ("hammer wind-up frame", 0x0A, 0x80, 0, True, True, False),
+            ("sword-only swing", 0x00, 0x00, 0, True, True, False),
+            ("pile still falling", 0x0A, 0x00, 24, True, True, False),
+            ("hammer misses", 0x0A, 0x00, 0, False, True, False),
+            ("other floor", 0x0A, 0x00, 0, True, False, False),
         ):
             with self.subTest(name):
                 overlap["hit"] = hit
                 h.write_wram(0xEE, 0)
                 h.ram[0x0301] = hammer
+                h.ram[0x44] = link44
                 h.ram[0x0DD1] = 9
                 h.ram[0x0E21] = 0xB7
                 h.ram[0x0E31] = 0xD6
@@ -1205,6 +1210,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
                 h.call_jsr_bank(h.addr("KD_HammerRubble"), db=0x30, ret_k=0x74, x_reg=0)
                 self.assertEqual(h.ram[0x0E21], 0xEC if breaks else 0xB7, name)
                 self.assertEqual(h.ram[0x0DD1], 6 if breaks else 9)
+                self.assertEqual(h.cpu.x & 0xFF, 0, f"{name}: X (boss slot) preserved on return")
 
 
 if __name__ == "__main__":

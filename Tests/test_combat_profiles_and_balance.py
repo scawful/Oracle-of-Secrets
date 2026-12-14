@@ -56,6 +56,7 @@ BUMP_CLASS_OVERRIDES = {
     0x83: 0x01,  # Green Eyegore/Mimic (all dungeons; D1 Fun Pass)
     0x8A: 0x01,  # Spike Block (all dungeons; D1 Fun Pass)
     # $D0 is the Ferryman (harmless, !Damage = 00); the old Lynel row is gone.
+    0x70: 0x05,  # Helmasaur/King Dodongo fireball (D6 boss $C8)
 }
 PRIZE_TABLE = "$0DB632"
 BUMP_TABLE = "$0DB266"

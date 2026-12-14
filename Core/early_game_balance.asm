@@ -46,6 +46,7 @@ assert read1($0DB266+$8F) == $05 : org $0DB266+$8F : db $03   ; Blob/Zol (D1/D2)
 ; D1 Fun Pass 2026-12-09 (delegated 2026-12-13): half-heart contact (per sprite ID, applies in all dungeons).
 assert read1($0DB266+$83) == $04 : org $0DB266+$83 : db $01   ; Green Eyegore/Mimic (all dungeons): class 4 (1H) -> 1 (0.5H) @org-override
 assert read1($0DB266+$8A) == $04 : org $0DB266+$8A : db $01   ; Spike Block (all dungeons, incl. D1/D4/Abyss): class 4 (1H) -> 1 (0.5H) @org-override
+assert read1($0DB266+$70) == $06 : org $0DB266+$70 : db $05   ; Helmasaur/King Dodongo fireball (D6 boss $C8): class 6 (4H) -> 5 (2H/1H/0.5H), vanilla value; KingDodongo_SpitFireball also sets 5 at runtime @org-override
 
 ; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept).
 ;     Restores heart/magic drops on custom Oracle sprites (D2 0% heart-drop drought,
