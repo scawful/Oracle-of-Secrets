@@ -1,10 +1,16 @@
 """Exercise the stationary horse's sprite dispatch on a compiled cartridge."""
+import sys
 import unittest
+from pathlib import Path
 
-from test_mask_abilities_phase1 import (
-    Cpu, Fixture, _parse_sym, _resolve_rom_and_sym, _run_until,
-    find_lakesnes, load_lakesnes_lib,
-)
+TESTS_DIR = Path(__file__).resolve().parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+
+# test_mask_abilities_phase1 (source branch) is not on master; same helpers live here.
+from _lakesnes_cache import find_lakesnes, load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
+from test_mask_abilities_phase2 import _parse_sym, _resolve_rom_and_sym, _run_until  # noqa: E402
 
 
 class RanchHorseVisibilityTests(unittest.TestCase):
