@@ -1,0 +1,34 @@
+# D8 rim cleanup 2026-12-14 (overseer-k): 29 fully overdrawn duplicate rim objects in $93/$95/$A7 and 2 visible one-tile stubs in $94 (#58 0x6A (39,7), #59 0x6B (46,7)).
+# Applied LIVE with ~/.local/yaze/dev/current/z3ed, appending --rom=<LIVE> --write --format=json, in this order (highest index first).
+# Editable 928a6ffa -> 3001f8e3 (sha1 93baabc5). Rollback backups/rom_pre_d8_rims_31_removals_20261214_132901.sfc.
+z3ed dungeon-remove-object --room=0x93 --index=42 --expect-id=0x029 --expect-x=41 --expect-y=21 --expect-size=11 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=41 --expect-id=0x027 --expect-x=55 --expect-y=19 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=40 --expect-id=0x027 --expect-x=38 --expect-y=19 --expect-size=14 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=23 --expect-id=0x028 --expect-x=23 --expect-y=22 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=22 --expect-id=0x028 --expect-x=6 --expect-y=22 --expect-size=14 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=21 --expect-id=0x028 --expect-x=23 --expect-y=14 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=20 --expect-id=0x028 --expect-x=6 --expect-y=14 --expect-size=14 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=19 --expect-id=0x027 --expect-x=23 --expect-y=20 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=18 --expect-id=0x027 --expect-x=6 --expect-y=20 --expect-size=14 --expect-layer=0
+z3ed dungeon-remove-object --room=0x93 --index=17 --expect-id=0x02A --expect-x=9 --expect-y=12 --expect-size=11 --expect-layer=0
+z3ed dungeon-remove-object --room=0x94 --index=59 --expect-id=0x06B --expect-x=46 --expect-y=7 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x94 --index=58 --expect-id=0x06A --expect-x=39 --expect-y=7 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0x94 --index=41 --expect-id=0x028 --expect-x=42 --expect-y=21 --expect-size=13 --expect-layer=0
+z3ed dungeon-remove-object --room=0x94 --index=40 --expect-id=0x028 --expect-x=48 --expect-y=15 --expect-size=1 --expect-layer=0
+z3ed dungeon-remove-object --room=0x94 --index=39 --expect-id=0x027 --expect-x=48 --expect-y=19 --expect-size=7 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=68 --expect-id=0x028 --expect-x=8 --expect-y=51 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=67 --expect-id=0x027 --expect-x=10 --expect-y=44 --expect-size=13 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=48 --expect-id=0x028 --expect-x=53 --expect-y=51 --expect-size=2 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=47 --expect-id=0x028 --expect-x=44 --expect-y=45 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=46 --expect-id=0x027 --expect-x=44 --expect-y=52 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=33 --expect-id=0x06B --expect-x=55 --expect-y=15 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0x95 --index=24 --expect-id=0x06A --expect-x=40 --expect-y=15 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=33 --expect-id=0x06B --expect-x=22 --expect-y=8 --expect-size=2 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=27 --expect-id=0x06A --expect-x=11 --expect-y=8 --expect-size=2 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=26 --expect-id=0x028 --expect-x=23 --expect-y=22 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=25 --expect-id=0x028 --expect-x=14 --expect-y=22 --expect-size=3 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=24 --expect-id=0x028 --expect-x=8 --expect-y=22 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=23 --expect-id=0x028 --expect-x=13 --expect-y=11 --expect-size=5 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=22 --expect-id=0x027 --expect-x=13 --expect-y=20 --expect-size=5 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=21 --expect-id=0x027 --expect-x=23 --expect-y=11 --expect-size=0 --expect-layer=0
+z3ed dungeon-remove-object --room=0xA7 --index=20 --expect-id=0x027 --expect-x=8 --expect-y=11 --expect-size=0 --expect-layer=0
