@@ -700,10 +700,19 @@ class OOSXStageAExpansionTests(unittest.TestCase):
         self.assertEqual((v2_hdr, v2_tbl, v2_rooms, v2_sram_kb, v2_ext_save), (0, 0, 0x0140, 8, 0))
         self.assertEqual(d[OOSX_HEADER_PC + 0x38 : OOSX_HEADER_PC + 0x40], b"\x00" * 8)
 
-        # Bank $68 Stage B ($68:C000..$68:EFFF) completely untouched
+        # Bank $68 $68:C000..$68:EFFF: Stage B (OOSR v2) is not placed (header
+        # pointers above stay 0). Since 4164d6195 (scawful, 2026-11-28) the
+        # span holds WallSel_SlotSrc/SlotLen (wall_profiles.asm asserts
+        # <= $68F000; Core/oosx_expansion.asm:13-14). The tables must start at
+        # $68:C000, stay inside the span, and leave its tail untouched.
+        slot_src = self.labels["Oracle_WallSel_SlotSrc"]
+        slot_end = self.labels["Oracle_WallSel_SlotTables_End"]
+        self.assertEqual(slot_src, 0x68C000)
+        self.assertLessEqual(slot_end, 0x68F000)
+        tail_pc = snes_to_pc(slot_end)
         self.assertEqual(
-            d[OOSX_STAGE_B_START_PC:OOSX_STAGE_B_END_PC],
-            self.base_bytes[OOSX_STAGE_B_START_PC:OOSX_STAGE_B_END_PC],
+            d[tail_pc:OOSX_STAGE_B_END_PC],
+            self.base_bytes[tail_pc:OOSX_STAGE_B_END_PC],
         )
         # OOSR v1 and OOSG v1 untouched in Bank $0F
         self.assertEqual(d[OOSR_META_PC : OOSR_META_PC + 4], b"OOSR")
