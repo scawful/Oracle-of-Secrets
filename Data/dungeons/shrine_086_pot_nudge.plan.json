@@ -1,13 +1,25 @@
 {
   "version": 1,
   "room": 134,
-  "rom_sha256": "c9eadc63041c552d3fcb75875b255bfb726f21b34eb5510430a93866c10a2f3a",
+  "rom_sha256": "f3a60b998955e8b18431e7136af120c6f599925f6564d4f6079703dce67ffa77",
   "edits": [
     {
       "op": "replace",
       "index": 267,
-      "before": {"id": 4011, "x": 42, "y": 7, "size": 14, "list": 0},
-      "object": {"id": 4011, "x": 38, "y": 5, "size": 14, "list": 0}
+      "before": {
+        "id": 4011,
+        "x": 42,
+        "y": 7,
+        "size": 14,
+        "list": 0
+      },
+      "object": {
+        "id": 4011,
+        "x": 38,
+        "y": 5,
+        "size": 14,
+        "list": 0
+      }
     }
   ]
 }
