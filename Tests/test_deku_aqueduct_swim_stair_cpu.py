@@ -51,7 +51,8 @@ class DekuAqueductSwimStairTests(unittest.TestCase):
                 cpu.cpu.c = True
 
             hop_addr = resolve_sym(self.labels, "DekuWater_CheckHopSuppress") & 0x7FFFFF
-            m.add_stub(hop_addr, "DekuWater_CheckHopSuppress", hook=_stub_hop, is_long=True)
+            m.add_stub(hop_addr, "DekuWater_CheckHopSuppress", hook=_stub_hop)
+            m.add_stub(hop_addr | 0x800000, "DekuWater_CheckHopSuppress_fast", hook=_stub_hop)
             m.run(
                 resolve_sym(self.labels, "DekuHover_TileBehavior_DeepWater"),
                 p=0x00,  # M=16, X=16
