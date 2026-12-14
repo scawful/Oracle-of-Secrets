@@ -565,11 +565,12 @@ PortalRodOwned          = $7EF3A6   ; 0 = no, 1 = owned
 ;   bit 0: arrival Owl talked (map $40, message $1FA, before the Pearl;
 ;          needs the base-ROM placement, see Sprites/NPCs/eon_owl.asm)
 ;   bit 1: sword Owl talked (map $50, message $E6, after the Pearl)
-;   bit 2: Kaepora Gaebora talked (OW $0E, message $146, six essences).
-;          Replaces the old "Flute >= 4" despawn, since Soaring is now
-;          learned after D1 (decisions.org 2026-11-23).
-;   bit 3: windmill Owl taught Soaring (Abyss area $63, after D1). Also
-;          tells Kaepora that this save learned Soaring the new way.
+;   bit 2: Kaepora Gaebora talked (OW $0E church crypt, message $146,
+;          teaches Song of Soaring once Link owns the Ocarina, Flute != 0;
+;          no dungeon/essence gate, decisions.org 2026-11-28, a0e246038).
+;   bit 3: windmill Eon Owl taught Abyss flying (Abyss area $63, message
+;          $0288, once Song of Soaring is learned; does not grant the song;
+;          Items/ocarina.asm blocks Soaring in $40-$7F until set).
 ; Vanilla unused; zero on the SNES Classic saves checked 2026-09-26. Read
 ; with AND masks. Bits 2-3 added 2026-11-23; bits 4-7 free.
 EonOwlFlags             = $7EF3A7
