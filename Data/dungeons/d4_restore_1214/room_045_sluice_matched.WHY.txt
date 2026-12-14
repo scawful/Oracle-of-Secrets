@@ -1,0 +1,14 @@
+Room $045 (dec 69): matched sluice room for the south swim stair + submerged Fairy code (74fad2af1 / 944a2e895).
+Supersedes room_045_swim_stairs.plan.json (fa98ffbd7, FB3 at (36,51)) for live; that placement is the File J
+out-of-bounds stair: its bottom row y54 sits on outer-wall row 55 (Map A 00/01) and the tick stays inert.
+Source: sluice-study editable zora-finish-1212/sluice-study/author.sfc 52c9872c, the room D4Sluice_Tick was written
+against (cart F base). Room-diff study vs author b1d232ec: only +0xC9 size 8 at (36,45), +0xC4 at (36,50), FB3 (36,51)->(36,46).
+No new art: vanilla objects 0x133/0x135 (north swim stair pair), 0xC9 flood water, 0x5E blocks, 0xC4 floor, 0xFB3.
+Edits on live 3b12f893: remove the four 0x5E blocks at (35|39|43|47,45) and re-append them after the 0xC9 basin
+(study draw order: blocks over water; z3ed plans have no insert), append north pair (30,40)/(43,40), 0xC9 (36,45) s8,
+0xC4 (36,50), 0xFB3 (36,46) s12. 122->129 objects, 138 bytes. room-diff --all vs live: only 0x45 objects.
+Readback vs study: only live's own kept edits (north door, wall columns (29|33,27/35),(7|11,44), blocks at y53).
+Collision readback: guard Map A (37,50)=00 (D4Sluice_Tick runs), stair x36..39/y46..49, basin 08 x37..48/y45..48.
+CPU: Tests/test_d4_living_water_proto.py test_room45_sluice_guard_matches_restore_plan (matched foot $00 -> swim
+table written; author foot $09 -> inert control). 20/20 on cart G e0050e71 (code identical to master).
+Not shown in play. NO-GO for live until an earned play check on a cart carrying this room. D4 owner claude-d4-owner-1214b.

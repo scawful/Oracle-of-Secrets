@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "room": 69,
+  "rom_sha256": "3b12f89364d8d63c1a054c2aa0d7be582608f8e5c6a37b7191884c5cb87d8c78",
+  "edits": [
+    {"op": "remove", "index": 112, "before": {"id": 94, "x": 47, "y": 45, "size": 0, "list": 0}},
+    {"op": "remove", "index": 110, "before": {"id": 94, "x": 43, "y": 45, "size": 0, "list": 0}},
+    {"op": "remove", "index": 96, "before": {"id": 94, "x": 39, "y": 45, "size": 0, "list": 0}},
+    {"op": "remove", "index": 84, "before": {"id": 94, "x": 35, "y": 45, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 309, "x": 30, "y": 40, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 307, "x": 30, "y": 40, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 309, "x": 43, "y": 40, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 307, "x": 43, "y": 40, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 201, "x": 36, "y": 45, "size": 8, "list": 0}},
+    {"op": "append", "object": {"id": 94, "x": 35, "y": 45, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 94, "x": 39, "y": 45, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 94, "x": 43, "y": 45, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 94, "x": 47, "y": 45, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 196, "x": 36, "y": 50, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 4019, "x": 36, "y": 46, "size": 12, "list": 0}}
+  ]
+}
