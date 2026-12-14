@@ -1,11 +1,11 @@
 # Shrine of Courage
 
 **Type:** Shrine
-**Entrance ID(s):** `0x0C` (`OW 0xA6` -> `Rm 0x053`, dungeon ID `0x09`; not shared with Fortress of Secrets `0x37` -> `Rm 0x0C`)
+**Entrance ID(s):** `0x0C` (`OW 0xA6` -> `Rm 0x053`, dungeon ID `0x00` since 2026-09-27, was `0x09`; not shared with Fortress of Secrets `0x37` -> `Rm 0x0C`)
 **Overworld Location:** `OW 0xA6` (Lyra Sea Jungle Island; historical 2026-02 snapshot `OW 0x50`)
 **Reward:** Pendant of Courage (`0x37` in `Rm 0x007` BIG chest)
 **Boss:** Vaati (designed as Vitreous reskin — NOT IMPLEMENTED)
-**Dungeon Item:** Currently **Lamp (`0x12`)** in `Rm 0x053` BIG chest *(historical `0x06` Mirror Shield was swapped to Lamp when `0x053` was mistaken for a D1 room; prime relocation candidate)*
+**Dungeon Item:** **Red Mail (`0x23`)** in `Rm 0x053` BIG chest (live editable 3001f8e3, 2026-12-14; decisions.org 2026-12-09 "S3 $053 keeps Red Mail"). Earlier: Lamp `0x12`, Mirror Shield `0x06`.
 
 ---
 
@@ -33,7 +33,7 @@ All seven rooms use blockset 7, palette 15 (same as D1). Rooms 0x16/0x26 are Zor
 
 ## Known Issues (2026-02-13)
 
-1. **Dungeon ID 0x09 is odd** (every other dungeon ID is even). Runtime check on b28 (2026-09-26, headless Mesen2):
+1. **FIXED: dungeon ID 0x09 was odd.** Entrance `0x0C` uses its own ID `0x00` since `Data/rom_patches/s3_dungeon_id_2026-09-27.json` (scawful 2026-10-19: "Yes, give S3 its own dungeon ID $00 so keys and maps stop leaking."). Small keys `$7EF37C`, compass/big key/map bit `$8000`, pause-map slot 0 (`shrines_pause_maps_2026-11-20.json`; slot 0 lists `0x07 0x17 0x32 0x33 0x43 0x53 0x63`, no other slot does). 2026-12-14 (`claude/courage-id-1214`): OOSD key load/save drop the vanilla `$02 -> $00` alias so no other ID can touch `$7EF37C`; guarded by `Tests/test_courage_dungeon_id.py`. Original finding, runtime check on b28 (2026-09-26, headless Mesen2):
    - Small keys: slot = ID/2 = 4 (`$7EF380`), the same slot as dungeon ID 0x08 (entrance 0x24, Final Boss Route, room 0x15). Two keys taken in S3 showed as 2 keys in the Final Boss Route; one spent there left 1 key in S3.
    - Compass / big key / map bits: `DungeonMask` is read at byte offset 9, giving `$0008`, which is Dragon Ship's bit (ID 0x18). The 0x17 chest set `$7EF364 = $0008`. A D7 big key therefore opens S3 big-key doors (0x53, 0x17) and the reverse.
    - The pause-map room grids have no slot for an odd ID; rooms 0x33/0x43/0x53/0x63 sit in the Shrine of Power (0x06) grid.
