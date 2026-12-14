@@ -23,6 +23,19 @@
 ;    Sprite_LoadProperties, so the draw and shadow overran it. Re-allocate
 ;    with the loaded count before those draws.
 ;
+; 4. ExecuteCachedSprites ($1DE9DA, JSL from Sprite_Main $0683B5) re-runs the
+;    previous room's cached sprites ($1D00 table, $0FFA set by
+;    Underworld_CacheTransSprites) after the live sprites on every submodule
+;    except $00 and $0E. That is for the scroll/stair transitions, which still
+;    show the old room. The warp landing (Module07_15_WarpPad, $11 = $15; the
+;    D1 $3A turnstile into $09) loads the new room's tiles and sprites on top
+;    of the old room; its cached sprites are not on screen, but each one still
+;    allocates a window from the same region A. With the live room's sprites
+;    already in A, eight cached sprites (two Puffstools at 32 B, three spores
+;    at 32 B, ...) overfilled A and took backup offsets over live windows
+;    (tester p6 f134961: $B1 $030+32 over $030+4). The warp landing now skips
+;    the cached run and clears $0FFA, as the $0E case does.
+;
 ; LakeSnes `oam_alloc_overlap` / `oam_alloc_overrun` tripwires
 ; (Scripts/QA/gauntlet_shim.c) check both rules at runtime.
 ; =========================================================
@@ -53,7 +66,24 @@ org $06902A ; @hook module=Core name=OamAlloc_SoldierPrepWindow kind=jsl target=
   assert read4($06902A) == $0CAA7E38, "Soldier prep (SEC : ROR $0CAA,X) moved"
   assert read4($06902E) == $20927120, "Soldier prep double SpriteActive_Main moved"
   JSL OamAlloc_SoldierPrepWindow
+
+org $1DE9DE ; @hook module=Core name=OamAlloc_CachedSpritesWarpGuard kind=jml target=OamAlloc_CachedSpritesWarpGuard expected_m=8 expected_x=8 protected_size=4
+  assert read4($1DE9DE) == $1AF011A5, "ExecuteCachedSprites (LDA $11 : BEQ .exit) moved"
+  assert read2($1DE9E2) == $0EC9 && read4($1DE9FC) == $6B0FFA9C, "ExecuteCachedSprites .exit / CMP #$0E moved"
+  JML OamAlloc_CachedSpritesWarpGuard
 pullpc
+
+; In: M=8 X=8 (Sprite_Main), JML from $1DE9DE. Replaces LDA.b $11 : BEQ .exit.
+; Out: continues at CMP.b #$0E (A = $11), or at .exit (STZ.w $0FFA : RTL) for
+; submodule $00 and the warp landing $15.
+OamAlloc_CachedSpritesWarpGuard:
+{
+  LDA.b $11 : BEQ .exit
+  CMP.b #$15 : BEQ .exit
+  JML $1DE9E2 ; CMP.b #$0E : BEQ .exit
+  .exit
+  JML $1DE9FC ; STZ.w $0FFA : RTL
+}
 
 ; In: M=8, any X width, A = bytes, Y = region*2, DBR=$0D. Replaces STA $0E : STZ $0F.
 ; D/E/F ($0030/$0120/$0140) are layered-room regions that share region A's
