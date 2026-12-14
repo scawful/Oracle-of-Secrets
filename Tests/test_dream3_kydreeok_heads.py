@@ -346,6 +346,8 @@ class DreamThreeHeadsTests(unittest.TestCase):
             fx.call_jsl(L["Call_OpBlade"], db=0x30)
             self.assertEqual(fx.ram[0x4B], 0x0C, "hidden again before the return")
             self.assertEqual(fx.get(0x03EF), 0x00)
+            self.assertEqual(fx.read_w(0x20), 0x0600 + 0x30, "back at hidden y $30: C3 box at the bottom")
+            self.assertLess(fx.read_w(0x20) - fx.read_w(0xE8), 0x78)
         finally:
             fx.close()
 
@@ -464,8 +466,12 @@ class DreamThreeHeadsTests(unittest.TestCase):
         self.assertEqual(
             order,
             [(2, first), (2, first + 1), (0x0C, 0), (0x0D, 1), (0x0C, 1), (0x0C, 2),
-             (0x0D, 0), (0x0E, 1), (2, first + 2), (0x0E, 0), (0x0D, 2)],
+             (0x0D, 0), (0x0D, 2), (0x0E, 1), (2, first + 2), (0x0E, 0)],
         )
+        # Link is hidden (OpBlade 2 puts him back at screen y $30) before the
+        # C3 line, so its box opens at the bottom like C1/C2 (vanilla
+        # $0ED287: Link y >= $78 puts the box at the top).
+        self.assertLess(ops.index((0x0D, 2)), ops.index((2, first + 2)), "Link hidden before C3")
         self.assertEqual(names[-1], 0x04, "single exit last")
         self.assertLess(self.labels["DreamPower_Script_end"] - self.labels["DreamPower_Script"], 0xFF)
 

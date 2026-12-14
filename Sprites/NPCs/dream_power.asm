@@ -184,12 +184,12 @@ DreamPower_Script:
   db !DP_OpWait, $40
   db !DP_OpBlade, $00                     ; the blade is lowered
   db !DP_OpWait, $30
+  db !DP_OpBlade, $02                     ; Link hidden at y $30 again: C3's box at the bottom
   db !DP_OpOcarina, $01                   ; a still Ocarina image where the heads were
   db !DP_OpWait, $18
   db !DP_OpLine, !DreamMsg_CourageFirst-!DreamMsg_PowerFirst+2 ; C3
   db !DP_OpWait, $30
   db !DP_OpOcarina, $00
-  db !DP_OpBlade, $02
   db !DP_OpEnd, $00
 .end
 assert DreamPower_Script_end-DreamPower_Script < $FF, "dream scripts must fit an 8-bit index"
@@ -697,6 +697,12 @@ DreamPower_OpBlade:
   .hide
   STZ.w $03EF
   LDA.b #$0C : STA.b $4B
+  ; Back to the staged hidden spot (DreamCourage_Stage): the box position
+  ; follows Link's screen y (vanilla $0ED287 CMP #$78), so C3 stays at the
+  ; bottom like C1/C2 instead of opening at the top from y !DP_BladeScreenY.
+  REP #$20
+  LDA.b $E8 : CLC : ADC.w #!DC_LinkScreenY : STA.b $20
+  SEP #$20
   RTS
 }
 
