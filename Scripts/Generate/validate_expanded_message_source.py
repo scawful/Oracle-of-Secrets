@@ -733,9 +733,29 @@ def _parse_asm_include(
     hash_matches = SOURCE_HASH_RE.findall(text)
     if hash_matches != [expected_bundle_hash]:
         found = ", ".join(hash_matches) if hash_matches else "missing"
+        expected_ids = {message_id for message_id, _ in expected_messages}
+        named_ids: set[int] = set()
+        for line in text.splitlines():
+            source = line.partition(";")[0]
+            label = MESSAGE_LABEL_RE.match(source) or MESSAGE_STUB_RE.match(source)
+            if label:
+                named_ids.add(int(label.group(1), 16))
+        drift = []
+        for description, ids in (
+            ("missing from the include", expected_ids - named_ids),
+            ("unexpected in the include", named_ids - expected_ids),
+        ):
+            if ids:
+                sample = ", ".join(
+                    f"${message_id:03X}" for message_id in sorted(ids)[:4]
+                )
+                if len(ids) > 4:
+                    sample += ", …"
+                drift.append(f"{len(ids)} {description} ({sample})")
+        labels = f". Message ID comparison found {' and '.join(drift)}" if drift else ""
         raise MessageSourceContractError(
             "generated include source hash does not match canonical bundle: "
-            f"expected {expected_bundle_hash}, found {found}"
+            f"expected {expected_bundle_hash}, found {found}{labels}"
         )
 
     body_start = text.find(f"Message_{FIRST_MESSAGE_ID:03X}:")

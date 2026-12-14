@@ -101,6 +101,28 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         ):
             validate_contract(root)
 
+    def test_stale_include_reports_missing_appended_id(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle_path = root / BUNDLE_PATH
+        bundle = json.loads(bundle_path.read_text(encoding="ascii"))
+        new_id = len(bundle["messages"])
+        bundle["messages"].append(
+            {"bank": "expanded", "id": new_id, "text": "New line."}
+        )
+        bundle["counts"]["expanded"] += 1
+        bundle_path.write_text(
+            json.dumps(bundle, ensure_ascii=True, indent=2, sort_keys=True) + "\n",
+            encoding="ascii",
+        )
+
+        expected_id = FIRST_MESSAGE_ID + new_id
+        with self.assertRaises(MessageSourceContractError) as raised:
+            validate_contract(root)
+        self.assertIn(
+            f"1 missing from the include (${expected_id:03X})", str(raised.exception)
+        )
+
     def test_updated_source_hash_cannot_hide_stale_generated_body(self) -> None:
         temp, root = self.copy_contract()
         self.addCleanup(temp.cleanup)
