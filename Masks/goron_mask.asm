@@ -203,6 +203,7 @@ if defined("FORM_ABILITIES_DEFINED")
 endif
 
   ; 2. Check all active sprites in room/area
+  STZ.w HelixTempest_CrystalRefresh&$FFFF
   LDY.b #$0F
 .scan
   LDA.w SprState,Y : CMP.b #$09 : BEQ + : BRL .next : +
@@ -218,7 +219,12 @@ endif
   BCS + : BRL .next : +
     LDA.w SprType, Y
     CMP.b #$1E : BNE .not_csw
+      LDA.w Goron_RollState&$FFFF : BEQ .csw_punch
+        JSL HelixTempest_HitCrystal_Long|$800000
+        BRA .csw_done
+.csw_punch
       JSL ExtraMasks_FlipCrystalSwitch_Long|$800000
+.csw_done
       BRL .next
 .not_csw
     CMP.b #$AF : BNE .not_msw
@@ -500,6 +506,7 @@ endif
     ; Transition into active Unspiked Roll
     LDA.b #$02 : STA.l Goron_RollState
     LDA.b #$00 : STA.l Goron_RollTimer : STA.l Goron_StallCount
+    JSL HelixTempest_ResetCastHits_Long|$800000
     LDA.b $22 : STA.l Goron_PrevX
     LDA.b $20 : STA.l Goron_PrevY
     LDA.b #$22 : STA.l $7E012E              ; heavy Goron roll start (SFX2.$22)
