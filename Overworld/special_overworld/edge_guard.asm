@@ -1,5 +1,5 @@
 ; =========================================================
-; Overworld Edge Guard (Light World Part 0 Intro + Special Overworld $80-$BF)
+; Overworld Edge Guard (LW invalid seams, Part 0 Intro, Special OW $80-$BF)
 ;
 ; 1) Part 0 Intro Light World ($00-$3F) containment:
 ;    While GameState ($7EF3C5) < $02 or StoryProgress2 ($7EF3C6) still has
@@ -79,6 +79,13 @@ SpecialOverworldEdgeGuard:
   BRA .test_dir
 
   .check_lw_intro
+  ; Cemetery $0F has no authored north seam: the entire south edge of $07
+  ; is Glacia cliff. Its old waterfall trigger is retired in overworld.asm;
+  ; ordinary north scrolling must not strand Link inside that cliff either.
+  ; Preserve the water approach and all other cemetery directions.
+  CMP.b #$0F : BNE .check_intro_state
+  CPY.b #$06 : BEQ .block
+  .check_intro_state
   LDA.l !EG_SRAM_GAMESTATE : CMP.b #$02 : BCC .intro_active
   LDA.l !EG_SRAM_STORY2
   AND.b #(!EG_STORY2_PART0_STORM|!EG_STORY2_KYDROG_DONE)
