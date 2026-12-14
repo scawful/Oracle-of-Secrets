@@ -5403,6 +5403,32 @@
       }
     },
     {
+      "id": "helix_tempest_crystal_hits_7ecf58",
+      "owner": "Fierce Deity Helix Tempest crystal contacts",
+      "space": "wram",
+      "base": 8310616,
+      "size": 3,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "A 16-slot bitset for one Tempest cast and a byte recording a peg swap requested by that cast during this tick.",
+      "reset": "Slot bits clear on each successful cast. The pending swap byte clears on every active Tempest tick.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/extra_masks.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "HelixTempest_CrystalHits      = $7ECF58",
+        "HelixTempest_CrystalRefresh   = $7ECF5A"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "HelixTempest_CrystalHits",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "deku_stick_oam_bank5e",
       "owner": "Deku Stick OAM renderer and pose tables (Items/deku_stick.asm, $5ECC00-$5ED0FF in the Items Tap Roll slice tail)",
       "space": "snes_rom",
@@ -5482,13 +5508,13 @@
     },
     {
       "id": "equip_extra_masks_rom_bank6c_tail",
-      "owner": "Equipment 3x3 Extra Masks & Extra Rings runtime (Bank $6C:D000..$6C:FFFF)",
+      "owner": "Equipment 3x3 Extra Masks & Extra Rings runtime (Bank $6C:D000..$6C:F407)",
       "space": "snes_rom",
       "base": 7131136,
-      "size": 12288,
+      "size": 9224,
       "status": "shared",
       "condition": {},
-      "lifetime": "12 KiB Bank $6C tail slice strictly after Menu/menu_wardrobe.asm ($6CC000..$6CC707).",
+      "lifetime": "Bank $6C mask code ends at the Tier 2 SPC upload chain boundary, $6CF408.",
       "reset": "Immutable ROM.",
       "save": "Not persisted.",
       "provenance": [
@@ -5502,18 +5528,19 @@
     },
     {
       "id": "equip_extra_mask_sheet_bank7b",
-      "owner": "Extra Transformation Mask #7 (Goron Link) 54x 32x32 4BPP frames ($7B8000-$7BEFFF), SP-7 palette ($7BF000-$7BF01F), and Goron Mask form code ($7BF020-$7BFFFF)",
+      "owner": "Extra Masks bank $7B: Goron Link frames ($7B8000-$7BEFFF), SP-7 palette ($7BF000-$7BF01F), Goron Mask code ($7BF020-$7BFF7F) and Tempest crystal contacts ($7BFF80-$7BFFFF)",
       "space": "snes_rom",
       "base": 8093696,
       "size": 32768,
       "status": "shared",
       "condition": {},
-      "lifetime": "Dedicated 32 KiB ROM Bank $7B ($7B8000..$7BFFFF) via Core/Generated/extra_mask_sheets.asm and Masks/goron_mask.asm.",
+      "lifetime": "Dedicated 32 KiB ROM Bank $7B for mask graphics and action routines.",
       "reset": "Immutable ROM.",
       "save": "Not persisted.",
       "provenance": [
         "shared:Core/Generated/extra_mask_sheets.asm",
-        "shared:Masks/goron_mask.asm"
+        "shared:Masks/goron_mask.asm",
+        "shared:Masks/extra_masks.asm"
       ],
       "aliases": [],
       "anchors": [

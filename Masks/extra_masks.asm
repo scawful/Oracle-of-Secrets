@@ -1,15 +1,14 @@
 ; ==============================================================================
 ; Equipment 3x3 Extra Masks (#7 Goron, #8 Frog, #9 MC Fierce Deity) &
-; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) Runtime (Bank $6C:D000..$6C:FFFF)
+; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) Runtime (Bank $6C:D000..$6C:F407)
 ; ==============================================================================
-; Lives exclusively in Bank $6C:D000..$6C:FFFF (12 KiB right after Wardrobe
-; $6CC000..$6CC707), keeping Bank $2B / Bank $2D delta minimal!
+; The main mask code ends before the Tier 2 SPC upload at $6C:F408.
 ;
 ; Strictly disjoint resources:
 ;   - Mask 4BPP Sheets + SP-7 Palettes: Banks $7B (Goron), $7C (Frog), $7D (MC Fierce Deity)
 ;     via Core/Generated/extra_mask_sheets.asm:
 ;       $XX:8000..EFFF = 28 KiB 4BPP sheet, $XX:F000..F01F = SP-7 palette.
-;       Bank $7B tail: $7B:F020..FFFF Goron Mask form code (Masks/goron_mask.asm).
+;       Bank $7B tail: Goron form code at $7B:F020 and Tempest crystal helpers at $7B:FF80.
 ;       Bank $7D tail: $7D:F020..F31F Double Helix Sword (24t = 768 B),
 ;                      $7D:F320..F325 SP-5 C9..C11 Sword Palette (6 B),
 ;                      $7D:F340..F4BF Double Helix Crescent & Astral Tempest VFX (384 B).
@@ -90,6 +89,8 @@ if not(defined("EXTRA_MASK_WRAM_DEFINED"))
   HelixTempest_BurstYLo    = $7ECF2C
   HelixTempest_BurstYHi    = $7ECF2D
   HelixTempest_Vaporized   = $7ECF2E
+  HelixTempest_CrystalHits = $7ECF58
+  HelixTempest_CrystalRefresh = $7ECF5A
   FierceDeity_SwordActive  = $7ECF2F
   ExtraMask_WramEnd        = $7ECF30
 endif
@@ -1100,7 +1101,7 @@ endif
   STA.l HelixTempest_DiagMask           ; 4 diagonal 8x8 braided helix orbs armed
   LDA.b #$00
   STA.l HelixTempest_BurstTimer
-  STA.l HelixTempest_Vaporized
+  JSL HelixTempest_ResetCastHits_Long|$800000
   STA.l HelixBeam_Active
   STA.l HelixBeam_Timer
   STA.l HelixBeam_BurstTimer
@@ -1214,7 +1215,9 @@ endif
 ExtraMasks_FlipCrystalSwitch_Near:
 {
   LDA.w SprRecoil, Y : BNE .already
-  LDA.b #$14 : STA.w SprRecoil, Y
+  ; Sprite $1E decrements $0B to $0A on its toggle. This hit toggles now,
+  ; so start at its post-toggle cooldown to avoid scheduling a second flip.
+  LDA.b #$0A : STA.w SprRecoil, Y
   LDA.l $7EC172 : EOR.b #$01 : STA.l $7EC172
   LDA.b $1B : BEQ +
     LDA.b #$16 : STA.b $11
@@ -1661,6 +1664,7 @@ HelixTempest_ClearShake16_Near:
 
 HelixTempest_WaveBits:
   db $01, $02, $04, $08
+
 HelixTempest_WaveRecoil:
   db $00, $02, $04, $06                 ; U, D, L, R
 HelixTempest_DiagRecoil:
@@ -1679,7 +1683,7 @@ HelixTempest_Tick_Near:
     BRL .abort
 .sub_ok
 
-  LDA.l HelixTempest_Timer
+  JSL HelixTempest_BeginTick_Long|$800000
   CMP.b #!HelixTempest_SpinEnd : BCS .phase1_spin
   BRL .phase2_nova
 
@@ -1752,7 +1756,7 @@ HelixTempest_Tick_Near:
     LDA.b #$00 : STA.l HelixTempest_WaveMask
     BRA .phase2_diag
 .dist_ok
-  STA.l HelixTempest_Dist
+  STA.w HelixTempest_Dist&$FFFF
   LDA.l HelixTempest_WaveMask : BEQ .phase2_diag
 
   LDX.b #$00
@@ -1772,7 +1776,7 @@ HelixTempest_Tick_Near:
       BRL .w_spr_next
     +
     LDA.w SprType, Y : CMP.b #$1E : BNE .w_not_sw
-      JSR ExtraMasks_FlipCrystalSwitch_Near
+      JSL HelixTempest_HitCrystal_Long|$800000
       BRA .w_consume
 .w_not_sw
     CMP.b #$D8 : BCS .w_spr_next
@@ -1819,7 +1823,7 @@ HelixTempest_Tick_Near:
       BRL .d_spr_next
     +
     LDA.w SprType, Y : CMP.b #$1E : BNE .d_not_sw
-      JSR ExtraMasks_FlipCrystalSwitch_Near
+      JSL HelixTempest_HitCrystal_Long|$800000
       BRA .d_consume
 .d_not_sw
     CMP.b #$D8 : BCS .d_spr_next
@@ -1963,7 +1967,7 @@ HelixTempest_CycloneAoE_Near:
 .not_proj
   LDA.w SprRecoil, Y : BEQ + : BRL .next : +
   LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
-    JSR ExtraMasks_FlipCrystalSwitch_Near
+    JSL HelixTempest_HitCrystal_Long|$800000
     BRA .next
 .not_sw
   CMP.b #$D8 : BCS .next
@@ -3046,6 +3050,63 @@ ExtraMasks_ZoraDiveThrowSpeed:
 }
 
 ExtraMasks_Bank6CEnd:
-assert pc() <= $6D0000, "Masks/extra_masks.asm exceeded Bank $6C slice ($6CD000..$6CFFFF)"
-print "Bank6C ExtraMasks End:            ", pc, " (", dec($6D0000-pc()), " B free in slice, used ", dec(ExtraMasks_Bank6CEnd-ExtraMasks_Bank6CStart), " B)"
+assert pc() <= $6CF408, "Masks/extra_masks.asm crossed the Tier 2 SPC upload chain at $6CF408"
+print "Bank6C ExtraMasks End:            ", pc, " (", dec($6CF408-pc()), " B free before SPC upload, used ", dec(ExtraMasks_Bank6CEnd-ExtraMasks_Bank6CStart), " B)"
+pullpc
+
+; The mask bank reserves its last 128 bytes for Tempest crystal contacts.
+pushpc
+org $7BFF80 ; @manifest-org-bank=$7B
+; The cast starts with A=0, M=8.
+HelixTempest_ResetCastHits_Long:
+{
+  STA.l HelixTempest_Vaporized
+  STA.l HelixTempest_CrystalHits
+  STA.l HelixTempest_CrystalHits+1
+  RTL
+}
+
+; A switch can stay inside the cyclone and meet a later wave from the same cast.
+; Return the timer in A with a fresh peg-swap record for this tick.
+HelixTempest_BeginTick_Long:
+{
+  LDA.b #$00 : STA.l HelixTempest_CrystalRefresh
+  LDA.l HelixTempest_Timer
+  RTL
+}
+
+; Y = sprite slot, DBR = $7E, M/X = 8. Preserve X for the wave scan.
+HelixTempest_HitCrystal_Long:
+{
+  LDA.w SprRecoil, Y : BNE .done
+  PHX
+  TYA : ASL : TAX
+  REP #$20
+  LDA.l .slot_bits, X
+  TSB.w HelixTempest_CrystalHits&$FFFF
+  BNE .already_hit
+  SEP #$20 : PLX
+  ; Two crystals can be struck by the same spin tick. Two color flips cancel,
+  ; so the pending attribute swap must also cancel before its first step.
+  LDA.b $1B : BEQ .flip
+  LDA.l HelixTempest_CrystalRefresh : BEQ .first
+  JSL ExtraMasks_FlipCrystalSwitch_Long|$800000
+  STZ.b $11
+  LDA.b #$00 : STA.l HelixTempest_CrystalRefresh
+  RTL
+.first
+  LDA.b $11 : BNE .flip                 ; an existing refresh belongs to its original caller
+  LDA.b #$01 : STA.l HelixTempest_CrystalRefresh
+.flip
+  JML ExtraMasks_FlipCrystalSwitch_Long|$800000
+.already_hit
+  SEP #$20 : PLX
+.done
+  RTL
+.slot_bits
+  dw $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
+  dw $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
+}
+
+assert pc() <= $7C0000, "Tempest crystal helpers exceeded Bank $7B"
 pullpc

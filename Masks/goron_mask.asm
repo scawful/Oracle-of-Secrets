@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; Masks/goron_mask.asm — Goron Link Transformation Form (ID $0B, Bank $7B)
 ; ==============================================================================
-; Owns Bank $7B tail slice $7B:F020..$7B:FFFF (4,064 B) right after the
+; Owns Bank $7B tail slice $7B:F020..$7B:FF7F right after the
 ; 28 KiB 54-frame 4BPP sheet ($7B:8000..$7B:EFFF) and SP-7 palette ($7B:F000..F01F).
 ;
 ; Moveset & Gameplay:
@@ -1350,6 +1350,6 @@ D6HotFloor_Rects_C8:
   db $FF
 
 Goron_Bank7BEnd:
-print "Bank7B Goron Mask End:            ", pc, " (", dec($7C0000-pc()), " B free in Bank $7B, used ", dec(Goron_Bank7BEnd-Goron_Bank7BStart), " B)"
-assert pc() <= $7C0000, "Masks/goron_mask.asm exceeded Bank $7B ($7BF020..$7BFFFF)"
+print "Bank7B Goron Mask End:            ", pc, " (", dec($7BFF80-pc()), " B free before Tempest helpers, used ", dec(Goron_Bank7BEnd-Goron_Bank7BStart), " B)"
+assert pc() <= $7BFF80, "Goron Mask code crossed the Tempest crystal helpers at $7BFF80"
 pullpc
