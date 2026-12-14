@@ -1665,9 +1665,19 @@ Twinrova_BossExitRestoreLW:
 {
   LDA.b $A1 : BNE .normal
   LDA.b $A0 : CMP.b #$DB : BNE .normal
-    LDA.b #$00 : STA.l $7EF3CA
+    LDA.b #$00
     STA.l Twinrova_RetryContinue
     STA.l Twinrova_WarpPending
+    ; Spit-out: a fight won inside Eon Abyss ($7EF3CA == $40) leaves through the
+    ; existing room-$24 exit (UnderworldExitData row 52 -> OW $46, the lava-lands
+    ; parallel of Glacia). Link stays in the Abyss and keeps his GBC form. Way
+    ; back: OW $46 entrance $19 now opens the D5 lobby ($DB); leaving D5 to OW
+    ; $06 runs Twinrova_OnOverworldExit, which restores the Light World.
+    LDA.l $7EF3CA : CMP.b #$40 : BNE .restore_lw
+      LDA.b #$24 : STA.b $A0
+      BRA .normal
+.restore_lw
+    LDA.b #$00 : STA.l $7EF3CA
     LDA.w $02B2 : CMP.b #$06 : BNE .normal
       STZ.w $02B2
       LDA.b #$10 : STA.b $BC
