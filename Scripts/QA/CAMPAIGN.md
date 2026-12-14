@@ -130,6 +130,9 @@ python3 Scripts/QA/campaign_controls.py "$OUT" status
 ```
 
 Wait for the next ready picture and read its new frame before each send.
+Live status includes `current_form`, `small_keys` and `big_key_bits` for that
+picture. A missing observation is null. In D1, check that Link has returned
+from Minish (5) to normal (0) before lifting the key pot above the Lamp chest.
 For a pull switch, face it and hold A while moving away. For example,
 `a:6:0 a+down:20:4` keeps A held into the Down input, then releases both for
 four frames. The scripted runner, live controls and replay accept `a+up`,

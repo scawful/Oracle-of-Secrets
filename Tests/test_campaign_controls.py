@@ -107,6 +107,25 @@ class ControlsTest(unittest.TestCase):
         replay(fresh, [(path, receipt)], play.ACTIONS)
         self.assertEqual(runtime.inputs, fresh.inputs)
 
+    def test_live_status_reports_form_and_keys_at_the_displayed_frame(self):
+        controller = controls.Controls(self.out, play.ACTIONS)
+        published = controls.publish
+
+        def finish(out, state):
+            published(out, state)
+            controls.submit(out, state["timeline_frame"], [])
+
+        for frame, form, keys, big in ((80, 5, 0, 0), (90, 0, 1, 0x0200), (100, None, None, None)):
+            before = dict(timeline_frame=frame, image=f"frames/{frame:04d}.png", state={})
+            if form is not None:
+                before["observer"] = dict(flags=dict(current_form=form),
+                                          resources=dict(small_keys=keys, big_key_bits=big))
+            with patch.object(controls, "publish", side_effect=finish):
+                controller.take(self.run, before, time.monotonic() + 30)
+            state = json.loads((self.out / "controls.json").read_text())
+            self.assertEqual((state["timeline_frame"], state["current_form"], state["small_keys"],
+                              state["big_key_bits"]), (frame, form, keys, big))
+
     def test_idle_closes_without_input(self):
         runtime = RecordingRuntime()
         play.execute_loop(
