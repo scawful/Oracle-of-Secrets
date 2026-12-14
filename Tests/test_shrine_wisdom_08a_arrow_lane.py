@@ -28,9 +28,14 @@ Environment:
   LAKESNES_DIR          LakeSnes source tree (defaults to ~/src/hobby/lakesnes).
 
 Harness setup that a player does not do: showcase slot 1 SRAM, entrance $81 poke, room
-load via Module07 $15, the quadrant-1 camera poke after the pots are cleared, and
-selecting the bow in $0202. The pot clearing, walking, swimming and firing use controller
-inputs and the game's own collision.
+load via Module07 $15, placing Link (with the camera state a real entry leaves: whole-room
+limits in pair 2, follow thresholds, $AA = 0/2; see Emu._place) on the island and again at
+cols 34-35 after the pots are cleared, and selecting the bow in $0202. The pot clearing,
+walking, swimming and firing use controller inputs and the game's own collision.
+
+The camera checks guard against a placement that clamps the camera (the 2026-12-14 report
+of the switch hit under the bottom HUD came from a quadrant-only placement): the camera
+follows Link down the island stairs, and the east switch draws above the HUD (screen y 208).
 """
 from __future__ import annotations
 
@@ -53,6 +58,8 @@ ROOM_BX = (ROOM & 0x0F) << 9  # 0x1400
 ROOM_BY = (ROOM & 0xF0) << 5  # 0x1000
 LANE_CELLS = [(x, y) for y in (28, 29) for x in (37, 38, 45, 46)]
 PEG_STATE = 0x7EC172
+SWITCH_PX = (384, 224)  # east PegSwitch, sprite tile16 (24,14)
+HUD_TOP_Y = 208  # bottom HUD (BG3 row 26) starts at screen y 208
 
 BTN_B, BTN_Y, BTN_START, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_A = 0, 1, 3, 4, 5, 6, 7, 8
 
@@ -248,18 +255,40 @@ class Emu:
         return self.wait_playable(room=0x00CA)
 
     def _place(self, lx: int, ly: int, qx: int, qy: int, facing: int) -> None:
-        # Room $08A loads with single-quadrant scroll bounds: X fixed, Y may scroll +$10.
+        """Put Link at (lx, ly) in room $08A with the camera state a real entry leaves.
+
+        A real dungeon entry (Shrine entrance into $CA) writes the quadrant limits in pair 0
+        ($0600/$0604, $0608/$060C) and the whole-room limits in pair 2 ($0602/$0606 =
+        top..top+$110, $060A/$060E = left..left+$100). Underworld_HandleCamera ($02:BA31)
+        reads pair $A7 (vertical) and $A6 (horizontal); room $08A runs with $A6 = $A7 = 2,
+        so its camera follows Link through the whole room. The follow thresholds
+        $0618-$061E sit at camera + $78 (vertical) and camera + $80 (horizontal), as the
+        entrance load leaves them. $AA is 0 or 2, $A9 is 0 or 1.
+        """
         cx, cy = ROOM_BX + (qx << 8), ROOM_BY + (qy << 8)
-        cam_y = cy + (0x10 if (ly & 0xFF) >= 0x80 else 0)
+        mode_x, mode_y = self.r8(0x7E00A6), self.r8(0x7E00A7)
+        if mode_y == 2:
+            cam_y = min(max(ROOM_BY + ly - 0x70, ROOM_BY), ROOM_BY + 0x110)
+        else:
+            cam_y = min(max(ROOM_BY + ly - 0x70, cy), cy + 0x10)
+        cam_x = min(max(ROOM_BX + lx - 0x78, ROOM_BX), ROOM_BX + 0x100) if mode_x == 2 else cx
         self.w16(0x7E0022, ROOM_BX + lx)
         self.w16(0x7E0020, ROOM_BY + ly)
-        for a, v in ((0x7E0600, cy), (0x7E0602, cy), (0x7E0604, cy + 0x10), (0x7E0606, cy + 0x10),
-                     (0x7E0608, cx), (0x7E060A, cx), (0x7E060C, cx), (0x7E060E, cx),
-                     (0x7E00E0, cx), (0x7E00E2, cx), (0x7E00E6, cam_y), (0x7E00E8, cam_y)):
+        for a, v in ((0x7E0600, cy), (0x7E0602, ROOM_BY), (0x7E0604, cy + 0x10), (0x7E0606, ROOM_BY + 0x110),
+                     (0x7E0608, cx), (0x7E060A, ROOM_BX), (0x7E060C, cx), (0x7E060E, ROOM_BX + 0x100),
+                     (0x7E00E0, cam_x), (0x7E00E2, cam_x), (0x7E00E6, cam_y), (0x7E00E8, cam_y),
+                     (0x7E0618, (cam_y & 0x1FF) + 0x78), (0x7E061A, (cam_y & 0x1FF) + 0x7A),
+                     (0x7E061C, (cam_x & 0x1FF) + 0x80), (0x7E061E, (cam_x & 0x1FF) + 0x82)):
             self.w16(a, v)
         self.w8(0x7E00A9, qx)
-        self.w8(0x7E00AA, qy)
+        self.w8(0x7E00AA, 2 * qy)
         self.w8(0x7E002F, facing)
+
+    def camera(self) -> dict[str, int]:
+        """Room-local camera (BG2 scroll) and Link position, plus the scroll modes."""
+        return dict(cam_x=self.r16(0x7E00E2) - ROOM_BX, cam_y=self.r16(0x7E00E8) - ROOM_BY,
+                    x=self.r16(0x7E0022) - ROOM_BX, y=self.r16(0x7E0020) - ROOM_BY,
+                    mode_x=self.r8(0x7E00A6), mode_y=self.r8(0x7E00A7))
 
     def load_room_at(self, lx: int, ly: int, facing: int) -> dict[str, int]:
         qx, qy = int(lx >= 0x100), int(ly >= 0x100)
@@ -396,13 +425,16 @@ class ShrineWisdom08aArrowLaneTests(unittest.TestCase):
     def test_02_middle_island_arrow_hits_east_switch(self) -> None:
         e = self._fresh(0x0E8, 0xD8, 6)
         self._clear_island_pots(e)
-        # Stand at cols 34-35 with the quadrant-1 camera a player has there
-        # (X fixed at room+$100, Y scrolled to room+$10).
+        # Stand at cols 34-35 with the whole-room camera a player has there.
         e._place(0x110, 0xD8, 1, 0, 6)
         e.step(2, BTN_RIGHT)
         e.step(8)
         s = e.state()
         self.assertEqual((s["x"] - ROOM_BX, s["y"] - ROOM_BY), (0x110, 0xD8))
+        cam = e.camera()
+        self.assertLessEqual(SWITCH_PX[1] + 16 - cam["cam_y"], HUD_TOP_Y,
+                             f"east switch drawn under the bottom HUD: {cam}")
+        self.assertLess(SWITCH_PX[0] + 16 - cam["cam_x"], 256, f"east switch off screen: {cam}")
         peg0, peg1, hit, trace = self._fire_and_trace(e, proof="east_switch_hit.png")
         self.assertTrue(trace, "no arrow ancilla spawned")
         stuck = [t for t in trace if t[1] == ARROW_IN_WALL]
@@ -418,6 +450,24 @@ class ShrineWisdom08aArrowLaneTests(unittest.TestCase):
             self.assertTrue(stuck, "arrow never stopped")
             self.assertLess(stuck[0][2], 296, f"arrow should stop at the col-37 rim, got {stuck[0]}")
             self.assertEqual(stuck[0][3], 0x01)
+
+    def test_07_island_camera_follows_link_vertically(self) -> None:
+        # A real entry leaves room $08A in whole-room scroll ($A7 = 2): walking down the
+        # island stairs (cols 28-29) must scroll the camera with Link, not stop at a
+        # quadrant limit, and keep Link above the bottom HUD.
+        e = self._fresh(0x0E0, 0xD8, 2)
+        start = e.camera()
+        self.assertEqual((start["mode_x"], start["mode_y"]), (2, 2), f"room $08A scroll modes {start}")
+        trail = []
+        for _ in range(6):
+            e.step(8, BTN_DOWN)
+            trail.append(e.camera())
+        end = trail[-1]
+        self.assertGreaterEqual(end["y"] - start["y"], 0x20, f"Link did not walk down the stairs: {trail}")
+        self.assertGreaterEqual(end["cam_y"] - start["cam_y"], 0x20,
+                                f"camera did not follow Link vertically: {start} -> {trail}")
+        for c in trail:
+            self.assertLessEqual(c["y"] + 16 - c["cam_y"], HUD_TOP_Y, f"Link under the bottom HUD: {c}")
 
     def test_03_link_cannot_stop_on_lane_cells(self) -> None:
         e = self._fresh(0x0E8, 0xD8, 6)
