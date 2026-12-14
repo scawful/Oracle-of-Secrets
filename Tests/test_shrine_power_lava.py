@@ -133,6 +133,9 @@ class ShrinePowerLavaAndDungeonAnimBgTests(unittest.TestCase):
 
         # 1. Assemble Dungeons/shrine_power_lava.asm standalone at $698800
         lava_asm = """lorom
+!DISABLE_SPRITES = 0
+; Distinct sentinel for the Dodongo sheet pointer in this isolated remap test.
+KD_WakeSheet = $6A9000
 org $008000
 incsrc "Dungeons/shrine_power_lava.asm"
 """
@@ -164,6 +167,7 @@ Weather_FloorIndicatorSFX1:
         )
         refill_block = extract_block(ts_src, "Refill_MaybeSetHudDirty:", "pushpc")
         hud_asm = f"""lorom
+incsrc "Config/module_flags.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Core/symbols.asm"
 struct TimeState $7EE000
@@ -172,6 +176,10 @@ struct TimeState $7EE000
   .Speed:   skip 1
 endstruct
 org $348000
+; The isolated HUD fixture has no item graphics uploader.
+TradingQuest_NmiHudChr_Long:
+RocsCape_HudIconNmiUpload:
+  RTL
 {hud_block}
 {refill_block}
 TestRefillEntry:
@@ -251,6 +259,10 @@ TestRefillEntry:
                     sheet_addr,
                     f"Room ${rid:02X} must remap Sheet $5D to Capcom lava",
                 )
+
+            # The Dodongo chamber uses its own wake sheet for all three frames.
+            for sheet in (0x5D, 0x5E, 0x5F):
+                self.assertEqual(run_case(sheet, 1, 0, 0xC8), 0x6A9000)
 
             # Zero bleed onto Shrine of Courage ($53), Abyss volcanic rooms, D6, adjacent IDs, DW, outdoors, $1xx, !=$5D
             sentinel = 0xCCBBAA
