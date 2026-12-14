@@ -213,7 +213,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$AD` | 173 | `Sprite_LilyPad` | `$00` | — | `Any` | D4 / Lyra Sea ($90-$BF) | Lily Pad (Gust Jar Rideable) | Common OBJ tiles $42/$43/$52/$53/$7C/$7D uploaded in UW ($0AA4=$0A) and Lyra Sea ($90-$BF) |
 | `$AE` | 174 | `Sprite_SeaUrchin` | `$00` | — | `LW` | Any | Sea Urchin (Kalyxo) | Place on coastal/shallow water; warns on dry land in check_sprite_sheet_compat |
 | `$AE` | 174 | `Sprite_SeaUrchin` | `$00` | — | `Eon` | Any | Sea Urchin (Eon Abyss) | Auto-selected via WORLDFLAG != 0; place on coastal/shallow water |
-| `$AF` | 175 | `Sprite_Mineswitch` | `*` | — | `UW` | Any | Mineswitch (Channel Index) | Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode |
+| `$AF` | 175 | `Sprite_Mineswitch` | `*` | — | `UW` | Any | Mineswitch (Channel Index) | Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode; $08-$0E = Hammer stake (ch sub&7); $10-$16 = Goron roll bumper (ch sub&7); $1E = $87 express lever |
 | `$B0` | 176 | `Sprite_SwitchTrack` | `*` | — | `UW` | Any | Switch Track (Channel Index) | Parameterized subtype = SwitchRam channel paired with $AF Mineswitch; place directly on tiles $D0-$D3 |
 | `$B1` | 177 | `Sprite_Puffstool` | `$00` | `!Sub_Puffstool_Default` | `Any` | Any | Puffstool | Spawns spore cloud children (sub $01) when disturbed |
 | `$B1` | 177 | `Sprite_Puffstool` | `$01` | `!Sub_Puffstool_Spore` | `Any` | Any | Puffstool Spore (Projectile) | Dynamically spawned spore child; do not hand-place |
