@@ -47,8 +47,8 @@ endif
 ; enable (=1) alongside the yaze dw writer when a >255-tile $027 basin lands.
 !ENABLE_WATER_FILL_16BIT_COUNT       = 0
 ; D4 Living Water room-layout-coupled runtime hooks ($036/$037/$038/$045).
-; Pure Bank $6F mechanics/Boss/Baby/Quest code stays active; room hooks stay off until Wave 5 layouts land.
-!ENABLE_D4_LIVING_WATER_ROOMS       = 0
+; On since 2026-12-14 (scawful: "Living Water stays"; D4 owner claude-d4-owner-1214).
+!ENABLE_D4_LIVING_WATER_ROOMS       = 1
 !ENABLE_MINECART_CART_SHUTTERS       = 0
 ; Room97 Bombchu shutter gate: off since the D6 Rail Layout $97 (scawful 2026-12-01)
 ; has no north shutter; the handler asserts the old door set when enabled.

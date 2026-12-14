@@ -74,6 +74,12 @@
 | Dream_Courage | $7EF410 | $04 | TBD | TBD | Dream progress (Courage) | Core/sram.asm | 2026-01-23 (code) | Setter not located |
 | WaterGateStates_Room27 | $7EF411 | $01 | WaterGate_SetPersistenceFlag | TBD | Zora Temple water gate room | Dungeons/Collision/water_collision.asm | 2026-01-23 (code) | Bit 0 (room 0x27) |
 | WaterGateStates_Room25 | $7EF411 | $02 | WaterGate_SetPersistenceFlag | TBD | Zora Temple water grate room | Dungeons/Collision/water_collision.asm | 2026-01-23 (code) | Bit 1 (room 0x25) |
+| WaterGateStates_High | $7EF411 | $04 | D4Water hub | TBD | Dam high reservoir | Dungeons/d4_water_control.asm | 2026-12-09 (doc) | Bit 2 |
+| WaterGateStates_Latch | $7EF411 | $08 | D4Water hub | TBD | Dam latch | Dungeons/d4_water_control.asm | 2026-12-09 (doc) | Bit 3 |
+| WaterGateStates_Inlet | $7EF411 | $10 | D4Water hub | TBD | Spillway inlet `$037` | Dungeons/d4_water_control.asm | 2026-12-09 (doc) | Bit 4 — do not reuse |
+| WaterGateStates_Plug36 | $7EF411 | $20 | D4LivingWater | TBD | `$036` drained / `$12B` valve | Dungeons/d4_living_water.asm | 2026-12-09 (doc) | Bit 5 |
+| WaterGateStates_Raft36 | $7EF411 | $40 | D4LivingWater | TBD | `$036` raft weighted | Dungeons/d4_living_water.asm | 2026-12-09 (code) | Bit 6 — remapped off `$10` (was colliding with Inlet) |
+| WaterGateStates_CurrentCalmed | $7EF411 | $80 | D4LivingWater | TBD | `$038` sluice calm | Dungeons/d4_living_water.asm | 2026-12-09 (doc) | Bit 7 |
 | IntroState | $7EF39E | Value | TBD | TBD | Link's House intro sequence | Core/sram.asm | 2026-01-23 (code) | Value semantics TBD |
 | JournalState | $7EF39C | Value | TBD | TBD | Journal / story state | Core/sram.asm | 2026-01-23 (code) | Value semantics TBD |
 | ElderGuideStage | $7EF304 | Value | TBD | TBD | Village Elder map guidance stage | Core/sram.asm | 2026-01-24 (code) | Bits 0-3 stage; bit 6 pyramid icon |

@@ -326,6 +326,9 @@ def room_object_table(data: bytes, rooms: list[int]) -> int:
             ("AF A0 00 7E C9 25 00 F0 12 C9 37 00 F0 35", {0x25, 0x37}),
             ("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59", {0x25, 0x26, 0x37}),
             ("AF A0 00 7E C9 25 00 F0 0E C9 26 00 F0 31 C9 37 00 F0 50", {0x25, 0x26, 0x37}),
+            # Wave-5: + CMP #$0036 / BEQ .center_pool -> D4LivingWater_SelectRoom
+            ("AF A0 00 7E C9 25 00 F0 1C C9 26 00 F0 3F C9 37 00 F0 5E C9 36 00 F0 75",
+             {0x25, 0x26, 0x36, 0x37}),
         )
         for prefix, state_rooms in layouts:
             signature = bytes.fromhex(prefix)
@@ -350,12 +353,23 @@ def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
 
     legacy_prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59")
     oosr2_prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 0E C9 26 00 F0 31 C9 37 00 F0 50")
+    # Wave-5 living-water: same 25/26/37 handlers + CMP #$0036 / JML SelectRoom.
+    living_prefix = bytes.fromhex(
+        "AF A0 00 7E C9 25 00 F0 1C C9 26 00 F0 3F C9 37 00 F0 5E C9 36 00 F0 75"
+    )
     if data[disp:disp + len(legacy_prefix)] == legacy_prefix:
         prefix = legacy_prefix
         dam, res, spill = disp + 32, disp + 72, disp + 108
+        spill_jmp_original = bytes.fromhex("C2 20 4C 13 80")
     elif data[disp:disp + len(oosr2_prefix)] == oosr2_prefix:
         prefix = oosr2_prefix
         dam, res, spill = disp + 23, disp + 63, disp + 99
+        spill_jmp_original = bytes.fromhex("C2 20 4C 13 80")
+    elif data[disp:disp + len(living_prefix)] == living_prefix:
+        prefix = living_prefix
+        dam, res, spill = disp + 0x25, disp + 0x4D, disp + 0x71
+        # .original moved +5 bytes for the #$0036 compare/branch.
+        spill_jmp_original = bytes.fromhex("C2 20 4C 18 80")
     else:
         raise ValueError("kit floor ownership requires D4 state-specific room inspection")
 
@@ -379,17 +393,23 @@ def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
         or data[dam + 25:dam + 27] != bytes.fromhex("64 AD")
         or data[res:res + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 04 F0 0D")
         or data[spill:spill + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 10 D0 0D")
-        or data[spill + 23:spill + 28] != bytes.fromhex("C2 20 4C 13 80")
+        or data[spill + 23:spill + 28] != spill_jmp_original
     ):
         raise ValueError("kit floor ownership requires D4 state-specific room inspection")
 
     orig_37_p = snes_pc(table + 3 * 0x37)
     orig_37 = int.from_bytes(data[orig_37_p:orig_37_p + 3], "little")
-    return table, {
+    state = {
         0x25: [decode_ptr_load(dam + 12), decode_ptr_load(dam + 27)],
         0x26: [decode_ptr_load(res + 10), decode_ptr_load(res + 23)],
         0x37: [decode_ptr_load(spill + 10), orig_37],
     }
+    if prefix == living_prefix:
+        # Flooded $036 stays on the ROM table; drained is SelectRoom's table hit.
+        orig_36_p = snes_pc(table + 3 * 0x36)
+        orig_36 = int.from_bytes(data[orig_36_p:orig_36_p + 3], "little")
+        state[0x36] = [orig_36]
+    return table, state
 
 
 def floor_chars(base: bytes, rooms: list[int]) -> set[int]:

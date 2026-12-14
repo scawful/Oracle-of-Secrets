@@ -404,6 +404,7 @@ AbyssGbc_SyncStyle:
   LDA.l $7E0AA1 : TAX
   LDA.l $02811E,X : TAY
   JSL $00D337                      ; DecompressAnimatedUnderworldTiles
+  JSL AnimBg_UploadVramForceBlank  ; Dungeons/wall_profile_selector.asm (bank $44)
   ; Refresh WallSel dynamic tile_types ($7EFE00..$7EFEFF) across style boundaries
   ; so custom Slot-1 collision (e.g. D8 Aether Sandstone <-> $8C) swaps cleanly too.
   if defined("WALLSEL_GFX")

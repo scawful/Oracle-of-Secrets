@@ -248,49 +248,33 @@ The Zora Temple is the heart of the Sea Zora/River Zora conflict—a research fa
 - **Theme:** Deception, manufactured conflict, reconciliation
 - The Luminous Mirage represents how truth hides beneath surface appearances
 
-#### Key NPCs
-- **Zora Baby** (follower): Guides Link through the dungeon, triggers water gate and dam puzzle events
-- **Zora Princess** (mid-dungeon, after big key): Trapped NPC in a separate chamber. Play Song of Healing → receive Zora Mask → can now dive to complete dungeon
-- **D4 Crystal Maiden** (post-boss): Separate character from the princess. Identity TBD (another Zora, constrained by VRAM/sprite draw code considerations)
+#### Key NPCs (Layout A — 2026-12)
+- **Zora Baby** (follower): Water valves + emotional spine through the temple
+- **Pressure Warden** (`$046`): Midboss; opens the rescue climax
+- **River Protector** (`$046`): Song of Healing → **Zora Mask** (mask donor)
+- **Living Princess** (`$046`): Lives; stays with Baby; does **not** grant the mask
+- **D4 Crystal Maiden** (post-essence): Schism reveal — **Ridoyie writes `$0135`** (brief: AFS `d4_cohesion_maxq_2026-12-09/D4_MAIDEN_BRIEF_FOR_RIDOYIE.md`)
 
-#### Story Beats
-1. Meet Zora Baby at entrance (explains temple layout, becomes follower)
-2. Navigate water puzzles; Zora Baby triggers water gate/dam events
-3. Find evidence of the conspiracy (forged letters, stolen armor)
-4. Get big key, reach Princess's chamber (separate building on Zora River map)
-5. Play Song of Healing to free the princess → receive **Zora Mask**
-6. Use Zora Mask dive ability to complete the rest of the dungeon
-7. Defeat boss, maiden appears (not the princess)
-8. **Revelation delivered by maiden:** River Zoras were framed; Kydrog's pirates wore stolen scales
+#### Story Beats (Layout A)
+1. Outside `$1A4`: Sea Zora blame River (the lie). Enter `$028`; recruit Baby.
+2. Living water / valves; reach `$046` with **zero keys**.
+3. Defeat Warden; Protector Healing → **Zora Mask**; Princess alive (`$0C5`).
+4. Dive revisit; Rotunda `$12A` → Main Drain `$12B` → **Blue Mail**.
+5. Essence; maiden `$0135` schism reveal; `$1A6` homecoming (both home).
+6. Song of Storms (Abyss windmill) → Falls extras.
 
 #### Mid-Dungeon Reward: Zora Mask
-The Zora Mask is obtained mid-dungeon from the princess (not post-boss). This enables dive ability required to complete the dungeon.
+Granted by the **River Protector** after the Warden (Ridoyie’s protector beat, now shipped). Enables dive for the rest of the temple and Main Drain Blue Mail.
 
 #### Post-Dungeon Rewards
-- **Song of Storms** at Zora Falls: Unlocks waterfall secret (Blue Tunic)
+- **Blue Mail** in Main Drain `$12B` (Layout A; waterfall cave `$10B` is no longer the Mail chest)
+- **Song of Storms** opens Falls extras
 
 #### Gossip Stone Reference
 > "The Zora carved mirrors from crystal to walk between worlds freely. That freedom became our cage." (GS03)
 
-#### The Princess's Words (Mid-Dungeon, Message TBD)
-```
-Thank you, hero... The Song of Healing
-has freed me from this prison of ice.
-
-Take this mask. It holds the spirit of
-my people. With it, you can breathe
-beneath the waves as we do.
-
-The truth of what happened here...
-the maiden who guards the heart of
-this temple will tell you when the
-shadow is lifted.
-```
-
-*Note: The princess passes the lore responsibility to the maiden, keeping mid-dungeon and post-boss exposition separate.*
-
-#### The Maiden's Revelation (Post-Boss, Message 0x135)
-The D4 maiden (identity TBD) delivers the Kydrog conspiracy revelation after the boss is defeated. She explains that the River Zoras were framed — Kydrog's pirates wore scales torn from murdered Zoras to spark the schism.
+#### The Maiden's Revelation (Post-Essence, Message `$0135`)
+Ridoyie authors the speech. Required facts: mutual Sea/River fear; River protector kept the princess safe; Kydrog’s pirates staged the conflict with stolen Zora likeness/scales so the peoples would not unite; short Storms tip (not west-cliff Blue Mail).
 
 #### Connection to East Kalyxo
 - The revelation here sets up the reconciliation scene in East Kalyxo (post-D6)

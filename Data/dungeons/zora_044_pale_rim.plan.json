@@ -2,6 +2,7 @@
   "version": 1,
   "room": 68,
   "rom_sha256": "3b887b90c9167bc18cbec8783c4ae30282998e3ada461e0f5fb2187c6cc7cee9",
+  "DO_NOT_APPLY": "id 110 (0x6E) draws Nothing, not pale rim. Replaced privately with Rail 0x022 on review_all. See plans/044_nothing_to_rail.plan.json. This sentinel field also fails z3ed apply closed.",
   "edits": [
     {
       "op": "append",

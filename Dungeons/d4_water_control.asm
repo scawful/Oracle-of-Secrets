@@ -89,6 +89,7 @@ D4Water_SelectObjects:
   LDA.l $7E00A0 : CMP.w #$0025 : BEQ .dam
   CMP.w #$0026 : BEQ .reservoir
   CMP.w #$0037 : BEQ .spillway
+  CMP.w #$0036 : BEQ .center_pool
   .original
   LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
   LDA.l !D4Water_ObjectTable,X : STA.b $B7
@@ -129,6 +130,9 @@ D4Water_SelectObjects:
   .spill_open
   REP #$20
   JMP .original ; restore the original flooded room, not another water state
+  .center_pool
+  ; Tail-call living-water table ($036 drained when Plug36 bit set).
+  JML D4LivingWater_SelectRoom
 
 }
 
@@ -318,6 +322,9 @@ assert pc() == D4Water26High+$1BB-$F-6
 D4Water25Low:  incbin "Dungeons/generated/d4_water/25-low.bin"
 D4Water25High: incbin "Dungeons/generated/d4_water/25-high.bin"
 D4Water37Closed: incbin "Data/Rooms/d4_water/37-closed.bin"
+D4Water36Drained:
+  assert filesize("Data/Rooms/d4_water/36-drained.bin") == $14B
+  incbin "Data/Rooms/d4_water/36-drained.bin"
 assert D4HubContactsBound == 1, "Enabled D4 hub requires generated accepted contacts"
 ; Same existing state/save/reload operations, now owned by completed manual04.
 ; D0/DBR7E, M8 entry, A/X scratch; both callers restore their own entry status.

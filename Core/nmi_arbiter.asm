@@ -233,7 +233,7 @@ NmiArbiter_Mode17Bytes:
   dw 2048                               ; $06 ZSCustomOverworld NMI_UpdateChr_Bg2HalfAndAnimated
   dw 2048                               ; $07 NMI_UpdateLoadLightWorldMap
   dw 1024                               ; $08 NMI_UpdateBG2Left
-  dw 1024, 1024, 1024, 4096, 4096       ; $09..$0D BGChar / Subscreen halves ($0C/$0D = 4096 B)
+  dw 4096, 4096, 1024, 4096, 4096       ; $09..$0D BGChar3&4/5&6 (4096 B), BGCharHalf (1024 B), Subscreen (4096 B)
   dw 4096, 4096, 4096, 4096             ; $0E..$11 BGChar0..3 (MirrorWarp 4096 B each)
   dw 2048, 2048, 2048                   ; $12..$14 ObjChar0/2/3 (2048 B each)
   dw 2048                               ; $15 NMI_UploadDarkWorldMap

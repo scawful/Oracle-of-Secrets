@@ -12,11 +12,13 @@
 ;     Aqueduct ($0038) [A] Sluice Lever toggles !D4Water_CurrentCalmed ($80),
 ;     calming Connected River currents across $0038 -> $0037 -> $0036 in-place.
 ;   System B (Controllable Drain Plugs + Cistern):
-;     WaterGateStates ($7EF411):
-;       $10 (!D4Water_Raft36Weighted): $036 sunken raft resting on weight switch ($0642=1)
-;       $20 (!D4Water_Plug36Drained):  $036 Center Pool drained via [A]-pull plug
-;       $40 (!D4Water_Plug26Drained):  reserved Cistern plug bit
-;       $80 (!D4Water_CurrentCalmed):  Connected River sluice calm bit ($038 lever)
+;     WaterGateStates ($7EF411) — D4 living-water nibble (low bits owned by dam hub):
+;       $01/$02/$04/$08 = Room27 / Room25 / High / Latch  (d4_water_control.asm)
+;       $10 (!D4Water_Inlet)        = Spillway inlet (d4_water_control) — DO NOT reuse
+;       $20 (!D4Water_Plug36Drained)= $036 Center Pool drained via [A]-pull plug (+ $12B valve)
+;       $40 (!D4Water_Raft36Weighted)= $036 sunken raft on weight switch ($0642=1)
+;            was wrongly $10 (collided with Inlet); Plug26 cistern deferred (no free bit)
+;       $80 (!D4Water_CurrentCalmed)= Connected River sluice calm bit ($038 lever)
 ;
 ; Also hosts Zora Baby Act 1 persistence/diving-bubble OAM, OW $1E/$90 Zora Quest
 ; dialogue stages ($01A4-$01A6 placeholders), and D4Warden helpers to save Bank $2C.
@@ -24,9 +26,9 @@
 
 !D4_LIVING_WATER_DEFINED = 1
 
-!D4Water_Raft36Weighted  = $10
+!D4Water_Raft36Weighted  = $40
 !D4Water_Plug36Drained   = $20
-!D4Water_Plug26Drained   = $40
+; !D4Water_Plug26Drained deferred — $40 reassigned to Raft (Inlet owns $10).
 !D4Water_CurrentCalmed   = $80
 
 !D4LW_SeaCurrentDir      = $7E0AB9
@@ -46,10 +48,13 @@ D4LivingWater_Bank6FStart:
 ; Table-driven alternative room object streams by WaterGateStates ($7EF411).
 ; Record format (7 bytes): dw room_id : db flag_mask, flag_expect : dl stream_ptr
 ; Terminated by dw $FFFF.
-; Room stream binary Data/Rooms/d4_water/36-drained.bin is deferred with Wave 5
-; room layout work; table remains empty ($FFFF) until room layouts land.
+; $036 drained stream: Data/Rooms/d4_water/36-drained.bin (Wave 5 Layout A:
+; live flooded minus 11 L1 C9/D9; east-canal C8×5 + FB1@(30,35) kept).
 ; ---------------------------------------------------------
 D4LivingWater_RoomStateTable:
+  dw $0036
+  db !D4Water_Plug36Drained, !D4Water_Plug36Drained
+  dl D4Water36Drained
   dw $FFFF
 
 ; ---------------------------------------------------------
@@ -144,8 +149,8 @@ D4DiveZone_Table:
   dw $0037, $0040, $0138, $0118, $01C8 : db ($30|!D4DZ_KIND_UNDERCURRENT), !D4Water_CurrentCalmed
   ; $0044 Covered Dive Deck Overhead Curtain (x=42..47, y=44..57 -> $0150..$0180, $0160..$01CE)
   dw $0044, $0148, $0188, $0160, $01CE : db !D4DZ_KIND_CURTAIN, $00
-  ; $0045 Aqueduct Overhead Bridge Curtain (x=29..32, y=14..29 -> $00E8..$0108, $0070..$00F0)
-  dw $0045, $00E8, $0108, $0070, $00F0 : db !D4DZ_KIND_CURTAIN, $00
+  ; $0045 Option B southeast dive curtain (tile x=30..43, y=40..51).
+  dw $0045, $00F0, $0160, $0140, $01A0 : db !D4DZ_KIND_CURTAIN, $00
   dw $FFFF
 
 ; ---------------------------------------------------------
@@ -507,6 +512,11 @@ D4LivingWater_Tick:
     LDA.l WaterGateStates : AND $01,S : BNE .zone_calmed_pop
     PLA
   .zone_active
+    ; Surface swimmers can steer along masonry and line up with the west stair.
+    LDA.b $A0 : CMP.b #$37 : BNE .latch_current
+    LDA.b $EE : CMP.b #$01 : BNE .latch_current
+    JSR D4LivingWater_SpillwaySheltered : BCS .clear_current
+  .latch_current
     LDA.l D4LivingWater_CurrentZones+10,X
     STA.l !D4LW_SeaCurrentDir
     SEP #$30
@@ -632,6 +642,32 @@ D4LivingWater_Tick:
   REP #$30
   PLD : PLB : PLY : PLX : PLA : PLP
   RTL
+}
+
+; Room $37 surface swim only. Check both rows on the west edge after
+; the two-pixel push in ZoraSwim_ApplySeaCurrent. C=1 for solid wall.
+; M8/X16, D=0. Preserves the zone index X. Uses Y and scratch $04.
+D4LivingWater_SpillwayWallAhead:
+{
+  PHX
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0002 : AND.w #$01FF : LSR #3 : STA.b $04
+  LDY.w #$0008
+  .probe
+  TYA : CLC : ADC.b $02 : AND.w #$01F8 : ASL #3
+  ORA.b $04 : TAX
+  SEP #$20
+  LDA.l $7F3000,X
+  CMP.b #$01 : BEQ .wall
+  CMP.b #$02 : BEQ .wall
+  CPY.w #$000F : BEQ .open
+  LDY.w #$000F
+  REP #$20
+  BRA .probe
+.open
+  PLX : CLC : RTS
+.wall
+  PLX : SEC : RTS
 }
 
 ; =========================================================
@@ -1002,6 +1038,11 @@ DiveGate_Room45_Tick:
   LDA.b $4B : CMP.b #$0C : BNE .exit
     STZ.b $4B
 .exit
+  ; Map A at (37,50) is the solid floor at the foot of the new stair.
+  ; The original room has shallow water ($09) here. Keep its own collision.
+  LDA.w $2CA5 : BNE .restore
+  JSR D4Sluice_Tick
+.restore
   REP #$30
   PLA : PLY : PLX
   PLD : PLP : PLB
@@ -1145,6 +1186,234 @@ SeaUrchin_D4_F1Bot:
 SeaUrchin_D4_GfxEnd:
 assert SeaUrchin_D4_GfxEnd-SeaUrchin_D4_GfxStart == $0100, "SeaUrchin D4 GFX must be 256 bytes (2 x 16x16)"
 assert (SeaUrchin_D4_GfxStart>>16) == ((SeaUrchin_D4_GfxEnd-1)>>16), "SeaUrchin D4 DMA source crossed bank"
+
+; Called inside the active $37 current zone (local X >= $0030), on layer 1.
+; The stair climbs at (97,296) and returns to the water at (104,302).
+; C=1 suppresses this tick's push. Keep the existing wall probes everywhere else.
+D4LivingWater_SpillwaySheltered:
+{
+  REP #$20
+  LDA.b $00 : CMP.w #$0070 : BCS .check_wall
+  LDA.b $02 : CMP.w #$0120 : BCC .check_wall
+              CMP.w #$0138 : BCS .check_wall
+  SEP #$20
+  SEC : RTS
+.check_wall
+  ; Swimmers coast past the northwest corner of the southern rock as they turn.
+  ; Keep a body-width of shelter here, then let the current take over again.
+  LDA.b $00 : CMP.w #$0098 : BCC .ordinary_banks
+              CMP.w #$00B9 : BCS .ordinary_banks
+  LDA.b $02 : CMP.w #$0180 : BCC .ordinary_banks
+              CMP.w #$01B1 : BCS .ordinary_banks
+  SEP #$20
+  LDA.b $F0 : BIT.b #$09 : BEQ .ordinary_16
+  SEC : RTS
+.ordinary_16
+  REP #$20
+.ordinary_banks
+  LDA.b $02 : CMP.w #$0190 : BCC .normal_wall
+  SEP #$20
+  ; The same southern masonry is present with the inlet open or closed.
+  ; Link may swim east along the shore, or press into the bank diagonally.
+  LDA.b $F0 : AND.b #$0F : CMP.b #$01 : BEQ .south_bank
+  BIT.b #$04 : BNE .south_bank     ; Down or Down-diagonal
+  AND.b #$08 : BEQ .west_wall                   ; Up or Up-diagonal
+
+  PHX
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0010 : LSR #3 : STA.b $04
+  LDA.b $02 : CLC : ADC.w #$0010 : JSR .east_probe
+  BCS .finish_probe
+  LDA.b $02 : CLC : ADC.w #$0018 : JSR .east_probe
+  BRA .finish_probe
+
+.south_bank
+  PHX
+  REP #$20
+  LDA.b $02 : CLC : ADC.w #$0018 : AND.w #$01F8 : ASL #3 : STA.b $04
+  LDA.b $00 : SEC : SBC.w #$0002 : LSR #3 : ORA.b $04 : TAX
+  JSR .solid
+  BCS .finish_probe
+  LDA.b $00 : CLC : ADC.w #$0010 : LSR #3 : ORA.b $04 : TAX
+  JSR .solid
+
+.finish_probe
+  PLX
+  SEP #$20
+  BCC .west_wall
+  RTS
+
+.normal_wall
+  SEP #$20
+.west_wall
+  JMP D4LivingWater_SpillwayWallAhead
+
+.east_probe
+  AND.w #$01F8 : ASL #3 : ORA.b $04 : TAX
+.solid
+  SEP #$20
+  LDA.l $7F3000,X
+  CMP.b #$01 : BEQ .found
+  CMP.b #$02 : BEQ .found
+  REP #$20 : CLC : RTS
+.found
+  REP #$20 : SEC : RTS
+}
+
+; Room $045 only, from DiveGate_Room45_Tick.exit. DB=$7F, D=0, X/Y 16.
+; P, A, X and Y already saved by that caller. Preserve the two scratch words.
+D4Sluice_Tick:
+{
+  REP #$30
+  LDA.b $00 : PHA
+  LDA.b $02 : PHA
+  SEP #$20
+  JSR D4Sluice_AdjustWaterHop
+  LDA.l $7E0AAB : BNE .diving
+  LDA.l $7E0345 : BNE .swimming
+  LDX.w #$0000
+  LDA.b #$02 : BRA .check
+.swimming
+  LDX.w #D4Sluice_Swim-D4Sluice_Dry
+  LDA.b #$08 : BRA .check
+.diving
+  LDX.w #D4Sluice_Dive-D4Sluice_Dry
+  LDA.b #$00
+.check
+  ; Fixed stair cheek is $02 dry, $08 for swimmers, $00 for divers.
+  CMP.w $2BE7 : BEQ .done
+  STX.b $00
+  LDA.l $7E0AAB : BEQ +
+    LDA.b #$02
+  +
+  STA.w $2AA7 : STA.w $2AA8 ; north face of the Fairy alcove (39..40,42)
+  LDX.w #$0000
+  LDY.w #$0B23 ; x35, y44
+.next_row
+  LDA.b #$0E : STA.b $02
+.cell
+  REP #$21
+  LDA.l D4Sluice_CellClasses,X : AND.w #$00FF
+  ADC.b $00
+  PHX : TAX
+  LDA.l D4Sluice_Dry,X
+  PLX
+  SEP #$20
+  CMP.b #$FF : BEQ + ; native lift owns the Fairy pot before and after pickup
+    STA.w $2000,Y
+  +
+  XBA : STA.w $3000,Y
+  INX : INY
+  DEC.b $02 : BNE .cell
+  CPX.w #$0054 : BEQ .done
+  REP #$21 : TYA : ADC.w #$0032 : TAY : SEP #$20
+  BRA .next_row
+.done
+  REP #$20
+  PLA : STA.b $02
+  PLA : STA.b $00
+  SEP #$20
+  RTS
+}
+
+D4Sluice_AdjustWaterHop:
+{
+  ; Native recoil has just started. Never retune a running recoil or grapple.
+  LDA.b $5D : CMP.b #$06 : BNE .done
+  LDA.b $46 : CMP.b #$10 : BNE .done
+  LDA.b $4D : CMP.b #$01 : BNE .done
+  LDA.l $7E044A : CMP.b #$02 : BNE .done
+  LDA.l $7E0AAB : ORA.b $24 : BNE .done
+  LDA.b $29 : CMP.b #$24 : BEQ .vertical
+  CMP.b #$20 : BNE .done
+  LDA.l $7E037B : BEQ .done ; horizontal native entry only
+  REP #$20
+  LDA.b $22 : AND.w #$01FF : CMP.w #$0118 : BCC .done16
+  CMP.w #$0179 : BCS .done16
+  LDA.b $20 : AND.w #$01FF : CMP.w #$0158 : BCC .done16
+  CMP.w #$0179 : BCS .done16
+  SEP #$20
+  LDA.b $28 : CMP.b #$1C : BEQ .east
+  CMP.b #$E4 : BNE .done
+  LDA.b #$E8 : BRA .horizontal
+.east
+  LDA.b #$18
+.horizontal
+  STA.b $28
+  BRA .set_wet
+.done16
+  SEP #$20
+.done
+  RTS
+.vertical
+  ; Link must straddle the existing four-cell south stair (x36..39/y46..49).
+  REP #$20
+  LDA.b $22 : AND.w #$01FF : CMP.w #$0120 : BCC .done16
+  CMP.w #$0131 : BCS .done16
+  LDA.b $20 : AND.w #$01FF : CMP.w #$016C : BCC .done16
+  CMP.w #$017C : BCS .done16
+  SEP #$20
+  LDA.b $27 : CMP.b #$18 : BEQ .leave
+  CMP.b #$E8 : BNE .done
+  LDA.l $7E037B : BEQ .done
+  LDA.b #$F0 : STA.b $27
+.set_wet
+  LDA.b #$01 : STA.l $7E0345
+  BRA .short_arc
+.leave
+  LDA.l $7E0345 : BNE .done ; native dry exit cleared its own water state
+  LDA.b #$10 : STA.b $27
+.short_arc
+  LDA.b #$18 : STA.b $29 : STA.l $7E02C7
+  RTS
+}
+
+D4Sluice_CellClasses:
+  db $00,$02,$04,$04,$06,$06,$04,$04,$02,$02,$04,$04,$02,$00
+  db $04,$04,$08,$08,$0A,$0A,$08,$08,$04,$04,$08,$08,$04,$04
+  db $04,$0C,$0E,$0E,$10,$0A,$08,$08,$04,$04,$08,$08,$04,$04
+  db $02,$0C,$08,$08,$12,$08,$08,$08,$08,$08,$08,$08,$08,$02
+  db $02,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$08,$02
+  db $00,$14,$16,$16,$14,$02,$02,$02,$02,$02,$02,$02,$02,$00
+D4Sluice_Dry:
+  db $09,$1C
+  db $09,$1C
+  db $27,$1C
+  db $FF,$1C
+  db $08,$1C
+  db $27,$1C
+  db $02,$1C
+  db $00,$1C
+  db $02,$1C
+  db $02,$1C
+  db $03,$03
+  db $00,$0A
+D4Sluice_Swim:
+  db $09,$1C
+  db $02,$02
+  db $27,$02
+  db $FF,$02
+  db $08,$08
+  db $27,$02
+  db $02,$08
+  db $00,$08
+  db $02,$02
+  db $08,$08
+  db $03,$03
+  db $00,$0A
+D4Sluice_Dive:
+  db $09,$1C
+  db $02,$1C
+  db $27,$1C
+  db $FF,$1C
+  db $00,$1C
+  db $00,$1C
+  db $02,$1C
+  db $00,$1C
+  db $00,$1C
+  db $00,$1C
+  db $02,$1C
+  db $02,$1C
 
 D4LivingWater_Bank6FEnd:
 assert pc() <= $6FD000, "Dungeons/d4_living_water.asm exceeded Bank $6F WSR3 reservation ($6FD000)"

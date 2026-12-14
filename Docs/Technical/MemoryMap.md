@@ -48,14 +48,14 @@ The following blocks were marked "unused" in vanilla ALTTP but are now utilized 
 | Address  | Label     | Description                                                        | Verified |
 |----------|-----------|--------------------------------------------------------------------|----------|
 | `$7EF410` | `Dreams`  | Bitfield tracking collection of three Dreams (`.cpw`: Courage, Power, Wisdom). | ✓        |
-| `$7EF411` | `WaterGateStates` | Bitfield for Zora Temple water gate persistence (bit0=room 0x27, bit1=room 0x25). | ✓        |
+| `$7EF411` | `WaterGateStates` | Zora Temple water bitfield: `$01` rm27, `$02` rm25, `$04` High, `$08` Latch, `$10` Inlet `$037`, `$20` Plug36 drained, `$40` Raft36, `$80` CurrentCalmed. | ✓        |
 | `$7EF412` | `TravelSpotsVisited` | Bird Travel destinations visited (bit i = LoadTransport_screen_id entry i: $00,$0B,$06,$10,$1E,$38,$2F,$36). Set on area load; read only when `!ENABLE_MENU_MAP_TRAVEL`. | ✓        |
 
 > **💡 Usage Notes:**
 > - **Scrolls** (`$7EF398`): One scroll per dungeon (7 total). Bitfield format: `.dgi zktm` where each letter represents a dungeon (m=Mushroom Grotto, t=Tail Palace, k=Kalyxo Castle, z=Zora Temple, i=Glacia Estate, g=Goron Mines, d=Dragon Ship).
 > - **MagicBeanProg** (`$7EF39B`): Tracks multi-day growth cycle with bitfield `.dts fwpb` (b=bean planted, w=watered, p=pollinated, f=first day, s=second day, t=third day, d=done).
 > - **Dreams** (`$7EF410`): Similar to vanilla Pendants, tracks three key collectibles. Bitfield: `.cpw` (c=Courage, p=Power, w=Wisdom).
-> - **WaterGateStates** (`$7EF411`): Water gate persistence flags. Bit 0 = room 0x27, bit 1 = room 0x25.
+> - **WaterGateStates** (`$7EF411`): Dam hub `$01/$02/$04/$08/$10` + living-water `$20` Plug36 / `$40` Raft36 / `$80` CurrentCalmed (see Flag_Ledger). Raft was remapped off `$10` (Inlet).
 
 ### SRAM Address Contradictions (Source File Notes)
 
@@ -170,7 +170,7 @@ This section details the layout of the save file memory.
 | `$7EF39C` | `JournalState`    | The current state of the player's journal.                              |
 | `$7EF39E` | `StoryState`      | State machine for Link's House intro sequence (0=Telepathy, 1=WakeUp, 2=End). |
 | `$7EF410` | `Dreams`          | A bitfield tracking the collection of the three "Dreams" (Courage, Power, Wisdom). |
-| `$7EF411` | `WaterGateStates` | Bitfield for Zora Temple water gate persistence (bit0=room 0x27, bit1=room 0x25). |
+| `$7EF411` | `WaterGateStates` | Zora Temple water bitfield (`$01`–`$80`; see Flag_Ledger / table above). |
 | `$7EF412` | `TravelSpotsVisited` | Bitfield of visited bird Travel destinations (one bit per bird spot). |
 | `$7EF347` | `ZoraMask`        | Flag indicating if the player has obtained the Zora Mask.                |
 | `$7EF348` | `BunnyHood`       | Flag indicating if the player has obtained the Bunny Hood.               |
