@@ -501,6 +501,32 @@ class CompiledOldManGoldstarTests(unittest.TestCase):
             hit = r._run_until(lambda: ((r.cpu.k << 16) | r.cpu.pc) in {spin_stop, launch_stop}, 100)
             self.assertEqual(hit, exp_stop, f"btn={btn_id} f0={f0:#x} f2={f2:#x}")
 
+    def test_goldstar_gfx_transfer_preserves_hookshot_buffer(self) -> None:
+        # Goldstar -> Hookshot switch: the Hookshot's four orientation tiles live
+        # at $7E9AC0..$7E9BBF. The Goldstar head is drawn from $7EA180 and the NMI
+        # uploader streams handle + chain straight from ROM, so the per-frame
+        # transfer must queue the handle and leave the Hookshot buffer untouched
+        # (Dec 12 fix 7c3bac15 on codex/quests-1212; master wrote 4x64 B here).
+        r = self._runner()
+        transfer = r.sym("LinkItem_BallChain_GfxTransfer")
+        art = bytes(range(256))
+        for direction in (0, 2, 4, 6):
+            with self.subTest(direction=direction):
+                r.ram[:] = bytes(len(r.ram))
+                r.reset_cpu()
+                for i, value in enumerate(art):
+                    r.put(0x7E9AC0 + i, value)
+                r.put(0x2F, direction)
+                r.call_jsl(transfer, db=transfer >> 16, m8=True, x8=True)
+                handle = r.sym("GFX_D6C0" if direction >= 4 else "GFX_D6A0")
+                self.assertEqual(
+                    bytes(r.get(0x7E9AC0 + i) for i in range(256)), art,
+                    "Hookshot tile buffer $7E9AC0..$7E9BBF overwritten",
+                )
+                self.assertEqual(r.get(0x7F5F26), 1)  # Goldstar_NmiPending
+                self.assertEqual(r.get(0x7F5F27) | (r.get(0x7F5F28) << 8), handle & 0xFFFF)
+                self.assertEqual(r.cpu.db, transfer >> 16, "DBR must be preserved")
+
 
 if __name__ == "__main__":
     unittest.main()

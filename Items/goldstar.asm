@@ -137,25 +137,17 @@ endif
 ;; 22D520
 LinkItem_BallChain_GfxTransfer:
 {
-    PHB
-    ; Check link direction
+    ; Goldstar's head comes from $7EA180 (TransferGFXinRAM, pattern $4A).
+    ; Keep the Hookshot's four orientation tiles at $7E9AC0..$7E9BBF intact.
+    ; The NMI uploader reads both the chain and the selected handle from ROM.
     LDA $2F : CMP #$04 : BEQ .transfer_gfx_sideways
               CMP #$06 : BEQ .transfer_gfx_sideways
-      REP #$30
-      ; Asar/z3asm encode `MVN dst, src`; copy 64 B from Bank $2B ROM to Bank $7E WRAM.
-      LDA #$003F : LDX #GFX_D600 : LDY #$9AC0
-      MVN $7E, $2B
-      LDA #$003F : LDX #GFX_D640 : LDY #$9B40
-      MVN $7E, $2B
-      PLB :        LDA #GFX_D6A0 : BRA .queue_nmi
+    REP #$20
+    LDA.w #GFX_D6A0 : BRA .queue_nmi
 
   .transfer_gfx_sideways ; $22D553
-    REP #$30
-    LDA #$003F : LDX #GFX_D600 : LDY #$9B00
-    MVN $7E, $2B
-    LDA #$003F : LDX #GFX_D640 : LDY #$9B80
-    MVN $7E, $2B
-    PLB :        LDA #GFX_D6C0
+    REP #$20
+    LDA.w #GFX_D6C0
 
   .queue_nmi
     ; Stage 64B VRAM ($41E0 handle + $40E0 chains) through VBlank NMI instead

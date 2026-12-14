@@ -455,19 +455,26 @@ class AuditW4P1P2Tests(unittest.TestCase):
             self.assertEqual(c.get(0x0305), 0xA5, f"Menu_Exit clobbered $0305 on slot {item_slot:#x}!")
             self.assertEqual(c.get(0x020B), 0x00)
 
-    def test_s3_08_goldstar_mvn_64b_no_gfx_net_overflow(self) -> None:
-        """lakesnes-indicative pending Mesen confirmation."""
-        c = self._cpu()
-        for i in range(32):
-            c.put(0x7E9BC0 + i, 0xCC)
-        c.put(LINK_DIR, 0x04)
-        c.call("LinkItem_BallChain_GfxTransfer", long_call=True)
+    def test_s3_08_goldstar_transfer_leaves_hookshot_buffer_and_gfx_net(self) -> None:
+        """lakesnes-indicative pending Mesen confirmation.
 
-        d600_pc = lorom_pc(self._sym("GFX_D600"))
-        d640_pc = lorom_pc(self._sym("GFX_D640"))
-        self.assertEqual(bytes(c.ram[0x9B00:0x9B40]), self.rom_bytes[d600_pc : d600_pc + 64])
-        self.assertEqual(bytes(c.ram[0x9B80:0x9BC0]), self.rom_bytes[d640_pc : d640_pc + 64])
-        self.assertEqual(bytes(c.ram[0x9BC0:0x9BE0]), b"\xCC" * 32, "MVN must not spill 65th byte into GFX_NET!")
+        The Goldstar head comes from $7EA180 and the NMI uploader streams the
+        handle and chain from ROM, so the transfer no longer copies into the
+        Hookshot tile buffer $7E9AC0..$7E9BBF (Dec 12 fix 7c3bac15). Both that
+        buffer and GFX_NET ($7E9BC0..) must stay untouched in every direction.
+        """
+        c = self._cpu()
+        art = bytes(range(256))
+        for direction in (0x00, 0x02, 0x04, 0x06):
+            c.clear_ram()
+            for i, value in enumerate(art):
+                c.put(0x7E9AC0 + i, value)
+            for i in range(32):
+                c.put(0x7E9BC0 + i, 0xCC)
+            c.put(LINK_DIR, direction)
+            c.call("LinkItem_BallChain_GfxTransfer", long_call=True)
+            self.assertEqual(bytes(c.ram[0x9AC0:0x9BC0]), art, f"Hookshot buffer overwritten (dir {direction:#x})")
+            self.assertEqual(bytes(c.ram[0x9BC0:0x9BE0]), b"\xCC" * 32, f"GFX_NET touched (dir {direction:#x})")
 
     def test_s3_09_ocarina_error_beeps_restore_bgm_duck(self) -> None:
         """lakesnes-indicative pending Mesen confirmation."""
