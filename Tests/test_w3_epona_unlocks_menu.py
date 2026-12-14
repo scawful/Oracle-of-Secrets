@@ -51,6 +51,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
 from build_receipt import EXCLUDED_DIRS, SOURCE_DIRS  # noqa: E402
 from check_org_overlap import extract_slices as _extract_org_slices, snes_to_lorom_pc as _snes_to_lorom_pc  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 
 
 def stage_test_build_sources(root: Path, destination: Path) -> None:
@@ -546,6 +547,30 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
                 if log_path is not None and log_path.is_file()
                 else ""
             )
+        elif oosx_t._detect_native_ow_revision(BASE_ROM) == 5:
+            # Revision5 base: the ordinary native-overworld stage refuses it
+            # (lyra_native_loaders.py "Ordinary Build requires the installed
+            # revision3 or revision4 special-overworld format"). Build through
+            # the shared harness, which binds a .yazeproj copy and passes
+            # --experimental-page-tile16 like build_rom.sh (row 573, d5fa38ade).
+            asar = shutil.which("asar")
+            if not asar:
+                raise unittest.SkipTest("asar not found on PATH")
+            rom = cls._tmp_path / "oos168x.sfc"
+            sym_path = rom.with_suffix(".sym")
+            stdout, shadow, shadow_td = oosx_t._shadow_assemble(
+                BASE_ROM, rom, sym_path, asar, str(Z3ED_BIN)
+            )
+            cls.addClassCleanup(shadow_td.cleanup)
+            cls._build_stdout = stdout
+            cls._work_dir = shadow
+            cls._sym_path = sym_path
+            cls._build_log_path = cls._tmp_path / "asar_build.log"
+            cls._build_log_path.write_text(stdout, encoding="utf-8")
+            cls._build_receipt_path = None
+            cls._explicit_build_log = False
+            cls._explicit_build_receipt = False
+            cls._rom = rom.read_bytes()
         else:
             work = cls._tmp_path / "src"
             stage_test_build_sources(ROOT, work)
@@ -702,19 +727,31 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         floor_hide = self._labels["Oracle_FloorIndicator_Hide_Impl"]
         self.assertEqual(floor_hide >> 16, 0x2E)
 
+        # Shadow builds record sources under a scratch prefix; rewrite it to
+        # repo-relative paths so the overlap checks match their source-keyed
+        # allowlists (e.g. check_zscream_overlap OWNED_REGIONS
+        # ".cache/special_overworld_native_data.asm") the way a repo build
+        # does. Same step as test_oosx_stage_a_expansion (row 573).
+        zs_sym = self._tmp_path / "zscream_norm.sym"
+        zs_sym.write_text(
+            oosx_t._normalize_sym_source_files(
+                self._sym_path.read_text(encoding="utf-8", errors="replace"), ROOT
+            ),
+            encoding="utf-8",
+        )
         checks = [
             [
                 sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"),
-                "--symbols", str(self._sym_path),
+                "--symbols", str(zs_sym),
                 "--map", str(self._work_dir / "Core/ZS ROM MAP.txt"),
             ],
             [
                 sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"),
-                "--symbols", str(self._sym_path),
+                "--symbols", str(zs_sym),
             ],
             [
                 sys.executable, str(ROOT / "Scripts/Build/check_org_overlap.py"),
-                "--symbols", str(self._sym_path),
+                "--symbols", str(zs_sym),
                 "--root", str(self._work_dir),
             ],
         ]
