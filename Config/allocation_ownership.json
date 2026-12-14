@@ -7991,6 +7991,29 @@
       }
     },
     {
+      "id": "consumable_banana_award_wram_7f57ff",
+      "owner": "Consumable harvest banana award timer",
+      "space": "wram",
+      "base": 8345599,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile frame countdown; high bit means pending native item-art upload.",
+      "reset": "Cleared by consumable harvest on area change, interior entry, reload and award expiry.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "anchors": [
+        "ConsumableHarvest_Award   = $7F57FF"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "ConsumableHarvest_Award",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "pig_moblin_nmi_wram_7f57fc",
       "owner": "Pig Moblin NMI VRAM streamer cache ($7F57FC-$7F57FE)",
       "space": "wram",

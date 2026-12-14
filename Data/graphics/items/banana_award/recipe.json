@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "name": "banana-award",
+  "palette": ["#00000000", "#FFFFFFFF", "#CE3110FF", "#398439FF", "#52B594FF", "#292929FF", "#FFCE21FF", "#FF7331FF"],
+  "canvas": {"width": 16, "height": 16, "background": 0},
+  "budget": {"max_tiles": 4, "max_unique_tiles": 4},
+  "sources": {"menu": {"path": "menu-donor.png", "sha256": "76d31730f6bd87b08158846c4c4eb989a9fc3335cd6dd5ec58644faadab3787c"}},
+  "assets": {"banana": {"sample": {"source": "menu", "crop": [0,0,16,16], "indices": {"21":7,"22":6,"23":0}}}},
+  "stamps": [{"asset":"banana","at":[0,0]}]
+}

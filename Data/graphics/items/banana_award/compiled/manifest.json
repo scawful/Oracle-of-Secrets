@@ -1,0 +1,135 @@
+{
+  "artifacts": {
+    "atlas.png": {
+      "bytes": 238,
+      "sha256": "6e30856423fff77f696344b3a029b56d99bb4170688e7b17b52f8f8306ba9b6c"
+    },
+    "palette.json": {
+      "bytes": 123,
+      "sha256": "ea9e4824dc1a0af4dc118659cad34734f76c02666b8299a9f0959185eaca2b2d"
+    },
+    "preview.png": {
+      "bytes": 331,
+      "sha256": "3acadb11fa31247e09fcaf161a0ccc5fd28fe280b2272336e9f83f632c244ab1"
+    },
+    "tiles.4bpp": {
+      "bytes": 128,
+      "sha256": "7918a0809cd756b8068b15b3018229553abbb7a51de0a388ba2a342b917941af"
+    }
+  },
+  "bpp": 4,
+  "families16": [
+    {
+      "characters": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "generator": "yaze-explicit-pixel-recipe",
+  "generator_sha256": "e2e340323615391596c8ba0a5e60a87b6127d9b12c84bc511100416244c6f268",
+  "generator_version": "1.0",
+  "palette": [
+    "#00000000",
+    "#FFFFFFFF",
+    "#CE3110FF",
+    "#398439FF",
+    "#52B594FF",
+    "#292929FF",
+    "#FFCE21FF",
+    "#FF7331FF"
+  ],
+  "palette_format": "little-endian BGR555; exact bit-replicated RGB; index0 transparency not encoded",
+  "pillow_version": "13.0.0",
+  "pixel_indices_sha256": "b9fda8e0e647bb3ca1976b355d243b55b3f68a38eeec6f1bdf1cf7c82ffa048b",
+  "planar_format": "SNES 4bpp, 32 bytes/character, planes01 then23, MSB-left",
+  "recipe": {
+    "assets": {
+      "banana": {
+        "sample": {
+          "crop": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "indices": {
+            "21": 7,
+            "22": 6,
+            "23": 0
+          },
+          "source": "menu"
+        }
+      }
+    },
+    "budget": {
+      "max_tiles": 4,
+      "max_unique_tiles": 4
+    },
+    "canvas": {
+      "background": 0,
+      "height": 16,
+      "width": 16
+    },
+    "name": "banana-award",
+    "palette": [
+      "#00000000",
+      "#FFFFFFFF",
+      "#CE3110FF",
+      "#398439FF",
+      "#52B594FF",
+      "#292929FF",
+      "#FFCE21FF",
+      "#FF7331FF"
+    ],
+    "schema_version": 1,
+    "sources": {
+      "menu": {
+        "path": "menu-donor.png",
+        "sha256": "76d31730f6bd87b08158846c4c4eb989a9fc3335cd6dd5ec58644faadab3787c"
+      }
+    },
+    "stamps": [
+      {
+        "asset": "banana",
+        "at": [
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "recipe_path": "/Users/scawful/.codex/worktrees/b95-banana-feedback/oracle-of-secrets/Data/graphics/items/banana_award/recipe.json",
+  "recipe_sha256": "334f351e56490e1dac6bdf6b3c2654da3b82d0cbb746ef5bab143d117f48f66a",
+  "schema_version": 1,
+  "sheet_columns8": 2,
+  "size": [
+    16,
+    16
+  ],
+  "sources": [
+    {
+      "id": "menu",
+      "mode": "P",
+      "path": "/Users/scawful/.codex/worktrees/b95-banana-feedback/oracle-of-secrets/Data/graphics/items/banana_award/menu-donor.png",
+      "sha256": "76d31730f6bd87b08158846c4c4eb989a9fc3335cd6dd5ec58644faadab3787c",
+      "size": [
+        256,
+        256
+      ]
+    }
+  ],
+  "tile_count": 4,
+  "tile_order": "8x8 characters, left-to-right then top-to-bottom; no deduplication",
+  "tile_sha256": [
+    "bce8022f2d8bd52c43e58f1b604253e6c9d69acbbfac2981bb7a75761cfcd4dc",
+    "be8575faa37a9cbd4dbfcfcc57a6852b2efc5c3b81106419476d70d934c5322f",
+    "a3e4d11302a67490ad7267d46596af9d31919379052b8f94e345afdf4d1db88c",
+    "dbae0310f9dad09ba57505af8ed304099d6d3a5ca6f3f94f9dd9ce61ada447cc"
+  ],
+  "unique_tile_count": 4
+}
