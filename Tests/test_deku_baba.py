@@ -404,7 +404,7 @@ class CompiledDekuBabaTests(unittest.TestCase):
         self.assertEqual(nbr_oam & 0x1F, 4, "!NbrTiles must be 04 (5 OAM slots)")
         self.assertEqual(nbr_oam & 0x80, 0, "Enemy subtype 0 must be harmful")
         self.assertEqual(hp, 6, "6 HP (<= 8 so Gust Jar can pull/capture)")
-        self.assertEqual(bump, 4)
+        self.assertEqual(bump, 1, "Bump class 1 = half heart on all mails")
         self.assertEqual(prize & 0x0F, 0, "No random prize pack; drops dedicated Deku Stick")
 
         h = self.harness()

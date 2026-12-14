@@ -7,7 +7,7 @@
 ; Subtypes (SprSubtype, X):
 ;   0 = Sprite_DekuBaba (Minish Cap Deku Baba in Kalyxo Bush):
 ;       6 HP (3 Fighter Sword hits; <= 8 so Gust Jar can pull/capture),
-;       half-heart bump ($04), !Prize=$00 (drops guaranteed Deku Stick on kill).
+;       half-heart bump (class $01), !Prize=$00 (drops guaranteed Deku Stick on kill).
 ;       2-OAM-palette split with zero custom palette allocation:
 ;         - Kalyxo Bush Base ($84) & Stems ($BA/$BB): Universal SP1 ($23)
 ;           matching Kalyxo Overworld bushes & Business Scrub's bush disguise.
@@ -47,7 +47,7 @@
 !Harmless               = 00  ; Enemy (Subtype 1 overrides SprNbrOAM=$81 harmless)
 !HVelocity              = 00
 !Health                 = 06  ; 3 Fighter Sword hits; <= 8 so Gust Jar pulls/captures
-!Damage                 = 04  ; Half-heart contact damage
+!Damage                 = 01  ; Bump damage class 1 ($06F427): half-heart contact damage on all mails
 !DeathAnimation         = 00  ; Standard vanilla 4-tile enemy death poof
 !ImperviousAll          = 00
 !SmallShadow            = 00

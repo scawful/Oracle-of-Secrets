@@ -35,7 +35,7 @@
 !Harmless           = 00  ; Real enemy: damages Link, killable, Gust Jar pullable
 !HVelocity          = 00
 !Health             = 06  ; 3 Fighter Sword hits; <= 8 so Gust Jar captures
-!Damage             = 04  ; Half-heart contact damage
+!Damage             = 01  ; Bump damage class 1 ($06F427): half-heart contact damage on all mails
 !DeathAnimation     = 00  ; Standard enemy death poof + prize drop
 !ImperviousAll      = 00
 !SmallShadow        = 00

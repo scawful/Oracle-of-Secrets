@@ -7,10 +7,10 @@
 ;
 ; Subtypes (SprSubtype & 1 -> SprMiscD):
 ;   0 = Sprite_PigMoblin (Green Fortress Guard):
-;       12 HP, half-heart bump ($04), Universal OAM Pal 4 ($08, colors 9..15:
+;       12 HP, 1-heart flat bump (class $04), Universal OAM Pal 4 ($08, colors 9..15:
 ;       brown skin + forest green tunic + gold trim + crimson hilt + steel blade).
 ;   1 = Sprite_BlueMoblin (Blue Elite Captain):
-;       20 HP, full-heart bump ($08), brisker chase/lunge, Universal OAM Pal 2
+;       20 HP, 3/2/1-heart bump (class $08), brisker chase/lunge, Universal OAM Pal 2
 ;       ($04, colors 9..15: copper skin + royal blue armor + gold trim + blade).
 ;   Note: OAM Pal 4 and Pal 2 colors 9..15 are 100% invariant across Light World,
 ;   Dungeons, Fortress of Secrets, Ganon's Chamber, and Eon Abyss!
@@ -40,7 +40,7 @@
 !Harmless               = 00  ; Real enemy: damages Link, sword-killable
 !HVelocity              = 00
 !Health                 = 12  ; Green Fortress Guard (Subtype 1 boosts to 20)
-!Damage                 = 04  ; Half-heart bump (Subtype 1 boosts to $08 full heart)
+!Damage                 = 04  ; Bump class 4 ($06F427: 1 heart flat; Subtype 1 boosts to class $08 = 3/2/1 hearts)
 !DeathAnimation         = 00  ; Standard enemy death poof + prize drop
 !ImperviousAll          = 00
 !SmallShadow            = 00
@@ -75,7 +75,7 @@ Sprite_PigMoblin_Prep:
   PHB : PHK : PLB
   LDA.w SprSubtype, X : AND.b #$01 : STA.w SprMiscD, X
   BEQ .prep_common
-    ; Blue Elite Captain: 20 HP, full-heart bump damage
+    ; Blue Elite Captain: 20 HP, bump class 8 ($06F427: 3/2/1 hearts)
     LDA.b #$14 : STA.w SprHealth, X
     LDA.b #$08 : STA.w SprBump, X
 .prep_common

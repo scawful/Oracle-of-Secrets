@@ -35,7 +35,7 @@
 !Harmless           = 00
 !HVelocity          = 00
 !Health             = 06
-!Damage             = 02
+!Damage             = 02  ; class 2 = no contact damage; intent unconfirmed
 !DeathAnimation     = 00
 !ImperviousAll      = 00
 !SmallShadow        = 00
@@ -65,7 +65,7 @@
 !Harmless           = 00
 !HVelocity          = 00
 !Health             = 08
-!Damage             = 02
+!Damage             = 02  ; class 2 = no contact damage; intent unconfirmed
 !DeathAnimation     = 00
 !ImperviousAll      = 00
 !SmallShadow        = 00
@@ -855,7 +855,7 @@ AbyssGbcEnm_NightPoe_PrepLong:
   STZ.w SprHitbox, X
   STZ.w SprHealth, X
   LDA.b #$40 : STA.w $0E60, X      ; Impervious to sword/arrows
-  LDA.b #$04 : STA.w SprBump, X    ; Half-heart fire damage
+  LDA.b #$01 : STA.w SprBump, X    ; Bump class 1 ($06F427): half-heart fire damage on all mails
   LDA.b #$04 : STA.w SprDefl, X
   LDA.b #$FF : STA.w SprBulletproof, X
   LDA.b #$8C : STA.w SprTimerA, X  ; ~140 frames lifetime
@@ -1225,7 +1225,7 @@ Sprite_TorchFreezeSlug_Prep:
   STZ.w SprHitbox, X
   STZ.w SprHealth, X
   LDA.b #$40 : STA.w $0E60, X      ; Impervious
-  LDA.b #$04 : STA.w SprBump, X    ; Half-heart contact burn/chill
+  LDA.b #$01 : STA.w SprBump, X    ; Bump class 1 ($06F427): half-heart contact burn/chill on all mails
   LDA.b #$04 : STA.w SprDefl, X
   LDA.b #$FF : STA.w SprBulletproof, X
   LDA.b #$60
