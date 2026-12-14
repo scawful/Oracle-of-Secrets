@@ -125,15 +125,25 @@ WolfDig_SpawnPrize:
   JML $1DFD4B
 }
 
-; Suppress vanilla floating brown Shovel OAM sprite while Wolf Link digs with Mole Mitts claws.
+; Suppress vanilla weapon OAM for forms that must not draw one:
+;   Wolf Link digging with Mole Mitts claws ($037A == 1): vanilla floating brown Shovel.
+;   Deku Link in hover/launch/drop ($5D == $0A) or burrowed in a flower ($4B == $0C):
+;     LinkOAM_NoAux still routes here when $3A.7 / $037A / $0301 / $0308 / $0360 are set and
+;     the Recoil pose ($05, dropped freefall) carries real sword tiles; $4B == $0C hides the body
+;     but the weapon path never checks it, so a lone sword piece drew with no Link (J-02).
 ; Entry: M=16, X=16 from $0DA635 JSR LinkOAM_SetWeaponVRAMOffsets.
 WolfDig_FilterShovelWeapon:
 {
   SEP #$20
-  LDA.l $7E02B2 : CMP.b #$03 : BNE .normal
+  LDA.l $7E02B2 : CMP.b #$01 : BEQ .deku
+                  CMP.b #$03 : BNE .normal
   LDA.l $7E037A : CMP.b #$01 : BNE .normal
+  .suppress
     REP #$30
     JML $0DABC8 ; LinkOAM_SetWeaponVRAMOffsets.fail -> SEC : RTS
+  .deku
+  LDA.l $7E005D : CMP.b #$0A : BEQ .suppress
+  LDA.l $7E004B : CMP.b #$0C : BEQ .suppress
   .normal:
   REP #$30
   LDY.b $02
