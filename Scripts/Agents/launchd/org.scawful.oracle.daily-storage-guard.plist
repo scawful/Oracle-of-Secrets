@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Ready-to-enable LaunchAgent template (NOT installed automatically).
-  To enable after review:
-    mkdir -p ~/.local/state/storage-cleanup/daily-guard
+  Ready-to-enable DRY-RUN LaunchAgent template (NOT installed automatically).
+  Runs from a pinned installed copy (NEVER from a mutable git checkout) in
+  dry-run mode with reaper disabled until scawful explicitly approves apply mode.
+
+  To install pinned copy & enable dry-run telemetry after review:
+    mkdir -p ~/.local/share/oracle-storage-guard/current ~/.local/state/storage-cleanup/daily-guard
+    install -m 755 Scripts/Agents/daily_storage_guard.py ~/.local/share/oracle-storage-guard/current/daily_storage_guard.py
+    shasum -a 256 ~/.local/share/oracle-storage-guard/current/daily_storage_guard.py > ~/.local/share/oracle-storage-guard/current/daily_storage_guard.py.sha256
     cp Scripts/Agents/launchd/org.scawful.oracle.daily-storage-guard.plist ~/Library/LaunchAgents/
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.scawful.oracle.daily-storage-guard.plist
+
   To disable/revert:
     launchctl bootout gui/$(id -u)/org.scawful.oracle.daily-storage-guard
     rm ~/Library/LaunchAgents/org.scawful.oracle.daily-storage-guard.plist
@@ -28,8 +34,11 @@
 		<string>/usr/bin/python3</string>
 		<string>-I</string>
 		<string>-B</string>
-		<string>/Users/scawful/src/hobby/oracle-of-secrets/Scripts/Agents/daily_storage_guard.py</string>
-		<string>--apply</string>
+		<string>/Users/scawful/.local/share/oracle-storage-guard/current/daily_storage_guard.py</string>
+		<string>--dry-run</string>
+		<string>--json</string>
+		<string>--reaper-threshold-gib</string>
+		<string>0</string>
 		<string>--receipt-dir</string>
 		<string>/Users/scawful/.local/state/storage-cleanup/daily-guard</string>
 	</array>
