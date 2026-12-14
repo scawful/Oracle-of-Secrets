@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiled Asar + 65816 LakeSnes unit tests for early-game playtest fixes:
   1. Overworld_ClampScrollTarget ($02C057) off-phase mosaic/camera scroll clamping
-  2. Overworld_ResolvePitDestination OW $23 -> Ent $80 Chris Houlihan fallback guard
+  2. Overworld_ResolvePitDestination camera misses, including the $11 fairy hole
   3. Impa beach staging ($33, tx=27, ty=35), NW corner suppression, and
      Part00_ReviveGate + Impa_SetFollowerAndFlag post-talk follower retention
   4. Wayward intro (GameState < 2): rain music ($03) override in storm.asm,
@@ -73,6 +73,7 @@ class OverworldScrollAndPitTests(unittest.TestCase):
         ow_src = (ROOT / "Overworld" / "overworld.asm").read_text(encoding="utf-8")
         clamp_fn = _extract_block(ow_src, "Overworld_ClampScrollTarget:")
         pit_fn = _extract_block(ow_src, "Overworld_ResolvePitDestination:")
+        fairy_fn = _extract_block(ow_src, "Overworld_ResolveRanchFieldsHole:")
         compact_fn = _extract_block(ow_src, "Overworld_CheckCompactPitFall:")
         hook_idx = ow_src.find("assert read4($02C057)")
         assert hook_idx >= 0
@@ -95,6 +96,9 @@ org $34A800
 {clamp_fn}
 {pit_fn}
 {compact_fn}
+
+org $6CA000
+{fairy_fn}
 
 org $02BFFA
 OverworldScrollTransition_KeepScrolling:
@@ -288,6 +292,41 @@ org $02C05E
             self.assertEqual(fx.read(0x7EF3CA), exp_world)
             clears_high_byte = area in (0x23, 0x30) and returned_eid == 0x82
             self.assertEqual(fx.read(0x010F), 0x00 if clears_high_byte else 0xAA)
+
+    def test_ranch_fields_fairy_hole_uses_pre_fall_feet_only_on_miss(self) -> None:
+        # At $0794CC the old Y goes to $51. The lookup sees camera Y - $10
+        # in $20, which need not address the same tile as the falling Link.
+        for area, x, saved_y, lookup_y, result, expected in (
+            (0x11, 0x0220, 0x0468, 0x03F0, 0x82, 0x7F),  # all four corners on pit
+            (0x11, 0x0218, 0x0460, 0x0400, 0x82, 0x7F),  # NW foot center
+            (0x11, 0x0227, 0x046F, 0x0408, 0x82, 0x7F),  # SE foot center
+            (0x11, 0x0217, 0x0468, 0x03F0, 0x82, 0x82),
+            (0x11, 0x0228, 0x0468, 0x03F0, 0x82, 0x82),
+            (0x11, 0x0220, 0x045F, 0x0468, 0x82, 0x82),
+            (0x11, 0x0220, 0x0470, 0x0468, 0x82, 0x82),
+            (0x11, 0x0320, 0x0468, 0x03F0, 0x82, 0x82),
+            (0x11, 0x0220, 0x0568, 0x03F0, 0x82, 0x82),
+            (0x11, 0x0220, 0x0468, 0x03F0, 0x38, 0x38),  # valid lookup wins
+            (0x00, 0x0220, 0x0468, 0x03F0, 0x82, 0x82),  # ranch
+            (0x0F, 0x0220, 0x0468, 0x03F0, 0x82, 0x82),
+        ):
+            with self.subTest(area=area, x=x, saved_y=saved_y, result=result):
+                def lookup(f: TraceFixture, eid=result) -> None:
+                    f.write_w(0x010E, eid)
+
+                fx = TraceFixture(self._lib, self._rom, self._labels,
+                                  stubs={0x1BB860: ("GetPit", lookup)})
+                fx.write(0x8A, area)
+                fx.write_w(0x22, x)
+                fx.write_w(0x51, saved_y)
+                fx.write_w(0x20, lookup_y)
+                fx.call_jsl(self._labels["Overworld_ResolvePitDestination"],
+                            db=0x07, m16=False, x16=False)
+                self.assertEqual(fx.read_w(0x010E), expected)
+                self.assertEqual(fx.read(0x7EF3CA), 0)
+                self.assertEqual((fx.read_w(0x22), fx.read_w(0x51), fx.read_w(0x20)),
+                                 (x, saved_y, lookup_y))
+                self.assertTrue(fx.cpu.mf and fx.cpu.xf)
 
     def test_compact_pit_fall_hook_ow30_h1b_and_guards(self) -> None:
         cases = (
