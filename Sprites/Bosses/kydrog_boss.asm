@@ -807,14 +807,20 @@ Sprite_Offspring_Spawn:
   STA.w SprX, Y : XBA : STA.w SprXH, Y
 
   REP #$20
-  ; Keep adds on the arena floor (was Y+$1E into the south wall).
+  ; Keep adds on the arena floor (was Y+$1E into the south wall). Clamp the
+  ; room-local Y (low 9 bits; rooms are 512 px and $A4 sits at Y $1400) to
+  ; $0088..$01A8, then put the room base back.
   LDA.w SprCachedY : CLC : ADC.w #$0008
+  PHA
+  AND.w #$01FF
   CMP.w #$01B0 : BCC +
     LDA.w #$01A8
   +
   CMP.w #$0080 : BCS ++
     LDA.w #$0088
   ++
+  STA.b $00
+  PLA : AND.w #$FE00 : ORA.b $00
   SEP #$20
   STA.w SprY, Y : XBA : STA.w SprYH, Y
 

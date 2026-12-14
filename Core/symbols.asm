@@ -41,8 +41,6 @@ BossReinject:             skip 1  ; $7E1EA7 fairy revive in room $00: bosses re-
 FinaleBeat:               skip 1  ; $7E1EA8 0 Kydreeok not dead yet, N>1 placeholder beat counting down, 1 Ganondorf may spawn
 WallSel_Buffer:           skip 32 ; $7E1EA9-$7E1EC8 Dungeons/wall_profile_selector.asm span window (read via $01:1EA9 mirror)
 SongTintContext:          skip 2  ; $7E1EC9 $1B and area ($8A) or room ($A0) the tint started in
-GalleonBoard_VramState:   skip 1  ; $7E1ECB D7 boarding boat_obj restore: $80..$9F = NMI DMA step, else idle (Overworld/d7_galleon_approach.asm)
-GalleonTour_Timer:        skip 1  ; $7E1ECC D7 first-landing hull pan frames left (0 = idle)
 assert pc() <= $7E1F00, "Core/symbols.asm WRAM block overflows free RAM $7E1E70-$7E1EFF"
 }
 base off
@@ -650,6 +648,12 @@ OverlayHdma_Bg1Table        = $7EDD88 ; 13B ($7EDD88..$7EDD94): 4x3B Mode-2 BG1H
 OverlayHdma_ActivePreset    = $7EDD95 ; 1B: currently armed hdma_preset (0=off, 1=BG1HOFS, 2=COLDATA)
 OverlayHdma_WramEnd         = $7EDD98
 assert OverlayHdma_WramStart == GbcMech_WramEnd && OverlayHdma_WramEnd <= $7EDE00, "OverlayHdma WRAM overlapped GbcMech or $7EDE00"
+
+; D7 Dread Galleon first-landing pan frames left (0 = idle), Overworld/d7_galleon_approach.asm.
+; Strictly after OverlayHdma_WramEnd ($7EDD98) and below KingDodongo ($7EDE00).
+GalleonTour_Timer           = $7EDD98 ; 1B
+GalleonTour_WramEnd         = $7EDD99
+assert GalleonTour_Timer == OverlayHdma_WramEnd && GalleonTour_WramEnd <= $7EDE00, "D7 Galleon pan WRAM overlapped OverlayHdma or $7EDE00"
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea

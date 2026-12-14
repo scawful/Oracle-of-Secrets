@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Compiled 65816 (LakeSnes) checks for the D7 Dread Galleon content on
-claude/d7-owner-1214 (D7.md: crow's-nest cue, boarding pan, Kydrog Phase 2).
+claude/d7-owner-1214 (D7.md: crow's-nest cue, first-landing pan, Kydrog Phase 2
+and adds).
 
 Reads OOS_TEST_ROM / OOS_TEST_SYM (sibling .sym if unset). Skips when unset
 unless OOS_TEST_ROM_REQUIRED=1.
 
 Cases:
-  1. $D5 crow's-nest: north pad (Y low < $60) shows message $00BF once and sets
-     D7GalleonFlags bit 2. Controls: lower pad, room $D6, flag already set,
+  1. $D5 crow's-nest: north-half pad (room-local Y < $60, $21 bit0 clear)
+     shows message $00BF once and sets D7GalleonFlags bit 2. Controls: lower
+     pad, south cabin (same Y low, $21 bit0 set), room $D6, flag already set,
      Link moving ($11 != 0), outdoors.
   2. Kydrog Phase 2 tell: swords (D1-D5) deal 2, bombs 4, into $7F6CB0.
-  3. Boarding pan on OW $38: OnBoatLoad arms $78 frames; the pan goes east and
-     returns to the stock stop-5 ScrollX $017A (Link X $0200 stays on screen),
-     then sets TourDone. A second load does not re-arm.
+  3. Boarding pan on OW $38: OnBoatLoad arms $78 frames; input is locked
+     (CUTSCENE $7E02E4 = 1) while the pan goes east and returns
+     to the stock stop-5 ScrollX $017A (Link X $0200 stays on screen),
+     then unlocks input and sets TourDone. A second load does not re-arm.
+  4. Kydrog adds ($A4 at room Y $1400): the spawn clamps room-local Y to
+     $0088..$01A8 and keeps the room base, so adds land on the arena floor.
 """
 from __future__ import annotations
 
@@ -33,7 +38,14 @@ from test_special_soaring_compiled import run_until  # noqa: E402
 D7_FLAGS = 0x7EF44D
 CROWS_BIT = 0x04
 TOUR_DONE = 0x10
-BOARDED = 0x02
+CUTSCENE = 0x7E02E4
+D5_NORTH_Y = 0x1A00  # room $D5 (row D) north half
+D5_SOUTH_Y = 0x1B00  # same room, south cabin
+A4_BASE_Y = 0x1400   # room $A4 (row A, odd col) Y base
+SPR_X, SPR_XH, SPR_Y, SPR_YH = 0x0D10, 0x0D30, 0x0D00, 0x0D20
+SPR_CACHED_X, SPR_CACHED_Y = 0x0FD8, 0x0FDA
+SPAWN_DYN = 0x1DF65D
+GET_RANDOM_INT = 0x0DBA71
 SHOW_MSG_UNCOND = 0x05E219
 CROWS_MSG = 0x00BF
 STOCK_SCROLL_X = 0x017A
@@ -81,13 +93,13 @@ class D7GalleonContent(unittest.TestCase):
         return f.get(at) | (f.get(at + 1) << 8)
 
     # 1. Crow's-nest cue -------------------------------------------------
-    def crows(self, *, room=0xD5, y_low=0x40, moving=0, indoors=1, flags=0x00):
+    def crows(self, *, room=0xD5, y_low=0x40, base=D5_NORTH_Y, moving=0, indoors=1, flags=0x00):
         f = self.fresh()
         f.put(0x1B, indoors)
         f.word(0xA0, room)
         f.put(0x11, moving)
         f.put(0x14, 0)
-        f.word(0x20, 0x0100 | y_low)
+        f.word(0x20, base | y_low)
         f.put(D7_FLAGS, flags)
         shown = []
 
@@ -107,7 +119,7 @@ class D7GalleonContent(unittest.TestCase):
         self.assertEqual(shown2, [], "second visit must stay quiet")
 
     def test_crows_nest_controls(self):
-        for kw in ({"y_low": 0x80}, {"room": 0xD6}, {"moving": 1}, {"indoors": 0}):
+        for kw in ({"y_low": 0x80}, {"base": D5_SOUTH_Y}, {"room": 0xD6}, {"moving": 1}, {"indoors": 0}):
             with self.subTest(**kw):
                 f, shown = self.crows(**kw)
                 self.assertEqual(shown, [])
@@ -131,7 +143,7 @@ class D7GalleonContent(unittest.TestCase):
         f.put(0x11, 0)
         f.word(0x8A, 0x38)
         f.word(0x22, 0x0200)  # stock stop-5 landing X
-        f.word(0x20, 0x0F00)  # low byte $00: outside the boarding box
+        f.word(0x20, 0x0F00)
         f.word(0xE2, STOCK_SCROLL_X)
         f.word(0xE0, STOCK_SCROLL_X)
 
@@ -142,9 +154,12 @@ class D7GalleonContent(unittest.TestCase):
         self.assertEqual(f.get(self.sym("GalleonTour_Timer")), 0x78)
         tick = self.sym("D7Galleon_OverworldTick")
         peak = 0
-        for _ in range(0x78):
+        for i in range(0x78):
             self.assertEqual(run_until(f, tick, db=0x00), "RETURN")
             peak = max(peak, self.word(f, 0xE2))
+            if i < 0x77:
+                self.assertEqual(f.get(CUTSCENE), 1, f"input locked on pan frame {i}")
+        self.assertEqual(f.get(CUTSCENE), 0, "input returned on the last frame")
         self.assertEqual(f.get(self.sym("GalleonTour_Timer")), 0)
         self.assertEqual(self.word(f, 0xE2), STOCK_SCROLL_X)
         self.assertEqual(self.word(f, 0xE0), STOCK_SCROLL_X)
@@ -153,7 +168,6 @@ class D7GalleonContent(unittest.TestCase):
         self.assertLessEqual(0x0200 - STOCK_SCROLL_X, 0xF0)
         self.assertGreaterEqual(0x0200 - peak, 0)
         self.assertEqual(f.get(D7_FLAGS) & TOUR_DONE, TOUR_DONE)
-        self.assertEqual(f.get(D7_FLAGS) & BOARDED, 0, "landing spot is not the boarding box")
         # Re-load: no second pan.
         self.assertEqual(run_until(f, self.sym("D7Galleon_OnBoatLoad"), db=0x00), "RETURN")
         self.assertEqual(f.get(self.sym("GalleonTour_Timer")), 0)
@@ -166,6 +180,40 @@ class D7GalleonContent(unittest.TestCase):
         self.assertEqual(run_until(f, self.sym("D7Galleon_OverworldTick"), db=0x00), "RETURN")
         self.assertEqual(f.get(self.sym("GalleonTour_Timer")), 0x78)
         self.assertEqual(self.word(f, 0xE2), STOCK_SCROLL_X)
+        self.assertEqual(f.get(CUTSCENE), 0, "other areas never lock input")
+
+    def test_pan_wram_is_outside_boat_marker_block(self):
+        timer = self.sym("GalleonTour_Timer")
+        self.assertEqual(timer, 0x7EDD98)
+        self.assertNotIn(timer, range(0x7E1E70, 0x7E1F00), "Boat_Marker block")
+
+    # 4. Kydrog add-spawn clamp -----------------------------------------
+    def spawn_add(self, room_local_y):
+        f = self.fresh()
+        boss = 0
+        add = 5
+        f.word(SPR_CACHED_X, 0x0880)
+        f.word(SPR_CACHED_Y, A4_BASE_Y + room_local_y)
+
+        def rnd(fx):
+            fx.cpu.a = (fx.cpu.a & 0xFF00) | 0x11  # not the 1-in-64 variant
+            fx.cpu.z = False
+
+        def spawn(fx):
+            fx.cpu.y = add
+            fx.cpu.n = False
+
+        entry = self.sym("Sprite_Offspring_Spawn")
+        f.cpu.x = boss
+        rc = run_until(f, entry, db=entry >> 16, long_return=False,
+                       jsl_stubs={GET_RANDOM_INT: rnd, SPAWN_DYN: spawn})
+        self.assertEqual(rc, "RETURN")
+        return f.get(SPR_Y + add) | (f.get(SPR_YH + add) << 8)
+
+    def test_kydrog_adds_land_in_the_a4_arena(self):
+        for local, want in ((0x0190, 0x0198), (0x01B0, 0x01A8), (0x0060, 0x0088), (0x0100, 0x0108)):
+            with self.subTest(local=hex(local)):
+                self.assertEqual(self.spawn_add(local), A4_BASE_Y + want)
 
 
 if __name__ == "__main__":

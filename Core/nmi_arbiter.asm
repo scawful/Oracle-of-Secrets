@@ -759,16 +759,6 @@ NmiArbiter_RunSlot1:
   BRA .exit_rtl
 
 .idle_chain_korok
-if defined("GALLEON_BOARD_NMI_DEFINED")
-  ; D7 galleon boarding restore (boat_obj) before Korok when armed.
-  SEP #$20
-  LDA.l GalleonBoard_VramState : BPL .no_galleon_board
-  LDA.l Nmi_CustomDmaUsed : BNE .no_galleon_board
-    REP #$30
-    PLY : PLX : PLA : PLB : PLP
-    JML GalleonBoard_NmiUpload
-  .no_galleon_board
-endif
 if defined("KOROK_NMI_DEFINED")
   SEP #$20
   LDA.l Nmi_CustomDmaUsed : ORA.b $11 : ORA.b $19 : BNE .exit_rtl

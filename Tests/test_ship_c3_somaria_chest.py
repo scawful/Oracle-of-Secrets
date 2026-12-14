@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compiled 65816 LakeSNES proof & deck stager contract tests for Ship ($C3)
-persistent Somaria Boss-Key chest.
+persistent Somaria chest (Piece of Heart; was the Boss-Key chest).
 
 Covers:
 1. Allocation & integrity: Bank $2B stays at 516 B free (0 B delta), Bank $2C
@@ -13,10 +13,11 @@ Covers:
    - Negative anti-spoof controls (Link standing, carried block, thrown/
      elevated block, transit room, wrong tiletype, off-plate coords, wrong room).
    - Real SomariaBlock_CheckForSwitch ($08E75C) over (15, 16) $24 plate ->
-     Underworld_HandleRoomTags ($01C2FD) reveals Boss Key chest at (20, 17).
+     Underworld_HandleRoomTags ($01C2FD) reveals the chest at (20, 17).
    - Persistent restore via ShipC3_RoomLoadRestore ($01BD01) across room exit
      without Somaria block, followed by OpenChestForItem ($01EB66) returning
-     Piece of Heart ($17; the Big Key is the $A2 Stalfos Knight drop) and persisting vanilla chest bit in $7EF186 ($0010), then
+     Piece of Heart ($17; the Big Key is the $A2 Stalfos Knight drop) and
+     persisting vanilla chest bit in $7EF186 ($0010), then
      restoring as opened ($2727 / obj14A4) without un-opening on re-trigger.
 """
 from __future__ import annotations

@@ -1130,8 +1130,7 @@ ShipC3PlateFlags          = $7EF44C
   !ShipC3_PlateSolved     = $01
 ; D7 exterior / crow-nest one-shots share the reserved ShipC3 dword.
 D7GalleonFlags            = $7EF44D
-  !D7Gal_FarEndSeen       = $01
-  !D7Gal_Boarded          = $02
+                                 ; bits 0-1 free
   !D7Gal_CrowsNest        = $04
   !D7Gal_FerryTold        = $08  ; docks foreshadow line shown once (needs dialogue OK)
   !D7Gal_TourDone         = $10  ; Soaring hull camera tour finished
