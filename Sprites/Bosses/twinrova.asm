@@ -1647,14 +1647,12 @@ Twinrova_EnsureAbyssRetry:
 }
 
 ; Hooked at $01C715 (GetHeartForPrize world check, M=8 X=8):
-; Room $00AC awards a crystal ($7EF37A), so report the dark-world branch (nonzero)
-; in LW and Abyss alike. Returning 0 sent it to the pendant check ($7EF374&$04),
-; which suppressed the crystal for a player who already held the Courage pendant.
+; Room $00AC uses Crystals ($7EF37A) even when fought inside Eon Abyss ($7EF3CA=$40).
 Twinrova_PrizeWorldCheck:
 {
   LDA.b $A1 : BNE .normal
   LDA.b $A0 : CMP.b #$AC : BNE .normal
-    LDA.b #$40
+    LDA.b #$00
     RTL
 .normal
   LDA.l $7EF3CA
