@@ -105,6 +105,34 @@ Open `coverage.md` in the output directory to see visited locations, unvisited s
 
 Use `--resume-from /path/to/episode/run.json` for a controller-replayed continuation. A standalone `campaign_play.py` episode also supports scripted controls, OCR or a local vision model. Supply LakeSnes through `--lakesnes` or `OOS_LAKESNES`.
 
+### Make several decisions in a single replay
+
+For short moves that depend on the previous picture, the current tester can keep
+one episode open. Use the usual guarded cartridge and a fresh output directory.
+Add `--mode scripted --live-controls --tripwires --expected-rom-sha256 "$SHA"`
+to the standalone runner with enough decisions, frames and wall time for the trip.
+The runner replays the same-ROM parent once. Without a parent, register a new
+file from blank SRAM. An optional `--script` runs before the first pause.
+
+In a second terminal, inspect the reported PNG under `$OUT` and use the exact
+`timeline_frame` as `$FRAME`. These example inputs hold Right for 20 frames,
+then press A for four frames and release for eight.
+
+```sh
+python3 Scripts/QA/campaign_controls.py "$OUT" status
+python3 Scripts/QA/campaign_controls.py "$OUT" send "$FRAME" right:20 a:4:8
+python3 Scripts/QA/campaign_controls.py "$OUT" status
+```
+
+Wait for the next ready picture and read its new frame before each send.
+Each batch accepts up to 32 buttons with optional hold and release times in
+frames. A bare button uses the normal scripted timing. To end, run
+`python3 Scripts/QA/campaign_controls.py "$OUT" finish "$FRAME"` at the latest
+ready frame. Five minutes idle or the episode budget also ends input.
+Check the final `run.json` for completion, tripwires, inputs, pictures,
+`control_batches` and, for continuations, `replay_seconds`. Only a completed
+receipt can serve as the next replay parent.
+
 ## Review a moment
 
 Ask one question about up to eight completed inputs. The judge receives the first and last keyframes and the actual controller inputs. The report prints the measured game-state changes separately and links the evidence the model cited.

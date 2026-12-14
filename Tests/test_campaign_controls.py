@@ -1,0 +1,165 @@
+"""Continuous controller input preserves normal campaign evidence and deadlines."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+if __package__:
+    from .test_campaign_play import RecordingRuntime, play, PNG_FIXTURE
+else:
+    from test_campaign_play import RecordingRuntime, play, PNG_FIXTURE
+import campaign_controls as controls
+from campaign_controller_replay import replay
+import campaign_report
+from PIL import Image
+from io import BytesIO
+
+
+class ControlsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name)
+        (self.out / "frames").mkdir()
+        self.run = dict(
+            schema=play.SCHEMA,
+            run_id="example",
+            rom=dict(source="rom", sha256="a" * 64, bytes=1),
+            mode="scripted_control",
+            status="running",
+            start=dict(kind="cold_boot_blank_sram", warmup_frames=2),
+            limits=dict(decisions=12, max_frames=200, model_timeout=3),
+            steps=[],
+            frames_run=0,
+            decision_count=0,
+            script=[],
+            stop_reason=None,
+        )
+
+    def test_live_then_replay(self):
+        runtime = RecordingRuntime()
+        published = controls.publish
+
+        def operator(out, state):
+            published(out, state)
+            if state["status"] != "ready":
+                return
+            frame = state["timeline_frame"]
+            commands = {2: ["right:7", "a:3:2"], 14: ["neutral:20"], 34: []}
+            self.assertEqual(runtime.frames_run, frame)
+            self.assertTrue((out / state["image"]).is_file())
+            with self.assertRaises(ValueError):
+                controls.submit(out, frame - 1, ["left"])
+            controls.submit(out, frame, commands[frame])
+            with self.assertRaises(FileExistsError):
+                controls.submit(out, frame, ["left"])
+
+        play.campaign_journal.write(self.out, self.run, "start")
+        with patch.object(controls, "publish", side_effect=operator):
+            play.execute_loop(
+                runtime,
+                self.out,
+                self.run,
+                script=(),
+                deadline=time.monotonic() + 30,
+                controls=controls.Controls(self.out, play.ACTIONS),
+                journal=play.campaign_journal.write,
+            )
+        self.assertEqual(self.run["control_batches"], 2)
+        self.assertEqual(self.run["stop_reason"], "operator_finished")
+        self.assertEqual(self.run["script"], ["right", "a", "neutral"])
+        self.assertEqual(
+            runtime.inputs, [(2, ""), (7, "RIGHT"), (0, ""), (3, "A"), (2, ""), (20, ""), (0, "")]
+        )
+        self.run["status"] = "complete"
+        play.campaign_journal.write(self.out, self.run, "final")
+        path = self.out / "run.json"
+        receipt = campaign_report.load_run(path)
+        fresh = RecordingRuntime()
+        fresh.reset = lambda hard: None
+        fresh.screenshot_rgba = lambda: Image.open(BytesIO(PNG_FIXTURE)).convert("RGBA").tobytes()
+        replay(fresh, [(path, receipt)], play.ACTIONS)
+        self.assertEqual(runtime.inputs, fresh.inputs)
+
+    def test_idle_closes_without_input(self):
+        runtime = RecordingRuntime()
+        play.execute_loop(
+            runtime,
+            self.out,
+            self.run,
+            script=(),
+            deadline=time.monotonic() + 5,
+            controls=controls.Controls(self.out, play.ACTIONS),
+        )
+        self.assertEqual(runtime.inputs, [(2, "")])
+        self.assertEqual(self.run["stop_reason"], "operator_idle_limit")
+
+    def test_limits(self):
+        for words in [
+            ["x:0"],
+            ["right:601"],
+            ["up:1:601"],
+            ["down:10:11"],
+            ["left"] * 4,
+            ["warp"],
+            ["a:4:0:x"],
+            ["up:-1"],
+            ["a", "b", "x:1"],
+            [123],
+        ]:
+            with self.assertRaises(ValueError):
+                controls.schedules(words, play.ACTIONS, 20, 3)
+        self.assertEqual(
+            controls.schedules(["right"], play.ACTIONS, 20, 1), [play.input_schedule("right", 20)]
+        )
+
+    def test_live_cli_has_no_default_inputs(self):
+        args = [
+            "--rom",
+            "x",
+            "--expected-rom-sha256",
+            "a" * 64,
+            "--live-controls",
+            "--mode",
+            "scripted",
+            "--tripwires",
+        ]
+        self.assertEqual(play.parse_args(args).script_actions, ())
+        with patch("sys.stderr"):
+            for bad in [
+                args[:-1],
+                args + ["--export-checkpoint"],
+                args + ["--mode", "informed"],
+                args[:2] + args[4:],
+            ]:
+                with self.assertRaises(SystemExit):
+                    play.parse_args(bad)
+
+    def test_cli_submit(self):
+        controls.publish(
+            self.out,
+            dict(
+                status="ready",
+                timeline_frame=321,
+                decisions_left=40,
+                frames_left=800,
+                until=time.time() + 15,
+            ),
+        )
+        subprocess.run(
+            [sys.executable, controls.__file__, str(self.out), "send", "321", "b:6", "right:40"],
+            check=True,
+            capture_output=True,
+        )
+        self.assertEqual(json.loads((self.out / "buttons-321.json").read_text()), ["b:6", "right:40"])
+
+
+if __name__ == "__main__":
+    unittest.main()

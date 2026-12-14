@@ -311,7 +311,7 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                  read_screen=None, script=SMOKE, endpoint="", model="", deadline: float,
                  initial_png: bytes | None = None, expected_state: dict | None = None,
                  director=None, observe=None, journal=None, pictures=None,
-                 checkpoint_on_budget: bool = False) -> None:
+                 checkpoint_on_budget: bool = False, controls=None) -> None:
     """Drive only the controller API. Diagnostics are excluded from model history."""
     record = journal or (lambda output, receipt, _event: write_journal(output, receipt))
     limits = run["limits"]
@@ -419,6 +419,12 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                 detail["skill"] = pick["skill"]
                 if pick.get("evidence"):
                     detail["evidence"] = pick["evidence"]
+            elif controls is not None and index >= len(script):
+                schedule = controls.take(run, before, deadline)
+                if schedule is None:
+                    break
+                decision = {"action": schedule["button"], "expectation": "", "cue": ""}
+                run["script"].append(schedule["button"])
             elif choose is None:
                 if index == len(script):
                     run["stop_reason"] = "script_exhausted"
@@ -526,7 +532,9 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 from campaign_controller_replay import EpisodeClock, bound_parent, chain, replay
                 parent = bound_parent(run["start"])
                 episodes = chain(parent, runtime.rom_sha256, run["runtime_sha256"])
+                replay_started = time.monotonic()
                 replay(runtime, episodes, ACTIONS, deadline=args._wall_deadline)
+                run["replay_seconds"] = round(time.monotonic() - replay_started, 3)
                 runtime = EpisodeClock(runtime)
             else:
                 runtime.reset(hard=True)
@@ -558,7 +566,11 @@ def worker(args: argparse.Namespace, out: Path) -> int:
             hard_deadline = args._wall_deadline if args._wall_deadline is not None else started + args.timeout
             reserve = min(CHECKPOINT_WRITE_RESERVE, args.timeout / 4) if args.export_checkpoint else 0
             run["limits"]["checkpoint_write_reserve"] = reserve
-            execute_loop(runtime, out, run, choose=choose, read_screen=read_screen,
+            controls = None
+            if getattr(args, "live_controls", False):
+                from campaign_controls import Controls
+                controls = Controls(out, ACTIONS)
+            execute_loop(runtime, out, run, choose=choose, read_screen=read_screen, controls=controls,
                          script=args.script_actions, endpoint=args.endpoint, model=args.model,
                          deadline=hard_deadline - reserve, initial_png=initial_png,
                          expected_state=expected_state, director=director, observe=capture_observer,
@@ -637,6 +649,8 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 capture_stats["status"] = "complete" if run["status"] == "complete" else "partial"
             capture_stats["observer_seconds"] = round(capture_stats["observer_seconds"], 6)
         campaign_journal.write(out, run, "final")
+        if getattr(args, "live_controls", False):
+            (out / "controls.json").unlink(missing_ok=True)
         if edge_recorder is not None:
             try:
                 edge_recorder.close(run_path=out / "run.json" if run["status"] == "complete" else None)
@@ -707,6 +721,8 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
         run["perception"] = args.perception
     else:
         run["script"] = args.script_actions
+        if getattr(args, "live_controls", False):
+            run["control_batches"] = 0
     campaign_journal.write(out, run, "start")
     print(out / "run.json", flush=True)
 
@@ -779,6 +795,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     from campaign_consult import add_options as add_consult_options, config_from_args
     add_consult_options(parser)
     parser.add_argument("--perception", choices=("vision", "ocr"), default="vision")
+    parser.add_argument("--live-controls", action="store_true",
+                        help="Wait for timed buttons in this episode after the optional script")
     parser.add_argument("--script", help="Comma-separated scripted controls (default: built-in smoke)")
     parser.add_argument("--endpoint", default="")
     parser.add_argument("--model", default="")
@@ -804,6 +822,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.warmup_frames is None:
         args.warmup_frames = 0 if args.resume_from else 600
     args.script_actions = tuple(args.script.split(",")) if args.script is not None else SMOKE
+    if args.live_controls:
+        if args.mode != "scripted" or not args.tripwires or args.export_checkpoint or not args.expected_rom_sha256:
+            parser.error("--live-controls needs scripted mode, a pinned ROM, --tripwires and no checkpoint")
+        if args.script is None:
+            args.script_actions = ()
     if any(action not in ACTIONS for action in args.script_actions):
         parser.error("--script includes an unsupported action")
     if not 1 <= args.decisions <= 512 or len(args.script_actions) > 512:
