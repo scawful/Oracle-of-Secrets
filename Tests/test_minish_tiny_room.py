@@ -209,9 +209,10 @@ class MinishTinyRoomTests(unittest.TestCase):
     def test_shipped_table_5b_arena_and_4b_chamber(self) -> None:
         cpu = tso.OriginsCpu(self.lib, bytearray(self.rom_bytes), self.labels)
         table = _pc(cpu.sym("MinishTinyRoom_Table"))
-        self.assertEqual(bytes(self.rom_bytes[table:table + 16]),
+        # First two rows only: the full table is checked in test_shipped_table_has_no_room09_row.
+        self.assertEqual(bytes(self.rom_bytes[table:table + 14]),
                          struct.pack("<HBBBBB", 0x005B, 32, 63, 0, 63, 0)
-                         + struct.pack("<HBBBBB", 0x004B, 37, 58, 37, 62, 0) + b"\xFF\xFF")
+                         + struct.pack("<HBBBBB", 0x004B, 37, 58, 37, 62, 0))
         stub_hits = []
         cpu.add_stub(cpu.sym("MinishPortal_Toggle_Long"), "toggle",
                      handler=lambda c: stub_hits.append(1))
@@ -226,6 +227,16 @@ class MinishTinyRoomTests(unittest.TestCase):
             self._place(cpu, room, tx, ty)
             self._tick(cpu)
             self.assertEqual(cpu.get(0x7ED23E), 1 if grows else 0, (hex(room), tx, ty))
+
+    def test_shipped_table_has_no_room09_row(self) -> None:
+        """CPU harness, not earned play. F-PIT9 is fixed by a $09 jar (test_d1_room09_minish_jar),
+        not by a tiny-room box: $09 is drawn at normal scale, so a box there poofs Link with no
+        in-world reason. The table ends after $5B, $4B and $014D."""
+        table = _pc(tso.OriginsCpu(self.lib, bytearray(self.rom_bytes), self.labels).sym("MinishTinyRoom_Table"))
+        self.assertEqual(bytes(self.rom_bytes[table:table + 23]),
+                         struct.pack("<HBBBBB", 0x005B, 32, 63, 0, 63, 0)
+                         + struct.pack("<HBBBBB", 0x004B, 37, 58, 37, 62, 0)
+                         + struct.pack("<HBBBBB", 0x014D, 6, 57, 8, 56, 0) + b"\xFF\xFF")
 
 
 if __name__ == "__main__":

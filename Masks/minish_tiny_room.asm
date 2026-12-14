@@ -175,4 +175,7 @@ MinishTinyRoom_Table:
   dw $004B : db 37, 58, 37, 62, $00
   ; Canopy Minish House ($014D): full interior giant-prop room (Minish Cap scale trick).
   dw $014D : db 6, 57, 8, 56, $00
+  ; No D1 $09 row: $09 is drawn at normal scale, so a box there would poof Link with no
+  ; in-world reason. F-PIT9 (Minish Link dropped into the $09 pocket) is fixed with room
+  ; data instead: a Minish jar on the $09 platform (Data/dungeons/landing/d1_09_minish_jar_cmds.sh).
   dw $FFFF
