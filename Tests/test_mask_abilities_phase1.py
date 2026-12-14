@@ -177,6 +177,44 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         self.assertIsNotNone(addr, f"Missing symbol {name}")
         return addr
 
+    def test_deku_spin_keeps_room_spike_on_its_track(self) -> None:
+        for subtype, expected_vel in ((0, (0x20, 0x00)), (8, (0x00, 0x20))):
+            with self.subTest(subtype=subtype):
+                f = self._fx(room=0x37, indoor=1)
+                try:
+                    f.put(0x02B2, 1)
+                    # Initialize room spike ($8A), Mothula-spawned spike ($8A with $0E90=1),
+                    # big spike ($7D), bee ($79), soldier ($41), and crystal ($1E) via actual prep.
+                    for slot, kind in ((6, 0x8A), (5, 0x8A), (4, 0x7D), (3, 0x79), (2, 0x41), (0, 0x1E)):
+                        f.put(0x0DD0 + slot, 8)
+                        f.put(0x0E20 + slot, kind)
+                        f.put(0x0E30 + slot, subtype if slot == 5 else 0)
+                        f.put(0x0D10 + slot, 8)
+                        f.put(0x0D30 + slot, 2)
+                        f.put(0x0D00 + slot, 8)
+                        f.put(0x0D20 + slot, 2)
+                        f.put(0x0FA0, slot)
+                        _run_until(f, 0x0684DA, x=slot)
+                    # Mark slot 6 as Mothula-spawned ($0E90 != 0) after SpritePrep_ResetProperties.
+                    f.put(0x0E96, 1)
+                    self.assertEqual((f.get(0x0D55), f.get(0x0D45)), expected_vel)
+                    self.assertEqual(f.get(0x0E95), 0)
+                    f.put(0xF4, 0x80)
+                    _run_until(f, self._sym("FormAbilities_HandleBButton"))
+                    for _ in range(14):
+                        _run_until(f, self._sym("FormAbilities_TickDekuSpin"), db=0x7E, long_return=False)
+                        self.assertEqual((f.get(0x0DD5), f.get(0x0E55), f.get(0x0EA5)), (9, 32, 0))
+                        self.assertEqual((f.get(0x0D55), f.get(0x0D45)), expected_vel)
+                    # Mothula-spawned $8A and ordinary soldier ($41) still take Deku spin recoil.
+                    self.assertEqual((f.get(0x0DD6), f.get(0x0E56), f.get(0x0EA6)), (11, 31, 16))
+                    self.assertEqual((f.get(0x0DD2), f.get(0x0E52), f.get(0x0EA2)), (11, 5, 16))
+                    # $7D trap, $79 bee, and $1E crystal remain untouched.
+                    self.assertEqual((f.get(0x0DD4), f.get(0x0E54), f.get(0x0EA4)), (9, 255, 0))
+                    self.assertEqual((f.get(0x0DD3), f.get(0x0E53), f.get(0x0EA3)), (9, 0, 0))
+                    self.assertEqual((f.get(0x0DD0), f.get(0x0EA0), f.get(0x7EC172)), (9, 0, 0))
+                finally:
+                    f.close()
+
     def test_allocation_contracts_and_bank_bounds(self) -> None:
         self.assertEqual(self._sym("FormAnim_Pose"), 0x7ECF60)
         self.assertEqual(self._sym("FormAbilities_WramEnd"), 0x7ECF90)
