@@ -449,8 +449,8 @@ class CompiledPigMoblinTests(unittest.TestCase):
             (0x81, [0x5C00, 0x5D00, 0x5C20, 0x5D20]),
             (0x82, [0x5C40, 0x5D40, 0x5C60, 0x5D60]),
             (0x83, [0x5CC0, 0x5DC0, 0x5CE0, 0x5DE0]),
-            (0x84, [0x5E00, 0x5F00, 0x5E20, 0x5F20]),
-            (0x01, [0x5E40, 0x5F40, 0x5E60, 0x5F60]),
+            (0x84, [0x5C80, 0x5D80, 0x5CA0, 0x5DA0]),
+            (0x01, [0x5EA0, 0x5FA0, 0x5EC0, 0x5FC0]),
         ]
         all_mob_vram = set()
         for exp_st, exp_addrs in expected_stages:
@@ -463,7 +463,8 @@ class CompiledPigMoblinTests(unittest.TestCase):
             self.assertEqual(h.io.get(0x4302) | (h.io.get(0x4303) << 8), 0xBEEF)
             all_mob_vram.update(exp_addrs)
 
-        reserved_others = {0x5C80, 0x5D80, 0x5CA0, 0x5DA0, 0x5E80, 0x5F80, 0x5EA0, 0x5FA0, 0x5EC0, 0x5FC0, 0x5EE0, 0x5FE0}
+        # Darknut ($E0-$E9/$EF/$F0-$F9/$FF) and NightPoe lantern ($EE) remain untouched
+        reserved_others = {0x5E00, 0x5F00, 0x5E20, 0x5F20, 0x5E40, 0x5F40, 0x5E60, 0x5F60, 0x5E80, 0x5F80, 0x5EE0, 0x5FE0}
         self.assertTrue(all_mob_vram.isdisjoint(reserved_others))
 
         h.dma_transfers.clear()
@@ -494,10 +495,10 @@ class CompiledPigMoblinTests(unittest.TestCase):
         h.set_spr(SPR_ACTION, 3)
         h.set_spr(SPR_MISCB, 3)
         h.call("Sprite_PigMoblin_Draw", long=False)
-        self.assertEqual((h.get(OAM + 0), h.get(OAM + 1), h.get(OAM + 2), h.get(OAM + 3), h.get(OAM_HI + 0)), (134, 107, 0xE6, 0x29, 0x00))
-        self.assertEqual((h.get(OAM + 4), h.get(OAM + 5), h.get(OAM + 6), h.get(OAM + 7), h.get(OAM_HI + 1)), (142, 107, 0xE7, 0x29, 0x00))
-        self.assertEqual((h.get(OAM + 8), h.get(OAM + 9), h.get(OAM + 10), h.get(OAM + 11), h.get(OAM_HI + 2)), (120, 95, 0xE0, 0x29, 0x02))
-        self.assertEqual((h.get(OAM + 12), h.get(OAM + 13), h.get(OAM + 14), h.get(OAM + 15), h.get(OAM_HI + 3)), (120, 101, 0xE4, 0x29, 0x02))
+        self.assertEqual((h.get(OAM + 0), h.get(OAM + 1), h.get(OAM + 2), h.get(OAM + 3), h.get(OAM_HI + 0)), (134, 107, 0xEC, 0x29, 0x00))
+        self.assertEqual((h.get(OAM + 4), h.get(OAM + 5), h.get(OAM + 6), h.get(OAM + 7), h.get(OAM_HI + 1)), (142, 107, 0xED, 0x29, 0x00))
+        self.assertEqual((h.get(OAM + 8), h.get(OAM + 9), h.get(OAM + 10), h.get(OAM + 11), h.get(OAM_HI + 2)), (120, 95, 0xC8, 0x29, 0x02))
+        self.assertEqual((h.get(OAM + 12), h.get(OAM + 13), h.get(OAM + 14), h.get(OAM + 15), h.get(OAM_HI + 3)), (120, 101, 0xEA, 0x29, 0x02))
         self.assertIn("Sprite_DrawShadow", h.calls)
         self.assertEqual(h.shadow_dp, (120, 0x28))
 
@@ -507,21 +508,21 @@ class CompiledPigMoblinTests(unittest.TestCase):
         h.set_spr(SPR_MISCB, 0)
         h.set_spr(SPR_MISCC, 0)
         h.call("Sprite_PigMoblin_Draw", long=False)
-        self.assertEqual((h.get(OAM + 0), h.get(OAM + 2), h.get(OAM + 3)), (117, 0xE6, 0x65))
-        self.assertEqual((h.get(OAM + 4), h.get(OAM + 6), h.get(OAM + 7)), (109, 0xE7, 0x65))
-        self.assertEqual((h.get(OAM + 8), h.get(OAM + 10), h.get(OAM + 11)), (120, 0xE0, 0x65))
-        self.assertEqual((h.get(OAM + 12), h.get(OAM + 14), h.get(OAM + 15)), (120, 0xE2, 0x65))
+        self.assertEqual((h.get(OAM + 0), h.get(OAM + 2), h.get(OAM + 3)), (117, 0xEC, 0x65))
+        self.assertEqual((h.get(OAM + 4), h.get(OAM + 6), h.get(OAM + 7)), (109, 0xED, 0x65))
+        self.assertEqual((h.get(OAM + 8), h.get(OAM + 10), h.get(OAM + 11)), (120, 0xC8, 0x65))
+        self.assertEqual((h.get(OAM + 12), h.get(OAM + 14), h.get(OAM + 15)), (120, 0xCA, 0x65))
 
         h.set_spr(SPR_MISCA, 0)
         h.call("Sprite_PigMoblin_Draw", long=False)
         self.assertEqual(h.get(OAM + 2), 0xC0)
         self.assertEqual(h.get(OAM + 6), 0xC2)
-        self.assertEqual((h.get(OAM + 10), h.get(OAM + 11)), (0xF7, 0xA5))
-        self.assertEqual((h.get(OAM + 14), h.get(OAM + 15)), (0xF6, 0xA5))
+        self.assertEqual((h.get(OAM + 10), h.get(OAM + 11)), (0xFD, 0xA5))
+        self.assertEqual((h.get(OAM + 14), h.get(OAM + 15)), (0xFC, 0xA5))
 
         h.set_spr(SPR_MISCA, 1)
         h.call("Sprite_PigMoblin_Draw", long=False)
-        self.assertEqual([h.get(OAM + i * 4 + 2) for i in range(4)], [0xF6, 0xF7, 0xC4, 0xC6])
+        self.assertEqual([h.get(OAM + i * 4 + 2) for i in range(4)], [0xFC, 0xFD, 0xC4, 0xC6])
 
         h.set_spr(SPR_MISCA, 2)
         h.set_spr_pos(44, 100)

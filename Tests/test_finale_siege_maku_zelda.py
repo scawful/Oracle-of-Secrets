@@ -34,7 +34,8 @@ FOLLOWER_ID = 0x7EF3CC
 MAKU_QUEST = 0x7EF3D4
 OOSPROG = 0x7EF3D6
 OOSPROG2 = 0x7EF3C6
-RMFLG020_HI = 0x7EF041  # Room $0020 (LW Keep Ganondorf) boss bit $08
+GANONDORF_KEEP_BOSS_SRAM = 0x7EF259  # Room $012C (LW Keep Ganondorf) boss bit $08
+RMFLG020_HI = 0x7EF041  # Legacy Room $0020 boss byte (must not arm OldMakuDead)
 
 MAKU_MET = 0x01
 MAKU_HAS_SEED = 0x02
@@ -468,9 +469,16 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         self.assertEqual(h.get(MAKU_QUEST), MAKU_MET | MAKU_SIEGE_ACTIVE)
         self.assertEqual(h.get(SPR_TYPE + 0), 0x9C)
 
-        # 3. Post-D7 with Master Sword (Sword>=2) OR LW Keep $0020 defeat ($7EF041&$08) also arms !MakuTree_OldMakuDead
+        # 3a. Legacy Room $0020 byte ($7EF041&$08) must NOT arm !MakuTree_OldMakuDead
         h.put(MAKU_QUEST, MAKU_MET)
         h.put(RMFLG020_HI, 0x08)
+        h.call_jsl(self.sym("PigMoblin_SiegeTick"), db=0x09)
+        self.assertEqual(h.get(MAKU_QUEST), MAKU_MET | MAKU_SIEGE_ACTIVE)
+
+        # 3b. Post-D7 with LW Keep $012C defeat (GanondorfKeepBossSram $7EF259&$08) arms !MakuTree_OldMakuDead
+        h.put(MAKU_QUEST, MAKU_MET)
+        h.put(RMFLG020_HI, 0x00)
+        h.put(GANONDORF_KEEP_BOSS_SRAM, 0x08)
         h.call_jsl(self.sym("PigMoblin_SiegeTick"), db=0x09)
         self.assertEqual(h.get(MAKU_QUEST), MAKU_MET | MAKU_SIEGE_ACTIVE | MAKU_OLD_MAKU_DEAD)
 
@@ -484,6 +492,17 @@ class Wave2SiegeMakuZeldaTests(unittest.TestCase):
         self.assertEqual(h.get(MAKU_QUEST), MAKU_MET | MAKU_OLD_MAKU_DEAD)
         self.assertEqual(h.get(SPR_MISCE + 2), 0x03, "Must enter Dying-Breath Awakening immediately")
         self.assertEqual(h.get(0x012C), 0x03)
+
+        # 4b. Entering SW $80 post-D7 with Keep $012C defeat ($7EF259&$08) also auto-arms !MakuTree_OldMakuDead
+        h.ram[:] = bytes(len(h.ram))
+        h.put(GAME_STATE, 0x03)
+        h.put(SWORD, 0x01)
+        h.put(MAKU_QUEST, MAKU_MET)
+        h.put(GANONDORF_KEEP_BOSS_SRAM, 0x08)
+        h.call_jsl(self.sym("MakuTree_PrepSw80State"), x=2, db=0x30)
+        self.assertEqual(h.get(MAKU_QUEST), MAKU_MET | MAKU_OLD_MAKU_DEAD)
+        self.assertEqual(h.get(SPR_MISCE + 2), 0x01)
+        self.assertEqual(h.get(0x012C), 0xF1)
 
         # 5. Peacetime (!MakuTree_GameCleared) never re-arms Siege or OldMakuDead
         h.ram[:] = bytes(len(h.ram))

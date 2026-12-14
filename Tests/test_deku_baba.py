@@ -46,6 +46,7 @@ LEAF_VRAM_STATE = 0x7F57F5
 MOB_VRAM_STATE = 0x7F57FC
 LYRA_VRAM_STATE = 0x7F540D
 POE_VRAM_STATE = 0x7F540A
+NMI_CUSTOM_DMA_USED = 0x7F57D1
 
 
 def find_lakesnes() -> Path | None:
@@ -100,7 +101,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         td = Path(tmp)
         src, rom, sym = td / "main.asm", td / "test.sfc", td / "test.sym"
         src.write_text(HARNESS_ASM, encoding="utf-8")
-        rom.write_bytes(b"\x00" * 0x200000)
+        # Seed vanilla Follower_Main.execute LDA.l $7EF3CC preimage at $099FC4
+        # (required by pig_moblin.asm when Core/sram.asm defines !MakuTree_SiegeActive)
+        buf = bytearray(0x400000)
+        buf[lorom_pc(0x099FC4):lorom_pc(0x099FC4) + 4] = b"\xAF\xCC\xF3\x7E"
+        rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
              f"--symbols-path={sym}", str(src), str(rom)],
@@ -461,8 +466,10 @@ class CompiledDekuBabaTests(unittest.TestCase):
         streamed = bytearray()
         for next_state, exp_addrs in expected_stages:
             h.dma_transfers.clear()
+            h.put(NMI_CUSTOM_DMA_USED, 0x00)
             h.call("NightPoe_NmiUpload", xf16=True)
             self.assertEqual(h.get(BABA_VRAM_STATE), next_state)
+            self.assertEqual(h.get(NMI_CUSTOM_DMA_USED), 0x01)
             self.assertEqual([(vm, sz) for vm, _, sz, _ in h.dma_transfers], exp_addrs)
             total_frame_bytes = sum(sz for _, _, sz, _ in h.dma_transfers)
             self.assertLessEqual(total_frame_bytes, 256, "Peak VBlank DMA must stay <= 256 B/frame")
@@ -475,8 +482,10 @@ class CompiledDekuBabaTests(unittest.TestCase):
 
         # Stage 5 (already resident $01): 0 DMA transfers!
         h.dma_transfers.clear()
+        h.put(NMI_CUSTOM_DMA_USED, 0x00)
         h.call("NightPoe_NmiUpload", xf16=True)
         self.assertEqual(h.dma_transfers, [])
+        self.assertEqual(h.get(NMI_CUSTOM_DMA_USED), 0x00)
 
     def test_hidden_emerge_idle_burrow_lifecycle_and_2palette_oam(self):
         h = self.harness()
