@@ -468,9 +468,13 @@ MinishWarp_CheckAndTrigger:
 .oosr_from_uw
   ; The $4B passages reload the same room. Save its live flags just as an
   ; ordinary warp pad does, so a collected pot key stays collected.
+  ; $5B (pot key at (10,37)) has no door or stair: its passage to $3B is
+  ; the only way out, so it saves the same way.
   REP #$20
-  LDA.b $A0 : CMP.w #$004B : BNE .uw_flags_ready
+  LDA.b $A0 : CMP.w #$005B : BEQ .save_uw_flags
+  CMP.w #$004B : BNE .uw_flags_ready
   CMP.l MinishDoor_WarpTable+9, X : BNE .uw_flags_ready
+  .save_uw_flags
     PHX                            ; preserve the 16-bit warp-table offset
     SEP #$30
     JSL $02B929                    ; Underworld_FlagRoomData_Quadrants
