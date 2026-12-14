@@ -169,7 +169,7 @@ endif
 ; LoadDayNightPaletteEffect once per room/area/hour. Preserves X, Y.
 ; Requires DBR=$00.
 ; ------------------------------------------------------------------------------
-GoronCast_SyncPalette:
+GoronCast_SyncStablePalette:
 {
   PHY
   JSR GoronCast_GetAreaKey
@@ -188,11 +188,7 @@ GoronCast_SyncPalette:
   REP #$30
   LDY.w #$0000
 .pal_loop
-  TYX
-  LDA.l GoronCast_PaletteTable, X : PHA
-  TYA : CLC : ADC.w #$01C2 : TAX ; $7EC300 + $01C2 = PALB_SPR6A+2 (SP-6 C1)
-  PLA
-  JSL LoadDayNightPaletteEffect
+  JSR GoronCast_LoadTintedColor
   TYX
   STA.l PAL_SPR6A+2, X
   INY #2
@@ -205,6 +201,14 @@ GoronCast_SyncPalette:
   PLY
   RTS
 }
+
+; Write one tinted SP6 target word and return it in A. Y is the byte
+; offset in the cast row. Preserve Y, enter and return M/X=16.
+GoronCast_LoadTintedColor:
+  TYX : LDA.l GoronCast_PaletteTable,X : PHA
+  TYA : CLC : ADC.w #$01C2 : TAX : PLA
+  JSL LoadDayNightPaletteEffect
+  RTS
 
 ; Dedicated 15 exact lossless BGR555 words from MM2.png union for SP-6 C1..C15
 GoronCast_PaletteTable:
@@ -1351,6 +1355,49 @@ GoronCast_OwAreaTable:
   fillbyte $FF : fill 16
 GoronCast_OwAreaTableEnd:
 assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
+
+; Sprite_Main follows the OW submodule ($02:A47B, $02:A4B1). During mosaic
+; scrolls the destination aux load therefore runs *before* our sprite tick.
+; Let the 32-step filter start from black with the tinted cast target. $FE
+; in PalInd marks that one-time setup until normal player control resumes.
+GoronCast_SyncPalette:
+{
+  LDA.b $10 : CMP.b #$09 : BNE .stable
+  LDA.b $1B : BNE .stable
+  LDA.b $11
+  CMP.b #$08 : BEQ .arrival
+  CMP.b #$0D : BCC .stable
+  CMP.b #$16 : BCC .defer
+  BEQ .fade
+  CMP.b #$24 : BCC .stable
+  CMP.b #$29 : BCC .defer
+  BEQ .fade
+.stable
+  JMP GoronCast_SyncStablePalette
+.arrival
+  LDA.l GoronCast_PalInd : CMP.b #$FE : BNE .stable
+  RTS
+.defer
+  LDA.b #$FF : STA.l GoronCast_PalInd
+  RTS
+.fade
+  LDA.b $B0 : CMP.b #$01 : BNE .done
+  LDA.l GoronCast_PalInd : CMP.b #$FE : BEQ .done
+  ; A late spawn must not restart a partially lightened row.
+  LDA.l $7EC007 : CMP.b #$1F : BNE .defer
+  LDA.b #$FE : STA.l GoronCast_PalInd
+  PHX : PHY
+  REP #$30
+  LDY.w #$001C
+.target
+  JSR GoronCast_LoadTintedColor
+  TYX : LDA.w #$0000 : STA.l PAL_SPR6A+2,X
+  DEY #2 : BPL .target
+  SEP #$30
+  PLY : PLX
+.done
+  RTS
+}
 
 GoronCast_Bank64End:
 print "GoronCast Bank $64 end PC: ", pc, " (", dec(GoronCast_Bank64End-GoronCast_Bank64Start), " bytes)"
