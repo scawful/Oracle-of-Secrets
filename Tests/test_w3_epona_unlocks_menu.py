@@ -17,7 +17,7 @@ Verifies:
      bridge crossing across compiled/base ROM (and RO .yazeproj/rom when present).
      The one-off pre-rev5 OW $11 statue stager was deleted under AGENTS.md
      rule 1 (applied to live 2026-12-02; native edits use yaze / z3ed).
-  4. Deliverable 3: Permanent KORL_Unlocked ($7EF439) in Zora Flippers & Kalyxo Boat,
+  4. Deliverable 3: Farore-only KORL_Unlocked ($7EF439) (Flippers & Kalyxo Boat leave bit 0 clear),
      Ranch Girl pre/post-D5 curse lift, Core/sram.asm layout invariants, Eon Zora + Vasu
      + Magic Ring grant/appraisal/effects runtime, Ocarina grey icon + 0-song SFX2 $3C,
      Hide Ring Box / deferred Journal cursor skip + Page-3 pre-ring invisibility,

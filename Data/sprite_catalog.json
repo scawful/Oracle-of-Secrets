@@ -250,7 +250,7 @@
           "display_label": "Kaepora Gaebora (Hall of Secrets)",
           "subtype_const": "!Sub_EonOwl_KaeporaGaebora",
           "notes": "Hall of Secrets Kaepora Gaebora (teaches Song of Soaring)",
-          "placement_notes": "OW $0E only after 6 essences ($7EF37A & $77 == $77) and before Song of Soaring"
+          "placement_notes": "OW $0E (church crypt) once Ocarina owned (Flute $7EF34C != 0) and before Song of Soaring (no essence gate)"
         }
       ]
     },
