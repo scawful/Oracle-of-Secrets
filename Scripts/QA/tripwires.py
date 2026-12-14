@@ -89,6 +89,20 @@ OAM_KILL_FRAME_OVERRUN = "oam_kill_frame_overrun"
 # Counted in the run summary, not a hit: the vanilla absorbable shadow write (F6c; see
 # gauntlet_shim.c absorb_shadow_match and TripwireConfig.oam_absorb_shadow_strict).
 OAM_ABSORB_SHADOW_OVERRUN = "oam_absorb_shadow_overrun"
+# Counted in the run summary, not a hit: the vanilla Save & Quit return to the title
+# module (see TripwireMonitor._is_save_and_quit_return).
+SAVE_AND_QUIT_RETURN = "save_and_quit_return"
+# Vanilla Save & Quit reaches module $00 only through GameOver_SaveAndQuit ($09F604),
+# whose JSL InitializeTriforceIntro ($0CF0E2) does STZ $10 / LDA #$0A : STA $11
+# ($0CF10C-$0CF110). Two callers lead there via GameOver_FadeAndRevive with $B0 = 1:
+#   - pause menu: Module0E_0B_SaveMenu ($00FA2B) sets $10 = $17, $11 = $01;
+#     Module17_01 ($09F7B1) counts $13 down, sets $B0 = 1, JMPs FadeAndRevive.
+#   - Game Over menu: Module12 sub $09 GameOver_SaveAndOrContinue ($09F4C1) falls
+#     into FadeAndRevive with the chosen $B0; $B0 = 1 branches at $09F5A9.
+SAVE_AND_QUIT_TITLE_SUB = 0x0A
+SAVE_AND_QUIT_MODULE = 0x17
+GAME_OVER_MODULE = 0x12
+GAME_OVER_CHOICE_SUB = 0x09
 # Vanilla SpriteDraw_Shadow ($06DC64) through its RTS ($06DCCE).
 SHADOW_ROUTINE_START = 0x06DC64
 SHADOW_ROUTINE_END = 0x06DCCE
@@ -829,6 +843,10 @@ class TripwireMonitor:
         self.oam_absorb_shadow_frames: int = 0
         self.oam_absorb_shadow_first: dict[str, Any] | None = None
         self.oam_absorb_shadow_last: dict[str, Any] | None = None
+        # Vanilla Save & Quit returns to the title module (counted, not failed).
+        self.save_and_quit_count: int = 0
+        self.save_and_quit_first: dict[str, Any] | None = None
+        self.save_and_quit_last: dict[str, Any] | None = None
         self._stuck_key: tuple[int, ...] | None = None
         self._stuck_streak: int = 0
         self._stuck_dir_frames: dict[str, int] = {}
@@ -862,6 +880,9 @@ class TripwireMonitor:
         self.oam_absorb_shadow_frames = 0
         self.oam_absorb_shadow_first = None
         self.oam_absorb_shadow_last = None
+        self.save_and_quit_count = 0
+        self.save_and_quit_first = None
+        self.save_and_quit_last = None
         self._reset_stuck()
         self._black_streak = 0
         self._lag_streak = 0
@@ -1310,6 +1331,22 @@ class TripwireMonitor:
     def _has_layer_change_event(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
         return self._has_stair_or_door_event(prev, cur) or self._has_pit_or_ledge_event(prev, cur)
 
+    @staticmethod
+    def _is_save_and_quit_return(prev: FrameSnapshot | None, cur: FrameSnapshot) -> bool:
+        """Module $00 entered through vanilla GameOver_SaveAndQuit on this frame.
+
+        Only the frame that enters $00 qualifies: the predecessor must be the pause
+        Save & Quit module $17, or the Game Over choice (module $12 sub $09), and
+        InitializeTriforceIntro must have set the title submodule $0A. A drop to $00
+        from gameplay ($07/$09/...), from another module, with no predecessor (after
+        a discontinuity) or with any other submodule stays a `module_zero` hit.
+        """
+        if prev is None or cur.module != 0x00 or cur.sub != SAVE_AND_QUIT_TITLE_SUB:
+            return False
+        if prev.module == SAVE_AND_QUIT_MODULE:
+            return True
+        return prev.module == GAME_OVER_MODULE and prev.sub == GAME_OVER_CHOICE_SUB
+
     def _in_spc_handshake(self, cur: FrameSnapshot) -> bool:
         if is_spc_handshake_pc(cur.pc):
             return True
@@ -1340,6 +1377,21 @@ class TripwireMonitor:
         hit: TripwireHit | None = None
 
         # 1. Module ($10) -> $00 outside title
+        if self._has_left_title and self._is_save_and_quit_return(prev, cur):
+            # Vanilla Save & Quit: the game is back on the title, as at cold boot,
+            # so title-gated rules rearm when it leaves $00 again (file select).
+            self._has_left_title = False
+            sq = {
+                "frame": cur.frame,
+                "prev_module": f"${prev.module:02X}" if prev else None,
+                "prev_sub": f"${prev.sub:02X}" if prev else None,
+                "room": cur.room,
+                "area": cur.area,
+            }
+            self.save_and_quit_count += 1
+            if self.save_and_quit_first is None:
+                self.save_and_quit_first = sq
+            self.save_and_quit_last = sq
         if hit is None and cfg.enable_module_zero:
             if self._has_left_title and cur.module == 0x00:
                 hit = TripwireHit(
@@ -1933,6 +1985,12 @@ def receipt_summary(monitor: TripwireMonitor | None) -> dict[str, Any]:
             "frames": monitor.oam_absorb_shadow_frames,
             "first": monitor.oam_absorb_shadow_first,
             "last": monitor.oam_absorb_shadow_last,
+        },
+        # Vanilla Save & Quit returns to the title module: counted, never a run failure.
+        SAVE_AND_QUIT_RETURN: {
+            "count": monitor.save_and_quit_count,
+            "first": monitor.save_and_quit_first,
+            "last": monitor.save_and_quit_last,
         },
     }
 
