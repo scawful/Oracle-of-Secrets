@@ -594,6 +594,46 @@ Goriya_PickCombatDir:
   RTS
 }
 
+; Slot-aware Goriya sheet: Sheet 0xAB (raw $38) normally sits in Slot 3 (chr
+; $C0-$E7). Courage rooms with Wolfos (Slots 2+3) or Crystal Switch keep AB in
+; another slot, so the draw adds a delta to every chr. Slot 3 is checked first,
+; so every existing spriteset (AB in Slot 3, or no AB at all) keeps delta $00.
+; Out: A = chr delta ($00 Slot 3, $C0 Slot 2, $80 Slot 1, $40 Slot 0).
+; Entry/Exit: M=8, X=8, DBR < $40. Preserves X and Y.
+Goriya_GetChrSlotDelta:
+{
+  PHX : PHY
+  LDA.w $0AA3 : CMP.b #$90 : BCS .slot3
+  REP #$30
+  AND.w #$00FF : ASL #2 : TAX
+  SEP #$20
+  LDA.l $00DB57+3, X : CMP.b #$38 : BEQ .slot3_16
+  LDA.l $00DB57+2, X : CMP.b #$38 : BEQ .slot2_16
+  LDA.l $00DB57+1, X : CMP.b #$38 : BEQ .slot1_16
+  LDA.l $00DB57+0, X : CMP.b #$38 : BEQ .slot0_16
+.slot3_16
+  SEP #$10
+.slot3
+  PLY : PLX
+  LDA.b #$00
+  RTS
+.slot2_16
+  SEP #$10
+  PLY : PLX
+  LDA.b #$C0
+  RTS
+.slot1_16
+  SEP #$10
+  PLY : PLX
+  LDA.b #$80
+  RTS
+.slot0_16
+  SEP #$10
+  PLY : PLX
+  LDA.b #$40
+  RTS
+}
+
 ; =========================================================
 
 ; 0-1 : Walking Up
@@ -629,6 +669,8 @@ Sprite_Goriya_Draw:
   .apply_flash
   EOR.b $08 : AND.b #$0E : STA.b $08
 
+  JSR Goriya_GetChrSlotDelta : STA.b $09  ; chr delta when Sheet AB is not Slot 3
+
   ; Both 16x16 pieces share X. OAM order is head, then body.
   PHX
   LDX.b $06
@@ -652,7 +694,7 @@ Sprite_Goriya_Draw:
     LDA.b #$F0 : STA ($90), Y
 .on_screen_y
   PLX : INY
-  LDA.w .chr, X : STA ($90), Y : INY
+  LDA.w .chr, X : CLC : ADC.b $09 : STA ($90), Y : INY
   LDA.w .properties, X : ORA.b $08 : STA ($90), Y
   DEX : INY : CPY.b #$08 : BCC .next_piece
   PLX
