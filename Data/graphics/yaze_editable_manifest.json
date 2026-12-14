@@ -13789,7 +13789,7 @@
         "sunken": "Data/graphics/editable/mc_kits/d1_grotto_v6/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_d1_grotto_kit.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d1_grotto_v6 --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d1_grotto_v6",
       "palette_spec": {
         "primary": "d1_grotto_v6_row5",
         "bgr555_words": [
@@ -13879,7 +13879,11 @@
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters"
+            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters",
+            "kit_sheet": "d1_grotto_v6.slot3.txt",
+            "kit_users": [
+              "d1_grotto_v6"
+            ]
           }
         ]
       },
