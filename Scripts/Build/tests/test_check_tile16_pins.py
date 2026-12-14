@@ -159,9 +159,9 @@ class CheckTile16PinsTests(unittest.TestCase):
             0x0DB4, 0x0DB5,
             0x045E, 0x045F, 0x0467, 0x0468,
             0x0E24,
-            # Overworld/entrances.asm CMP.w doorway triggers + OverworldDoorStyles
+            # Overworld/entrances.asm (+ Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door) doorway triggers + OverworldDoorStyles
             # (0x0F98/0x0F99 retired in 214f8aa9f; Wayward R24 matches $0126/$01A9 below arch)
-            0x025F, 0x0264, 0x0D87, 0x0D88, 0x04F6, 0x04FF, 0x0BD8, 0x0246, 0x0247,
+            0x025F, 0x0264, 0x0CD6, 0x0CD8, 0x0D87, 0x0D88, 0x04F6, 0x04FF, 0x0BD8, 0x0246, 0x0247,
             0x00FB, 0x00FC, 0x0126, 0x01A9, 0x0B82, 0x0B83, 0x01BB, 0x0476,
             # Wolf dig, Maku closed mouth, Courage gate, Kalyxo boat
             0x0FF2,
@@ -177,6 +177,82 @@ class CheckTile16PinsTests(unittest.TestCase):
         missing = sorted(f"0x{t:03X}" for t in expected_ids if t not in pins)
         self.assertEqual(missing, [], f"Missing expected engine/ASM Tile16 pins: {missing}")
         self.assertIn("Overworld/overworld.asm:read_3D8000", pins[0x0247]["users"])
+        self.assertIn("Dungeons/sky_elevation.asm:.loomi_left", pins[0x0D87]["users"])
+        self.assertIn("Dungeons/sky_elevation.asm:.loomi_right", pins[0x0D88]["users"])
+        self.assertIn("Dungeons/sky_elevation.asm:.wt_left", pins[0x0CD6]["users"])
+        self.assertIn("Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door", pins[0x0CD8]["users"])
+        for dungeon_only in (0x0C62, 0x0C63, 0x0DED, 0x0DEE):
+            self.assertNotIn(dungeon_only, pins)
+
+    def test_overworld_called_dungeon_routine_collected_without_dungeon_tilemap_noise(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            asm_root = Path(td)
+            (asm_root / "Overworld").mkdir(parents=True)
+            (asm_root / "Dungeons").mkdir(parents=True)
+            # Include Dungeons/ before Overworld/ to verify include-order independence.
+            (asm_root / "Oracle_main.asm").write_text(
+                'incsrc "Dungeons/sky_elevation.asm"\n'
+                'incsrc "Dungeons/floor_puzzle.asm"\n'
+                'incsrc "Overworld/entrances.asm"\n',
+                encoding="utf-8",
+            )
+            (asm_root / "Overworld" / "entrances.asm").write_text(
+                "Overworld_DoorCheck:\n"
+                "  JSL SkyElev_CheckOw84Door : BCC .miss\n"
+                ".miss\n"
+                "  RTL\n",
+                encoding="utf-8",
+            )
+            (asm_root / "Dungeons" / "sky_elevation.asm").write_text(
+                "DungeonBg_Scan:\n"
+                "{\n"
+                "  LDA.l $7E2000, X : CMP.w #$0DED : BEQ .hit\n"
+                ".hit\n"
+                "  RTL\n"
+                "}\n"
+                "SkyElev_CheckOw84Door:\n"
+                "{\n"
+                "  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0CD8 : BNE .miss\n"
+                "  SEC : RTL\n"
+                ".wt_left\n"
+                "  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0CD6 : BNE .miss\n"
+                "  SEC : RTL\n"
+                ".loomi_right\n"
+                "  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D88 : BNE .miss\n"
+                "  SEC : RTL\n"
+                ".loomi_left\n"
+                "  TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D87 : BEQ .hit\n"
+                "  LDA.b $00 : CMP.w #$00BF : BNE .miss\n"
+                ".hit\n"
+                "  SEC : RTL\n"
+                ".miss\n"
+                "  CLC : RTL\n"
+                "}\n"
+                "pushpc\n"
+                "org $008000\n"
+                "  LDA.l $7E2000, X : CMP.w #$0C62 : BEQ .done\n"
+                ".done\n"
+                "pullpc\n"
+                "DungeonAfter:\n"
+                "  LDA.l $7E2000, X : CMP.w #$0DEE : BEQ .done\n"
+                ".done\n"
+                "  RTL\n",
+                encoding="utf-8",
+            )
+            (asm_root / "Dungeons" / "floor_puzzle.asm").write_text(
+                "FloorPuzzle_Scan:\n"
+                "  LDA.l $7E2000, X : CMP.w #$0C63 : BEQ .hit\n"
+                ".hit\n"
+                "  RTL\n",
+                encoding="utf-8",
+            )
+            refs = ctp.extract_asm_draw_persist_refs(asm_root)
+            self.assertEqual(refs.get(0x0CD8), {"Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door"})
+            self.assertEqual(refs.get(0x0CD6), {"Dungeons/sky_elevation.asm:.wt_left"})
+            self.assertEqual(refs.get(0x0D88), {"Dungeons/sky_elevation.asm:.loomi_right"})
+            self.assertEqual(refs.get(0x0D87), {"Dungeons/sky_elevation.asm:.loomi_left"})
+            for control_id in (0x0DED, 0x00BF, 0x0C62, 0x0DEE, 0x0C63):
+                self.assertNotIn(control_id, refs)
 
     def test_compile_time_read2_3d8000_expression_collected(self) -> None:
         with tempfile.TemporaryDirectory() as td:

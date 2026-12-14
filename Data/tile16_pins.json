@@ -2,7 +2,7 @@
   "schema_version": 2,
   "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16/table/doorway callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles reveals, and custom reveal overrides). Protected build input; rebase only after an approved ASM/pin re-home.",
   "category_counts": {
-    "asm_draw_persist": 161,
+    "asm_draw_persist": 165,
     "bank1b_interactive": 55,
     "overlay_stream": 244,
     "bank02_map32_update": 69,
@@ -3260,6 +3260,46 @@
       "policy": "block",
       "users": [
         "Overworld/overlays.asm:MakuMouth_Frame2"
+      ]
+    },
+    "CD6": {
+      "def": "081409143d143e14",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door"
+      ]
+    },
+    "CD8": {
+      "def": "095408543e543d54",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door"
+      ]
+    },
+    "D87": {
+      "def": "4358425853785278",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door"
+      ]
+    },
+    "D88": {
+      "def": "4158401851785078",
+      "categories": [
+        "asm_draw_persist"
+      ],
+      "policy": "block",
+      "users": [
+        "Dungeons/sky_elevation.asm:SkyElev_CheckOw84Door"
       ]
     },
     "DA8": {
