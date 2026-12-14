@@ -1060,7 +1060,7 @@ class OOSXStageAExpansionTests(unittest.TestCase):
             c.put(0x7EF44C, 0x01)  # ShipC3PlateFlags solved
             c.call(0x01EB66, a=0x0058, x=0x0000, y=0x0000, m8=True, x8=True, db=0x01, long_call=True)
             self.assertIn("Underworld_FlagRoomData_Quadrants", c.stub_hits)
-            self.assertEqual(c.get(0x7E000C), 0x32)  # Boss Key
+            self.assertEqual(c.get(0x7E000C), 0x17)  # Piece of Heart (C3 teach reward; Big Key is the $A2 drop)
         finally:
             c.close()
 

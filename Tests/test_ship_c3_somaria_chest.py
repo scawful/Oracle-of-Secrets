@@ -16,7 +16,7 @@ Covers:
      Underworld_HandleRoomTags ($01C2FD) reveals Boss Key chest at (20, 17).
    - Persistent restore via ShipC3_RoomLoadRestore ($01BD01) across room exit
      without Somaria block, followed by OpenChestForItem ($01EB66) returning
-     Boss Key ($32) and persisting vanilla chest bit in $7EF186 ($0010), then
+     Piece of Heart ($17; the Big Key is the $A2 Stalfos Knight drop) and persisting vanilla chest bit in $7EF186 ($0010), then
      restoring as opened ($2727 / obj14A4) without un-opening on re-trigger.
 """
 from __future__ import annotations
@@ -416,7 +416,7 @@ class ShipC3SomariaChestCompiledTests(unittest.TestCase):
         cpu.put(0x012F, 0x00)
         cpu.call(0x01EB66, a=0x58, m8=True, x8=True, db=0x00)
         self.assertTrue(cpu.cpu.c, "OpenChestForItem must return Carry=1 when opening $C3 chest")
-        self.assertEqual(cpu.get(0x000C), 0x32, "Expected Boss Key ($32) item receipt")
+        self.assertEqual(cpu.get(0x000C), 0x17, "Expected Piece of Heart ($17) item receipt (Big Key is the $A2 drop)")
         self.assertEqual(cpu.get16(0x0402) & 0x0100, 0x0100)
         self.assertEqual(cpu.get16(0x7EF186) & 0x0010, 0x0010)
         self.assertEqual(cpu.get16(0x7F2454), 0x2727)
