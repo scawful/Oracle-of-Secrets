@@ -1,0 +1,30 @@
+{
+  "packet_id": "wind_tribe_00f7_npc_reloc_da26d55d",
+  "room": "0x00F7",
+  "purpose": "Relocate Wind Tribe Tower 1F sprites [4] Elder Gregal (0x3E sub 0) and [5] Matriarch Siroc (0x3E sub 2) off open-sky 0x0C2 pit shafts (5,7)/(9,7) onto verified 4/4 0x00 solid walkable floor (6,4)/(10,11). Companion ASM roster update is on agy/sky-towers-loomi-1214 @ 670081dfd (commit 17f5771d4).",
+  "baseline_rom_sha256": "da26d55dab8c4c0bfa1ec61b09f3c73daed419495b2a5d05da73481717a81868",
+  "expected_post_write_rom_sha256": "4b84de8fa16215804e33b8bf883645b0698196ec5c0477e1057afe0c85d03f19",
+  "z3ed_bin": "/Users/scawful/.local/yaze/dev/current/z3ed",
+  "manifest": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/source-native/Roms/hack_manifest.json",
+  "expected_before_sprites": [
+    {"index": 4, "id": "0x3E", "x": 5, "y": 7, "subtype": 0, "layer": 0},
+    {"index": 5, "id": "0x3E", "x": 9, "y": 7, "subtype": 2, "layer": 0}
+  ],
+  "expected_after_sprites": [
+    {"index": 4, "id": "0x3E", "x": 6, "y": 4, "subtype": 0, "layer": 0},
+    {"index": 5, "id": "0x3E", "x": 10, "y": 11, "subtype": 2, "layer": 0}
+  ],
+  "rehearsed_checks": {
+    "dry_run_sha_unchanged": true,
+    "dungeon_room_diff_all_changed_rooms": ["0xF7"],
+    "dungeon_doctor_00f7_findings": 0,
+    "objects_changed": 0,
+    "doors_changed": 0
+  },
+  "commands": [
+    "dungeon-remove-sprite --rom \"$ROM\" --room 0x00F7 --x 5 --y 7 --manifest \"$MANIFEST\" --write",
+    "dungeon-remove-sprite --rom \"$ROM\" --room 0x00F7 --x 9 --y 7 --manifest \"$MANIFEST\" --write",
+    "dungeon-place-sprite --rom \"$ROM\" --room 0x00F7 --id 0x3E --x 6 --y 4 --subtype 0 --layer 0 --manifest \"$MANIFEST\" --write",
+    "dungeon-place-sprite --rom \"$ROM\" --room 0x00F7 --id 0x3E --x 10 --y 11 --subtype 2 --layer 0 --manifest \"$MANIFEST\" --write"
+  ]
+}
