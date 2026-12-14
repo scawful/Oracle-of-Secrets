@@ -208,12 +208,72 @@ DontTeleportWithoutFlippers:
   RTL
 }
 
+; SpriteDraw_Roller ($058EE6) hook for the spiked log Rollers ($5D-$60).
+; Discord #036 / D-30: the vanilla defer only re-sorts when Link stands within
+; 16 px of the log's left origin and sorts by ground Y ($20), so a Link
+; jumping with Roc's Feather over the middle of a 64-128 px log, or still
+; north of it mid-arc, saw the log drawn over him. When Link is airborne
+; ($4D != 0 and $24 a positive height; $24 = $FFFF on the ground) on the log's
+; floor and over this log's whole span, the log asks for the below-Link
+; region through OamAlloc_DeferToPlayerFit: if region B (48 B) cannot fit it,
+; it keeps its own slots, so two logs never share or spill OAM. Every other
+; case keeps the vanilla defer.
+; Entry/exit: M=8, X=8, X = sprite slot, DBR = caller's. Replays the
+; overwritten LDA.w $0DC0,X : ASL A. Clobbers Y and $0C-$0F (the vanilla
+; defer and allocator clobber $0C-$0F too); X and DBR are preserved.
 PutRollerBeneathLink:
 {
+  LDA.w $0F20,X : CMP.b $EE : BNE .vanilla
+  LDA.b $4D : BEQ .vanilla
+  LDA.b $25 : BMI .vanilla
+  ORA.b $24 : BEQ .vanilla
+  JSR Roller_IsLinkOverLog : BCS .vanilla
+    LDA.w $0E40,X : AND.b #$1F : INC A : ASL A : ASL A
+    LDY.b #$00 ; region B
+    JSL OamAlloc_DeferToPlayerFit
+    BRA .draw
+  .vanilla
   JSL Sprite_OAM_AllocateDeferToPlayer
+  .draw
   LDA.w $0DC0,X
   ASL A
   RTL
+}
+
+; In: M=8 X=8, X = roller slot. Out: M=8, carry clear = Link is over this log.
+; Along the log: within 16 px of either end (4 segments = 64 px, 8 = 128 px;
+; $0D80 picks the count, $0DC0 bit 1 set = horizontal log). Across it: the
+; vanilla defer window (ground Y+8 in -32..+39 px, or X in -16..+15 px).
+; Clobbers A, Y, $0C-$0F.
+Roller_IsLinkOverLog:
+{
+  LDA.w $0D30,X : XBA : LDA.w $0D10,X
+  REP #$20
+  EOR.w #$FFFF : SEC : ADC.b $22 : STA.b $0E ; dx = Link X - log X
+  SEP #$20
+  LDA.w $0D20,X : XBA : LDA.w $0D00,X
+  REP #$20
+  EOR.w #$FFFF : SEC : ADC.b $20
+  CLC : ADC.w #$0008 : STA.b $0C             ; dy = Link Y + 8 - log Y
+  SEP #$20
+  LDA.w $0DC0,X : AND.b #$02 : BEQ .vertical
+    REP #$20
+    LDA.b $0C : CLC : ADC.w #$0020 : CMP.w #$0048 : BCS .exit
+    LDA.b $0E
+    BRA .along
+  .vertical
+    REP #$20
+    LDA.b $0E : CLC : ADC.w #$0010 : CMP.w #$0020 : BCS .exit
+    LDA.b $0C
+  .along
+  CLC : ADC.w #$0010                         ; -16 px margin before the origin
+  LDY.w $0D80,X : BNE .eight_segments
+    CMP.w #$0060 : BRA .exit                 ; 64 px + 16 px margin each end
+  .eight_segments
+    CMP.w #$00A0                             ; 128 px + 16 px margin each end
+  .exit
+  SEP #$20
+  RTS
 }
 
 Graphics_Transfer:
