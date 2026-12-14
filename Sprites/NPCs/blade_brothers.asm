@@ -396,9 +396,16 @@ Blade_EndLesson:
 ;   unchanged to stock Blade_NmiUpload.
 Blade_SwiftTimingUpload:
 {
-  LDA.b $1B : BNE .fallback
-  LDA.b $10 : CMP.b #$09 : BNE .fallback
-  LDA.b $11 : ORA.b $19 : BNE .fallback
+  LDA.b $1B : ORA.b $19 : BNE .fallback
+  LDA.b $10 : CMP.b #$10 : BNE .gameplay
+  ; Spotlight open after an exit (MidframeGuards_NmiDispatch): first load only.
+  ; The ~35-frame iris gives the 12 batches time to land before control returns.
+  LDA.l Blade_Resident : BNE .fallback
+  BRA .sheets
+.gameplay
+  CMP.b #$09 : BNE .fallback
+  LDA.b $11 : BNE .fallback
+.sheets
   LDA.w $0412 : BEQ + : CMP.b #$10 : BCC .fallback : +
   LDA.b $8A : CMP.b #$23 : BNE .fallback
   LDA.l Blade_Pending : DEC A : CMP.b #2 : BCS .fallback
