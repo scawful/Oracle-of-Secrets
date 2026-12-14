@@ -1242,11 +1242,15 @@ class NativeSession:
         self._saved_handlers[signal.SIGALRM] = signal.signal(signal.SIGALRM, self._raise_deadline)
         try:
             if not self.nested:
-                self.token = heavy_lock.acquire(self.owner, f"{self.purpose} [{self.instance}]",
-                                                pid=os.getpid(), wait=self.wait, poll=self.poll,
-                                                log=self._lock_log, lane=self.lane,
-                                                session=self.instance,
-                                                max_run=self.deadline if self.deadline > 0 else None)
+                try:
+                    self.token = heavy_lock.acquire(self.owner, f"{self.purpose} [{self.instance}]",
+                                                    pid=os.getpid(), wait=self.wait, poll=self.poll,
+                                                    log=self._lock_log, lane=self.lane,
+                                                    session=self.instance,
+                                                    max_run=self.deadline if self.deadline > 0 else None)
+                except heavy_lock.InsufficientDiskSpaceError as exc:
+                    self.log(str(exc))
+                    raise SessionInterrupted(str(exc), heavy_lock.DISK_EXIT_CODE) from exc
                 if self.token is None:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")

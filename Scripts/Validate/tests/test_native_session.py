@@ -66,7 +66,8 @@ class NativeSessionTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         environment = mock.patch.dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(self.root / "sessions"),
-                                      OOS_NATIVE_SPECTATE="0")
+                                      OOS_NATIVE_SPECTATE="0",
+                                      OOS_HEAVY_SKIP_DISK_CHECK="1")
         environment.start()
         self.addCleanup(environment.stop)
         self.saved = (hl.LOCK, hl.ARCHIVE, hl.MODE_FILE, os.environ.pop(ns.REGISTRY_ENV, None))
@@ -408,6 +409,23 @@ class NativeSessionTest(unittest.TestCase):
             q = hl.queue_status("heavy")
             self.assertEqual(q["holders"][0]["owner"], "Unit Test")
             self.assertIn("native_session test", hl.format_queue(q))
+
+    def test_disk_circuit_breaker_returns_exit_4_cleanly(self):
+        run_dir = self.root / "run-low-disk"
+        with mock.patch.dict(os.environ, {"OOS_HEAVY_SKIP_DISK_CHECK": "0"}), mock.patch.object(
+            hl.shutil, "disk_usage", return_value=mock.Mock(free=int(12.5 * (1024 ** 3)))
+        ):
+            rc = ns.main([
+                "run",
+                "--owner", "Unit Test",
+                "--purpose", "low disk check",
+                "--run-dir", str(run_dir),
+                "--lane", "heavy",
+                "--",
+                "/usr/bin/true",
+            ])
+        self.assertEqual(rc, 4)
+        self.assertIn("disk circuit breaker", (run_dir / "session.log").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
