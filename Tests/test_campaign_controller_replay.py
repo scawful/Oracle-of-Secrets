@@ -6,7 +6,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
 from campaign_controller_replay import START_KIND, EpisodeClock, chain, require_fresh_inputs
@@ -14,6 +14,36 @@ from overworld_edges import OverworldEdgeRecorder
 
 
 class FreshControllerTest(unittest.TestCase):
+    def test_replay_stopped_by_tripwire_keeps_first_hit_in_failed_receipt(self):
+        import campaign_play as play
+        from tripwires import TripwireHit
+
+        hit = TripwireHit("black_screen", 68797, "901 consecutive black frames")
+        for first in (hit, None):
+            with self.subTest(hit=bool(first)), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                args = SimpleNamespace(mode="scripted", tripwires=True, rom=out / "test.sfc",
+                                       lakesnes=None, sram=None, resume_from=True, _wall_deadline=None,
+                                       export_checkpoint=False)
+                args.rom.write_bytes(b"test")
+                run = {"start": {}, "rom": {"sha256": "abc"}, "runtime_sha256": ""}
+                native = MagicMock(rom_sha256="abc", frames_run=68797, input_evidence={})
+                monitor = SimpleNamespace(first_hit=first, frames_checked=68797)
+                with (patch.object(play.campaign_journal, "recover", return_value=run),
+                      patch.object(play.campaign_journal, "write") as write,
+                      patch.object(play, "LakeSnesRuntime", return_value=native),
+                      patch("tripwires.make_monitor", return_value=monitor),
+                      patch("campaign_controller_replay.bound_parent"),
+                      patch("campaign_controller_replay.chain"),
+                      patch("campaign_controller_replay.replay", side_effect=ValueError("pose diverged"))):
+                    self.assertEqual(play.worker(args, out), 1)
+                write.assert_called_with(out, run, "final")
+                self.assertEqual(run["status"], "failed")
+                self.assertEqual(run["stop_reason"], "tripwire:black_screen" if first else "error")
+                self.assertEqual(run["hit"], first.to_dict() if first else None)
+                self.assertEqual(run["frames_checked"], 68797)
+                self.assertIn("pose diverged", run.get("secondary_error", run["error"]))
+
     def test_only_a_blank_root_and_hash_bound_children_can_continue(self):
         sha = "a" * 64
         def receipt(kind):

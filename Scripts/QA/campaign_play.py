@@ -490,9 +490,12 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
 
 
 def worker(args: argparse.Namespace, out: Path) -> int:
+    import tripwires as tripwires_mod
+
     run = campaign_journal.recover(out)
     started = time.monotonic()
     runtime = None
+    monitor = None
     edge_recorder = None
     try:
         from campaign_sessions import live_journal
@@ -517,7 +520,6 @@ def worker(args: argparse.Namespace, out: Path) -> int:
             from campaign_director import CampaignDirector
             director = CampaignDirector(run["policy"], run["policy_memory"], endpoint=args.endpoint, model=args.model,
                                         rom=args.rom, lakesnes_dir=args.lakesnes)
-        import tripwires as tripwires_mod
         monitor = tripwires_mod.make_monitor(getattr(args, "tripwires", False), dump_dir=out / "tripwire")
         runtime = LakeSnesRuntime(args.rom.read_bytes(), lakesnes_dir=args.lakesnes, tripwires=monitor)
         with runtime:
@@ -616,12 +618,7 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                     }
         from campaign_controller_replay import require_fresh_inputs
         require_fresh_inputs(run["runtime_inputs"], run["rom"]["sha256"])
-        run.update(tripwires_mod.receipt_summary(monitor))
-        if tripwires_mod.tripped(monitor):
-            run.update(status="failed", stop_reason=f"tripwire:{monitor.first_hit.name}",
-                       error=f"Tripwire {monitor.first_hit.name}: {monitor.first_hit.reason}")
-        else:
-            run["status"] = "complete"
+        run["status"] = "complete"
     except PlanningBudgetExpired as exc:
         run.update(status="timed_out", stop_reason="wall_budget_without_checkpoint", error=str(exc))
     except TimeoutError as exc:
@@ -635,6 +632,15 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                    stop_reason="model_error" if isinstance(exc, CampaignModelError) else "error",
                    error=f"{type(exc).__name__}: {exc}"[:1500])
     finally:
+        # A monitor can stop the native clock mid-replay. The resulting pose
+        # mismatch is secondary to the first hit and its diagnostic artifacts.
+        run.update(tripwires_mod.receipt_summary(monitor))
+        if tripwires_mod.tripped(monitor):
+            if run.get("error"):
+                run["secondary_error"] = run["error"]
+            hit = monitor.first_hit
+            run.update(status="failed", stop_reason=f"tripwire:{hit.name}",
+                       error=f"Tripwire {hit.name}: {hit.reason}")
         if args.export_checkpoint and run["status"] != "complete":
             run.pop("checkpoint", None)
             (out / CHECKPOINT_NAME).unlink(missing_ok=True)
