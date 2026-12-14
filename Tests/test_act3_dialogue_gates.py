@@ -42,8 +42,11 @@ class Act3DialogueGatesTests(unittest.TestCase):
 
         armory = by_id["0x26"]
         self.assertEqual(armory["name"], "Hyrule Garrison Armory")
-        self.assertNotIn("0x0E9", armory.get("rooms", []))
-        self.assertEqual(armory.get("rooms"), ["0x0AD", "0x0C0", "0x11D"])
+        armory_rooms = armory.get("rooms", [])
+        # 0x0E9 (Harbor Boat), 0x0AD (D5 Glacia), 0x0C0 (D7 Ship), 0x11D (Mayoral Basement) must not collide
+        for colliding in ("0x0E9", "0x0AD", "0x0C0", "0x11D"):
+            self.assertNotIn(colliding, armory_rooms)
+        self.assertEqual(armory_rooms, ["0x147", "0x148"])
 
         # Ensure zero duplicate room ownership across all OOSD entries
         seen: dict[int, str] = {}
@@ -78,8 +81,20 @@ class Act3DialogueGatesTests(unittest.TestCase):
                 self.assertIn(part, txt, f"0x{mid:04X} missing approved text {part!r}")
 
         reg = json.loads((ROOT / "Data/dialogue/message_registry.json").read_text(encoding="utf-8"))
-        self.assertEqual(reg["current_expanded_end"], "0x288")
-        self.assertEqual(reg["next_append_id"], "0x289")
+        expanded_end = int(str(reg["current_expanded_end"]), 16)
+        next_append = int(str(reg["next_append_id"]), 16)
+        self.assertGreaterEqual(expanded_end, 0x0288)
+        self.assertEqual(next_append, expanded_end + 1)
+
+        for mid in range(0x0281, 0x0289):
+            owning = [
+                r for r in reg["ranges"]
+                if int(str(r["start"]), 16) <= mid <= int(str(r["end"]), 16)
+            ]
+            self.assertEqual(len(owning), 1, f"0x{mid:04X} must be owned by exactly one range")
+            self.assertEqual(owning[0]["status"], "occupied")
+            self.assertEqual(owning[0]["expected_content"], "authored")
+            self.assertEqual(owning[0]["owner"], "act3-dialogue-gates")
 
         gate_src = (ROOT / "Dungeons/sky_d8_gate.asm").read_text(encoding="utf-8")
         for token in (
