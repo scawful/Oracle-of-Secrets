@@ -119,8 +119,7 @@ org $5EF000
         refill_block = extract_block(ts_src, "Refill_MaybeSetHudDirty:", "pushpc")
         hud_asm = f"""lorom
 incsrc "Config/feature_flags.asm"
-!DISABLE_ITEMS = 0
-!DISABLE_MENU  = 0
+incsrc "Config/module_flags.asm"
 incsrc "Core/symbols.asm"
 struct TimeState $7EE000
   .Hours:   skip 1
@@ -143,6 +142,9 @@ TestRefillEntry:
         # 3. Assemble Overworld/custom_gfx.asm (Korok normal-load + 24-stage NMI)
         korok_asm = """lorom
 incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
+; Isolate the Korok custom_gfx slice from the Sprites module (Kydrog4bpp + girl_maku_gfx).
+!DISABLE_SPRITES = 1
 !SPECIAL_OVERWORLD_RESOURCES_ENABLED = 0
 incsrc "Core/symbols.asm"
 org $348000
