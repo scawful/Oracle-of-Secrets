@@ -84,6 +84,10 @@ DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
     for w in range(4)
 }
 WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, *range(0x68, 0x70), 0x80}
+# Abyss underwater overworld areas ($70-$75, $78-$7D; Masks/mermaid_form.asm:19-30,
+# Overworld/mermaids_cave_music.asm:30-36). All-floor (0x00) tiles on these maps
+# are submerged seabed rather than dry land.
+ABYSS_UNDERWATER_OW_MAPS: frozenset[int] = frozenset({*range(0x70, 0x76), *range(0x78, 0x7E)})
 
 # Water-only enemies (error if placed on non-water tile) & coastal enemies (warn)
 WATER_ONLY_SPRITES: dict[int, str] = {
@@ -623,6 +627,15 @@ def _world_id_for_ow(map_id: int) -> int:
     if map_id < 0x80:
         return 1
     return 2
+
+
+def _is_valid_water_terrain(map_id: int, tile_types: list[int]) -> bool:
+    """Return True if tile_types support a water/coastal sprite on map_id."""
+    if any(t in WATER_TILE_TYPES for t in tile_types):
+        return True
+    if map_id in ABYSS_UNDERWATER_OW_MAPS:
+        return bool(tile_types) and all(t == 0x00 or t in WATER_TILE_TYPES for t in tile_types)
+    return False
 
 
 def _check_sheet_format(
@@ -1649,7 +1662,7 @@ def scan_rom_sprite_compat(
                     if 0 <= sy < len(grid) and 0 <= sx < len(grid[0]):
                         tid = grid[sy][sx]
                         tts = [effective_tile8_type(m, w, ow_tt) for w in tile16[tid]]
-                        if not any(t in WATER_TILE_TYPES for t in tts):
+                        if not _is_valid_water_terrain(m, tts):
                             ow_water_terrain.append({
                                 "severity": "error" if is_strict_water else "warn",
                                 "map_id": f"0x{m:02X}",

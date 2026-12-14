@@ -5,9 +5,9 @@
   "overworld_phases_per_map": 3,
   "dungeon_rooms_scanned": 326,
   "dungeon_room_capacity": 336,
-  "total_findings": 180,
+  "total_findings": 162,
   "error_count": 153,
-  "warn_count": 27,
+  "warn_count": 9,
   "summary": {
     "ow_palette_oob": 0,
     "ow_invalid_sheet_fmt": 0,
@@ -15,7 +15,7 @@
     "ow_unmapped_sprites": 0,
     "ow_runtime_vram_collisions": 0,
     "ow_water_terrain_errors": 0,
-    "ow_water_terrain_warns": 27,
+    "ow_water_terrain_warns": 9,
     "ow_phase_palette_parity_warns": 0,
     "dungeon_invalid_sheet_fmt": 0,
     "dungeon_sheet_mismatches": 132,
@@ -1311,150 +1311,6 @@
       "severity": "WARN",
       "location": "OW 0x63 ph2 (42,52)",
       "message": "0xAE (SeaUrchin) on tile16 0x172 [0x48,0x00,0x00,0x48]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x70:ph1:pos=21,18:spr=0xAE:t16=0xE15",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x70 ph1 (21,18)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE15 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=17,44:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x70 ph2 (17,44)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=36,14:spr=0xAE:t16=0xE1E",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x70 ph2 (36,14)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE1E [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x70:ph2:pos=37,25:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x70 ph2 (37,25)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=2,17:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (2,17)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=34,26:spr=0xAE:t16=0xE48",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (34,26)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE48 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=35,25:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (35,25)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=4,15:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (4,15)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=47,22:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (47,22)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=48,40:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (48,40)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph1:pos=50,40:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph1 (50,40)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=20,39:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph2 (20,39)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=34,31:spr=0xAE:t16=0xE48",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph2 (34,31)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE48 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=48,33:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph2 (48,33)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=5,15:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph2 (5,15)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x73:ph2:pos=50,39:spr=0xAE:t16=0xE14",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x73 ph2 (50,39)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE14 [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x7D:ph2:pos=11,16:spr=0xAE:t16=0xE1D",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x7D ph2 (11,16)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE1D [0x00,0x00,0x00,0x00]"
-    },
-    {
-      "finding_key": "ow_water_terrain:warn:0x7D:ph2:pos=11,19:spr=0xAE:t16=0xE1D",
-      "category": "ow_water_terrain",
-      "scope": "ow",
-      "severity": "WARN",
-      "location": "OW 0x7D ph2 (11,19)",
-      "message": "0xAE (SeaUrchin) on tile16 0xE1D [0x00,0x00,0x00,0x00]"
     },
     {
       "finding_key": "ow_water_terrain:warn:0xB3:ph2:pos=52,38:spr=0xAE:t16=0xC90",

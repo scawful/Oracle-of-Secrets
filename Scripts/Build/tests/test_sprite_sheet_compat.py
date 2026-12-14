@@ -520,6 +520,85 @@ class TestSpriteSheetCompat(unittest.TestCase):
         self.assertFalse(spec["present"])
         self.assertEqual(cssc.validate_weather_swaps(spec, []), [])
 
+    def test_abyss_underwater_maps_exempt_seabed_floor_and_keep_solid_and_land_guards(self):
+        # Example (fails before exemption): OW $7D ph2 SeaUrchins at (11,16) and (11,19)
+        # plus strict water enemy 0xAB on OW $70 ph1 over seabed floor [0x00]*4.
+        b_seabed = SyntheticRomBuilder()
+        b_seabed.set_ow_meta(0x7D, 2, 0x04)
+        b_seabed.set_ow_sprites(0x7D, 2, [(16, 11, 0xAE), (19, 11, 0xAE)])
+        b_seabed.set_ow_meta(0x70, 1, 0x04)
+        b_seabed.set_ow_sprites(0x70, 1, [(12, 12, 0xAB)])
+        rep_seabed = cssc.scan_rom_sprite_compat(bytes(b_seabed.rom), root=ROOT)
+        self.assertEqual(rep_seabed["ow_water_terrain"], [])
+        self.assertEqual(rep_seabed["ow_sheet_mismatches"], [])
+
+        # Guard 1: Underwater solid tile [0x01]*4 still warns.
+        b_solid = SyntheticRomBuilder()
+        b_solid.rom[sic.PC_TILETYPE + 0] = 0x01
+        b_solid.set_ow_meta(0x7D, 2, 0x04)
+        b_solid.set_ow_sprites(0x7D, 2, [(16, 11, 0xAE)])
+        rep_solid = cssc.scan_rom_sprite_compat(bytes(b_solid.rom), root=ROOT)
+        self.assertEqual(len(rep_solid["ow_water_terrain"]), 1)
+        self.assertEqual(rep_solid["ow_water_terrain"][0]["severity"], "warn")
+        self.assertEqual(rep_solid["ow_water_terrain"][0]["map_id"], "0x7D")
+        self.assertEqual(rep_solid["ow_water_terrain"][0]["sprite_id"], "0xAE")
+        self.assertEqual(rep_solid["ow_water_terrain"][0]["pos"], [11, 16])
+        self.assertEqual(rep_solid["ow_water_terrain"][0]["reason"], "placed_on_dry_land")
+
+        # Guard 2: Underwater mixed floor+solid [0x00, 0x01, 0x00, 0x00] still warns.
+        b_mixed = SyntheticRomBuilder()
+        b_mixed.rom[sic.PC_TILETYPE + 1] = 0x01
+        _write_u16(b_mixed.rom, sic.PC_MAP16_EXPANDED + 2, 0x0001)
+        b_mixed.set_ow_meta(0x7D, 2, 0x04)
+        b_mixed.set_ow_sprites(0x7D, 2, [(16, 11, 0xAE)])
+        rep_mixed = cssc.scan_rom_sprite_compat(bytes(b_mixed.rom), root=ROOT)
+        self.assertEqual(len(rep_mixed["ow_water_terrain"]), 1)
+        self.assertEqual(rep_mixed["ow_water_terrain"][0]["severity"], "warn")
+
+        # Guard 3: Underwater mixed floor+water [0x00, 0x08, 0x00, 0x00] passes.
+        b_water = SyntheticRomBuilder()
+        b_water.rom[sic.PC_TILETYPE + 1] = 0x08
+        _write_u16(b_water.rom, sic.PC_MAP16_EXPANDED + 2, 0x0001)
+        b_water.set_ow_meta(0x7D, 2, 0x04)
+        b_water.set_ow_sprites(0x7D, 2, [(16, 11, 0xAE)])
+        rep_water = cssc.scan_rom_sprite_compat(bytes(b_water.rom), root=ROOT)
+        self.assertEqual(rep_water["ow_water_terrain"], [])
+
+        # Guard 4 (controls): Surface land map 0x05 and non-underwater boundary 0x76
+        # still flag both coastal (warn) and strict water-only (error) sprites on [0x00]*4.
+        b_land = SyntheticRomBuilder()
+        b_land.set_ow_meta(0x05, 1, 0x04)
+        b_land.set_ow_sprites(0x05, 1, [(10, 10, 0xAE), (10, 12, 0x55)])
+        b_land.set_ow_meta(0x76, 1, 0x04)
+        b_land.set_ow_sprites(0x76, 1, [(10, 10, 0xAE)])
+        rep_land = cssc.scan_rom_sprite_compat(bytes(b_land.rom), root=ROOT)
+        self.assertEqual(
+            {(r["map_id"], r["sprite_id"], r["severity"], r["reason"]) for r in rep_land["ow_water_terrain"]},
+            {
+                ("0x05", "0xAE", "warn", "placed_on_dry_land"),
+                ("0x05", "0x55", "error", "placed_on_dry_land"),
+                ("0x76", "0xAE", "warn", "placed_on_dry_land"),
+            },
+        )
+
+    def test_is_valid_water_terrain_helper_boundaries(self):
+        self.assertEqual(
+            cssc.ABYSS_UNDERWATER_OW_MAPS,
+            frozenset({0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D}),
+        )
+        for non_underwater in (0x6F, 0x76, 0x77, 0x7E, 0x7F, 0x05, 0x63, 0xB3):
+            self.assertNotIn(non_underwater, cssc.ABYSS_UNDERWATER_OW_MAPS)
+
+        self.assertTrue(cssc._is_valid_water_terrain(0x7D, [0x00, 0x00, 0x00, 0x00]))
+        self.assertTrue(cssc._is_valid_water_terrain(0x7D, [0x00, 0x08, 0x00, 0x00]))
+        self.assertFalse(cssc._is_valid_water_terrain(0x7D, [0x01, 0x01, 0x01, 0x01]))
+        self.assertFalse(cssc._is_valid_water_terrain(0x7D, [0x00, 0x01, 0x00, 0x00]))
+        self.assertFalse(cssc._is_valid_water_terrain(0x7D, [0x20, 0x20, 0x20, 0x20]))
+        self.assertFalse(cssc._is_valid_water_terrain(0x7D, []))
+        self.assertFalse(cssc._is_valid_water_terrain(0x05, [0x00, 0x00, 0x00, 0x00]))
+        self.assertFalse(cssc._is_valid_water_terrain(0x76, [0x00, 0x00, 0x00, 0x00]))
+        self.assertTrue(cssc._is_valid_water_terrain(0x05, [0x08, 0x00, 0x00, 0x00]))
+
 
 class TestSpriteRequirementsData(unittest.TestCase):
     def test_shared_json_schema_and_all_243_entries_valid(self):
