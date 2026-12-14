@@ -966,6 +966,35 @@ endif
     LDA.b #$01 : STA.w $420B
     RTL
   .full
+  ; Dungeon map GFX recovery ($0AEF19, $10=$0E/$11=$03) calls EraseTilemaps_normal
+  ; (filling VRAM $6000..$67FF with $007F) then RebuildHUD_long2 ($16=1) at $13=0.
+  ; HUD_NMIUpload skips row 26 for all $10==$0E, leaving left-page row 26 blank
+  ; across menu reopen and the first 5-6 gameplay frames after Menu_ScrollUp
+  ; resets $E4=0. Stream the 26-byte row 26 right after HUD_NMIUpload on
+  ; $10==$0E && $11==$03 && $17<$0C (keeps CHR caches 0, +26 B DMA at brightness 0,
+  ; 0 B in Bank $34).
+  LDA.b $10 : CMP.b #$0E : BNE .native
+  LDA.b $11 : CMP.b #$03 : BNE .native
+  LDA.b $17 : CMP.b #$0C : BCS .native
+    JSL HUD_NMIUpload|$800000
+    assert HudClockBuffer == HudCornerBufferEnd
+    LDX.w #HudCornerBuffer&$FFFF
+    LDA.l $7EC73A : CMP.b #$7F : BNE .map_r26_shown
+      LDX.w #$C700
+  .map_r26_shown
+    STX.w $4302
+    LDA.b #$7E : STA.w $4304
+    LDY.w #$6342 : STY.w $2116                  ; BG3 row 26, cols 2-6 (rupees)
+    LDY.w #$000A : STY.w $4305
+    LDA.b #$01 : STA.w $420B
+    LDY.w #$635C : STY.w $2116                  ; BG3 row 26, cols 28-29 (keys)
+    LDY.w #$0004 : STY.w $4305
+    STA.w $420B
+    LDY.w #$634D : STY.w $2116                  ; BG3 row 26, cols 13-18 (clock)
+    LDY.w #$000C : STY.w $4305
+    STA.w $420B
+    RTL
+  .native
   JML HUD_NMIUpload|$800000
 }
 
