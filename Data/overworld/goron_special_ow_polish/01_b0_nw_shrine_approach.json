@@ -1,0 +1,289 @@
+[
+  {
+    "map": "0xB0",
+    "x": 14,
+    "y": 2,
+    "before": "0x3C2",
+    "after": "0x9D7"
+  },
+  {
+    "map": "0xB0",
+    "x": 14,
+    "y": 3,
+    "before": "0x54B",
+    "after": "0xD05"
+  },
+  {
+    "map": "0xB0",
+    "x": 14,
+    "y": 4,
+    "before": "0x766",
+    "after": "0x6FC"
+  },
+  {
+    "map": "0xB0",
+    "x": 2,
+    "y": 6,
+    "before": "0x11E",
+    "after": "0x769"
+  },
+  {
+    "map": "0xB0",
+    "x": 3,
+    "y": 7,
+    "before": "0x3C5",
+    "after": "0x502"
+  },
+  {
+    "map": "0xB0",
+    "x": 6,
+    "y": 8,
+    "before": "0x11E",
+    "after": "0x504"
+  },
+  {
+    "map": "0xB0",
+    "x": 3,
+    "y": 9,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 5,
+    "y": 10,
+    "before": "0x3C5",
+    "after": "0x77C"
+  },
+  {
+    "map": "0xB0",
+    "x": 6,
+    "y": 18,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 5,
+    "y": 20,
+    "before": "0x11E",
+    "after": "0x769"
+  },
+  {
+    "map": "0xB0",
+    "x": 8,
+    "y": 22,
+    "before": "0x3C5",
+    "after": "0x502"
+  },
+  {
+    "map": "0xB0",
+    "x": 1,
+    "y": 23,
+    "before": "0x11E",
+    "after": "0x772"
+  },
+  {
+    "map": "0xB0",
+    "x": 6,
+    "y": 23,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 19,
+    "y": 23,
+    "before": "0x11E",
+    "after": "0xBE2"
+  },
+  {
+    "map": "0xB0",
+    "x": 24,
+    "y": 23,
+    "before": "0x11E",
+    "after": "0xBE2"
+  },
+  {
+    "map": "0xB0",
+    "x": 19,
+    "y": 24,
+    "before": "0x11E",
+    "after": "0xBE0"
+  },
+  {
+    "map": "0xB0",
+    "x": 23,
+    "y": 24,
+    "before": "0x11E",
+    "after": "0x504"
+  },
+  {
+    "map": "0xB0",
+    "x": 24,
+    "y": 24,
+    "before": "0x11E",
+    "after": "0xBE0"
+  },
+  {
+    "map": "0xB0",
+    "x": 27,
+    "y": 24,
+    "before": "0xF80",
+    "after": "0xFDB"
+  },
+  {
+    "map": "0xB0",
+    "x": 28,
+    "y": 24,
+    "before": "0xFDB",
+    "after": "0xF82"
+  },
+  {
+    "map": "0xB0",
+    "x": 10,
+    "y": 25,
+    "before": "0x11E",
+    "after": "0x769"
+  },
+  {
+    "map": "0xB0",
+    "x": 20,
+    "y": 25,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 27,
+    "y": 25,
+    "before": "0xF80",
+    "after": "0xF84"
+  },
+  {
+    "map": "0xB0",
+    "x": 28,
+    "y": 25,
+    "before": "0xF84",
+    "after": "0xEBC"
+  },
+  {
+    "map": "0xB0",
+    "x": 29,
+    "y": 25,
+    "before": "0xEBC",
+    "after": "0x6A9"
+  },
+  {
+    "map": "0xB0",
+    "x": 30,
+    "y": 25,
+    "before": "0x6A9",
+    "after": "0x11E"
+  },
+  {
+    "map": "0xB0",
+    "x": 6,
+    "y": 26,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 7,
+    "y": 26,
+    "before": "0x11E",
+    "after": "0x3C5"
+  },
+  {
+    "map": "0xB0",
+    "x": 15,
+    "y": 26,
+    "before": "0x3C5",
+    "after": "0x77C"
+  },
+  {
+    "map": "0xB0",
+    "x": 21,
+    "y": 26,
+    "before": "0x3C5",
+    "after": "0xD11"
+  },
+  {
+    "map": "0xB0",
+    "x": 27,
+    "y": 26,
+    "before": "0xF80",
+    "after": "0xF84"
+  },
+  {
+    "map": "0xB0",
+    "x": 28,
+    "y": 26,
+    "before": "0xF84",
+    "after": "0xEBA"
+  },
+  {
+    "map": "0xB0",
+    "x": 29,
+    "y": 26,
+    "before": "0xEBA",
+    "after": "0xA8A"
+  },
+  {
+    "map": "0xB0",
+    "x": 30,
+    "y": 26,
+    "before": "0xA8A",
+    "after": "0x11E"
+  },
+  {
+    "map": "0xB0",
+    "x": 27,
+    "y": 27,
+    "before": "0xF80",
+    "after": "0xF84"
+  },
+  {
+    "map": "0xB0",
+    "x": 28,
+    "y": 27,
+    "before": "0xF88",
+    "after": "0xEBC"
+  },
+  {
+    "map": "0xB0",
+    "x": 11,
+    "y": 28,
+    "before": "0x11E",
+    "after": "0x772"
+  },
+  {
+    "map": "0xB0",
+    "x": 16,
+    "y": 28,
+    "before": "0x11E",
+    "after": "0x772"
+  },
+  {
+    "map": "0xB0",
+    "x": 10,
+    "y": 30,
+    "before": "0x11E",
+    "after": "0x504"
+  },
+  {
+    "map": "0xB0",
+    "x": 6,
+    "y": 31,
+    "before": "0x11E",
+    "after": "0x503"
+  },
+  {
+    "map": "0xB0",
+    "x": 7,
+    "y": 31,
+    "before": "0x11E",
+    "after": "0x3C5"
+  }
+]
