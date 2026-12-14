@@ -1,7 +1,7 @@
 {
   "version": 1,
   "room": 116,
-  "rom_sha256": "08758d86a4c75c86ce6fa94a770f717ca5472bea55d0166cf75fc3a3fae9fba8",
+  "rom_sha256": "c9eadc63041c552d3fcb75875b255bfb726f21b34eb5510430a93866c10a2f3a",
   "edits": [
     {"op": "remove", "index": 233, "before": {"id": 113, "x": 28, "y": 17, "size": 0, "list": 0}},
     {"op": "remove", "index": 232, "before": {"id": 52, "x": 28, "y": 22, "size": 4, "list": 0}},
