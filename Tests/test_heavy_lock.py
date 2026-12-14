@@ -117,6 +117,9 @@ class YazeBuildLaneTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="heavy-yaze-build-test-")
         root = Path(self.tmp.name)
+        env_patch = mock.patch.dict(os.environ, {"OOS_HEAVY_SKIP_DISK_CHECK": "1"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         self.saved = (
             self.heavy.LOCK,
             self.heavy.ARCHIVE,
@@ -242,6 +245,9 @@ class HeavyLockRunWrapperTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="heavy-run-wrapper-test-")
         root = Path(self.tmp.name)
+        env_patch = mock.patch.dict(os.environ, {"OOS_HEAVY_SKIP_DISK_CHECK": "1"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         self.saved = (
             self.heavy.LOCK,
             self.heavy.ARCHIVE,
@@ -619,6 +625,38 @@ class HeavyLockDiskCircuitBreakerTest(unittest.TestCase):
         )
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertTrue(marker.exists())
+
+    def test_scene_director_and_cli_exit_4_on_low_disk(self):
+        agents_dir = str(Path(__file__).resolve().parents[1] / "Scripts" / "Agents")
+        if agents_dir not in sys.path:
+            sys.path.insert(0, agents_dir)
+        import scene as scene_cli
+        from scene_director import runner as sd_runner
+
+        fake_hl = mock.Mock()
+        fake_hl.QUEUE_POLL = 0.01
+        fake_hl.run_cap.return_value = (0, None)
+        fake_hl.InsufficientDiskSpaceError = self.heavy.InsufficientDiskSpaceError
+        fake_hl.acquire.side_effect = self.heavy.InsufficientDiskSpaceError("disk circuit breaker (mesen lane): low")
+
+        with mock.patch.object(sd_runner, "_load_heavy_lock", return_value=fake_hl):
+            with self.assertRaises(sd_runner.DiskSpaceError):
+                sd_runner._acquire_lane_lock("owner", "purpose", "mesen")
+
+        scene_file = Path(self.tmp.name) / "dummy.scene.json"
+        scene_file.write_text("{}", encoding="utf-8")
+        fake_rom = Path(self.tmp.name) / "dummy.sfc"
+        fake_rom.write_bytes(b"rom")
+
+        with mock.patch.object(scene_cli, "load_scene", return_value=mock.Mock(name="dummy")), \
+                mock.patch.object(sd_runner, "run_scene", side_effect=sd_runner.DiskSpaceError("low disk")):
+            rc_run = scene_cli.main(["run", str(scene_file), "--rom", str(fake_rom)])
+        self.assertEqual(rc_run, 4)
+
+        with mock.patch.object(scene_cli, "load_scene", return_value=mock.Mock(name="dummy")), \
+                mock.patch.object(sd_runner, "run_batch", side_effect=sd_runner.DiskSpaceError("low disk")):
+            rc_batch = scene_cli.main(["batch", str(scene_file), "--rom", str(fake_rom)])
+        self.assertEqual(rc_batch, 4)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ Mesen's native 256x224 AVI plus a 48 kHz stereo WAV (OUT.avi, OUT.wav) and muxes
 them into OUT.mp4 (every frame, 4x nearest, AAC audio). Power-on RAM is pinned
 to zeros so the same scene ends on the same WRAM hash.
 Exit codes: 0 pass, 1 failed check/wait/walk or runtime error,
-2 bad scene file, 3 lock busy.
+2 bad scene file, 3 lock busy, 4 insufficient disk space.
 See Scripts/Agents/scene_director/scenefile.py for the format.
 """
 from __future__ import annotations
@@ -35,6 +35,13 @@ def _is_lock_busy(error: Exception, runner_mod) -> bool:
         return True
     msg = str(error).lower()
     return "lock is busy" in msg or "heavy lock is busy" in msg
+
+
+def _is_disk_space_error(error: Exception, runner_mod) -> bool:
+    disk_cls = getattr(runner_mod, "DiskSpaceError", None)
+    if disk_cls is not None and isinstance(error, disk_cls):
+        return True
+    return type(error).__name__ == "InsufficientDiskSpaceError"
 
 
 def _batch(args) -> int:
@@ -65,8 +72,10 @@ def _batch(args) -> int:
     except SceneError as error:
         print(f"scene error: {error}", file=sys.stderr)
         return 2
-    except Exception as error:  # noqa: BLE001 - setup/runtime failure is exit 1 (or 3 if lock busy)
+    except Exception as error:  # noqa: BLE001 - setup/runtime failure is exit 1 (3 lock busy, 4 disk space)
         print(f"ERROR: {type(error).__name__}: {error}", file=sys.stderr)
+        if _is_disk_space_error(error, runner):
+            return 4
         return 3 if _is_lock_busy(error, runner) else 1
 
     if args.json:
@@ -175,8 +184,10 @@ def main(argv=None) -> int:
     except runner.SceneFailed as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    except Exception as error:  # noqa: BLE001 - any setup/runtime failure is exit 1
+    except Exception as error:  # noqa: BLE001 - any setup/runtime failure is exit 1 (3 lock busy, 4 disk space)
         print(f"ERROR: {type(error).__name__}: {error}", file=sys.stderr)
+        if _is_disk_space_error(error, runner):
+            return 4
         return 3 if _is_lock_busy(error, runner) else 1
     print(json.dumps({k: result[k] for k in ("scene", "passed", "frame_count", "wram_sha256", "work", "record",
                                              "cpu_profile", "pixel_audit", "oam_monitor")

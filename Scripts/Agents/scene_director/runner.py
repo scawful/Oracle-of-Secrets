@@ -98,6 +98,10 @@ class LockBusyError(RuntimeError):
     """Required lock lane is held (exit code 3)."""
 
 
+class DiskSpaceError(RuntimeError):
+    """Internal disk free space is below the heavy-lock safety floor (exit code 4)."""
+
+
 class SceneSession(native.Fixture):
     """Fixture plus the goron97 walker, without the goron97 room-specific checks."""
 
@@ -1208,8 +1212,11 @@ def _acquire_lane_lock(owner: str, purpose: str, lane: str, wait: float = 0,
     Returns (heavy_lock, token, slot, disarm); call disarm() first in the finally."""
     heavy_lock = _load_heavy_lock()
     cap, note = heavy_lock.run_cap(lane, 0, max_run)
-    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=heavy_lock.QUEUE_POLL,
-                               lane=lane, log=log, max_run=cap if cap > 0 else None)
+    try:
+        token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=heavy_lock.QUEUE_POLL,
+                                   lane=lane, log=log, max_run=cap if cap > 0 else None)
+    except heavy_lock.InsufficientDiskSpaceError as exc:
+        raise DiskSpaceError(str(exc)) from exc
     if token is None:
         raise LockBusyError(
             f"{lane} lock is busy; not starting Mesen "

@@ -36,6 +36,9 @@ class HeavyLockTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
+        env_patch = patch.dict(os.environ, {"OOS_HEAVY_SKIP_DISK_CHECK": "1"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         self.saved = (hl.LOCK, hl.ARCHIVE, hl.MODE_FILE)
         hl.LOCK = root / "oos-heavy.lock"
         hl.ARCHIVE = root / "reclaimed"

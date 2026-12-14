@@ -60,6 +60,9 @@ class LakeSnesHeavyLockTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        env_patch = mock.patch.dict(os.environ, {"OOS_HEAVY_SKIP_DISK_CHECK": "1"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         self.saved = (
             hl.LOCK,
             hl.ARCHIVE,
@@ -169,6 +172,7 @@ class LakeSnesNativeSessionTests(unittest.TestCase):
                 "OOS_LAKESNES_LOCK": str(self.root / "oos-lakesnes.lock"),
                 "OOS_LAKESNES_LOCK_ARCHIVE": str(self.root / "lakesnes-reclaimed"),
                 "OOS_BUILD_MODE_FILE": str(self.root / "build_mode"),
+                "OOS_HEAVY_SKIP_DISK_CHECK": "1",
             },
         )
         self.env_patch.start()
