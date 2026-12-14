@@ -1,0 +1,42 @@
+[
+  {"map": "0xA8", "x": 44, "y": 24, "before": "0x0CEE", "after": "0x0A40"},
+  {"map": "0xA8", "x": 45, "y": 24, "before": "0x0CEE", "after": "0x0A40"},
+  {"map": "0xA8", "x": 44, "y": 25, "before": "0x0034", "after": "0x0A48"},
+  {"map": "0xA8", "x": 45, "y": 25, "before": "0x0034", "after": "0x0A48"},
+
+  {"map": "0xA8", "x": 19, "y": 27, "before": "0x0525", "after": "0x0034"},
+  {"map": "0xA8", "x": 20, "y": 27, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 21, "y": 27, "before": "0x0A21", "after": "0x0034"},
+  {"map": "0xA8", "x": 22, "y": 27, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 23, "y": 27, "before": "0x0A21", "after": "0x0034"},
+  {"map": "0xA8", "x": 24, "y": 27, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 25, "y": 27, "before": "0x0A21", "after": "0x0034"},
+  {"map": "0xA8", "x": 26, "y": 27, "before": "0x0525", "after": "0x0034"},
+  {"map": "0xA8", "x": 19, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 20, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 21, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 22, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 23, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 24, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 25, "y": 29, "before": "0x0303", "after": "0x01C2"},
+  {"map": "0xA8", "x": 26, "y": 29, "before": "0x0303", "after": "0x01C2"},
+
+  {"map": "0xA8", "x": 47, "y": 7, "before": "0x0AA3", "after": "0x0034"},
+  {"map": "0xA8", "x": 47, "y": 8, "before": "0x0A34", "after": "0x0034"},
+
+  {"map": "0xA8", "x": 59, "y": 6, "before": "0x0036", "after": "0x0034"},
+  {"map": "0xA8", "x": 60, "y": 6, "before": "0x0036", "after": "0x0034"},
+  {"map": "0xA8", "x": 59, "y": 11, "before": "0x0036", "after": "0x0152"},
+  {"map": "0xA8", "x": 59, "y": 12, "before": "0x0036", "after": "0x0152"},
+  {"map": "0xA8", "x": 59, "y": 20, "before": "0x0034", "after": "0x0152"},
+  {"map": "0xA8", "x": 60, "y": 20, "before": "0x0036", "after": "0x0152"},
+  {"map": "0xA8", "x": 59, "y": 24, "before": "0x0525", "after": "0x0152"},
+  {"map": "0xA8", "x": 59, "y": 25, "before": "0x0036", "after": "0x0152"},
+
+  {"map": "0xA8", "x": 45, "y": 17, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 38, "y": 18, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 38, "y": 19, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 38, "y": 20, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 47, "y": 19, "before": "0x0A18", "after": "0x0034"},
+  {"map": "0xA8", "x": 47, "y": 20, "before": "0x0A18", "after": "0x0034"}
+]
