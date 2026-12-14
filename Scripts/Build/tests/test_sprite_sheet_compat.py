@@ -951,7 +951,7 @@ class TestSpriteRequirementsData(unittest.TestCase):
         dn_ovs = cssc.SPRITE_OVERRIDES[0x1D]
         self.assertEqual(len(dn_ovs), 1)
         self.assertTrue(dn_ovs[0]["exempt"])
-        for room_id in (0x0075, 0x0084, 0x0085):
+        for room_id in (0x0075, 0x0084, 0x0085, 0x0086):
             dyn_spec = cssc._resolve_dynamic_vram_override(0x1D, "dungeon", room_id, -1, 0x5E)
             self.assertIsNotNone(dyn_spec)
             assert dyn_spec is not None

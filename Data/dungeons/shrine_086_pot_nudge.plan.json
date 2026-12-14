@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "room": 134,
+  "rom_sha256": "c9eadc63041c552d3fcb75875b255bfb726f21b34eb5510430a93866c10a2f3a",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 267,
+      "before": {"id": 4011, "x": 42, "y": 7, "size": 14, "list": 0},
+      "object": {"id": 4011, "x": 38, "y": 5, "size": 14, "list": 0}
+    }
+  ]
+}
