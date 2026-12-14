@@ -38,6 +38,7 @@ from test_post_b1_progression_and_fixes import (  # noqa: E402
     get_lakesnes_lib,
     parse_wla_symbols,
 )
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 
 # Shared engine & project addresses (from Core/symbols.asm & Core/sram.asm)
 INDOORS = 0x001B
@@ -140,70 +141,84 @@ class AuditW4P1P2Tests(unittest.TestCase):
 
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-audit-w4-")
         tdir = Path(cls._tmp.name)
-        shadow = tdir / "src"
-        shadow.mkdir()
-        for p in ROOT.iterdir():
-            if p.name in (".git", ".cache", "Dungeons", "Roms"):
-                continue
-            (shadow / p.name).symlink_to(p)
-        (shadow / "Roms").mkdir()
-        (shadow / "Oracle_main.asm").unlink()
-        shutil.copy2(ROOT / "Oracle_main.asm", shadow / "Oracle_main.asm")
-        (shadow / "Dungeons").mkdir()
-        for p in (ROOT / "Dungeons").iterdir():
-            if p.name == "generated":
-                continue
-            (shadow / "Dungeons" / p.name).symlink_to(p)
-        (shadow / "Dungeons" / "d4_water_control.asm").unlink()
-        shutil.copy2(ROOT / "Dungeons" / "d4_water_control.asm", shadow / "Dungeons" / "d4_water_control.asm")
-        (shadow / "Dungeons" / "generated").mkdir()
-        for p in (ROOT / "Dungeons" / "generated").iterdir():
-            if p.name in ("d4_water", "water_gate_runtime_tables.asm"):
-                continue
-            (shadow / "Dungeons" / "generated" / p.name).symlink_to(p)
-        (shadow / ".cache").mkdir()
-
         cls.rom_path = tdir / "oos168_audit.sfc"
         cls.sym_path = tdir / "oos168_audit.sym"
-        shutil.copyfile(cls.base_rom, cls.rom_path)
+        if oosx_t._detect_native_ow_revision(cls.base_rom) == 5:
+            # Revision5 base (Roms/oos168.sfc since 2026-12-06): the ordinary
+            # native-overworld stage below refuses it (lyra_native_loaders.py
+            # "Ordinary Build requires the installed revision3 or revision4
+            # special-overworld format"). Build through the shared harness,
+            # which binds a .yazeproj copy and passes --experimental-page-tile16
+            # like a Yaze Build (row 573, d5fa38ade; as 2b98c09d6/9bcbb406d).
+            cls.build_stdout, _shadow, shadow_td = oosx_t._shadow_assemble(
+                cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
+            )
+            cls.addClassCleanup(shadow_td.cleanup)
+        else:
+            shadow = tdir / "src"
+            shadow.mkdir()
+            for p in ROOT.iterdir():
+                if p.name in (".git", ".cache", "Dungeons", "Roms"):
+                    continue
+                (shadow / p.name).symlink_to(p)
+            (shadow / "Roms").mkdir()
+            (shadow / "Oracle_main.asm").unlink()
+            shutil.copy2(ROOT / "Oracle_main.asm", shadow / "Oracle_main.asm")
+            (shadow / "Dungeons").mkdir()
+            for p in (ROOT / "Dungeons").iterdir():
+                if p.name == "generated":
+                    continue
+                (shadow / "Dungeons" / p.name).symlink_to(p)
+            (shadow / "Dungeons" / "d4_water_control.asm").unlink()
+            shutil.copy2(ROOT / "Dungeons" / "d4_water_control.asm", shadow / "Dungeons" / "d4_water_control.asm")
+            (shadow / "Dungeons" / "generated").mkdir()
+            for p in (ROOT / "Dungeons" / "generated").iterdir():
+                if p.name in ("d4_water", "water_gate_runtime_tables.asm"):
+                    continue
+                (shadow / "Dungeons" / "generated" / p.name).symlink_to(p)
+            (shadow / ".cache").mkdir()
 
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
-                "--rom", str(cls.rom_path),
-                "--constants", str(shadow / ".cache" / "special_overworld_reader_constants.asm"),
-                "--build-cache", str(shadow / ".cache"),
-                "--z3ed", cls.z3ed,
-            ],
-            check=True, capture_output=True, text=True,
-        )
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts" / "Rooms" / "d4_water_rooms.py"),
-                "--derive-saved",
-                "--root", str(shadow),
-                "--source", str(cls.rom_path),
-                "--output", str(shadow / "Dungeons" / "generated"),
-                "--z3ed", cls.z3ed,
-            ],
-            check=True, capture_output=True, text=True,
-        )
-        res = subprocess.run(
-            [
-                cls.asar,
-                "--no-title-check",
-                "-I" + str(shadow),
-                "--symbols=wla",
-                f"--symbols-path={cls.sym_path}",
-                str(shadow / "Oracle_main.asm"),
-                str(cls.rom_path),
-            ],
-            cwd=str(shadow), capture_output=True, text=True,
-        )
-        assert res.returncode == 0, f"asar build failed:\n{res.stdout}\n{res.stderr}"
-        cls.build_stdout = res.stdout
+            cls.rom_path = tdir / "oos168_audit.sfc"
+            cls.sym_path = tdir / "oos168_audit.sym"
+            shutil.copyfile(cls.base_rom, cls.rom_path)
+
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
+                    "--rom", str(cls.rom_path),
+                    "--constants", str(shadow / ".cache" / "special_overworld_reader_constants.asm"),
+                    "--build-cache", str(shadow / ".cache"),
+                    "--z3ed", cls.z3ed,
+                ],
+                check=True, capture_output=True, text=True,
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "Scripts" / "Rooms" / "d4_water_rooms.py"),
+                    "--derive-saved",
+                    "--root", str(shadow),
+                    "--source", str(cls.rom_path),
+                    "--output", str(shadow / "Dungeons" / "generated"),
+                    "--z3ed", cls.z3ed,
+                ],
+                check=True, capture_output=True, text=True,
+            )
+            res = subprocess.run(
+                [
+                    cls.asar,
+                    "--no-title-check",
+                    "-I" + str(shadow),
+                    "--symbols=wla",
+                    f"--symbols-path={cls.sym_path}",
+                    str(shadow / "Oracle_main.asm"),
+                    str(cls.rom_path),
+                ],
+                cwd=str(shadow), capture_output=True, text=True,
+            )
+            assert res.returncode == 0, f"asar build failed:\n{res.stdout}\n{res.stderr}"
+            cls.build_stdout = res.stdout
         cls.rom_bytes = cls.rom_path.read_bytes()
         cls.labels = parse_wla_symbols(cls.sym_path)
 
