@@ -62,7 +62,7 @@ endif
 endif
 
 ; Stripe stash (claim lyra_stripe_stash_7f80b4 / lyra_stripe_stash_code_4dc100).
-!LyraStripe_Key  = $7F80B4 ; native X (Tile16*8) of the stashed tile
+!LyraStripe_Key  = $7F80B4 ; (Tile16*8)+1 of the stashed tile (0 = empty)
 !LyraStripe_W    = $7F80B6 ; 4 words, quadrant 0/1/2/3, ends $7F80BE
 !LyraStripe_Req  = $7F80BE ; 1 = quadrant-0 read in flight, 2 = row stashed, 0 = idle
 !LYRA_STRIPE_STASH_CODE     = $4DC100
@@ -113,6 +113,24 @@ endif
 endif
 ?special:
 if <full> == 1
+if <stash> == 1
+  if <quadrant> == $0000
+    ; Quadrant 0 opens a full-screen tile: ask the lookup to stash all four words.
+    LDA.w #$0001 : STA.l !LyraStripe_Req
+  else
+    ; Quadrants 1-3 of the tile quadrant 0 just resolved (same Y, same $02/$04/$84/$86).
+    PHP
+    TYA : INC : CMP.l !LyraStripe_Key : BNE ?slow
+    LDA.l !LyraStripe_W+<quadrant>
+  if <destination> == $7F2000
+    JMP Lyra_ResidentFull2000Ret
+  else
+    JMP Lyra_ResidentFull2040Ret
+  endif
+?slow:
+    PLP
+  endif
+endif
     PHP : PHD
 if defined("ABYSS_TILE16_BANK_ACTIVE")
   if <quadrant> == $0000
@@ -142,10 +160,9 @@ if <stash> == 1
   else
     ; Quadrants 1-3 of the tile quadrant 0 just resolved (same X, same $02).
     PHP
-    TXA : CMP.l !LyraStripe_Key : BNE ?slow
+    TXA : INC : CMP.l !LyraStripe_Key : BNE ?slow
     LDA.l !LyraStripe_W+<quadrant>
-    PLP : PHA : PLA
-    RTL
+    JMP Lyra_ResidentStripeRet
 ?slow:
     PLP
   endif
@@ -181,8 +198,13 @@ Lyra_ResidentFull2000Tail:
     BCC .restore
     STA $07,S
 .restore:
-    PLA : PLY : PLX : PLA : PLD : PLP
-    PHA : PLA
+    LDA.l !LyraStripe_Req : BEQ .no_stash
+    TAY : LDA $03,S : TAX
+    JSR Lyra_StripeStashCommit
+.no_stash:
+    PLA : PLY : PLX : PLA : PLD
+Lyra_ResidentFull2000Ret:
+    PLP : PHA : PLA
     STA.l $7F2000, X
     RTL
 Lyra_ResidentFull2040Tail:
@@ -192,8 +214,9 @@ Lyra_ResidentFull2040Tail:
     BCC .restore
     STA $07,S
 .restore:
-    PLA : PLY : PLX : PLA : PLD : PLP
-    PHA : PLA
+    PLA : PLY : PLX : PLA : PLD
+Lyra_ResidentFull2040Ret:
+    PLP : PHA : PLA
     STA.l $7F2040, X
     RTL
 Lyra_ResidentHorizontalWordTail:
@@ -215,15 +238,17 @@ Lyra_ResidentStripeFinish:
     STA $07,S
 Lyra_ResidentStripeRestore:
     LDA.l !LyraStripe_Req : BEQ .no_stash
+    TAY : LDA $05,S : TAX
     JSR Lyra_StripeStashCommit
 .no_stash:
-    PLA : PLY : PLX : PLA : PLD : PLP
-    PHA : PLA
+    PLA : PLY : PLX : PLA : PLD
+Lyra_ResidentStripeRet:
+    PLP : PHA : PLA
     RTL
-%LyraResidentWord(Lyra_ResidentFull0, $8000, $0000, Lyra_ResidentFullWord, 1, $7F2000, 0)
-%LyraResidentWord(Lyra_ResidentFull1, $8002, $0002, Lyra_ResidentFullWord, 1, $7F2000, 0)
-%LyraResidentWord(Lyra_ResidentFull2, $8004, $0004, Lyra_ResidentFullWord, 1, $7F2040, 0)
-%LyraResidentWord(Lyra_ResidentFull3, $8006, $0006, Lyra_ResidentFullWord, 1, $7F2040, 0)
+%LyraResidentWord(Lyra_ResidentFull0, $8000, $0000, Lyra_ResidentFullWord, 1, $7F2000, 1)
+%LyraResidentWord(Lyra_ResidentFull1, $8002, $0002, Lyra_ResidentFullWord, 1, $7F2000, 1)
+%LyraResidentWord(Lyra_ResidentFull2, $8004, $0004, Lyra_ResidentFullWord, 1, $7F2040, 1)
+%LyraResidentWord(Lyra_ResidentFull3, $8006, $0006, Lyra_ResidentFullWord, 1, $7F2040, 1)
 %LyraResidentWord(Lyra_ResidentHorizontal0, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0000, $0000, Lyra_ResidentHorizontalWord, 0, $000000, 1)
 %LyraResidentWord(Lyra_ResidentHorizontal1, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0002, $0002, Lyra_ResidentHorizontalWord, 0, $000000, 1)
 %LyraResidentWord(Lyra_ResidentHorizontal2, (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+$0004, $0004, Lyra_ResidentHorizontalWord, 0, $000000, 1)
@@ -270,17 +295,6 @@ endif
     LDA.b $06 : AND.w #$00FF : CMP.w #$007E : BNE .native
     LDA $05,S : ORA $03,S : CMP.w #(!LYRA_CURRENT_RESIDENT_TILE16_COUNT*8) : BCS .native
     TAY                                ; Y = validated Tile16*8 + quadrant*2
-    ; Fast-path Small 32x32 pages (area_size == 0, e.g. Lyra Sea $A4): skip BufferDelta & quadrant math!
-    LDA.b $8A
-    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
-    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
-    TAX
-    LDA.l !_RES_SIZE, X : AND.w #$00FF : BNE .multi_quad
-    LDA.l !_RES_PARENT, X : AND.w #$00FF
-    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
-    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
-    JMP Lyra_ResidentPageLookup
-.multi_quad:
     LDA.b $86 : ASL : JSR Lyra_ResidentBufferDelta
     CLC : ADC.b $84 : SEC : SBC.w #$0410 : AND.w #$1FFF
     JSR Lyra_ResidentPhysicalPage
@@ -449,6 +463,9 @@ Lyra_ResidentOverlayLookup:
     TYA : AND.w #$0006 : ORA.b $00 : TAY
     LDA.l !_RES_OVL_DIR+3, X : STA.b $00
     LDA.l !_RES_OVL_DIR+5, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
+    LDA.l !LyraStripe_Req : BEQ .read
+    JSR Lyra_StripeStashFill
+.read:
     LDA.b [$00], Y : TAX
     PLA : STA.b $02 : PLA : STA.b $00
     TXA : SEC : RTS
@@ -523,13 +540,11 @@ Lyra_StripeStashFill:
     RTS
 Lyra_StripeStashFill_End:
 
-; From Lyra_ResidentStripeRestore with A=!LyraStripe_Req (nonzero).
-; 3,S=quadrant, 5,S=native Y, 7,S=native X (Tile16*8), 9,S=result word.
-; Req=2: resident row stashed. Req=1: refused/miss, so every quadrant is
-; the native fallback word. X is restored by the caller.
+; From Full2000Tail / StripeRestore with Y=!LyraStripe_Req (1 or 2) and
+; X=native Tile16*8. Req=2: resident row stashed. Req=1: refused/miss,
+; so every quadrant is the native fallback word. X/Y restored by caller.
 Lyra_StripeStashCommit:
-    CMP.w #$0002 : BEQ .commit
-    LDA $07,S : TAX
+    CPY.w #$0002 : BEQ .commit
 if defined("ABYSS_TILE16_BANK_ACTIVE")
     JSL AbyssTile16_ReadW2X_0|$800000 : STA.l !LyraStripe_W+0
     JSL AbyssTile16_ReadW2X_2|$800000 : STA.l !LyraStripe_W+2
@@ -542,7 +557,7 @@ else
     LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)+6, X : STA.l !LyraStripe_W+6
 endif
 .commit:
-    LDA $07,S : STA.l !LyraStripe_Key
+    TXA : INC : STA.l !LyraStripe_Key
     LDA.w #$0000 : STA.l !LyraStripe_Req
     RTS
 Lyra_StripeStashCommit_End:
