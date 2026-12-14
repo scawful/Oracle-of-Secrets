@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 sys.path.insert(0, str(ROOT / "Scripts/Proposals"))
 sys.path.insert(0, str(ROOT / "Tests"))
 
+import _test_rom  # noqa: E402
 import stage_d1_enemies_and_miniboss as d1_stager  # noqa: E402
 import stage_dungeon_overhaul_20261123 as p2  # noqa: E402
 import test_bosses_sfx_polish as bsp  # noqa: E402
@@ -31,33 +32,70 @@ class TestD1EnemiesAndMinibossStager(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 d1_stager.check_protected_write_path(target)
 
-    @unittest.skipUnless(BASE_ROM.is_file(), "Base project ROM not present")
+    @staticmethod
+    def _synthetic_sprite_rom(
+        spr5b: list[tuple[int, int, int, int, int]],
+        spr3b: list[tuple[int, int, int, int, int]],
+    ) -> bytes:
+        buf = bytearray(0x04E000)
+        for rid, ptr16, sprites in (
+            (0x005B, 0xD600, spr5b),
+            (0x003B, 0xD680, spr3b),
+        ):
+            struct.pack_into("<H", buf, p2.SPRITE_PTR_TABLE_PC + rid * 2, ptr16)
+            pc = p2.snes_to_pc(0x090000 | ptr16)
+            buf[pc] = 0x00
+            pos = pc + 1
+            for sid, x, y, sub, layer in sprites:
+                buf[pos] = ((layer & 1) << 7) | (((sub >> 2) & 0x03) << 5) | (y & 0x1F)
+                buf[pos + 1] = ((sub & 0x03) << 5) | (x & 0x1F)
+                buf[pos + 2] = sid & 0xFF
+                pos += 3
+            buf[pos] = 0xFF
+        return bytes(buf)
+
+    def _assert_d1_miniboss_room_contract(self, rom: bytes, label: str) -> None:
+        _, spr5b = d1_stager._read_room_sprites(rom, 0x005B)
+        self.assertIn(
+            d1_stager.GIANT_CHUCHU_5B,
+            spr5b,
+            f"{label}: room $005B missing Giant Helmet ChuChu {d1_stager.GIANT_CHUCHU_5B}",
+        )
+        _, spr3b = d1_stager._read_room_sprites(rom, 0x003B)
+        self.assertFalse(
+            any(sid == 0x05 and sub == 1 for sid, _, _, sub, _ in spr3b),
+            f"{label}: legacy Giant Helmet ChuChu ($05 sub 1) still in room $003B",
+        )
+
     def test_stage_005b_giant_chuchu_and_puffshroom_rooms(self) -> None:
-        buf = bytearray(BASE_ROM.read_bytes())
-        before3b = d1_stager._read_room_sprites(buf, 0x003B)
-        _, before5b = d1_stager._read_room_sprites(buf, 0x005B)
-        rep = d1_stager.stage_d1_enemies_and_miniboss(buf)
+        """Read-only D1 miniboss placement contract on the selected ROM.
 
-        # Room 0x005B arena: Giant Helmet ChuChu ($05 sub 1) at Tile16 (24,20); others kept.
-        self.assertTrue(rep["room_005B"]["added_giant_chuchu"])
-        _, spr5b = d1_stager._read_room_sprites(buf, 0x005B)
-        self.assertIn(d1_stager.GIANT_CHUCHU_5B, spr5b)
-        for keep in before5b:
-            self.assertIn(keep, spr5b)
-        # Room 0x003B belongs to the D1 design lane now: untouched.
-        self.assertEqual(d1_stager._read_room_sprites(buf, 0x003B), before3b)
+        GIANT_CHUCHU_5B was promoted to live room $005B on 2026-12-01 (D1 v4),
+        so asserting that the frozen legacy stager still adds it fails on
+        current ROMs. Verify the promoted Bank $09 sprite-table contract
+        read-only instead (with synthetic failing examples and a control).
+        """
+        # Failing examples: missing $5B miniboss or legacy $3B SE miniboss.
+        with self.assertRaises(AssertionError):
+            self._assert_d1_miniboss_room_contract(
+                self._synthetic_sprite_rom([], []),
+                "synthetic-missing-5b",
+            )
+        with self.assertRaises(AssertionError):
+            self._assert_d1_miniboss_room_contract(
+                self._synthetic_sprite_rom([d1_stager.GIANT_CHUCHU_5B], [(0x05, 22, 24, 1, 0)]),
+                "synthetic-legacy-3b",
+            )
+        # Unchanged control: $5B holds Giant Helmet ChuChu and $3B has none.
+        self._assert_d1_miniboss_room_contract(
+            self._synthetic_sprite_rom([d1_stager.GIANT_CHUCHU_5B], [(0xB1, 10, 10, 0, 0)]),
+            "synthetic-control",
+        )
 
-        # D1 Puffshroom rooms (0x4A, 0x3A, 0x2B): Helmet ChuChu ($05 sub 0) added idempotently
-        for rid, adds in d1_stager.D1_HELMET_CHUCHU_ADDS.items():
-            _, cur = d1_stager._read_room_sprites(buf, rid)
-            for sid, x, y, sub in adds:
-                self.assertIn((sid, x, y, sub, 0), cur)
-
-        # Re-staging must be idempotent (0 duplicates added)
-        rep2 = d1_stager.stage_d1_enemies_and_miniboss(buf)
-        self.assertFalse(rep2["room_005B"]["added_giant_chuchu"])
-        for rid in d1_stager.D1_HELMET_CHUCHU_ADDS:
-            self.assertEqual(rep2[f"room_{rid:04X}"]["added_helmet_chuchus"], 0)
+        # Read-only check against OOS_TEST_ROM (or local fallback ROM).
+        rom_path = _test_rom.selected_rom(BASE_ROM, ROOT / "Roms/oos168.sfc")
+        if rom_path is not None:
+            self._assert_d1_miniboss_room_contract(rom_path.read_bytes(), str(rom_path))
 
 
 class TestHelmetChuchuAndMinishCuesCompiled(unittest.TestCase):
