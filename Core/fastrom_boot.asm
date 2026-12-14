@@ -28,4 +28,21 @@ FastRom_BootInit_End:
 ; $688820-$6888FF: Overworld_LyraWordMemo (Overworld/tile_type_fast.asm).
 assert pc() <= $688820, "FastRom_BootInit exceeded $688800..$68881F"
 assert pc() <= $688900, "FastRom_BootInit exceeded $688800..$6888FF"
+
+; ApplyPaletteFilter_bounce ($02A2A0) runs vanilla ApplyPaletteFilter through
+; its FastROM mirror ($80E914 instead of $00E914). Same bytes, same WRAM
+; result; code fetches cost 6 instead of 8 master clocks. One filter step
+; (200 colours) drops from ~185-224k to ~165-189k mc. The overworld mosaic
+; fade ($11 = $0D/$17/$24, $B0 = 1) runs a step plus Sprite_Main each frame;
+; on Korok Cove's $17 -> $81 entry that tick overran the frame and every
+; other fade frame lagged (row 618 0B/17).
+; Mirror safety: the routine reads DungeonMask with the caller's DBR (as
+; before), sets DBR = K = $80 for PaletteFilterColorAdd and ($B7),Y (ROM
+; mirror), and touches WRAM only via direct page and long addressing.
+; Callers through the bounce: Module07_07, Module07_15 warp pad (and the D4
+; Room $25 valve JML), Module0C/0D, Module19, Module09 $0D/$17/$24/$1D/$1E.
+org $02A2A0 ; @hook module=Core name=ApplyPaletteFilterBounce_FastROM kind=patch expected_m=8 expected_x=8 note=JSL_ApplyPaletteFilter_via_80_mirror
+  assert read4($02A2A0) == $00E91422 && read1($02A2A4) == $60, "ApplyPaletteFilter_bounce ($02A2A0) moved"
+  JSL $80E914 ; ApplyPaletteFilter (FastROM mirror)
+  assert pc() == $02A2A4
 pullpc

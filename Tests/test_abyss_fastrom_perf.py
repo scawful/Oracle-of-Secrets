@@ -1501,6 +1501,70 @@ class TestAbyssFastRomPerf(unittest.TestCase):
         self.assertNotEqual(h.rw(ADDR_KORL_DOCK_OAM), 0x0000, "Onscreen KORL must populate KORL_DockOam")
         print(f"[KORL FastExit/Cull — lakesnes-indicative] no_anchor={r_no_anchor['mc']}mc cross_area={r_cross['mc']}mc offscreen={r_offscreen['mc']}mc onscreen={r_onscreen['mc']}mc")
 
+    def test_06_palette_filter_bounce_runs_fastrom_mirror(self) -> None:
+        """Mosaic fades step ApplyPaletteFilter through ApplyPaletteFilter_bounce ($02A2A0).
+
+        Korok Cove entry ($17 -> $81, $11 = $17) lagged every other fade frame while the
+        bounce ran the 200-colour filter from SlowROM $00E914. The bounce must run the
+        same routine through the $80E914 FastROM mirror: identical WRAM, >= 10% fewer
+        master clocks than the SlowROM entry. The unchanged SlowROM entry ($00E914,
+        used by direct callers) is the control.
+        """
+        h = self.harness
+        rom = self.build["rom_bytes"]
+        if h.fastmem() != 1:
+            h.boot_to_gameplay()
+        self.assertEqual(h.fastmem(), 1, "Cold boot must program $420D=#$01")
+
+        pal = 0x7EC000
+        saved_pal = [h.rb(pal + i) for i in range(0x700)]
+        saved_dp = [h.rb(0x7E0000 + i) for i in range(0x100)]
+        h.wb(0x004200, 0x00)  # NMI off: a 230k mc call would otherwise absorb an NMI handler
+        try:
+            def seed(level: int, lighten: bool) -> None:
+                for i in range(0x100):  # deterministic non-black targets with some black entries
+                    colour = 0 if i % 11 == 0 else (i * 0x2D7B + 0x0421) & 0x7FFF
+                    h.ww(0x7EC300 + 2 * i, colour)
+                    h.ww(0x7EC500 + 2 * i, 0 if lighten else colour)
+                h.ww(0x7EC007, level)
+                h.ww(0x7EC009, 2 if lighten else 0)
+                h.ww(0x7EC00B, 0 if lighten else 0x1F)
+                h.wb(0x7E0015, 0x00)  # palette-upload flag (INC $15)
+                h.wb(0x7E00B0, 0x00)  # fade substep (INC $B0 at the end of a fade)
+
+            def snapshot() -> list[int]:
+                return [h.rb(pal + i) for i in range(0x700)] + [h.rb(0x7E0000 + i) for i in (0x04, 0x05, 0x0C, 0x0D, 0x15, 0xB0, 0xB7, 0xB8)]
+
+            ratios = []
+            for level, lighten in ((0, False), (16, False), (30, True)):
+                seed(level, lighten)
+                slow = h.call_jsl(0x00E914, m8=True, x8=True, db=0x00)
+                slow_wram = snapshot()
+                seed(level, lighten)
+                bounce = h.call_jsr(0x02A2A0, m8=True, x8=True, db=0x00)
+                bounce_wram = snapshot()
+                self.assertEqual(bounce_wram, slow_wram,
+                                 f"bounce changed the filter result (level {level}, lighten {lighten})")
+                self.assertEqual(bounce["DB"], 0x00, "bounce must restore DBR")
+                self.assertEqual(bounce["SP"], 0x01FF, "bounce must balance the stack")
+                ratios.append((level, slow["mc"], bounce["mc"]))
+                self.assertLessEqual(
+                    bounce["mc"], slow["mc"] * 0.9,
+                    f"ApplyPaletteFilter_bounce still runs SlowROM: {bounce['mc']} mc vs $00E914 {slow['mc']} mc "
+                    f"(level {level})")
+        finally:
+            for i, v in enumerate(saved_pal):
+                h.wb(pal + i, v)
+            for i, v in enumerate(saved_dp):
+                h.wb(0x7E0000 + i, v)
+            h.wb(0x004200, 0x81)  # FastRom_BootInit value: NMI + auto-joypad
+
+        pc = lorom_pc(0x02A2A0)
+        self.assertEqual(bytes(rom[pc:pc + 5]), bytes((0x22, 0x14, 0xE9, 0x80, 0x60)),
+                         "ApplyPaletteFilter_bounce must be JSL $80E914 : RTS")
+        print("[ApplyPaletteFilter bounce — lakesnes-indicative] "
+              + " ".join(f"L{lv}: slow={s} bounce={b} ({100 * (s - b) / s:.1f}% saved)" for lv, s, b in ratios))
+
 
 class AbyssFastRomResolverTests(unittest.TestCase):
     def test_unset_env_skips_with_reason(self) -> None:
