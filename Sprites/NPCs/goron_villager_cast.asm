@@ -435,7 +435,7 @@ GoronCast_ShowPunchTrainerMsg:
 
 ; ------------------------------------------------------------------------------
 ; D6 crew room predicates: $98 Entry Hall (Foreman + returned crew) and the
-; trapped-crew rooms $87 / $B8 ($D7/$D9 come from D6ChuActor_IsRoom). Keeps
+; trapped-crew rooms $87 / $B9 ($D7/$D9 come from D6ChuActor_IsRoom). Keeps
 ; Slot 1 clean for Minecart ($A3) so the crew renders natively via Slot 2 ($85).
 ; Entry/exit: M=8, X=8, preserves caller P/X/Y/DBR, returns Carry Set iff $0098.
 ; ------------------------------------------------------------------------------
@@ -447,7 +447,7 @@ GoronCast_IsD6CrewRoom:
   LDA.b $A1 : BNE .no
   LDA.b $A0 : CMP.b #$98 : BEQ .yes
   CMP.b #$87 : BEQ .yes ; F1 Quarry Brakeman (trapped)
-  CMP.b #$B8 : BNE .no  ; B1 Lift Engineer (trapped)
+  CMP.b #$B9 : BNE .no  ; B1 Lift Engineer (trapped)
 .yes
   PLP
   SEC
@@ -466,7 +466,7 @@ GoronCast_IsD6CrewLoadedRoom:
   LDA.l $7E048F : BNE .no
   LDA.l $7E048E : CMP.b #$98 : BEQ .yes
   CMP.b #$87 : BEQ .yes
-  CMP.b #$B8 : BNE .no
+  CMP.b #$B9 : BNE .no
 .yes
   PLP
   SEC

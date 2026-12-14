@@ -2,7 +2,7 @@
 ; D6 Goron Mines crew: Foreman + 3-Goron rescue (beat 20, decisions.org
 ; 2026-11-24 item 5). Bank $79 sprite overflow; called by Sprites/NPCs/goron.asm
 ; and Sprites/Objects/mineswitch.asm. State: D6CrewFlags ($7EF448, Core/sram.asm).
-;   Trapped crew:  $87 Quarry Brakeman, $B8 Lift Engineer, $D7 Blast Veteran.
+;   Trapped crew:  $87 Quarry Brakeman, $B9 Lift Engineer, $D7 Blast Veteran.
 ;                  Talking (approved $02C3) frees him; he leaves on the next load.
 ;   Returned crew: $98 subtype $04 / $06 / $02 appear once their bit is set.
 ;   Hub lever:     $98 Mineswitch ch3 appears with the Brakeman.
@@ -31,13 +31,13 @@ GoronCast_D6CrewMainHook:
   STA.w SprMiscC, X
 
   LDA.b $A0 : CMP.b #$98 : BEQ .hub
-  ; Trapped crewman ($87 / $B8 / $D7 / $D9): his approved line is the
+  ; Trapped crewman ($87 / $B9 / $D7 / $D9): his approved line is the
   ; rescue. Hearing it frees him; on the next room load he is back in $98.
   LDA.b #!D6Msg_CrewRescued&$FF : LDY.b #!D6Msg_CrewRescued>>8
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
   LDA.b $A0
   LDY.b #!D6Crew_F1Rescued : CMP.b #$87 : BEQ .free
-  LDY.b #!D6Crew_B1Rescued : CMP.b #$B8 : BEQ .free
+  LDY.b #!D6Crew_B1Rescued : CMP.b #$B9 : BEQ .free
   LDY.b #!D6Crew_B2Rescued
 .free
   TYA : AND.l D6CrewFlags : BNE .done
@@ -86,7 +86,7 @@ GoronCast_D6CrewPrepVisible:
   SEP #$30
   LDA.l $7E048E : CMP.b #$98 : BEQ .hub
   LDY.b #!D6Crew_F1Rescued : CMP.b #$87 : BEQ .trapped
-  LDY.b #!D6Crew_B1Rescued : CMP.b #$B8 : BEQ .trapped
+  LDY.b #!D6Crew_B1Rescued : CMP.b #$B9 : BEQ .trapped
   LDY.b #!D6Crew_B2Rescued : CMP.b #$D7 : BNE .keep
 .trapped
   TYA : AND.l D6CrewFlags : BNE .remove
