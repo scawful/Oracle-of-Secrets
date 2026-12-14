@@ -597,13 +597,13 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
         pc = snes_to_pc(0x02AD0A)
         words = [int.from_bytes(self.rom[pc + i * 2:pc + i * 2 + 2], "little") for i in range(28)]
         expected = [
-            0x0EB1, 0x0EB2, 0x0EB3, 0x0EB4,  # corpse bottom
-            0x0EB5, 0x0EB6, 0x0EB7, 0x0EB8,  # Grave 13 stairs bottom
-            0x0DD1, 0x0DD2, 0x0EB1, 0x0EB2,  # corpse top
-            0x0DD1, 0x0DD2, 0x0EB5, 0x0EB6,  # Grave 13 stairs top
+            0x0756, 0x0758, 0x0760, 0x07FE,  # corpse bottom (re-homed 2026-12-01, a8ab2ed9c)
+            0x0800, 0x0EF2, 0x087D, 0x087E,  # Grave 13 stairs bottom
+            0x0DD1, 0x0DD2, 0x0756, 0x0758,  # corpse top
+            0x0DD1, 0x0DD2, 0x0800, 0x0EF2,  # Grave 13 stairs top
             0x0918, 0x0919, 0x091A, 0x091B,  # cave stairs untouched
-            0x0F83, 0x0F84, 0x0F85, 0x0F86,  # Grave 14 pit bottom
-            0x0DD1, 0x0DD2, 0x0F83, 0x0F84,  # Grave 14 pit top
+            0x016A, 0x03E0, 0x066C, 0x0571,  # Grave 14 pit bottom
+            0x0DD1, 0x0DD2, 0x016A, 0x03E0,  # Grave 14 pit top
         ]
         self.assertEqual(words, expected)
 
@@ -673,6 +673,27 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
             self.assertEqual([h.get_word(0x7EC6C2 + i * 2) for i in range(7)], sp6_lo_vanilla)
             self.assertEqual(h.read_spr_right(6, 0x7EC300), sp6_hi_sentinels)
             self.assertEqual(h.read_spr_right(6, 0x7EC500), sp6_hi_sentinels)
+
+    def test_graveyard_map32_update_tiles_rejects_pre_dec1_reused_ids(self):
+        pc = snes_to_pc(0x02AD0A)
+        pre_dec1_words = [
+            0x0EB1, 0x0EB2, 0x0EB3, 0x0EB4,  # pre-Dec-1 corpse bottom (reused for Goron/coast)
+            0x0EB5, 0x0EB6, 0x0EB7, 0x0EB8,  # pre-Dec-1 Grave 13 stairs bottom
+            0x0DD1, 0x0DD2, 0x0EB1, 0x0EB2,  # pre-Dec-1 corpse top
+            0x0DD1, 0x0DD2, 0x0EB5, 0x0EB6,  # pre-Dec-1 Grave 13 stairs top
+            0x0918, 0x0919, 0x091A, 0x091B,  # cave stairs untouched
+            0x0F83, 0x0F84, 0x0F85, 0x0F86,  # pre-Dec-1 Grave 14 pit bottom
+            0x0DD1, 0x0DD2, 0x0F83, 0x0F84,  # pre-Dec-1 Grave 14 pit top
+        ]
+        mut = bytearray(self.rom)
+        for i, word in enumerate(pre_dec1_words):
+            mut[pc + i * 2:pc + i * 2 + 2] = word.to_bytes(2, "little")
+        self.rom = bytes(mut)
+        try:
+            with self.assertRaises(AssertionError):
+                self.test_graveyard_map32_update_tiles_repointed_option_a()
+        finally:
+            del self.rom
 
 
 if __name__ == "__main__":
