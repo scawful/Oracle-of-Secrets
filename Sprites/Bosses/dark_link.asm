@@ -35,6 +35,9 @@
 Sprite_DarkLink_Long:
 {
   %BossLong_DefeatedRemnant()
+  ; Execute Bank $31 Dark Link boss draw/AI via FastROM mirror ($B1: 6 mc vs 8 mc).
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
 
   ; ADD GANON CODE if subtype == 05
@@ -1026,7 +1029,9 @@ endif
 
 Sprite_DarkLink_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+.on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprMiscF, X : BEQ .draw_body
@@ -1098,7 +1103,9 @@ endif
 
 
   .Sprite_SwordAttack_Draw
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen2
+    RTS
+.on_screen2
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprMiscF, X : BEQ .draw_body2
