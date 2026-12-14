@@ -90,7 +90,10 @@ org $31F100
 DungeonWeb_ClearAll:
   RTL
 MinecartGate_PrepOrWeb:
-  RTL
+  ; Mirrors minecart_gate.asm:18-20 (legacy path): the real routine does PHB, and
+  ; web_prep ends in PLB : RTL, so the stub must push DBR or the RTL pops garbage.
+  PHB
+  JML Sprite_DungeonWeb_Prep_web_prep
 MinecartGate_Dispatch:
   RTL
 
