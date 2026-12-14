@@ -951,7 +951,7 @@ class TestSpriteRequirementsData(unittest.TestCase):
         dn_ovs = cssc.SPRITE_OVERRIDES[0x1D]
         self.assertEqual(len(dn_ovs), 1)
         self.assertTrue(dn_ovs[0]["exempt"])
-        for room_id in (0x0075, 0x0084):
+        for room_id in (0x0075, 0x0084, 0x0085):
             dyn_spec = cssc._resolve_dynamic_vram_override(0x1D, "dungeon", room_id, -1, 0x5E)
             self.assertIsNotNone(dyn_spec)
             assert dyn_spec is not None
@@ -970,10 +970,11 @@ class TestSpriteRequirementsData(unittest.TestCase):
         b.set_spriteset(0x61, [0xB9, 0xBC, 0x8F, 0xC5])  # Kalyxo Castle ($21 -> $61)
         b.set_spriteset(0x5D, [0x92, 0x9F, 0x98, 0xC5])  # Shrine of Courage ($1D -> $5D)
         b.set_spriteset(0x77, [0x92, 0x9F, 0x98, 0xAB])  # Control Goriya ($37 -> $77)
-        # Clean covered Shrine of Power rooms: 0x0075 (Darknut + PigMoblin + HeartPiece)
-        # and 0x0084 (Darknut + StalfosKnight + PigMoblin)
+        # Clean covered Shrine of Power rooms: 0x0075 (Darknut + PigMoblin + HeartPiece),
+        # 0x0084 (Darknut + StalfosKnight + PigMoblin), and 0x0085 (Darknut x2 + PigMoblin)
         b.set_room(0x0075, 0x1E, [(8, 23, 0x1D), (10, 12, 0x9C), (6, 6, 0xEB)])
         b.set_room(0x0084, 0x1E, [(13, 21, 0x1D), (8, 8, 0x91), (10, 10, 0x9C)])
+        b.set_room(0x0085, 0x1E, [(26, 8, 0x1D), (6, 10, 0x1D), (4, 27, 0x9C)])
         # Failing unfixed rooms: Power sibling 0x0073, Castle 0x0072, Courage Goriya 0x0043
         b.set_room(0x0073, 0x1E, [(10, 11, 0x1D), (12, 12, 0x9C)])
         b.set_room(0x0072, 0x21, [(10, 10, 0x1D)])
@@ -982,7 +983,7 @@ class TestSpriteRequirementsData(unittest.TestCase):
         b.set_room(0x00F6, 0x37, [(10, 10, 0x2C)])
 
         rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
-        for clean_room in ("0x0075", "0x0084", "0x00F6"):
+        for clean_room in ("0x0075", "0x0084", "0x0085", "0x00F6"):
             self.assertEqual(
                 [f for f in rep["dungeon_sheet_mismatches"] if f["room_id"] == clean_room],
                 [],

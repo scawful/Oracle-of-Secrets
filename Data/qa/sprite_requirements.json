@@ -671,7 +671,8 @@
             "scope": "dungeon",
             "context_ids": [
               "0x0075",
-              "0x0084"
+              "0x0084",
+              "0x0085"
             ],
             "spr_gfx": [
               "0x5E"
@@ -709,7 +710,7 @@
               "0xFF"
             ]
           },
-          "note": "ShrinePowerDarknut_OverlayBuffer / ShrinePowerDarknut_OverlayVram (Sprites/Enemies/shrine_power_darknut_gfx.asm:8-81, chained from Sprites/NPCs/farore_d8_graphics.asm:141-145,198-202) overlays the 22 Darknut tiles (0xE0..0xE9, 0xEF, 0xF0..0xF9, 0xFF) from sheet 0x8E into resident Slot 3 sheet 0xC5 (raw $52) in Shrine of Power rooms 0x0075 and 0x0084 when effective spriteset $0AA3 == 0x5E, leaving PigMoblin (0x9C) Slot 3 tiles (0xC0..0xDF, 0xEA..0xED, 0xFA..0xFD) untouched. Keeps exempt: true alongside dynamic_vram so yaze/z3ed does not report a false missing_sheet SPR-GFX-001."
+          "note": "ShrinePowerDarknut_OverlayBuffer / ShrinePowerDarknut_OverlayVram (Sprites/Enemies/shrine_power_darknut_gfx.asm:8-82, chained from Sprites/NPCs/farore_d8_graphics.asm:141-145,198-202) overlays the 22 Darknut tiles (0xE0..0xE9, 0xEF, 0xF0..0xF9, 0xFF) from sheet 0x8E into resident Slot 3 sheet 0xC5 (raw $52) in Shrine of Power rooms 0x0075, 0x0084, and 0x0085 when effective spriteset $0AA3 == 0x5E, leaving PigMoblin (0x9C) Slot 3 tiles (0xC0..0xDF, 0xEA..0xED, 0xFA..0xFD) untouched. Keeps exempt: true alongside dynamic_vram so yaze/z3ed does not report a false missing_sheet SPR-GFX-001."
         }
       ],
       "palette_row": null,

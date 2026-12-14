@@ -1,8 +1,9 @@
-; Shrine rooms $0075 and $0084 use the authored Light World Darknut draw
+; Shrine rooms $0075, $0084, and $0085 use the authored Light World Darknut draw
 ; layout and SP4. Put only its 22 existing sheet $8E characters into
 ; the resident $C5 sheet after the ordinary load. Preserve the other 42
 ; characters, including the $9C Pig Moblin streams at $C0..$DF/$EA..$ED/
-; $FA..$FD. $084's $91 lives in slot 1. $075's $EB uses page 0.
+; $FA..$FD. $084's $91 and $085's $8F (via Overlord $08) live in slot 1.
+; $075's $EB uses page 0.
 ;
 ; Carry signals a match. Keep P except C and restore A in the callers.
 ShrinePowerDarknut_IsRoom:
@@ -14,7 +15,8 @@ ShrinePowerDarknut_IsRoom:
   LDA.l $7EC2FF : CMP.b #$52 : BNE .no
   REP #$20
   LDA.l $7E00A0 : CMP.w #$0084 : BEQ .yes
-  CMP.w #$0075 : BNE .no
+  CMP.w #$0075 : BEQ .yes
+  CMP.w #$0085 : BNE .no
 .yes
   PLP : SEC : RTL
 .no

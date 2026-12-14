@@ -387,16 +387,17 @@ class TestSpritesetPlannerSolverAndBreakIt(unittest.TestCase):
 
     def test_shrine_power_darknut_override_and_control(self) -> None:
         blocksets = {0x5E: [0x92, 0x93, 0x9A, 0xC5]}
-        # Rooms 0x0075 and 0x0084 with spriteset 0x1E (effective 0x5E) host Darknut + PigMoblin
-        # cleanly via ShrinePowerDarknut_OverlayBuffer/Vram (disjoint Slot 3 tiles).
-        in_0084 = sp.plan_spritesets(
-            "0x1D, 0x9C, 0x91",
-            room_id=0x0084,
-            blocksets=blocksets,
-            root=REPO_ROOT,
-        )
-        self.assertEqual(in_0084["status"], "HOST_FOUND")
-        self.assertEqual([h["spriteset_id"] for h in in_0084["compatible_spritesets"]], ["0x1E"])
+        # Rooms 0x0075, 0x0084, and 0x0085 with spriteset 0x1E (effective 0x5E) host
+        # Darknut + PigMoblin cleanly via ShrinePowerDarknut_OverlayBuffer/Vram.
+        for rid, cast in ((0x0084, "0x1D, 0x9C, 0x91"), (0x0085, "0x1D, 0x9C")):
+            res = sp.plan_spritesets(
+                cast,
+                room_id=rid,
+                blocksets=blocksets,
+                root=REPO_ROOT,
+            )
+            self.assertEqual(res["status"], "HOST_FOUND")
+            self.assertEqual([h["spriteset_id"] for h in res["compatible_spritesets"]], ["0x1E"])
         # Unfixed Shrine of Power sibling 0x0073 still rejects 0x5E (no runtime overlay).
         in_0073 = sp.plan_spritesets(
             "0x1D, 0x9C",
