@@ -1671,8 +1671,9 @@ Twinrova_BossExitRestoreLW:
     ; Spit-out: a fight won inside Eon Abyss ($7EF3CA == $40) leaves through the
     ; existing room-$24 exit (UnderworldExitData row 52 -> OW $46, the lava-lands
     ; parallel of Glacia). Link stays in the Abyss and keeps his GBC form. Way
-    ; back: OW $46 entrance $19 now opens the D5 lobby ($DB); leaving D5 to OW
-    ; $06 runs Twinrova_OnOverworldExit, which restores the Light World.
+    ; back: with the D5 crystal owned, OW $46 entrance $19 opens D5 entrance $34
+    ; (Twinrova_ContinueGate); leaving D5 to OW $06 runs Twinrova_OnOverworldExit,
+    ; which restores the Light World.
     LDA.l $7EF3CA : CMP.b #$40 : BNE .restore_lw
       LDA.b #$24 : STA.b $A0
       BRA .normal
@@ -1741,6 +1742,12 @@ Twinrova_RestoreLWOnGameOver:
 ; Continue loads ($010A!=0) promote $A5->$5A for Twinrova_D5ContinueCheckpoint.
 Twinrova_ContinueGate:
 {
+  ; Spit-out way back: OW $46 cave entrance $19 (leftover TR room $24) opens D5's own
+  ; entrance $34 (room $DB) once the D5 crystal is owned; before that it is unchanged.
+  LDA.w $010E : CMP.b #$19 : BNE .keep_entrance
+  LDA.l $7EF37A : AND.b #$04 : BEQ .keep_entrance
+    LDA.b #$34 : STA.w $010E
+.keep_entrance
   LDA.w $010A : BEQ .fresh_entry
     STZ.w $010A
     LDA.l Twinrova_RetryContinue : CMP.b #$A5 : BNE +
