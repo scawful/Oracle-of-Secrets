@@ -442,5 +442,177 @@ class HudTransferTimingTests(unittest.TestCase):
         finally:
             f.close()
 
+    def test_07_dungeon_map_recovery_populates_left_row26_without_touching_right_page(self) -> None:
+        """L558: UnderworldMap_RecoverGFX ($10=$0E/$11=$03, $13=$00) runs
+        EraseTilemaps_normal ($6000..$67FF -> $007F) then RebuildHUD_long2 ($16=1).
+        HUD_NMIUpload_Dispatch must stream left-page row 26 ($6342/$635C/$634D)
+        during that brightness-0 recovery frame so the first gameplay frame after
+        Menu_ScrollUp resets $E4=0 is not blank, while preserving Items/Dialogue
+        skips and the right-hand closing-scroll page ($0116=$24 -> $6400)."""
+
+        class VramHudFixture(BBusNmiDmaFixture):
+            """Models SNES DMA0->VRAM ($2118) writes and $4302 source auto-increment."""
+
+            def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+                super().__init__(lib, rom, labels)
+                self.vram = bytearray(0x10000)
+
+            def write(self, a: int, v: int) -> None:
+                if (a >> 16) in (0x00, 0x80) and (a & 0xFFFF) == 0x420B and (v & 0x01):
+                    mode = (self.hw_regs.get(0x4300, 0), self.hw_regs.get(0x4301, 0))
+                    vaddr = self.hw_regs.get(0x2116, 0) | (self.hw_regs.get(0x2117, 0) << 8)
+                    src = (
+                        self.hw_regs.get(0x4302, 0)
+                        | (self.hw_regs.get(0x4303, 0) << 8)
+                        | (self.hw_regs.get(0x4304, 0) << 16)
+                    )
+                    size = self.hw_regs.get(0x4305, 0) | (self.hw_regs.get(0x4306, 0) << 8)
+                    if size == 0:
+                        size = 0x10000
+                    super().write(a, v)
+                    if mode == (0x01, 0x18) and (src >> 16) in (0x7E, 0x7F):
+                        ram_off = src - 0x7E0000
+                        vram_off = (vaddr * 2) & 0xFFFF
+                        self.vram[vram_off : vram_off + size] = self.ram[ram_off : ram_off + size]
+                        next_lo = ((src & 0xFFFF) + size) & 0xFFFF
+                        self.hw_regs[0x4302] = next_lo & 0xFF
+                        self.hw_regs[0x4303] = (next_lo >> 8) & 0xFF
+                    return
+                super().write(a, v)
+
+        stage = self._sym("HudTransfer_Stage")
+        corner_off = self._sym("HudCornerBuffer") - 0x7E0000
+        clock_off = self._sym("HudClockBuffer") - 0x7E0000
+        rupees = bytes([0x40, 0x24, 0x90, 0x24, 0x91, 0x24, 0x92, 0x24, 0x93, 0x24])
+        keys = bytes([0x43, 0x24, 0x94, 0x24])
+        clock = bytes([0x95, 0x24, 0x96, 0x24, 0x45, 0x24, 0x97, 0x24, 0x98, 0x24, 0x46, 0x24])
+
+        # 1. Failing example on master: Shrine map close ($0E.03 -> Menu_Exit -> frame +0).
+        f = VramHudFixture(self.lib, self.rom, self.syms)
+        try:
+            f.word(0x0219, 0x6040)
+            f.vram[0xC000:0xD000] = b"\x7f\x00" * 0x0800  # EraseTilemaps_normal ($6000..$67FF)
+            f.ram[corner_off : corner_off + 10] = rupees
+            f.ram[corner_off + 10 : corner_off + 14] = keys
+            f.ram[clock_off : clock_off + 12] = clock
+            f.put(0x7EC73A, 0x20)
+            f.put(0x10, 0x0E)
+            f.put(0x11, 0x03)
+            f.put(0x13, 0x00)
+            f.put(0x16, 0x01)
+            f.put(0x17, 0x00)
+            f.put(0x0710, 0x00)
+            f.put(stage, 0x00)
+            f.put(self._sym("HudChrCache"), 0x05)
+            f.put(self._sym("HudBufferDirty"), 0x01)
+
+            self._run_frame_ready(f)
+            self.assertEqual(f.get(0x16), 1)
+            self.assertEqual(f.get(stage), 0)
+            dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+            self.assertEqual(f.cpu.a & 0xFF, 0x01)
+            self.assertEqual(
+                [(va, sz) for va, _, sz, _ in dmas],
+                [(0x6040, 0x014A), (0x6342, 10), (0x635C, 4), (0x634D, 12)],
+            )
+            for mode in f.dma0_modes:
+                self.assertEqual(mode, (0x01, 0x18))
+            self.assertEqual(f.get(self._sym("HudChrCache")), 0x00)
+            self.assertEqual(f.get(self._sym("HudNmiLastMode")), 0x0E)
+            self.assertEqual(f.get(self._sym("HudNmiLastSub")), 0x03)
+            self.assertEqual(f.get(self._sym("HudBufferDirty")), 0x00)
+
+            # Menu_Exit returns to $10=$07 with $15=1/$16=1: Stage $10 defers $16 on frame +0.
+            f.put(0x10, 0x07)
+            f.put(0x11, 0x00)
+            f.put(0x13, 0x0F)
+            f.put(0x15, 0x01)
+            f.put(0x16, 0x01)
+            f.put(0x17, 0x00)
+            f.put(0x0710, 0x00)
+            self._run_frame_ready(f)
+            self.assertEqual(f.get(stage), 0x10)
+            self.assertEqual(f.get(0x16), 0x00)
+
+            # On gameplay frame +0 (before Stage $13), left-page row 26 must not be $007F.
+            self.assertEqual(bytes(f.vram[0x6342 * 2 : 0x6342 * 2 + 10]), rupees)
+            self.assertEqual(bytes(f.vram[0x635C * 2 : 0x635C * 2 + 4]), keys)
+            self.assertEqual(bytes(f.vram[0x634D * 2 : 0x634D * 2 + 12]), clock)
+        finally:
+            f.close()
+
+        # 2. Hidden HUD ($7EC73A == $7F) on $0E.03 must stream $C700 blanks ($207F), not rupees/clock.
+        f = VramHudFixture(self.lib, self.rom, self.syms)
+        try:
+            f.word(0x0219, 0x6040)
+            f.vram[0xC000:0xD000] = b"\x7f\x00" * 0x0800
+            f.ram[0xC700:0xC71A] = b"\x7f\x20" * 13
+            f.ram[corner_off : corner_off + 10] = rupees
+            f.ram[corner_off + 10 : corner_off + 14] = keys
+            f.ram[clock_off : clock_off + 12] = clock
+            f.put(0x7EC73A, 0x7F)
+            f.put(0x10, 0x0E)
+            f.put(0x11, 0x03)
+            f.put(0x13, 0x00)
+            f.put(0x16, 0x01)
+            f.put(0x17, 0x00)
+            f.put(stage, 0x00)
+            self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+            self.assertEqual(bytes(f.vram[0x6342 * 2 : 0x6342 * 2 + 10]), b"\x7f\x20" * 5)
+            self.assertEqual(bytes(f.vram[0x635C * 2 : 0x635C * 2 + 4]), b"\x7f\x20" * 2)
+            self.assertEqual(bytes(f.vram[0x634D * 2 : 0x634D * 2 + 12]), b"\x7f\x20" * 6)
+        finally:
+            f.close()
+
+        # 3. Controls: Items ($0E.01), Dialogue ($0E.02), and heavy $17>=$0C keep the extra skip.
+        for sub, m17 in ((0x01, 0x00), (0x02, 0x00), (0x03, 0x0C)):
+            f = self._fx()
+            try:
+                f.put(0x7EC73A, 0x20)
+                f.put(0x10, 0x0E)
+                f.put(0x11, sub)
+                f.put(0x17, m17)
+                f.put(0x16, 0x01)
+                f.put(stage, 0x00)
+                dmas = self._run_hud_nmi_dispatch(f, dma0_mode=(0x00, 0x04))
+                self.assertEqual(
+                    [(va, sz) for va, _, sz, _ in dmas],
+                    [(0x6040, 0x014A)],
+                    f"unexpected extra DMA for $0E.{sub:02X} $17=${m17:02X}",
+                )
+            finally:
+                f.close()
+
+        # 4. Control: Menu_InitiateScrollDown keeps right-hand closing-scroll page ($0116=$24 -> $6400).
+        f = self._fx()
+        try:
+            f.ram[corner_off : corner_off + 10] = rupees
+            f.ram[corner_off + 10 : corner_off + 14] = keys
+            f.ram[clock_off : clock_off + 12] = clock
+            f.put(0x16, 0x01)
+            res = _run_until(
+                f,
+                self._sym("Menu_InitiateScrollDown") | 0x800000,
+                db=0x2D,
+                m16=False,
+                x16=False,
+                long_return=False,
+                jsl_stubs={
+                    self._sym("Menu_Bindings_Close"): lambda fx: None,
+                    self._sym("RebuildHUD_long"): lambda fx: None,
+                    self._sym("DrawClockToHudLong"): lambda fx: None,
+                },
+            )
+            self.assertEqual(res, "RETURN")
+            self.assertEqual(f.get(0x16), 0x00)
+            self.assertEqual(f.get(0x0116), 0x24)
+            self.assertEqual(f.get(0x17), 0x01)
+            self.assertEqual(self.rom[_lorom_pc(0x0098AC)], 0x64)
+            self.assertEqual(bytes(f.ram[0x1684:0x168E]), rupees)
+            self.assertEqual(bytes(f.ram[0x16B8:0x16BC]), keys)
+            self.assertEqual(bytes(f.ram[0x169A:0x16A6]), clock)
+        finally:
+            f.close()
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

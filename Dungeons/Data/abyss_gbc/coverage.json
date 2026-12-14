@@ -105,18 +105,22 @@
  ],
  "bank_metrics": {
   "bank5a_stream_budget": 25132,
-  "bank5a_stream_bytes": 25001,
-  "bank5b_stream_bytes": 28140,
-  "bank5b_free_bytes": 20,
-  "bank56_stream_bytes": 18426,
-  "bank56_free_bytes": 6,
-  "bank72_stream_bytes": 1123,
-  "bank72_free_bytes": 29,
-  "bank7c_stream_bytes": 4062,
-  "bank7c_free_bytes": 2,
-  "bank7d_stream_bytes": 2303,
-  "bank7d_free_bytes": 577,
-  "total_lz2_bytes": 79055
+  "bank5a_stream_bytes": 25003,
+  "bank5b_stream_bytes": 28110,
+  "bank5b_free_bytes": 50,
+  "bank56_stream_bytes": 18375,
+  "bank56_free_bytes": 57,
+  "bank72_stream_bytes": 1007,
+  "bank72_free_bytes": 145,
+  "bank7c_stream_bytes": 3398,
+  "bank7c_free_bytes": 666,
+  "bank7d_stream_bytes": 2421,
+  "bank7d_free_bytes": 459,
+  "bank5e_stream_bytes": 918,
+  "bank5e_free_bytes": 1130,
+  "bank41_stream_bytes": 0,
+  "bank41_free_bytes": 1664,
+  "total_lz2_bytes": 79232
  },
  "styles": {
   "onox": {
@@ -5128,7 +5132,7 @@
      "slot": 4,
      "remapped": true,
      "donor_chars": [],
-     "posterized_chars": 54,
+     "posterized_chars": 56,
      "stream": "frost.EB"
     },
     "22": {

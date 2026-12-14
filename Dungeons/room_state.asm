@@ -20,6 +20,7 @@
 
 !RoomStateDungeonMask = $0098C0 ; vanilla DungeonMask, bank $00
 !RoomStateGrottoStarFloor = $004B
+!RoomStateGrottoReturn = $006A
 
 pushpc
 ; Room header load: shutters start closed. Solved mode-2 rooms start open.
@@ -84,6 +85,13 @@ RoomState_BitMask:
 ; Out: A = mode byte (0 for rooms >= $128 unless GBC expanded mechanics handles $0128..$014F).
 RoomState_ModeOf:
 {
+  ; Only the southwest kill variant uses the Grotto return's solved bit.
+  ; Solved loads retain $AE so later checks can still see tag $03.
+  CMP.w #!RoomStateGrottoReturn : BNE .lookup
+    TAX
+    LDA.b $AE : AND.w #$00FF : CMP.w #$0003 : BNE .none
+    TXA
+  .lookup
   CMP.w #$0128 : BCS .expanded
   TAX
   LDA.l RoomStateMode,X : AND.w #$00FF
@@ -102,6 +110,9 @@ else
   LDA.w #$0000
   RTS
 endif
+  .none
+  LDA.w #$0000
+  RTS
 }
 
 ; Out: carry set if the room's bit is set.

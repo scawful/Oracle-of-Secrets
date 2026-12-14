@@ -654,6 +654,105 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h.get(GC_PAL_HOUR), 0x14)
         self.assertEqual(h.get16(PALB_SPR6A + 2), (gfx_cast.GORON_SP6_WORDS[1] & 0x7BDE) >> 1)
 
+    def test_goron_scroll_palette_handoff(self):
+        tick = self.labels["GoronCast_LongHook"]
+        for area, scroll, fade in ((0x36, 0x14, 0x16), (0xB0, 0x25, 0x29)):
+            for hour in (12, 0x14):
+                expected = [
+                    (w & 0x7BDE) >> 1 if hour == 0x14 else w
+                    for w in gfx_cast.GORON_SP6_WORDS
+                ]
+                with self.subTest(area=area, hour=hour):
+                    h = self.make_h()
+                    h.put(0x10, 9)
+                    h.put(0x8A, area)
+                    h.put(TIME_HOURS, hour)
+                    h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
+                    h.run_jsl(self.labels["Sprite_Goron_Prep"])
+                    # Re-enter the same area with a warm cache and black live row.
+                    for i in range(1, 16):
+                        h.put16(PAL_SPR6A + 2 * i, 0)
+                    h.put(0x11, scroll)
+                    h.run_jsl(tick)
+                    for i in range(1, 8):
+                        h.put16(PALB_SPR6A + 2 * i, 0x1234)
+                    h.put(0x11, fade)
+                    h.put(0xB0, 1)
+                    h.put(0x7EC007, 31)
+                    dma = h.get(0x15)
+                    h.run_jsl(tick)
+                    self.assertEqual(h.get(0x15), dma)
+                    for i in range(1, 16):
+                        self.assertEqual(h.get16(PALB_SPR6A + 2 * i), expected[i])
+                        self.assertEqual(h.get16(PAL_SPR6A + 2 * i), 0)
+                    # A second actor/tick cannot erase the filter's progress.
+                    h.put16(PAL_SPR6A + 2, 0x0421)
+                    for sub in (fade, 8):
+                        h.put(0x11, sub)
+                        h.run_jsl(tick)
+                        self.assertEqual(h.get16(PAL_SPR6A + 2), 0x0421)
+                        self.assertEqual(h.get(0x15), dma)
+                    h.put(0x11, 0)
+                    for _ in range(2):
+                        h.run_jsl(tick)
+                        self.assertEqual(h.get16(PAL_SPR6A + 2), expected[1])
+                        self.assertEqual(h.get(0x15), (dma + 1) & 0xFF)
+
+        # Control: late spawn during a partial fade ($7EC007 < 31) keeps live row until idle.
+        h = self.make_h()
+        h.put(0x10, 9)
+        h.put(0x8A, 0x36)
+        h.put(TIME_HOURS, 12)
+        h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"])
+        h.put(GC_PAL_IND, 0xFF)
+        h.put(0x11, 0x16)
+        h.put(0xB0, 1)
+        h.put(0x7EC007, 10)
+        h.put16(PAL_SPR6A + 2, 0x0421)
+        dma = h.get(0x15)
+        h.run_jsl(tick)
+        self.assertEqual(h.get16(PAL_SPR6A + 2), 0x0421)
+        self.assertEqual(h.get(0x15), dma)
+        h.put(0x11, 0)
+        h.run_jsl(tick)
+        self.assertEqual(h.get16(PAL_SPR6A + 2), gfx_cast.GORON_SP6_WORDS[1])
+        self.assertEqual(h.get(0x15), (dma + 1) & 0xFF)
+
+        # Control: clean mine exit ($10=$10, $11=$01) and same-area return ($10=$09, $11=$0A).
+        for module, sub in ((0x10, 0x01), (0x09, 0x0A)):
+            with self.subTest(control_module=module, sub=sub):
+                h = self.make_h()
+                h.put(0x10, module)
+                h.put(0x11, sub)
+                h.put(0x8A, 0x36)
+                h.put(TIME_HOURS, 12)
+                h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
+                h.run_jsl(self.labels["Sprite_Goron_Prep"])
+                for i in range(1, 16):
+                    self.assertEqual(h.get16(PALB_SPR6A + 2 * i), gfx_cast.GORON_SP6_WORDS[i])
+                    self.assertEqual(h.get16(PAL_SPR6A + 2 * i), gfx_cast.GORON_SP6_WORDS[i])
+                self.assertEqual(h.get(0x15), 1)
+
+        # Control: non-cast subtypes (0, 2, 8) exit GoronCast_LongHook before palette sync.
+        for sub in (0, 2, 8):
+            with self.subTest(noncast_subtype=sub):
+                h = self.make_h()
+                h.put(0x10, 9)
+                h.put(0x11, 0x29)
+                h.put(0x8A, 0xB0)
+                h.put(0xB0, 1)
+                h.put(0x7EC007, 31)
+                h.put(GC_PAL_IND, 0xFF)
+                h.put16(PALB_SPR6A + 2, 0x1234)
+                h.put16(PAL_SPR6A + 2, 0x5678)
+                h.put(SPR_SUBTYPE, sub)
+                h.run_jsl(tick)
+                self.assertEqual(h.get16(PALB_SPR6A + 2), 0x1234)
+                self.assertEqual(h.get16(PAL_SPR6A + 2), 0x5678)
+                self.assertEqual(h.get(GC_PAL_IND), 0xFF)
+                self.assertEqual(h.get(0x15), 0)
+
     def test_all_four_subtypes_oam_and_hflip(self):
         h = self.make_h()
         h.put(0x10, 0x09)

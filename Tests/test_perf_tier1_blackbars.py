@@ -24,7 +24,7 @@ for p in (TESTS_DIR, BUILD_TESTS_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from test_bosses_sfx_polish import CpuHarness, find_asar, get_lakesnes_lib, parse_sym  # noqa: E402
+from test_bosses_sfx_polish import CpuHarness, find_asar, get_lakesnes_lib, lorom_pc, parse_sym  # noqa: E402
 from test_hud_clock_12h import DmaCapturingHarness, extract_block  # noqa: E402
 from test_wayward_travelers import (  # noqa: E402
     Harness as WaywardHarness,
@@ -310,6 +310,98 @@ incsrc "Overworld/custom_gfx.asm"
             h.put(0x7E008A, 0x83)
             sw_steps = _count_jsl_steps(h, h_fn, db=0x00, mf=False, xf=False, x=0x0000)
             self.assertGreater(sw_steps, lw_steps * 4)
+        finally:
+            self.lib.cpu_free(h.p)
+
+    def test_03b_lyra_resident_full_4quad_stash_parity_and_speedup(self) -> None:
+        """Full0..3 on Large Special Overworld ($81 Korok Cove) stash all 4 quadrants.
+
+        Failing example before fix: Full2/Full1/Full3 re-ran Lyra_ResidentFullWord
+        (>70 opcodes each instead of <=20) across all 1,024 tiles in BuildOverworldMapFromMap16.
+        Unaffected control: Light World $17 takes the <$80 bypass in <=8 opcodes.
+        """
+        vals = resident_constants()
+        rom = bytearray(self.res_rom)
+
+        def write_rom(snes: int, data: bytes) -> None:
+            pc = lorom_pc(snes)
+            rom[pc:pc + len(data)] = data
+
+        def pack_words(words: tuple[int, int, int, int]) -> bytes:
+            return b"".join(w.to_bytes(2, "little") for w in words)
+
+        # Seed Large ($81, area_size=1) resident row for tid=0x0042 + distinct native tables.
+        tid_res, tid_nat = 0x0042, 0x0000
+        res_words = (0x1111, 0x2222, 0x3333, 0x4444)
+        res_native = (0x5550, 0x6661, 0x7772, 0x8883)
+        nat_words = (0xAAA0, 0xBBB1, 0xCCC2, 0xDDD3)
+        idx_ptr, word_ptr = 0x4E9400, 0x4E9500
+        write_rom(vals["LYRA_CURRENT_TABLE_parent"] + 0x81, bytes([0x81]))
+        write_rom(vals["LYRA_CURRENT_TABLE_area_size"] + 0x81, bytes([0x01]))
+        dir_rec = idx_ptr.to_bytes(3, "little") + word_ptr.to_bytes(3, "little") + bytes([0x00, 0x01])
+        write_rom(vals["LYRA_CURRENT_RESIDENT_DIRECTORY"] + (0x81 - 0x80) * 8, dir_rec)
+        idx_tbl = bytearray(0xA0)
+        idx_tbl[tid_res >> 5] = 1
+        idx_tbl[0x80 + (tid_res & 0x1F)] = 1
+        write_rom(idx_ptr, bytes(idx_tbl))
+        write_rom(word_ptr, bytes(8) + pack_words(res_words))
+        write_rom(vals["LYRA_CURRENT_MAP16_DEFINITIONS"] + tid_res * 8, pack_words(res_native))
+        write_rom(vals["LYRA_CURRENT_MAP16_DEFINITIONS"] + tid_nat * 8, pack_words(nat_words))
+
+        h = CpuHarness(self.lib, bytes(rom), self.res_syms, default_db=0x3D)
+        try:
+            order = (
+                ("Lyra_ResidentFull0", 0x7F2000, 0x0010, 0),
+                ("Lyra_ResidentFull2", 0x7F2040, 0x0010, 2),
+                ("Lyra_ResidentFull1", 0x7F2000, 0x0012, 1),
+                ("Lyra_ResidentFull3", 0x7F2040, 0x0012, 3),
+            )
+
+            def prep_full_state(area: int) -> None:
+                h.put16(0x7E008A, area)
+                h.put16(0x7E0004, 0x2000)
+                h.put(0x7E0006, 0x7E)
+                h.put16(0x7E0002, 0x0002)
+                h.put16(0x7E0084, 0x0410)
+                h.put16(0x7E0086, 0x0000)
+
+            # 1. Special Overworld $81 (Large): resident hit & native fallback both stash q1..q3.
+            prep_full_state(0x0081)
+            for label, tid, expected in (("resident-hit", tid_res, res_words), ("native-miss", tid_nat, nat_words)):
+                y_off = tid * 8
+                steps_by_q = {}
+                for sym, dst_base, dst_off, q_idx in order:
+                    h.put16(dst_base + dst_off, 0x0000)
+                    h.cpu.c = True
+                    h.cpu.v = False
+                    steps = _count_jsl_steps(h, self.res_syms[sym], db=0x3D, mf=False, xf=False, x=dst_off, y=y_off)
+                    self.assertEqual(h.get16(dst_base + dst_off), expected[q_idx], f"{label} {sym}")
+                    self.assertEqual(h.cpu.a, expected[q_idx], f"{label} {sym} A")
+                    self.assertEqual((h.cpu.x, h.cpu.y, h.cpu.db), (dst_off, y_off, 0x3D))
+                    self.assertTrue(h.cpu.c and not h.cpu.v, f"{label} {sym} C/V")
+                    steps_by_q[q_idx] = steps
+                for q_idx in (1, 2, 3):
+                    self.assertLessEqual(steps_by_q[q_idx], 20, f"{label} q{q_idx} missed stash ({steps_by_q})")
+                self.assertLess(sum(steps_by_q.values()), steps_by_q[0] * 2, f"{label} 4-quad speedup too small")
+
+            # 2. Zeroed WRAM ($7F80B4==0) must NOT false-hit Full1 on Y=0 (Tile16 0).
+            for addr in range(0x7F80B4, 0x7F80C0):
+                h.put(addr, 0x00)
+            h.put16(0x7F2012, 0x0000)
+            cold_steps = _count_jsl_steps(h, self.res_syms["Lyra_ResidentFull1"], db=0x3D, mf=False, xf=False, x=0x0012, y=0x0000)
+            self.assertEqual(h.get16(0x7F2012), nat_words[1], "Zeroed stash key must not false-hit Tile16 0")
+            self.assertGreater(cold_steps, 20, "Isolated Full1 after zeroed WRAM must take slow path")
+
+            # 3. Unaffected control: Light World $17 bypasses resident & stash cleanly.
+            prep_full_state(0x0017)
+            for sym, dst_base, dst_off, q_idx in order:
+                h.put16(dst_base + dst_off, 0x0000)
+                h.cpu.c = False
+                h.cpu.v = True
+                lw_steps = _count_jsl_steps(h, self.res_syms[sym], db=0x3D, mf=False, xf=False, x=dst_off, y=tid_res * 8)
+                self.assertEqual(h.get16(dst_base + dst_off), res_native[q_idx], f"LW control {sym}")
+                self.assertLessEqual(lw_steps, 8, f"LW control {sym} steps={lw_steps}")
+                self.assertTrue((not h.cpu.c) and h.cpu.v, f"LW control {sym} C/V")
         finally:
             self.lib.cpu_free(h.p)
 

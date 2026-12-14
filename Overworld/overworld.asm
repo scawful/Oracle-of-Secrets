@@ -98,14 +98,19 @@ org $0EDE29
   ; dungeon-style Root Nexus entrance (Overworld/entrances.asm, Ent $87).
   dw !MakuArchTriggerChar, !MakuArchTriggerChar, $00AD, $00B9
 
-  ; Lost woods, Hyrule Castle Bridge, Entrance to Zora falls, and in Zora Falls...
-  dw $002A, $0017, $000F, $0081
+  ; Retire the legacy cemetery-water -> Zora Falls entry (exit $0182) and
+  ; Zora-waterfall stair -> Triforce entry (exit $0189). Oracle uses $81 for
+  ; Korok Cove, entered through the $17 door above; cemetery $00AD water and
+  ; Cove $00B9 stairs are ordinary terrain. Impossible areas disable only
+  ; those entry rows; the Cove return table remains separate and unchanged.
+  dw $002A, $0017, $FFFF, $FFFF
 
   ; Direction Link will face when he enters the special area
   dw $0008, $0008, $0008, $0008
 
-  ; Exit value for the special area. In Hyrule Magic these are those White markers.
-  dw $0180, $0181, $0182, $0189
+  ; Exit room IDs, not map numbers. $0181 also resolves to $80 (Tree House).
+  ; The $17 tree uses Cove exit #77 ($0182 -> $81). Row 2 stays disabled.
+  dw $0180, $0182, $0182, $0189
 }
 
 ; =========================================================

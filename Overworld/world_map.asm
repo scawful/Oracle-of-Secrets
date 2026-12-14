@@ -591,7 +591,7 @@ DMAOwMapGfx:
 
   RTL
 }
-assert pc() <= $41D800, "DW map / DMAOwMap ran into the wall-kit streams at $41D800 (gen_wall_profiles STREAM_BANK_RANGES)"
+assert pc() <= $41D180, "DW map / DMAOwMap ran into abyss_gbc_bank41_tail at $41D180 ($41D180-$41D7FF before wall-kit streams at $41D800)"
 
 org $5F8000 ; @hook module=Overworld
   SWWorldMap_Tiles:

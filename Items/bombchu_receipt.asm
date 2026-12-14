@@ -16,6 +16,10 @@ SwitchHookReceipt_Id = $4D
 SwitchHookReceipt_GfxId = $3A
 ; Exact pickup text approved by scawful 2026-11-11 (served by $50 in OOSI builds).
 SwitchHookReceipt_Message = $021A
+; Receipt $21 at Cape level ($7EF34D >= 2): "You got the Roc's Cape!" (wording
+; approved by scawful 2026-12-11, oracle-astra-dungeon-1211/wind.md; ID $02EE
+; per director row 487). First Feather (level 1) keeps vanilla $0074.
+RocsCape_ReceiptMessage = $02EE
 BombchuReceipt_CodeStart = pc()
 
 if not(defined("OOSI_EXTENDED_RECEIPTS"))
@@ -125,7 +129,15 @@ BombchuReceipt_LoadOffsetY:
 BombchuReceipt_LoadOffsetX:
   JSL BombchuReceipt_OffsetX : AND.w #$00FF : RTL
 BombchuReceipt_LoadMessage:
+{
+  CPY.b #$42 : BNE .table
+  LDA.l $7EF34D : AND.w #$00FF : CMP.w #$0002 : BCC .table
+  LDA.w #RocsCape_ReceiptMessage
+  CMP.w #$FFFF
+  RTL
+.table
   JSL BombchuReceipt_MessageRead : CMP.w #$FFFF : RTL
+}
 
 ; This displaced span includes a conditional branch; preserve both original
 ; continuations without introducing an RTS/JSL stack mismatch.

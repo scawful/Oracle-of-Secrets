@@ -696,6 +696,12 @@ MapleEvent_StateFlyIn:
   STA.b $27 ; KNBY
   LDA.b #$08 : STA.b $29 ; KNBZ
   LDA.b #$01 : STA.b $4D ; JUMPING = harmless recoil bonk (zero damage)
+
+  ; Recoil decrements INPAIN before checking for landing.
+  LDA.b INPAIN&$FF : BNE .play_bump_sound
+  INC.b INPAIN&$FF
+
+.play_bump_sound
   LDA.b #$05 : STA.w $012E ; Clink/bonk SFX
 
 .do_crash_no_hit

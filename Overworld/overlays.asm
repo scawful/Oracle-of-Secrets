@@ -679,16 +679,22 @@ Castle_EntranceAnimation:
   Castle_RestoreCamera:
   {
     REP #$20
-
+    ; The overworld camera also updates these trigger coordinates each frame.
+    ; Equality after a two-pixel step can miss an odd or already-reached target.
+    ; Keep the normal two-pixel trigger / one-pixel scroll cadence, then clamp
+    ; the final trigger pair to the cached outdoor boundary before unlocking.
+    LDA.w $0618 : CMP.w CameraCache : BCS .reached
     INC.w $061A : INC.w $061A
     INC.w $0618 : INC.w $0618
     INC.b $E8
-
-    LDA.w $0618 : CMP.w CameraCache : BNE +
-      SEP #$20
-      JSR Castle_EndAnimation
-      RTS
-    +
+    LDA.w $0618 : CMP.w CameraCache : BCC .waiting
+  .reached
+    LDA.w CameraCache : STA.w $0618
+    DEC A : DEC A : STA.w $061A
+    SEP #$20
+    JSR Castle_EndAnimation
+    RTS
+  .waiting
     SEP #$20
     RTS
   }

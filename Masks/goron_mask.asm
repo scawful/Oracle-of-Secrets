@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; Masks/goron_mask.asm — Goron Link Transformation Form (ID $0B, Bank $7B)
 ; ==============================================================================
-; Owns Bank $7B tail slice $7B:F020..$7B:FFFF (4,064 B) right after the
+; Owns Bank $7B tail slice $7B:F020..$7B:FF7F right after the
 ; 28 KiB 54-frame 4BPP sheet ($7B:8000..$7B:EFFF) and SP-7 palette ($7B:F000..F01F).
 ;
 ; Moveset & Gameplay:
@@ -203,6 +203,7 @@ if defined("FORM_ABILITIES_DEFINED")
 endif
 
   ; 2. Check all active sprites in room/area
+  STZ.w HelixTempest_CrystalRefresh&$FFFF
   LDY.b #$0F
 .scan
   LDA.w SprState,Y : CMP.b #$09 : BEQ + : BRL .next : +
@@ -218,7 +219,12 @@ endif
   BCS + : BRL .next : +
     LDA.w SprType, Y
     CMP.b #$1E : BNE .not_csw
+      LDA.w Goron_RollState&$FFFF : BEQ .csw_punch
+        JSL HelixTempest_HitCrystal_Long|$800000
+        BRA .csw_done
+.csw_punch
       JSL ExtraMasks_FlipCrystalSwitch_Long|$800000
+.csw_done
       BRL .next
 .not_csw
     CMP.b #$AF : BNE .not_msw
@@ -500,6 +506,7 @@ endif
     ; Transition into active Unspiked Roll
     LDA.b #$02 : STA.l Goron_RollState
     LDA.b #$00 : STA.l Goron_RollTimer : STA.l Goron_StallCount
+    JSL HelixTempest_ResetCastHits_Long|$800000
     LDA.b $22 : STA.l Goron_PrevX
     LDA.b $20 : STA.l Goron_PrevY
     LDA.b #$22 : STA.l $7E012E              ; heavy Goron roll start (SFX2.$22)
@@ -1350,6 +1357,6 @@ D6HotFloor_Rects_C8:
   db $FF
 
 Goron_Bank7BEnd:
-print "Bank7B Goron Mask End:            ", pc, " (", dec($7C0000-pc()), " B free in Bank $7B, used ", dec(Goron_Bank7BEnd-Goron_Bank7BStart), " B)"
-assert pc() <= $7C0000, "Masks/goron_mask.asm exceeded Bank $7B ($7BF020..$7BFFFF)"
+print "Bank7B Goron Mask End:            ", pc, " (", dec($7BFF80-pc()), " B free before Tempest helpers, used ", dec(Goron_Bank7BEnd-Goron_Bank7BStart), " B)"
+assert pc() <= $7BFF80, "Goron Mask code crossed the Tempest crystal helpers at $7BFF80"
 pullpc

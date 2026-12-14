@@ -43,7 +43,9 @@ assert read1($0DB266+$18) == $03 : org $0DB266+$18 : db $01   ; Mini-Moldorm (D1
 assert read1($0DB266+$19) == $85 : org $0DB266+$19 : db $83   ; Poe (LW/DW OW): class 5 (2H) -> 3 (1H/0.5H/0.25H), keeps $80 flag @org-override
 assert read1($0DB266+$8B) == $05 : org $0DB266+$8B : db $03   ; Gibdo (D1 rm $32): class 5 (2H) -> 3 (1H/0.5H/0.25H) @org-override
 assert read1($0DB266+$8F) == $05 : org $0DB266+$8F : db $03   ; Blob/Zol (D1/D2): class 5 (2H) -> 3 (1H/0.5H/0.25H) @org-override
-assert read1($0DB266+$D0) == $06 : org $0DB266+$D0 : db $05   ; Lynel (LW OW $05/$06): class 6 (4H) -> 5 (2H/1H/0.5H)
+; D1 Fun Pass 2026-12-09 (delegated 2026-12-13): half-heart contact (per sprite ID, applies in all dungeons).
+assert read1($0DB266+$83) == $04 : org $0DB266+$83 : db $01   ; Green Eyegore/Mimic (all dungeons): class 4 (1H) -> 1 (0.5H) @org-override
+assert read1($0DB266+$8A) == $04 : org $0DB266+$8A : db $01   ; Spike Block (all dungeons, incl. D1/D4/Abyss): class 4 (1H) -> 1 (0.5H) @org-override
 
 ; 1b. Prize packs (SpriteData_Prize $0DB632, low nibble; high-nibble flags kept).
 ;     Restores heart/magic drops on custom Oracle sprites (D2 0% heart-drop drought,
@@ -242,6 +244,7 @@ ShopBalance_BananaOAM:
 EnemyBalance_HPOverrides:
   db $91, 0 : dw $0033 : db 24   ; Stalfos Knight, D1 room $33 (D2 keeps 64)
   db $8B, 0 : dw $0032 : db 12   ; Gibdo, D1 room $32 (32 -> 12 HP; later dungeons keep 32)
+  db $09, 0 : dw $00DE : db 18   ; Moldorm, D2 boss room $DE (12 -> 18; other Moldorms keep 12)
   db $FF
 
 print "End of early-game balance         ", pc

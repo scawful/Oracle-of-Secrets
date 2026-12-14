@@ -642,7 +642,8 @@ EonOwl_Garrison_Main:
 {
   LDA.b $8A : CMP.b #$8B : BEQ .area_ok
   CMP.b #$83 : BNE .done
-  LDA.w $040A : CMP.b #$8B : BNE .done
+  ; Both $8A and $040A hold parent $83. $0700 is the world-local cell * 2.
+  LDA.w $0700 : CMP.b #$16 : BNE .done ; lower $8B only (upper $83 = $06)
 .area_ok
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCC .need_soaring

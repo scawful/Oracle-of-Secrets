@@ -1592,11 +1592,11 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     self.assertEqual(saved & 0x0001, 0x0001, f"{label}: $7EF096 lost $0408 visited bit")
                     self.assertEqual(cpu.bad_writes, [], f"{label}: unexpected non-RAM writes")
 
-            # 2) Control A: cross-room Minish passages ($003B -> $005B, $005B -> $003B)
-            #    must leave room save words ($7EF076, $7EF096, $7EF0B6) unchanged.
+            # 2) Control A: the cross-room Minish passage $003B -> $005B must leave
+            #    room save words ($7EF076, $7EF096, $7EF0B6) unchanged. ($005B -> $003B
+            #    saves its source room; see the row 582 test below.)
             cross_room_cases = [
                 ("3B->5B", 0x003B, 0x005B, 0x05, 0x00, 0x1600 + 46 * 8, 0x0600 + 24 * 8, 0x02, 0x1770, 0x0B90),
-                ("5B->3B", 0x005B, 0x003B, 0x00, 0x01, 0x1600 + 375, 0x0A00 + 432, 0x02, 0x1770, 0x06B0),
             ]
             for label, src_room, dst_room, mask, tiny_room, x, y, direction, exp_x, exp_y in cross_room_cases:
                 with self.subTest(control=label):
@@ -1658,6 +1658,83 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call(0x02B929, db=0x00, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get16(0x7EF076) & 0x0400, 0x0400)
             self.assertEqual(cpu.get16(0x7EF096), 0x0000)
+        finally:
+            cpu.close()
+
+    def test_l_d1_5b_minish_passage_saves_pot_key_flag(self) -> None:
+        """Row 582: D1 $005B has a pot Small Key (pot 1, tile (10,37)) and no door
+        or stair, so its Minish passage to $003B is the only exit. The passage
+        must flush the live pot-key bit ($0403 bit $40 -> $7EF0B6 bit $0400) via
+        JSL $02B929 before $A0 becomes $003B, or the key comes back every visit.
+        Controls: the $004B same-room passages (test above) and $003B -> $005B
+        (Control A above) keep their behaviour.
+        """
+        cpu = self._cpu()
+        try:
+            cpu.clear_state()
+            cpu.put(0x7E001A, 0x01)
+            cpu.put(IN_GAME_MODE, 0x07)
+            cpu.put(INDOORS, 0x01)
+            cpu.put(CURRENT_MASK, 0x00)
+            cpu.put(0x7ED23E, 0x01)       # MinishTinyRoom_Active
+            cpu.word(ROOM_INDEX, 0x005B)
+            cpu.word(LINK_X, 0x1600 + 375)
+            cpu.word(LINK_Y, 0x0A00 + 432)
+            cpu.put(LINK_DIR, 0x02)
+            cpu.word(0x7E0400, 0x0000)
+            cpu.put(0x7E0402, 0x00)
+            cpu.put(0x7E0403, 0x41)       # pot key $40 + opened Big Key chest 0 ($01)
+            cpu.word(0x7E0408, 0x0008)    # visited SE quadrant
+            cpu.word(0x7EF076, 0x1234)    # $003B (destination) save word
+            cpu.word(0x7EF096, 0xABCD)    # $004B save word
+            cpu.word(0x7EF0B6, 0x0010)    # $005B: chest 0 already saved at open
+            cpu.word(0x7E0000, 0x1122)
+            cpu.word(0x7E0002, 0x3344)
+            cpu.word(0x7E0004, 0x5566)
+            cpu.word(0x7E0006, 0x7788)
+
+            cpu.call(
+                "MinishWarp_CheckAndTrigger",
+                a=0xAB,
+                x=0xCD,
+                y=0xEF,
+                db=0x07,
+                long_call=True,
+                m8=True,
+                x8=True,
+            )
+            self.assertTrue(cpu.cpu.c, "5B->3B: warp did not trigger")
+            self.assertEqual(cpu.cpu.sp, 0x01FF, "5B->3B: unbalanced stack")
+            self.assertTrue(cpu.cpu.mf and cpu.cpu.xf, "5B->3B: M/X width not restored")
+            self.assertEqual(cpu.cpu.db, 0x07)
+            self.assertEqual(
+                (cpu.cpu.a & 0xFF, cpu.cpu.x & 0xFF, cpu.cpu.y & 0xFF),
+                (0xAB, 0xCD, 0xEF),
+            )
+            self.assertEqual(
+                (
+                    cpu.get16(0x7E0000),
+                    cpu.get16(0x7E0002),
+                    cpu.get16(0x7E0004),
+                    cpu.get16(0x7E0006),
+                ),
+                (0x1122, 0x3344, 0x5566, 0x7788),
+            )
+            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x003B)
+            self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x1770, 0x06B0))
+            saved = cpu.get16(0x7EF0B6)
+            self.assertEqual(
+                saved & 0x0400, 0x0400,
+                f"5B->3B: $7EF0B6 missing pot-key bit $0400 (got ${saved:04X})",
+            )
+            self.assertEqual(saved & 0x0010, 0x0010, "5B->3B: $7EF0B6 lost chest 0 bit")
+            self.assertEqual(saved & 0x0008, 0x0008, "5B->3B: $7EF0B6 lost visited bit")
+            self.assertEqual(
+                (cpu.get16(0x7EF076), cpu.get16(0x7EF096)), (0x1234, 0xABCD),
+                "5B->3B: other room save words changed",
+            )
+            self.assertEqual(cpu.bad_writes, [], "5B->3B: unexpected non-RAM writes")
         finally:
             cpu.close()
 

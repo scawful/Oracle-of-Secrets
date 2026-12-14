@@ -22,7 +22,7 @@ from d4_compiled_fight_check import Cpu, Fixture
 SRAM_FLUTE = 0x7EF34C
 SRAM_SWORD = 0x7EF359
 SRAM_SKY_SOAR = 0x7EF3B2
-SRAM_SONG_BITS = 0x7EF3B9
+SRAM_SONG_BITS = 0x7EF3B1
 SRAM_OWL_FLAGS = 0x7EF42F
 OW_AREA = 0x7E008A
 SUBSCREEN_AREA = 0x7E040A
@@ -128,6 +128,8 @@ class Act3DialogueGatesTests(unittest.TestCase):
             rom_path = folder / "garrison_owl.sfc"
             rom_path.write_bytes(bytes(0x400000))
             asm = folder / "garrison_owl.asm"
+            owl = (ROOT / "Sprites/NPCs/eon_owl.asm").read_text(encoding="utf-8")
+            garrison = owl[owl.index("!EonOwl_Garrison_SoaringMsg"):owl.index("; OW $83/$8B Garrison Owl sheet override")]
             asm.write_text(f"""lorom
 incsrc "{ROOT / 'Util/macros.asm'}"
 incsrc "{ROOT / 'Core/structs.asm'}"
@@ -148,10 +150,10 @@ incsrc "{ROOT / 'Sprites/sprite_registry_ids.asm'}"
 MSG_LO          = $7F5FE0
 MSG_HI          = $7F5FE1
 MSG_COUNT       = $7F5FE2
-OcarinaSongBits = $7EF3B9
+OcarinaSongBits = $7EF3B1
 
 ; Minimal Ocarina_SongLearned_Bank6A stub mirroring Items/ocarina_songs_engine.asm:
-; song 3 (Soaring) is bit 2 ($04) in OcarinaSongBits ($7EF3B9) when bit 7 ($80) is set,
+; song 3 (Soaring) is bit 2 ($04) in OcarinaSongBits ($7EF3B1) when bit 7 ($80) is set,
 ; or Flute ($7EF34C) >= 4 in legacy saves.
 org $6AA000
 Ocarina_SongLearned_Bank6A:
@@ -176,37 +178,8 @@ org Sprite_ShowSolicitedMessage
 org $2B9000
 incsrc "{ROOT / 'Items/sky_watch_log.asm'}"
 
-; Include only Garrison Owl Bank $6A routines from eon_owl.asm by matching exact source defines
-!EonOwl_Garrison_SoaringMsg     = $0287
-!EonOwl_Garrison_NeedSoaringMsg = $00E6
-
-org $6A9100
-Drive_GarrisonPrep:
-  LDA.b $8A : CMP.b #$8B : BEQ .is_g
-  CMP.b #$83 : BNE .not_g
-.is_g
-  LDA.b #$06 : STA.w SprAction, X
-.not_g
-  RTL
-
-Drive_GarrisonMain:
-  LDA.b $8A : CMP.b #$8B : BEQ .area_ok
-  CMP.b #$83 : BNE .done
-  LDA.w $040A : CMP.b #$8B : BNE .done
-.area_ok
-  LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCC .need_soaring
-  LDY.b #(!EonOwl_Garrison_SoaringMsg>>8)
-  LDA.b #(!EonOwl_Garrison_SoaringMsg&$FF)
-  JSL Sprite_ShowSolicitedMessage
-  BCC .done
-    JSL SkyWatchLog_GrantFromGarrisonOwl
-  RTL
-.need_soaring
-  LDY.b #(!EonOwl_Garrison_NeedSoaringMsg>>8)
-  LDA.b #(!EonOwl_Garrison_NeedSoaringMsg&$FF)
-  JSL Sprite_ShowSolicitedMessage
-.done
-  RTL
+{garrison}
+pullpc
 }}
 """, encoding="utf-8")
 
@@ -240,13 +213,14 @@ Drive_GarrisonMain:
                     self.fail(f"{label} did not RTL")
 
                 # 1. Without Song of Soaring: shows $00E6, SkySoaringLearned stays 0
-                fx.put(OW_AREA, 0x8B)
-                fx.put(SUBSCREEN_AREA, 0x8B)
+                fx.put(OW_AREA, 0x83)
+                fx.put(SUBSCREEN_AREA, 0x83)
+                fx.put(0x7E0700, 0x16)  # Lower cell $8B on the tall Garrison map
                 fx.put(SRAM_SONG_BITS, 0x81)  # active bit + Healing only, no Soaring (bit 2)
                 fx.put(SRAM_FLUTE, 0x02)
                 fx.put(SRAM_SKY_SOAR, 0x00)
                 fx.put(MSG_COUNT, 0x00)
-                call_long("Oracle_Drive_GarrisonMain")
+                call_long("Oracle_EonOwl_Garrison_Main")
                 self.assertEqual(fx.get(SRAM_SKY_SOAR), 0x00)
                 self.assertEqual(fx.get(MSG_LO) | (fx.get(MSG_HI) << 8), 0x00E6)
 
@@ -256,7 +230,7 @@ Drive_GarrisonMain:
                 fx.put(SRAM_SWORD, 0x00)
                 fx.put(SRAM_SKY_SOAR, 0x00)
                 fx.put(0x7E012E, 0x00)
-                call_long("Oracle_Drive_GarrisonMain")
+                call_long("Oracle_EonOwl_Garrison_Main")
                 self.assertEqual(fx.get(SRAM_SKY_SOAR), 0xA5)
                 self.assertEqual(fx.get(MSG_LO) | (fx.get(MSG_HI) << 8), 0x0287)
                 self.assertEqual(fx.get(0x7E012E), 0x3E)

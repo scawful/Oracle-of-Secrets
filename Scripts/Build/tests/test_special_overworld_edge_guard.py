@@ -351,6 +351,12 @@ def _run_65816(
             diff = (a & 0xFF) - imm
             p = (p & ~0x01) | (1 if (a & 0xFF) >= imm else 0)
             set_nz8(diff)
+        elif op == 0xC0:  # CPY #imm
+            assert x8
+            imm = fetch8()
+            diff = (y & 0xFF) - imm
+            p = (p & ~0x01) | (1 if (y & 0xFF) >= imm else 0)
+            set_nz8(diff)
         elif op == 0xA5:  # LDA dp
             off = (dp + fetch8()) & 0xFFFF
             if m8:
@@ -631,8 +637,14 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
         for gs, s2 in ((2, 0x84), (2, 0x00), (3, 0x00)):
             for phys in range(0x00, 0x40):
                 for d in DIRECTIONS:
-                    res, _ = self._call(area8a=phys, phys_map=phys, direction=d, gamestate=gs, story2=s2)
-                    self.assertEqual(res["p"] & 0x01, 0, f"gs={gs} s2=${s2:02X} phys=${phys:02X} d={d} stayed locked")
+                    res, wram = self._call(area8a=phys, phys_map=phys, direction=d, gamestate=gs, story2=s2)
+                    if phys == 0x0F and d == DIR_UP:
+                        self.assertEqual(res["p"] & 0x01, 1, f"gs={gs} s2=${s2:02X} cemetery $0F north must stay guarded")
+                        self.assertEqual((wram[0x27], wram[0x28]), (0x00, 0x00))
+                        self.assertEqual(int.from_bytes(wram[0x22:0x24], "little"), 0x1110)
+                        self.assertEqual(int.from_bytes(wram[0x20:0x22], "little"), 0x2220)
+                    else:
+                        self.assertEqual(res["p"] & 0x01, 0, f"gs={gs} s2=${s2:02X} phys=${phys:02X} d={d} stayed locked")
 
     def test_part0_multi_area_parent_uses_0700_physical_map(self) -> None:
         # Standing on Loom Beach NE $34 (parent=$33): East -> $35 blocked; W/S/N allowed

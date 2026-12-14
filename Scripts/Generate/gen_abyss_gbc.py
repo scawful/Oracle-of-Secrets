@@ -66,10 +66,65 @@ BANK7C_CAPACITY = BANK7C_END - BANK7C_START
 BANK7D_START = 0x7DF4C0
 BANK7D_END = 0x7E0000
 BANK7D_CAPACITY = BANK7D_END - BANK7D_START
+# 7th/8th LZ2 overflow segments: verified zero-filled interior tails before existing
+# bank claims (Items/tap_roll.asm ends at $5EC2A7 before deku_stick_oam_bank5e at $5ECC00;
+# Overworld/world_map.asm ends at $41D0BF before wall_kit_streams_bank41_tail at $41D800).
+# Claims: abyss_gbc_bank5e_tail ($5EC400-$5ECBFF, 2,048 B), abyss_gbc_bank41_tail ($41D180-$41D7FF, 1,664 B).
+BANK5E_START = 0x5EC400
+BANK5E_END = 0x5ECC00
+BANK5E_CAPACITY = BANK5E_END - BANK5E_START
+BANK41_START = 0x41D180
+BANK41_END = 0x41D800
+BANK41_CAPACITY = BANK41_END - BANK41_START
 BANK5A_FIRST_FIT_MARGIN = 0x80
 CODE_RESERVE = 0x0300  # headroom reserved for Dungeons/abyss_gbc_interiors.asm code in Bank $5A
 DUNG_ANIM_TABLE_SNES = 0x02811E
 SHARED_ANIM_SHEET = 0x5C
+OOSG_HEADER_SNES = 0x0FFED0
+OOSG_WINDOW_BASE = 0xDF
+OOSG_WINDOW_COUNT = 32
+OOSG_DUNGEON_WORLD = 3
+
+
+def dungeon_sheet_ptr(rom: bytes, sheet_id: int) -> int:
+    """Resolve indoor BG sheet pointer, honoring OOSG World-3 ($DF..$FE) overrides.
+
+    At SNES runtime indoors ($1B != 0), GfxSheet_ResolveDP (Core/gfx_sheet_table.asm)
+    resolves global sheets $DF..$FE through the OOSG World-3 (Dungeon) window table
+    rather than the flat bank-$23 array. Reading bank $23 directly for $DF..$FE
+    pulls stale base-ROM / overworld sheets (e.g. $EB Sky OW or $E9 base/Glacia)
+    instead of the compiled World-3 dungeon sheets.
+    """
+    if OOSG_WINDOW_BASE <= sheet_id < OOSG_WINDOW_BASE + OOSG_WINDOW_COUNT:
+        hdr_pc = st.pc(OOSG_HEADER_SNES)
+        if len(rom) >= hdr_pc + 32 and rom[hdr_pc:hdr_pc + 4] == b"OOSG":
+            hdr = rom[hdr_pc:hdr_pc + 32]
+            wbase, wcount, worlds = hdr[6], hdr[7], hdr[8]
+            plane_stride = int.from_bytes(hdr[10:12], "little")
+            tables_snes = int.from_bytes(hdr[12:16], "little")
+            if (
+                wbase == OOSG_WINDOW_BASE
+                and wcount == OOSG_WINDOW_COUNT
+                and worlds > OOSG_DUNGEON_WORLD
+                and plane_stride == worlds * wcount
+                and (tables_snes & 0xFFFF) >= 0x8000
+                and ((tables_snes >> 16) & 0x7F) < 0x7E
+            ):
+                tables_pc = st.pc(tables_snes)
+                idx = OOSG_DUNGEON_WORLD * wcount + (sheet_id - wbase)
+                if tables_pc + 2 * plane_stride + idx < len(rom):
+                    bk = rom[tables_pc + idx]
+                    hi = rom[tables_pc + plane_stride + idx]
+                    lo = rom[tables_pc + 2 * plane_stride + idx]
+                    snes = (bk << 16) | (hi << 8) | lo
+                    if (
+                        snes not in (0x000000, 0xFFFFFF)
+                        and (snes & 0xFFFF) >= 0x8000
+                        and ((snes >> 16) & 0x7F) < 0x7E
+                    ):
+                        return snes
+    return st.ptr(rom, sheet_id)
+
 
 # Object -> (donor metatile, shape). Shapes give word k's (col, row) in the object.
 # Draw orders checked against vanilla bank $01 (usdasm):
@@ -1483,8 +1538,10 @@ def render_abyss_asm(
         ("72", BANK72_CAPACITY, f'assert pc() <= ${BANK72_END:06X}, "Abyss GBC bank $72 overflow-segment overrun"'),
         ("7c", BANK7C_CAPACITY, f'assert pc() <= ${BANK7C_END:06X}, "Abyss GBC bank $7C Frog-tail segment overrun ($7CF020-$7CFFFF)"'),
         ("7d", BANK7D_CAPACITY, f'assert pc() <= ${BANK7D_END:06X}, "Abyss GBC bank $7D Fierce Deity-tail segment overrun ($7DF4C0-$7DFFFF)"'),
+        ("5e", BANK5E_CAPACITY, f'assert pc() <= ${BANK5E_END:06X}, "Abyss GBC bank $5E TapRoll-tail segment overrun ($5EC400-$5ECBFF)"'),
+        ("41", BANK41_CAPACITY, f'assert pc() <= ${BANK41_END:06X}, "Abyss GBC bank $41 WorldMap-tail segment overrun ($41D180-$41D7FF)"'),
     ]
-    seg_orgs = {"5b": 0x5B8000, "56": BANK56_START, "72": BANK72_START, "7c": BANK7C_START, "7d": BANK7D_START}
+    seg_orgs = {"5b": 0x5B8000, "56": BANK56_START, "72": BANK72_START, "7c": BANK7C_START, "7d": BANK7D_START, "5e": BANK5E_START, "41": BANK41_START}
     # First fit in stream order; if fragmentation leaves enough total bytes but no single
     # hole for a trailing stream, fall back to deterministic first-fit decreasing (FFD).
     # Labels are resolved symbolically by Asar so stream IDs / AbyssGbc_Ptr never change.
@@ -1539,6 +1596,10 @@ def render_abyss_asm(
         "bank7c_free_bytes": BANK7C_CAPACITY - used["7c"],
         "bank7d_stream_bytes": used["7d"],
         "bank7d_free_bytes": BANK7D_CAPACITY - used["7d"],
+        "bank5e_stream_bytes": used["5e"],
+        "bank5e_free_bytes": BANK5E_CAPACITY - used["5e"],
+        "bank41_stream_bytes": used["41"],
+        "bank41_free_bytes": BANK41_CAPACITY - used["41"],
         "total_lz2_bytes": sum(used.values()),
     }
     return "\n".join(lines) + "\n", metrics
@@ -1555,6 +1616,7 @@ def generate_artifacts(
     deep: str | None = None,
     stairs: str | None = None,
     only_styles: set[str] | None = None,
+    only_sheets: set[int] | None = None,
     existing_out_dir: Path | None = None,
 ) -> tuple[dict[str, bytes | str], dict[str, int]]:
     """Build all Abyss GBC artifacts in memory. Returns ({filename: content}, metrics)."""
@@ -1563,6 +1625,8 @@ def generate_artifacts(
     deep_mode = deep or defaults["deep"]
     stairs_mode = stairs or defaults["stairs"]
     skip_unchanged = defaults["skip_unchanged_sheets"]
+    if only_sheets is not None and (not only_styles or existing_out_dir is None):
+        raise ValueError("--only-sheets requires --only-styles and an existing_out_dir with coverage.json")
 
     existing_cov_styles: dict[str, dict] = {}
     if only_styles and existing_out_dir is not None:
@@ -1777,7 +1841,7 @@ def generate_artifacts(
                 col, row = COLMAJ_4x4[k % 16]
                 slot = c // 64
                 sheet = gw.effective_slots(rom, gw.room_blockset_palette(rom, rooms[0])[0])[slot]
-                data, _ = st.decomp(rom, st.ptr(rom, sheet))
+                data, _ = st.decomp(rom, dungeon_sheet_ptr(rom, sheet))
                 sg = sc.sheet_to_grid(bytes(data[:0x600]))
                 tx, ty = (c % 16) * 8, ((c % 64) // 16) * 8
                 src = [[sg[ty + y][tx + x] for x in range(8)] for y in range(8)]
@@ -1923,11 +1987,43 @@ def generate_artifacts(
         smap: dict[int, int] = {}
         cov: dict[str, dict | str] = {}
         style_built: dict[int, tuple[bytes, list[str], int]] = {}
+        prev_style_sheets = (
+            existing_cov_styles.get(style["name"], {}).get("sheets", {})
+            if (only_sheets is not None and existing_out_dir is not None)
+            else {}
+        )
         for slot in sorted(slot_sheets):
             for s in sorted(slot_sheets[slot]):
                 if s in smap or f"{s:02X}" in cov:
                     continue
-                addr = st.ptr(rom, s)
+                if only_sheets is not None and s not in only_sheets and f"{s:02X}" in prev_style_sheets and existing_out_dir is not None:
+                    prev_sinfo = prev_style_sheets[f"{s:02X}"]
+                    if isinstance(prev_sinfo, dict) and prev_sinfo.get("remapped", True):
+                        prev_stem = prev_sinfo.get("stream", f"{style['name']}.{s:02X}")
+                        lz2_data = (existing_out_dir / f"{prev_stem}.lz2").read_bytes()
+                        if lz2_data in seen_lz2:
+                            canon_stem, sid_num = seen_lz2[lz2_data]
+                        else:
+                            canon_stem = prev_stem
+                            artifacts[f"{canon_stem}.txt"] = (existing_out_dir / f"{prev_stem}.txt").read_text(encoding="utf-8")
+                            artifacts[f"{canon_stem}.lz2"] = lz2_data
+                            streams.append(canon_stem)
+                            stream_sizes[canon_stem] = len(lz2_data)
+                            sid_num = len(streams)
+                            seen_lz2[lz2_data] = (canon_stem, sid_num)
+                        smap[s] = sid_num
+                        style_built[s] = (
+                            lz2_data,
+                            list(prev_sinfo.get("donor_chars", [])),
+                            int(prev_sinfo.get("posterized_chars", 0)),
+                        )
+                        preserved_entry = dict(prev_sinfo)
+                        preserved_entry["stream"] = canon_stem
+                        cov[f"{s:02X}"] = preserved_entry
+                    else:
+                        cov[f"{s:02X}"] = dict(prev_sinfo) if isinstance(prev_sinfo, dict) else prev_sinfo
+                    continue
+                addr = dungeon_sheet_ptr(rom, s)
                 data, _ = st.decomp(rom, addr)
                 if len(data) < 0x600:
                     cov[f"{s:02X}"] = "skipped: not a 0x600-byte 3bpp sheet"
@@ -2105,11 +2201,17 @@ def cmd_build(a: argparse.Namespace) -> int:
         if getattr(a, "only_styles", None)
         else None
     )
+    only_sheets = (
+        {int(tok.strip(), 16) for tok in a.only_sheets.split(",") if tok.strip()}
+        if getattr(a, "only_sheets", None)
+        else None
+    )
     artifacts, metrics = generate_artifacts(
         rom, styles_path, donor_root, disasm_root,
         sodacoma_root=sodacoma_root,
         diagonal=a.diagonal, deep=a.deep, stairs=a.stairs,
         only_styles=only_styles,
+        only_sheets=only_sheets,
         existing_out_dir=out_dir if only_styles else None,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2133,7 +2235,9 @@ def cmd_build(a: argparse.Namespace) -> int:
         f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
         f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY} "
         f"bank7C_streams={metrics.get('bank7c_stream_bytes', 0)}/{BANK7C_CAPACITY} "
-        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY}"
+        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY} "
+        f"bank5E_streams={metrics.get('bank5e_stream_bytes', 0)}/{BANK5E_CAPACITY} "
+        f"bank41_streams={metrics.get('bank41_stream_bytes', 0)}/{BANK41_CAPACITY}"
     )
     return 0
 
@@ -2297,7 +2401,9 @@ def cmd_check(a: argparse.Namespace) -> int:
         f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
         f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY} "
         f"bank7C_streams={metrics.get('bank7c_stream_bytes', 0)}/{BANK7C_CAPACITY} "
-        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY}"
+        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY} "
+        f"bank5E_streams={metrics.get('bank5e_stream_bytes', 0)}/{BANK5E_CAPACITY} "
+        f"bank41_streams={metrics.get('bank41_stream_bytes', 0)}/{BANK41_CAPACITY}"
     )
     return 0
 
@@ -2332,7 +2438,7 @@ def _render_sheet_strip_fallback(rom: bytes, slots: list[int], pal_words: list[i
         if s in overrides:
             raw, _ = lz2.decompress(overrides[s], 0)
         else:
-            raw, _ = st.decomp(rom, st.ptr(rom, s))
+            raw, _ = st.decomp(rom, dungeon_sheet_ptr(rom, s))
         grid = sc.sheet_to_grid(bytes(raw[:0x600])) if len(raw) >= 0x600 else [[0] * 128 for _ in range(32)]
         ox = (idx % cols_n) * tile_w + 4
         oy = (idx // cols_n) * (tile_h + 14) + 14
@@ -2598,6 +2704,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--stairs", choices=sorted(STAIR_STYLES), default=None)
     ap.add_argument("--only-styles", default=None,
                     help="Comma-separated style names to rebuild while preserving existing streams for other styles")
+    ap.add_argument("--only-sheets", default=None,
+                    help="Comma-separated hex sheet IDs (e.g. EB) to rebuild within --only-styles while preserving other sheets")
     return ap
 
 

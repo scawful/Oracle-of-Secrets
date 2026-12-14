@@ -530,6 +530,53 @@ class TestEquipMasksAndRings(unittest.TestCase):
                 self.assertEqual(fx.get(0x0E50), 8)
                 self.assertEqual(fx.get(0x0E51), 12)
 
+    def test_mask_crystal_hit_enters_the_post_flip_cooldown(self):
+        fx = self.make_fx()
+        slot = 2
+        timer = 0x0EA0 + slot
+        for indoors in (0, 1):
+            for color in (0, 1):
+                with self.subTest(indoors=indoors, color=color):
+                    fx.put(0x1B, indoors)
+                    fx.put(0x11, 0)
+                    fx.put(0x012F, 0)
+                    fx.put(0x7EC172, color)
+                    fx.put(timer, 0)
+                    fx.run_jsl("ExtraMasks_FlipCrystalSwitch_Long", y=slot, db=0x7E)
+                    self.assertEqual(fx.get(0x7EC172), color ^ 1)
+                    self.assertEqual(fx.get(0x11), 0x16 if indoors else 0)
+                    self.assertEqual(fx.get(0x012F), 0x25)
+                    # Sprite $1E toggles again if its countdown reaches $0B.
+                    self.assertEqual(fx.get(timer), 0x0A)
+
+                    fx.put(0x012F, 0)
+                    fx.run_jsl("ExtraMasks_FlipCrystalSwitch_Long", y=slot, db=0x7E)
+                    self.assertEqual(fx.get(0x7EC172), color ^ 1)
+                    self.assertEqual(fx.get(timer), 0x0A)
+                    self.assertEqual(fx.get(0x012F), 0)
+
+    def test_tempest_hits_each_crystal_slot_once_per_cast(self):
+        fx = self.make_fx()
+        fx.setup_link(mask=0x0D)
+        fx.put(0x7EF468, 1)
+        slots = (2, 11)
+        fx.place_sprite(2, 0x1E, 0x0100, 0x00EE)
+        fx.place_sprite(11, 0x1E, 0x0112, 0x0100)
+
+        for cast in range(2):
+            fx.put(0xF4, 0x40)
+            fx.run_jsl("ExtraMasks_YActionTick")
+            for tick in range(46):
+                fx.run_jsl("ExtraMasks_FrameTick")
+                self.assertEqual(fx.get(0x7EC172), 0)
+                self.assertEqual(fx.get(0x11), 0, "Two simultaneous flips require zero peg swaps")
+                for slot in slots:
+                    with self.subTest(cast=cast, tick=tick, slot=slot):
+                        self.assertEqual(fx.get(0x0EA0 + slot), 0x0A if tick == 0 else 0)
+                    # Make the slot available again even while the same spin overlaps it.
+                    fx.put(0x0EA0 + slot, 0)
+                fx.put(0x11, 0)
+
     def test_goron_mask_punch_combo_roll_spikes_and_bonk(self):
         fx = self.make_fx()
         fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0, mp=0x10)  # Up facing

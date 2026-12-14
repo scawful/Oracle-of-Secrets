@@ -11,9 +11,9 @@
 !DreamMsg_PowerWake       = $020B
 ; Wisdom fall (!ENABLE_DREAM_WISDOM_FALL): D1.05, Maple after shots 3-5.
 !DreamMsg_WisdomWake      = $020E
-; Song of Time quest grant placeholder until scawful approves dedicated text
-; (see song_dialogue_alignment_proposals.md #9).
-!MapleMsg_TeachSongOfTime = $01B5
+; Song of Time fallback (player skipped Dream 0): MP-1, text pack #1 (scawful
+; "Approve all" 2026-12-09). $01B5 stays the Dream Hut explainer.
+!MapleMsg_TeachSongOfTime = $02EA
 ; Dream 0, Zelda's memory (Act I segment E; story text decided by scawful).
 ; 0x252 Maple's offer before the sleep, 0x204 the narration (shared with D1.01),
 ; 0x253 Zelda in the throne room, 0x254 the Song of Time receipt, 0x255 Maple at

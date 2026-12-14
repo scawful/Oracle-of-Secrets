@@ -151,6 +151,10 @@ Sprite_GiantChuchu_Prep:
 {
   PHB : PHK : PLB
   LDA.w SprSubtype, X : CMP.b #!Sub_HelmetChuchu_GiantMiniboss : BNE .sub_prop
+    ; Despawn once this room's reward chest (chest 0: $0403 bit 0, persisted
+    ; immediately to SRAM $7EF0B6 bit 4 by OpenChest/Underworld_SaveRoomData in
+    ; D1 $5B) has been opened. Room tag $2E never sets $0403 bit 7.
+    LDA.w $0403 : AND.b #$01 : BNE .already_cleared
     LDA.b #$38 : STA.w SprHealth, X     ; 56 HP miniboss
     LDA.b #$0B : STA.w SprNbrOAM, X     ; 9 body + 2 helmet dome OAM slots
     LDA.b #$8D : STA.w SprHitbox, X     ; Large boss hitbox
@@ -164,6 +168,10 @@ Sprite_GiantChuchu_Prep:
     LDA.b #$38 : STA.w SprTimerD, X
     STZ.w SprFrame, X
     JSL D1BossGfx_ResetOnPrep
+    PLB
+    RTL
+  .already_cleared
+    STZ.w SprState, X
     PLB
     RTL
   .sub_prop

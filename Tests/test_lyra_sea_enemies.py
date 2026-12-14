@@ -610,6 +610,11 @@ class CompiledLyraSeaEnemiesTests(unittest.TestCase):
         self.assertIn("Sprite_Blooper,$AB,Sprites/Enemies/lyra_sea_enemies.asm", reg_csv)
         self.assertIn("Sprite_CheepCheep = $AB", reg_ids)
         self.assertIn("Sprite_Blooper = $AB", reg_ids)
+        self.assertEqual(
+            self.rom[lorom_pc(0x0DB266 + 0xAB)],
+            0x01,
+            "LyraSea ($AB) must use bump class 1 (half heart on all mails)",
+        )
 
 
 if __name__ == "__main__":

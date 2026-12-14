@@ -53,7 +53,9 @@ BUMP_CLASS_OVERRIDES = {
     0x19: 0x83,  # Poe (LW/DW OW): keeps $80 flag
     0x8B: 0x03,  # Gibdo (D1 rm $32)
     0x8F: 0x03,  # Blob/Zol (D1/D2)
-    0xD0: 0x05,  # Lynel (LW OW $05/$06)
+    0x83: 0x01,  # Green Eyegore/Mimic (all dungeons; D1 Fun Pass)
+    0x8A: 0x01,  # Spike Block (all dungeons; D1 Fun Pass)
+    # $D0 is the Ferryman (harmless, !Damage = 00); the old Lynel row is gone.
 }
 PRIZE_TABLE = "$0DB632"
 BUMP_TABLE = "$0DB266"
@@ -265,6 +267,7 @@ class EarlyGameBalanceTests(unittest.TestCase):
         self.assertIn("org $1EF183 : LDA.b #100", text)
         self.assertIn("EnemyBalance_HPOverrides:", text)
         self.assertIn("db $91, 0 : dw $0033 : db 24", text)
+        self.assertIn("db $09, 0 : dw $00DE : db 18", text)  # D2 Moldorm, room $DE only
 
     def test_row_parser_handles_assert_prefix_and_plain_org(self):
         sample = "\n".join([

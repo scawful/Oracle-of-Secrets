@@ -275,6 +275,52 @@ org $328000
         for off in range(10):
             self.assertEqual(h.get(0x0AA0 + off), 0xA0 + off, f"$0AA{off:X} smashed by OAM draw")
 
+    def test_giant_chuchu_despawns_when_reward_chest_opened(self) -> None:
+        """Regression: D1 $5B Giant ChuChu must not respawn once chest 0 ($0403 bit 0) is opened."""
+        for slot, room_flag in ((3, 0x01), (0, 0x81)):
+            h = self._make_harness()
+            h.put(0x0DD0 + slot, 9)      # SprState = alive
+            h.put(0x0E30 + slot, 1)      # Subtype 1 = Giant Helmet ChuChu Miniboss
+            h.put(0x0E50 + slot, 0x05)   # Sentinel HP; must not be overwritten to $38
+            h.put(0x0403, room_flag)     # Chest 0 opened (loaded from SRAM $7EF0B6 bit 4)
+            h.call_jsl(h.addr("Sprite_HelmetChuchu_Prep"), x=slot)
+            self.assertEqual(h.get(0x0DD0 + slot), 0, f"slot {slot} must despawn when $0403=${room_flag:02X}")
+            self.assertEqual(h.get(0x0E50 + slot), 0x05, "despawned miniboss must skip HP init")
+            self.assertNotIn("D1BossGfx_ResetOnPrep", [c[0] for c in h.calls])
+            self.assertEqual(h.cpu.sp, 0x01FF, "early-exit RTL must preserve stack balance")
+            self.assertEqual(h.cpu.db, 0x31, "early-exit PLB must restore caller DBR")
+
+    def test_giant_chuchu_respawn_guard_controls(self) -> None:
+        """Controls: unopened chest (even with other $0403 bits set), regular ChuChu, and sub-props stay alive."""
+        # Control 1: chest 0 unopened ($0403 bit 0 == 0, even with bit 7 and other bits set) -> spawns normally.
+        h = self._make_harness()
+        h.put(0x0DD0 + 2, 9)
+        h.put(0x0E30 + 2, 1)
+        h.put(0x0403, 0xFE)
+        h.call_jsl(h.addr("Sprite_HelmetChuchu_Prep"), x=2)
+        self.assertEqual(h.get(0x0DD0 + 2), 9, "Miniboss must still spawn while chest 0 is unopened")
+        self.assertEqual(h.get(0x0E50 + 2), 0x38, "Miniboss must initialize 56 HP")
+        self.assertEqual(h.get(0x0E60 + 2) & 0x40, 0x40, "Miniboss must arm dome armor ($40)")
+        self.assertIn("D1BossGfx_ResetOnPrep", [c[0] for c in h.calls])
+
+        # Control 2: regular Helmet ChuChu (subtype 0) in a room whose chest 0 is opened -> still spawns.
+        h_reg = self._make_harness()
+        h_reg.put(0x0DD0 + 1, 9)
+        h_reg.put(0x0E30 + 1, 0)
+        h_reg.put(0x0403, 0x01)
+        h_reg.call_jsl(h_reg.addr("Sprite_HelmetChuchu_Prep"), x=1)
+        self.assertEqual(h_reg.get(0x0DD0 + 1), 9, "Regular Helmet ChuChu must not despawn on chest 0")
+
+        # Control 3: Giant ChuChu sub-props (subtypes 2/3) with chest 0 opened -> unaffected.
+        for sub in (2, 3):
+            h_sub = self._make_harness()
+            h_sub.put(0x0DD0 + 4, 9)
+            h_sub.put(0x0E30 + 4, sub)
+            h_sub.put(0x0403, 0x01)
+            h_sub.call_jsl(h_sub.addr("Sprite_HelmetChuchu_Prep"), x=4)
+            self.assertEqual(h_sub.get(0x0DD0 + 4), 9, f"Subtype {sub} must not despawn on chest 0")
+            self.assertEqual(h_sub.get(0x0E40 + 4), 3, f"Subtype {sub} must still set SprNbrOAM=3")
+
     def test_minish_wall_cue_contracts(self) -> None:
         mf = (ROOT / "Masks/minish_form.asm").read_text(encoding="utf-8")
         mr = (ROOT / "Masks/mask_routines.asm").read_text(encoding="utf-8")

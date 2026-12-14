@@ -409,6 +409,10 @@ Portal_ExitYHi              = $7ECF56 ; Resolved safe exit Y high byte
 Portal_WarpFxSrcSlot        = $7ECF57 ; Source portal slot (0..15, $FF = none)
 assert Portal_WarpFxSrcSlot < $7ECF60
 
+HelixTempest_CrystalHits      = $7ECF58 ; 16 sprite-slot bits, cleared per Tempest cast / Goron roll
+HelixTempest_CrystalRefresh   = $7ECF5A ; this Tempest tick / Goron hit scan requested a peg swap
+assert Portal_WarpFxSrcSlot < HelixTempest_CrystalHits && HelixTempest_CrystalRefresh < $7ECF60
+
 ; Mask / Form Abilities volatile runtime WRAM ($7ECF60..$7ECF8F, 48 B inside UNUSED_7EC900)
 FormAbilities_WramStart     = $7ECF60 ; Base of 48-byte FormAbilities volatile WRAM
 FormAnim_Pose               = $7ECF60 ; OAM Pose ID override ($FF = inactive)

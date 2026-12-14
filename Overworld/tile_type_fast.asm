@@ -82,6 +82,8 @@ Overworld_GetTileTypeAtLocation_Fast:
   if !ENABLE_SKY_OVERWORLD_ROUTE == 1 || !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
     LDA.l $7E008A : AND.w #$00FF : CMP.w #$0023 : BEQ .maybe_wayward
   endif
+  CPX.w #$012F : BEQ .maybe_tail_cliff
+  CPX.w #$013F : BEQ .maybe_tail_cliff
   CPX.w #$0153 : BEQ .maybe_swamp_bog
 .fast_vanilla_tt
   LDA.l $8E9459, X
@@ -105,6 +107,14 @@ Overworld_GetTileTypeAtLocation_Fast:
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
   LDA.l $7E008A : AND.w #$00FF : CMP.w #$002E : BNE .fast_vanilla_tt
   LDA.w #$0008
+  BRA .have_tt
+.maybe_tail_cliff
+  ; Tail's maze ($2E): the vertical cliff face in Tile16 $0A46 was walkable,
+  ; letting normal Link walk east out of the maze. Scope to this map: these
+  ; Tile8 characters are reused by other terrain and dungeon sheets.
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$002E : BNE .fast_vanilla_tt
+  LDA.w #$0001
   BRA .have_tt
 }
 Link_LookupTileType_Fast:

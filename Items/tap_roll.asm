@@ -995,7 +995,7 @@ assert TapRoll_FdGfxEnd-TapRoll_FdGfx == $1500, "tap_roll_fd.4bpp must be 21 x 2
 assert (TapRoll_Gfx>>16) == ((TapRoll_FdGfxEnd-1)>>16), "TapRoll_Gfx/TapRoll_FdGfx crossed Bank $5E boundary"
 
 TapRoll_Bank5EEnd:
-assert pc() <= $5ECC00, "TapRoll exceeded Bank $5E slice ($5E9000-$5ECBFF; $5ECC00-$5ED0FF holds the Deku Stick OAM renderer, $5ED100-$5EDFFF FeatherFlip_FdGfx)"
-print "Bank5E TapRoll End:               ", pc, " (", dec($5ECC00-pc()), " B free before $5ECC00, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
+assert pc() <= $5EC400, "TapRoll exceeded Bank $5E slice ($5E9000-$5EC3FF; $5EC400-$5ECBFF abyss_gbc_bank5e_tail, $5ECC00-$5ED0FF Deku Stick OAM renderer, $5ED100-$5EDFFF FeatherFlip_FdGfx)"
+print "Bank5E TapRoll End:               ", pc, " (", dec($5EC400-pc()), " B free before $5EC400, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
 
 pullpc

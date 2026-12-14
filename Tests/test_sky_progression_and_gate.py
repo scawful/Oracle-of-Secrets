@@ -759,7 +759,9 @@ class TestSkyProgressionAndGate(unittest.TestCase):
                 fix.write(0x7E008A, area_or_room)
             fix.run_proc("Drive_WindTribeLong", x=0x00)
         self.assertEqual(fix.read(TEST_SOLICIT_COUNT), 6)
-        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x013B)
+        # Text pack #1 replaced the $013B placeholder: the last talk ($013F temple,
+        # harp owned and flags $03 = stage 2) uses !SkyMsg_WindTribeSanct2.
+        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x02DE)
 
         fix.write(SKY_QUEST_FLAGS, 0x00)
         fix.write(TEMPEST_HARP_OWNED, 0x00)

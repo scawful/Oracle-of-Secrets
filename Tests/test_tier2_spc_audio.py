@@ -9,6 +9,184 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+_TRANSFER_RE = re.compile(r"\bJSL(?:\.l)?\s+\$00891D\b", re.IGNORECASE)
+_REARM_RE = re.compile(r"\bJSL(?:\.l)?\s+ApuRearmLoader_Long\b")
+_ROUTINE_RE = re.compile(r"^[A-Za-z_]\w*:")
+_EXEMPT_MARK = "apu-rearm: exempt"
+
+
+def unguarded_apu_transfers(text: str) -> list[int]:
+    """Line numbers of warm LoadSongBank calls (JSL $00891D) without a re-arm.
+
+    Each JSL $00891D must have a JSL ApuRearmLoader_Long after the previous
+    transfer (or the start of its routine). A single $FF on $2140 is ignored
+    when the SPC's last command is already $FF, and LoadSongBank then spins at
+    $008891 forever. A line carrying "apu-rearm: exempt" is skipped.
+    """
+    unguarded: list[int] = []
+    rearmed = False
+    for number, raw in enumerate(text.splitlines(), start=1):
+        code = raw.split(";", 1)[0]
+        if _ROUTINE_RE.match(code):
+            rearmed = False
+        if _REARM_RE.search(code):
+            rearmed = True
+        if _TRANSFER_RE.search(code):
+            if not rearmed and _EXEMPT_MARK not in raw:
+                unguarded.append(number)
+            rearmed = False
+    return unguarded
+
+
+class TestApuLoaderRearm(unittest.TestCase):
+    def test_bare_transfer_is_reported(self) -> None:
+        # The pre-fix LoadOverworldSongsExpanded shape: first transfer bare,
+        # second transfer guarded.
+        failing = (
+            "LoadOverworldSongsExpanded:\n"
+            "  LDA.b #OWSongChain>>16\n"
+            "  JSL $00891D\n"
+            "  JSL ApuRearmLoader_Long\n"
+            "  LDA.b #OWExtSongChain>>16\n"
+            "  JSL $00891D\n"
+        )
+        self.assertEqual(unguarded_apu_transfers(failing), [3])
+        # One re-arm does not cover two transfers.
+        twice = "Loader:\n  JSL ApuRearmLoader_Long\n  JSL $00891D\n  JSL $00891D\n"
+        self.assertEqual(unguarded_apu_transfers(twice), [4])
+        # A re-arm in a previous routine does not carry into the next one.
+        carried = "A:\n  JSL ApuRearmLoader_Long\n  RTL\nB:\n  JSL $00891D\n"
+        self.assertEqual(unguarded_apu_transfers(carried), [5])
+        # A commented-out re-arm does not count.
+        commented = "A:\n  ; JSL ApuRearmLoader_Long\n  JSL $00891D\n"
+        self.assertEqual(unguarded_apu_transfers(commented), [3])
+
+    def test_guarded_and_exempt_transfers_pass(self) -> None:
+        control = (
+            "LoadUnderworldSongsExpanded:\n"
+            "  JSL ApuRearmLoader_Long\n"
+            "  LDA.b #$1B8000>>16\n"
+            "  JSL $00891D ; vanilla UW chain\n"
+            "  JSL ApuRearmLoader_Long\n"
+            "  LDA.b #UWExtSongChain>>16\n"
+            "  JSL $00891D\n"
+            "Cold:\n"
+            "  JSL $00891D ; apu-rearm: exempt (cold boot)\n"
+        )
+        self.assertEqual(unguarded_apu_transfers(control), [])
+
+    def test_every_music_transfer_is_rearmed(self) -> None:
+        transfers = 0
+        exempt = []
+        for path in sorted((REPO_ROOT / "Music").rglob("*.asm")):
+            text = path.read_text(encoding="utf-8")
+            rel = path.relative_to(REPO_ROOT)
+            self.assertEqual(unguarded_apu_transfers(text), [], f"{rel}: JSL $00891D without JSL ApuRearmLoader_Long")
+            for line in text.splitlines():
+                if _TRANSFER_RE.search(line.split(";", 1)[0]):
+                    transfers += 1
+                    if _EXEMPT_MARK in line:
+                        exempt.append(str(rel))
+        # Cold intro, OW x2, UW x2, Tier 2 patch.
+        self.assertGreaterEqual(transfers, 6)
+        # Only the cold-boot IPL transfer may skip the re-arm.
+        self.assertEqual(exempt, ["Music/song_banks.asm"])
+
+    def test_rearm_routine_presents_zero_then_ff_and_waits_for_bbaa(self) -> None:
+        banks = (REPO_ROOT / "Music" / "song_banks.asm").read_text(encoding="utf-8")
+        start = banks.index("ApuRearmLoader_Long:")
+        body = banks[start : banks.index("\n}", start)]
+        order = [
+            "PHP",
+            "SEP #$20",
+            "REP #$10",
+            ".restart",
+            "LDA.b #$00 : STA.l $002140",
+            ".hold_zero",
+            "LDA.b #$FF : STA.l $002140",
+            "LDA.l $002140 : CMP.b #$AA",
+            "LDA.l $002141 : CMP.b #$BB",
+            "BRA .restart",
+            "PLP",
+            "RTL",
+        ]
+        positions = [body.index(token) for token in order]
+        self.assertEqual(positions, sorted(positions))
+        # Both expanded loaders (2 each) and the credits entry use the shared routine.
+        self.assertEqual(banks.count("JSL ApuRearmLoader_Long"), 5)
+        spc = (REPO_ROOT / "Music" / "spc_tier2_patch.asm").read_text(encoding="utf-8")
+        self.assertIn("JSL ApuRearmLoader_Long", spc)
+
+
+def credits_entry_guard_errors(banks: str) -> list[str]:
+    """Problems with the Module19_02 credits-entry re-arm patch at $02A03D.
+
+    Vanilla writes one $FF to $2140 there (LDA.b #$FF : STA.w $2140) and calls
+    LoadCreditsSongs ($008931), which falls into $00891D. That bare write hangs at
+    $008891 when the SPC's last command is already $FF (Astra review, QUEUE 516).
+    """
+    errors = []
+    org = re.search(r"^org \$02A03D\b(.*?)^assert pc\(\) == \$02A042", banks, re.M | re.S)
+    if not org:
+        return ["no org $02A03D ... assert pc() == $02A042 block"]
+    body = "\n".join(line.split(";", 1)[0].strip() for line in org.group(1).splitlines())
+    body = "\n".join(line for line in body.splitlines() if line)
+    if body != "JSL ApuRearmLoader_Long\nNOP":
+        errors.append(f"credits entry body is {body!r}, want JSL ApuRearmLoader_Long + NOP")
+    for guard in ("read4($02A03D) == $408DFFA9", "read4($02A042) == $00893122"):
+        if guard not in banks:
+            errors.append(f"missing vanilla-bytes assert {guard}")
+    return errors
+
+
+def compiled_credits_entry_errors(rom: bytes, rearm_addr: int) -> list[str]:
+    """Check PC $1203D ($02A03D) in a built cart: JSL rearm, NOP, JSL $008931."""
+    want = bytes([0x22, rearm_addr & 0xFF, (rearm_addr >> 8) & 0xFF, rearm_addr >> 16, 0xEA])
+    got = rom[0x1203D:0x12042]
+    errors = []
+    if got != want:
+        errors.append(f"$02A03D bytes {got.hex()} != {want.hex()}")
+    if rom[0x12042:0x12046] != bytes.fromhex("22318900"):
+        errors.append(f"$02A042 bytes {rom[0x12042:0x12046].hex()} != JSL $008931")
+    return errors
+
+
+class TestCreditsEntryRearm(unittest.TestCase):
+    VANILLA_BYTES = bytes.fromhex("a9ff8d402122318900")  # LDA #$FF : STA $2140 : JSL $008931
+
+    def test_source_patch_shape(self) -> None:
+        banks = (REPO_ROOT / "Music" / "song_banks.asm").read_text(encoding="utf-8")
+        self.assertEqual(credits_entry_guard_errors(banks), [])
+
+    def test_source_checker_rejects_bare_or_altered_patch(self) -> None:
+        self.assertTrue(credits_entry_guard_errors("org $02A03D\n  LDA.b #$FF : STA.w $2140\nassert pc() == $02A042\n"))
+        self.assertTrue(credits_entry_guard_errors("; nothing here\n"))
+        good = (
+            "assert read4($02A03D) == $408DFFA9 && read1($02A041) == $21\n"
+            "assert read4($02A042) == $00893122\n"
+            "org $02A03D\n  JSL ApuRearmLoader_Long ; x\n  NOP\nassert pc() == $02A042\n"
+        )
+        self.assertEqual(credits_entry_guard_errors(good), [])
+
+    def test_compiled_checker_example_and_control(self) -> None:
+        rom = bytearray(0x13000)
+        rom[0x1203D:0x12046] = self.VANILLA_BYTES  # pre-fix cart (e.g. integrated 91c67bba)
+        self.assertTrue(compiled_credits_entry_errors(bytes(rom), 0x6C8C55))
+        rom[0x1203D:0x12046] = bytes.fromhex("22558c6cea22318900")
+        self.assertEqual(compiled_credits_entry_errors(bytes(rom), 0x6C8C55), [])
+
+    def test_compiled_cart_if_selected(self) -> None:
+        import os
+        rom_path = os.environ.get("OOS_TEST_ROM")
+        sym_path = os.environ.get("OOS_TEST_SYM")
+        if not rom_path or not sym_path:
+            self.skipTest("set OOS_TEST_ROM and OOS_TEST_SYM to check a built cart")
+        sym = Path(sym_path).read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4}) (?:Oracle_)?ApuRearmLoader_Long$", sym, re.M)
+        self.assertIsNotNone(m, "ApuRearmLoader_Long not in symbols")
+        addr = int(m.group(1), 16) << 16 | int(m.group(2), 16)
+        self.assertEqual(compiled_credits_entry_errors(Path(rom_path).read_bytes(), addr), [])
+
 
 class TestTier2SpcAudio(unittest.TestCase):
     def test_spc_tier2_patch_hooks_and_blocks(self) -> None:

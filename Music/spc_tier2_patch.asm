@@ -54,27 +54,9 @@ org $6C8400 ; @manifest-org-bank=$6C
 LoadTier2SpcPatch_Long:
 {
   ; Called via JSL from LoadIntroSongBankExpanded after LoadOverworldSongs.
-  ; M=8, DB=$00, DP=$00. Uses the same $00 -> $FF -> $BBAA warm handshake
-  ; as LoadUnderworldSongsExpanded (Music/song_banks.asm).
-  PHP
-  SEP #$20
-  REP #$10
-.restart
-  STZ.w $2140
-  LDX.w #$2000
-.hold_zero
-  DEX : BNE .hold_zero
-  LDA.b #$FF : STA.w $2140
-  LDX.w #$0000
-.restart_wait
-  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
-  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
-.not_ready
-  DEX : BNE .restart_wait
-  BRA .restart
-.restart_ready
-  PLP
-
+  ; M=8, DB=$00, DP=$00. Uses the shared $00 -> $FF -> $BBAA warm handshake
+  ; (ApuRearmLoader_Long, Music/song_banks.asm).
+  JSL ApuRearmLoader_Long
   LDA.b #Tier2SpcPatchChain>>0 : STA.b $00
   LDA.b #Tier2SpcPatchChain>>8 : STA.b $01
   LDA.b #Tier2SpcPatchChain>>16

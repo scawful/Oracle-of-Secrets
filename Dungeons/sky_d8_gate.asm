@@ -87,34 +87,34 @@ endif
 !SkySfx_SolvedChime   = $1B     ; SFX3.1B -> $012F puzzle/rescue solved chime
 
 ; Approved Sky 3b core slots ($0281-$0285, decisions.org 2026-12-01).
-; Optional unapproved hub/reaction slots keep harmless placeholder $013B.
+; Hub/reaction slots: text pack #1 $02CA-$02E0 (scawful "Approve all" 2026-12-09).
 !SkyMsg_Placeholder       = $013B
 !SkyMsg_Rescue4F          = $0281
-!SkyMsg_ElderBeforeRescue = !SkyMsg_Placeholder
+!SkyMsg_ElderBeforeRescue = $02CA
 !SkyMsg_HarpCeremony      = $0282
 !SkyMsg_HarpItemGet       = $0283
-!SkyMsg_ElderPostHarp     = !SkyMsg_Placeholder
-!SkyMsg_ElderGateOpen     = !SkyMsg_Placeholder
-!SkyMsg_ElderPostD8       = !SkyMsg_Placeholder
-!SkyMsg_LoomiDefault      = !SkyMsg_Placeholder
-!SkyMsg_LoomiPostHarp     = !SkyMsg_Placeholder
-!SkyMsg_LoomiGateOpen     = !SkyMsg_Placeholder
-!SkyMsg_LoomiPostD8       = !SkyMsg_Placeholder
-!SkyMsg_WindTribeOw0      = !SkyMsg_Placeholder
-!SkyMsg_WindTribeOw1      = !SkyMsg_Placeholder
-!SkyMsg_WindTribeOw2      = !SkyMsg_Placeholder
-!SkyMsg_WindTribeOw3      = !SkyMsg_Placeholder
-!SkyMsg_WindTribeOw4      = !SkyMsg_Placeholder
-!SkyMsg_WindTribeF7_0     = !SkyMsg_Placeholder
-!SkyMsg_WindTribeF7_1     = !SkyMsg_Placeholder
-!SkyMsg_WindTribeF7_2     = !SkyMsg_Placeholder
-!SkyMsg_WindTribeF7_3     = !SkyMsg_Placeholder
-!SkyMsg_WindTribeF7_4     = !SkyMsg_Placeholder
-!SkyMsg_WindTribeSanct0  = !SkyMsg_Placeholder
-!SkyMsg_WindTribeSanct1  = !SkyMsg_Placeholder
-!SkyMsg_WindTribeSanct2  = !SkyMsg_Placeholder
-!SkyMsg_WindTribeSanct3  = !SkyMsg_Placeholder
-!SkyMsg_WindTribeSanct4  = !SkyMsg_Placeholder
+!SkyMsg_ElderPostHarp     = $02CB
+!SkyMsg_ElderGateOpen     = $02CC
+!SkyMsg_ElderPostD8       = $02CD
+!SkyMsg_LoomiDefault      = $02CE
+!SkyMsg_LoomiPostHarp     = $02CF
+!SkyMsg_LoomiGateOpen     = $02D0
+!SkyMsg_LoomiPostD8       = $02D1
+!SkyMsg_WindTribeOw0      = $02D2
+!SkyMsg_WindTribeOw1      = $02D3
+!SkyMsg_WindTribeOw2      = $02D4
+!SkyMsg_WindTribeOw3      = $02D5
+!SkyMsg_WindTribeOw4      = $02D6
+!SkyMsg_WindTribeF7_0     = $02D7
+!SkyMsg_WindTribeF7_1     = $02D8
+!SkyMsg_WindTribeF7_2     = $02D9
+!SkyMsg_WindTribeF7_3     = $02DA
+!SkyMsg_WindTribeF7_4     = $02DB
+!SkyMsg_WindTribeSanct0  = $02DC
+!SkyMsg_WindTribeSanct1  = $02DD
+!SkyMsg_WindTribeSanct2  = $02DE
+!SkyMsg_WindTribeSanct3  = $02DF
+!SkyMsg_WindTribeSanct4  = $02E0
 !SkyMsg_FaroreSealed      = $0284
 !SkyMsg_FaroreUnsealBeat  = $0285
 !SkyMsg_FaroreOpen        = $0285
@@ -227,10 +227,7 @@ if defined("CUTSCENE_DIRECTOR_DEFINED")
     ; Stage 1 Tempest Harp Ceremony: launch choreographed Cutscene Director sequence on [A] near Gentari
     LDA.l CsDir_Active : BNE .elder_busy
     LDA.b $F6 : BPL .elder_busy
-    LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$22 : BCS .elder_busy
-    LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$22 : BCS .elder_busy
+    LDA.b #$22 : JSL SkyNpc_CheckPlayerDistance|$800000 : BCS .elder_busy
       LDA.b #(CsScript_Sky129_TempestHarp&$FF)      : STA.b $00
       LDA.b #((CsScript_Sky129_TempestHarp>>8)&$FF) : STA.b $01
       LDA.b #(CsScript_Sky129_TempestHarp>>16)      : STA.b $02
@@ -265,10 +262,7 @@ endif
 if defined("CUTSCENE_DIRECTOR_DEFINED")
   LDA.l CsDir_Active : BNE .done
   LDA.b $F6 : BPL .done
-  LDA.b $22 : SEC : SBC.w SprX, X : BPL + : EOR.b #$FF : INC A : +
-  CMP.b #$22 : BCS .done
-  LDA.b $20 : SEC : SBC.w SprY, X : BPL + : EOR.b #$FF : INC A : +
-  CMP.b #$22 : BCS .done
+  LDA.b #$22 : JSL SkyNpc_CheckPlayerDistance|$800000 : BCS .done
     LDA.b #(CsScript_Sky4F_LoomiRescue&$FF)      : STA.b $00
     LDA.b #((CsScript_Sky4F_LoomiRescue>>8)&$FF) : STA.b $01
     LDA.b #(CsScript_Sky4F_LoomiRescue>>16)      : STA.b $02
@@ -919,12 +913,7 @@ WindTribe_AmbientTick:
   LDA.l CsDir_Active : BNE .done
   LDA.w SprMiscE, X : BMI .done
   TXA : EOR.b $1A : AND.b #$07 : BNE .done
-    LDA.b $22 : SEC : SBC.w SprX, X
-    BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$2C : BCS .done
-    LDA.b $20 : SEC : SBC.w SprY, X
-    BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$2C : BCS .done
+    LDA.b #$2C : JSL SkyNpc_CheckPlayerDistance|$800000 : BCS .done
       LDA.b #$80 : STA.w SprMiscE, X
       LDA.w $02B2 : CMP.b #$0A : BEQ .emote_magic
       LDA.w SprSubtype, X : CMP.b #$02 : BNE .emote_greet

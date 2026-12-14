@@ -494,12 +494,7 @@ endif
   ; Proximity greeting hop + Note emote once per visit when Link walks within ~40px
   LDA.w SprMiscE, X : BMI .done
   TXA : EOR.b $1A : AND.b #$07 : BNE .done
-    LDA.b $22 : SEC : SBC.w SprX, X
-    BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$28 : BCS .done
-    LDA.b $20 : SEC : SBC.w SprY, X
-    BPL + : EOR.b #$FF : INC A : +
-    CMP.b #$28 : BCS .done
+    LDA.b #$28 : JSL SkyNpc_CheckPlayerDistance|$800000 : BCS .done
       LDA.b #$88 : STA.w SprMiscE, X
 if defined("CUTSCENE_DIRECTOR_DEFINED")
       LDA.b #!CsEmote_Note
@@ -515,6 +510,31 @@ SkyLoomi_CloudSwayX:
 
 SkyLoomi_GreetHopZ:
   db 0, 2, 4, 5, 5, 4, 2, 1
+
+; A = exclusive radius, X = actor slot, M/X = 8, DBR mirrors low WRAM.
+; C clear when Link is inside the range on both axes. Offscreen Sky NPCs
+; can be a full 256-pixel quadrant away at the same low-byte coordinates.
+SkyNpc_CheckPlayerDistance:
+{
+  REP #$20 : AND.w #$00FF : PHA
+  SEP #$20
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22 : BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP 1,S : BCS .done
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20 : BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP 1,S
+.done
+  PLA : SEP #$20
+  RTL
+}
 
 ; -----------------------------------------------------------------------------
 ; SkyLoomi_EnsureVramLoaded

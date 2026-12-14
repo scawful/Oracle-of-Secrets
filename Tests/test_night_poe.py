@@ -544,6 +544,11 @@ class CompiledNightPoeTests(unittest.TestCase):
         self.assertIn("Sprite_NightPoe,$B4,Sprites/Enemies/night_poe.asm", reg_csv)
         self.assertIn("Sprite_NightPoe = $B4", reg_ids)
         self.assertIn("JSL NightPoe_NmiUpload", bombchu)
+        self.assertEqual(
+            self.rom[lorom_pc(0x0DB266 + 0xB4)],
+            0x01,
+            "NightPoe ($B4) must use bump class 1 (half heart on all mails)",
+        )
 
 
 if __name__ == "__main__":
