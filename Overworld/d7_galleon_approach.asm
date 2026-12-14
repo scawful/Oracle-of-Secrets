@@ -10,6 +10,7 @@
 !D7_APPROACH_MSG       = $00BF
 !D7_BOARD_SFX          = $26
 !D7_TOUR_FRAMES        = $78
+!GALLEON_BOARD_NMI_DEFINED = 1  ; Core/nmi_arbiter.asm slot-1 chain calls GalleonBoard_NmiUpload
 
 ; Song of Soaring stop 5 keeps the stock landing (Link X $0200, ScrollX $017A):
 ; it is on the deck component with entrance $35 (Overworld/travel_destinations.asm).
