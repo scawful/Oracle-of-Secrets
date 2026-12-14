@@ -180,6 +180,55 @@ def _parse_wla_addr_to_source(sym_text: str) -> dict[int, str]:
     return addrs
 
 
+# Row 546 variants: D1 $004B Lamp room pot key at Tile8 (15,16).
+D1_4B_POT_KEY_POS = 0x081E          # (16 * 64 + 15) * 2; z3ed dungeon-list-pot-items $04B index 2, item $08
+D1_DUNGEON_ID = 0x06                # $040C in D1 Mushroom Grotto (see test_k D1Warp_Quadrant)
+D1_KEY_SLOT = 0x7EF37C + D1_DUNGEON_ID // 2
+SMALL_KEYS = 0x7EF36F
+GAME_STATE = 0x7EF3C5
+ROOM_FLAGS_4A = 0x7EF094
+ROOM_FLAGS_4B = 0x7EF096
+POT_KEY_SPRITE_SLOT = 5
+# label -> (mask, MinishTinyRoom_Active, Link X, Link Y, facing); same entries as test_l.
+D1_4B_PASSAGES = {
+    "NW->NE": (0x05, 0x00, 0x1600 + 25 * 8, 0x0800 + 16 * 8, 0x06),
+    "NE->NW": (0x05, 0x00, 0x1600 + 38 * 8, 0x0800 + 16 * 8, 0x04),
+    "NE->SE": (0x05, 0x00, 0x1600 + 46 * 8, 0x0800 + 24 * 8, 0x02),
+    "SE->NE": (0x00, 0x01, 0x1600 + 46 * 8, 0x0800 + 38 * 8, 0x00),
+}
+D1_4B_ROUND_TRIP = ("NW->NE", "NE->NW")
+D1_4B_FULL_LOOP = ("NW->NE", "NE->SE", "SE->NE", "NE->NW")
+
+
+class _SramCpu(tso.OriginsCpu):
+    """OriginsCpu plus LoROM battery SRAM ($70-$7D:0000-7FFF, 32 KiB mirror)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.sram = bytearray(0x8000)
+
+    @staticmethod
+    def _sram_offset(addr: int) -> int | None:
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if 0x70 <= bank <= 0x7D and lo < 0x8000:
+            return lo
+        return None
+
+    def _read(self, addr: int) -> int:
+        off = self._sram_offset(addr)
+        if off is not None and addr not in self.stubs:
+            return self.sram[off]
+        return super()._read(addr)
+
+    def _write(self, addr: int, val: int) -> None:
+        off = self._sram_offset(addr)
+        if off is not None:
+            self.sram[off] = val & 0xFF
+            return
+        super()._write(addr, val)
+
+
 class MinishWarpsPhase1Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -1609,6 +1658,230 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call(0x02B929, db=0x00, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get16(0x7EF076) & 0x0400, 0x0400)
             self.assertEqual(cpu.get16(0x7EF096), 0x0000)
+        finally:
+            cpu.close()
+
+
+    # ------------------------------------------------------------------
+    # Row 546 variants. Each step runs the compiled routine the game uses:
+    #   room entry  Underworld_LoadRoom flag read $01B6D1..$01B6FD (OOSR2_ReadRoomFlags)
+    #   pot lift    RevealPotItem $01E6B2, SpritePrep_SmallKey $069262,
+    #               Sprite_E4_SmallKey $06D032 (gone if $0403 has the key bit),
+    #               Absorb_SmallKey $06D185 (keys + 1, $0403 |= $40)
+    #   passage     MinishWarp_CheckAndTrigger, then Module07_15's room reload
+    #   door        HandleEdgeTransitionMovement* -> Underworld_SaveRoomData $02B947
+    #   S&Q         Module17_01 -> GameOver_FadeAndRevive -> GameOver_SaveAndQuit
+    #               (FlagRoomData, OOSX key save, SaveGameFile into SRAM, WRAM wipe)
+    #   reopen      CopySaveToWRAM $0CCFBB, entrance key load $029B27 (OOSX hook)
+    # Only the $4A key-door spend is modelled (keys - 1, $0400 door bit).
+    # ------------------------------------------------------------------
+
+    def _jsl_target(self, site: int) -> int:
+        pc = _snes_to_pc(site)
+        self.assertEqual(self.rom_bytes[pc], 0x22, f"no JSL at ${site:06X}")
+        return int.from_bytes(self.rom_bytes[pc + 1 : pc + 4], "little")
+
+    def _d1_cpu(self) -> _SramCpu:
+        # Key gate: Goron78_KeyAfterLanmolas (Sprites/Bosses/lanmola_room78.asm)
+        # takes $06D032; outside room $78 it replays LDY $0CBA,X / LDA $0403 and
+        # returns to the vanilla AND/BEQ at $06D038, so the stub at $06D041 is
+        # the "key not yet taken" branch.
+        self.assertEqual(
+            self.rom_bytes[_snes_to_pc(0x06D030) : _snes_to_pc(0x06D032)], b"\x40\x20"
+        )
+        self.assertIn(self.rom_bytes[_snes_to_pc(0x06D032)], (0xBC, 0x5C))
+        self.assertEqual(
+            self.rom_bytes[_snes_to_pc(0x06D038) : _snes_to_pc(0x06D041)],
+            bytes.fromhex("3930D0F0049ED00D60"),
+        )
+        self.assertEqual(
+            self.rom_bytes[_snes_to_pc(0x069262) : _snes_to_pc(0x069271)],
+            bytes.fromhex("A9FF9D300EAD9B0B9DBA0CEE9B0B60"),
+        )
+        self.assertEqual(self.rom_bytes[_snes_to_pc(0x01B6D1) : _snes_to_pc(0x01B6D5)], b"\xa5\xa0\x0a\xaa")
+        self.assertEqual(self.rom_bytes[_snes_to_pc(0x0DFA68) : _snes_to_pc(0x0DFA6C)], b"\x8f\x6f\xf3\x7e")
+        cpu = _SramCpu(self.lib, bytearray(self.rom_bytes), self.labels)
+        cpu.add_stub(0x01B6FD, "loadroom_flags_done")            # RTL after $0400/$0402/$0408
+        cpu.add_stub(0x06D041, "small_key_visible", rts=True)    # Sprite_E4 .not_obtained
+        cpu.add_stub(0x0DFA6C, "RebuildHUD")                     # after STA $7EF36F
+        cpu.add_stub(0x029B3E, "entrance_keys_done")             # after JSL RebuildHUD_Keys
+        for site, name in (
+            (0x09F51C, "AdjustLinkBunnyStatus"),
+            (0x09F534, "ForceNonbunnyStatus"),
+            (0x09F540, "ResetSomeThingsAfterDeath"),
+            (0x09F588, "Sprite_ResetAll"),
+            (0x09F614, "InitializeTriforceIntro"),
+            (0x09F66B, "LoadOverworldSongs"),
+        ):
+            cpu.add_stub(self._jsl_target(site), name)
+        return cpu
+
+    def _d1_new_file(self, cpu: _SramCpu) -> None:
+        cpu.clear_state()
+        cpu.sram[:] = b"\x00" * len(cpu.sram)
+        cpu.sram[0x1FFE:0x2000] = (0x0002).to_bytes(2, "little")  # file 1
+        cpu.put(GAME_STATE, 0x02)
+        cpu.put(0x7E040C, D1_DUNGEON_ID)
+        cpu.put(INDOORS, 0x01)
+        cpu.put(IN_GAME_MODE, 0x07)
+
+    def _d1_enter_room(self, cpu: _SramCpu, room: int) -> None:
+        cpu.word(ROOM_INDEX, room)
+        cpu.put(0x7E0B9B, 0x00)          # Underworld_LoadSprites $09C255 resets the key index
+        cpu.call(0x01B6D1, db=0x01, long_call=True, m8=False, x8=False)
+
+    def _d1_lift_pot(self, cpu: _SramCpu) -> bool:
+        """Lift pot (15,16) in $004B. True when a small key appears and is taken."""
+        self.assertEqual(cpu.get16(ROOM_INDEX), 0x004B)
+        cpu.word(0x7E0B9C, 0x0000)
+        cpu.call(0x01E6B2, a=D1_4B_POT_KEY_POS, db=0x01, long_call=False, m8=False, x8=False)
+        self.assertEqual(cpu.get(0x7E0B9C), 0x08, "$004B pot (15,16) no longer reveals a small key")
+        slot = POT_KEY_SPRITE_SLOT
+        cpu.put(0x7E0DD0 + slot, 0x09)
+        cpu.put(0x7E0E20 + slot, 0xE4)
+        cpu.put(0x7E0CAA + slot, 0x00)
+        cpu.call(0x069262, x=slot, db=0x06, long_call=False)          # SpritePrep_SmallKey
+        seen = len(cpu.stub_hits)
+        cpu.call(0x06D032, x=slot, db=0x06, long_call=False)          # Sprite_E4_SmallKey
+        if "small_key_visible" not in cpu.stub_hits[seen:]:
+            self.assertEqual(cpu.get(0x7E0DD0 + slot), 0x00, "taken key sprite not removed")
+            return False
+        cpu.call(0x06D185, x=slot, db=0x06, long_call=False)          # Absorb_SmallKey
+        return True
+
+    def _d1_passage(self, cpu: _SramCpu, label: str) -> None:
+        mask, tiny_room, x, y, direction = D1_4B_PASSAGES[label]
+        cpu.put(0x7E001A, 0x01)
+        cpu.put(IN_GAME_MODE, 0x07)
+        cpu.put(IN_GAME_SUBMODE, 0x00)
+        cpu.put(INDOORS, 0x01)
+        cpu.put(CURRENT_MASK, mask)
+        cpu.put(0x7ED23E, tiny_room)
+        cpu.word(ROOM_INDEX, 0x004B)
+        # Walk off the last landing first: a frame outside every box clears
+        # MinishReturn_ExitHold (.not_found), as it does in play.
+        cpu.word(LINK_X, 0x1600 + 9 * 8)
+        cpu.word(LINK_Y, 0x0800 + 50 * 8)
+        cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+        self.assertFalse(cpu.cpu.c, f"{label}: walk-off frame triggered a passage")
+        self.assertEqual(cpu.get(0x7ED234), 0x00, f"{label}: ExitHold still set")
+        cpu.word(LINK_X, x)
+        cpu.word(LINK_Y, y)
+        cpu.put(LINK_DIR, direction)
+        cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+        self.assertTrue(cpu.cpu.c, f"{label}: passage did not trigger")
+        self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15, label)
+        self.assertEqual(cpu.get16(ROOM_INDEX), 0x004B, label)
+        cpu.put(IN_GAME_SUBMODE, 0x00)
+        self._d1_enter_room(cpu, 0x004B)  # Module07_15 reloads $004B
+
+    def _d1_door(self, cpu: _SramCpu, room_to: int) -> None:
+        cpu.call(0x02B947, db=0x02, long_call=False)  # Underworld_SaveRoomData (room left)
+        self._d1_enter_room(cpu, room_to)
+
+    def _d1_save_and_quit(self, cpu: _SramCpu) -> None:
+        cpu.put(IN_GAME_MODE, 0x17)
+        cpu.put(IN_GAME_SUBMODE, 0x01)
+        cpu.put(0x7E0013, 0x01)
+        cpu.put(0x7E040C, D1_DUNGEON_ID)
+        cpu.call(0x09F7B1, db=0x00, long_call=False, limit=200000)  # Module17_01
+        self.assertEqual(cpu.get(0x7E00B0), 0x01)
+        self.assertEqual(cpu.get16(ROOM_FLAGS_4B), 0x0000, "S&Q did not wipe $7EF000")
+
+    def _d1_reopen(self, cpu: _SramCpu) -> None:
+        cpu.clear_state()                 # power cycle: WRAM gone, SRAM kept
+        cpu.word(0x7E0000, 0x0000)        # file 1 copy offset ($700000)
+        cpu.call(0x0CCFBB, db=0x00, long_call=True)  # CopySaveToWRAM
+        cpu.put(0x7E040C, D1_DUNGEON_ID)
+        cpu.put(INDOORS, 0x01)
+        cpu.put(IN_GAME_MODE, 0x07)
+        cpu.call(0x029B27, db=0x02, long_call=True)  # entrance load: dungeon keys -> $7EF36F
+
+    def test_m_d1_4b_pot_key_spend_then_relift(self) -> None:
+        """Row 546 variant 1: take the $004B pot key, ride the passages, carry it
+        through the door and spend it on the $4A key door, come back, ride all four
+        passages and lift the pot again: no second key, keys stay 0."""
+        cpu = self._d1_cpu()
+        try:
+            self._d1_new_file(cpu)
+            self._d1_enter_room(cpu, 0x004A)
+            self._d1_door(cpu, 0x004B)
+            self.assertTrue(self._d1_lift_pot(cpu), "first lift gave no key")
+            self.assertEqual(cpu.get(SMALL_KEYS), 1)
+            self.assertEqual(cpu.get(0x7E0403) & 0x40, 0x40)
+            for label in D1_4B_ROUND_TRIP:
+                self._d1_passage(cpu, label)
+            self._d1_door(cpu, 0x004A)
+            self.assertEqual(cpu.get16(ROOM_FLAGS_4B) & 0x0400, 0x0400, "$004B key bit not saved")
+            # Spend the key on the $4A key door (modelled: vanilla door open decrements keys).
+            cpu.put(SMALL_KEYS, cpu.get(SMALL_KEYS) - 1)
+            cpu.word(0x7E0400, cpu.get16(0x7E0400) | 0x8000)
+            self._d1_door(cpu, 0x004B)
+            self.assertEqual(cpu.get16(ROOM_FLAGS_4A) & 0x8000, 0x8000)
+            self.assertEqual(cpu.get(SMALL_KEYS), 0)
+            for label in D1_4B_FULL_LOOP:
+                self._d1_passage(cpu, label)
+            self.assertFalse(self._d1_lift_pot(cpu), "pot gave a second key after the spend")
+            self.assertEqual(cpu.get(SMALL_KEYS), 0)
+            for label in D1_4B_ROUND_TRIP:
+                self._d1_passage(cpu, label)
+            self.assertFalse(self._d1_lift_pot(cpu), "pot gave a key on the next relift")
+            self.assertEqual(cpu.get(SMALL_KEYS), 0)
+            self.assertEqual(cpu.get16(ROOM_FLAGS_4B) & 0x0400, 0x0400)
+        finally:
+            cpu.close()
+
+    def test_n_d1_4b_pot_key_save_quit_reopen(self) -> None:
+        """Row 546 variant 2: take the $004B pot key, Save & Quit (straight away,
+        or after a passage round trip), reopen the file, re-enter $004B and lift
+        the pot: no second key, keys stay 1 (restored from SRAM)."""
+        cpu = self._d1_cpu()
+        try:
+            for before_sq in ((), D1_4B_ROUND_TRIP):
+                with self.subTest(passages_before_save_quit=before_sq):
+                    self._d1_new_file(cpu)
+                    self._d1_enter_room(cpu, 0x004B)
+                    self.assertTrue(self._d1_lift_pot(cpu), "first lift gave no key")
+                    self.assertEqual(cpu.get(SMALL_KEYS), 1)
+                    for label in before_sq:
+                        self._d1_passage(cpu, label)
+                    self._d1_save_and_quit(cpu)
+                    saved = int.from_bytes(cpu.sram[0x0096:0x0098], "little")
+                    self.assertEqual(saved & 0x0400, 0x0400, f"SRAM $700096 lacks the key bit (${saved:04X})")
+                    self.assertEqual(cpu.sram[D1_KEY_SLOT - 0x7EF000], 1, "SRAM D1 key count")
+                    self._d1_reopen(cpu)
+                    self.assertEqual(cpu.get(SMALL_KEYS), 1, "key count after reopen")
+                    self._d1_enter_room(cpu, 0x004A)
+                    self._d1_door(cpu, 0x004B)
+                    self.assertFalse(self._d1_lift_pot(cpu), "pot gave a second key after S&Q")
+                    self.assertEqual(cpu.get(SMALL_KEYS), 1)
+                    for label in D1_4B_ROUND_TRIP:
+                        self._d1_passage(cpu, label)
+                    self.assertFalse(self._d1_lift_pot(cpu), "pot gave a key after S&Q + passages")
+                    self.assertEqual(cpu.get(SMALL_KEYS), 1)
+        finally:
+            cpu.close()
+
+    def test_n_d1_4b_save_quit_before_key_keeps_it_control(self) -> None:
+        """Control (unchanged by b8118d41e): Save & Quit before taking the key.
+        After reopening, the pot gives the key exactly once; leaving by the door
+        and coming back, the pot is empty."""
+        cpu = self._d1_cpu()
+        try:
+            self._d1_new_file(cpu)
+            self._d1_enter_room(cpu, 0x004B)
+            self._d1_save_and_quit(cpu)
+            self.assertEqual(int.from_bytes(cpu.sram[0x0096:0x0098], "little") & 0x0400, 0)
+            self._d1_reopen(cpu)
+            self.assertEqual(cpu.get(SMALL_KEYS), 0)
+            self._d1_enter_room(cpu, 0x004A)
+            self._d1_door(cpu, 0x004B)
+            self.assertTrue(self._d1_lift_pot(cpu), "key missing after S&Q before taking it")
+            self.assertEqual(cpu.get(SMALL_KEYS), 1)
+            self._d1_door(cpu, 0x004A)
+            self._d1_door(cpu, 0x004B)
+            self.assertFalse(self._d1_lift_pot(cpu), "pot gave a second key after a door round trip")
+            self.assertEqual(cpu.get(SMALL_KEYS), 1)
         finally:
             cpu.close()
 
