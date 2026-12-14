@@ -196,6 +196,24 @@ class EarlyGameBalanceTests(unittest.TestCase):
         rows = override_rows(PRIZE_TABLE)
         self.assertEqual(rows, PRIZE_PACK_OVERRIDES)
 
+    def test_custom_prize_flags_follow_sprite_declarations(self):
+        # read1 guards the editable input. The custom sprite macro has already
+        # replaced those flags by the time the balance pass selects a pack.
+        rows = override_rows(PRIZE_TABLE)
+        sources = {0x05: "helmet_chuchu", 0x1D: "darknut", 0x86: "deku_baba", 0xB4: "night_poe"}
+        # Set_Sprite_Properties in Core/sprite_macros.asm, bits 4 through 7.
+        flags = ("Sound", "Blockable", "WaterSprite", "Interaction")
+        for sprite, name in sources.items():
+            with self.subTest(sprite=name):
+                source = (REPO_ROOT / "Sprites" / "Enemies" / f"{name}.asm").read_text()
+                expected = 0
+                for bit, flag in enumerate(flags, 4):
+                    values = re.findall(rf"^!{flag}[ \t]*=[ \t]*0?([01])\b", source, re.MULTILINE)
+                    self.assertEqual(len(values), 1, f"Expected one !{flag} bit in {name}.asm")
+                    expected |= int(values[0]) << bit
+                self.assertIn(sprite, rows)
+                self.assertEqual(rows[sprite] & 0xF0, expected)
+
     def test_prize_pack_high_nibble_flags_are_kept(self):
         rows = override_rows(PRIZE_TABLE)
         self.assertTrue(rows, f"no {PRIZE_TABLE} rows parsed from {BALANCE_ASM}")
