@@ -2218,7 +2218,7 @@ Ring_DrawFlashOam_Near:
   LDA.l Ring_ActiveFlashTimer : AND.b #$02 : BEQ +
     LDA.b #$D7 : STA.b $02
   +
-  LDA.b #$00 : STA.b $07                ; 8x8
+  STZ.b $07                ; 8x8
 
   LDA.b #$08 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : + ; 2 OAM sprites
   LDX.b #$00 : LDY.b #$00
@@ -2259,7 +2259,7 @@ Ring_DrawBlastBurstOam_Near:
   SEC : SBC.b #$04 : STA.b $0B          ; +dist - 4 (0..22)
   LDA.b #$FC : SEC : SBC.b $0A : STA.b $0C ; -dist - 4 (-8..-30)
 
-  LDA.b #$00 : STA.b $07                ; 8x8
+  STZ.b $07                ; 8x8
 
   LDA.b #$10 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : + ; 4 OAM sprites
   LDX.b #$00 : LDY.b #$00
@@ -2527,7 +2527,7 @@ HelixBeam_DrawOam_Near:
   ; Slot 1: trailing orb A (unfurls after SpinPhase >= 2 so it never covers Link's sword/face!)
   LDA.b $06 : STA.b $02
   LDA.b #$3A : STA.b $03
-  LDA.b #$00 : STA.b $07                ; 8x8
+  STZ.b $07                ; 8x8
   LDA.l HelixBeam_SpinPhase : CMP.b #$02 : BCS .h_orb_a
     JSR ExtraMasks_EmitOffscreenOam_Near
     BRA .h_slot2
@@ -2577,7 +2577,7 @@ HelixBeam_DrawOam_Near:
   JSR ExtraMasks_EmitRelOam_Near
 
   ; Slot 1: Right 8x8 half (H-flipped)
-  LDA.b #$00 : STA.b $0E
+  STZ.b $0E
   LDA.b #$FC : STA.b $0F
   LDA.b #$09 : STA.b $02
   LDA.b $0D : STA.b $03
@@ -2689,7 +2689,7 @@ HelixTempest_DrawOam_Near:
   ; Slots 0..3: 4 rotating 16x16 TempestArc blades ($07)
   LDA.b #$07 : STA.b $02
   LDA.b #$02 : STA.b $07                ; 16x16
-  LDA.b #$00 : STA.b $0C
+  STZ.b $0C
 .blade_loop
   TXA : CMP 1, S : BCC + : BRL .p1_done : +
   PHX
@@ -2705,7 +2705,7 @@ HelixTempest_DrawOam_Near:
 
   ; Slots 4..5: 2 counter-orbiting braided astral orbs in OBJ Pal 2 ($04 | prio)
   TXA : CMP 1, S : BCC + : BRL .p1_done : +
-  LDA.b #$00 : STA.b $07                ; 8x8
+  STZ.b $07                ; 8x8
   PHX
   LDA.b #$0F : SEC : SBC.b $04 : AND.b #$0F : TAX
   LDA.l HelixTempest_OrbX, X : STA.b $0E
@@ -2769,7 +2769,7 @@ HelixTempest_DrawOam_Near:
   LDX.b #$00 : LDY.b #$00               ; X = OAM slot 0..cap-1, Y = byte offset
 
   ; 2A. Up (k=0) & Down (k=1) mirrored 16x8 Crescents (2x 8x8 tile $09 each)
-  LDA.b #$00 : STA.b $0C
+  STZ.b $0C
 .v_loop
   TXA : CMP 1, S : BCC + : BRL .pad_done : +
   PHX
@@ -2790,7 +2790,7 @@ HelixTempest_DrawOam_Near:
       LDA.b #$0A : ORA.b $05 : STA.b $0A
       LDA.b #$4A : ORA.b $05 : STA.b $0B
 .v_emit
-    LDA.b #$00 : STA.b $07
+    STZ.b $07
     LDA.b #$09 : STA.b $02
     LDA.b #$FC : STA.b $0F
     ; Left half (dx=-8, dy=-4)
@@ -2799,7 +2799,7 @@ HelixTempest_DrawOam_Near:
     JSR ExtraMasks_EmitRelOam_Near
     TXA : CMP 1, S : BCC + : BRL .pad_done : +
     ; Right half (dx=0, dy=-4)
-    LDA.b #$00 : STA.b $0E
+    STZ.b $0E
     LDA.b $0B : STA.b $03
     JSR ExtraMasks_EmitRelOam_Near
     BRA .v_next
@@ -2838,7 +2838,7 @@ HelixTempest_DrawOam_Near:
   INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .h_loop
 
   ; 2C. 4 Diagonal Twirling Braided Helix Orbs (k=0..3: alternate OBJ Pal 2 $04 & SP-5 $0A)
-  LDA.b #$00 : STA.b $0C
+  STZ.b $0C
 .d_loop
   TXA : CMP 1, S : BCC + : BRL .pad_done : +
   PHX
@@ -2852,7 +2852,7 @@ HelixTempest_DrawOam_Near:
     LDA.b $01 : STA.b $09
     JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     LDA.b #$FC : STA.b $0E : STA.b $0F
-    LDA.b #$00 : STA.b $07              ; 8x8
+    STZ.b $07              ; 8x8
     LDA.l HelixTempest_Timer : EOR.b $0C : AND.b #$02 : BEQ .d_f0
       LDA.b #$19 : BRA .d_tile
 .d_f0
