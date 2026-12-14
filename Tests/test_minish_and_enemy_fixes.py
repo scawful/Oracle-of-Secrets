@@ -4,8 +4,8 @@
 The compiled OAM bytes for the octorok split are executed by
 Tests/test_custom_sprite_death_audit.py (same draw entry). This file locks
 the control-flow contracts those bytes do not show: the 16x16 portal hold,
-the mixed $65 block, the volcano return-only pads, the probe chase signal,
-and the thunder-bolt wall test.
+the two-walkable-quadrant $65 rule, the single gated Lupo pad ($0B), the
+probe chase signal, and the thunder-bolt wall test.
 """
 from __future__ import annotations
 
@@ -43,7 +43,10 @@ class MinishAndEnemyFixContracts(unittest.TestCase):
             maintain.index("INC.w MinishPortalTimer"),
         )
 
-    def test_mixed_minish_tile_blocks_every_form(self) -> None:
+    def test_minish_tile_needs_two_walkable_quadrants(self) -> None:
+        # e7a65fd68 (scawful, 2026-11-22): a tile passes when at least two
+        # quadrants are walkable ($65/$48/$00) and the rest are solid $01/$02.
+        # Single-corner mixed tiles such as Abyss $330 still block every form.
         form = _text("Masks/minish_form.asm")
         checker = form.split("LinkState_CheckMinishTile:", 1)[1].split("CheckForMinishLift:", 1)[0]
         self.assertIn("JSL MinishTile_AllQuadrants", checker)
@@ -57,6 +60,7 @@ class MinishAndEnemyFixContracts(unittest.TestCase):
         self.assertIn("CMP.w #$0065", scan)
         self.assertIn("CMP.w #$0048", scan)
         self.assertIn("CMP.w #$0000", scan)
+        self.assertIn("CPY.w #$0002 : BCC .no", scan)
         self.assertIn("JSL MinishPortal_GetTileType", masks)
 
     def test_minish_tile_all_quadrants_compiled_bridge_vs_solid(self) -> None:
@@ -325,18 +329,41 @@ D3Prison_IsTinyPrisonGap:
                         self.assertEqual(h.get(0x7EE000), hours)
 
 
-    def test_volcano_pads_are_return_only(self) -> None:
+    def test_only_the_fortress_breach_pad_is_gated(self) -> None:
+        # decisions.org snowpeak-pad-approach-20261124 superseded the
+        # September return-only volcano rule; scawful's 03a2e87f6
+        # (2026-12-03) lets Snowpeak $03/$07 use the ordinary pad path and
+        # keeps only LW $0B -> DW $4B behind FinaleBreach_IsUnlocked.
         src = _text("Overworld/lupo_pad_gate.asm")
-        body = src.split("LupoPadGate_Check:", 1)[1].split("  .check_lupo\n", 1)[0]
-        self.assertIn("CMP.b #$03 : BEQ .refuse", body)
-        self.assertIn("CMP.b #$07 : BEQ .refuse", body)
-        self.assertLess(body.index("CMP.b #$07"), body.index("BRA .warp"))
+        body = src.split("LupoPadGate_Check:", 1)[1].split("\n}", 1)[0]
+        self.assertIn("CMP.b #$0B : BNE .warp", body)
+        self.assertLess(
+            body.index("CMP.b #$0B : BNE .warp"),
+            body.index("JSL FinaleBreach_IsUnlocked : BCS .warp"),
+        )
+        self.assertLess(
+            body.index("JSL FinaleBreach_IsUnlocked : BCS .warp"),
+            body.index(".refuse"),
+        )
+        self.assertNotIn("CMP.b #$03", body)
+        self.assertNotIn("CMP.b #$07", body)
 
     def test_pedestal_comment_matches_fortress_compare(self) -> None:
         src = _text("Sprites/Objects/pedestal.asm")
         self.assertIn("Map 4B", src.split("PedestalPlaque:", 1)[0])
         self.assertNotIn("Map 5E", src)
-        self.assertIn("CMP.b #$4B", src)
+        # c8450ce8d (2026-12-06) replaced the CMP chain with an indexed
+        # area table; $4B must select the Fortress message.
+        self.assertIn("CMP.l PedestalPlaque_Areas, X : BEQ .matched", src)
+        areas_line = src.split("PedestalPlaque_Areas:", 1)[1].split("PedestalPlaque_Areas_End:", 1)[0]
+        areas = [int(tok.strip().lstrip("$"), 16)
+                 for tok in areas_line.strip().removeprefix("db").split(",")]
+        msgs = [line.split(";", 1)[0].split()[1]
+                for line in src.split("PedestalPlaque_Messages:", 1)[1].splitlines()
+                if line.strip().startswith("dw ")]
+        self.assertEqual(len(areas), len(msgs))
+        self.assertNotIn(0x5E, areas)
+        self.assertEqual(msgs[areas.index(0x4B)], "!PedestalMsg_Fortress")
 
     def test_octoboss_medallion_uses_the_sprite_placement(self) -> None:
         src = _text("Sprites/Bosses/octoboss.asm")
@@ -374,18 +401,41 @@ D3Prison_IsTinyPrisonGap:
         self.assertNotIn("Sprite_SpawnProbeAlways_long", dark)
 
     def test_thunder_bolt_ignores_non_wall_tiles_during_grace(self) -> None:
+        # 818b6a448 (2026-12-07) moved the bolt into the FastROM kernel
+        # (ThunderBolt_Fast + ThunderGhost_ProbeOffset) and packed the draw
+        # tables; the grace window, wall test and bolt geometry are unchanged.
         src = _text("Sprites/Enemies/thunder_ghost.asm")
-        fly = src.split("ThunderBolt_Fly:", 1)[1].split("ThunderBolt_HitWall:", 1)[0]
-        self.assertIn("LDA.w SprTimerC, X : BNE .alive", fly)
-        self.assertNotIn("Sprite_CheckTileCollision", fly)
-        wall = src.split("ThunderBolt_HitWall:", 1)[1].split("Sprite_ThunderGhost_Move:", 1)[0]
+        fly = src.split("ThunderBolt_Fast:", 1)[1].split("ThunderGhost_MoveXY:", 1)[0]
+        self.assertIn("LDA.w SprTimerC, X : BNE .done", fly)
+        self.assertLess(fly.index("LDA.w SprTimerC, X : BNE .done"),
+                        fly.index("JSL ThunderGhost_ProbeOffset"))
+        self.assertNotIn("Sprite_CheckTileCollision", src)
+        wall = src.split("ThunderGhost_ProbeOffset:", 1)[1].split("\n}", 1)[0]
         self.assertIn("JSL Probe_CheckTileSolidity", wall)
-        self.assertIn("CMP.b #$09", wall)
-        spawn = src.split("SpawnLightningAttack:", 1)[1].split("Sprite_ThunderGhost_Draw:", 1)[0]
-        self.assertIn("LDA.b #$0C : STA.w SprTimerC, Y", spawn)
-        draw = src.split("Sprite_ThunderGhost_Draw:", 1)[1]
-        self.assertIn("dw 0, 4, -4", draw)
-        self.assertIn("dw 0, 4, 12", draw)
+        self.assertIn("LDA.w $0FA5 : CMP.b #$09 : BEQ .open", wall)
+        spawn = src.split("ThunderGhost_SpawnBolt:", 1)[1].split("\n}", 1)[0]
+        self.assertIn("ADC.b #$0C : STA.w SprTimerC, Y", spawn)
+
+        # Bolt frames 6-9: packed +16-biased (y<<8)|x words and (prop<<8)|chr
+        # words. Same tiles as the pre-818b6a448 x/y/chr tables (emission
+        # order changed): (x, y, chr).
+        def words(label: str, frame: int) -> list[int]:
+            rows = [line.split(";", 1)[0] for line in
+                    src.split(f"  .{label}\n", 1)[1].splitlines()
+                    if line.strip().startswith("dw ")]
+            return [int(w.strip().lstrip("$"), 16)
+                    for w in rows[frame].strip().removeprefix("dw").split(",")]
+
+        expected = {
+            6: {(0, 0, 0x28), (4, 12, 0x2A), (-4, 8, 0x2B)},
+            7: {(0, 0, 0x28), (4, 12, 0x2A), (12, 8, 0x2B)},
+            8: {(0, 0, 0x28), (4, -4, 0x2A), (-4, 0, 0x2B)},
+            9: {(0, 0, 0x28), (4, -4, 0x2A), (12, 0, 0x2B)},
+        }
+        for frame, tiles in expected.items():
+            got = {((xy & 0xFF) - 16, (xy >> 8) - 16, cp & 0xFF)
+                   for xy, cp in zip(words("tile_xy", frame), words("tile_cp", frame))}
+            self.assertEqual(got, tiles, f"bolt frame {frame}")
 
 
 if __name__ == "__main__":
