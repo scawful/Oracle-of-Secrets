@@ -1,9 +1,14 @@
 """Run the Tail Pond scene and healing route on a locally built Oracle image."""
 
 from pathlib import Path
+import sys
 import unittest
 
-from test_bosses_sfx_polish import CpuHarness, get_lakesnes_lib, parse_sym
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from test_bosses_sfx_polish import CpuHarness, get_lakesnes_lib, parse_sym  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ROM = ROOT / "Roms" / "oos168x.sfc"

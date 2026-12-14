@@ -2,10 +2,15 @@
 """Run the shared tag $39 dispatcher from a compiled Oracle cartridge on a 65816."""
 import argparse
 import re
+import sys
 from pathlib import Path
 
-from _lakesnes_cache import load_lakesnes_lib
-from d4_compiled_fight_check import Cpu, Fixture
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 
 
 def first_handler(rom, labels, lib, room, legacy_house_flag):

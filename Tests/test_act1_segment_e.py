@@ -23,13 +23,18 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import sys
 import tempfile
 import unittest
 
-from _lakesnes_cache import load_lakesnes_lib
-from d4_compiled_fight_check import Cpu
-from test_early_game_intro_fixes import TraceFixture, _extract_block
-from test_glade_ambush_intro import _run_asar
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu  # noqa: E402
+from test_early_game_intro_fixes import TraceFixture, _extract_block  # noqa: E402
+from test_glade_ambush_intro import _run_asar  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]

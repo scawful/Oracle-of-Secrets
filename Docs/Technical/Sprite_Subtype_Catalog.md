@@ -84,7 +84,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$08` | 8 | `Sprite_Octorok` | `$01` | `!Sub_Octorok_Water` | `LW` | Any | Octorok (Kalyxo Water) | 2 HP; draws Sprite_DrawWaterRipple; place in water |
 | `$08` | 8 | `Sprite_Octorok` | `$01` | `!Sub_Octorok_Water` | `Eon` | Any | Octorok (Eon 8-bit Water) | Auto-selected when WORLDFLAG != 0; place in water |
 | `$0A` | 10 | `Sprite_EonOwl` | `$00` | `!Sub_EonOwl_Default` | `Any` | Default | Eon Owl | OW $40 arrival swaps Slot 0 sheet $16 -> $42 via EonOwl_ArrivalSheet |
-| `$0A` | 10 | `Sprite_KaeporaGaebora` | `$01` | `!Sub_EonOwl_KaeporaGaebora` | `LW` | OW $0E | Kaepora Gaebora (Hall of Secrets) | OW $0E only after 6 essences ($7EF37A & $77 == $77) and before Song of Soaring |
+| `$0A` | 10 | `Sprite_KaeporaGaebora` | `$01` | `!Sub_EonOwl_KaeporaGaebora` | `LW` | OW $0E | Kaepora Gaebora (Hall of Secrets) | OW $0E (church crypt) once Ocarina owned (Flute $7EF34C != 0) and before Song of Soaring (no essence gate) |
 | `$0E` | 14 | `Sprite_Piratian` | `$00` | — | `Any` | Any | Piratian | Bank $32; scales HP with Sword tier ($08/$0A/$0C/$0F) |
 | `$11` | 17 | `Sprite_Keese` | `$00` | `!Sub_Keese_Ice` | `Any` | Any | Keese (Ice) | 1 HP flying bat enemy; Prize pack $03 |
 | `$11` | 17 | `Sprite_Keese` | `$01` | `!Sub_Keese_Fire` | `Any` | Any | Keese (Fire) | 1 HP flame bat enemy; Prize pack $03 |

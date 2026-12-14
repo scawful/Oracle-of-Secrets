@@ -1,11 +1,16 @@
 """Exercise the passenger stop tiles and per-wheel rubble probes on a built ROM."""
 import argparse
 import re
+import sys
 from pathlib import Path
 
-from _lakesnes_cache import Cpu, load_lakesnes_lib
-from d4_compiled_fight_check import Fixture
-from test_d6_chu_gate_97_compiled import native_run
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import Cpu, load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Fixture  # noqa: E402
+from test_d6_chu_gate_97_compiled import native_run  # noqa: E402
 
 
 def check_stop(f, direction, tile):

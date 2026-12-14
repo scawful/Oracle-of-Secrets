@@ -24,12 +24,17 @@ Covers (Docks guard on the shared Ferryman sprite, subtype 1):
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
-from _lakesnes_cache import load_lakesnes_lib
-from d4_compiled_fight_check import Cpu
-from test_glade_ambush_intro import TraceFixture, _run_asar
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu  # noqa: E402
+from test_glade_ambush_intro import TraceFixture, _run_asar  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 

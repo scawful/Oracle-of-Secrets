@@ -2,12 +2,13 @@
 """Compiled 65816 / LakeSnes tests for Core/beta1_temp_unlocks.asm.
 
 Covers:
-  1. OW $30 (Kalyxo Docks) auto-moor sets KORL_HasAnchor=1, verified deep-water
-     AnchorX/Y ($00E4, $0D40), AnchorDir=$02, KORL_Unlocked=$01, calls
-     KORL_InitDockedMoored, and enables A/R pier boarding via KORL_FrameTick.
-  2. Auto-unlock rules for Flippers ($7EF356 != 0), Lyra Sea/Special OW ($8A >= $80),
-     Loom Beach ($8A == $33), and Kalyxo Docks ($8A == $30) set $7EF439 |= $01
-     while preserving upper bits and enabling R-summon in deep water.
+  1. OW $30 (Kalyxo Docks) auto-moor (once KORL_Unlocked=$01 is already set) sets
+     KORL_HasAnchor=1, verified deep-water AnchorX/Y ($00E4, $0D40), AnchorDir=$02,
+     calls KORL_InitDockedMoored, and enables A/R pier boarding via KORL_FrameTick.
+  2. KORL unlock gating (ruling 2026-12-06): Flippers ($7EF356 != 0), Lyra Sea/
+     Special OW ($8A >= $80), Loom Beach ($8A == $33), and Kalyxo Docks ($8A == $30)
+     never auto-unlock $7EF439 bit 0 (Farore's Lyra Ship meeting only); preserves
+     other $7EF439 bits and gates deep-water R-summon on KORL_Unlocked != 0.
   3. Fast early-out when $1B != 0, $10 not $09/$0B, or $11 != 0, plus full
      16-bit A/X/Y/P/DBR and DP $00-$0F preservation across M/X widths.
   4. Extensible Beta1_EvalUnlockRules modes (!B1MODE_ORA_BITS, !B1MODE_SET_MIN,

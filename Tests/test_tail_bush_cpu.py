@@ -6,10 +6,15 @@ read from the cartridge. These tests exercise collision, not a recorded route.
 """
 import os
 from pathlib import Path
+import sys
 import unittest
 
-from _lakesnes_cache import load_lakesnes_lib
-from test_d3_prison_cpu import CpuMachine, get_p, parse_symbols, resolve_sym
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+from test_d3_prison_cpu import CpuMachine, get_p, parse_symbols, resolve_sym  # noqa: E402
 
 
 class TailBushCollisionTests(unittest.TestCase):
