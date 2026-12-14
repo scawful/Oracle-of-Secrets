@@ -88,7 +88,8 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
   assert !oosx_chest_src == $01E96E || !oosx_chest_src == $68B880, "Unexpected chest source pointer before OOSX v1 init"
   assert !oosx_chest_len > 0 && !oosx_chest_len <= $0600 && (!oosx_chest_len%3) == 0, "Invalid chest table size before OOSX v1 init"
 
-  org !OOSX_META_ADDR ; @manifest-org-bank=$68 ; @hook module=Core name=OOSX_HeaderInit kind=data expected_m=none expected_x=none protected_size=64
+  ; Single org spans $68:A000..$68:BE7F ($1E80 / 7,808 B: 64 B header + 5,888 B exits + 320 B holes + 1,536 B chests).
+  org !OOSX_META_ADDR ; @manifest-org-bank=$68 ; @hook module=Core name=OOSX_HeaderInit kind=data expected_m=none expected_x=none protected_size=7808
     db $4F, $4F, $53, $58         ; +0x00: ASCII "OOSX" (immune to active Asar char tables)
     dw !OOSX_VERSION               ; +0x04: schema version ($0001)
     dw !OOSX_FLAGS_STAGE_A         ; +0x06: Stage A feature bits ($001F)
