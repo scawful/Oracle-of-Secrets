@@ -995,11 +995,22 @@ class TestAbyssFastRomPerf(unittest.TestCase):
             f"Bank $2B headroom shrank: {bank2b_free} < {BANK2B_MIN_FREE_BYTES}",
         )
 
-        # 2. All repo build overlap & headroom gates pass on compiled ROM
+        # 2. All repo build overlap & headroom gates pass on compiled ROM.
+        # Only check_org_overlap accepts --rom; it binds the .sym [rom checksum]
+        # and build receipt to the cart under test. zscream/bank overlap read
+        # the .sym alone, so the explicit nsym already scopes them to this cart.
         checks = [
             ("zscream_overlap", [sys.executable, "Scripts/Build/check_zscream_overlap.py", "--symbols", str(nsym)]),
             ("bank_overlap", [sys.executable, "Scripts/Build/check_bank_overlap.py", "--symbols", str(nsym)]),
-            ("org_overlap", [sys.executable, "Scripts/Build/check_org_overlap.py", "--symbols", str(nsym), "--root", str(REPO_ROOT)]),
+            (
+                "org_overlap",
+                [
+                    sys.executable, "Scripts/Build/check_org_overlap.py",
+                    "--symbols", str(nsym),
+                    "--root", str(REPO_ROOT),
+                    "--rom", str(self.rom_path),
+                ],
+            ),
         ]
         if run_log_headroom and self.build_log_path is not None:
             checks.insert(
