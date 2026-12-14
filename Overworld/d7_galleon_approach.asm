@@ -52,6 +52,9 @@ D7Galleon_OverworldTick:
     DEC A : STA.l GalleonTour_Timer
     BNE .tour_step
       LDA.l D7GalleonFlags : ORA.b #!D7Gal_TourDone : STA.l D7GalleonFlags
+      REP #$20                          ; end exactly on the stock stop-5 camera
+      LDA.w #!D7_TOUR_HOME_X : STA.b $E2 : STA.b $E0
+      SEP #$20
       BRA .check_far
     .tour_step
     CMP.b #$3C : BCC .tour_west
