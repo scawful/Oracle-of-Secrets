@@ -162,6 +162,8 @@ class Swarm(unittest.TestCase):
     def test_dry_queue(self):
         dry = {"running": [], "eligible": [{"id": 346}], "target": 8}
         self.assertEqual(len(sc.check_swarm(dry)), 1)
+        for waiting in (None, 1, 15):
+            self.assertEqual(sc.check_swarm(dict(dry, admission={"waiting":waiting})), [])
         full = {"running": [1] * 8, "eligible": [], "target": 8}
         self.assertEqual(sc.check_swarm(full), [])
         stocked = {"running": [1] * 2, "eligible": [{"id": i} for i in range(6)], "target": 8}

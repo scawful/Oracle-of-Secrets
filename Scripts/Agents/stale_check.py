@@ -311,12 +311,15 @@ def check_panes(panes: dict, agents: list[dict], inbox_for) -> list[dict]:
 def check_swarm(status: dict | None) -> list[dict]:
     if not status:
         return []
+    if status.get("admission", {}).get("waiting", 0) != 0:
+        # Relay reserves capacity for reviews. Empty slots are intentional.
+        return []
     running, eligible, target = len(status.get("running") or []), len(status.get("eligible") or []), status.get("target", 0)
     free = max(0, int(target or 0) - running)
     if free and eligible < free:
         return [finding("swarm", "warn", "QUEUE.md",
                         f"{running}/{target} agy workers running, {eligible} PLANNED row(s) eligible: "
-                        f"add rows (Decision cell 'PLANNED ...') so the 30-minute refill has work")]
+                        f"check outstanding reviews first. Only add independently testable player issues")]
     return []
 
 
