@@ -394,8 +394,13 @@ JabuWater_Tick:
   +
 
   ; --- 1. Room $0131 3-Pad Water Valve Hub -----------------------------------
+  ; Only active when OOSR v2 B1 ($0140) is staged ($22:FE00 >= $8000); on
+  ; 1F-only builds ($0130..$0134 static water), keep the three north daises
+  ; silent so walking across them does not fire phantom chime/water-rush SFX.
   REP #$20
   LDA.b $A0 : CMP.w #$0131 : BNE .after_valves
+  LDA.l ExpandedRooms_ExtHeaderPtrs
+  CMP.w #$8000 : BCC .after_valves
   SEP #$20
   LDA.b $EE : ORA.b $46 : ORA.b $5D : BNE .after_valves
   REP #$20

@@ -600,7 +600,8 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
             self.assertEqual(c.rb(GBC_BRIDGE_SRAM), 0x03)
             self.assertEqual([c.rb(GBC_SOLVED_SRAM + i) for i in range(5)], exp_solved)
 
-            # 4. On 1F-only builds ($22:FE00 == $0000), JabuWater_SyncBasins leaves authored $132/$133 0x0C9 water intact!
+            # 4. On 1F-only builds ($22:FE00 == $0000), JabuWater_SyncBasins leaves authored $132/$133 0x0C9 water intact
+            #    AND JabuWater_Tick keeps the $0131 3-pad B1 valve silent (no phantom chime/water-rush SFX)!
             raw = self.asm_rom.read_bytes()
             b1_140_hdr = int.from_bytes(raw[0x117E00:0x117E02], "little")
             if b1_140_hdr < 0x8000:
@@ -611,6 +612,22 @@ class GbcDungeonMechanicsTests(unittest.TestCase):
                 c.wb(0x7F2000 + _col_off(40, 32), 0x08)
                 c.jsl(fn_jabu_sync, m8=True, x8=True, db=0x07)
                 self.assertEqual(c.rb(0x7F2000 + _col_off(40, 32)), 0x08)
+
+                fn_jabu_tick = lbl["JabuWater_Tick"]
+                c.reset_all()
+                c.wb(0x7E0010, 0x07)
+                c.wb(0x7E0011, 0x00)
+                c.wb(0x7E001B, 0x01)
+                c.ww(0x7E00A0, 0x0131)
+                c.wb(lbl["JabuWaterLevel"], 0x00)
+                for px, py in ((0x0100, 0x0070), (0x0170, 0x0070), (0x0080, 0x0070)):
+                    c.ww(0x7E0022, px)
+                    c.ww(0x7E0020, py)
+                    c.wb(0x7E012E, 0x00)
+                    c.wb(0x7E012F, 0x00)
+                    c.jsl(fn_jabu_tick, m8=True, x8=True, db=0x07)
+                    self.assertEqual(c.rb(lbl["JabuWaterLevel"]), 0x00)
+                    self.assertEqual((c.rb(0x7E012F), c.rb(0x7E012E)), (0x00, 0x00))
         finally:
             c.close()
 

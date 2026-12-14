@@ -287,6 +287,27 @@ class OOSR16BitStairsTests(unittest.TestCase):
         finally:
             c.close()
 
+    def test_05_lakesnes_jabu_0134_warp_pad_to_0130(self) -> None:
+        """lakesnes-indicative pending Mesen confirmation: $0134 0xFCA warp pad resolves to $0130 (never $0000)."""
+        staged = bytearray(self.rom_bytes)
+        hdr_tbl_pc = snes_to_pc(0x228000)
+        if struct.unpack_from("<H", staged, hdr_tbl_pc + 0x130 * 2)[0] < 0x8000:
+            struct.pack_into("<H", staged, hdr_tbl_pc + 0x130 * 2, 0xB6AA)
+        c = self._cpu(bytes(staged))
+        try:
+            c.clear_ram()
+            c.word(0x7E00A0, 0x0134)
+            c.put(0x7EC000, 0x00)
+            c.run_until(0x07D146, {0x07D14C}, x=0x11, y=0x33, db=0x07, m8=True, x8=True)
+            self.assertEqual(c.get16(0x7E00A0), 0x0130)
+            self.assertEqual(
+                (c.cpu.a & 0xFF, c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.sp),
+                (0x30, 0x11, 0x33, 0x01FF),
+            )
+            self.assertTrue(bool(c.cpu.xf), "X-flag must remain 8-bit at $07:D146")
+        finally:
+            c.close()
+
 
 if __name__ == "__main__":
     unittest.main()
