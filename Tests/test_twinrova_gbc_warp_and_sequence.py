@@ -20,8 +20,9 @@ from test_bosses_sfx_polish import (  # noqa: E402
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-ROM_PATH = ROOT / "Roms/oos168x.sfc"
-SYM_PATH = ROOT / "Roms/oos168x.sym"
+import os  # noqa: E402
+ROM_PATH = Path(os.environ.get("D5_BOSS_ROM", ROOT / "Roms/oos168x.sfc"))
+SYM_PATH = Path(os.environ.get("D5_BOSS_SYM", ROM_PATH.with_suffix(".sym") if "D5_BOSS_ROM" in os.environ else ROOT / "Roms/oos168x.sym"))
 
 
 def _load_compiled():
@@ -261,9 +262,21 @@ class TwinrovaGbcWarpAndSequenceTest(unittest.TestCase):
         h2.rom[lorom_pc(0x00F9C3)] = 0x6B  # RTL
         h2.put16(0xA0, 0x00DB); h2.put(0x7EF3CA, 0x40); h2.put(0x02B2, 0x06); h2.put(0xBC, 0x3B)
         h2.call_jsl(self.syms["Oracle_Twinrova_BossExitRestoreLW"], x=8, db=0x00, max_steps=200)
-        self.assertEqual(h2.get(0x7EF3CA), 0x00)
-        self.assertEqual(h2.get(0x02B2), 0x00)
-        self.assertEqual(h2.get(0xBC), 0x10)
+        # Won in Eon Abyss: spit-out via the room-$24 exit (OW $46); Abyss and GBC form kept.
+        self.assertEqual(h2.get16(0xA0), 0x0024)
+        self.assertEqual(h2.get(0x7EF3CA), 0x40)
+        self.assertEqual(h2.get(0x02B2), 0x06)
+        self.assertEqual(h2.get(0xBC), 0x3B)
+
+        # Won with $7EF3CA == 0 (retry in LW): keep the old exit to OW $06 with LW restore.
+        h2b = self._harness(db=0x00)
+        h2b.rom[lorom_pc(0x00F9C3)] = 0x6B  # RTL
+        h2b.put16(0xA0, 0x00DB); h2b.put(0x7EF3CA, 0x00); h2b.put(0x02B2, 0x06); h2b.put(0xBC, 0x3B)
+        h2b.call_jsl(self.syms["Oracle_Twinrova_BossExitRestoreLW"], x=8, db=0x00, max_steps=200)
+        self.assertEqual(h2b.get16(0xA0), 0x00DB)
+        self.assertEqual(h2b.get(0x7EF3CA), 0x00)
+        self.assertEqual(h2b.get(0x02B2), 0x00)
+        self.assertEqual(h2b.get(0xBC), 0x10)
 
         h2_ow = self._harness(db=0x02)
         h2_ow.put16(0xA0, 0x00DB); h2_ow.put(0x8A, 0x06); h2_ow.put(0x7EF3CA, 0x40)
@@ -324,6 +337,17 @@ class TwinrovaGbcWarpAndSequenceTest(unittest.TestCase):
         h5.call_jsl(self.syms["Oracle_Twinrova_ContinueGate"], db=0x02, max_steps=200)
         self.assertEqual(h5.get(0x010A), 0x00)
         self.assertEqual(h5.get(self.syms["Oracle_Twinrova_RetryContinue"]), 0x5A)
+
+        # Spit-out way back: entrance $19 (OW $46 cave) -> D5 entrance $34 only with the D5 crystal.
+        for crystal, other, want in ((0x04, 0x00, 0x34), (0x03, 0x00, 0x19), (0x00, 0x00, 0x19), (0x04, 0x00, 0x34)):
+            with self.subTest(crystals=crystal):
+                h5.put(0x010A, 0x00); h5.put(0x010E, 0x19); h5.put(0x7EF37A, crystal)
+                h5.call_jsl(self.syms["Oracle_Twinrova_ContinueGate"], db=0x02, max_steps=200)
+                self.assertEqual(h5.get(0x010E), want)
+        for ent in (0x34, 0x18, 0x00):
+            h5.put(0x010A, 0x00); h5.put(0x010E, ent); h5.put(0x7EF37A, 0x04)
+            h5.call_jsl(self.syms["Oracle_Twinrova_ContinueGate"], db=0x02, max_steps=200)
+            self.assertEqual(h5.get(0x010E), ent, "other entrances untouched")
 
         # D5ContinueCheckpoint: $5A in D5 Ent $34 ($00DB, $040C=$12, $7EF159&$02, Crystals&$04==0)
         # -> spawns at Library $00BD NE ($1B78, $1678), keeps $0AD bomb pit ($7EF15B|$01), clears token
