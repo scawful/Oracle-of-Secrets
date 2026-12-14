@@ -685,6 +685,224 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx2.get(0x9B) & 0x20, 0, "HDMAENQ bit 5 untouched during Lamp fallback")
         self.assertEqual(fx2.get(0x1C), 0x17, "Lamp fallback preserves BG2 main dungeon floor")
 
+    def test_lens_shrine_glove_floor_reveals_only_authored_footing(self):
+        fx = self.make_fx()
+        # B101 earned east approach and the room's BG1 lava subscreen blend.
+        fx.setup_link(x=0x0800 + 309, y=0x0E00 + 126, room=0x0074)
+        fx.put(0x7EF45C, 1)
+        fx.put(0x1C, 0x16)
+        fx.put(0x1D, 0x01)
+        fx.put(0x99, 0x02)
+        fx.put(0x9A, 0x20)
+        fx.put(0xAE, 0x3E)
+        fx.set_word(0x0496, 2)
+        fx.set_word(0x06E0, 0x08BE)  # Chest position is populated even before torch four.
+
+        # Jared's tile8 collision footprint and B101's four observed BG2 rock words.
+        spans = {19: range(29, 35), 20: range(29, 35), 21: range(29, 35), 22: range(30, 34)}
+        floor = {(x, y) for y, columns in spans.items() for x in columns}
+        donor = ((0x0CFE, 0x0CFF), (0x0CEE, 0x0CEF))
+        reveal, cover = {}, {}
+        for y in range(16, 25):
+            for x in range(26, 38):
+                index = y * 64 + x
+                old_word = 0x4000 + index  # Unique covers catch row, column, and layer mix-ups.
+                fx.set_word(0x7E2000 + 2 * index, old_word)
+                fx.put(0x7F2000 + index, 0 if (x, y) in floor else 0x20)
+                if (x, y) in floor:
+                    vram_word = (x // 32) * 0x400 + y * 32 + x % 32
+                    reveal[vram_word] = donor[y % 2][x % 2]
+                    cover[vram_word] = old_word
+        tilemaps = bytes(fx.ram[0x2000:0x6000])
+        collision = bytes(fx.ram[0x12000:0x14000])
+
+        def press_lens():
+            fx.put(0xF4, 0x40)
+            fx.run_jsl("Col21Items_Dispatch", a=0x21)
+            fx.put(0xF4, 0)
+
+        def consume_stripes(expected):
+            # Native $14=1 queue: big-endian address and byte count minus one,
+            # followed by little-endian tile words. No run may cross a screen block.
+            self.assertEqual(fx.get(0x14), 1)
+            queue = bytes(fx.ram[0x1002:0x1002 + fx.word16(0x1000)])
+            self.assertEqual(fx.get(0x1002 + len(queue)), 0xFF)
+            cursor, runs = 0, 0
+            actual = {}
+            while cursor < len(queue):
+                addr = int.from_bytes(queue[cursor:cursor + 2], "big")
+                length = int.from_bytes(queue[cursor + 2:cursor + 4], "big") + 1
+                self.assertIn(length, (4, 6))
+                cursor += 4
+                self.assertLessEqual(cursor + length, len(queue))
+                self.assertLessEqual(addr % 32 + length // 2, 32)
+                for offset in range(0, length, 2):
+                    dest = addr + offset // 2
+                    self.assertNotIn(dest, actual)
+                    actual[dest] = int.from_bytes(queue[cursor + offset:cursor + offset + 2], "little")
+                cursor += length
+                runs += 1
+            self.assertEqual(runs, 8)
+            self.assertEqual(actual, expected)
+            self.assertEqual(bytes(fx.ram[0x2000:0x6000]), tilemaps)
+            self.assertEqual(bytes(fx.ram[0x12000:0x14000]), collision)
+            fx.set_word(0x1000, 0)
+            fx.put(0x14, 0)
+
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.word16(0x1000), 0)
+        press_lens()
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx.get(0x1C), fx.get(0x1D), fx.get(0x99), fx.get(0x9A)),
+                         (0x16, 0x01, 0x02, 0x20))
+        consume_stripes(reveal)
+        self.assertEqual(fx.get(0x7ECF36), 1, "The first reveal requests the discovery chime")
+        fx.set_word(0x22, 0x0800 + 249)
+        fx.set_word(0x20, 0x0E00 + 144)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.word16(0x1000), 0)
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        self.assertEqual(len([p for p in fx.read_oam() if p[1] != 0xF0]), 1,
+                         "Only the Lens orbit is visible before the four torches")
+        self.assertEqual(fx.get(0x7ECF38), 0)
+        fx.put(0x7ECF36, 0)  # Consume the initial discovery hit.
+        fx.put(0x7ECF35, 0)
+        fx.put(0x012E, 0)
+        fx.run_jsl("Col21Items_FrameTick")
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx.get(0x7ECF36), fx.get(0x7ECF35), fx.get(0x012E)), (0, 0, 0),
+                         "Standing on the visible floor must not restart its discovery chime")
+
+        # Walking away with the Lens still active, then turning it off at the landing.
+        fx.set_word(0x22, 0x0800 + 350)
+        fx.run_jsl("Col21Items_FrameTick")
+        consume_stripes(cover)
+        fx.set_word(0x22, 0x0800 + 249)
+        fx.run_jsl("Col21Items_FrameTick")
+        consume_stripes(reveal)
+        fx.put(0x14, 2)  # An occupied NMI queue delays the hide until the next free frame.
+        press_lens()
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx.get(0x14), fx.word16(0x1000)), (2, 0))
+        fx.put(0x14, 0)
+        fx.run_jsl("Col21Items_FrameTick")
+        consume_stripes(cover)
+
+        # Leaving with a free queue restores the cover while $074 still owns the map.
+        press_lens()
+        fx.run_jsl("Col21Items_FrameTick")
+        consume_stripes(reveal)
+        fx.put(0x11, 1)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FE2), 0)
+        consume_stripes(cover)
+        fx.put(0x11, 0)
+
+        # Leaving during another transfer cannot write a deferred $074 stripe into $083.
+        press_lens()
+        fx.run_jsl("Col21Items_FrameTick")
+        consume_stripes(reveal)
+        fx.put(0x14, 2)
+        fx.put(0x11, 1)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx.get(0x7F5FE2), fx.get(0x14), fx.word16(0x1000)), (0, 2, 0))
+        fx.set_word(0xA0, 0x0083)
+        fx.put(0x11, 0)
+        fx.put(0x14, 0)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx.get(0x7ECF3E), fx.get(0x14), fx.word16(0x1000)), (0, 0, 0))
+        press_lens()
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FE2), 1)
+        self.assertEqual(fx.word16(0x1000), 0)
+        self.assertEqual((fx.get(0x99), fx.get(0x9A)), (0x20, 0xB3))
+
+    def test_glove_floor_yields_to_four_torch_chest_then_retries(self):
+        fx = self.make_fx()
+        fx.setup_link(x=0x0800 + 315, y=0x0E00 + 145, room=0x0074)
+        fx.put(0x7EF45C, 1)
+        for offset in (0x0540, 0x0546, 0x0554, 0x055E):
+            fx.set_word(offset, 0x8000)
+
+        def toggle_lens():
+            fx.put(0xF4, 0x40)
+            fx.run_jsl("Col21Items_Dispatch", a=0x21)
+            fx.put(0xF4, 0)
+
+        def check_frame(shown, cue, stripe_bytes):
+            fx.run_jsl("Col21Items_FrameTick")
+            self.assertEqual(fx.get(0x7ECF3E), shown)
+            self.assertEqual(fx.get(0x7ECF36), cue)
+            self.assertEqual(fx.word16(0x1000), stripe_bytes)
+
+        # Tag slot A is about to reset the upload cursor. Do not signal a reveal
+        # until room tags have had their turn, even if that takes two frames.
+        fx.put(0xAE, 0x3E)
+        toggle_lens()
+        check_frame(shown=0, cue=0, stripe_bytes=0)
+        check_frame(shown=0, cue=0, stripe_bytes=0)
+        fx.put(0xAE, 0)
+        check_frame(shown=1, cue=1, stripe_bytes=76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+
+        # The native dispatcher uses the same chest routine for tag slot B.
+        # After Lens-off, the shown flag must keep this pending hide ticking.
+        fx.put(0xAF, 0x3E)
+        toggle_lens()
+        check_frame(shown=1, cue=0, stripe_bytes=0)
+        fx.put(0xAF, 0)
+        check_frame(shown=0, cue=0, stripe_bytes=76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+
+        # The dungeon dispatcher skips both tags when $04C7 is set.
+        fx.put(0xAE, 0x3E)
+        fx.put(0x04C7, 1)
+        toggle_lens()
+        check_frame(shown=1, cue=1, stripe_bytes=76)
+
+    def test_menu_waits_for_shrine_cover_before_reusing_stripe_buffer(self):
+        fx = self.make_fx()
+        fx.setup_link(x=0x0800 + 315, y=0x0E00 + 145, room=0x0074)
+        fx.put(0x7EF45C, 1)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7ECF3E), 1)
+        fx.put(0x10, 0x0E)
+        fx.put(0x11, 1)
+
+        def menu_waits():
+            _, wait, _ = fx.run_jsl("Lens_PrepareMenuOpen", db=0x2D)
+            return wait
+
+        # The visible reveal has transferred. Another uploader owns this NMI.
+        fx.set_word(0x1000, 0)
+        fx.put(0x14, 2)
+        self.assertTrue(menu_waits())
+        self.assertEqual((fx.get(0x7F5FE2), fx.get(0x7ECF3E)), (0, 1))
+        self.assertEqual((fx.get(0x14), fx.word16(0x1000)), (2, 0))
+
+        # Retry queues the cover once. Raw menu drawing must wait until the
+        # native NMI has consumed this stripe, even though Shown is now zero.
+        fx.put(0x14, 0)
+        self.assertTrue(menu_waits())
+        self.assertEqual((fx.get(0x7ECF3E), fx.get(0x14), fx.word16(0x1000)), (0, 1, 76))
+        self.assertTrue(menu_waits())
+        self.assertEqual(fx.word16(0x1000), 76)
+        fx.put(0x14, 0)
+        fx.set_word(0x1000, 0)
+        self.assertFalse(menu_waits())
+
+        # Other rooms, the high room-page alias, and outdoors keep their timing.
+        fx.put(0x14, 1)
+        for room, indoors in ((0x0083, 1), (0x0174, 1), (0x0074, 0)):
+            fx.set_word(0xA0, room)
+            fx.put(0x1B, indoors)
+            self.assertFalse(menu_waits())
+            self.assertEqual(fx.get(0x14), 1)
+
     def test_lens_v2_indoor_opt_in_modes_and_outdoor_fog_canopy_peel(self):
         # Patch test rooms into Lens_IndoorRoomTable on an isolated copy of self.rom
         tbl_snes = self.labels["Lens_IndoorRoomTable"]

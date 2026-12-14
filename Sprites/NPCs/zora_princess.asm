@@ -98,19 +98,20 @@ Sprite_ZoraPrincess_Prep:
   RTL
   .not_refuge_d4
   PHB : PHK : PLB
-  LDA.l $7EF302 : BEQ .doesnt_have_mask
-    STZ.w SprState, X ; Kill the sprite
-  .doesnt_have_mask
-
-  ; Only the Shrine Keeper stays alive while the kill-room shutter opens.
-  LDA.l INDOORS : BEQ .ordinary_hitbox
-  LDA.w SprSubtype, X : BNE .ordinary_hitbox
+  ; Only the Shrine Keeper stays alive while the kill-room shutter opens,
+  ; and it must not despawn once the Zora Mask ($7EF302) is obtained.
+  LDA.l INDOORS : BEQ .check_mask
+  LDA.w SprSubtype, X : BNE .check_mask
   REP #$20
   LDA.w ROOM : CMP.w #$009A
   SEP #$20
-  BNE .ordinary_hitbox
+  BNE .check_mask
     LDA.w SprHitbox, X : ORA.b #$40 : STA.w SprHitbox, X
-  .ordinary_hitbox
+    BRA .doesnt_have_mask
+  .check_mask
+  LDA.l $7EF302 : BEQ .doesnt_have_mask
+    STZ.w SprState, X ; Kill the sprite
+  .doesnt_have_mask
   LDA #$00 : STA.w SprDefl, X
   LDA #$00 : STA.w SprTileDie, X
   STZ.w SprMiscE, X ; Sea Zora Flippers gift pending flag (zora.asm)

@@ -1315,6 +1315,8 @@ class TestTripwireWave1Additions(unittest.TestCase):
                 self.assertIn(0x8C, resolved_ae_10[2])
                 self.assertIsNone(reqs_real.resolve(0x1D, "dungeon", 0x0075, spr_gfx=0x5E))
                 self.assertIsNone(reqs_real.resolve(0x1D, "dungeon", 0x0084, spr_gfx=0x5E))
+                self.assertIsNone(reqs_real.resolve(0x1D, "dungeon", 0x0085, spr_gfx=0x5E))
+                self.assertIsNone(reqs_real.resolve(0x1D, "dungeon", 0x0086, spr_gfx=0x5E))
                 resolved_1d_84_61 = reqs_real.resolve(0x1D, "dungeon", 0x0084, spr_gfx=0x61)
                 self.assertIsNotNone(resolved_1d_84_61)
                 assert resolved_1d_84_61 is not None

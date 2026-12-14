@@ -88,5 +88,5 @@ Dodongo_LavaPalette:
 ShrinePower_LavaAnimSheet:
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 
-assert pc() <= $699000, "Shrine of Power lava animation exceeded $698800-$698FFF slot"
+assert pc() <= $698D00, "Shrine lava animation overlaps the Lens landing stripes at $698D00"
 pullpc

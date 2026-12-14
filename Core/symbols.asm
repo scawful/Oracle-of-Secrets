@@ -359,7 +359,9 @@ Lens_RevealArtProp          = $7ECF3A ; Cached OAM attr ((prop << 1) | $30)
 Lens_ChestGameWin           = $7ECF3B ; Winning chest index (0..2) in Village Chest Game ($0100)
 Lens_ChestGameSeen          = $7ECF3C ; Nonzero once Room $0100 inspected with Lens this visit
 Lens_HoleShown              = $7ECF3D ; 1 while VRAM shows the Lens-only D3 $65 crawl mouth (0 = buffer cover)
-assert Lens_HoleShown < $7ECF40
+Lens_PowerFloorShown        = $7ECF3E ; room $074 BG2 landing stripe is visible
+!SHRINE_POWER_FLOOR_WRAM    = 1
+assert Lens_PowerFloorShown < $7ECF40
 
 ; D3 cell $65 Minish crawl mouth: object $6E subtype 1 at Tile8 (27,26), 3x4 cells.
 ; Room draw skips it (d3_prison_objects.asm); Lens_SyncHiddenHole shows it in the Lens circle.
