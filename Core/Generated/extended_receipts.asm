@@ -147,7 +147,15 @@ BombchuReceipt_LoadOffsetY:
 BombchuReceipt_LoadOffsetX:
   JSL BombchuReceipt_OffsetX : AND.w #$00FF : RTL
 BombchuReceipt_LoadMessage:
+{
+  CPY.b #$42 : BNE .table
+  LDA.l $7EF34D : AND.w #$00FF : CMP.w #$0002 : BCC .table
+  LDA.w #RocsCape_ReceiptMessage
+  CMP.w #$FFFF
+  RTL
+.table
   JSL BombchuReceipt_MessageRead : CMP.w #$FFFF : RTL
+}
 BombchuReceipt_WidthBranch:
   JSL BombchuReceipt_WidthY
   BEQ .zero

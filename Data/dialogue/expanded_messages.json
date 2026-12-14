@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 353,
+    "expanded": 354,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1769,6 +1769,11 @@
       "bank": "expanded",
       "id": 352,
       "text": "[S:02][P:01][W:02][L], because of you, I am[2]finally freed from Kydrog's[3]evil forces. Thank you![K][V]These mines once rang with[V]miners from across Kalyxo,[V]but the Pirate King's[K][V]tremors ended any hope of[V]work in these caves.[K][V]Kydrog holds Farore aboard[V]his Dragon Ship, off the[V]coast of Kalyxo[...]"
+    },
+    {
+      "bank": "expanded",
+      "id": 353,
+      "text": "You got the Roc's Cape!"
     }
   ],
   "overflow": {

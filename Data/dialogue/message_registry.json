@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x2ED",
-  "next_append_id": "0x2EE",
+  "current_expanded_end": "0x2EE",
+  "next_append_id": "0x2EF",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -501,6 +501,14 @@
       "expected_content": "authored",
       "owner": "text-pack-1",
       "purpose": "Text pack #1, approved by scawful 2026-12-09 14:49Z ('Approve all', handoffs/act23_content_2026-12-09/text_pack/TEXT_PACK.md; [ASK] defaults per decisions.org). 0x2C8-0x2C9 Beat 25 Farore at the $40 pedestal (handoff, after); 0x2CA-0x2CD Elder Gentari stages 0/2/3/4; 0x2CE-0x2D1 Loomi villagers stages 0-1/2/3/4; 0x2D2-0x2D6 Wind Tribe outdoors stages 0-4; 0x2D7-0x2DB Wind Tribe Tower 1F stages 0-4; 0x2DC-0x2E0 Wind Tribe temples stages 0-4 (Dungeons/sky_d8_gate.asm); 0x2E1-0x2E9 Lyra Four-Isle quests: stele read, stele capstone, dry basin, Frog Stone, frost wreck (Bottle #3 hint), $A2 Sea Zora before the King, Regatta offer, repeat win, timeout (Overworld/lyra_sea_quests.asm); 0x2EA Maple Song of Time fallback (Sprites/NPCs/maple.asm; $01B5 stays the hut explainer); 0x2EB-0x2ED source text for the D4-D6 maidens, copied over vanilla $0135-$0137 by MaidenText_InstallPointers (Core/minish_tutorials.asm) so the maidens keep their vanilla IDs. Spilled to overflow slot bank76_freed_wardrobe by message-source-sync."
+    },
+    {
+      "start": "0x2EE",
+      "end": "0x2EE",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "wind-tribe-cape",
+      "purpose": "Roc's Cape receipt line \"You got the Roc's Cape!\" (wording approved by scawful 2026-12-11, handoffs/oracle-astra-dungeon-1211/wind.md 'Approved pickup text'; ID $02EE per director QUEUE row 487). Shown by BombchuReceipt_LoadMessage (Items/bombchu_receipt.asm RocsCape_ReceiptMessage) when receipt $21 lands at Cape level ($7EF34D >= 2), e.g. the keyless Wind Tribe Tower $012E big chest; first Feather keeps $0074. Spilled to overflow slot bank76_freed_wardrobe by message-source-sync."
     }
   ]
 }
