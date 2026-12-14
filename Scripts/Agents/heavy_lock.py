@@ -527,14 +527,24 @@ def tickets(lane: str = "heavy", prune: bool = False) -> list[dict]:
         data = _read_ticket(path)
         if _ticket_live(data):
             out.append(dict(data, ticket=path.name))
-        elif prune and (data is not None or time.time() - path.stat().st_mtime > ORPHAN_AGE):
-            archive = _lane_config(lane)[1]
-            archive.mkdir(parents=True, exist_ok=True)
-            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            continue
+        if not prune:
+            continue
+        if data is None:
+            # Another waiter may have taken or archived this ticket after the glob.
             try:
-                shutil.move(str(path), str(archive / f"{stamp}-dead-ticket-{path.name}"))
-            except OSError:
-                pass
+                orphan = time.time() - path.stat().st_mtime > ORPHAN_AGE
+            except FileNotFoundError:
+                continue
+            if not orphan:
+                continue
+        archive = _lane_config(lane)[1]
+        archive.mkdir(parents=True, exist_ok=True)
+        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        try:
+            shutil.move(str(path), str(archive / f"{stamp}-dead-ticket-{path.name}"))
+        except OSError:
+            pass
     return out
 
 
