@@ -167,6 +167,21 @@ org $008925
   NOP #8
 assert pc() == $008931, "LoadUnderworldSongs hook must end at LoadCreditsSongs"
 
+; Credits entry (Module19_02_LoadMusicAndScreen, after the Sanctum $0000 finale)
+; writes one $FF to $2140 and calls LoadCreditsSongs, which falls into $00891D.
+; If the SPC's last command is already $FF it never posts $BBAA and the game
+; spins at $008891 (the hang Sprites/Bosses/ganondorf.asm guards against).
+; Replace that single write with the shared re-arm; NMI is already off here.
+; Found by Astra review QUEUE 516 (astra-queue516-20261213T231217Z/REPORT.md).
+pushpc
+assert read4($02A03D) == $408DFFA9 && read1($02A041) == $21, "Credits transfer command moved"
+assert read4($02A042) == $00893122, "LoadCreditsSongs call moved"
+org $02A03D
+  JSL ApuRearmLoader_Long ; replaces LDA.b #$FF : STA.w $2140
+  NOP
+assert pc() == $02A042
+pullpc
+
 ; Overworld extension loader + ApuRearmLoader_Long (Bank $6C $6C8C30..$6C8C8F;
 ; OWExtSongChain follows at $6C8C90, Music/all_music.asm)
 org $6C8C30 ; @manifest-org-bank=$6C
