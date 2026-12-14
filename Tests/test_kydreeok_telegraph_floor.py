@@ -1,4 +1,4 @@
-"""Kydreeok telegraph floor (finale-1214).
+"""Kydreeok plan values pinned (finale-1214; overseer-l ruling restores PLAN.md after Q333).
 
 scawful approved the three-stage plan on 2026-10-19 (AFS kydreeok_stages_2026-10-19/PLAN.md section 3).
 Commit 8483c3a62 (Q333) later cut every telegraph below it (bite 24, spit 18, dive shadow 28 frames in
@@ -47,10 +47,11 @@ class KydreeokTelegraphFloor(unittest.TestCase):
         glide = int(re.search(r"LDA\.b #\$([0-9A-F]{2}) : STA\.w SprTimerA, X\s*\n\s*LDA \$36 : CLC : ADC\.b #\$0A", SRC).group(1), 16)
         self.assertGreaterEqual(glide - dive, 48, "chase must keep at least 48 frames before the shadow hover")
 
-    def test_punish_and_pace_rows_untouched(self) -> None:
-        # Q333 pacing stays: stuck/pant/stun/rest/cooldown rows are not softened by this change.
+    def test_pace_rows(self) -> None:
+        # stuck/pant/stun stay as Q333 left them; rest and cooldown are the approved plan values.
         rows = knob_rows()
-        self.assertEqual(rows[3:], [(56, 48, 36), (64, 54, 40), (48, 44, 36), (44, 34, 24), (120, 90, 70)])
+        self.assertEqual(rows[3:6], [(56, 48, 36), (64, 54, 40), (48, 44, 36)])
+        self.assertEqual(rows[6:], [(90, 75, 45), (240, 180, 120)])
 
 
 if __name__ == "__main__":

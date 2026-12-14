@@ -1356,8 +1356,8 @@ Kydreeok_KnobTable:
   db  56,  48,  36 ; 3 stuck after a bite
   db  64,  54,  40 ; 4 pant after a breath / sweep
   db  48,  44,  36 ; 5 knocked down by a shot
-  db  44,  34,  24 ; 6 rest after a turn
-  db 120,  90,  70 ; 7 same-attack cooldown
+  db  90,  75,  45 ; 6 rest after a turn (approved PLAN.md; Q333 had cut to 44,34,24)
+  db 240, 180, 120 ; 7 same-attack cooldown (approved PLAN.md; Q333 had cut to 120,90,70)
 
 ; Stage patterns (!KydTurn_*), repeated in order across 3 escalating phases:
 ;   Stage 1 (4): Alternating Bite, Aimed Spit, Bite, Breath
