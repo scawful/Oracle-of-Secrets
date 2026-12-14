@@ -8,9 +8,10 @@ Flags the failure modes that let work sit unnoticed on 2026-12-13:
   cartridge gameplay_cartridge.json `current` vs the editable/playable bytes on disk
   heartbeat heartbeat.log not dispatching (it logged "fe72b5cf still owns this hour"
             all morning) or silent for over 70 minutes; Relay queue errors
-  panes     a background director/tester that is idle or waiting with unread AFS
+  panes     a background director/tester that is idle, done, or waiting with unread AFS
             messages addressed to it, or blocked on a question
-  swarm     the agy swarm has free slots but no PLANNED QUEUE rows
+  swarm     the agy swarm has free slots but no PLANNED QUEUE rows; when target == 0
+            (QUEUE.md retired), reports active AFS missions and pending AFS approvals
   handoff   a director/tester past its handoff point (relay_handoff policy) with no rotation
             logged: 507f76aa wrote its pickup at 14:20Z but no successor was started
 
@@ -50,8 +51,8 @@ DEFAULTS = {
 }
 PANES = {"oracle-director": "director", "oracle-tester": "tester"}
 # Senders also address the standing roles by name (claude-fd292570 wrote to claude-oracle-year-end-director).
-ROLE_ALIASES = {"director": ("claude-oracle-year-end-director", "claude-director"),
-                "tester": ("claude-oracle-private-beta-operator", "claude-oracle-tester", "claude-tester")}
+ROLE_ALIASES = {"director": ("role-director", "claude-oracle-year-end-director", "claude-director"),
+                "tester": ("role-tester", "claude-oracle-private-beta-operator", "claude-oracle-tester", "claude-tester")}
 # Recipients that only a human can answer: tickets addressed here wait on scawful, not an agent.
 HUMAN = {"scawful", "user", "justin"}
 DISPATCH_OK = ("Dispatched ", "Resumed and dispatched ", "Already dispatched")
@@ -126,6 +127,22 @@ def load_swarm(cfg) -> dict | None:
         return None
     rc, out = run(["/usr/bin/python3", cfg["swarm"], "status"], 60)
     return json.loads(out) if rc == 0 and out.strip().startswith("{") else None
+
+
+def load_missions(cfg) -> list[dict]:
+    rc, out = run([cfg["afs"], "mission", "list", "--path", cfg["repo"], "--json"], 60)
+    if rc:
+        raise RuntimeError(f"afs mission list rc {rc}")
+    data = json.loads(out or "[]")
+    return data if isinstance(data, list) else []
+
+
+def load_approvals(cfg) -> list[dict]:
+    rc, out = run([cfg["afs"], "approvals", "list", "--json"], 60)
+    if rc:
+        raise RuntimeError(f"afs approvals list rc {rc}")
+    data = json.loads(out or "[]")
+    return data if isinstance(data, list) else []
 
 
 def load_handoff(cfg) -> dict | None:
@@ -290,32 +307,63 @@ def check_panes(panes: dict, agents: list[dict], inbox_for) -> list[dict]:
         if not a:
             out.append(finding("panes", "fail", name, f"tmux attaches {sid8} but no such Claude agent is running"))
             continue
-        status, waiting = a.get("status"), a.get("waitingFor")
+        status, state, waiting = a.get("status"), a.get("state"), a.get("waitingFor")
         if waiting:
             out.append(finding("panes", "warn", name,
                                f"{role} {sid8} blocked: {waiting} (hourly delivery refuses until answered)"))
-        if status in ("idle", "waiting"):
+        is_idle = (status == "idle" or state == "done") and not waiting and state != "blocked"
+        if status in ("idle", "waiting") or state == "done":
             unread = unread_direct(role, a.get("sessionId", ""), inbox_for)
             if unread:
+                label = f"{status}/{state}" if (status == "busy" and state == "done") else (status or state or "idle")
                 out.append(finding("panes", "warn", name,
-                                   f"{role} {sid8} is {status} with {len(unread)} unread direct AFS message(s); "
+                                   f"{role} {sid8} is {label} with {len(unread)} unread direct AFS message(s); "
                                    f"oldest {unread[0].get('id')} from {unread[0].get('from')}",
                                    unread=[m.get("id") for m in unread], session=a.get("sessionId"),
-                                   role=role, idle=status == "idle" and not waiting))
+                                   role=role, idle=is_idle))
     for name in PANES:
         if name not in panes:
             out.append(finding("panes", "warn", name, "no tmux session attached to a Claude agent"))
     return out
 
 
-def check_swarm(status: dict | None) -> list[dict]:
+def check_swarm(status: dict | None,
+                missions: list[dict] | None = None,
+                approvals: list[dict] | None = None) -> list[dict]:
     if not status:
         return []
+    target = int(status.get("target") or 0)
+    if target == 0:
+        # QUEUE.md auto-refill is retired (target=0); surface AFS missions & approvals instead.
+        out = []
+        if missions is not None or approvals is not None:
+            active = [m for m in (missions or []) if (m.get("status") or "").lower() == "active"]
+            pending = [a for a in (approvals or []) if (a.get("status") or "pending").lower() == "pending"]
+            titles = [m.get("title") or m.get("mission_id") or "?" for m in active]
+            preview = ", ".join(titles[:3]) + (f" (+{len(titles) - 3} more)" if len(titles) > 3 else "")
+            summary = (f"QUEUE.md retired (target=0); {len(active)} active AFS mission(s), "
+                       f"{len(pending)} pending AFS approval(s)")
+            if preview:
+                summary += f": {preview}"
+            out.append(finding("swarm", "info", "afs-missions", summary,
+                               active_missions=[m.get("mission_id") for m in active],
+                               active_count=len(active),
+                               pending_approvals=len(pending)))
+            if pending:
+                items = [f"{a.get('request_id') or '?'} ({a.get('agent') or '?'}: {a.get('action') or '?'})"
+                         for a in pending]
+                detail = (f"{len(pending)} pending AFS approval(s): "
+                          + ", ".join(items[:3])
+                          + (f" (+{len(items) - 3} more)" if len(items) > 3 else "")
+                          + " — run `afs approvals list`")
+                out.append(finding("swarm", "warn", "afs-approvals", detail,
+                                   approvals=[a.get("request_id") for a in pending]))
+        return out
     if status.get("admission", {}).get("waiting", 0) != 0:
         # Relay reserves capacity for reviews. Empty slots are intentional.
         return []
-    running, eligible, target = len(status.get("running") or []), len(status.get("eligible") or []), status.get("target", 0)
-    free = max(0, int(target or 0) - running)
+    running, eligible = len(status.get("running") or []), len(status.get("eligible") or [])
+    free = max(0, target - running)
     if free and eligible < free:
         return [finding("swarm", "warn", "QUEUE.md",
                         f"{running}/{target} agy workers running, {eligible} PLANNED row(s) eligible: "
@@ -371,7 +419,13 @@ def gather(cfg, only, now, max_age) -> tuple[list[dict], list[str]]:
     guarded("heartbeat", lambda: check_heartbeat(read_lines(hb / "heartbeat.log"),
                                                  read_lines(hb / "relay-goals.log"), now))
     guarded("panes", lambda: check_panes(load_panes(cfg), load_agents(cfg), lambda a: load_inbox(cfg, a)))
-    guarded("swarm", lambda: check_swarm(load_swarm(cfg)))
+    def _check_swarm():
+        sw = load_swarm(cfg)
+        if sw and int(sw.get("target") or 0) == 0:
+            return check_swarm(sw, missions=load_missions(cfg), approvals=load_approvals(cfg))
+        return check_swarm(sw)
+
+    guarded("swarm", _check_swarm)
     guarded("handoff", lambda: check_handoff(load_handoff(cfg)))
     return findings, errors
 

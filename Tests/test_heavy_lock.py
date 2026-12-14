@@ -483,5 +483,124 @@ class HeavyLockRunWrapperTest(unittest.TestCase):
                     stream.close()
 
 
+class HeavyLockDiskCircuitBreakerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.name != "posix":
+            raise unittest.SkipTest("heavy_lock uses POSIX process and lease APIs")
+        cls.script = Path(__file__).resolve().parents[1] / "Scripts/Agents/heavy_lock.py"
+        spec = importlib.util.spec_from_file_location("heavy_lock_disk_test", cls.script)
+        cls.heavy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.heavy)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="heavy-disk-test-")
+        root = Path(self.tmp.name)
+        self.saved = (
+            self.heavy.LOCK,
+            self.heavy.ARCHIVE,
+            self.heavy.MODE_FILE,
+        )
+        self.heavy.LOCK = root / "heavy.lock"
+        self.heavy.ARCHIVE = root / "heavy-reclaimed"
+        self.heavy.MODE_FILE = root / "build_mode"
+
+    def tearDown(self):
+        self.heavy.LOCK, self.heavy.ARCHIVE, self.heavy.MODE_FILE = self.saved
+        self.tmp.cleanup()
+
+    def test_low_disk_fails_fast_and_opt_out_env_bypasses(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(self.heavy.SKIP_DISK_CHECK_ENV, None)
+            with mock.patch.object(self.heavy, "free_space_gib", return_value=25.5):
+                with self.assertRaises(self.heavy.InsufficientDiskSpaceError) as ctx:
+                    self.heavy.acquire("agent-1", "bundle copy", wait=0, lane="heavy")
+                self.assertIn("25.5 GiB", str(ctx.exception))
+                self.assertIn("40 GiB", str(ctx.exception))
+                self.assertIn("daily_storage_guard.py", str(ctx.exception))
+                self.assertFalse(self.heavy.LOCK.exists())
+
+            # Bypass via opt-out env var allows acquire even under floor.
+            with mock.patch.dict(os.environ, {self.heavy.SKIP_DISK_CHECK_ENV: "1"}), mock.patch.object(
+                self.heavy, "free_space_gib", return_value=5.0
+            ):
+                tok = self.heavy.acquire("agent-1", "test bypass", wait=0, lane="heavy")
+                self.assertIsNotNone(tok)
+                self.assertTrue(self.heavy.release(tok, lane="heavy"))
+
+    def test_above_floor_control_succeeds(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(self.heavy.SKIP_DISK_CHECK_ENV, None)
+            with mock.patch.object(self.heavy, "free_space_gib", return_value=120.0):
+                tok = self.heavy.acquire("agent-1", "ok build", wait=0, lane="heavy")
+                self.assertIsNotNone(tok)
+                self.assertTrue(self.heavy.release(tok, lane="heavy"))
+
+    def test_cli_acquire_and_run_return_exit_4_without_spawning_child(self):
+        marker = Path(self.tmp.name) / "child-ran"
+        base_env = dict(
+            os.environ,
+            OOS_HEAVY_LOCK=str(self.heavy.LOCK),
+            OOS_HEAVY_LOCK_ARCHIVE=str(self.heavy.ARCHIVE),
+            OOS_BUILD_MODE_FILE=str(self.heavy.MODE_FILE),
+            OOS_HEAVY_MIN_FREE_GIB="999999999",
+        )
+        base_env.pop(self.heavy.SKIP_DISK_CHECK_ENV, None)
+
+        acq = subprocess.run(
+            [sys.executable, str(self.script), "acquire", "--owner", "a", "--purpose", "p", "--pid", str(os.getpid())],
+            env=base_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(acq.returncode, self.heavy.DISK_EXIT_CODE)
+        self.assertIn("disk circuit breaker", acq.stderr)
+
+        ran = subprocess.run(
+            [
+                sys.executable,
+                str(self.script),
+                "run",
+                "--owner",
+                "a",
+                "--purpose",
+                "p",
+                "--",
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; Path({str(marker)!r}).write_text('ran')",
+            ],
+            env=base_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(ran.returncode, self.heavy.DISK_EXIT_CODE)
+        self.assertIn("disk circuit breaker", ran.stderr)
+        self.assertFalse(marker.exists())
+
+        # With opt-out env var, CLI run proceeds cleanly.
+        bypass_env = dict(base_env, **{self.heavy.SKIP_DISK_CHECK_ENV: "1"})
+        ok = subprocess.run(
+            [
+                sys.executable,
+                str(self.script),
+                "run",
+                "--owner",
+                "a",
+                "--purpose",
+                "p",
+                "--",
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; Path({str(marker)!r}).write_text('ran')",
+            ],
+            env=bypass_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertTrue(marker.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

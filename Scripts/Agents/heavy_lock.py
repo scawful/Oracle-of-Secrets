@@ -57,7 +57,8 @@ which is the shell or script that ran the command; pass an explicit --pid when
 invoking `acquire` from a subshell (such as `$(...)`) or a short-lived shell
 that exits before the work finishes.
 Exit codes: 0 ok, 1 refused (wrong token, lock not held), 2 bad usage, 3 wait
-timed out. For `run`, returns the child's exit code (128+sig on signal, 126/127 on exec failure).
+timed out, 4 disk circuit breaker (<40 GiB free; bypass with OOS_HEAVY_SKIP_DISK_CHECK=1).
+For `run`, returns the child's exit code (128+sig on signal, 126/127 on exec failure).
 """
 from __future__ import annotations
 
@@ -105,10 +106,69 @@ MESEN_RUN_CAP = 900  # seconds a mesen-lane run may hold the lock without --max-
 QUEUE_POLL = 2.0  # seconds between checks while waiting in line
 CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 TERM_WAIT = 5.0  # seconds to wait for a child process group after SIGTERM before SIGKILL
+DEFAULT_MIN_FREE_GIB = 40.0  # fail fast before heavy builds/copies fill the SSD
+DEFAULT_DISK_PATH = Path("/System/Volumes/Data")
+SKIP_DISK_CHECK_ENV = "OOS_HEAVY_SKIP_DISK_CHECK"
+MIN_FREE_GIB_ENV = "OOS_HEAVY_MIN_FREE_GIB"
+DISK_PATH_ENV = "OOS_HEAVY_DISK_PATH"
+DISK_EXIT_CODE = 4
 
 
 class ProcessInspectionError(RuntimeError):
     """Process identity could not be determined safely."""
+
+
+class InsufficientDiskSpaceError(RuntimeError):
+    """Internal disk free space is below the heavy-lock safety floor."""
+
+
+def _disk_check_skipped() -> bool:
+    return os.environ.get(SKIP_DISK_CHECK_ENV, "").strip().lower() in ("1", "true", "yes")
+
+
+def _min_free_gib() -> float:
+    raw = os.environ.get(MIN_FREE_GIB_ENV, "").strip()
+    if not raw:
+        return DEFAULT_MIN_FREE_GIB
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return DEFAULT_MIN_FREE_GIB
+
+
+def _disk_check_path() -> Path:
+    raw = os.environ.get(DISK_PATH_ENV, "").strip()
+    if raw:
+        return Path(raw)
+    return DEFAULT_DISK_PATH if DEFAULT_DISK_PATH.exists() else Path("/")
+
+
+def free_space_gib(path: Path | None = None) -> float:
+    """Return available GiB on `path` (default: macOS Data volume or `/`)."""
+    target = _disk_check_path() if path is None else path
+    return shutil.disk_usage(target).free / (1024 ** 3)
+
+
+def check_disk_space(lane: str = "heavy", min_free_gib: float | None = None,
+                     path: Path | None = None) -> float | None:
+    """Fail fast when free space is below the safety floor (default 40 GiB).
+
+    Returns measured free GiB, or None when bypassed via OOS_HEAVY_SKIP_DISK_CHECK=1.
+    """
+    if _disk_check_skipped():
+        return None
+    floor = _min_free_gib() if min_free_gib is None else float(min_free_gib)
+    target = _disk_check_path() if path is None else path
+    avail = free_space_gib(target)
+    if avail < floor:
+        raise InsufficientDiskSpaceError(
+            f"disk circuit breaker ({lane} lane): only {avail:.1f} GiB free on {target} "
+            f"(minimum {floor:g} GiB required). Reclaim disposable storage first: "
+            f"`python3 Scripts/Agents/daily_storage_guard.py --dry-run` or "
+            f"`~/src/scripts/agent-storage-reaper apply --merged` "
+            f"(set {SKIP_DISK_CHECK_ENV}=1 to bypass in tests)."
+        )
+    return avail
 
 
 def _effective_mode_file() -> Path:
@@ -501,6 +561,7 @@ def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, p
     pid = os.getpid() if pid is None else pid
     if type(pid) is not int or pid <= 0:
         return None
+    check_disk_space(lane=lane)
     deadline = time.monotonic() + wait
     ticket: Path | None = None
     position = None
@@ -799,6 +860,10 @@ def run_locked(command: list[str], owner: str, purpose: str, wait: float = 0, po
         try:
             token = acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=poll,
                             log=log, lane=lane, session=session, max_run=max_run)
+        except InsufficientDiskSpaceError as exc:
+            if log:
+                log(str(exc))
+            exit_code = DISK_EXIT_CODE
         except _RunSignal as exc:
             exit_code = 128 + exc.signum
         else:
@@ -915,10 +980,14 @@ def main(argv: list[str] | None = None) -> int:
         max_run = args.max_run
         if args.lane == "mesen":
             max_run, _note = run_cap("mesen", 0, args.max_run)
-        token = acquire(args.owner, args.purpose, os.getppid() if args.pid is None else args.pid,
-                        args.wait, args.poll,
-                        log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane,
-                        max_run=max_run)
+        try:
+            token = acquire(args.owner, args.purpose, os.getppid() if args.pid is None else args.pid,
+                            args.wait, args.poll,
+                            log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane,
+                            max_run=max_run)
+        except InsufficientDiskSpaceError as exc:
+            print(str(exc), file=sys.stderr)
+            return DISK_EXIT_CODE
         if token is None:
             print(f"{args.lane} lock not free before --wait ran out", file=sys.stderr)
             return 3

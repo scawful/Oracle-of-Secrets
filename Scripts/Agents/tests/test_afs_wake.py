@@ -34,6 +34,29 @@ class Plan(unittest.TestCase):
         agents = [{"sessionId": DIRECTOR, "status": "idle", "waitingFor": None}]
         self.assertEqual(w.plan(PANES, agents, lambda a: [], set()), [])
 
+    def test_busy_done_state_wakes_on_role_aliases(self):
+        agents = [
+            {"sessionId": DIRECTOR, "status": "busy", "state": "done", "waitingFor": None},
+            {"sessionId": TESTER, "status": "busy", "state": "done", "waitingFor": None},
+        ]
+
+        def alias_inbox(agent):
+            if agent in ("role-director", "claude-oracle-year-end-director", "role-tester"):
+                return [{"id": f"m-{agent}", "from": "coord", "to": agent, "state": "unread"}]
+            return []
+
+        wakes = {x["role"]: x for x in w.plan(PANES, agents, alias_inbox, set())}
+        self.assertEqual(set(wakes), {"director", "tester"})
+        self.assertEqual(set(wakes["director"]["ids"]), {"m-role-director", "m-claude-oracle-year-end-director"})
+        self.assertEqual(wakes["tester"]["ids"], ["m-role-tester"])
+
+    def test_busy_working_or_blocked_done_not_woken(self):
+        agents = [
+            {"sessionId": DIRECTOR, "status": "busy", "state": "working", "waitingFor": None},
+            {"sessionId": TESTER, "status": "busy", "state": "done", "waitingFor": "input needed"},
+        ]
+        self.assertEqual(w.plan(PANES, agents, inbox, set()), [])
+
 
 class Deliver(unittest.TestCase):
     def test_uses_relay_handoff_message(self):

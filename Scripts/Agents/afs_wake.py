@@ -38,8 +38,10 @@ def plan(panes: dict, agents: list[dict], inbox_for, nudged: set[str]) -> list[d
         if not fresh:
             continue
         sid8 = f["session"][:8]
+        aliases = ", ".join(sc.ROLE_ALIASES.get(f["role"], ()))
+        alias_hint = f" and role aliases ({aliases})" if aliases else " and the role alias inbox"
         text = (f"AFS: {len(fresh)} unread message(s) for you as {f['role']} (newest {fresh[-1]}). "
-                f"Run `afs messages list --to claude-{sid8} --json` and the role alias inbox, act on what you "
+                f"Run `afs messages list --to claude-{sid8} --json`{alias_hint}, act on what you "
                 f"own, then `afs messages ack` them. Sent by afs_wake.py.")
         out.append(dict(session=f["session"], role=f["role"], ids=fresh, text=text))
     return out

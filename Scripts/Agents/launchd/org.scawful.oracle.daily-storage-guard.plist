@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Ready-to-enable LaunchAgent template (NOT installed automatically).
+  To enable after review:
+    mkdir -p ~/.local/state/storage-cleanup/daily-guard
+    cp Scripts/Agents/launchd/org.scawful.oracle.daily-storage-guard.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.scawful.oracle.daily-storage-guard.plist
+  To disable/revert:
+    launchctl bootout gui/$(id -u)/org.scawful.oracle.daily-storage-guard
+    rm ~/Library/LaunchAgents/org.scawful.oracle.daily-storage-guard.plist
+-->
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>LANG</key>
+		<string>en_US.UTF-8</string>
+		<key>PATH</key>
+		<string>/Users/scawful/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>Label</key>
+	<string>org.scawful.oracle.daily-storage-guard</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/python3</string>
+		<string>-I</string>
+		<string>-B</string>
+		<string>/Users/scawful/src/hobby/oracle-of-secrets/Scripts/Agents/daily_storage_guard.py</string>
+		<string>--apply</string>
+		<string>--receipt-dir</string>
+		<string>/Users/scawful/.local/state/storage-cleanup/daily-guard</string>
+	</array>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>StandardErrorPath</key>
+	<string>/Users/scawful/.local/state/storage-cleanup/daily-guard/launchd.err.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/scawful/.local/state/storage-cleanup/daily-guard/launchd.out.log</string>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>4</integer>
+		<key>Minute</key>
+		<integer>15</integer>
+	</dict>
+</dict>
+</plist>

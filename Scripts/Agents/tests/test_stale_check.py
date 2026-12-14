@@ -148,14 +148,37 @@ class Panes(unittest.TestCase):
 
 
     def test_role_alias_counts(self):
-        def inbox(agent):
-            if agent == "claude-oracle-year-end-director":
-                return [{"id": "20261213T150136-23e94404", "from": "claude-fd292570", "to": agent, "state": "unread"}]
-            return []
-        out = sc.check_panes({"oracle-director": "9de3063c"}, self.AGENTS[:1], inbox)
-        unread = [f for f in out if f.get("unread")]
-        self.assertEqual(unread[0]["unread"], ["20261213T150136-23e94404"])
-        self.assertTrue(unread[0]["idle"])
+        for role, pane, alias in (
+            ("director", "oracle-director", "claude-oracle-year-end-director"),
+            ("director", "oracle-director", "role-director"),
+            ("tester", "oracle-tester", "role-tester"),
+        ):
+            with self.subTest(role=role, alias=alias):
+                agent = dict(self.AGENTS[0])
+                def inbox(a, target=alias):
+                    if a == target:
+                        return [{"id": "20261213T150136-23e94404", "from": "claude-fd292570", "to": a, "state": "unread"}]
+                    return []
+                out = sc.check_panes({pane: "9de3063c"}, [agent], inbox)
+                unread = [f for f in out if f.get("unread")]
+                self.assertEqual(unread[0]["unread"], ["20261213T150136-23e94404"])
+                self.assertTrue(unread[0]["idle"])
+
+    def test_busy_done_state_treated_as_idle_and_working_control_skipped(self):
+        agents = [
+            {"sessionId": "9de3063c-dc9c-426d-88a2-80afbeddd226", "status": "busy", "state": "done", "waitingFor": None},
+            {"sessionId": "27b25f18-4499-48c8-99ce-e5130aa7b562", "status": "busy", "state": "working", "waitingFor": None},
+        ]
+        out = sc.check_panes({"oracle-director": "9de3063c", "oracle-tester": "27b25f18"}, agents, self.inbox)
+        self.assertEqual([f["subject"] for f in out], ["oracle-director"])
+        self.assertTrue(out[0]["idle"])
+        self.assertIn("busy/done", out[0]["detail"])
+        # Waiting on input with state=="done" must still refuse idle=True.
+        blocked = [dict(agents[0], waitingFor="permission needed")]
+        out_blocked = sc.check_panes({"oracle-director": "9de3063c"}, blocked, self.inbox)
+        unread = [f for f in out_blocked if f.get("unread")]
+        self.assertEqual(len(unread), 1)
+        self.assertFalse(unread[0]["idle"])
 
 
 class Swarm(unittest.TestCase):
@@ -168,6 +191,28 @@ class Swarm(unittest.TestCase):
         self.assertEqual(sc.check_swarm(full), [])
         stocked = {"running": [1] * 2, "eligible": [{"id": i} for i in range(6)], "target": 8}
         self.assertEqual(sc.check_swarm(stocked), [])
+
+    def test_target_zero_reports_afs_missions_and_approvals_without_queue_warning(self):
+        retired = {"running": [], "eligible": [], "target": 0, "admission": {"waiting": 2}}
+        missions = [
+            {"mission_id": "m_1", "title": "Release Integration", "status": "active"},
+            {"mission_id": "m_2", "title": "D4 Zora Temple", "status": "active"},
+            {"mission_id": "m_3", "title": "Finished Sprint", "status": "completed"},
+        ]
+        # Clean case: 2 active missions, 0 pending approvals -> info only, no QUEUE.md warn.
+        out = sc.check_swarm(retired, missions=missions, approvals=[])
+        self.assertEqual([(f["subject"], f["severity"]) for f in out], [("afs-missions", "info")])
+        self.assertEqual(out[0]["active_missions"], ["m_1", "m_2"])
+        self.assertEqual(out[0]["pending_approvals"], 0)
+        self.assertIn("2 active AFS mission(s)", out[0]["detail"])
+        self.assertNotIn("Finished Sprint", out[0]["detail"])
+        # Pending approval case: adds a warn finding for afs-approvals.
+        approvals = [{"request_id": "gate_abc", "agent": "director", "action": "publish_beta", "status": "pending"}]
+        out_pending = sc.check_swarm(retired, missions=missions, approvals=approvals)
+        self.assertEqual([(f["subject"], f["severity"]) for f in out_pending],
+                         [("afs-missions", "info"), ("afs-approvals", "warn")])
+        self.assertEqual(out_pending[1]["approvals"], ["gate_abc"])
+        self.assertIn("gate_abc", out_pending[1]["detail"])
 
 
 class Handoff(unittest.TestCase):
