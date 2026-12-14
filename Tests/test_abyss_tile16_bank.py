@@ -6,8 +6,6 @@ confirmation` per repo verification policy.
 """
 from __future__ import annotations
 
-import hashlib
-import re
 import shutil
 import struct
 import subprocess
@@ -91,146 +89,37 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.asar = pb1.find_asar()
-        cls.z3ed = pb1.find_z3ed()
+        cls.z3ed = oosx._find_z3ed_for_shadow()
         cls.lib = pb1.get_lakesnes_lib()
-        cls.base_rom = cls._find_base_rom()
+        cls.base_rom = oosx._find_shadow_base_rom()
         if not cls.asar or not cls.base_rom:
             raise unittest.SkipTest("asar or base ROM missing")
 
+        cls._shadow_td = None
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-abyss-tile16-bank-")
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "abyss_w1.sfc"
-        cls.sym_path = tdir / "abyss_w1.sym"
-        cls.base_bytes = cls.base_rom.read_bytes()
-
-        rev = (
-            int.from_bytes(cls.base_bytes[0x147008:0x14700A], "little")
-            if cls.base_bytes[0x147000:0x147008] == b"OOSOW192"
-            else 0
-        )
-        if rev == 5:
-            cls.asar_log, cls.rom_bytes, cls.labels = cls._assemble_rev5(
-                tdir, cls.base_rom, cls.rom_path, cls.sym_path
-            )
-        else:
-            cls.asar_log, _, cls._shadow_td = oosx._shadow_assemble(
+        try:
+            tdir = Path(cls._tmp.name)
+            cls.rom_path = tdir / "abyss_w1.sfc"
+            cls.sym_path = tdir / "abyss_w1.sym"
+            cls.base_bytes = cls.base_rom.read_bytes()
+            cls.asar_log, cls.shadow_dir, cls._shadow_td = oosx._shadow_assemble(
                 cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
             )
             cls.rom_bytes = cls.rom_path.read_bytes()
             cls.labels = pb1.parse_wla_symbols(cls.sym_path)
-
-    @classmethod
-    def _find_base_rom(cls) -> Path | None:
-        live = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
-        if live.is_file():
-            return live
-        return pb1.find_base_rom_readonly()
-
-    @classmethod
-    def _assemble_rev5(
-        cls,
-        tdir: Path,
-        base_rom: Path,
-        out_rom: Path,
-        out_sym: Path,
-    ) -> tuple[str, bytes, dict[str, int]]:
-        bundle = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj")
-        ctx = tdir / f"ctx_{out_rom.stem}"
-        ctx.mkdir(parents=True, exist_ok=True)
-        for item in ("project.yaze", "manifest.json", "assets", "project"):
-            src = bundle / item
-            dst = ctx / item
-            if src.is_dir():
-                shutil.copytree(src, dst)
-            elif src.is_file():
-                shutil.copy2(src, dst)
-        rom_copy = ctx / "rom"
-        shutil.copy2(base_rom, rom_copy)
-        sha1 = hashlib.sha1(rom_copy.read_bytes()).hexdigest()
-        py = ctx / "project.yaze"
-        txt = py.read_text(encoding="utf-8")
-        txt = re.sub(r"expected_hash=.*", f"expected_hash={sha1}", txt)
-        # This synthetic fixture assembles ROOT with its own graphics catalog.
-        # Bind the copied descriptor to that same source before reader export.
-        txt = re.sub(r"^code_folder=.*$", f"code_folder={ROOT}", txt, flags=re.MULTILINE)
-        txt = re.sub(r"^custom_objects_folder=.*$", f"custom_objects_folder={ROOT / 'Dungeons/Objects/Data'}",
-                     txt, flags=re.MULTILINE)
-        spec = ROOT / "Data/graphics/source_sprite_sheets.json"
-        txt = re.sub(r"^source_spec_sha1=.*$", f"source_spec_sha1={hashlib.sha1(spec.read_bytes()).hexdigest()}",
-                     txt, flags=re.MULTILINE)
-        py.write_text(txt, encoding="utf-8")
-
-        shadow = tdir / f"src_{out_rom.stem}"
-        shadow.mkdir()
-        for p in ROOT.iterdir():
-            if p.name in (".git", ".cache", "Dungeons", "Roms"):
-                continue
-            (shadow / p.name).symlink_to(p)
-        (shadow / "Roms").mkdir()
-        (shadow / ".cache").mkdir()
-        (shadow / "Dungeons").mkdir()
-        for p in (ROOT / "Dungeons").iterdir():
-            if p.name == "generated":
-                continue
-            (shadow / "Dungeons" / p.name).symlink_to(p)
-        (shadow / "Dungeons" / "d4_water_control.asm").unlink()
-        shutil.copy2(ROOT / "Dungeons" / "d4_water_control.asm", shadow / "Dungeons" / "d4_water_control.asm")
-        (shadow / "Dungeons" / "generated").mkdir()
-        for p in (ROOT / "Dungeons" / "generated").iterdir():
-            if p.name in ("d4_water", "water_gate_runtime_tables.asm"):
-                continue
-            (shadow / "Dungeons" / "generated" / p.name).symlink_to(p)
-        wgr = ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm"
-        if wgr.is_file():
-            shutil.copy2(wgr, shadow / "Dungeons" / "generated" / wgr.name)
-
-        res_lyra = subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts/Build/lyra_native_loaders.py"),
-                "--rom", str(rom_copy),
-                "--constants", str(shadow / ".cache/special_overworld_reader_constants.asm"),
-                "--build-cache", str(shadow / ".cache"),
-                "--experimental-page-tile16",
-                "--project-context", str(py),
-                "--z3ed", cls.z3ed or "/Users/scawful/.local/bin/z3ed",
-            ],
-            cwd=str(shadow),
-            capture_output=True,
-            text=True,
-        )
-        if res_lyra.returncode != 0:
-            raise RuntimeError(f"lyra_native_loaders failed:\n{res_lyra.stdout}\n{res_lyra.stderr}")
-
-        subprocess.run(
-            [
-                sys.executable,
-                str(shadow / "Scripts/Rooms/d4_water_rooms.py"),
-                "--derive-saved",
-                "--root", str(shadow),
-                "--source", str(rom_copy),
-                "--output", str(shadow / "Dungeons/generated"),
-                "--z3ed", cls.z3ed or "/Users/scawful/.local/bin/z3ed",
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        shutil.copy2(rom_copy, out_rom)
-        res = subprocess.run(
-            [cls.asar, "--symbols=wla", f"--symbols-path={out_sym}", str(shadow / "Oracle_main.asm"), str(out_rom)],
-            cwd=str(shadow),
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return res.stdout + res.stderr, out_rom.read_bytes(), pb1.parse_wla_symbols(out_sym)
+        except BaseException:
+            if cls._shadow_td is not None:
+                cls._shadow_td.cleanup()
+                cls._shadow_td = None
+            cls._tmp.cleanup()
+            cls._tmp = None
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
-        if hasattr(cls, "_shadow_td"):
+        if hasattr(cls, "_shadow_td") and cls._shadow_td is not None:
             cls._shadow_td.cleanup()
-        if hasattr(cls, "_tmp"):
+        if hasattr(cls, "_tmp") and cls._tmp is not None:
             cls._tmp.cleanup()
 
     def test_01_oost_header_exact_binary_contract(self) -> None:
@@ -270,10 +159,15 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
         )
 
         # All 3 overlap checkers + bank_headroom.py MUST pass
+        norm_sym = oosx._normalize_sym_source_files(
+            self.sym_path.read_text(encoding="utf-8"), ROOT, (self.shadow_dir,)
+        )
+        nsym = Path(self._tmp.name) / "norm.sym"
+        nsym.write_text(norm_sym, encoding="utf-8")
         for script_cmd in (
-            [sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(self.sym_path)],
-            [sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(self.sym_path)],
-            [sys.executable, str(ROOT / "Scripts/Build/check_rom_pack_overlap.py"), "--rom", str(self.rom_path), "--base-rom", str(self.base_rom), "--symbols", str(self.sym_path)],
+            [sys.executable, str(ROOT / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(nsym)],
+            [sys.executable, str(ROOT / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(nsym)],
+            [sys.executable, str(ROOT / "Scripts/Build/check_rom_pack_overlap.py"), "--rom", str(self.rom_path), "--base-rom", str(self.base_rom), "--symbols", str(nsym)],
         ):
             r = subprocess.run(script_cmd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{script_cmd} failed:\n{r.stdout}\n{r.stderr}")
@@ -305,16 +199,10 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
         buf[world1_entry_pc(0x9AB) : world1_entry_pc(0x9AB) + 8] = sentinel_hi
         staged_base.write_bytes(buf)
 
-        rev = (
-            int.from_bytes(buf[0x147008:0x14700A], "little")
-            if buf[0x147000:0x147008] == b"OOSOW192"
-            else 0
-        )
-        if rev == 5:
-            _, rb, _ = self._assemble_rev5(tdir, staged_base, rebuilt, rebuilt_sym)
-        else:
-            _, _, td2 = oosx._shadow_assemble(staged_base, rebuilt, rebuilt_sym, self.asar, self.z3ed)
+        _, _, td2 = oosx._shadow_assemble(staged_base, rebuilt, rebuilt_sym, self.asar, self.z3ed)
+        try:
             rb = rebuilt.read_bytes()
+        finally:
             td2.cleanup()
 
         self.assertEqual(rb[OOST_META_PC : OOST_META_PC + 32], hdr, "Rebuild must preserve staged OOST header & flags")
@@ -443,7 +331,7 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
         tdir = Path(self._tmp.name)
         mini_rom = tdir / "non_resident.sfc"
         mini_asm = tdir / "non_resident.asm"
-        shutil.copy2(self.base_rom, mini_rom)
+        shutil.copyfile(self.base_rom, mini_rom)
         mini_asm.write_text(
             "lorom\n"
             "!SPECIAL_OVERWORLD_RESIDENT_ENABLED = 0\n"

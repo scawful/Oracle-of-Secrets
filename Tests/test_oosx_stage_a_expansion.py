@@ -7,6 +7,7 @@ confirmation` per repo verification policy.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import struct
@@ -14,7 +15,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Mapping
 from pathlib import Path
+from unittest import mock
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
@@ -34,6 +37,313 @@ OOSR_META_PC = 0x07FE80
 OOSG_META_PC = 0x07FED0
 OW_ENT_EXT_PC = 0x2F0000  # $5E:8000..$5E:82FF
 
+_NATIVE_OW_DIR_PC = 0x147000
+_NATIVE_OW_MAGIC = b"OOSOW192"
+DEFAULT_YAZE_BUNDLE = (
+    Path.home() / "Zelda" / "Projects" / "Oracle-of-Secrets" / "Oracle-of-Secrets.yazeproj"
+)
+_REV5_BUNDLE_ENTRIES = ("project.yaze", "manifest.json", "assets", "project")
+_SYM_SOURCE_ANCHORS = (
+    "/Oracle_main.asm",
+    "/Core/message.asm",
+    "/Items/all_items.asm",
+    "/Core/ram.asm",
+)
+_SYM_SOURCE_LINE_RE = re.compile(r"^([0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+)(.+)$")
+
+
+def _detect_native_ow_revision(rom_path: Path) -> int:
+    """Return the installed OOSOW192 special-overworld directory revision, or 0 if absent."""
+    with rom_path.open("rb") as fh:
+        fh.seek(_NATIVE_OW_DIR_PC)
+        hdr = fh.read(10)
+    if len(hdr) < 10 or hdr[:8] != _NATIVE_OW_MAGIC:
+        return 0
+    return struct.unpack_from("<H", hdr, 8)[0]
+
+
+def _find_project_bundle(
+    bundle_dir: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Path | None:
+    """Locate a read-only .yazeproj bundle containing project.yaze."""
+    active_env = os.environ if env is None else env
+    raw_candidates: list[Path] = []
+    if bundle_dir is not None:
+        raw_candidates.append(bundle_dir)
+    for key in ("OOS_PROJECT_BUNDLE", "YAZE_PROJECT_FILE"):
+        val = (active_env.get(key) or "").strip()
+        if val:
+            raw_candidates.append(Path(val).expanduser())
+    raw_candidates.append(DEFAULT_YAZE_BUNDLE)
+    for cand in raw_candidates:
+        root = cand.parent if cand.is_file() else cand
+        if (root / "project.yaze").is_file():
+            return root
+    return None
+
+
+def _find_shadow_base_rom(env: Mapping[str, str] | None = None) -> Path | None:
+    """Resolve a read-only base ROM for shadow assembly (OOS_BASE_ROM > live bundle > oos168.sfc)."""
+    active_env = os.environ if env is None else env
+    raw_base = (active_env.get("OOS_BASE_ROM") or "").strip()
+    if raw_base:
+        cand = Path(raw_base).expanduser()
+        if not cand.is_file():
+            raise FileNotFoundError(f"OOS_BASE_ROM does not exist: {cand}")
+        return cand
+    bundle = _find_project_bundle(env=active_env)
+    if bundle is not None:
+        live_rom = bundle / "rom"
+        if live_rom.is_file():
+            return live_rom
+    return pb1.find_base_rom_readonly()
+
+
+def _find_z3ed_for_shadow(
+    z3ed_bin: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> str | None:
+    """Resolve z3ed for shadow assembly (OOS_Z3ED_BIN > oracle_render.py which > explicit > PATH > daily)."""
+    active_env = os.environ if env is None else env
+    env_bin = (active_env.get("OOS_Z3ED_BIN") or "").strip()
+    if env_bin:
+        cand = Path(env_bin).expanduser()
+        if cand.is_file():
+            return str(cand)
+    locator = ROOT / "Scripts" / "Tools" / "oracle_render.py"
+    if locator.is_file():
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(locator), "which"],
+                capture_output=True,
+                text=True,
+                env=None if env is None else dict(env),
+            )
+        except (OSError, subprocess.SubprocessError):
+            proc = None
+        if proc is not None and proc.returncode == 0:
+            lines = [
+                line.strip()
+                for line in (proc.stdout or "").splitlines()
+                if line.strip()
+            ]
+            if lines:
+                cand = Path(lines[-1]).expanduser()
+                if cand.is_file():
+                    return str(cand)
+    if z3ed_bin:
+        return z3ed_bin
+    found = pb1.find_z3ed()
+    if found:
+        return found
+    daily = Path.home() / ".local" / "yaze" / "daily" / "current" / "z3ed"
+    if daily.is_file():
+        return str(daily)
+    return None
+
+
+def _make_tree_writable(root: Path) -> None:
+    """Ensure staged copies under a temp dir are owner-writable for edits and cleanup."""
+    if root.is_dir():
+        root.chmod(root.stat().st_mode | 0o700)
+        for dirpath, dirnames, filenames in os.walk(root):
+            dp = Path(dirpath)
+            dp.chmod(dp.stat().st_mode | 0o700)
+            for dname in dirnames:
+                sub = dp / dname
+                if not sub.is_symlink():
+                    sub.chmod(sub.stat().st_mode | 0o700)
+            for fname in filenames:
+                fpath = dp / fname
+                if not fpath.is_symlink():
+                    fpath.chmod(fpath.stat().st_mode | 0o200)
+    elif root.exists() and not root.is_symlink():
+        root.chmod(root.stat().st_mode | 0o200)
+
+
+def _stage_rev5_project_context(
+    bundle_dir: Path,
+    base_rom: Path,
+    ctx_dir: Path,
+) -> tuple[Path, Path]:
+    """Copy a read-only .yazeproj descriptor into ctx_dir and bind it to base_rom + ROOT."""
+    ctx_dir.mkdir(parents=True, exist_ok=True)
+    for item in _REV5_BUNDLE_ENTRIES:
+        src = bundle_dir / item
+        dst = ctx_dir / item
+        if src.is_dir():
+            shutil.copytree(src, dst, copy_function=shutil.copyfile)
+            _make_tree_writable(dst)
+        elif src.is_file():
+            shutil.copyfile(src, dst)
+    rom_copy = ctx_dir / "rom"
+    shutil.copyfile(base_rom, rom_copy)
+    sha1 = hashlib.sha1(rom_copy.read_bytes()).hexdigest()
+    root_resolved = ROOT.resolve()
+    py = ctx_dir / "project.yaze"
+    py.chmod(py.stat().st_mode | 0o200)
+    txt = py.read_text(encoding="utf-8")
+    txt = re.sub(r"^rom_filename=.*$", lambda _m: "rom_filename=rom", txt, flags=re.MULTILINE)
+    txt = re.sub(r"^expected_hash=.*$", lambda _m: f"expected_hash={sha1}", txt, flags=re.MULTILINE)
+    txt = re.sub(
+        r"^code_folder=.*$",
+        lambda _m: f"code_folder={root_resolved}",
+        txt,
+        flags=re.MULTILINE,
+    )
+    txt = re.sub(
+        r"^custom_objects_folder=.*$",
+        lambda _m: f"custom_objects_folder={root_resolved / 'Dungeons' / 'Objects' / 'Data'}",
+        txt,
+        flags=re.MULTILINE,
+    )
+    spec = root_resolved / "Data" / "graphics" / "source_sprite_sheets.json"
+    if spec.is_file():
+        spec_sha1 = hashlib.sha1(spec.read_bytes()).hexdigest()
+        txt = re.sub(
+            r"^source_spec_sha1=.*$",
+            lambda _m: f"source_spec_sha1={spec_sha1}",
+            txt,
+            flags=re.MULTILINE,
+        )
+    py.write_text(txt, encoding="utf-8")
+    return rom_copy, py
+
+
+def _first_env_var(
+    active_env: Mapping[str, str],
+    names: tuple[str, ...],
+) -> tuple[str | None, str]:
+    for name in names:
+        val = (active_env.get(name) or "").strip()
+        if val:
+            return name, val
+    return None, ""
+
+
+def _resolve_prebuilt_rom_and_sym(
+    env: Mapping[str, str] | None = None,
+    *,
+    extra_rom_vars: tuple[str, ...] = (),
+    extra_sym_vars: tuple[str, ...] = (),
+) -> tuple[Path, Path] | None:
+    """Resolve explicit compiled ROM/SYM env vars, or return None to allow shadow assembly."""
+    active_env = os.environ if env is None else env
+    rom_var, raw_rom = _first_env_var(active_env, ("OOS_TEST_ROM", *extra_rom_vars))
+    sym_var, raw_sym = _first_env_var(active_env, ("OOS_TEST_SYM", *extra_sym_vars))
+
+    if not raw_rom and not raw_sym:
+        return None
+
+    if raw_rom:
+        rom_path = Path(raw_rom)
+        if not rom_path.is_file():
+            raise FileNotFoundError(f"{rom_var} does not exist: {rom_path}")
+        if raw_sym:
+            sym_path = Path(raw_sym)
+            if not sym_path.is_file():
+                raise FileNotFoundError(f"{sym_var} does not exist: {sym_path}")
+            return rom_path, sym_path
+        sibling_sym = rom_path.with_suffix(".sym")
+        if sibling_sym.is_file():
+            return rom_path, sibling_sym
+        raise unittest.SkipTest(
+            f"OOS_TEST_SYM is not set and no sibling .sym exists next to "
+            f"{rom_var} ({rom_path}); set OOS_TEST_SYM or unset {rom_var} "
+            "to use shadow assembly"
+        )
+
+    sym_path = Path(raw_sym)
+    if not sym_path.is_file():
+        raise FileNotFoundError(f"{sym_var} does not exist: {sym_path}")
+    sibling_rom = sym_path.with_suffix(".sfc")
+    if sibling_rom.is_file():
+        return sibling_rom, sym_path
+    raise unittest.SkipTest(
+        f"OOS_TEST_ROM is not set and no sibling .sfc exists next to "
+        f"{sym_var} ({sym_path}); set OOS_TEST_ROM or unset {sym_var} "
+        "to use shadow assembly"
+    )
+
+
+def _resolve_prebuilt_build_log(
+    rom_path: Path,
+    env: Mapping[str, str] | None = None,
+) -> Path | None:
+    """Resolve optional OOS_TEST_BUILD_LOG or sibling .asm.log for a prebuilt ROM."""
+    active_env = os.environ if env is None else env
+    raw_log = (active_env.get("OOS_TEST_BUILD_LOG") or "").strip()
+    if raw_log:
+        log_path = Path(raw_log)
+        if not log_path.is_file():
+            raise FileNotFoundError(f"OOS_TEST_BUILD_LOG does not exist: {log_path}")
+        return log_path
+    sibling_log = rom_path.with_suffix(".asm.log")
+    return sibling_log if sibling_log.is_file() else None
+
+
+def _normalize_sym_source_files(
+    raw_sym: str,
+    root: Path,
+    extra_roots: tuple[Path, ...] = (),
+) -> str:
+    """Normalize absolute build-root prefixes in WLA [source files] to repo-relative POSIX paths."""
+    lines = raw_sym.splitlines()
+    detected_prefix: str | None = None
+    in_sources = False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            in_sources = s == "[source files]"
+            continue
+        if not in_sources or not s or s.startswith(";"):
+            continue
+        m = _SYM_SOURCE_LINE_RE.match(s)
+        if not m:
+            continue
+        norm = m.group(2).replace("\\", "/")
+        for anchor in _SYM_SOURCE_ANCHORS:
+            if norm.endswith(anchor):
+                cand = norm[: -len(anchor) + 1]
+                if cand.startswith("/"):
+                    detected_prefix = cand
+                    break
+        if detected_prefix is not None:
+            break
+
+    root_prefixes: list[str] = []
+    for base in (*extra_roots, root):
+        for p in (base.resolve().as_posix(), base.as_posix()):
+            pref = p.rstrip("/") + "/"
+            if pref not in root_prefixes:
+                root_prefixes.append(pref)
+    if detected_prefix is not None and detected_prefix not in root_prefixes:
+        root_prefixes.insert(0, detected_prefix)
+
+    out: list[str] = []
+    in_sources = False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            in_sources = s == "[source files]"
+            out.append(line)
+            continue
+        if in_sources and s and not s.startswith(";"):
+            m = _SYM_SOURCE_LINE_RE.match(s)
+            if m:
+                norm = m.group(2).replace("\\", "/")
+                for pref in root_prefixes:
+                    if norm.startswith(pref):
+                        norm = norm[len(pref) :]
+                        break
+                while norm.startswith("./"):
+                    norm = norm[2:]
+                out.append(f"{m.group(1)}{norm}")
+                continue
+        out.append(line)
+    return "\n".join(out) + ("\n" if raw_sym.endswith(("\n", "\r")) else "")
+
 
 def snes_to_pc(addr: int) -> int:
     bank = (addr >> 16) & 0x7F
@@ -50,139 +360,197 @@ def _shadow_assemble(
     *,
     run_lyra: bool = True,
     preseeded_cache: Path | None = None,
+    project_context: Path | None = None,
+    bundle_dir: Path | None = None,
 ) -> tuple[str, Path, object]:
     """Assemble Oracle_main.asm in a shadow copy; returns (stdout, shadow_dir, td_obj)."""
     td_obj = tempfile.TemporaryDirectory(prefix="oos-oosx-shadow-")
-    tdir = Path(td_obj.name)
-    shadow = tdir / "src"
-    shadow.mkdir()
+    try:
+        tdir = Path(td_obj.name)
+        shadow = tdir / "src"
+        shadow.mkdir()
 
-    for p in ROOT.iterdir():
-        if p.name in (".git", ".cache", "Dungeons", "Roms"):
-            continue
-        (shadow / p.name).symlink_to(p)
-    (shadow / "Roms").mkdir()
-    if preseeded_cache is not None:
-        shutil.copytree(preseeded_cache, shadow / ".cache")
-    else:
-        (shadow / ".cache").mkdir()
-    (shadow / "Dungeons").mkdir()
-    for p in (ROOT / "Dungeons").iterdir():
-        if p.name == "generated":
-            continue
-        (shadow / "Dungeons" / p.name).symlink_to(p)
-    (shadow / "Dungeons" / "d4_water_control.asm").unlink()
-    shutil.copy2(
-        ROOT / "Dungeons" / "d4_water_control.asm",
-        shadow / "Dungeons" / "d4_water_control.asm",
-    )
-    (shadow / "Dungeons" / "generated").mkdir()
-    for p in (ROOT / "Dungeons" / "generated").iterdir():
-        if p.name in ("d4_water", "water_gate_runtime_tables.asm"):
-            continue
-        (shadow / "Dungeons" / "generated" / p.name).symlink_to(p)
-    wgr = ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm"
-    if wgr.is_file():
-        shutil.copy2(wgr, shadow / "Dungeons" / "generated" / wgr.name)
-
-    native_args = ["--build-cache", str(shadow / ".cache")]
-    if z3ed_bin:
-        native_args.extend(["--z3ed", z3ed_bin])
-
-    if run_lyra:
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
-                "--rom",
-                str(base_rom),
-                "--constants",
-                str(shadow / ".cache" / "special_overworld_reader_constants.asm"),
-                *native_args,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
+        for p in ROOT.iterdir():
+            if p.name in (".git", ".cache", "Data", "Dungeons", "Roms"):
+                continue
+            (shadow / p.name).symlink_to(p)
+        (shadow / "Roms").mkdir()
+        if preseeded_cache is not None:
+            shutil.copytree(preseeded_cache, shadow / ".cache")
+        else:
+            (shadow / ".cache").mkdir()
+        (shadow / "Data").mkdir()
+        for p in (ROOT / "Data").iterdir():
+            if p.name == "overworld":
+                continue
+            (shadow / "Data" / p.name).symlink_to(p)
+        (shadow / "Data" / "overworld").mkdir()
+        for p in (ROOT / "Data" / "overworld").iterdir():
+            if p.name == "sprite_sets_night_p2_vram.asm":
+                continue
+            (shadow / "Data" / "overworld" / p.name).symlink_to(p)
+        night_asm_src = ROOT / "Data" / "overworld" / "sprite_sets_night_p2_vram.asm"
+        night_asm_dst = shadow / "Data" / "overworld" / "sprite_sets_night_p2_vram.asm"
+        if night_asm_src.is_file():
+            shutil.copyfile(night_asm_src, night_asm_dst)
+        (shadow / "Dungeons").mkdir()
+        for p in (ROOT / "Dungeons").iterdir():
+            if p.name == "generated":
+                continue
+            (shadow / "Dungeons" / p.name).symlink_to(p)
+        (shadow / "Dungeons" / "d4_water_control.asm").unlink()
+        shutil.copyfile(
+            ROOT / "Dungeons" / "d4_water_control.asm",
+            shadow / "Dungeons" / "d4_water_control.asm",
         )
-        if z3ed_bin:
+        (shadow / "Dungeons" / "generated").mkdir()
+        for p in (ROOT / "Dungeons" / "generated").iterdir():
+            if p.name in ("d4_water", "water_gate_runtime_tables.asm"):
+                continue
+            (shadow / "Dungeons" / "generated" / p.name).symlink_to(p)
+        wgr = ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm"
+        if wgr.is_file():
+            shutil.copyfile(wgr, shadow / "Dungeons" / "generated" / wgr.name)
+
+        resolved_z3ed = _find_z3ed_for_shadow(z3ed_bin)
+        lyra_rom = base_rom
+        native_args = ["--build-cache", str(shadow / ".cache")]
+        if run_lyra and _detect_native_ow_revision(base_rom) == 5:
+            ctx_file = project_context
+            if ctx_file is None:
+                resolved_bundle = _find_project_bundle(bundle_dir=bundle_dir)
+                if resolved_bundle is None:
+                    raise unittest.SkipTest(
+                        "rev5 base ROM requires a .yazeproj bundle for --project-context "
+                        "(set OOS_PROJECT_BUNDLE / YAZE_PROJECT_FILE or pass "
+                        "OOS_TEST_ROM + OOS_TEST_SYM)"
+                    )
+                lyra_rom, ctx_file = _stage_rev5_project_context(
+                    resolved_bundle, base_rom, tdir / "project_ctx"
+                )
+            native_args.extend(
+                ["--experimental-page-tile16", "--project-context", str(ctx_file)]
+            )
+        if resolved_z3ed:
+            native_args.extend(["--z3ed", resolved_z3ed])
+
+        if run_lyra:
+            sync_script = ROOT / "Scripts" / "Generate" / "sync_sprite_sets_night_p2_vram.py"
+            if night_asm_dst.is_file() and sync_script.is_file():
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(sync_script),
+                        "--root",
+                        str(ROOT),
+                        "--bind-project-rosters",
+                        str(lyra_rom),
+                        "--output",
+                        str(night_asm_dst),
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
             subprocess.run(
                 [
                     sys.executable,
-                    str(ROOT / "Scripts" / "Rooms" / "d4_water_rooms.py"),
-                    "--derive-saved",
-                    "--root",
-                    str(shadow),
-                    "--source",
-                    str(base_rom),
-                    "--output",
-                    str(shadow / "Dungeons" / "generated"),
-                    "--z3ed",
-                    z3ed_bin,
+                    str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
+                    "--rom",
+                    str(lyra_rom),
+                    "--constants",
+                    str(shadow / ".cache" / "special_overworld_reader_constants.asm"),
+                    *native_args,
                 ],
+                cwd=str(shadow),
                 check=True,
                 capture_output=True,
                 text=True,
             )
+            if resolved_z3ed:
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(ROOT / "Scripts" / "Rooms" / "d4_water_rooms.py"),
+                        "--derive-saved",
+                        "--root",
+                        str(shadow),
+                        "--source",
+                        str(lyra_rom),
+                        "--output",
+                        str(shadow / "Dungeons" / "generated"),
+                        "--z3ed",
+                        resolved_z3ed,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
 
-    def _run_asar() -> str:
-        shutil.copyfile(base_rom, out_rom)
-        res = subprocess.run(
-            [
-                asar_bin,
-                "--no-title-check",
-                f"-I{shadow}",
-                "--symbols=wla",
-                f"--symbols-path={out_sym}",
-                str(shadow / "Oracle_main.asm"),
-                str(out_rom),
-            ],
-            cwd=str(shadow),
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            raise AssertionError(f"asar failed:\n{res.stdout}\n{res.stderr}")
-        return res.stdout
+        def _run_asar() -> str:
+            shutil.copyfile(base_rom, out_rom)
+            res = subprocess.run(
+                [
+                    asar_bin,
+                    "--no-title-check",
+                    f"-I{shadow}",
+                    "--symbols=wla",
+                    f"--symbols-path={out_sym}",
+                    str(shadow / "Oracle_main.asm"),
+                    str(out_rom),
+                ],
+                cwd=str(shadow),
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode != 0:
+                raise AssertionError(f"asar failed:\n{res.stdout}\n{res.stderr}")
+            return res.stdout
 
-    stdout = _run_asar()
-    if run_lyra and (shadow / ".cache" / "special_overworld_native_source.json").is_file():
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
-                "--rom",
-                str(base_rom),
-                "--seal-compiled",
-                str(out_rom),
-                "--symbols",
-                str(out_sym),
-                *native_args,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        if (shadow / ".cache" / "binaries" / "special-overworld-directory.bin").is_file():
-            stdout = _run_asar()
+        stdout = _run_asar()
+        if run_lyra and (shadow / ".cache" / "special_overworld_native_source.json").is_file():
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
+                    "--rom",
+                    str(lyra_rom),
+                    "--seal-compiled",
+                    str(out_rom),
+                    "--symbols",
+                    str(out_sym),
+                    *native_args,
+                ],
+                cwd=str(shadow),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            if (shadow / ".cache" / "binaries" / "special-overworld-directory.bin").is_file():
+                stdout = _run_asar()
 
-    if run_lyra:
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
-                "--rom",
-                str(base_rom),
-                "--compiled",
-                str(out_rom),
-                "--symbols",
-                str(out_sym),
-                *native_args,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-    return stdout, shadow, td_obj  # caller cleans up td_obj
+        if run_lyra:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "Scripts" / "Build" / "lyra_native_loaders.py"),
+                    "--rom",
+                    str(lyra_rom),
+                    "--compiled",
+                    str(out_rom),
+                    "--symbols",
+                    str(out_sym),
+                    *native_args,
+                ],
+                cwd=str(shadow),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        return stdout, shadow, td_obj  # caller cleans up td_obj
+    except BaseException:
+        td_obj.cleanup()
+        raise
 
 
 # Items/all_items.asm "Bank2B Free Space" must not drop below this.
@@ -250,28 +618,35 @@ class OOSXStageAExpansionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.asar = pb1.find_asar()
-        cls.base_rom = pb1.find_base_rom_readonly()
-        cls.z3ed = pb1.find_z3ed()
+        cls.base_rom = _find_shadow_base_rom()
+        cls.z3ed = _find_z3ed_for_shadow()
         cls.lib = pb1.get_lakesnes_lib()
         if not cls.asar or not cls.base_rom:
             raise unittest.SkipTest("asar or base ROM missing")
 
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-oosx-stage-a-")
-        tdir = Path(cls._tmp.name)
-        cls.rom_path = tdir / "oosx_stage_a.sfc"
-        cls.sym_path = tdir / "oosx_stage_a.sym"
-        cls.base_bytes = cls.base_rom.read_bytes()
+        try:
+            tdir = Path(cls._tmp.name)
+            cls.rom_path = tdir / "oosx_stage_a.sfc"
+            cls.sym_path = tdir / "oosx_stage_a.sym"
+            cls.base_bytes = cls.base_rom.read_bytes()
 
-        stdout, shadow, shadow_td = _shadow_assemble(
-            cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
-        )
-        cls.base_cache = tdir / "base_cache"
-        shutil.copytree(shadow / ".cache", cls.base_cache)
-        shadow_td.cleanup()
+            stdout, shadow, shadow_td = _shadow_assemble(
+                cls.base_rom, cls.rom_path, cls.sym_path, cls.asar, cls.z3ed
+            )
+            try:
+                cls.base_cache = tdir / "base_cache"
+                shutil.copytree(shadow / ".cache", cls.base_cache)
+            finally:
+                shadow_td.cleanup()
 
-        cls.build_stdout = stdout
-        cls.rom_bytes = cls.rom_path.read_bytes()
-        cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+            cls.build_stdout = stdout
+            cls.rom_bytes = cls.rom_path.read_bytes()
+            cls.labels = pb1.parse_wla_symbols(cls.sym_path)
+        except BaseException:
+            cls._tmp.cleanup()
+            cls._tmp = None
+            raise
 
     @classmethod
     def tearDownClass(cls):
@@ -366,10 +741,9 @@ class OOSXStageAExpansionTests(unittest.TestCase):
         self.assertEqual(d[OW_ENT_EXT_PC + 0x200 : OW_ENT_EXT_PC + 0x203], b"\x33\x33\x33")
 
         # Overlap & flag gates
-        norm_sym = re.sub(
-            r"(?:/private)?/var/folders/[^ ]+?/src/",
-            str(ROOT.resolve()) + "/",
+        norm_sym = _normalize_sym_source_files(
             self.sym_path.read_text(encoding="utf-8"),
+            ROOT,
         )
         nsym = Path(self._tmp.name) / "norm_static.sym"
         nsym.write_text(norm_sym, encoding="utf-8")
@@ -725,6 +1099,290 @@ class OOSXStageAExpansionTests(unittest.TestCase):
                 self.assertEqual((c.get(0x7E0002), c.get(0x7E0003)), (0, 0), f"palace dgn=${dgn_id:02X}")
         finally:
             c.close()
+
+
+class ShadowAssembleHelperTests(unittest.TestCase):
+    @staticmethod
+    def _make_fake_rom(path: Path, *, revision: int | None) -> None:
+        buf = bytearray(_NATIVE_OW_DIR_PC + 0x20)
+        if revision is not None:
+            buf[_NATIVE_OW_DIR_PC : _NATIVE_OW_DIR_PC + 8] = _NATIVE_OW_MAGIC
+            struct.pack_into("<H", buf, _NATIVE_OW_DIR_PC + 8, revision)
+        path.write_bytes(buf)
+
+    @staticmethod
+    def _make_fake_bundle(bundle: Path) -> Path:
+        bundle.mkdir(parents=True, exist_ok=True)
+        (bundle / "assets").mkdir(exist_ok=True)
+        (bundle / "project").mkdir(exist_ok=True)
+        (bundle / "manifest.json").write_text("{}\n", encoding="utf-8")
+        py = bundle / "project.yaze"
+        py.write_text(
+            "[files]\n"
+            "rom_filename=rom\n"
+            "code_folder=compiler-source\n"
+            "custom_objects_folder=compiler-source/Dungeons/Objects/Data\n"
+            "[rom]\n"
+            "expected_hash=0000000000000000000000000000000000000000\n"
+            "[feature_flags]\n"
+            "experimental_page_tile16=true\n"
+            "[graphics_sheets]\n"
+            "source_spec=Data/graphics/source_sprite_sheets.json\n"
+            "source_spec_sha1=0000000000000000000000000000000000000000\n",
+            encoding="utf-8",
+        )
+        return py
+
+    def test_detect_native_ow_revision_rev5_rev4_and_legacy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            rev5 = tdir / "rev5.sfc"
+            rev4 = tdir / "rev4.sfc"
+            legacy = tdir / "legacy.sfc"
+            short = tdir / "short.sfc"
+            self._make_fake_rom(rev5, revision=5)
+            self._make_fake_rom(rev4, revision=4)
+            self._make_fake_rom(legacy, revision=None)
+            short.write_bytes(b"\x00" * 64)
+            self.assertEqual(_detect_native_ow_revision(rev5), 5)
+            self.assertEqual(_detect_native_ow_revision(rev4), 4)
+            self.assertEqual(_detect_native_ow_revision(legacy), 0)
+            self.assertEqual(_detect_native_ow_revision(short), 0)
+
+    def test_shadow_assemble_rev5_passes_experimental_flag_and_project_context(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            base_rom = tdir / "rev5_base.sfc"
+            out_rom = tdir / "out.sfc"
+            out_sym = tdir / "out.sym"
+            self._make_fake_rom(base_rom, revision=5)
+            bundle = tdir / "Oracle.yazeproj"
+            orig_py = self._make_fake_bundle(bundle)
+            orig_py_text = orig_py.read_text(encoding="utf-8")
+
+            recorded: list[list[str]] = []
+
+            def fake_run(cmd, **kwargs):
+                argv = [str(c) for c in cmd]
+                recorded.append(argv)
+                if any("lyra_native_loaders.py" in a for a in argv) and "--constants" in argv:
+                    cache_dir = Path(argv[argv.index("--build-cache") + 1])
+                    (cache_dir / "special_overworld_native_source.json").write_text(
+                        "{}\n", encoding="utf-8"
+                    )
+                return subprocess.CompletedProcess(argv, 0, stdout="ok\n", stderr="")
+
+            with mock.patch.object(subprocess, "run", side_effect=fake_run):
+                stdout, shadow, td_obj = _shadow_assemble(
+                    base_rom,
+                    out_rom,
+                    out_sym,
+                    "/fake/asar",
+                    "/fake/z3ed",
+                    bundle_dir=bundle,
+                )
+                try:
+                    self.assertEqual(stdout, "ok\n")
+                    lyra_calls = [
+                        c for c in recorded if any("lyra_native_loaders.py" in a for a in c)
+                    ]
+                    self.assertEqual(len(lyra_calls), 3)
+                    for call in lyra_calls:
+                        self.assertIn("--experimental-page-tile16", call)
+                        self.assertIn("--project-context", call)
+                        ctx_path = Path(call[call.index("--project-context") + 1])
+                        self.assertNotEqual(ctx_path.resolve(), orig_py.resolve())
+                        self.assertTrue(ctx_path.is_file())
+                        ctx_txt = ctx_path.read_text(encoding="utf-8")
+                        want_sha1 = hashlib.sha1(base_rom.read_bytes()).hexdigest()
+                        self.assertIn(f"expected_hash={want_sha1}", ctx_txt)
+                        self.assertIn(f"code_folder={ROOT.resolve()}", ctx_txt)
+                    self.assertEqual(orig_py.read_text(encoding="utf-8"), orig_py_text)
+                    night_dst = shadow / "Data" / "overworld" / "sprite_sets_night_p2_vram.asm"
+                    self.assertFalse(night_dst.is_symlink())
+                finally:
+                    td_obj.cleanup()
+
+    def test_shadow_assemble_non_rev5_omits_experimental_flag(self) -> None:
+        for rev in (4, None):
+            with tempfile.TemporaryDirectory() as tmp:
+                tdir = Path(tmp)
+                base_rom = tdir / "base.sfc"
+                out_rom = tdir / "out.sfc"
+                out_sym = tdir / "out.sym"
+                self._make_fake_rom(base_rom, revision=rev)
+                recorded: list[list[str]] = []
+
+                def fake_run(cmd, **kwargs):
+                    argv = [str(c) for c in cmd]
+                    recorded.append(argv)
+                    if rev == 4 and any("lyra_native_loaders.py" in a for a in argv) and "--constants" in argv:
+                        cache_dir = Path(argv[argv.index("--build-cache") + 1])
+                        (cache_dir / "special_overworld_native_source.json").write_text(
+                            "{}\n", encoding="utf-8"
+                        )
+                    return subprocess.CompletedProcess(argv, 0, stdout="ok\n", stderr="")
+
+                with mock.patch.object(subprocess, "run", side_effect=fake_run):
+                    _, _, td_obj = _shadow_assemble(
+                        base_rom, out_rom, out_sym, "/fake/asar", "/fake/z3ed"
+                    )
+                    td_obj.cleanup()
+
+                lyra_calls = [c for c in recorded if any("lyra_native_loaders.py" in a for a in c)]
+                self.assertEqual(len(lyra_calls), 3 if rev == 4 else 2)
+                for call in lyra_calls:
+                    self.assertNotIn("--experimental-page-tile16", call)
+                    self.assertNotIn("--project-context", call)
+
+    def test_shadow_assemble_rev5_without_bundle_skips_with_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            base_rom = tdir / "rev5_base.sfc"
+            self._make_fake_rom(base_rom, revision=5)
+            missing_bundle = tdir / "missing.yazeproj"
+            with mock.patch.dict(os.environ, {"OOS_PROJECT_BUNDLE": "", "YAZE_PROJECT_FILE": ""}):
+                with mock.patch.object(sys.modules[__name__], "DEFAULT_YAZE_BUNDLE", missing_bundle):
+                    with self.assertRaises(unittest.SkipTest) as ctx:
+                        _shadow_assemble(
+                            base_rom, tdir / "out.sfc", tdir / "out.sym", "/fake/asar", "/fake/z3ed"
+                        )
+            msg = str(ctx.exception)
+            self.assertIn("OOS_PROJECT_BUNDLE", msg)
+            self.assertIn("OOS_TEST_ROM", msg)
+
+    def test_resolve_prebuilt_rom_and_sym_matrix(self) -> None:
+        self.assertIsNone(_resolve_prebuilt_rom_and_sym({}))
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            rom = tdir / "cart.sfc"
+            sym = tdir / "cart.sym"
+            rom.write_bytes(b"\x00")
+            with self.assertRaises(unittest.SkipTest):
+                _resolve_prebuilt_rom_and_sym({"OOS_TEST_ROM": str(rom)})
+            sym.write_text("[labels]\n", encoding="utf-8")
+            self.assertEqual(_resolve_prebuilt_rom_and_sym({"OOS_TEST_ROM": str(rom)}), (rom, sym))
+            self.assertEqual(
+                _resolve_prebuilt_rom_and_sym({"OOS_TEST_ROM": str(rom), "OOS_TEST_SYM": str(sym)}),
+                (rom, sym),
+            )
+            self.assertEqual(
+                _resolve_prebuilt_rom_and_sym(
+                    {"OOS_COMPILED_ROM": str(rom), "OOS_COMPILED_SYM": str(sym)},
+                    extra_rom_vars=("OOS_COMPILED_ROM",),
+                    extra_sym_vars=("OOS_COMPILED_SYM",),
+                ),
+                (rom, sym),
+            )
+            with self.assertRaises(FileNotFoundError):
+                _resolve_prebuilt_rom_and_sym({"OOS_TEST_ROM": str(tdir / "missing.sfc")})
+
+    def test_normalize_sym_source_files_strips_shadow_and_external_roots(self) -> None:
+        raw = (
+            "[labels]\n"
+            "00:8000 Reset\n"
+            "[source files]\n"
+            "0000 11111111 /private/var/folders/aa/bb/T/oos-oosx-shadow-1/src/Core/message.asm\n"
+            "0001 22222222 /private/var/folders/aa/bb/T/oos-oosx-shadow-1/src/.cache/special_overworld_native_data.asm\n"
+            "[addr-to-line mapping]\n"
+            "2b:8000 0000:0001\n"
+        )
+        expected = (
+            "[labels]\n"
+            "00:8000 Reset\n"
+            "[source files]\n"
+            "0000 11111111 Core/message.asm\n"
+            "0001 22222222 .cache/special_overworld_native_data.asm\n"
+            "[addr-to-line mapping]\n"
+            "2b:8000 0000:0001\n"
+        )
+        self.assertEqual(_normalize_sym_source_files(raw, ROOT), expected)
+        self.assertEqual(_normalize_sym_source_files(expected, ROOT), expected)
+
+    def test_find_z3ed_for_shadow_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            env_z3ed = tdir / "env_z3ed"
+            locator_z3ed = tdir / "channel_z3ed"
+            arg_z3ed = tdir / "arg_z3ed"
+            path_z3ed = tdir / "path_z3ed"
+            for p in (env_z3ed, locator_z3ed, arg_z3ed, path_z3ed):
+                p.write_text("#!/bin/sh\n", encoding="utf-8")
+
+            ok_proc = subprocess.CompletedProcess(
+                ["python3", "oracle_render.py", "which"],
+                0,
+                stdout=f"{locator_z3ed}\n",
+                stderr="",
+            )
+            with mock.patch.object(subprocess, "run", return_value=ok_proc) as run_mock:
+                with mock.patch.object(pb1, "find_z3ed", return_value=str(path_z3ed)):
+                    self.assertEqual(_find_z3ed_for_shadow(env={}), str(locator_z3ed))
+                    self.assertEqual(
+                        _find_z3ed_for_shadow(str(arg_z3ed), env={}),
+                        str(locator_z3ed),
+                    )
+                    self.assertEqual(run_mock.call_count, 2)
+
+            with mock.patch.object(
+                subprocess, "run", side_effect=AssertionError("locator should not run")
+            ):
+                with mock.patch.object(pb1, "find_z3ed", return_value=str(path_z3ed)):
+                    self.assertEqual(
+                        _find_z3ed_for_shadow(
+                            str(arg_z3ed), env={"OOS_Z3ED_BIN": str(env_z3ed)}
+                        ),
+                        str(env_z3ed),
+                    )
+
+            fail_proc = subprocess.CompletedProcess(
+                ["python3", "oracle_render.py", "which"], 1, stdout="", stderr="no channel"
+            )
+            with mock.patch.object(subprocess, "run", return_value=fail_proc):
+                with mock.patch.object(pb1, "find_z3ed", return_value=str(path_z3ed)):
+                    self.assertEqual(
+                        _find_z3ed_for_shadow(str(arg_z3ed), env={}),
+                        str(arg_z3ed),
+                    )
+                    self.assertEqual(_find_z3ed_for_shadow(env={}), str(path_z3ed))
+
+    def test_stage_rev5_project_context_handles_readonly_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            base_rom = tdir / "rev5_base.sfc"
+            self._make_fake_rom(base_rom, revision=5)
+            bundle = tdir / "Oracle.yazeproj"
+            orig_py = self._make_fake_bundle(bundle)
+            nested_dir = bundle / "assets" / "nested"
+            nested_dir.mkdir(parents=True, exist_ok=True)
+            nested_file = nested_dir / "sheet.bin"
+            nested_file.write_bytes(b"\x01\x02\x03\x04")
+            orig_py_text = orig_py.read_text(encoding="utf-8")
+
+            ro_files = [base_rom, orig_py, bundle / "manifest.json", nested_file]
+            ro_dirs = [nested_dir, bundle / "assets", bundle / "project", bundle]
+            for f in ro_files:
+                f.chmod(0o444)
+            for d in ro_dirs:
+                d.chmod(0o555)
+            try:
+                ctx_dir = tdir / "project_ctx"
+                rom_copy, ctx_py = _stage_rev5_project_context(bundle, base_rom, ctx_dir)
+                self.assertTrue(ctx_py.is_file())
+                self.assertTrue(os.access(ctx_py, os.W_OK))
+                self.assertTrue(os.access(rom_copy, os.W_OK))
+                want_sha1 = hashlib.sha1(base_rom.read_bytes()).hexdigest()
+                ctx_txt = ctx_py.read_text(encoding="utf-8")
+                self.assertIn(f"expected_hash={want_sha1}", ctx_txt)
+                self.assertIn(f"code_folder={ROOT.resolve()}", ctx_txt)
+                self.assertEqual(orig_py.read_text(encoding="utf-8"), orig_py_text)
+                shutil.rmtree(ctx_dir)
+                self.assertFalse(ctx_dir.exists())
+            finally:
+                for d in reversed(ro_dirs):
+                    d.chmod(0o755)
+                for f in ro_files:
+                    f.chmod(0o644)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ Usage:
     ./Scripts/export_symbols.py --filter oracle    # Only Oracle_ prefixed labels
     ./Scripts/export_symbols.py --format full      # Full SnesPrgRom: format
 """
+from __future__ import annotations
 
 import argparse
 import os
