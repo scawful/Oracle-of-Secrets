@@ -1,5 +1,5 @@
 ; =========================================================
-; Kydrog's Ship D7 ($C3) Persistent Somaria Boss-Key Plate
+; Kydrog's Ship D7 ($C3) Persistent Somaria Teach Plate
 ;
 ; Room $C3 has an octagonal cargo weighing deck with a $FD0 pressure plate
 ; at Tile8 (15, 16) whose upper-layer tile type is $24. Vanilla room tag $24
@@ -13,7 +13,10 @@
 ; the vanilla five-page save/checksum block $7EF000-$7EF4FF) keeps the chest
 ; present at Tile8 (20, 17) across room exits and save reloads. Opening the
 ; chest records vanilla chest slot 0 in $0402 ($0100 -> $7EF186 bit 4) and
-; awards the Boss Key ($32) via OpenItemChest.
+; awards a Piece of Heart ($17) via OpenItemChest.
+;
+; Big Key stays the $A2 Stalfos Knight drop (sole D7 BK source). The west
+; cabin shutter is a normal door so bursting the Somaria block cannot soft-lock.
 ;
 ; Code & constants live strictly in Bank $62 high half ($62C000..$62FFFF);
 ; 0 B in Bank $2B and 0 B in Bank $2C.
@@ -23,7 +26,7 @@
 !SHIP_C3_CHEST_OFFSET  = $08A8  ; ((17 * 64) + 20) * 2 = Tile8 (20, 17) BG1
 !SHIP_C3_CHEST_TYPE_LO = $7F2454 ; $7F2000 + ($08A8 >> 1)
 !SHIP_C3_CHEST_TYPE_HI = $7F2494 ; $7F2040 + ($08A8 >> 1)
-!SHIP_C3_CHEST_ITEM    = $0032  ; Big Key (Boss Key)
+!SHIP_C3_CHEST_ITEM    = $0017  ; Piece of Heart (Somaria teach reward; not Big Key)
 
 !SHIP_C3_PLATE_NW      = $7F240F ; Tile8 (15, 16)
 !SHIP_C3_PLATE_NE      = $7F2410 ; Tile8 (16, 16)
@@ -94,6 +97,9 @@ ShipC3_FrameTick:
   SEP #$20
 
   STZ.w $04C7
+
+  ; Crow-nest cue (room $D5) shares this underworld frame tick.
+  JSL D7CrowsNest_FrameTick
 
   LDA.b $1B : BEQ .early_exit           ; indoors only
   LDA.b $A1 : BNE .early_exit
@@ -228,7 +234,7 @@ ShipC3_RoomLoadRestore:
 
 ; Entry from $01EC3E (OpenItemChest table scan end via BEQ $01EC3E at $01EBF8).
 ; M=16, X=16, DBR=$00. If no table entry matched room $00C3 and chest slot 0 is
-; solved, award the Boss Key ($32) through $01EC3A (OOSX_SmallChest_Open).
+; solved, award Piece of Heart ($17) through $01EC3A (OOSX_SmallChest_Open).
 ShipC3_ChestLookup:
 {
   LDA.b $A0 : CMP.w #!SHIP_C3_ROOM : BNE .not_found
@@ -245,4 +251,5 @@ ShipC3_ChestLookup:
 
 ShipC3_End:
 assert pc() <= $62C800 && ShipC3_End <= $62C800, "Ship C3 handler overflowed into WSR3 Bank $62 slice ($62C800)"
+assert ShipC3_End <= $62C700, "Ship C3 handler reached the D7 crow-nest cue at $62C700 (Dungeons/d7_crows_nest.asm)"
 pullpc
