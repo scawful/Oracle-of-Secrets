@@ -1,0 +1,9 @@
+[
+  {"map":"0x63","x":43,"y":9,"before":"0xE66","after":"0x307"},
+  {"map":"0x63","x":20,"y":10,"before":"0xE66","after":"0x172"},
+  {"map":"0x63","x":50,"y":10,"before":"0x441","after":"0xAE5"},
+  {"map":"0x63","x":51,"y":10,"before":"0x939","after":"0x441"},
+  {"map":"0x63","x":52,"y":10,"before":"0x307","after":"0x939"},
+  {"map":"0x63","x":32,"y":27,"before":"0x307","after":"0x172"},
+  {"map":"0x63","x":32,"y":28,"before":"0x307","after":"0x172"}
+]
