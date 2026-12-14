@@ -378,14 +378,11 @@ endif
   LDA.l $7EF36F : CMP.b #$09 : BCS .key_cap
     INC : STA.l $7EF36F
 .key_cap
-  ; Sync active dungeon's per-dungeon key slot if inside a valid dungeon ($040C != $FF)
-  LDA.l $7E040C : CMP.b #$FF : BEQ .big_keys
-  CMP.b #$02 : BNE .not_hyrule
-    LDA.b #$00
-.not_hyrule
-  LSR : TAX
-  LDA.l $7EF36F : STA.l $7EF37C, X
-.big_keys
+  ; Sync the active dungeon's key slot through the shared saver (same as the
+  ; vanilla SaveDungeonKeys hooks): $00..$1A -> $7EF37C+ID/2 ($02 keeps its own
+  ; byte), $1C/$1E and $20..$3E -> their expansion slots, $FF/odd/>= $40 skipped.
+  ; Preserves P and X.
+  JSL OOSX_SaveDungeonKeys
   LDA.b #$FF : STA.l BigKeySet1 : STA.l BigKeySet2
   LDA.b #$03 : STA.l DebugMenu_LastMsg
   LDA.b #$2B : STA.l $7E012F

@@ -19,6 +19,7 @@ semantics (Bank $6E does NOT mirror low WRAM $0000-$1FFF):
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
@@ -51,9 +52,18 @@ DBG_SAFE_LAND_X = 0x7EC9F5
 DBG_SAFE_LAND_Y = 0x7EC9F7
 
 
+def _oosd_save_dungeon_keys_src() -> str:
+    """The real OOSD_SaveDungeonKeys body from Core/oosx_expansion.asm (test oracle only)."""
+    src = (ROOT / "Core" / "oosx_expansion.asm").read_text(encoding="utf-8")
+    m = re.search(r"^OOSD_SaveDungeonKeys:\s*\n\{(.*?)^\}", src, re.S | re.M)
+    assert m, "OOSD_SaveDungeonKeys not found in Core/oosx_expansion.asm"
+    return "OOSD_SaveDungeonKeys:\n{" + m.group(1) + "}\n"
+
+
 def assemble_debug_console_fixture() -> tuple[bytes, dict[str, int]]:
     asar = shutil.which("asar")
     assert asar is not None, "asar binary required"
+    save_keys_src = _oosd_save_dungeon_keys_src()
 
     with tempfile.TemporaryDirectory(prefix="oos-dbg-console-") as tmp:
         td = Path(tmp)
@@ -153,6 +163,12 @@ NewOverworld_SetCameraBounds:
 org $2E8000
 TimeSystem_PalStage1:
   PHP : SEP #$20 : LDA.l $7E07F3 : INC : STA.l $7E07F3 : PLP : RTL
+
+; Real shared key saver (Core/oosx_expansion.asm), same trampoline shape.
+org $68BF00
+OOSX_SaveDungeonKeys:
+  JML OOSD_SaveDungeonKeys
+{save_keys_src}
 
 org $2B8000
 Bank2B_GuardStart:
@@ -583,6 +599,47 @@ class TestNativeDebugConsole(unittest.TestCase):
         self.assertEqual(c.r16(0x7E0618), 0x0188)
         self.assertEqual(c.r16(0x7E061C), 0x017F)
         self.assertEqual(c.r8(0x7E009A), 0xB3)
+
+    def test_07_keys_cheat_uses_the_shared_key_slots(self) -> None:
+        """ADD KEY writes the same slot as the vanilla SaveDungeonKeys hooks.
+
+        $02 keeps its own byte ($7EF37D, no $02 -> $00 alias); $1C/$1E and
+        $20..$3E go to their expansion slots instead of indexing past the
+        $7EF37C keys table; $FF (outdoors) writes no slot.
+        """
+        cases = (
+            (0x00, 0x7EF37C),
+            (0x02, 0x7EF37D),
+            (0x0E, 0x7EF383),
+            (0x1A, 0x7EF389),
+            (0x1C, 0x7EF450),
+            (0x1E, 0x7EF451),
+            (0x20, 0x7EF46B),
+            (0x3E, 0x7EF47A),
+            (0xFF, None),
+        )
+        watched = list(range(0x7EF37C, 0x7EF3A0)) + [0x7EF450, 0x7EF451] + list(range(0x7EF46B, 0x7EF47B))
+        for dungeon, slot in cases:
+            with self.subTest(dungeon=f"${dungeon:02X}"):
+                c = JournalCpu(self.lib, self.rom, self.labels)
+                try:
+                    for a in watched:
+                        c.w8(a, 0x00)
+                    c.w8(0x7EF36F, 0x04)  # current keys before the cheat
+                    c.w8(0x7E040C, dungeon)
+                    c.call("DebugMenu_Open_Long")
+                    c.w8(0x7E00F6, 0x10)  # R -> CHEATS
+                    c.call("DebugMenu_Handler_Long")
+                    c.w8(DBG_CURSOR, 2)
+                    c.w8(0x7E00F4, 0x00)
+                    c.w8(0x7E00F6, 0x80)  # A: ADD KEY AND BIGKEY
+                    c.call("DebugMenu_Handler_Long")
+                    self.assertEqual(c.r8(0x7EF36F), 0x05)
+                    written = {a: c.r8(a) for a in watched if c.r8(a)}
+                    self.assertEqual(written, {slot: 0x05} if slot is not None else {})
+                    self.assertEqual(c.r8(0x7EF366), 0xFF)
+                finally:
+                    c.close()
 
 
 if __name__ == "__main__":
