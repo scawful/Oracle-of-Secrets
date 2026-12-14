@@ -120,11 +120,29 @@ restore_build_outputs() {
 # tracked copy and the checkout stays clean. Only a content-contract change
 # (Scripts/Build/generated_contract.py) fails the build; set
 # OOS_ACCEPT_GENERATED_CONTRACT=1 to keep the regenerated file for a commit.
-rom_derived_includes=(
-  "$repo_root/Dungeons/generated/water_gate_runtime_tables.asm"
-  "$repo_root/Dungeons/generated/water_fill_table.asm"
-)
+rom_derived_includes=()
+rom_derived_loaded=0
 rom_derived_kept=0
+
+_load_rom_derived_includes() {
+  local contract_tool="$repo_root/Scripts/Build/generated_contract.py"
+  local listed rel
+  if [[ "$rom_derived_loaded" == "1" ]]; then
+    return 0
+  fi
+  if [[ ! -f "$contract_tool" ]]; then
+    echo "ERROR: missing ROM-derived contract tool: $contract_tool" >&2
+    return 1
+  fi
+  listed="$(python3 "$contract_tool" list)" || return $?
+  rom_derived_includes=()
+  while IFS= read -r rel; do
+    [[ -n "$rel" ]] || continue
+    rom_derived_includes+=("$repo_root/$rel")
+  done <<< "$listed"
+  rom_derived_loaded=1
+  return 0
+}
 
 _build_output_index() {
   local index
@@ -136,6 +154,8 @@ _build_output_index() {
 
 check_rom_derived_contract() {
   local path index code=0
+  _load_rom_derived_includes || return $?
+  [[ "${#rom_derived_includes[@]}" -gt 0 ]] || return 0
   for path in "${rom_derived_includes[@]}"; do
     index="$(_build_output_index "$path")" || continue
     [[ "${build_output_existed[$index]}" == "1" && -f "$path" ]] || continue
@@ -160,6 +180,8 @@ check_rom_derived_contract() {
 restore_rom_derived_includes() {
   local path index temporary code=0
   [[ "$rom_derived_kept" == "1" ]] && return 0
+  _load_rom_derived_includes || return $?
+  [[ "${#rom_derived_includes[@]}" -gt 0 ]] || return 0
   for path in "${rom_derived_includes[@]}"; do
     index="$(_build_output_index "$path")" || continue
     [[ "${build_output_existed[$index]}" == "1" && -f "$path" && ! -L "$path" ]] || continue
