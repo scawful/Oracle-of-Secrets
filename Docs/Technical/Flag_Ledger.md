@@ -149,3 +149,15 @@ Allocated from `FreeBlock_Dreams` (`$7EF48F..$7EF490`, 2 bytes) inside the vanil
 | MinishWorld_SecretCache1 | $7EF48F | $40 | Reserved | New-file init ($0CC321) | Discovered Minish secret cache 1 | Core/sram.asm | Reserved bit for future Minish cache |
 | MinishWorld_SecretCache2 | $7EF48F | $80 | Reserved | New-file init ($0CC321) | Discovered Minish secret cache 2 | Core/sram.asm | Reserved bit for future Minish cache |
 | MinishWorldFlags2 | $7EF490 | $FF | Reserved | New-file init ($0CC321) | Reserved second byte for future Minish World quests/caches | Core/sram.asm | Leaves $7EF491..$7EF49E (14 B) free in FreeBlock_Dreams |
+
+## D6 Goron Mines crew flags (2026-12-14)
+
+`D6CrewFlags` (`$7EF448`, `Core/sram.asm`) sits in the checksummed save block (`$7EF000..$7EF4FF`) that new-file init (`$0CC321`) zeroes. Bits 5-7 are free.
+
+| Symbol | Address | Mask | Setter / guard | Cleared by | Meaning | Files | Status / Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| D6Crew_CollapseSeen | $7EF448 | $01 | Foreman (Goron crew subtype 0) in $98, after his solicited line | never | Foreman told Link the crew is trapped | Sprites/NPCs/goron_d6_crew.asm | Set every time the line is heard |
+| D6Crew_F1Rescued | $7EF448 | $02 | Trapped crewman in $87 (Quarry Brakeman, pit island) on his rescue line; chime once | never | Brakeman freed; returns to $98 on next room load | Sprites/NPCs/goron_d6_crew.asm; Dungeons/d6_crew_systems.asm | Unlocks the $87 express lever (bit4) |
+| D6Crew_B1Rescued | $7EF448 | $04 | Trapped crewman in $B8 (Lift Engineer) on his rescue line | never | Lift Engineer freed | Sprites/NPCs/goron_d6_crew.asm | Not placed in any room yet (2026-12-14); payoff undesigned |
+| D6Crew_B2Rescued | $7EF448 | $08 | Trapped crewman in $D7/$D9 (Blast Veteran) on his rescue line | never | Veteran freed | Sprites/NPCs/goron_d6_crew.asm | Placed in $D7 (12,17); payoff planned (B2 recall posts) |
+| D6Crew_ExpressOn | $7EF448 | $10 | D6CrewSystems_ExpressLeverOn: a sword, hammer or Goron punch on the $87 express lever (Mineswitch $AF subtype $1E), only when bit1 is set; else error buzz and no change | D6CrewSystems_ExpressLeverOff (second hit) | Track 3 cart runs 6 px/frame (2x) in $87/$88 while bits $02 and $10 are both set | Dungeons/d6_crew_systems.asm; Sprites/Objects/mineswitch.asm; Masks/goron_mask.asm; Sprites/Objects/minecart.asm | Compiled CPU test Tests/test_d6_express_payoff.py; a stale bit4 without bit1 does nothing |
