@@ -563,7 +563,11 @@ class HeavyLockTest(unittest.TestCase):
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
                 owner = hl.read_owner()
-                if owner and owner.get("child_pid") == child_pid:
+                if (
+                    owner
+                    and owner.get("child_pid") == child_pid
+                    and owner.get("child_pid_start") == child_start
+                ):
                     break
                 time.sleep(0.02)
             self.assertIsNotNone(owner)
@@ -740,6 +744,200 @@ class HeavyLockTest(unittest.TestCase):
             for stream in (proc.stdout, proc.stderr):
                 if stream is not None:
                     stream.close()
+
+    def test_record_run_child_writes_child_pid_before_process_start(self):
+        token = hl.acquire("runner", "order-check")
+        self.assertIsNotNone(token)
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        real_process_start = hl.process_start
+        observed_before_ps: list[tuple[int | None, str | None]] = []
+
+        def spy_process_start(pid: int) -> str | None:
+            if pid == child.pid:
+                owner_now = hl.read_owner() or {}
+                observed_before_ps.append(
+                    (owner_now.get("child_pid"), owner_now.get("child_pid_start"))
+                )
+            return real_process_start(pid)
+
+        try:
+            with patch.object(hl, "process_start", side_effect=spy_process_start):
+                self.assertTrue(hl._record_run_child(token, child))
+            self.assertEqual(observed_before_ps, [(child.pid, None)])
+            owner_after = hl.read_owner()
+            self.assertIsNotNone(owner_after)
+            self.assertEqual(owner_after.get("child_pid"), child.pid)
+            self.assertEqual(owner_after.get("child_pid_start"), real_process_start(child.pid))
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)
+            hl.release(token)
+
+    def test_slot_status_holds_lock_with_child_pid_only_before_start_recorded(self):
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            self.write_owner({
+                "owner": "runner",
+                "token": "x",
+                "pid": dead_pid(),
+                "child_pid": child.pid,
+            })
+            st = hl.status()
+            self.assertEqual(st["state"], "held")
+            self.assertIn(f"child pid {child.pid}", st["reason"])
+            self.assertIsNone(hl.reclaim_if_stale())
+            self.assertIsNone(hl.acquire("competitor", "blocked", wait=0))
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)
+        self.assertEqual(hl.status()["state"], "stale")
+        token = hl.acquire("next", "after-child-exit", wait=0)
+        self.assertIsNotNone(token)
+        self.assertTrue(hl.release(token))
+
+    def test_run_logs_warning_when_record_run_child_fails(self):
+        logs: list[str] = []
+        with patch.object(hl, "_attach_child_owner", return_value=False):
+            rc = hl.run_locked(
+                [sys.executable, "-c", "import time; time.sleep(0.15)"],
+                "runner",
+                "warn-on-record-failure",
+                log=logs.append,
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertTrue(
+            any("warning:" in line and "child pid" in line for line in logs),
+            f"expected child-pid warning in logs, got {logs!r}",
+        )
+
+    def test_run_no_warning_on_normal_fast_child(self):
+        logs: list[str] = []
+        rc = hl.run_locked(["/usr/bin/true"], "runner", "fast-control", log=logs.append)
+        self.assertEqual(rc, 0)
+        self.assertEqual(hl.status()["state"], "free")
+        self.assertEqual(logs, [])
+
+    def test_run_fast_shell_child_sigkill_wrapper_immediately(self):
+        env = self._cli_env()
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--owner",
+                "runner",
+                "--purpose",
+                "fast-shell-sigkill",
+                "--",
+                "/bin/sh",
+                "-c",
+                "echo $$; exec sleep 30",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        child_pid = None
+        child_start = None
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line, "shell child produced no output")
+            child_pid = int(line)
+            os.kill(proc.pid, signal.SIGKILL)
+            self.assertEqual(proc.wait(timeout=10), -signal.SIGKILL)
+            child_start = hl.process_start(child_pid)
+            self.assertIsNotNone(child_start, "shell child should survive wrapper SIGKILL")
+
+            busy = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "acquire",
+                    "--owner",
+                    "competitor",
+                    "--purpose",
+                    "mid-build",
+                    "--wait",
+                    "0",
+                    "--pid",
+                    str(os.getpid()),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            if busy.returncode == 0:
+                subprocess.run(
+                    [sys.executable, str(SCRIPT), "release", "--token", busy.stdout.strip()],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+            self.assertEqual(busy.returncode, 3, "competitor reclaimed lock while fast shell child lived")
+
+            os.kill(child_pid, signal.SIGKILL)
+            reap_deadline = time.monotonic() + 5.0
+            while time.monotonic() < reap_deadline:
+                try:
+                    if hl.process_start(child_pid) != child_start:
+                        break
+                except hl.ProcessInspectionError:
+                    pass
+                time.sleep(0.02)
+            token = hl.acquire("next", "after-shell-child-exit", wait=0)
+            self.assertIsNotNone(token)
+            self.assertTrue(hl.release(token))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            if child_pid is not None and child_start is not None:
+                try:
+                    if hl.process_start(child_pid) == child_start:
+                        os.kill(child_pid, signal.SIGKILL)
+                except (OSError, hl.ProcessInspectionError):
+                    pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+
+    def test_active_slot_pids_respects_child_pid_and_reuse(self):
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            my_start = hl.process_start(os.getpid())
+            child_start = hl.process_start(child.pid)
+            dead = dead_pid()
+            self.write_owner({"owner": "r", "pid": dead, "child_pid": child.pid, "child_pid_start": child_start})
+            self.assertEqual(hl.active_slot_pids(hl.LOCK), {child.pid})
+
+            (hl.LOCK / "owner").write_text(json.dumps({
+                "owner": "r", "pid": os.getpid(), "pid_start": my_start,
+                "child_pid": child.pid, "child_pid_start": child_start,
+            }), encoding="utf-8")
+            self.assertEqual(hl.active_slot_pids(hl.LOCK), {os.getpid(), child.pid})
+
+            (hl.LOCK / "owner").write_text(json.dumps({
+                "owner": "r", "pid": os.getpid(), "pid_start": "Mon Jan  1 00:00:00 2001",
+                "child_pid": child.pid, "child_pid_start": child_start,
+            }), encoding="utf-8")
+            self.assertEqual(hl.active_slot_pids(hl.LOCK), {child.pid})
+
+            (hl.LOCK / "owner").write_text(json.dumps({
+                "owner": "r", "pid": dead,
+                "child_pid": child.pid, "child_pid_start": "Mon Jan  1 00:00:00 2001",
+            }), encoding="utf-8")
+            self.assertEqual(hl.active_slot_pids(hl.LOCK), set())
+
+            (hl.LOCK / "owner").write_text(json.dumps({"owner": "r", "pid": dead, "child_pid": dead}), encoding="utf-8")
+            self.assertEqual(hl.active_slot_pids(hl.LOCK), set())
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)
 
 
 if __name__ == "__main__":

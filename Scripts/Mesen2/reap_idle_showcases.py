@@ -7,6 +7,8 @@ session, and any active `native_session` / headless owner PIDs.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -37,18 +39,58 @@ def parse_etime_seconds(raw: str) -> int:
     return ((days * 24 + hours) * 60 + mins) * 60 + secs
 
 
-def active_lock_pids() -> set[int]:
-    pids: set[int] = set()
+def _load_heavy_lock():
+    mod = sys.modules.get("heavy_lock")
+    if mod is not None and hasattr(mod, "active_slot_pids"):
+        return mod
+    hl_path = Path(__file__).resolve().parents[1] / "Agents" / "heavy_lock.py"
+    if not hl_path.is_file():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("heavy_lock", hl_path)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["heavy_lock"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _default_lock_slot_dirs(hl=None) -> list[Path]:
+    if hl is not None and hasattr(hl, "slot_paths"):
+        dirs: list[Path] = []
+        for lane in ("mesen", "heavy"):
+            dirs.extend(hl.slot_paths(lane))
+        return dirs
+    dirs = []
     for base in (Path("/tmp/oos-mesen-headless.lock"), Path("/tmp/oos-heavy.lock")):
         for suffix in ("", ".1", ".2"):
-            owner = Path(f"{base}{suffix}") / "owner"
-            if owner.is_file():
-                try:
-                    data = json.loads(owner.read_text(encoding="utf-8"))
-                    if isinstance(data.get("pid"), int):
-                        pids.add(data["pid"])
-                except (OSError, json.JSONDecodeError):
-                    pass
+            dirs.append(Path(f"{base}{suffix}"))
+    return dirs
+
+
+def active_lock_pids(lock_dirs: Iterable[Path] | None = None) -> set[int]:
+    """Return live owner PIDs (wrapper `pid` and `child_pid`) holding mesen/heavy slots."""
+    hl = _load_heavy_lock()
+    slots = list(lock_dirs) if lock_dirs is not None else _default_lock_slot_dirs(hl)
+    pids: set[int] = set()
+    for slot_dir in slots:
+        if hl is not None and hasattr(hl, "active_slot_pids"):
+            pids.update(hl.active_slot_pids(slot_dir))
+            continue
+        owner = slot_dir / "owner"
+        if owner.is_file():
+            try:
+                data = json.loads(owner.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    for key in ("pid", "child_pid"):
+                        val = data.get(key)
+                        if type(val) is int and val > 0:
+                            pids.add(val)
+            except (OSError, json.JSONDecodeError):
+                pass
     return pids
 
 

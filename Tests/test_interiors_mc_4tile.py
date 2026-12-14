@@ -25,17 +25,30 @@ WING_PROFILES = {
     "kalyxo_regional_caves_p0e",
     "kalyxo_caves_ice_slate",
     "frostpeak_caves",
+    "frostpeak_caves_p0e",
     "kalyxo_fairy_fountain",
     "graveyard_cavern",
     "lw_houses_timber",
     "lw_ranch_timber",
     "lw_fortune_smith_timber",
+    "lw_fortune_teller_timber",
     "zora_jabu_chambers",
     "goron_storage",
     "triforce_sanctuary",
 }
 
-ABYSS_SHARED_ROOMS = {"01F", "102", "107", "122", "10E", "114", "11E", "124"}
+# Room $01F (Maple's Home) is shared with Eon Abyss without a world="abyss"
+# wall_profiles group, so no Wing kit may claim it.
+ABYSS_UNBOUND_ROOMS = {"01F"}
+# Dual-world shared Kalyxo/Abyss rooms: each has a world="abyss" override in
+# wall_profiles.json (enforced via WallSel_AbyssOnlyRooms when $7EF3CA=$40).
+ABYSS_SHARED_LW_KITS = {
+    "kalyxo_regional_caves": {"124"},
+    "kalyxo_regional_caves_p02": {"114", "11E"},
+    "frostpeak_caves_p0e": {"10E"},
+    "lw_houses_timber": {"102", "107"},
+    "lw_fortune_teller_timber": {"122"},
+}
 
 
 class InteriorsMc4TileTests(unittest.TestCase):
@@ -65,6 +78,15 @@ class InteriorsMc4TileTests(unittest.TestCase):
         wp = json.loads((ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text(encoding="utf-8"))
         by_name = {p["name"]: p for p in wp["profiles"]}
         self.assertEqual(sorted(p["id"] for p in wp["profiles"]), list(range(1, len(wp["profiles"]) + 1)))
+        abyss_groups = [g for g in wp["groups"] if g["name"].startswith("abyss_gbc_")]
+        self.assertEqual(len(abyss_groups), 11)
+        abyss_permanent_rooms = {
+            r.upper() for g in abyss_groups if g.get("world") is None for r in g["rooms"]
+        }
+        abyss_shared_rooms = {
+            r.upper() for g in abyss_groups if g.get("world") == "abyss" for r in g["rooms"]
+        }
+        self.assertEqual(abyss_shared_rooms, set().union(*ABYSS_SHARED_LW_KITS.values()))
 
         for pname in WING_PROFILES:
             self.assertIn(pname, by_name, f"Missing profile {pname}")
@@ -73,7 +95,17 @@ class InteriorsMc4TileTests(unittest.TestCase):
             kit = json.loads((ROOT / f"Dungeons/Data/kits/{kname}.kit.json").read_text(encoding="utf-8"))
             self.assertEqual(kit["profile"], pname)
             self.assertIsNone(kit.get("private_row"), f"{kname} must not consume a private_row")
-            self.assertEqual(set(kit["rooms"]) & ABYSS_SHARED_ROOMS, set(), f"{kname} claims Abyss shared room")
+            kit_rooms = {r.upper() for r in kit["rooms"]}
+            self.assertEqual(
+                kit_rooms & (abyss_permanent_rooms | ABYSS_UNBOUND_ROOMS),
+                set(),
+                f"{kname} claims permanent/unbound Abyss room",
+            )
+            self.assertEqual(
+                kit_rooms & abyss_shared_rooms,
+                ABYSS_SHARED_LW_KITS.get(pname, set()),
+                f"{kname} Abyss-shared rooms drifted from dual-world contract",
+            )
 
             words_doc = json.loads((ROOT / f"Dungeons/Data/wall_profiles/{p['words']}").read_text(encoding="utf-8"))
             self.assertIn(words_doc["profile"], {pname, p["words"].removesuffix(".words.json")})
@@ -84,17 +116,16 @@ class InteriorsMc4TileTests(unittest.TestCase):
                 self.assertIn(cid, gwp.CLASSES)
                 self.assertEqual(len(words), gwp.span_words(cid))
 
-        abyss_groups = [g for g in wp["groups"] if g["name"].startswith("abyss_gbc_")]
-        self.assertEqual(len(abyss_groups), 11)
-        abyss_permanent_rooms = {
-            r.upper() for g in abyss_groups if g.get("world") is None for r in g["rooms"]
-        }
         wing_group_names = (WING_PROFILES - {"hos_timber_a"}) | {"hall_of_secrets_timber"}
         for g in wp["groups"]:
             if g["name"] in wing_group_names:
                 self.assertIsNone(g.get("world"))
-                self.assertEqual(set(g["rooms"]) & abyss_permanent_rooms, set())
-                self.assertEqual(set(g["rooms"]) & ABYSS_SHARED_ROOMS, set())
+                group_rooms = {r.upper() for r in g["rooms"]}
+                self.assertEqual(group_rooms & (abyss_permanent_rooms | ABYSS_UNBOUND_ROOMS), set())
+                self.assertEqual(
+                    group_rooms & abyss_shared_rooms,
+                    ABYSS_SHARED_LW_KITS.get(g["profile"], set()),
+                )
 
     def test_wing_slot_and_slice_budgets(self) -> None:
         # Wing 1: HoS Slot 1 ($01) walls + Bank $45
@@ -132,7 +163,20 @@ class InteriorsMc4TileTests(unittest.TestCase):
         for ch in lw["in_place"]:
             val = int(ch, 16)
             self.assertTrue(0x040 <= val < 0x0C0, f"lw_houses_timber char {ch} outside Slots 1/2")
-        for sib in ("lw_ranch_timber", "lw_fortune_smith_timber", "lw_fortune_teller_timber"):
+        # Ranch ($A1) shares LW Houses Slots 1/2 & D7 Slot 6 via sync_streams, plus its
+        # own Slot 5 remap ($23 -> Bank $FE $FEF600..$FEFFFF, shared with room $14D).
+        ranch = json.loads((ROOT / "Dungeons/Data/kits/lw_ranch_timber.kit.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            [(s["slot"], s["remap_from"], s.get("stream_bank")) for s in ranch["sheets"]],
+            [(5, "0x23", "0xFE")],
+        )
+        self.assertTrue(ranch["sync_streams"])
+        fe_streams = [
+            ROOT / "Dungeons/Data/kits/lw_ranch_timber.slot5.lz2",
+            ROOT / "Dungeons/Data/kits/minish_canopy_house.room14D.slot5.lz2",
+        ]
+        self.assertLessEqual(sum(path.stat().st_size for path in fe_streams), 0xA00)
+        for sib in ("lw_fortune_smith_timber", "lw_fortune_teller_timber"):
             sd = json.loads((ROOT / f"Dungeons/Data/kits/{sib}.kit.json").read_text(encoding="utf-8"))
             self.assertEqual(sd["sheets"], [])
             self.assertTrue(sd["sync_streams"])
@@ -191,6 +235,9 @@ class InteriorsMc4TileTests(unittest.TestCase):
         sel = (ROOT / "Dungeons/wall_profile_selector.asm").read_text(encoding="utf-8")
         self.assertIn(".check_abyss_sanctuary", sel)
         self.assertIn(".check_abyss_sanctuary_hdr", sel)
+        self.assertIn(".abyss_scan", sel)
+        self.assertIn(".hdr_abyss_scan", sel)
+        self.assertIn("WallSel_AbyssOnlyRooms", sel)
         self.assertIn(".skip_sync_tt", sel)
 
     def test_yaze_editable_manifest_interiors_present(self) -> None:
