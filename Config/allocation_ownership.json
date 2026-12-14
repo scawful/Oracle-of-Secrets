@@ -811,6 +811,10 @@
       "source_set": "shared",
       "path": "Sprites/NPCs/maple_event.asm"
     },
+    "shared:Sprites/Enemies/castle_darknut.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/castle_darknut.asm"
+    },
     "shared:Core/act3_dialogue_pack.asm": {
       "source_set": "shared",
       "path": "Core/act3_dialogue_pack.asm"
@@ -8241,6 +8245,30 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "MapleEvent_VramState",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "castle_darknut_wram_7f5a89",
+      "owner": "Kalyxo Castle ($70/$71) Darknut full-size pose NMI upload window state ($7F5A89-$7F5A8F)",
+      "space": "wram",
+      "base": 8346249,
+      "size": 7,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 7-byte Castle Darknut double-buffered OBJ pose state ($7F5A89..$7F5A8F: CastleLive[2], CastleSpare, CastlePending, CastleStage, CastleActor, CastleSeen).",
+      "reset": "Reset via CastleFull_Reset on room entry or WindTribe_VramState != $FE.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Sprites/Enemies/castle_darknut.asm"
+      ],
+      "anchors": [
+        "CastleLive    = $7F5A89",
+        "CastleSeen    = $7F5A8F"
+      ],
+      "binding": {
+        "source": "shared:Sprites/Enemies/castle_darknut.asm",
+        "symbol": "CastleLive",
         "bank00_mirror": false
       }
     },

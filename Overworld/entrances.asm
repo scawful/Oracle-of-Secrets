@@ -32,6 +32,9 @@ Overworld_UseEntranceEntry:
 Overworld_UseEntrance:
 {
   REP #$31
+  LDA.w $040A : CMP.w #$001E : BNE .terrain
+    JSL TravelDest_VisitZoraApproach
+  .terrain
 
   LDA.b $20 : CLC : ADC.w #$0007 : STA.b $00
   SEC : SBC.w $0708 : AND.w $070A

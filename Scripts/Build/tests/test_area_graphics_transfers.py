@@ -59,6 +59,92 @@ def _write_preview_project(root: Path, *, parent_map: int, metadata_doc: dict,
     return source_root
 
 
+class PhysicalPageDisplayTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.source = root / "compiler-source"
+        self.source.mkdir()
+        (root / "project.yaze").write_text("[files]\noverworld_graphics_preview=preview.json\n")
+        self.manifest = root / "preview.json"
+        self.rule = dict(parent_map=176, page=176, tile16=2, source_words=[1, 2, 3, 4],
+                         donor_tile16=1, donor_source_words=[5, 6, 7, 8], transform="mirror_x")
+        self.area = dict(parent_map_id=176, maps=[176, 177], remaps=[], overlay_remaps=[])
+        for page in self.area['maps']:
+            for tile, raw, packed in [(2, [1, 2, 3, 4], [11, 12, 13, 14]),
+                                      (1, [5, 6, 7, 8], [0xC001, 0x8002, 0x63FF, 0x2004])]:
+                for q in (2, 3, 1, 0):
+                    row = dict(map_id=page, tile16_id=tile, quadrant=q,
+                               source_word=raw[q], target_word=packed[q])
+                    self.area['remaps'].append(row)
+                    self.area['overlay_remaps'].append(dict(row, overlay_map_id=0x9F))
+
+    def read(self, entries, version=1):
+        self.manifest.write_text(json.dumps(dict(schema_version=version, areas=[],
+                                                 physical_page_display_words=entries)))
+        return agt.physical_page_display_words(self.source)
+
+    def test_guarded_mirror_is_local_after_packing_without_dma(self):
+        rules = self.read([self.rule])
+        self.assertEqual(agt.resident_characters(self.source), {})
+        self.assertEqual(agt.resident_metadata(self.source), {})
+        expected = json.loads(json.dumps(self.area))
+        for row in expected['remaps']:
+            if row['map_id'] == 176 and row['tile16_id'] == 2:
+                row['target_word'] = [0xC002, 0x8001, 0x6004, 0x23FF][row['quadrant']]
+        sor._apply_physical_page_display([self.area], rules, {}, {}, set())
+        self.assertEqual(self.area, expected)
+
+    def test_rejects_malformed_rules_and_chains(self):
+        for change in (dict(page=127), dict(parent_map=192), dict(donor_tile16=-1),
+                       dict(tile16=4096), dict(page=True), dict(donor_tile16=1.0),
+                       dict(source_words=[1, 2, 3]), dict(source_words=[1, 2, 3, True]),
+                       dict(donor_source_words=[0, 1, 2, 65536]), dict(unknown=3),
+                       dict(transform='mirror_y'), dict(donor_tile16=2)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.read([dict(self.rule, **change)])
+        for bad in (None, {}, [None], [{}], [self.rule] * 2,
+                    [self.rule, dict(self.rule, tile16=1, donor_tile16=3)]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.read(bad)
+        with self.assertRaises(ValueError):
+            self.read([self.rule], version=2)
+
+    def test_stale_or_unbound_second_rule_leaves_first_unmodified(self):
+        before = json.loads(json.dumps(self.area))
+        for change in (dict(parent_map=177), dict(page=178), dict(tile16=3),
+                       dict(donor_tile16=3), dict(source_words=[0] * 4),
+                       dict(donor_source_words=[0] * 4)):
+            second = dict(self.rule, page=177)
+            second.update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                rules = self.read([self.rule, second])
+                sor._apply_physical_page_display([self.area], rules, {}, {}, set())
+            self.assertEqual(self.area, before)
+
+    def test_conflicting_display_owners_are_rejected(self):
+        for tile in (1, 2):
+            for metadata, legacy, art in (
+                    ({176: {'display_words': {tile: [0] * 4}}}, {}, set()),
+                    ({}, {176: {'tiles': {(176, tile, 3): ()}}}, set()),
+                    ({}, {}, {(176, tile)})):
+                with self.assertRaisesRegex(ValueError, 'CONFLICTING_DISPLAY_WORDS'):
+                    sor._apply_physical_page_display([self.area], [self.rule], metadata, legacy, art)
+
+    def test_preview_only_area_display_is_still_a_conflict(self):
+        self.read([self.rule])
+        document = json.loads(self.manifest.read_text())
+        document['areas'] = [dict(parent_map=176, metadata_path='metadata.json')]
+        self.manifest.write_text(json.dumps(document))
+        meta = self.manifest.with_name('metadata.json')
+        meta.write_text(json.dumps({'display_words': {'3': [0, 0, 0, 0]}}))
+        self.assertEqual(agt.physical_page_display_words(self.source), [self.rule])
+        meta.write_text(json.dumps({'display_words': {'1': [0, 0, 0, 0]}}))
+        with self.assertRaisesRegex(ValueError, 'Conflicting area'):
+            agt.physical_page_display_words(self.source)
+
+
 class ResidentAnimationMetadataTests(unittest.TestCase):
     def test_decodes_animation_slots_and_frame_payloads(self) -> None:
         # Two slots (448, 451) across 3 frames; mix dict payload_hex and raw hex string

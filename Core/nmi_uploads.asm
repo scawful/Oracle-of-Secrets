@@ -169,7 +169,11 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
   .try_wind_tribe
     if defined("WIND_TRIBE_NMI_UPLOAD")
       LDA.l WindTribe_VramState : BPL +
+if defined("CASTLE_DARKNUT_LAYOUT")
+        JSL CastleFull_OrWindTribe_Nmi|$800000
+else
         JSL WindTribe_NmiUpload|$800000
+endif
         BCS .done_custom_dma
       +
     endif

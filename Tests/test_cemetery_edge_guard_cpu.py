@@ -71,7 +71,7 @@ class CemeteryEdgeGuardTests(unittest.TestCase):
     def test_reported_route_areas_do_not_grant_unrelated_travel_pins(self):
         # Controlled zero-mask fixtures, not a claim about the tester's save.
         for area, light, special in ((0x0F, 0, 0), (0x07, 0, 0),
-                                     (0x81, 0, 1), (0x1E, 0x10, 0),
+                                     (0x81, 0, 1), (0x1E, 0, 0),
                                      (0x38, 0x20, 0)):
             with self.subTest(area=area):
                 m = CpuMachine(self.lib, self.rom, self.labels)
@@ -81,6 +81,26 @@ class CemeteryEdgeGuardTests(unittest.TestCase):
                           p=0x30, db=9,
                           stop_addrs={resolve_sym(self.labels, "CheckIfNight")})
                     self.assertEqual((m.get(0x7EF412), m.get(0x7EF438)), (light, special))
+                    self.assertFalse(m.bad_writes)
+                    self.assertFalse(m.mmio_writes)
+                finally:
+                    m.close()
+
+
+    def test_zora_forecourt_visit_during_ordinary_movement(self):
+        for x, y, expected in ((0x0C3F, 0x0890, 0), (3880, 1680, 0x10),
+                               (3879, 1608, 0x10), (3893, 1845, 0)):
+            with self.subTest(x=x, y=y):
+                m = CpuMachine(self.lib, self.rom, self.labels)
+                try:
+                    m.word(0x40A, 0x001E)
+                    m.word(0x10, 0x0009)
+                    m.word(0x22, x)
+                    m.word(0x20, y)
+                    m.run(resolve_sym(self.labels, "Overworld_UseEntrance"),
+                          p=0x30, db=0x34,
+                          stop_addrs={resolve_sym(self.labels, "Overworld_UseEntrance_terrain")})
+                    self.assertEqual(m.get(0x7EF412), expected)
                     self.assertFalse(m.bad_writes)
                     self.assertFalse(m.mmio_writes)
                 finally:

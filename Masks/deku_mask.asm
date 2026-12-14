@@ -550,6 +550,7 @@ DekuHover_TileBehavior_DeepWater:
   LDA.b DekuFloating : AND.w #$00FF : BNE .skip
   .chk_water_hop
 if defined("FORM_ABILITIES_DEFINED")
+  JSR DekuWater_AtSwimStair : BCS .vanilla
   JSL DekuWater_CheckHopSuppress|$800000 : BCS .skip
 endif
   .vanilla
@@ -557,6 +558,40 @@ endif
   TSB.w $0341
   .skip
   RTL
+}
+
+; Native swim stairs use a short upper-plane $08 strip before the floor
+; resumes. Preserve the water-entry hop there: a Deku skip would carry the
+; walker past the strip on the wrong plane. $BD is the actual tile offset
+; from indoor TileDetect_Execute. A lower $0A ladder is within two rows
+; of the first and second strip rows. Ordinary water keeps its five skips.
+; Room $038 only. M16/X16 on entry and exit. C=1 for the swim-stair strip.
+DekuWater_AtSwimStair:
+{
+  LDA.b $A0 : CMP.w #$0038 : BNE .ordinary
+  SEP #$20
+  LDA.w !CurrentMask : CMP.b #$01 : BNE .ordinary
+  LDA.b $1B : BEQ .ordinary
+  LDA.b $EE : BNE .ordinary
+  PHX
+  LDX.b $BD
+  LDA.l $7F3000,X : CMP.b #$08 : BNE .not_stair
+  CPX.w #$0040 : BCC .south
+  LDA.l $7F2FC0,X : CMP.b #$0A : BEQ .stair
+  CPX.w #$0080 : BCC .south
+  LDA.l $7F2F80,X : CMP.b #$0A : BEQ .stair
+.south
+  CPX.w #$0FC0 : BCS .not_stair
+  LDA.l $7F3040,X : CMP.b #$0A : BEQ .stair
+  CPX.w #$0F80 : BCS .not_stair
+  LDA.l $7F3080,X : CMP.b #$0A : BEQ .stair
+.not_stair
+  PLX
+.ordinary
+  REP #$20 : CLC : RTS
+.stair
+  PLX
+  REP #$20 : SEC : RTS
 }
 
 ; TileBehavior_SpikeFloor ($07DDCF) hook — M=16, X=16, DBR=$07.

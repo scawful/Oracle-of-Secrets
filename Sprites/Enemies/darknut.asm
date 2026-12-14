@@ -656,9 +656,14 @@ if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   .not_abyss_pal
 endif
 
+if defined("CASTLE_DARKNUT_LAYOUT")
+  ; Keep the original six-byte footprint and all subsequent entry points.
+  JMP.w CastleDarknut_SelectLayout : NOP #3
+else
   PHX
   LDX DarknutDrawTileCounts, Y ;amount of tiles -1
   LDY.b #$00
+endif
   .nextTile
 
   PHX ; Save current Tile Index?
