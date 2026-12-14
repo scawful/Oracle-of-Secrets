@@ -138,6 +138,15 @@ D6CartCircuit_Recall:
   CMP.w #$0030 : BCS .next
   LDA.b $20 : SEC : SBC.w .Docks+10,Y : CLC : ADC.w #$0020
   CMP.w #$0040 : BCS .next
+  ; The A-call posts wake with the Blast Veteran ($D7 rescue, D6CrewFlags
+  ; bit3): before that the post refuses with the error buzz and the cart
+  ; stays where it is.
+  SEP #$20
+  LDA.l D6CrewFlags : AND.b #!D6Crew_B2Rescued : BNE .armed
+  LDA.b #$3C : STA.w $012E
+  RTS
+  .armed
+  REP #$20
   LDA.w .Docks,Y : STA.b $02
   LDA.w .Docks+4,Y : STA.b $04
   LDA.w .Docks+6,Y : STA.b $06

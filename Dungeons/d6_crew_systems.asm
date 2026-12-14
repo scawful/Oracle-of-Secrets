@@ -34,6 +34,30 @@ D6CrewSystems_ExpressActive:
 }
 
 ; ------------------------------------------------------------------------------
+; Channel 5 is the Lift Engineer's bridge track (decisions.org D6 Option 3
+; crewman 2; WAVE3 "forge channel 5"). A SwitchTrack ($B0) of subtype 5 sits
+; on its switch tile in the OFF position until the Engineer is freed in $B9
+; (D6CrewFlags bit2), then it points the way on. There is no lever on this
+; channel: the rescue is the lever, and the flag is saved, so every room load
+; (stairs, death, Save & Quit) restores it. Called from the switch-track prep.
+; In: X = slot (preserved). M8 on entry/exit. Clobbers A, Y preserved.
+; ------------------------------------------------------------------------------
+D6CrewSystems_EngineerChannelSync:
+{
+  PHP
+  SEP #$20
+  LDA.l D6CrewFlags : AND.b #!D6Crew_B1Rescued : BEQ .off
+  LDA.b #$01
+  BRA .store
+.off
+  LDA.b #$00
+.store
+  STA.l $7E0245 ; SwitchRam+5 (SwitchRam = $7E0240)
+  PLP
+  RTL
+}
+
+; ------------------------------------------------------------------------------
 ; Express lever prep: the lever's action and frame follow bit4.
 ; In: X = slot. Out: SprAction/SprFrame = 2/0 (off) or 3/1 (on). M=8 on exit.
 ; ------------------------------------------------------------------------------

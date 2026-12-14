@@ -1327,8 +1327,8 @@ class GoronVillagerCastTests(unittest.TestCase):
             self.assertEqual(h.msg_log, [])
             self.assertEqual(h.get(D6_CREW_FLAGS), bit)
 
-        # $87 Quarry Brakeman and $B8 Lift Engineer: rescue sets their bits.
-        for room, bit in ((0x87, 0x02), (0xB8, 0x04)):
+        # $87 Quarry Brakeman and $B9 Lift Engineer: rescue sets their bits.
+        for room, bit in ((0x87, 0x02), (0xB9, 0x04)):
             h = self.make_h()
             for addr, val in ((0x10, 0x07), (0x1B, 0x01), (0xA1, 0x00), (0xA0, room),
                               (0x048F, 0x00), (0x048E, room), (WORLDFLAG, 0x00),

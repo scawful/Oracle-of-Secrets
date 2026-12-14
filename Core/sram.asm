@@ -1111,7 +1111,7 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
 D6CrewFlags               = $7EF448
   !D6Crew_CollapseSeen    = $01 ; Foreman in $98 told Link the crew is trapped
   !D6Crew_F1Rescued       = $02 ; Quarry Brakeman freed in $87 -> hub lever ch3
-  !D6Crew_B1Rescued       = $04 ; Lift Engineer freed in $B8
+  !D6Crew_B1Rescued       = $04 ; Lift Engineer freed in $B9
   !D6Crew_B2Rescued       = $08 ; Blast Veteran freed in $D7
   !D6Crew_ExpressOn       = $10 ; $87 express lever engaged (needs bit1): Track 3 runs fast
 !D6ExpressLever_Subtype   = $1E ; Mineswitch subtype for that lever (not a SwitchRam channel; low bits 7 = overlord)
