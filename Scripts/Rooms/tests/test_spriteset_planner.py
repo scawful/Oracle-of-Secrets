@@ -93,18 +93,41 @@ class TestSpritesetPlannerRealRooms(unittest.TestCase):
         self.rom_builder = _build_five_real_rooms_rom()
         self.rom_bytes = bytes(self.rom_builder.rom)
 
-    def test_real_room_1_000a_catalog_gap_helmet_chuchu_and_puffstool(self) -> None:
-        # 0x05 HelmetChuchu (Slot 0: 0xB0/0xB1) + 0xB1 Puffstool (Slot 3: 0xAE/0xC3)
-        # Orthogonal slots -> 0 intrinsic conflicts, but NO existing dungeon spriteset loads both.
+    def test_real_room_1_000a_helmet_chuchu_and_puffstool_host_found(self) -> None:
+        # 0x05 HelmetChuchu (Slot 0: 0xB0/0xB1) + 0xB1 Puffstool (dynamic_vram Slot 3 $C0-$DF).
         plan = sp.plan_spritesets(
             [],
             room_id=0x000A,
             rom=self.rom_bytes,
             root=REPO_ROOT,
         )
+        self.assertEqual(plan["status"], "HOST_FOUND")
+        self.assertFalse(plan["context"]["current_compatible"])
+        self.assertTrue(plan["intrinsic_analysis"]["intrinsically_compatible"])
+        self.assertEqual(plan["intrinsic_analysis"]["smallest_intrinsic_conflicts"], [])
+        self.assertEqual(
+            plan["intrinsic_analysis"]["required_slot_sheets"]["slot_0"],
+            ["0xB0", "0xB1"],
+        )
+        self.assertEqual(plan["intrinsic_analysis"]["required_slot_sheets"]["slot_3"], "<any>")
+        req_b1 = next(r for r in plan["requested_sprites"] if r["id"] == "0xB1")
+        self.assertEqual(req_b1["kind"], "dynamic_vram")
+        self.assertEqual(req_b1["vram_slots"], [3])
+        self.assertEqual(req_b1["sub_slot_tiles"], 32)
+        compat_ids = [h["spriteset_id"] for h in plan["compatible_spritesets"]]
+        self.assertIn("0x35", compat_ids)
+
+    def test_catalog_gap_orthogonal_static_slots_unbacked(self) -> None:
+        # 0x05 HelmetChuchu (Slot 0: 0xB0/0xB1) + 0xB2 WindmillGuy (Slot 3: 0xAB)
+        # Orthogonal static slots -> 0 intrinsic conflicts, no dungeon spriteset loads both.
+        plan = sp.plan_spritesets(
+            ["0x05", "0xB2"],
+            scope="dungeon",
+            rom=self.rom_bytes,
+            root=REPO_ROOT,
+        )
         self.assertEqual(plan["status"], "CATALOG_GAP")
         self.assertEqual(plan["compatible_spritesets"], [])
-        self.assertFalse(plan["context"]["current_compatible"])
         self.assertTrue(plan["intrinsic_analysis"]["intrinsically_compatible"])
         self.assertEqual(plan["intrinsic_analysis"]["smallest_intrinsic_conflicts"], [])
         self.assertEqual(
@@ -113,10 +136,8 @@ class TestSpritesetPlannerRealRooms(unittest.TestCase):
         )
         self.assertEqual(
             plan["intrinsic_analysis"]["required_slot_sheets"]["slot_3"],
-            ["0xAE", "0xC3"],
+            ["0xAB"],
         )
-        # Nearest existing dungeon spriteset ss=0x35 (blockset 0x75) satisfies 0x05 in Slot 0 (0xB0)
-        # leaving only 1 unsatisfied sprite (0xB1 Puffstool on Slot 3).
         closest_ids = [c["spriteset_id"] for c in plan["closest_existing_spritesets"]]
         self.assertIn("0x35", closest_ids)
 

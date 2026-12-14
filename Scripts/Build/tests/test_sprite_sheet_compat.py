@@ -520,6 +520,115 @@ class TestSpriteSheetCompat(unittest.TestCase):
         self.assertFalse(spec["present"])
         self.assertEqual(cssc.validate_weather_swaps(spec, []), [])
 
+    def test_l604_spark_slot0_no_deku_baba_collision_and_slot0_mismatch(self):
+        rom = SyntheticRomBuilder()
+        # Control: Room $007E has DekuBaba ($86, Slot 2 NMI) + Sparks ($5B/$5C, Slot 0 $92).
+        rom.set_spriteset(0x59, [0x92, 0x93, 0x9A, 0xC5])
+        rom.set_room(0x007E, 0x19, [(8, 8, 0x86), (12, 12, 0x5B), (16, 16, 0x5C)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(report["dungeon_runtime_vram_collisions"], [])
+        self.assertEqual(report["dungeon_sheet_mismatches"], [])
+
+        # Failing example: Slot 0 lacks $92 even though Slot 2 has $9A -> both Sparks must fail on Slot 0.
+        rom.set_spriteset(0x59, [0xBE, 0x93, 0x9A, 0xC5])
+        report2 = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        got = {
+            (m["sprite_id"], m["required_slot"], tuple(m["expected_sheets"]))
+            for m in report2["dungeon_sheet_mismatches"]
+        }
+        self.assertEqual(got, {("0x5B", 0, ("0x92",)), ("0x5C", 0, ("0x92",))})
+
+    def test_l604_puffstool_dynamic_vram_and_d8_pipe_exempt(self):
+        rom = SyntheticRomBuilder()
+        # Control 1: Puffstool ($B1, Slot 3 low half $C0-$DF) coexists cleanly with $1E/$8A ($E4-$F9).
+        rom.set_spriteset(0x53, [0xB0, 0x80, 0x98, 0xC5])
+        rom.set_room(0x000A, 0x13, [(6, 7, 0x05), (9, 8, 0xB1), (12, 12, 0x1E), (16, 16, 0x8A)])
+        # Control 2: D8 pipe room $00A6 routes $B0/$B1 to vanilla invisible pipes (exempt, no VRAM DMA).
+        rom.set_spriteset(0x54, [0x92, 0x80, 0x9C, 0xAB])
+        rom.set_room(0x00A6, 0x14, [(4, 4, 0xB0), (8, 8, 0xB1), (12, 12, 0xB2)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(report["dungeon_sheet_mismatches"], [])
+        self.assertEqual(report["dungeon_runtime_vram_collisions"], [])
+
+        # Failing example: non-pipe room $00A8 flags $B0 missing Slot 1 $82 AND $B1 overwriting $B2 Slot 3.
+        rom.set_room(0x00A8, 0x14, [(4, 4, 0xB0), (8, 8, 0xB1), (12, 12, 0xB2)])
+        report2 = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(
+            [(m["room_id"], m["sprite_id"], m["required_slot"]) for m in report2["dungeon_sheet_mismatches"]],
+            [("0x00A8", "0xB0", 1)],
+        )
+        self.assertEqual(
+            [
+                (c["room_id"], c["trigger_sprite"], c["victim_sprite_id"], c["colliding_slot"])
+                for c in report2["dungeon_runtime_vram_collisions"]
+            ],
+            [("0x00A8", "0xB1", "0xB2", 3)],
+        )
+
+    def test_l604_church_priest_0x11a_and_seazora_0x11e_0x145_overrides(self):
+        rom = SyntheticRomBuilder()
+        rom.set_spriteset(0x55, [0xC4, 0x80, 0x8B, 0xC3])
+        # Control: $011A Priest (ChurchCast Slot 1) and $011E EonJabu sparkle are exempt from static slots.
+        rom.set_room(0x011A, 0x15, [(8, 8, 0x16)])
+        rom.set_room(0x011E, 0x15, [(12, 12, 0xB8)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(report["dungeon_sheet_mismatches"], [])
+
+        # Control: OOSR-v2 Sea Zora Hall ($0145) uses SeaZoraCast Slot 1 dynamic VRAM.
+        self.assertIsNone(cssc._check_sprite_rule(0xB8, [0x92, 0x80, 0x9A, 0xC6], "dungeon", context_id=0x0145))
+        dyn_145 = cssc._resolve_active_dynamic_vram(0xB8, "dungeon", context_id=0x0145)
+        self.assertIsNotNone(dyn_145)
+        self.assertEqual(dyn_145["vram_slots"], {1})
+
+        # Failing example: non-overridden room $0106 still flags missing Slot 0 ($16) and Slot 3 ($B8).
+        rom.set_room(0x0106, 0x15, [(8, 8, 0x16), (12, 12, 0xB8)])
+        report2 = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(
+            {(m["room_id"], m["sprite_id"], m["required_slot"]) for m in report2["dungeon_sheet_mismatches"]},
+            {("0x0106", "0x16", 0), ("0x0106", "0xB8", 3)},
+        )
+
+    def test_l604_spikeblock_slot3_primary_catches_0x138_and_0x13d(self):
+        rom = SyntheticRomBuilder(enable_oosr=True)
+        rom.set_spriteset(0x45, [0xBE, 0x80, 0xBD, 0xCD])  # $0138: Slot 3 = $CD (bad)
+        rom.set_spriteset(0x41, [0xB9, 0xBC, 0x8F, 0xC5])  # $013C: Slot 3 = $C5 (good control)
+        rom.set_spriteset(0x46, [0xB0, 0x80, 0x8B, 0xC3])  # $013D: Slot 3 = $C3 (bad)
+        rom.set_room(0x0138, 0x05, [(18, 14, 0x8A)])
+        rom.set_room(0x013C, 0x01, [(12, 20, 0x8A)])
+        rom.set_room(0x013D, 0x06, [(10, 12, 0x8A)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        got = {
+            (m["room_id"], m["sprite_id"], m["required_slot"], tuple(m["expected_sheets"]))
+            for m in report["dungeon_sheet_mismatches"]
+        }
+        self.assertEqual(
+            got,
+            {
+                ("0x0138", "0x8A", 3, ("0xC5", "0xC6")),
+                ("0x013D", "0x8A", 3, ("0xC5", "0xC6")),
+            },
+        )
+
+    def test_l604_spikeblock_frame0_disjoint_from_cheepcheep_upload_in_0035(self):
+        # SpikeBlock never changes $0DC0, so it draws only Class $42 frame 0 = $E6
+        # (usdasm bank_06.asm:17221,17549); $E8 is the Hoarder's second frame.
+        self.assertEqual(cssc.SPRITE_SPECIFIC_TILES[(0x8A, 3)], {0xE6, 0xE7, 0xF6, 0xF7})
+        rom = SyntheticRomBuilder()
+        rom.set_spriteset(0x51, [0x92, 0x93, 0x95, 0xC6])
+        # Control: r4 D4 Room $0035 roster. Cheep-Cheep stage writes $E8-$EB/$F8-$FB,
+        # Blooper stage $C8-$CB/$D8-$DB; neither touches SpikeBlock $E6 or PegSwitch $E4.
+        rom.set_room(0x0035, 0x11, [(20, 11, 0x8A), (10, 15, 0x1E), (27, 19, 0xAB)])
+        # Failing example: a whole-slot Slot 3 writer (Wolfos_ApplyGraphics) still hits SpikeBlock.
+        rom.set_room(0x0036, 0x11, [(20, 11, 0x8A), (8, 8, 0xA9)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        cols = report["dungeon_runtime_vram_collisions"]
+        self.assertEqual([c for c in cols if c["room_id"] == "0x0035"], [])
+        self.assertIn(
+            ("0xA9", "0x8A", 3),
+            {(c["trigger_sprite"], c["victim_sprite_id"], c["colliding_slot"])
+             for c in cols if c["room_id"] == "0x0036"},
+        )
+
     def test_abyss_underwater_maps_exempt_seabed_floor_and_keep_solid_and_land_guards(self):
         # Example (fails before exemption): OW $7D ph2 SeaUrchins at (11,16) and (11,19)
         # plus strict water enemy 0xAB on OW $70 ph1 over seabed floor [0x00]*4.
