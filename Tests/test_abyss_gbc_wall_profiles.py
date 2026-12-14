@@ -3,11 +3,12 @@
 
 Verifies:
 1. gen_wall_profiles.py build --check passes with zero drift.
-2. All 46 Abyss-exclusive rooms in Dungeons/Data/abyss_gbc/styles.json bind to
-   their floor-matched words-only single-course GBC wall profile (profiles 4-7),
-   while the 7 shared Kalyxo/Abyss rooms ($102/$107/$10E/$114/$11E/$122/$124)
-   bind in WallSel_AbyssOnlyRooms. In the Light World, shared caves $114/$11E/$124
-   draw their Kalyxo cave kit (2026-11-30); the rest and Archery ($111) stay vanilla.
+2. All 47 Abyss-exclusive single-course rooms in Dungeons/Data/abyss_gbc/styles.json
+   (including Maple's Home $01F) bind to their floor-matched words-only GBC wall
+   profile (profiles 4-7), while the 7 shared Kalyxo/Abyss rooms
+   ($102/$107/$10E/$114/$11E/$122/$124) bind in WallSel_AbyssOnlyRooms.
+   Remaining styled rooms ($000/$010 finale, $0AC ASM-forced volcanic, $130-$134
+   Jabu, $14B stub, $14C Maku, $14D Minish kit) are explicitly partitioned.
 3. Zero corrupted Abyss GBC chars ($091 unremapped, $093/$09E corner-corrupted)
    appear in top walls or corners ($001/$002/$061/$062/$100-$107).
 4. Collision invariants hold for straight walls, corners, lower-wall ledges
@@ -59,16 +60,30 @@ SHARED_LW_KIT_ROOMS = {
     0x122: "lw_fortune_teller_timber",
 }
 SHARED_LW_VANILLA_ROOMS = tuple(r for r in SHARED_KALYXO_ABYSS_ROOMS if r not in SHARED_LW_KIT_ROOMS)
-# Rooms in no wall-profile group; $104/$111/$001/$0FF gained LW kits earlier,
-# and Wind Tribe rooms $13B (a059cbf13) and $13F (2da2500bd) bind to d8_aether_sandstone.
-UNBOUND_ROOMS = (0x01F,)
+# Styled Abyss rooms that are still missing a wall-profile binding (none once
+# Maple's Home $01F joined abyss_gbc_houses).
+UNBOUND_ROOMS = ()
+# Unstyled, ungrouped control room for vanilla fallback coverage in both worlds.
+UNBOUND_CONTROL_ROOMS = (0x129,)
 LW_KIT_BOUND_ROOMS = {
     0x13B: "d8_aether_sandstone",
     0x13F: "d8_aether_sandstone",
 }
-# Ganon finale chamber ($000) & approach ($010) intentionally keep full 32px
-# double-course ALTTP citadel wall grammar (profile 0) with custom GBC sheets.
+# Ganon finale chamber ($000) & approach ($010) bind to triforce_sanctuary in LW
+# (8e66be1f2) and bypass WallSel at $7EF3CA == $40 (wall_profile_selector.asm)
+# to keep full 32px double-course ALTTP citadel walls with custom GBC sheets.
 FULL_WALL_ABYSS_ROOMS = (0x000, 0x010)
+# Non-table-bound styled rooms in styles.json (row450 audit):
+# - $0AC: LW glacia_frozen_timber; wall_profile_selector.asm forces abyss_gbc_ee_p5 in Abyss (e40d23bdd)
+# - $14D: Minish canopy house kit profile minish_canopy_house (a9d14dd9c / b7b9af7ac)
+# - $130-$134 (Jabu, 535495219), $14B (stub, a9d14dd9c), $14C (Maku, d46d2c953): vanilla walls (profile 0)
+ASM_FORCED_ABYSS_ROOMS = {
+    0x0AC: ("glacia_frozen_timber", "abyss_gbc_ee_p5"),
+}
+STYLED_LW_KIT_ROOMS = {
+    0x14D: "minish_canopy_house",
+}
+VANILLA_WALL_STYLED_ROOMS = (0x130, 0x131, 0x132, 0x133, 0x134, 0x14B, 0x14C)
 ABYSS_PROFILE_NAMES = (
     "abyss_gbc_ee_p5",
     "abyss_gbc_ee_p3",
@@ -215,10 +230,17 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
     def test_exact_phase1_and_phase2_abyss_partition_and_wsr1_safety(self) -> None:
         _, _, styles, _ = gag.load_styles_config(ABYSS_STYLES)
         all_styled = {r for s in styles for r in s["rooms"] + s["more_rooms"]}
-        expected_abyss_excl = (
-            all_styled - set(SHARED_KALYXO_ABYSS_ROOMS) - set(FULL_WALL_ABYSS_ROOMS)
+        non_table_styled = (
+            set(ASM_FORCED_ABYSS_ROOMS)
+            | set(STYLED_LW_KIT_ROOMS)
+            | set(VANILLA_WALL_STYLED_ROOMS)
         )
-        self.assertEqual(len(expected_abyss_excl), 46)
+        self.assertTrue(non_table_styled <= all_styled)
+        expected_abyss_excl = (
+            all_styled - set(SHARED_KALYXO_ABYSS_ROOMS) - set(FULL_WALL_ABYSS_ROOMS) - non_table_styled
+        )
+        self.assertEqual(len(expected_abyss_excl), 47)
+        self.assertIn(0x01F, expected_abyss_excl)
 
         profiles, groups, room_profile, _ = gw.load_config()
         by_name = {p["name"]: p for p in profiles}
@@ -235,13 +257,25 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
         # Every single-course Abyss-exclusive room resolves unconditionally to profiles 4..7
         bound_abyss = {r for r, pid in enumerate(room_profile) if pid in abyss_pids}
         self.assertEqual(bound_abyss, expected_abyss_excl)
+        self.assertEqual(room_profile[0x01F], by_name["abyss_gbc_ec_p5"]["id"])
 
-        # Ganon finale ($000/$010) stays profile 0 (full 32px citadel walls, not shrunk single-course)
+        # Ganon finale ($000/$010) binds to triforce_sanctuary in LW and bypasses WallSel in Abyss
         for r in FULL_WALL_ABYSS_ROOMS:
             self.assertEqual(
-                room_profile[r], 0,
-                f"Finale room ${r:03X} must stay profile 0 for full 32px double-course citadel walls",
+                room_profile[r], by_name["triforce_sanctuary"]["id"],
+                f"Finale room ${r:03X} must bind to triforce_sanctuary in LW (bypassed at $7EF3CA==$40)",
             )
+            self.assertNotIn(r, abyss_shared)
+
+        # Non-table-bound styled rooms in styles.json retain their documented bindings
+        for r, (lw_pname, _) in ASM_FORCED_ABYSS_ROOMS.items():
+            self.assertEqual(room_profile[r], by_name[lw_pname]["id"])
+            self.assertNotIn(r, abyss_shared)
+        for r, pname in STYLED_LW_KIT_ROOMS.items():
+            self.assertEqual(room_profile[r], by_name[pname]["id"])
+            self.assertNotIn(r, abyss_shared)
+        for r in VANILLA_WALL_STYLED_ROOMS:
+            self.assertEqual(room_profile[r], 0, f"Vanilla-wall styled room ${r:03X} must stay profile 0")
             self.assertNotIn(r, abyss_shared)
 
         # Every shared Kalyxo/Abyss room binds in WallSel_AbyssOnlyRooms ($7EF3CA == $40) to its
@@ -253,10 +287,16 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
             self.assertIn(abyss_shared[r], abyss_pids)
 
         bound_abyss -= set(SHARED_LW_KIT_ROOMS)
-        # Single-course unconditional + Abyss-gated + full-wall finale cover 100% of all 55 styled Eon Abyss rooms
-        self.assertEqual(bound_abyss | set(abyss_shared.keys()) | set(FULL_WALL_ABYSS_ROOMS), all_styled)
-        self.assertEqual(room_profile[0x111], 0)
+        # Single-course unconditional + Abyss-gated + full-wall finale + non-table styled cover 100% of all 65 styled rooms
+        self.assertEqual(
+            bound_abyss | set(abyss_shared.keys()) | set(FULL_WALL_ABYSS_ROOMS) | non_table_styled,
+            all_styled,
+        )
+        self.assertEqual(room_profile[0x111], by_name["lw_fortune_smith_timber"]["id"])
         self.assertNotIn(0x111, abyss_shared)
+        for r in UNBOUND_CONTROL_ROOMS:
+            self.assertEqual(room_profile[r], 0)
+            self.assertNotIn(r, abyss_shared)
 
     def test_pure_gbc_glyphs_and_collision_invariants(self) -> None:
         for name in ABYSS_PROFILE_NAMES:
@@ -362,6 +402,7 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             (0x116, "abyss_gbc_ee_p3"),
             (0x0C9, "abyss_gbc_ec_p5"),
             (0x00F, "abyss_gbc_ec_p5"),
+            (0x01F, "abyss_gbc_ec_p5"),
             (0x00D, "abyss_gbc_ec_p5"),
             (0x01D, "abyss_gbc_ec_p3"),
         ]
@@ -429,7 +470,7 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             # 1. Light World ($00) and Special OW ($80): shared rooms without a LW kit + LW rooms stay vanilla
             for world in (0x00, 0x80):
                 f.ram[0x0F3CA] = world
-                for room in SHARED_LW_VANILLA_ROOMS + UNBOUND_ROOMS:
+                for room in SHARED_LW_VANILLA_ROOMS + UNBOUND_ROOMS + UNBOUND_CONTROL_ROOMS:
                     f.ram[0xA0] = room & 0xFF
                     f.ram[0xA1] = (room >> 8) & 0xFF
                     for obj in (0x001, 0x002, 0x061, 0x062, 0x03B, 0x076, 0x00D):
@@ -510,8 +551,8 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
                     )
                     self.assertEqual(self._read_buffer(f, len(expected_map[obj])), expected_map[obj])
 
-            # 3. Rooms in no group stay vanilla EVEN when $7EF3CA == $40
-            for room in UNBOUND_ROOMS:
+            # 3. Rooms in no group (and Abyss-bypassed finale rooms) stay vanilla EVEN when $7EF3CA == $40
+            for room in UNBOUND_ROOMS + UNBOUND_CONTROL_ROOMS + FULL_WALL_ABYSS_ROOMS:
                 f.ram[0xA0] = room & 0xFF
                 f.ram[0xA1] = (room >> 8) & 0xFF
                 for obj in (0x001, 0x061):
@@ -533,7 +574,7 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             f.ram[0x0E] = 0x08
             f.ram[0x0F] = 0x7E
             f.ram[0x0802] = 0x0E
-            for room in (0x00C, 0x02D, 0x0C9, 0x01D, 0x102, 0x10E, 0x122, 0x114, 0x11E, 0x124):
+            for room in (0x00C, 0x02D, 0x0C9, 0x01F, 0x01D, 0x102, 0x10E, 0x122, 0x114, 0x11E, 0x124):
                 f.ram[0x0F3CA] = 0x40
                 f.ram[0xA0] = room & 0xFF
                 f.ram[0xA1] = (room >> 8) & 0xFF

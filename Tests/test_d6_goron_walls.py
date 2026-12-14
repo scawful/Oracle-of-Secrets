@@ -320,7 +320,7 @@ class D6GoronSchemaAndDataTests(unittest.TestCase):
         self.assertNotIn(0x115, d6_grouped)
         self.assertIn(0x105, {int(r, 16) for r in groups["zora_jabu_chambers"]["rooms"]})
         self.assertIn(0x115, {int(r, 16) for r in groups["kalyxo_regional_caves_p02"]["rooms"]})
-        self.assertNotIn(0x01F, all_grouped)
+        self.assertNotIn(0x129, all_grouped)
         self.assertNotIn("mc_earth_boulders", (PROFILES_DIR / "wall_profiles.json").read_text())
 
         f1_kit = json.loads((KITS_DIR / "d6_goron_timber.kit.json").read_text())
@@ -514,9 +514,9 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
                             ch = want_words[cid][idx] & 0x3FF
                             self.assertEqual(f.get(0x7EFE00 + ch), 0x00, f"0x{room:03X} ${ch:03X}")
 
-            # Entering unported control room $001F restores vanilla tile types & keeps header untouched;
+            # Entering unported control room $0129 restores vanilla tile types & keeps header untouched;
             # ported non-D6 interiors ($0105, $0115) keep their own sync styles and never apply D6 tile attrs.
-            for ctrl in (0x01F,):
+            for ctrl in (0x129,):
                 f.put(0x00A0, ctrl & 0xFF)
                 f.put(0x00A1, (ctrl >> 8) & 0xFF)
                 f.put(0x0AA2, 0x04)
