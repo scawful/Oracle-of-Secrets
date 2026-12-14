@@ -3,13 +3,17 @@
 
 A short (tier-0 arc) Gust Jar launch west off the east Blue mushroom ($1A,
 root (5280,896)) lands Link at x 5270, 2 px inside the root's solid box.
-Sprite_PlayerCantPassThrough (vanilla Sprite_BehaveAsBarrier) then clears $5E
-every frame Link overlaps, so Up/Down did nothing and only a sideways step out
-helped. StretchMushroom_Idle must ease a grounded, overlapping Link out of the
-box (least-penetration axis, 1 px/frame) while launch arcs stay unchanged.
+Sprite_PlayerCantPassThrough (vanilla Sprite_BehaveAsBarrier) blocks Link only by
+restoring $22/$20 from $0FC2/$0FC4 (his start-of-frame position, set in Link_Main)
+while he overlaps, so a landing inside the box left him unable to move on any axis.
+StretchMushroom_Idle must move that SAVED start position out of the box (1 px/frame,
+least-penetration axis) while a Link who starts outside stays blocked exactly as on
+the unfixed cartridge (walk-in controls from all four sides) and launch arcs stay
+unchanged.
 
 Runs the compiled cartridge in LakeSNES (OOS_TEST_ROM + OOS_TEST_SYM, or a
-shadow build). Fails on the 796decc1e cartridge, passes with the fix.
+shadow build). The trap tests fail on the 796decc1e cartridge, pass with the fix;
+the walk-in controls pass on both.
 """
 from __future__ import annotations
 
@@ -75,16 +79,15 @@ class StretchMushroomEjectTests(unittest.TestCase):
         cpu.put(SPR_YH, ROOT_Y >> 8)
         return cpu
 
-    def _idle_frame(self, cpu, up: bool) -> None:
-        """One frame as vanilla runs it: Link's start-of-frame position goes to
-        $0FC2/$0FC4 (bank $07), Link steps up 1 px if asked, then the mushroom
-        Idle runs; an overlapping barrier clears $5E and restores $0FC2/$0FC4
-        (Sprite_HaltAllMovement -> Sprite_CancelHookshot)."""
+    def _idle_frame(self, cpu, dx: int = 0, dy: int = 0) -> None:
+        """One frame as vanilla runs it: Link_Main saves his position to
+        $0FC2/$0FC4, his input moves $22/$20 by (dx,dy), then the mushroom Idle runs;
+        an overlapping barrier restores Link from $0FC2/$0FC4 (Sprite_HaltAllMovement
+        -> Sprite_CancelHookshot)."""
         cpu.word(0x7E0FC2, cpu.get16(LINK_X))
         cpu.word(0x7E0FC4, cpu.get16(LINK_Y))
-        cpu.put(0x7E005E, 0x02)
-        if up:
-            cpu.word(LINK_Y, cpu.get16(LINK_Y) - 1)
+        cpu.word(LINK_X, cpu.get16(LINK_X) + dx)
+        cpu.word(LINK_Y, cpu.get16(LINK_Y) + dy)
         cpu.call("StretchMushroom_Idle", x=0, db=0x00, long_call=False, m8=True, x8=True)
 
     def _walk_up(self, link_x: int, link_y: int, frames: int = 8, up: bool = True):
@@ -92,7 +95,7 @@ class StretchMushroomEjectTests(unittest.TestCase):
         cpu.word(LINK_X, link_x)
         cpu.word(LINK_Y, link_y)
         for _ in range(frames):
-            self._idle_frame(cpu, up=up)
+            self._idle_frame(cpu, dy=-1 if up else 0)
         return cpu
 
     def test_f_trap_landing_inside_box_can_walk_out(self) -> None:
@@ -116,7 +119,7 @@ class StretchMushroomEjectTests(unittest.TestCase):
                 cpu.word(LINK_X, lx)
                 cpu.word(LINK_Y, ly)
                 for _ in range(26):
-                    self._idle_frame(cpu, up=False)
+                    self._idle_frame(cpu)
                 self.assertFalse(overlaps(cpu.get16(LINK_X), cpu.get16(LINK_Y)))
 
     def test_control_clear_link_and_airborne_link_untouched(self) -> None:
@@ -127,8 +130,25 @@ class StretchMushroomEjectTests(unittest.TestCase):
                 cpu.word(LINK_Y, ly)
                 cpu.put(0x7E005D, st)       # 2 = launched / ledge-hop: never walled
                 for _ in range(4):
-                    self._idle_frame(cpu, up=False)
+                    self._idle_frame(cpu)
                 self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (lx, ly))
+
+    def test_control_walk_in_stays_blocked_from_all_sides(self) -> None:
+        # Walking speed alternates 1/2 px per frame straight at the root from just
+        # outside the box: Link must never get inside (same as the unfixed cart).
+        starts = {"east": (ROOT_X + 12, ROOT_Y - 4, -1, 0), "west": (ROOT_X - 12, ROOT_Y - 4, 1, 0),
+                  "south": (ROOT_X, ROOT_Y + 8, 0, -1), "north": (ROOT_X, ROOT_Y - 17, 0, 1)}
+        for name, (lx, ly, sx, sy) in starts.items():
+            with self.subTest(side=name):
+                self.assertFalse(overlaps(lx, ly))
+                cpu = self._cpu()
+                cpu.word(LINK_X, lx)
+                cpu.word(LINK_Y, ly)
+                for f in range(60):
+                    step = 1 + (f & 1)
+                    self._idle_frame(cpu, dx=sx * step, dy=sy * step)
+                    pos = (cpu.get16(LINK_X), cpu.get16(LINK_Y))
+                    self.assertFalse(overlaps(*pos), f"walked into the root at {pos} on frame {f}")
 
     def _dofling(self, tier: int, length: int, grounded: bool):
         cpu = self._cpu(sub=1 if tier else 0)
