@@ -404,6 +404,7 @@ AbyssGbc_SyncStyle:
   LDA.l $7E0AA1 : TAX
   LDA.l $02811E,X : TAY
   JSL $00D337                      ; DecompressAnimatedUnderworldTiles
+  JSL AbyssGbc_UploadAnimBgVram
   ; Refresh WallSel dynamic tile_types ($7EFE00..$7EFEFF) across style boundaries
   ; so custom Slot-1 collision (e.g. D8 Aether Sandstone <-> $8C) swaps cleanly too.
   if defined("WALLSEL_GFX")
@@ -443,6 +444,33 @@ GlaciaCave_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_d
 GlaciaCave_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
 GlaciaCave_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"
 GlaciaCave_Anim_5D:  incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.anim5d.lz2"
+
+; Upload the active 1024-byte animated dungeon tile frame ($7E:($0ADC)) directly
+; to VRAM $3B00..$3CFF while force-blank ($2100=$80) is active in AbyssGbc_SyncStyle.
+; Entry/Exit: M=8, X=8, arbitrary DBR preserved; zero VBlank DMA bytes.
+AbyssGbc_UploadAnimBgVram:
+{
+  REP #$30
+  LDA.l $7E0134 : CMP.w #$3B00 : BNE .done
+  LDA.l $7E0ADC
+  CMP.w #$A680 : BEQ .upload
+  CMP.w #$AA80 : BEQ .upload
+  CMP.w #$AE80 : BNE .done
+.upload
+  TAX
+  SEP #$20
+  LDA.b #$80 : STA.l $002115       ; word increment on $2119
+  REP #$20
+  LDA.w #$3B00 : STA.l $002116     ; VRAM word $3B00 (bytes $7600..$79FF)
+  LDY.w #$0200                     ; 512 words = 1024 bytes
+.loop
+  LDA.l $7E0000,X : STA.l $002118
+  INX #2
+  DEY : BNE .loop
+.done
+  SEP #$30
+  RTL
+}
 assert pc() <= $5C0000, "Glacia Cave door/ice sheets bank $5B overrun"
 
 ; Light-World D5 Glacia Estate House Minish Cap frozen-timber doors & pilasters (Bank $45 free space).

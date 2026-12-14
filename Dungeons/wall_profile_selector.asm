@@ -517,9 +517,12 @@ endif
 
 incsrc "Dungeons/Collision/door_surround_overrides.asm"
 
-; Spiral stair state 5 queues the two converted BG sheets for the next NMI.
-; In Power, the tail of sheet $16 overlaps four tiles of the animated lava.
-; Fill those four patterns in the existing buffer before publishing mode $0A.
+; UnderworldTransition_TriggerBGC56UpdateAndAdvance ($02:8E1D, called by
+; Module07_06/$07/$0E/$11 stairs and falls) queues BG sheets 5-6 ($7F:1000..1FFF
+; -> VRAM $3400..$3BFF) via mode $0A. Its last 512 B ($7F:1E00..1FFF -> VRAM
+; $3B00..$3BFF) overlap the first half of animated dungeon tiles ($0134=$3B00).
+; Fill that 512 B tail from the active $0ADC phase before publishing mode $0A
+; so D4 water, Power lava, and all indoor animated tiles stay live with 0 extra VBlank B.
 pushpc
 assert read4($028E1D) == $17850AA9 && read3($028E21) == $07108D, "Stair mode $0A request moved"
 org $028E1D ; @hook module=Dungeons name=PowerStairQueueBg kind=jsl target=PowerStairQueueBg expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8
@@ -529,22 +532,19 @@ pullpc
 PowerStairQueueBg:
 {
   PHP : REP #$30 : PHA : PHX : PHY : PHB
-  LDA.b $10 : CMP.w #$0E07 : BNE .restore   ; dungeon spiral stair
   SEP #$20
-  LDA.b $1B : BEQ .restore
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .restore
+  LDA.b $10 : CMP.b #$07 : BNE .restore    ; dungeon module only
+  LDA.b $1B : BEQ .restore                 ; indoors only
   REP #$20
-  LDA.b $A0 : AND.w #$FFFE : CMP.w #$0074 : BNE .restore
-  LDA.b $A0 : EOR.w #$0001 : CMP.b $A2 : BNE .restore ; $074 ↔ $075 only
   LDA.w $0134 : CMP.w #$3B00 : BNE .restore
   LDA.w $0ADC                              ; same phase selected for animated BG DMA
   CMP.w #$A680 : BEQ .copy
   CMP.w #$AA80 : BEQ .copy
   CMP.w #$AE80 : BNE .restore
 .copy
-  CLC : ADC.w #$00C0 : TAX                 ; VRAM $76C0 minus animated base $7600
-  LDY.w #$1EC0                             ; VRAM $76C0 in the $7F1000 → $6800 transfer
-  LDA.w #$007F : MVN $7F, $7E              ; 4 tiles × 32 bytes
+  TAX                                      ; source: $7E:($0ADC) (VRAM $3B00 base)
+  LDY.w #$1E00                             ; dest: $7F:1E00 (VRAM $3B00 in $7F1000->$3400 DMA)
+  LDA.w #$01FF : MVN $7F, $7E              ; 512 B (16 tiles: $1B0..$1BF)
 .restore
   REP #$30 : PLB : PLY : PLX : PLA : PLP
   LDA.b #$0A : STA.b $17                   ; displaced request; vanilla sets $0710 next
