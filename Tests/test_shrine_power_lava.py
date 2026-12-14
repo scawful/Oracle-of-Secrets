@@ -15,6 +15,10 @@ Covers:
      VBlank_BudgetRem stays >= 1,024 B for NMI AnimBG DMA in every dungeon.
   5. Overworld/time_system.asm (Refill_MaybeSetHudDirty / HUD_NMIUpload):
      ignores vanilla indoor $04B4 == 0 when $1B != 0 so dungeon frames stay steady.
+  6. Dungeons/wall_profile_selector.asm (PowerStairQueueBg at $02:8E1D -> Bank $44):
+     copies the 4 overlapping animated lava tiles ($1B6-$1B9 -> $7F:1EC0..$7F:1F3F)
+     before publishing NMI mode $0A on Shrine of Power $074 <-> $075 spiral stairs,
+     while leaving all non-Power/excluded stairs byte-identical to vanilla.
 """
 from __future__ import annotations
 
@@ -31,7 +35,7 @@ for p in (TESTS_DIR, ROOT / "Scripts" / "Generate"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from test_bosses_sfx_polish import CpuHarness, find_asar, get_lakesnes_lib, parse_sym  # noqa: E402
+from test_bosses_sfx_polish import CpuHarness, find_asar, get_lakesnes_lib, lorom_pc, parse_sym  # noqa: E402
 from test_hud_clock_12h import DmaCapturingHarness, extract_block  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 
@@ -42,14 +46,63 @@ LAVA_LZ2 = (
 )
 
 
-def _assemble(asm_src: str, work: Path) -> tuple[bytes, dict[str, int]]:
+VANILLA_STAIR_STATE5 = bytes([0xA9, 0x0A, 0x85, 0x17, 0x8D, 0x10, 0x07, 0xE6, 0xB0, 0x60])
+POWER_STAIR_PHASES = (0xA680, 0xAA80, 0xAE80)
+
+
+def _expand_3bpp_to_4bpp(raw_3bpp: bytes) -> bytes:
+    """Convert SNES 3bpp tiles (24 B/tile) to 4bpp tiles (32 B/tile, plane 3 = 0)."""
+    assert len(raw_3bpp) % 24 == 0
+    out = bytearray()
+    for off in range(0, len(raw_3bpp), 24):
+        out.extend(raw_3bpp[off : off + 16])
+        for row in range(8):
+            out.append(raw_3bpp[off + 16 + row])
+            out.append(0x00)
+    return bytes(out)
+
+
+class StairTraceHarness(CpuHarness):
+    """CpuHarness subclass that records WRAM write offsets and $7E:A600-$7E:B2FF reads."""
+
+    def __init__(self, lib, rom: bytes, labels: dict[str, int], default_db: int = 0x02):
+        self.write_offsets: list[int] = []
+        self.anim_reads: list[int] = []
+        super().__init__(lib, rom, labels, default_db=default_db)
+
+    def clear_trace(self) -> None:
+        self.write_offsets.clear()
+        self.anim_reads.clear()
+
+    def read(self, a: int) -> int:
+        if 0x7EA600 <= a < 0x7EB300:
+            self.anim_reads.append(a)
+        return super().read(a)
+
+    def write(self, a: int, v: int) -> None:
+        off = self.ram_offset(a)
+        if off is not None:
+            self.write_offsets.append(off)
+        super().write(a, v)
+
+
+def _assemble(
+    asm_src: str,
+    work: Path,
+    preimages: dict[int, bytes] | None = None,
+) -> tuple[bytes, dict[str, int]]:
     asar = find_asar()
     assert asar is not None, "asar not found on PATH"
     work.mkdir(parents=True, exist_ok=True)
     asm_path = work / "fixture.asm"
     rom_path = work / "fixture.sfc"
     sym_path = work / "fixture.sym"
-    rom_path.write_bytes(b"\x00" * (0x80 * 0x8000))
+    buf = bytearray(0x80 * 0x8000)
+    if preimages:
+        for snes_addr, data in preimages.items():
+            pc = lorom_pc(snes_addr)
+            buf[pc : pc + len(data)] = data
+    rom_path.write_bytes(bytes(buf))
     asm_path.write_text(asm_src, encoding="utf-8")
     res = subprocess.run(
         [
@@ -313,6 +366,276 @@ TestRefillEntry:
             self.assertEqual(h.get(0x16), 0x01, "Outdoors active timer ($04B4 != $FF) must still increment $16")
         finally:
             self.lib.cpu_free(h.p)
+
+
+class PowerStairQueueBgTests(unittest.TestCase):
+    """PowerStairQueueBg ($02:8E1D -> Bank $44), standalone so it does not share
+    the other fixtures' assembly in ShrinePowerLavaAndDungeonAnimBgTests."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.lib = get_lakesnes_lib()
+        cls._tmp = tempfile.TemporaryDirectory(prefix="oos-power-stair-")
+        cls.tmp = Path(cls._tmp.name)
+
+        # Assemble PowerStairQueueBg ($02:8E1D hook + Bank $44 body) vs unhooked vanilla control
+        wps_src = (ROOT / "Dungeons/wall_profile_selector.asm").read_text(encoding="utf-8")
+        power_stair_block = extract_block(
+            wps_src,
+            "; Spiral stair state 5 queues",
+            "assert WallSel_Data_End-WallSel_Data",
+        )
+        stair_asm = f"""lorom
+org $44F5B2
+{power_stair_block}
+PowerStairQueueBg_End:
+"""
+        cls.stair_rom, cls.stair_syms = _assemble(
+            stair_asm,
+            cls.tmp / "power_stair",
+            preimages={0x028E1D: VANILLA_STAIR_STATE5},
+        )
+        vanilla_buf = bytearray(0x80 * 0x8000)
+        vanilla_pc = lorom_pc(0x028E1D)
+        vanilla_buf[vanilla_pc : vanilla_pc + len(VANILLA_STAIR_STATE5)] = VANILLA_STAIR_STATE5
+        cls.stair_vanilla_rom = bytes(vanilla_buf)
+        lava_comp = LAVA_LZ2.read_bytes()
+        lava_raw, lava_end = mck.lz2_mod.decompress(lava_comp, 0)
+        assert lava_end == len(lava_comp) and len(lava_raw) == 64 * 24
+        cls.lava_4bpp = _expand_3bpp_to_4bpp(lava_raw)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def _run_power_stair_case(
+        self,
+        rom: bytes,
+        labels: dict[str, int],
+        *,
+        room: int,
+        previous: int,
+        phase: int,
+        module: int = 0x07,
+        sub: int = 0x0E,
+        indoors: int = 0x01,
+        world: int = 0x00,
+        anim_dest: int = 0x3B00,
+        pointer_override: int | None = None,
+        synthetic: bool = False,
+        expect_apply: bool = True,
+    ) -> tuple[tuple[object, ...], bytes, bytes]:
+        h = StairTraceHarness(self.lib, rom, labels, default_db=0x02)
+        try:
+            h.put(0x10, module)
+            h.put(0x11, sub)
+            h.put(0x1B, indoors)
+            h.put(0x7EF3CA, world)
+            h.put(0xB0, 0x05)
+            h.put16(0xA0, room)
+            h.put16(0xA2, previous)
+            h.put16(0x0134, anim_dest)
+            anim_ptr = POWER_STAIR_PHASES[phase] if pointer_override is None else pointer_override
+            h.put16(0x0ADC, anim_ptr)
+
+            # Seed animated lava WRAM ($7E:A67F..$7E:B280) with sentinels + all 3 phases.
+            h.ram[0xA67F:0xB281] = bytes((i * 19 + 71) & 0xFF for i in range(0x0C02))
+            for idx, ptr in enumerate(POWER_STAIR_PHASES):
+                start = idx * 512
+                h.ram[ptr : ptr + 512] = self.lava_4bpp[start : start + 512]
+            if synthetic:
+                ptr = POWER_STAIR_PHASES[phase] + 0x00C0
+                h.ram[ptr : ptr + 128] = bytes((i + 31 * phase + 7) & 0xFF for i in range(128))
+
+            # Seed $7F:0FFF..$7F:2000 staging window + 1-byte sentinels with distinct non-lava bytes.
+            h.ram[0x10FFF:0x12001] = bytes((i * 29 + 113) & 0xFF for i in range(0x1002))
+            original_ram = bytes(h.ram)
+
+            expected_window = bytearray(original_ram[0x11000:0x12000])
+            if expect_apply:
+                src_off = POWER_STAIR_PHASES[phase] + 0x00C0
+                expected_window[0x0EC0 : 0x0EC0 + 128] = original_ram[src_off : src_off + 128]
+
+            h.cpu.c = True
+            h.cpu.v = True
+            h.cpu.i = True
+            h.clear_trace()
+            h.call_jsr(0x028E1D, db=0x02, mf=True, xf=True, a=0x53, x=0x46, y=0x39)
+
+            self.assertEqual(h.get(0x17), 0x0A, "State 5 must publish NMI mode $0A to $17")
+            self.assertEqual(h.get(0x0710), 0x0A, "Vanilla epilogue must mirror $0A to $0710")
+            self.assertEqual(h.get(0xB0), 0x06, "Vanilla epilogue must advance $B0 from 5 to 6")
+
+            # ABI preservation: M8/X8, DB=$02, SP restored, X/Y/C/V/I untouched, A=$000A.
+            self.assertEqual(h.cpu.a, 0x000A)
+            self.assertEqual(h.cpu.x, 0x46)
+            self.assertEqual(h.cpu.y, 0x39)
+            self.assertEqual(h.cpu.db, 0x02)
+            self.assertEqual(h.cpu.sp, 0x01FF)
+            self.assertTrue(h.cpu.mf)
+            self.assertTrue(h.cpu.xf)
+            self.assertTrue(h.cpu.c)
+            self.assertTrue(h.cpu.v)
+            self.assertTrue(h.cpu.i)
+
+            # Staging window ($7F:1000..$7F:1FFF), sentinels ($7F:0FFF/$7F:2000), and source ($7E:A67F..$7E:B280).
+            self.assertEqual(
+                bytes(h.ram[0x10FFF:0x12001]),
+                original_ram[0x10FFF:0x11000] + bytes(expected_window) + original_ram[0x12000:0x12001],
+            )
+            self.assertEqual(bytes(h.ram[0xA67F:0xB281]), original_ram[0xA67F:0xB281])
+
+            # Write bounds and ordering: staging copy must finish strictly before $17 = $0A.
+            allowed = {0x17, 0x0710, 0xB0} | set(range(0x180, 0x200))
+            if expect_apply:
+                allowed.update(range(0x11EC0, 0x11F40))
+            unexpected = sorted(set(h.write_offsets) - allowed)
+            self.assertEqual(unexpected, [], f"Unexpected WRAM writes: {[hex(x) for x in unexpected]}")
+
+            staging_writes = [off for off in h.write_offsets if 0x11EC0 <= off < 0x11F40]
+            if expect_apply:
+                src_addr = 0x7E0000 + POWER_STAIR_PHASES[phase] + 0x00C0
+                self.assertEqual(h.anim_reads, list(range(src_addr, src_addr + 128)))
+                self.assertEqual(staging_writes, list(range(0x11EC0, 0x11F40)))
+                last_staging_idx = max(i for i, off in enumerate(h.write_offsets) if 0x11EC0 <= off < 0x11F40)
+                mode_idx = h.write_offsets.index(0x17)
+                self.assertLess(
+                    last_staging_idx,
+                    mode_idx,
+                    "All 128 staging bytes must be written before publishing $17 = $0A",
+                )
+            else:
+                self.assertEqual(h.anim_reads, [])
+                self.assertEqual(staging_writes, [])
+
+            abi = (
+                h.cpu.a,
+                h.cpu.x,
+                h.cpu.y,
+                h.cpu.sp,
+                h.cpu.dp,
+                h.cpu.k,
+                h.cpu.db,
+                h.cpu.c,
+                h.cpu.z,
+                h.cpu.v,
+                h.cpu.n,
+                h.cpu.i,
+                h.cpu.d,
+                h.cpu.xf,
+                h.cpu.mf,
+                h.cpu.e,
+            )
+            invariant_ram = bytes(h.ram[:0x180] + h.ram[0x200:0x11EC0] + h.ram[0x11F40:])
+            return abi, invariant_ram, bytes(h.ram[0x11EC0:0x11F40])
+        finally:
+            self.lib.cpu_free(h.p)
+
+    def test_06_power_stair_queues_lava_both_directions_and_all_phases(self) -> None:
+        entry = self.stair_syms["PowerStairQueueBg"]
+        end = self.stair_syms["PowerStairQueueBg_End"]
+        self.assertEqual(entry, 0x44F5B2)
+        self.assertLessEqual(end, 0x44F700, "PowerStairQueueBg must stay inside Bank $44 WallSel slot")
+        hook_pc = lorom_pc(0x028E1D)
+        self.assertEqual(self.stair_rom[hook_pc : hook_pc + 4], bytes([0x22, 0xB2, 0xF5, 0x44]))
+        self.assertEqual(self.stair_rom[hook_pc + 4 : hook_pc + 10], VANILLA_STAIR_STATE5[4:])
+
+        for phase in range(3):
+            expected_lava = self.lava_4bpp[phase * 512 + 0x00C0 : phase * 512 + 0x0140]
+            for room, previous in ((0x0074, 0x0075), (0x0075, 0x0074)):
+                # Negative control: unhooked vanilla $02:8E1D leaves non-lava sheet $16 bytes at $7F:1EC0..$7F:1F3F.
+                v_abi, v_inv, v_tiles = self._run_power_stair_case(
+                    self.stair_vanilla_rom,
+                    {},
+                    room=room,
+                    previous=previous,
+                    phase=phase,
+                    expect_apply=False,
+                )
+                self.assertNotEqual(v_tiles, expected_lava)
+
+                # Fixed production PowerStairQueueBg fills the 4 lava tiles for real, synthetic, and world=$80 cases.
+                f_abi, f_inv, f_tiles = self._run_power_stair_case(
+                    self.stair_rom,
+                    self.stair_syms,
+                    room=room,
+                    previous=previous,
+                    phase=phase,
+                    expect_apply=True,
+                )
+                self.assertEqual(f_tiles, expected_lava)
+                self.assertEqual(f_abi, v_abi)
+                self.assertEqual(f_inv, v_inv)
+
+                s_abi, _, s_tiles = self._run_power_stair_case(
+                    self.stair_rom,
+                    self.stair_syms,
+                    room=room,
+                    previous=previous,
+                    phase=phase,
+                    synthetic=True,
+                    expect_apply=True,
+                )
+                expected_synth = bytes((i + 31 * phase + 7) & 0xFF for i in range(128))
+                self.assertEqual(s_tiles, expected_synth)
+                self.assertEqual(s_abi, v_abi)
+
+                alt_abi, _, alt_tiles = self._run_power_stair_case(
+                    self.stair_rom,
+                    self.stair_syms,
+                    room=room,
+                    previous=previous,
+                    phase=phase,
+                    world=0x80,
+                    indoors=0x02,
+                    expect_apply=True,
+                )
+                self.assertEqual(alt_tiles, expected_lava)
+                self.assertEqual(alt_abi, v_abi)
+
+    def test_07_power_stair_leaves_non_power_and_excluded_stairs_byte_identical(self) -> None:
+        excluded_cases: list[dict[str, int]] = [
+            {"room": 0x0036, "previous": 0x0037, "phase": 0},
+            {"room": 0x0037, "previous": 0x0036, "phase": 1},
+        ]
+        for phase in range(3):
+            for room, previous in ((0x0074, 0x0075), (0x0075, 0x0074)):
+                for bad_prev in (room, 0x0073, 0x0076, 0x0083, 0x0084, previous + 0x0100):
+                    excluded_cases.append({"room": room, "previous": bad_prev, "phase": phase})
+                for bad_room in (0x0073, 0x0076, 0x0083, 0x0084, room + 0x0100):
+                    excluded_cases.append({"room": bad_room, "previous": previous, "phase": phase})
+                for kwargs in (
+                    {"module": 0x09},
+                    {"sub": 0x00},
+                    {"sub": 0x12},
+                    {"indoors": 0x00},
+                    {"world": 0x40},
+                    {"anim_dest": 0x3A00},
+                    {"anim_dest": 0x3B01},
+                    {"pointer_override": POWER_STAIR_PHASES[phase] - 1},
+                    {"pointer_override": POWER_STAIR_PHASES[phase] + 1},
+                    {"pointer_override": POWER_STAIR_PHASES[phase] + 0x0200},
+                    {"pointer_override": 0x0000},
+                    {"pointer_override": 0xFF80},
+                ):
+                    excluded_cases.append({"room": room, "previous": previous, "phase": phase, **kwargs})
+
+        for case in excluded_cases:
+            v_abi, v_inv, v_tiles = self._run_power_stair_case(
+                self.stair_vanilla_rom,
+                {},
+                expect_apply=False,
+                **case,
+            )
+            f_abi, f_inv, f_tiles = self._run_power_stair_case(
+                self.stair_rom,
+                self.stair_syms,
+                expect_apply=False,
+                **case,
+            )
+            self.assertEqual(f_tiles, v_tiles, f"Excluded case altered $7F:1EC0..$7F:1F3F: {case}")
+            self.assertEqual(f_abi, v_abi, f"Excluded case altered exit CPU ABI: {case}")
+            self.assertEqual(f_inv, v_inv, f"Excluded case altered unrelated WRAM: {case}")
 
 
 if __name__ == "__main__":
