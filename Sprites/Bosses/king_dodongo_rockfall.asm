@@ -66,6 +66,7 @@ KD_Stampede:
 ; ahead can provoke an early charge. Hiding by a buttress after the dive
 ; invites a stomp aimed at that shoulder. Both attacks retain their full tell.
 KD_ReadRunner:
+  JSR KD_HammerRubble
   LDA.l KD_ImpactCooldown : BEQ + : DEC : STA.l KD_ImpactCooldown : +
   LDA.w SprAction,X : BEQ + : RTL : +
   LDA.w SprMiscG,X : CMP.b #2 : BCS + : RTL : +
@@ -265,17 +266,40 @@ if !DISABLE_MASKS == 0
   CMP.b #0 : BNE .handled
   LDA.l Goron_PunchTimer : CMP.b #4 : BCC .handled : CMP.b #8 : BCS .handled
 .break
-  ; Native thrown-stone breakup at this slot, no encounter persistence.
-  LDA.b #$EC : STA.w SprType,Y
-  LDA.b #1 : STA.w SprMiscB,Y
-  LDA.b #$0C : STA.w $0F50,Y
-  LDA.b #$1F : STA.w SprTimerA,Y : STA.w $012E
-  LDA.b #6 : STA.w SprState,Y
+  JSR KD_BreakPile
 endif
 .handled
   SEC : RTL
 .other
   CLC : RTL
+
+; Native thrown-stone breakup at pile slot Y, no encounter persistence.
+KD_BreakPile:
+  LDA.b #$EC : STA.w SprType,Y
+  LDA.b #1 : STA.w SprMiscB,Y
+  LDA.b #$0C : STA.w $0F50,Y
+  LDA.b #$1F : STA.w SprTimerA,Y : STA.w $012E
+  LDA.b #6 : STA.w SprState,Y
+  RTS
+
+; The Hammer is the Goron's equal on a landed pile. Same swing test as the
+; vanilla Helmasaur mask check ($1E:8385): $0301 & $0A while Link's action box
+; overlaps the pile. X = boss slot is preserved, Y and flags are scratch.
+KD_HammerRubble:
+  LDA.w $0301 : AND.b #$0A : BEQ .done
+  LDA.b $44 : CMP.b #$80 : BEQ .done
+  JSR KD_FindRubble : BCC .done
+  LDA.w SprHeight,Y : BNE .done
+  LDA.w SprFloor,Y : CMP.b $EE : BNE .done
+  PHX : PHY : TYX
+  JSL $06F57E ; SetupActionHitbox_long (Link's hammer box)
+  JSL Sprite_SetupHitBoxLong
+  JSL CheckIfHitBoxesOverlap
+  PLY : PLX
+  BCC .done
+  JSR KD_BreakPile
+.done
+  RTS
 
 assert pc() <= $74B000, "Dodongo rockfall overlaps Maple event"
 pullpc

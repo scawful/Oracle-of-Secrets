@@ -270,6 +270,7 @@ class Boss4bppCpuHarness:
         x_reg: int = 0,
         y_reg: int = 0,
         max_steps: int = 20000,
+        ret_k: int | None = None,
     ) -> None:
         """Invoke an RTS-returning routine within target's bank (or JML target into bank $70 returning via $1E803D)."""
         for flag in ("c", "z", "v", "n", "i", "d", "e", "waiting", "stopped", "irqWanted", "nmiWanted", "intWanted", "resetWanted"):
@@ -289,7 +290,7 @@ class Boss4bppCpuHarness:
         self.cpu.k = bank
         self.cpu.pc = target & 0xFFFF
         for _ in range(max_steps):
-            if ((self.cpu.k << 16) | self.cpu.pc) == ((db << 16) | 0x7001):
+            if ((self.cpu.k << 16) | self.cpu.pc) == (((db if ret_k is None else ret_k) << 16) | 0x7001):
                 return
             self.lib.cpu_runOpcode(self.p)
         raise AssertionError(f"Exceeded {max_steps} steps at ${(self.cpu.k << 16) | self.cpu.pc:06X}")
@@ -1126,6 +1127,84 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
                 h.call_jsl(h.addr("KD_ReadRunner"))
                 self.assertEqual(h.ram[0x0DF0], 1 if trigger else 48)
                 self.assertEqual(h.ram[0x0D80], 0, "Walk still enters the existing charge windup")
+
+
+    # ---- D6 boss measurement (2026-12-14): contact cost and the Hammer tell ----
+
+    def _bump_hearts(self, bump: int) -> tuple[float, float, float]:
+        """Sprite_BumpDamageGroups ($06F427) for (green, blue, red) mail, in hearts."""
+        base = _snes_to_pc(0x06F427 | 0x8000) + (bump & 0x0F) * 3
+        return tuple(self.rom[base + armor] / 8 for armor in range(3))
+
+    def test_14_contact_damage_is_measured_not_the_census_table(self) -> None:
+        """Body = 1 heart on green, fireball = 2 hearts (vanilla $70), never the ROM table's 4."""
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        # The base ROM table is what a static census reads: class 6 = 4 hearts for both.
+        table_bump = self.rom[_snes_to_pc(0x0DB266 + 0x70 | 0x8000)]
+        self.assertEqual(self._bump_hearts(table_bump)[0], 4.0, "census table value")
+        self.assertEqual(self._bump_hearts(self.rom[_snes_to_pc(0x0DB266 + 0x92 | 0x8000)])[0], 4.0)
+
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        # Body: PrepHook in room $C8 sets the runtime bump class.
+        h.write_wram(0x1B, 0x01)
+        h.write_wram(0xA0, 0xC8)
+        h.write_wram(0xA1, 0x00)
+        h.write_wram(0x0DD0, 0x09)
+        h.call_jsl(h.addr("KingDodongo_PrepHook"), x_reg=0x00)
+        self.assertEqual(self._bump_hearts(h.read_wram(0x0CD2)), (1.0, 0.5, 0.25))
+
+        # Fireball: emulate Sprite_SpawnDynamically loading the ROM table bump, then the spit.
+        def spawn_dyn(hc):
+            typ = hc.cpu.a & 0xFF
+            hc.ram[0x0E21] = typ
+            hc.ram[0x0DD1] = 0x09
+            hc.ram[0x0CD3] = hc.rom[_snes_to_pc(0x0DB266 + typ | 0x8000)]
+            hc.cpu.y = 0x01
+            hc.cpu.c = False
+            hc.cpu.nf = False
+
+        for sa in (0x1DF65D, 0x9DF65D):
+            h.stub_rtl[sa] = spawn_dyn
+        h.write_wram(0x0DD1, 0)
+        h.call_jsr_bank(h.addr("KingDodongo_SpitFireball"), db=0x30, ret_k=0x70, x_reg=0x00)
+        self.assertEqual(h.read_wram(0x0E21), 0x70, "fireball was spawned")
+        fireball = self._bump_hearts(h.read_wram(0x0CD3))
+        self.assertEqual(fireball, (2.0, 1.0, 0.5), "vanilla $70 class 5, not the table's class 6")
+
+    def test_15_hammer_breaks_a_landed_pile_like_the_goron_punch(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        if "Oracle_KD_HammerRubble" not in self.labels:
+            self.fail("KD_HammerRubble missing: the Hammer cannot clear Dodongo's pile")
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        overlap = {"hit": True}
+        h.stub_rtl[0x06F57E] = None
+        h.stub_rtl[0x86F57E] = None
+        for sa in (0x0683EA, 0x8683EA):
+            h.stub_rtl[sa] = None
+        for sa in (0x0683E6, 0x8683E6):
+            h.stub_rtl[sa] = lambda hc: setattr(hc.cpu, "c", overlap["hit"])
+        h.write_wram(0x1B, 1)
+        for name, hammer, height, hit, floor_ok, breaks in (
+            ("hammer on landed pile", 0x0A, 0, True, True, True),
+            ("sword-only swing", 0x00, 0, True, True, False),
+            ("pile still falling", 0x0A, 24, True, True, False),
+            ("hammer misses", 0x0A, 0, False, True, False),
+            ("other floor", 0x0A, 0, True, False, False),
+        ):
+            with self.subTest(name):
+                overlap["hit"] = hit
+                h.write_wram(0xEE, 0)
+                h.ram[0x0301] = hammer
+                h.ram[0x0DD1] = 9
+                h.ram[0x0E21] = 0xB7
+                h.ram[0x0E31] = 0xD6
+                h.ram[0x0F71] = height
+                h.ram[0x0F21] = 0 if floor_ok else 1
+                h.call_jsr_bank(h.addr("KD_HammerRubble"), db=0x30, ret_k=0x74, x_reg=0)
+                self.assertEqual(h.ram[0x0E21], 0xEC if breaks else 0xB7, name)
+                self.assertEqual(h.ram[0x0DD1], 6 if breaks else 9)
 
 
 if __name__ == "__main__":

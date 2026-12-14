@@ -1015,6 +1015,7 @@ KingDodongo_SpitFireball:
   LDA.b #$02 : STA.w SprHitbox, Y     ; standard 16x16 hitbox, no Persist
   LDA.b #$0B : STA.w SprGfxProps, Y   ; SP-5
   LDA.b #$01 : STA.w SprBulletproof, Y
+  LDA.b #$05 : STA.w SprBump, Y       ; 2 hearts on green (vanilla $70); the ROM table has class 6 = 4 hearts
 
   .no_slot
   RTS
