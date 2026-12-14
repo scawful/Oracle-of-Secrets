@@ -52,6 +52,14 @@ org $01C4A8 ; @hook module=Dungeons name=RoomState_OnShuttersOpened kind=jsl tar
   NOP #2
 assert pc() == $01C4AE
 
+; RoomTag_PullSwitchDoor (tag $14, D1 $2B): the eye hit opened the shutters
+; (STX $0468 with X = 0 : STZ $068E). Same body as OnShuttersOpened.
+assert read3($01C4F6) == $04688E && read3($01C4F9) == $068E9C, "PullSwitchDoor open moved"
+org $01C4F6 ; @hook module=Dungeons name=RoomState_OnShuttersOpened_PullSwitch kind=jsl target=RoomState_OnShuttersOpened expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16
+  JSL RoomState_OnShuttersOpened
+  NOP #2
+assert pc() == $01C4FC
+
 ; RoomTag_SwitchTrigger_HoldDoor: persist HoldDoor open ($0468 = 0) for mode-2 rooms.
 assert read4($01C57E) == $9C04688E && read2($01C582) == $068E, "HoldDoor switch site moved"
 org $01C57E ; @hook module=Dungeons name=RoomState_OnHoldDoorChange kind=jsl target=RoomState_OnHoldDoorChange expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16
