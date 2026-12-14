@@ -466,6 +466,17 @@ MinishWarp_CheckAndTrigger:
   BRL .found
 
 .oosr_from_uw
+  ; The $4B passages reload the same room. Save its live flags just as an
+  ; ordinary warp pad does, so a collected pot key stays collected.
+  REP #$20
+  LDA.b $A0 : CMP.w #$004B : BNE .uw_flags_ready
+  CMP.l MinishDoor_WarpTable+9, X : BNE .uw_flags_ready
+    PHX                            ; preserve the 16-bit warp-table offset
+    SEP #$30
+    JSL $02B929                    ; Underworld_FlagRoomData_Quadrants
+    REP #$10 : PLX
+.uw_flags_ready
+  SEP #$20
   STZ.b $EE
   STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
   STZ.w $02E0 : STZ.b $56

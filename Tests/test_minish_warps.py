@@ -1462,6 +1462,156 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def test_l_d1_4b_same_room_minish_passage_saves_pot_key_flag(self) -> None:
+        """Discord 018 regression: D1 $004B same-room Minish passages must flush
+        live room flags ($0402/$0403 pot-key bit $40 -> $7EF096 bit $0400) via
+        JSL $02B929 before Module07_15 reloads $004B, while preserving 16-bit X
+        and leaving cross-room Minish passages and ordinary warp pads untouched.
+        """
+        cpu = self._cpu()
+        try:
+            # 1) Failing example on master: all four $004B -> $004B Minish passages
+            #    must flush $0403 bit $40 (KeyRoomFlagMasks[0]) into $7EF096 bit $0400.
+            same_room_4b_cases = [
+                ("NW->NE", 0x05, 0x00, 0x1600 + 25 * 8, 0x0800 + 16 * 8, 0x06, 0x1740, 0x0880, 0x06),
+                ("NE->NW", 0x05, 0x00, 0x1600 + 38 * 8, 0x0800 + 16 * 8, 0x04, 0x16B8, 0x0880, 0x04),
+                ("NE->SE", 0x05, 0x00, 0x1600 + 46 * 8, 0x0800 + 24 * 8, 0x02, 0x1770, 0x0938, 0x02),
+                ("SE->NE", 0x00, 0x01, 0x1600 + 46 * 8, 0x0800 + 38 * 8, 0x00, 0x1770, 0x08B8, 0x00),
+            ]
+            for label, mask, tiny_room, x, y, direction, exp_x, exp_y, exp_dir in same_room_4b_cases:
+                with self.subTest(passage=label):
+                    cpu.clear_state()
+                    cpu.put(0x7E001A, 0x01)       # non-zero frame counter (skip glint on $1A&$1F==0)
+                    cpu.put(IN_GAME_MODE, 0x07)
+                    cpu.put(INDOORS, 0x01)
+                    cpu.put(CURRENT_MASK, mask)
+                    cpu.put(0x7ED23E, tiny_room)  # MinishTinyRoom_Active
+                    cpu.word(ROOM_INDEX, 0x004B)
+                    cpu.word(LINK_X, x)
+                    cpu.word(LINK_Y, y)
+                    cpu.put(LINK_DIR, direction)
+                    cpu.word(0x7E0400, 0x8000)    # existing door flag in $0400
+                    cpu.put(0x7E0403, 0x40)       # pot-key collected bit ($0402 = $4000)
+                    cpu.word(0x7E0408, 0x0001)    # existing visited quadrant bit
+                    cpu.word(0x7EF096, 0x0000)    # stale SRAM room save word for $004B
+                    cpu.word(0x7E0000, 0x1122)
+                    cpu.word(0x7E0002, 0x3344)
+                    cpu.word(0x7E0004, 0x5566)
+                    cpu.word(0x7E0006, 0x7788)
+
+                    cpu.call(
+                        "MinishWarp_CheckAndTrigger",
+                        a=0xAB,
+                        x=0xCD,
+                        y=0xEF,
+                        db=0x07,
+                        long_call=True,
+                        m8=True,
+                        x8=True,
+                    )
+                    self.assertTrue(cpu.cpu.c, f"{label}: warp did not trigger")
+                    self.assertEqual(cpu.cpu.sp, 0x01FF, f"{label}: unbalanced stack")
+                    self.assertTrue(cpu.cpu.mf and cpu.cpu.xf, f"{label}: M/X width not restored")
+                    self.assertEqual(cpu.cpu.db, 0x07, f"{label}: DBR not restored")
+                    self.assertEqual(
+                        (cpu.cpu.a & 0xFF, cpu.cpu.x & 0xFF, cpu.cpu.y & 0xFF),
+                        (0xAB, 0xCD, 0xEF),
+                    )
+                    self.assertEqual(
+                        (
+                            cpu.get16(0x7E0000),
+                            cpu.get16(0x7E0002),
+                            cpu.get16(0x7E0004),
+                            cpu.get16(0x7E0006),
+                        ),
+                        (0x1122, 0x3344, 0x5566, 0x7788),
+                    )
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+                    self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), 0x004B)
+                    self.assertEqual(
+                        (cpu.get16(LINK_X), cpu.get16(LINK_Y), cpu.get(LINK_DIR)),
+                        (exp_x, exp_y, exp_dir),
+                    )
+                    saved = cpu.get16(0x7EF096)
+                    self.assertEqual(
+                        saved & 0x0400,
+                        0x0400,
+                        f"{label}: $7EF096 missing pot-key bit $0400 (got ${saved:04X})",
+                    )
+                    self.assertEqual(saved & 0xF000, 0x8000, f"{label}: $7EF096 lost $0400 door bit")
+                    self.assertEqual(saved & 0x0001, 0x0001, f"{label}: $7EF096 lost $0408 visited bit")
+                    self.assertEqual(cpu.bad_writes, [], f"{label}: unexpected non-RAM writes")
+
+            # 2) Control A: cross-room Minish passages ($003B -> $005B, $005B -> $003B)
+            #    must leave room save words ($7EF076, $7EF096, $7EF0B6) unchanged.
+            cross_room_cases = [
+                ("3B->5B", 0x003B, 0x005B, 0x05, 0x00, 0x1600 + 46 * 8, 0x0600 + 24 * 8, 0x02, 0x1770, 0x0B90),
+                ("5B->3B", 0x005B, 0x003B, 0x00, 0x01, 0x1600 + 375, 0x0A00 + 432, 0x02, 0x1770, 0x06B0),
+            ]
+            for label, src_room, dst_room, mask, tiny_room, x, y, direction, exp_x, exp_y in cross_room_cases:
+                with self.subTest(control=label):
+                    cpu.clear_state()
+                    cpu.put(0x7E001A, 0x01)
+                    cpu.put(IN_GAME_MODE, 0x07)
+                    cpu.put(INDOORS, 0x01)
+                    cpu.put(CURRENT_MASK, mask)
+                    cpu.put(0x7ED23E, tiny_room)
+                    cpu.word(ROOM_INDEX, src_room)
+                    cpu.word(LINK_X, x)
+                    cpu.word(LINK_Y, y)
+                    cpu.put(LINK_DIR, direction)
+                    cpu.put(0x7E0403, 0x40)
+                    cpu.word(0x7EF076, 0x1234)
+                    cpu.word(0x7EF096, 0xABCD)
+                    cpu.word(0x7EF0B6, 0x5678)
+
+                    cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertTrue(cpu.cpu.c, f"{label}: warp did not trigger")
+                    self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), dst_room)
+                    self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (exp_x, exp_y))
+                    self.assertEqual(
+                        (cpu.get16(0x7EF076), cpu.get16(0x7EF096), cpu.get16(0x7EF0B6)),
+                        (0x1234, 0xABCD, 0x5678),
+                    )
+
+            # 3) Control B: ordinary indoor warp-pad path ($07D133 -> D3Prison_WingWarpGate
+            #    -> JSL $02B929 -> $07D137) and $02B929 itself remain intact.
+            warp_pad_pc = _snes_to_pc(0x07D133)
+            if "Oracle_D3Prison_WingWarpGate" in self.labels or "D3Prison_WingWarpGate" in self.labels:
+                gate = self._sym("D3Prison_WingWarpGate")
+                self.assertEqual(
+                    self.rom_bytes[warp_pad_pc : warp_pad_pc + 4],
+                    b"\x5c" + gate.to_bytes(3, "little"),
+                )
+                gate_pc = _snes_to_pc(gate)
+                self.assertIn(
+                    b"\x28\x22\x29\xb9\x02\x5c\x37\xd1\x07",
+                    self.rom_bytes[gate_pc : gate_pc + 24],
+                )
+            else:
+                self.assertEqual(
+                    self.rom_bytes[warp_pad_pc : warp_pad_pc + 4],
+                    b"\x22\x29\xb9\x02",
+                )
+            self.assertEqual(
+                self.rom_bytes[_snes_to_pc(0x07D13C) : _snes_to_pc(0x07D146)],
+                b"\x64\x5e\xa9\x15\x85\x11\xa5\xa0\x85\xa2",
+            )
+            self.assertEqual(
+                self.rom_bytes[_snes_to_pc(0x02B929) : _snes_to_pc(0x02B92F)],
+                b"\xa5\xa7\x0a\x0a\x85\x00",
+            )
+            cpu.clear_state()
+            cpu.word(ROOM_INDEX, 0x003B)
+            cpu.put(0x7E0403, 0x40)
+            cpu.call(0x02B929, db=0x00, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get16(0x7EF076) & 0x0400, 0x0400)
+            self.assertEqual(cpu.get16(0x7EF096), 0x0000)
+        finally:
+            cpu.close()
+
 
 if __name__ == "__main__":
     unittest.main()
