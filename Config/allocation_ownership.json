@@ -806,6 +806,10 @@
     "shared:Core/Cutscene/director.asm": {
       "kind": "shared",
       "path": "Core/Cutscene/director.asm"
+    },
+    "shared:Items/tap_roll.asm": {
+      "source_set": "shared",
+      "path": "Items/tap_roll.asm"
     }
   },
   "claims": [
@@ -5628,6 +5632,50 @@
         "BANK7D_START = 0x7DF4C0",
         "BANK7D_END = 0x7E0000",
         "ExtraMaskTail_03_fierce_deity:"
+      ]
+    },
+    {
+      "id": "abyss_gbc_bank5e_tail",
+      "owner": "Abyss GBC interior LZ2 stream segment 7 in the Items/tap_roll.asm Bank $5E tail ($5EC400-$5ECBFF)",
+      "space": "snes_rom",
+      "base": 6210560,
+      "size": 2048,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only LZ2 sheet streams spilled by Scripts/Generate/gen_abyss_gbc.py after the $5A/$5B/$56/$72/$7C/$7D segments fill; sits strictly above TapRoll_Bank5EEnd (assert pc() <= $5EC400) and strictly below deku_stick_oam_bank5e ($5ECC00).",
+      "reset": "Bounded by assert pc() <= $5ECC00 in Dungeons/Data/abyss_gbc/abyss_gbc.asm when used.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Scripts/Generate/gen_abyss_gbc.py",
+        "shared:Items/tap_roll.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "BANK5E_START = 0x5EC400",
+        "BANK5E_END = 0x5ECC00",
+        "assert pc() <= $5EC400"
+      ]
+    },
+    {
+      "id": "abyss_gbc_bank41_tail",
+      "owner": "Abyss GBC interior LZ2 stream segment 8 in the Overworld/world_map.asm Bank $41 tail ($41D180-$41D7FF)",
+      "space": "snes_rom",
+      "base": 4313472,
+      "size": 1664,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only LZ2 sheet streams spilled by Scripts/Generate/gen_abyss_gbc.py after the $5E tail fills; sits strictly above DMAOwMapGfx (assert pc() <= $41D180) and strictly below wall_kit_streams_bank41_tail ($41D800).",
+      "reset": "Bounded by assert pc() <= $41D800 in Dungeons/Data/abyss_gbc/abyss_gbc.asm when used.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Scripts/Generate/gen_abyss_gbc.py",
+        "shared:Overworld/world_map.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "BANK41_START = 0x41D180",
+        "BANK41_END = 0x41D800",
+        "assert pc() <= $41D180"
       ]
     },
     {

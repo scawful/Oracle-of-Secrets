@@ -475,6 +475,182 @@ class AbyssGbcToolingTests(unittest.TestCase):
             self.assertTrue(out_png.is_file())
             self.assertGreater(out_png.stat().st_size, 2000)
 
+    def test_dungeon_sheet_ptr_honors_oosg_world3_for_window_sheets(self) -> None:
+        rom = bytearray(0x2F0000)
+        # Mark bank-$23 sheet table as relocated ($00:E772 JSL opcode)
+        rom[gag.st.pc(0x00E772)] = 0x22
+
+        stale_grid = [[0] * 128 for _ in range(32)]
+        world3_grid = [[0] * 128 for _ in range(32)]
+        for y in range(16, 24):
+            for x in range(64, 72):
+                stale_grid[y][x] = 2
+                world3_grid[y][x] = (y - 16) % 4 + 1
+        for y in range(24, 32):
+            for x in range(64, 72):
+                stale_grid[y][x] = 3
+                world3_grid[y][x] = (y - 24) % 4 + 1
+
+        stale_blob = gag.lz2.stored(gag.sc.grid_to_sheet(stale_grid))
+        world3_blob = gag.lz2.stored(gag.sc.grid_to_sheet(world3_grid))
+        stale_snes, world3_snes, sheet0e_snes = 0x408000, 0x409000, 0x40A000
+        rom[gag.st.pc(stale_snes):gag.st.pc(stale_snes) + len(stale_blob)] = stale_blob
+        rom[gag.st.pc(world3_snes):gag.st.pc(world3_snes) + len(world3_blob)] = world3_blob
+
+        for sid, snes in ((0xEB, stale_snes), (0xEC, stale_snes), (0x0E, sheet0e_snes)):
+            rom[gag.st.pc(gag.st.NEW_BANK) + sid] = (snes >> 16) & 0xFF
+            rom[gag.st.pc(gag.st.NEW_HIGH) + sid] = (snes >> 8) & 0xFF
+            rom[gag.st.pc(gag.st.NEW_LOW) + sid] = snes & 0xFF
+
+        # Populate OOSG v2 header at $0F:FED0 and World-3 $EB at $5D:FC00 (stride $A0)
+        hdr_pc = gag.st.pc(gag.OOSG_HEADER_SNES)
+        tables_snes = 0x5DFC00
+        plane_stride = 5 * 32
+        rom[hdr_pc:hdr_pc + 16] = (
+            b"OOSG"
+            + struct.pack("<H", 2)
+            + bytes([0xDF, 32, 5, 0])
+            + struct.pack("<H", plane_stride)
+            + struct.pack("<I", tables_snes)
+        )
+        tables_pc = gag.st.pc(tables_snes)
+        eb_idx = 3 * 32 + (0xEB - 0xDF)
+        rom[tables_pc + eb_idx] = (world3_snes >> 16) & 0xFF
+        rom[tables_pc + plane_stride + eb_idx] = (world3_snes >> 8) & 0xFF
+        rom[tables_pc + 2 * plane_stride + eb_idx] = world3_snes & 0xFF
+
+        # Failing example before fix: st.ptr($EB) read stale bank-$23 Sky OW 2-color sheet
+        self.assertEqual(gag.st.ptr(rom, 0xEB), stale_snes)
+        self.assertEqual(gag.dungeon_sheet_ptr(rom, 0xEB), world3_snes)
+        raw, _ = gag.st.decomp(rom, gag.dungeon_sheet_ptr(rom, 0xEB))
+        grid = gag.sc.sheet_to_grid(bytes(raw[:0x600]))
+        pot_colors = {grid[y][x] for y in range(16, 32) for x in range(64, 72)}
+        self.assertEqual(pot_colors, {1, 2, 3, 4})
+
+        # Controls: non-window sheet (< $DF), empty World-3 slot, and non-OOSG ROM fall back to st.ptr
+        self.assertEqual(gag.dungeon_sheet_ptr(rom, 0x0E), sheet0e_snes)
+        self.assertEqual(gag.dungeon_sheet_ptr(rom, 0xEC), stale_snes)
+        rom[hdr_pc:hdr_pc + 4] = b"\x00\x00\x00\x00"
+        self.assertEqual(gag.dungeon_sheet_ptr(rom, 0xEB), stale_snes)
+
+    def test_render_abyss_asm_spills_overflow_into_bank5e_and_bank41_without_perturbing_checked_in(self) -> None:
+        _, _, styles, _ = gag.load_styles_config(ABYSS_DIR / "styles.json")
+        cov_doc = json.loads((ABYSS_DIR / "coverage.json").read_text(encoding="utf-8"))
+        streams = list(cov_doc["streams"])
+        stream_index = {stem: idx for idx, stem in enumerate(streams, 1)}
+        sheet_map: list[dict[int, int]] = []
+        palettes: list[list[int]] = []
+        for style in styles:
+            centry = cov_doc["styles"][style["name"]]
+            palettes.append([int(w, 16) for w in centry["palette_words"]])
+            smap: dict[int, int] = {}
+            for shex, sinfo in centry["sheets"].items():
+                if isinstance(sinfo, dict) and sinfo.get("remapped", True):
+                    stem = sinfo.get("stream", f"{style['name']}.{shex}")
+                    smap[int(shex, 16)] = stream_index[stem]
+            sheet_map.append(smap)
+        stream_sizes = {stem: (ABYSS_DIR / f"{stem}.lz2").stat().st_size for stem in streams}
+
+        # Control: rendering from checked-in coverage matches checked-in abyss_gbc.asm and bank_metrics
+        ctrl_asm, ctrl_metrics = gag.render_abyss_asm(styles, sheet_map, streams, palettes, stream_sizes)
+        self.assertEqual(ctrl_asm, (ABYSS_DIR / "abyss_gbc.asm").read_text(encoding="utf-8"))
+        self.assertEqual(ctrl_metrics, cov_doc["bank_metrics"])
+        self.assertGreater(ctrl_metrics["bank5e_stream_bytes"], 0)
+        self.assertLessEqual(ctrl_metrics["bank5e_stream_bytes"], gag.BANK5E_CAPACITY)
+        self.assertEqual(
+            ctrl_metrics["bank5e_free_bytes"],
+            gag.BANK5E_CAPACITY - ctrl_metrics["bank5e_stream_bytes"],
+        )
+        self.assertEqual(ctrl_metrics["bank41_stream_bytes"], 0)
+        self.assertEqual(ctrl_metrics["bank41_free_bytes"], gag.BANK41_CAPACITY)
+        self.assertIn(f"org ${gag.BANK5E_START:06X}", ctrl_asm)
+        self.assertIn(f"assert pc() <= ${gag.BANK5E_END:06X}", ctrl_asm)
+        self.assertNotIn(f"org ${gag.BANK41_START:06X}", ctrl_asm)
+
+        # Spill example: growing one stream past the combined 7-segment slack forces spill into $41 within capacity
+        seven_seg_slack = (
+            (ctrl_metrics["bank5a_stream_budget"] - gag.BANK5A_FIRST_FIT_MARGIN - ctrl_metrics["bank5a_stream_bytes"])
+            + ctrl_metrics["bank5b_free_bytes"]
+            + ctrl_metrics["bank56_free_bytes"]
+            + ctrl_metrics["bank72_free_bytes"]
+            + ctrl_metrics["bank7c_free_bytes"]
+            + ctrl_metrics["bank7d_free_bytes"]
+            + ctrl_metrics["bank5e_free_bytes"]
+        )
+        grown_41 = dict(stream_sizes)
+        grown_41["frost.EB"] += seven_seg_slack + 100
+        asm_41, metrics_41 = gag.render_abyss_asm(styles, sheet_map, streams, palettes, grown_41)
+        self.assertGreater(metrics_41["bank5e_stream_bytes"], 0)
+        self.assertLessEqual(metrics_41["bank5e_stream_bytes"], gag.BANK5E_CAPACITY)
+        self.assertGreater(metrics_41["bank41_stream_bytes"], 0)
+        self.assertLessEqual(metrics_41["bank41_stream_bytes"], gag.BANK41_CAPACITY)
+        self.assertIn(f"org ${gag.BANK41_START:06X}", asm_41)
+        self.assertIn(f"assert pc() <= ${gag.BANK41_END:06X}", asm_41)
+
+    def test_only_sheets_validation_and_surgical_frost_eb_regeneration(self) -> None:
+        with self.assertRaises(ValueError):
+            gag.generate_artifacts(b"", ABYSS_DIR / "styles.json", None, None, only_sheets={0xEB})
+        parsed = gag.build_parser().parse_args(["--only-styles", "frost", "--only-sheets", "EB"])
+        self.assertEqual(parsed.only_styles, "frost")
+        self.assertEqual(parsed.only_sheets, "EB")
+
+        built_rom = ROOT / "Roms" / "oos168x.sfc"
+        if not built_rom.is_file() or not gag.DEFAULT_DISASM.is_dir():
+            self.skipTest("Compiled oos168x.sfc or oracles-disasm donor not present in this environment")
+        rom = built_rom.read_bytes()
+        if gag.dungeon_sheet_ptr(rom, 0xEB) == gag.st.ptr(rom, 0xEB):
+            self.skipTest("Compiled ROM does not carry an OOSG World-3 $EB override")
+
+        # Control: surgical rebuild against checked-in ABYSS_DIR is idempotent and leaves sibling sheets untouched
+        artifacts, metrics = gag.generate_artifacts(
+            rom,
+            ABYSS_DIR / "styles.json",
+            None,
+            gag.DEFAULT_DISASM,
+            sodacoma_root=gag.DEFAULT_SODACOMA if gag.DEFAULT_SODACOMA.is_dir() else None,
+            only_styles={"frost"},
+            only_sheets={0xEB},
+            existing_out_dir=ABYSS_DIR,
+        )
+        self.assertEqual(artifacts["frost.E9.lz2"], (ABYSS_DIR / "frost.E9.lz2").read_bytes())
+        self.assertEqual(artifacts["frost.E9.txt"], (ABYSS_DIR / "frost.E9.txt").read_text(encoding="utf-8"))
+        self.assertEqual(artifacts["frost.00.lz2"], (ABYSS_DIR / "frost.00.lz2").read_bytes())
+        self.assertEqual(artifacts["frost.EB.lz2"], (ABYSS_DIR / "frost.EB.lz2").read_bytes())
+        self.assertEqual(artifacts["frost.EB.txt"], (ABYSS_DIR / "frost.EB.txt").read_text(encoding="utf-8"))
+        self.assertEqual(artifacts["abyss_gbc.asm"], (ABYSS_DIR / "abyss_gbc.asm").read_text(encoding="utf-8"))
+        eb_grid = gag.sc.text_to_grid(artifacts["frost.EB.txt"])
+        pot_colors = {eb_grid[y][x] for y in range(16, 32) for x in range(64, 72)} - {0}
+        self.assertGreaterEqual(len(pot_colors), 3, "World-3 frost.EB pot tiles ($28/$38) should not collapse to flat 2-color Sky cloud")
+        # Tall-torch $03D base tiles ($2C/$3C: cols 96..103, rows 16..31) match vanilla Sheet $0E posterized in palace.0E
+        palace_0e_grid = gag.sc.text_to_grid((ABYSS_DIR / "palace.0E.txt").read_text(encoding="utf-8"))
+        eb_torch_base = [[eb_grid[y][x] for x in range(96, 104)] for y in range(16, 32)]
+        palace_torch_base = [[palace_0e_grid[y][x] for x in range(96, 104)] for y in range(16, 32)]
+        self.assertEqual(eb_torch_base, palace_torch_base)
+        self.assertLessEqual(metrics["bank5e_stream_bytes"], gag.BANK5E_CAPACITY)
+        self.assertLessEqual(metrics["bank41_stream_bytes"], gag.BANK41_CAPACITY)
+
+        # Stale-input recovery: corrupt frost.EB in a temp copy is rebuilt cleanly without disturbing sibling sheets
+        with tempfile.TemporaryDirectory(prefix="oos-abyss-eb-stale-") as td:
+            stale_dir = Path(td) / "abyss_gbc"
+            shutil.copytree(ABYSS_DIR, stale_dir)
+            stale_lz2 = b"\x00\xFF"
+            (stale_dir / "frost.EB.lz2").write_bytes(stale_lz2)
+            (stale_dir / "frost.EB.txt").write_text("." * 128 + "\n", encoding="utf-8")
+            rebuilt, _ = gag.generate_artifacts(
+                rom,
+                stale_dir / "styles.json",
+                None,
+                gag.DEFAULT_DISASM,
+                sodacoma_root=gag.DEFAULT_SODACOMA if gag.DEFAULT_SODACOMA.is_dir() else None,
+                only_styles={"frost"},
+                only_sheets={0xEB},
+                existing_out_dir=stale_dir,
+            )
+            self.assertNotEqual(rebuilt["frost.EB.lz2"], stale_lz2)
+            self.assertEqual(rebuilt["frost.EB.lz2"], (ABYSS_DIR / "frost.EB.lz2").read_bytes())
+            self.assertEqual(rebuilt["frost.E9.lz2"], (ABYSS_DIR / "frost.E9.lz2").read_bytes())
+            self.assertEqual(rebuilt["frost.00.lz2"], (ABYSS_DIR / "frost.00.lz2").read_bytes())
+
 
 class AbyssGbcCompiled65816Tests(unittest.TestCase):
     _tmpdir: tempfile.TemporaryDirectory[str]
@@ -526,6 +702,14 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             (name, addr) for name, addr in self._labels.items()
             if (addr >> 16) == 0x7D and name.startswith("AbyssGbc_")
         ]
+        bank5e_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x5E and name.startswith("AbyssGbc_")
+        ]
+        bank41_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x41 and name.startswith("AbyssGbc_")
+        ]
         bank6d_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x6D]
         self.assertTrue(bank5a_syms, "Expected Bank $5A symbols")
         self.assertTrue(abyss_5b_syms, "Expected Bank $5B AbyssGbc symbols")
@@ -547,6 +731,12 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
         if bank7d_syms:
             self.assertGreaterEqual(min(addr for _, addr in bank7d_syms), gag.BANK7D_START)
             self.assertLess(max(addr for _, addr in bank7d_syms), gag.BANK7D_END)
+        if bank5e_syms:
+            self.assertGreaterEqual(min(addr for _, addr in bank5e_syms), gag.BANK5E_START)
+            self.assertLess(max(addr for _, addr in bank5e_syms), gag.BANK5E_END)
+        if bank41_syms:
+            self.assertGreaterEqual(min(addr for _, addr in bank41_syms), gag.BANK41_START)
+            self.assertLess(max(addr for _, addr in bank41_syms), gag.BANK41_END)
         metrics = self._coverage["bank_metrics"]
         self.assertLessEqual(metrics["bank5a_stream_bytes"], metrics["bank5a_stream_budget"])
         self.assertLessEqual(metrics["bank5b_stream_bytes"], gag.BANK5B_CAPACITY)
@@ -554,11 +744,15 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
         self.assertLessEqual(metrics.get("bank72_stream_bytes", 0), gag.BANK72_CAPACITY)
         self.assertLessEqual(metrics.get("bank7c_stream_bytes", 0), gag.BANK7C_CAPACITY)
         self.assertLessEqual(metrics.get("bank7d_stream_bytes", 0), gag.BANK7D_CAPACITY)
+        self.assertLessEqual(metrics.get("bank5e_stream_bytes", 0), gag.BANK5E_CAPACITY)
+        self.assertLessEqual(metrics.get("bank41_stream_bytes", 0), gag.BANK41_CAPACITY)
         tail_free = (
             metrics["bank56_free_bytes"]
             + metrics.get("bank72_free_bytes", 0)
             + metrics.get("bank7c_free_bytes", 0)
             + metrics.get("bank7d_free_bytes", 0)
+            + metrics.get("bank5e_free_bytes", 0)
+            + metrics.get("bank41_free_bytes", 0)
         )
         self.assertGreater(tail_free, 512)
 
