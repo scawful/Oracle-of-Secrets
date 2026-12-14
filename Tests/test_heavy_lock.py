@@ -146,6 +146,25 @@ class YazeBuildLaneTest(unittest.TestCase):
         ) = self.saved
         self.tmp.cleanup()
 
+    def test_prune_survives_ticket_removed_after_glob(self):
+        # A waiter that takes its slot (or prunes) removes its ticket between our glob
+        # and our read; prune must skip it, not raise FileNotFoundError.
+        qdir = self.heavy.queue_dir("heavy")
+        qdir.mkdir(parents=True, exist_ok=True)
+        gone = qdir / "00000000000000000001-deadbeef.json"
+        gone.write_text("{}", encoding="utf-8")
+        real_read = self.heavy._read_ticket
+
+        def vanish(path):
+            if path == gone:
+                path.unlink()
+                return None
+            return real_read(path)
+
+        with mock.patch.object(self.heavy, "_read_ticket", side_effect=vanish):
+            self.assertEqual(self.heavy.tickets("heavy", prune=True), [])
+        self.assertFalse(gone.exists())
+
     def test_yaze_build_lane_defaults_and_strict_single_slot(self):
         self.assertIn("yaze-build", self.heavy.LANES)
         self.assertEqual(self.heavy.DEFAULT_YAZE_BUILD_LOCK, Path("/tmp/oos-yaze-build.lock"))
