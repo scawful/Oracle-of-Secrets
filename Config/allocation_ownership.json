@@ -607,6 +607,10 @@
       "source_set": "shared",
       "path": "Overworld/overlay_hdma.asm"
     },
+    "shared:Overworld/d7_galleon_approach.asm": {
+      "source_set": "shared",
+      "path": "Overworld/d7_galleon_approach.asm"
+    },
     "shared:Dungeons/Objects/minecart_track_objects.asm": {
       "source_set": "shared",
       "path": "Dungeons/Objects/minecart_track_objects.asm"
@@ -5992,6 +5996,27 @@
         "OverlayHdma_Bg1Table        = $7EDD88",
         "OverlayHdma_ActivePreset    = $7EDD95",
         "OverlayHdma_WramEnd         = $7EDD98"
+      ]
+    },
+    {
+      "id": "d7_galleon_tour_wram_7edd98",
+      "owner": "D7 Dread Galleon first-landing pan timer ($7EDD98)",
+      "space": "wram",
+      "base": 8314264,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 1-byte WRAM inside free gap ($7EDD98-$7EDDFF) strictly after OverlayHdma_WramEnd ($7EDD98) and below KingDodongo ($7EDE00). Frames left in the OW $38/$39 first-landing hull pan; 0 = idle.",
+      "reset": "Armed by D7Galleon_OnBoatLoad while D7GalleonFlags TourDone is clear; counts to 0 in D7Galleon_OverworldTick. Cleared by Intro_Clear1kbBlocksOfWRAM ($7EC000-$7EDFFF).",
+      "save": "Not persisted (TourDone in D7GalleonFlags $7EF44D is the saved one-shot).",
+      "provenance": [
+        "shared:Overworld/d7_galleon_approach.asm",
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "GalleonTour_Timer           = $7EDD98",
+        "GalleonTour_WramEnd         = $7EDD99"
       ]
     },
     {
