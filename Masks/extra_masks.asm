@@ -1258,9 +1258,7 @@ ExtraMasks_HitSpritePoint_Near:
   LDA.w SprState, Y : CMP.b #$09 : BNE .miss
   LDA.w SprPause, Y : ORA.w SprDeath, Y : BNE .miss
   LDA.w SprFloor, Y : CMP.b $EE : BNE .miss
-  LDA.w SprType, Y : CMP.b #$8A : BNE +      ; row 585: room-placed spike block ($0E90==0)
-    LDA.w $0E90, Y : BEQ .miss               ; is never a mask-attack target
-  +
+  LDA.w SprType, Y : EOR.b #$8A : ORA.w $0E90, Y : BEQ .miss ; row 585: room-placed spike block ($8A, $0E90==0) is never a target
 
   LDA.w SprX, Y : STA.b $04 : LDA.w SprXH, Y : STA.b $05
   REP #$20
@@ -1969,9 +1967,7 @@ HelixTempest_CycloneAoE_Near:
 
 .not_proj
   LDA.w SprRecoil, Y : BEQ + : BRL .next : +
-  LDA.w SprType, Y : CMP.b #$8A : BNE +      ; row 585: spare the room-placed spike block
-    LDA.w $0E90, Y : BNE + : BRL .next
-  +
+  LDA.w SprType, Y : EOR.b #$8A : ORA.w $0E90, Y : BEQ .next ; row 585: spare the room-placed spike block
   LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
     JSL HelixTempest_HitCrystal_Long|$800000
     BRA .next
