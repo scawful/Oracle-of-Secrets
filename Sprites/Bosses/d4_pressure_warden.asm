@@ -353,6 +353,8 @@ D4Zora_ProtectorMain:
   PLX
   JSL GetDistance8bit_Long : CMP.b #$30 : BCS .done
   LDA.w SprFloor, X : CMP.b $EE : BNE .done
+  ; SongFlag can outlive the fight. Require the Ocarina's cast frame here.
+  LDA.w $03F0 : CMP.b #$80 : BNE .done
   LDA.b SongFlag : CMP.b #$01 : BNE .done
   STZ.b SongFlag
 if !ENABLE_OCARINA_SONG_TINT == 1
