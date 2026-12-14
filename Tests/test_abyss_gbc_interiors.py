@@ -142,6 +142,8 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "WallSel_D4SpillwayStyle:\n"
         "Dodongo_LoadLavaPalette:\n"
         "DoorFrame_StoreTerrain:\n"
+        # Row 628: lives in wall_profile_selector.asm; exercised in test_d4_water_stair_arrival.
+        "AnimBg_UploadVramForceBlank:\n"
         "  RTL\n"
         # Minimal vanilla Palettes_Load_UnderworldSet body at $1BEE79:
         # writes sentinel word $2468 across aux BG rows 2-7 ($7EC342..$7EC3FE),

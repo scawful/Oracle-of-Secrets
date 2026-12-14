@@ -392,11 +392,13 @@ class PowerStairQueueBgTests(unittest.TestCase):
 
         # Assemble PowerStairQueueBg ($02:8E1D hook + Bank $44 body) vs unhooked vanilla control
         wps_src = (ROOT / "Dungeons/wall_profile_selector.asm").read_text(encoding="utf-8")
-        power_stair_block = extract_block(
-            wps_src,
-            "; Spiral stair state 5 queues",
-            "assert WallSel_Data_End-WallSel_Data",
-        )
+        # Locate by the PowerStairQueueBg hook (pushpc .. org $028E1D ... name=PowerStairQueueBg),
+        # not by comment text, through the end of the Bank $44 routines.
+        hook_at = wps_src.index("name=PowerStairQueueBg")
+        block_start = wps_src.rindex("pushpc", 0, hook_at)
+        block_end = wps_src.index("assert WallSel_Data_End-WallSel_Data", hook_at)
+        power_stair_block = wps_src[block_start:block_end]
+        assert "PowerStairQueueBg:" in power_stair_block
         stair_asm = f"""lorom
 org $44F5B2
 {power_stair_block}
@@ -437,6 +439,8 @@ PowerStairQueueBg_End:
         synthetic: bool = False,
         expect_apply: bool = True,
     ) -> tuple[tuple[object, ...], bytes, bytes]:
+        """Returns (exit ABI, WRAM outside $7F:1E00..$7F:1FFF and the stack, the 512 B window
+        $7F:1E00..$7F:1FFF). Lava tiles are window[$C0:$140] ($7F:1EC0..$7F:1F3F)."""
         h = StairTraceHarness(self.lib, rom, labels, default_db=0x02)
         try:
             h.put(0x10, module)
@@ -465,8 +469,8 @@ PowerStairQueueBg_End:
 
             expected_window = bytearray(original_ram[0x11000:0x12000])
             if expect_apply:
-                src_off = POWER_STAIR_PHASES[phase] + 0x00C0
-                expected_window[0x0EC0 : 0x0EC0 + 128] = original_ram[src_off : src_off + 128]
+                # Row 628: all 512 B of the active phase ($7E:($0ADC)) -> $7F:1E00 (VRAM $3B00).
+                expected_window[0x0E00:0x1000] = original_ram[anim_ptr : anim_ptr + 0x200]
 
             h.cpu.c = True
             h.cpu.v = True
@@ -500,21 +504,21 @@ PowerStairQueueBg_End:
             # Write bounds and ordering: staging copy must finish strictly before $17 = $0A.
             allowed = {0x17, 0x0710, 0xB0} | set(range(0x180, 0x200))
             if expect_apply:
-                allowed.update(range(0x11EC0, 0x11F40))
+                allowed.update(range(0x11E00, 0x12000))
             unexpected = sorted(set(h.write_offsets) - allowed)
             self.assertEqual(unexpected, [], f"Unexpected WRAM writes: {[hex(x) for x in unexpected]}")
 
-            staging_writes = [off for off in h.write_offsets if 0x11EC0 <= off < 0x11F40]
+            staging_writes = [off for off in h.write_offsets if 0x11E00 <= off < 0x12000]
             if expect_apply:
-                src_addr = 0x7E0000 + POWER_STAIR_PHASES[phase] + 0x00C0
-                self.assertEqual(h.anim_reads, list(range(src_addr, src_addr + 128)))
-                self.assertEqual(staging_writes, list(range(0x11EC0, 0x11F40)))
-                last_staging_idx = max(i for i, off in enumerate(h.write_offsets) if 0x11EC0 <= off < 0x11F40)
+                src_addr = 0x7E0000 + anim_ptr
+                self.assertEqual(h.anim_reads, list(range(src_addr, src_addr + 0x200)))
+                self.assertEqual(staging_writes, list(range(0x11E00, 0x12000)))
+                last_staging_idx = max(i for i, off in enumerate(h.write_offsets) if 0x11E00 <= off < 0x12000)
                 mode_idx = h.write_offsets.index(0x17)
                 self.assertLess(
                     last_staging_idx,
                     mode_idx,
-                    "All 128 staging bytes must be written before publishing $17 = $0A",
+                    "All 512 staging bytes must be written before publishing $17 = $0A",
                 )
             else:
                 self.assertEqual(h.anim_reads, [])
@@ -538,8 +542,8 @@ PowerStairQueueBg_End:
                 h.cpu.mf,
                 h.cpu.e,
             )
-            invariant_ram = bytes(h.ram[:0x180] + h.ram[0x200:0x11EC0] + h.ram[0x11F40:])
-            return abi, invariant_ram, bytes(h.ram[0x11EC0:0x11F40])
+            invariant_ram = bytes(h.ram[:0x180] + h.ram[0x200:0x11E00] + h.ram[0x12000:])
+            return abi, invariant_ram, bytes(h.ram[0x11E00:0x12000])
         finally:
             self.lib.cpu_free(h.p)
 
@@ -553,10 +557,11 @@ PowerStairQueueBg_End:
         self.assertEqual(self.stair_rom[hook_pc + 4 : hook_pc + 10], VANILLA_STAIR_STATE5[4:])
 
         for phase in range(3):
-            expected_lava = self.lava_4bpp[phase * 512 + 0x00C0 : phase * 512 + 0x0140]
+            phase_frame = self.lava_4bpp[phase * 512 : phase * 512 + 512]
+            expected_lava = phase_frame[0x00C0:0x0140]
             for room, previous in ((0x0074, 0x0075), (0x0075, 0x0074)):
                 # Negative control: unhooked vanilla $02:8E1D leaves non-lava sheet $16 bytes at $7F:1EC0..$7F:1F3F.
-                v_abi, v_inv, v_tiles = self._run_power_stair_case(
+                v_abi, v_inv, v_win = self._run_power_stair_case(
                     self.stair_vanilla_rom,
                     {},
                     room=room,
@@ -564,10 +569,11 @@ PowerStairQueueBg_End:
                     phase=phase,
                     expect_apply=False,
                 )
-                self.assertNotEqual(v_tiles, expected_lava)
+                self.assertNotEqual(v_win[0xC0:0x140], expected_lava)
 
-                # Fixed production PowerStairQueueBg fills the 4 lava tiles for real, synthetic, and world=$80 cases.
-                f_abi, f_inv, f_tiles = self._run_power_stair_case(
+                # Production PowerStairQueueBg copies the whole 512 B phase frame to $7F:1E00..$7F:1FFF;
+                # the Power lava tiles at $7F:1EC0..$7F:1F3F equal the real Capcom lava for this phase.
+                f_abi, f_inv, f_win = self._run_power_stair_case(
                     self.stair_rom,
                     self.stair_syms,
                     room=room,
@@ -575,11 +581,12 @@ PowerStairQueueBg_End:
                     phase=phase,
                     expect_apply=True,
                 )
-                self.assertEqual(f_tiles, expected_lava)
+                self.assertEqual(f_win[0xC0:0x140], expected_lava)
+                self.assertEqual(f_win, phase_frame)
                 self.assertEqual(f_abi, v_abi)
                 self.assertEqual(f_inv, v_inv)
 
-                s_abi, _, s_tiles = self._run_power_stair_case(
+                s_abi, _, s_win = self._run_power_stair_case(
                     self.stair_rom,
                     self.stair_syms,
                     room=room,
@@ -589,10 +596,10 @@ PowerStairQueueBg_End:
                     expect_apply=True,
                 )
                 expected_synth = bytes((i + 31 * phase + 7) & 0xFF for i in range(128))
-                self.assertEqual(s_tiles, expected_synth)
+                self.assertEqual(s_win[0xC0:0x140], expected_synth)
                 self.assertEqual(s_abi, v_abi)
 
-                alt_abi, _, alt_tiles = self._run_power_stair_case(
+                alt_abi, _, alt_win = self._run_power_stair_case(
                     self.stair_rom,
                     self.stair_syms,
                     room=room,
@@ -602,26 +609,22 @@ PowerStairQueueBg_End:
                     indoors=0x02,
                     expect_apply=True,
                 )
-                self.assertEqual(alt_tiles, expected_lava)
+                self.assertEqual(alt_win[0xC0:0x140], expected_lava)
                 self.assertEqual(alt_abi, v_abi)
 
-    def test_07_power_stair_leaves_non_power_and_excluded_stairs_byte_identical(self) -> None:
-        excluded_cases: list[dict[str, int]] = [
-            {"room": 0x0036, "previous": 0x0037, "phase": 0},
-            {"room": 0x0037, "previous": 0x0036, "phase": 1},
+    def test_07_power_stair_gating_negatives_untouched_and_widened_cases_copy(self) -> None:
+        # Row 628 (reviews/row628.md): gating widened from Power $074<->$075 spiral stairs to every indoor $02:8E1D stair/fall.
+        negative_cases: list[dict[str, int]] = []
+        widened_cases: list[dict[str, int]] = [
+            {"room": 0x0036, "previous": 0x0037, "phase": 0},  # D4 $037 -> $036
+            {"room": 0x0037, "previous": 0x0036, "phase": 1},  # D4 $036 -> $037
         ]
         for phase in range(3):
             for room, previous in ((0x0074, 0x0075), (0x0075, 0x0074)):
-                for bad_prev in (room, 0x0073, 0x0076, 0x0083, 0x0084, previous + 0x0100):
-                    excluded_cases.append({"room": room, "previous": bad_prev, "phase": phase})
-                for bad_room in (0x0073, 0x0076, 0x0083, 0x0084, room + 0x0100):
-                    excluded_cases.append({"room": bad_room, "previous": previous, "phase": phase})
+                # Still-intended negatives: overworld, outdoors, $0134 != $3B00, non-phase $0ADC.
                 for kwargs in (
                     {"module": 0x09},
-                    {"sub": 0x00},
-                    {"sub": 0x12},
                     {"indoors": 0x00},
-                    {"world": 0x40},
                     {"anim_dest": 0x3A00},
                     {"anim_dest": 0x3B01},
                     {"pointer_override": POWER_STAIR_PHASES[phase] - 1},
@@ -630,24 +633,51 @@ PowerStairQueueBg_End:
                     {"pointer_override": 0x0000},
                     {"pointer_override": 0xFF80},
                 ):
-                    excluded_cases.append({"room": room, "previous": previous, "phase": phase, **kwargs})
+                    negative_cases.append({"room": room, "previous": previous, "phase": phase, **kwargs})
+                # Dropped gates, now positive: rooms other than $074/$075, $11=$00/$12, world $40.
+                for bad_prev in (room, 0x0073, 0x0076, 0x0083, 0x0084, previous + 0x0100):
+                    widened_cases.append({"room": room, "previous": bad_prev, "phase": phase})
+                for bad_room in (0x0073, 0x0076, 0x0083, 0x0084, room + 0x0100):
+                    widened_cases.append({"room": bad_room, "previous": previous, "phase": phase})
+                for kwargs in ({"sub": 0x00}, {"sub": 0x12}, {"world": 0x40}):
+                    widened_cases.append({"room": room, "previous": previous, "phase": phase, **kwargs})
 
-        for case in excluded_cases:
-            v_abi, v_inv, v_tiles = self._run_power_stair_case(
+        for case in negative_cases:
+            # Harness asserts $17/$0710 = $0A and $7F:1E00..$7F:1FFF unchanged when expect_apply=False.
+            v_abi, v_inv, v_win = self._run_power_stair_case(
                 self.stair_vanilla_rom,
                 {},
                 expect_apply=False,
                 **case,
             )
-            f_abi, f_inv, f_tiles = self._run_power_stair_case(
+            f_abi, f_inv, f_win = self._run_power_stair_case(
                 self.stair_rom,
                 self.stair_syms,
                 expect_apply=False,
                 **case,
             )
-            self.assertEqual(f_tiles, v_tiles, f"Excluded case altered $7F:1EC0..$7F:1F3F: {case}")
-            self.assertEqual(f_abi, v_abi, f"Excluded case altered exit CPU ABI: {case}")
-            self.assertEqual(f_inv, v_inv, f"Excluded case altered unrelated WRAM: {case}")
+            self.assertEqual(f_win, v_win, f"Negative case altered $7F:1E00..$7F:1FFF: {case}")
+            self.assertEqual(f_abi, v_abi, f"Negative case altered exit CPU ABI: {case}")
+            self.assertEqual(f_inv, v_inv, f"Negative case altered unrelated WRAM: {case}")
+
+        for case in widened_cases:
+            v_abi, v_inv, _ = self._run_power_stair_case(
+                self.stair_vanilla_rom,
+                {},
+                expect_apply=False,
+                **case,
+            )
+            # Harness asserts the full 512 B copy from the phase pointer, ordered before $17 = $0A.
+            f_abi, f_inv, f_win = self._run_power_stair_case(
+                self.stair_rom,
+                self.stair_syms,
+                expect_apply=True,
+                **case,
+            )
+            phase = case["phase"]
+            self.assertEqual(f_win, self.lava_4bpp[phase * 512 : phase * 512 + 512], f"Widened case did not copy: {case}")
+            self.assertEqual(f_abi, v_abi, f"Widened case altered exit CPU ABI: {case}")
+            self.assertEqual(f_inv, v_inv, f"Widened case altered unrelated WRAM: {case}")
 
 
 if __name__ == "__main__":
