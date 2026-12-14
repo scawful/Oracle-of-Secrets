@@ -2,7 +2,8 @@
 """D6 Lift Engineer payoff: SwitchRam channel 5 (the bridge track) follows his rescue.
 
 Compiled-cartridge CPU test (OOS_TEST_ROM = compiled oos168x.sfc with .sym
-beside it). Runs the real D6CrewSystems_EngineerChannelSync and then the real
+beside it). Runs the real Sprite_RotatingTrack_Prep (which JSLs
+D6CrewSystems_EngineerChannelSync for subtype 5) and then the real
 Sprite_RotatingTrack_Main for a subtype-5 switch track, and reads the frame
 the track would draw. Before the rescue (D6CrewFlags bit2 clear) the track
 shows its OFF frame; after it, the ON frame. A subtype-4 track (the B2
@@ -57,20 +58,24 @@ class D6EngineerChannel(unittest.TestCase):
 
     def sync(self, flags):
         f = self.fixture(flags)
-        f.call("D6CrewSystems_EngineerChannelSync", x=0)
+        f.call("D6CrewSystems_EngineerChannelSync", x=0, long_return=True)
         return [f.get(SWITCH_RAM + ch) for ch in range(8)]
 
     def track_frame(self, flags, subtype, action=2):
-        """Frame of a switch track of the given subtype after prep-sync + Main.
+        """Frame of a switch track of the given subtype after the real Prep + Main.
 
-        Action 2 (top-right -> bottom-right) draws frame 1 when its channel is
-        off and frame 2 when it is on.
+        Sprite_RotatingTrack_Prep (RTL) is the only caller of the sync: it
+        JSLs it for subtype 5 before the $11 check. With $11=0 Prep goes on to
+        SwitchTrack_ResolveTile, whose tile read (fixture tilemap) may rewrite
+        SprAction/SprState, so the action is set after Prep. Action 2
+        (top-right -> bottom-right) draws frame 1 when its channel is off and
+        frame 2 when it is on.
         """
         f = self.fixture(flags)
         f.put(SPR_SUBTYPE, subtype)
+        f.put(0x11, 0)
+        f.call("Sprite_RotatingTrack_Prep", x=0, long_return=True)
         f.put(SPR_ACTION, action)
-        if subtype == 5:
-            f.call("D6CrewSystems_EngineerChannelSync", x=0)
         f.call("Sprite_RotatingTrack_Main", x=0)
         return f.get(SPR_FRAME)
 
@@ -86,10 +91,10 @@ class D6EngineerChannel(unittest.TestCase):
 
     def test_rescue_clears_when_flag_clears(self):
         f = self.fixture(ENGINEER)
-        f.call("D6CrewSystems_EngineerChannelSync", x=0)
+        f.call("D6CrewSystems_EngineerChannelSync", x=0, long_return=True)
         self.assertEqual(f.get(SWITCH_RAM + 5), 1)
         f.put(CREW, 0)
-        f.call("D6CrewSystems_EngineerChannelSync", x=0)
+        f.call("D6CrewSystems_EngineerChannelSync", x=0, long_return=True)
         self.assertEqual(f.get(SWITCH_RAM + 5), 0)
 
     def test_bridge_track_turns_after_rescue(self):

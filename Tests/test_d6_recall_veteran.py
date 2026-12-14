@@ -44,7 +44,11 @@ class D6RecallVeteran(unittest.TestCase):
         f = Fixture(self.lib, self.rom, self.labels)
         self.addCleanup(f.close)
         f.stubs.clear()
-        f.cpu.db = 0x31
+        # Enter through the real RoomTag39 handler D6CartCircuit_Main: it sets
+        # DBR = code bank (.Docks is read absolute,Y) and preserves X, which
+        # Recall/CallSelected clobber. Its D7Chu_Earn tail returns at once
+        # with no Bombchu signature in the fixture.
+        f.cpu.db = 0x7E
         f.put(0x1B, 1)
         f.word(0xA0, 0xD7)
         f.word(0x048E, 0xD7)
@@ -56,17 +60,22 @@ class D6RecallVeteran(unittest.TestCase):
         f.put(f.addr("LinkCarryOrToss"), 0)
         f.put(CREW, flags)
         f.put(0x012E, 0)
-        f.call("D6CartCircuit_Recall", x=0)
-        # CallSelected writes its route into $00..$09 scratch; a refusal leaves $08 untouched.
+        f.put(0x09, 0)
+        f.call("D6CartCircuit_Main", x=0)
+        # CallSelected's first store is $09=$FF (no visible cart found yet);
+        # with no minecart actor in the fixture it stays $FF. A refusal never
+        # reaches CallSelected, so the preset $09=0 survives.
         return f.get(0x012E), f.get(0x09)
 
     def test_before_veteran_post_buzzes_and_does_not_call(self):
-        sfx, scratch = self.press_a_at_post(0x0B)  # Collapse+Brakeman+Engineer, no Veteran
+        sfx, scratch = self.press_a_at_post(0x07)  # Collapse+Brakeman+Engineer, no Veteran
         self.assertEqual(sfx, 0x3C)
+        self.assertNotEqual(scratch, 0xFF, "refused post must not reach CallSelected")
 
     def test_after_veteran_post_calls_without_buzz(self):
-        sfx, scratch = self.press_a_at_post(0x0B | VETERAN)
+        sfx, scratch = self.press_a_at_post(0x07 | VETERAN)
         self.assertNotEqual(sfx, 0x3C)
+        self.assertEqual(scratch, 0xFF, "armed post must reach CallSelected")
 
 
 if __name__ == "__main__":
