@@ -36,10 +36,13 @@ SPR_STATE, SPR_MISCC, SPR_TIMERA, SPR_TYPE = 0x0DD0, 0x0DE0, 0x0DF0, 0x0E20
 SPR_PROPS0, SPR_DEFL = 0x0E40, 0x0E60
 SPR_TIMERE, SPR_HEIGHT, SPR_TIMERF = 0x0F10, 0x0F70, 0x0F80
 SPR_FALL = 0x0B6B
+SPR_BUMP = 0x0CD2
 
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 LINK_Y, LINK_X = 0x0020, 0x0022
+INPAIN, JUMPING, LINK_STATE = 0x0046, 0x004D, 0x005D
 OAM, OAM_HI = 0x0800, 0x0A20
+LINK_HP = 0x7EF36D
 
 WORLDFLAG = 0x7EF3CA
 GAMESTATE = 0x7EF3C5
@@ -118,6 +121,10 @@ namespace Oracle
   Sprite_CheckActive        = $318000
   LoadDayNightPaletteEffect = $348642
   SpritePrep_LoadProperties = $0DB818
+  Ocarina_SongLearned_Bank6A = $6AFFF0
+  HUD_NMIUpload = $6CFFF0
+  HUD_StripAndMoonTiles = $6CE000
+  HUD_StripAndSunTiles = $6CE800
 
   org $02C200
   Horse_CheckAreaGfx: : RTL
@@ -129,6 +136,319 @@ namespace Oracle
 
   org $688000
   incsrc "Core/nmi_arbiter.asm"
+
+  ; Vanilla Bank $06 enemy bump damage + recoil mirror ($06:F3DB, $06:F688)
+  org $06F3DB
+  MapleTest_EnemyDamagePlusRecoil:
+    LDA.w $031F
+    ORA.w $037B
+    BNE .no_damage
+    LDA.b #$13
+    STA.b $46
+    LDA.b #$18
+    JSR MapleTest_ApplyRecoilToLink
+    LDA.b #$01
+    STA.b $4D
+    LDA.w $0CD2,X
+    AND.b #$0F
+    STA.b $00
+    ASL A
+    ADC.b $00
+    CLC
+    ADC.l $7EF35B
+    TAY
+    LDA.w MapleTest_BumpDamageGroups,Y
+    STA.w $0373
+  .no_damage
+    RTS
+
+  MapleTest_EnemyDamagePlusRecoil_Long:
+    PHB
+    PHK
+    PLB
+    JSR MapleTest_EnemyDamagePlusRecoil
+    PLB
+    RTL
+
+  MapleTest_BumpDamageGroups:
+    db $02, $01, $01
+    db $04, $04, $04
+    db $00, $00, $00
+    db $08, $04, $02
+
+  MapleTest_ApplyRecoilToLink:
+    PHA
+    JSL Sprite_ProjectSpeedTowardsPlayer
+    LDA.b $00
+    STA.b $27
+    LDA.b $01
+    STA.b $28
+    PLA
+    LSR A
+    STA.b $29
+    STZ.b $24
+    STZ.b $25
+    RTS
+
+  ; Vanilla Bank $07 Link damage + recoil handler mirror ($07:807F, $07:8102, $07:86B5)
+  org $07F000
+  MapleTest_LinkDamagePass:
+    LDA.w $0373
+    BEQ .done
+    LDA.b $55
+    BEQ .no_cape
+    STZ.w $0373
+    STZ.b $4D
+    STZ.b $46
+    BRA .done
+  .no_cape
+    LDA.w $037B
+    BNE .done
+    LDA.w $0373
+    STA.b $00
+    STZ.w $0373
+    LDA.w $031F
+    BNE .have_iframes
+    LDA.b #$3A
+    STA.w $031F
+  .have_iframes
+    LDA.l $7EF36D
+    SEC
+    SBC.b $00
+    BEQ .dead
+    CMP.b #$A8
+    BCC .alive
+  .dead
+    LDA.b #$00
+    STA.w $031F
+  .alive
+    STA.l $7EF36D
+  .done
+    RTL
+
+  MapleTest_LinkStatePass:
+    LDA.b $5D
+    CMP.b #$02
+    BNE .check_default
+    BRL .recoil
+
+  .check_default
+    LDA.b $4D
+    BEQ .default_control
+    STZ.b $25
+    LDA.b #$02
+    STA.b $5D
+    BRL .recoil
+
+  .default_control
+    LDA.b #$FF
+    STA.b $24
+    STA.b $25
+    STA.b $29
+    STZ.w $02C6
+    LDA.b $F0
+    AND.b #$0F
+    STA.b $67
+    STA.b $26
+    BEQ .default_done
+    LDY.b #$00
+    BIT.b #$08
+    BNE .set_facing
+    LDY.b #$02
+    BIT.b #$04
+    BNE .set_facing
+    LDY.b #$04
+    BIT.b #$02
+    BNE .set_facing
+    LDY.b #$06
+  .set_facing
+    STY.b $2F
+  .default_done
+    RTL
+
+  .recoil
+    LDA.b $20 : STA.b $3E
+    LDA.b $21 : STA.b $40
+    LDA.b $22 : STA.b $3F
+    LDA.b $23 : STA.b $41
+    JSR MapleTest_HandleChangeInZVelocity
+    STZ.b $50
+    STZ.w $0351
+    LDA.b $24
+    BPL .recoil_timer
+    LDA.b $29
+    BPL .recoil_timer
+    INC.w $02C6
+    LDA.w $02C6
+    CMP.b #$04
+    BEQ .done_bouncing
+    TAX
+    LDA.w $02C7
+  .shift
+    LSR A
+    DEX
+    BEQ .shift
+    STA.b $29
+    BNE .recoil_timer
+  .done_bouncing
+    LDA.b #$03
+    STA.w $02C6
+  .recoil_timer
+    STZ.b $68
+    STZ.b $69
+    STZ.b $6A
+    JSR MapleTest_HandleRecoiling
+    DEC.b $46
+    LDA.b $46
+    BEQ .delay
+  .airborne
+    BRL .recoil_velocity
+  .delay
+    INC A
+    STA.b $46
+    LDA.b $24
+    AND.b #$FE
+    BEQ .no_height
+    BPL .airborne
+  .no_height
+    LDA.b $29
+    BPL .airborne
+    LDA.b $4D
+    BEQ .reset_and_velocity
+    STZ.w $037B
+    LDA.b $5D
+    STA.b $72
+    STZ.b $3C
+    STZ.b $3A
+    STZ.b $3D
+    STZ.b $79
+    STZ.b $5D
+    STZ.b $24
+    STZ.b $25
+    STZ.b $4D
+    STZ.b $5E
+    STZ.b $50
+    STZ.w $0301
+    STZ.w $037A
+    STZ.w $0300
+    STZ.w $037B
+    STZ.w $0360
+    STZ.b $27
+    STZ.b $28
+  .reset_and_velocity
+    STZ.b $2E
+    STZ.b $46
+  .recoil_velocity
+    LDA.b $46
+    CMP.b #$21
+    BCC .apply_vel
+    DEC.w $02C5
+    BPL .finish_recoil
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA.w $02C5
+  .apply_vel
+    JSR MapleTest_IntegrateRecoilXYZ
+  .finish_recoil
+    STZ.b $25
+    RTL
+
+  MapleTest_HandleChangeInZVelocity:
+    LDX.b #$02
+    LDA.b $5D
+    CMP.b #$05
+    BNE .not_somaria
+    LDX.b #$01
+  .not_somaria
+    STX.b $00
+    LDA.b $29
+    BPL .apply
+    LDA.b $24
+    BEQ .exit
+    BPL .apply
+    LDA.b #$FF
+    STA.b $24
+    STA.b $25
+    STA.b $29
+    RTS
+  .apply
+    LDA.b $29
+    SEC
+    SBC.b $00
+    STA.b $29
+  .exit
+    RTS
+
+  MapleTest_HandleRecoiling:
+    STZ.b $67
+    LDY.b #$08
+    LDA.b $27
+    BEQ .no_vert
+    BMI .set_vert
+    LDY.b #$04
+  .set_vert
+    JSR .axis
+  .no_vert
+    LDY.b #$02
+    LDA.b $28
+    BEQ .done
+    BMI .axis
+    LDY.b #$01
+  .axis
+    TYA
+    ORA.b $67
+    STA.b $67
+    STA.b $26
+  .done
+    RTS
+
+  MapleTest_IntegrateRecoilXYZ:
+    LDA.b $20 : STA.b $00 : STA.b $3E
+    LDA.b $22 : STA.b $01 : STA.b $3F
+    LDA.b $21 : STA.b $02 : STA.b $40
+    LDA.b $23 : STA.b $03 : STA.b $41
+    LDY.b #$02
+    LDX.b #$04
+    LDA.b $4D
+    BNE .loop
+    LDY.b #$01
+    LDX.b #$02
+  .loop
+    LDA.w $0027,Y
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC.w $002A,Y
+    STA.w $002A,Y
+    PHY
+    PHP
+    LDA.w $0027,Y
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CMP.b #$08
+    LDY.b #$00
+    BCC .pos
+    ORA.b #$F0
+    LDY.b #$FF
+  .pos
+    PLP
+    ADC.b $20,X
+    STA.b $20,X
+    TYA
+    ADC.b $21,X
+    STA.b $21,X
+    PLY
+    DEY
+    DEX
+    DEX
+    BPL .loop
+    RTS
 }
 """
 
@@ -179,6 +499,8 @@ def build_test_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x008B5C):lorom_pc(0x008B67)] = bytes([0xA2, 0x00, 0x04, 0x8E, 0x05, 0x43, 0xA9, 0x01, 0x8D, 0x0B, 0x42])
         buf[lorom_pc(0x00FA06):lorom_pc(0x00FA0B)] = bytes([0x64, 0x16, 0x9C, 0x10, 0x07])
         buf[lorom_pc(0x0DB818)] = 0x6B  # SpritePrep_LoadProperties stub RTL
+        buf[lorom_pc(0x00805D):lorom_pc(0x008061)] = bytes([0x64, 0x12, 0x80, 0xD3])  # nmi_arbiter.asm:36 frame-ready preimage
+        buf[lorom_pc(0x0089EC):lorom_pc(0x0089EF)] = bytes([0x4C, 0x67, 0x8B])  # nmi_arbiter.asm:46 skip-sprite JMP
         rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "--fix-checksum=off", "-I" + str(ROOT),
@@ -627,6 +949,184 @@ class MapleEventSpriteTests(unittest.TestCase):
         self.assertIn("Oracle_Sprite_Maple_Draw", syms)
         self.assertIn("Oracle_MapleHandler", syms)
         self.assertNotEqual(syms["Oracle_Sprite_MapleEvent_Long"], syms["Oracle_Sprite_Maple_Draw"])
+
+    def _setup_flyin_maple(
+        self,
+        h: Harness,
+        dx: int,
+        dy: int,
+        *,
+        slot: int = 14,
+        height: int = 0x08,
+        timer_a: int = 4,
+        incoming_timer: int | None = 0,
+    ) -> None:
+        lx, ly = h.get16(LINK_X), h.get16(LINK_Y)
+        mx, my = (lx + dx) & 0xFFFF, (ly + dy) & 0xFFFF
+        h.put(ME_VRAM_STATE, 0x01)
+        h.put(ME_PAL_SYNCED, 0x01)
+        h.put(ME_PAL_HOUR, 12)
+        h.put(ME_LAST_WORLD, 0x00)
+        h.put(ME_ACTIVE_SLOT, slot)
+        h.put(SPR_TYPE + slot, 0xEA)
+        h.put(SPR_STATE + slot, 0x09)
+        h.put(SPR_ACTION + slot, 0x00)
+        h.put(SPR_TIMERA + slot, timer_a)
+        h.put(SPR_HEIGHT + slot, height)
+        h.put(SPR_X + slot, mx & 0xFF)
+        h.put(SPR_XH + slot, (mx >> 8) & 0xFF)
+        h.put(SPR_Y + slot, my & 0xFF)
+        h.put(SPR_YH + slot, (my >> 8) & 0xFF)
+        h.put(0x001A, 0x01)
+        h.put(0x012E, 0x00)
+        if incoming_timer is not None:
+            h.put(INPAIN, incoming_timer)
+
+    def _drive_recoil_to_landing(self, h: Harness, counter: int, speed: int) -> tuple[int, int]:
+        state_pass = self.syms["Oracle_MapleTest_LinkStatePass"]
+        h.put(0x0010, 0x09)
+        h.put(0x0024, 0xFF)
+        h.put(0x002C, 0x00)
+        h.put(0x02C5, 0x00)
+        h.put(0x02C6, counter)
+        h.put(0x02C7, speed)
+        first_timer = -1
+        for step in range(1, 301):
+            h.run_jsl(state_pass)
+            self.assertEqual(h.get(0x0373), 0, "Harmless bump must never queue damage")
+            cur = h.get(INPAIN)
+            if step == 1:
+                first_timer = cur
+            if cur == 0:
+                for addr in (JUMPING, LINK_STATE, INPAIN, 0x0027, 0x0028):
+                    self.assertEqual(h.get(addr), 0, f"Recoil landing left ${addr:04X} nonzero")
+                return step, first_timer
+            self.assertEqual(h.get(LINK_STATE), 2)
+            self.assertEqual(h.get(JUMPING), 1)
+        self.fail("Recoil handler did not land within 300 calls")
+
+    def test_07_harmless_bump_recoil_timer_and_controls(self) -> None:
+        # Keep Bank $74 allocation strictly below Minecart 4BPP ($74D280)
+        self.assertLessEqual(self.syms["Oracle_MapleEvent_Bank74End"], 0x74D280)
+
+        spr_main = self.syms["Oracle_Sprite_MapleEvent_Long"]
+        state_pass = self.syms["Oracle_MapleTest_LinkStatePass"]
+        expected_matrix = {
+            (0, 24): {0: 9, 1: 9, 8: 9, 19: 24},
+            (3, 24): {0: 5, 1: 5, 8: 8, 19: 19},
+            (0, 8): {0: 10, 1: 10, 8: 10, 19: 19},
+            (0, 0): {0: 8, 1: 8, 8: 8, 19: 19},
+        }
+        for (counter, speed), row in expected_matrix.items():
+            for incoming_timer, expected_calls in row.items():
+                h = self.make_ow_harness(world=0x00)
+                self._setup_flyin_maple(h, 12, 10, incoming_timer=incoming_timer)
+                h.run_jsl(spr_main, x=14)
+                self.assertEqual(h.get(SPR_ACTION + 14), 1)
+                self.assertEqual(h.get(JUMPING), 1)
+                self.assertEqual(h.get(0x0029), 0x08)
+                self.assertEqual(h.get(0x012E), 0x05)
+                self.assertEqual(h.get(INPAIN), 1 if incoming_timer == 0 else incoming_timer)
+
+                calls, first_timer = self._drive_recoil_to_landing(h, counter, speed)
+                expected_first = 1 if incoming_timer in (0, 1) else incoming_timer - 1
+                self.assertEqual(
+                    (calls, first_timer),
+                    (expected_calls, expected_first),
+                    f"bounce=({counter},{speed}) incoming={incoming_timer}",
+                )
+                if incoming_timer == 0:
+                    self.assertLessEqual(calls, 10)
+                    self.assertNotEqual(first_timer, 255)
+
+                h.put(0x00F0, 0x08)
+                h.run_jsl(state_pass)
+                self.assertEqual(h.get(LINK_STATE), 0)
+                self.assertEqual(h.get(0x0026), 0x08)
+                self.assertEqual(h.get(0x0067), 0x08)
+                self.assertEqual(h.get(0x002F), 0x00)
+
+        facing_by_mask = {8: 0, 4: 2, 2: 4, 1: 6}
+        for dx, dy in ((12, 10), (12, -10), (-12, 10), (-12, -10)):
+            for mask in (0, 1, 2, 4, 8):
+                h = self.make_ow_harness(world=0x00)
+                self._setup_flyin_maple(h, dx, dy, incoming_timer=0)
+                h.run_jsl(spr_main, x=14)
+                self.assertEqual(h.get(0x0028), 0xE8 if dx > 0 else 0x18)
+                self.assertEqual(h.get(0x0027), 0xE8 if dy > 0 else 0x18)
+                self.assertEqual(h.get(INPAIN), 1)
+                calls, first_timer = self._drive_recoil_to_landing(h, 0, 24)
+                self.assertEqual((calls, first_timer), (9, 1))
+                h.put(0x00F0, mask)
+                h.run_jsl(state_pass)
+                self.assertEqual(h.get(LINK_STATE), 0)
+                self.assertEqual(h.get(0x0026), mask)
+                self.assertEqual(h.get(0x0067), mask)
+                if mask:
+                    self.assertEqual(h.get(0x002F), facing_by_mask[mask])
+
+    def test_08_enemy_damage_and_non_bump_paths_unchanged(self) -> None:
+        spr_main = self.syms["Oracle_Sprite_MapleEvent_Long"]
+        enemy_hit = self.syms["Oracle_MapleTest_EnemyDamagePlusRecoil_Long"]
+        damage_pass = self.syms["Oracle_MapleTest_LinkDamagePass"]
+        state_pass = self.syms["Oracle_MapleTest_LinkStatePass"]
+
+        for dx, dy in ((9, 10), (9, -10), (-9, 10), (-9, -10)):
+            for guard, simultaneous in ((0, False), (1, False), (2, False), (3, False), (0, True)):
+                h = self.make_ow_harness(world=0x00)
+                lx, ly = h.get16(LINK_X), h.get16(LINK_Y)
+                ex, ey = (lx + dx) & 0xFFFF, (ly + dy) & 0xFFFF
+                h.put(SPR_TYPE + 12, 0x08)
+                h.put(SPR_BUMP + 12, 0x01)
+                h.put(SPR_STATE + 12, 0x09)
+                h.put(SPR_X + 12, ex & 0xFF)
+                h.put(SPR_XH + 12, (ex >> 8) & 0xFF)
+                h.put(SPR_Y + 12, ey & 0xFF)
+                h.put(SPR_YH + 12, (ey >> 8) & 0xFF)
+                h.put(LINK_HP, 24)
+                h.put(0x031F, 1 if (guard & 1) else 0)
+                h.put(0x037B, 1 if (guard & 2) else 0)
+
+                h.run_jsl(enemy_hit, x=12)
+                self.assertEqual(h.cpu.db, 0)
+                self.assertEqual(
+                    (h.get(INPAIN), h.get(JUMPING), h.get(0x0373)),
+                    (0, 0, 0) if guard else (19, 1, 4),
+                )
+                if simultaneous:
+                    self._setup_flyin_maple(h, 12, 10, incoming_timer=None)
+                    h.run_jsl(spr_main, x=14)
+                    self.assertEqual(h.get(SPR_ACTION + 14), 1)
+                    self.assertEqual(h.get(INPAIN), 19)
+                    self.assertEqual(h.get(0x0373), 4)
+                    self.assertEqual(h.get(0x012E), 0x05)
+
+                h.run_jsl(damage_pass)
+                self.assertEqual(h.get(LINK_HP), 24 if guard else 20)
+                if not guard:
+                    self.assertEqual(h.get(0x031F), 58)
+                h.run_jsl(state_pass)
+                self.assertEqual(h.get(INPAIN), 0 if guard else 18)
+                self.assertEqual(h.get(LINK_STATE), 0 if guard else 2)
+
+        # Distance miss, height miss, and timeout paths must never seed INPAIN or set JUMPING
+        non_bump_cases = (
+            ("miss_dx", 24, 10, 0x08, 4, 0),
+            ("miss_dy", 10, 24, 0x08, 4, 0),
+            ("miss_height", 12, 10, 0x16, 4, 0),
+            ("timeout", 12, 10, 0x08, 0, 1),
+        )
+        for label, dx, dy, height, timer_a, expect_action in non_bump_cases:
+            for incoming_timer in (0, 8):
+                h = self.make_ow_harness(world=0x00)
+                self._setup_flyin_maple(
+                    h, dx, dy, height=height, timer_a=timer_a, incoming_timer=incoming_timer,
+                )
+                h.run_jsl(spr_main, x=14)
+                self.assertEqual(h.get(SPR_ACTION + 14), expect_action, label)
+                self.assertEqual(h.get(INPAIN), incoming_timer, f"{label} timer={incoming_timer}")
+                self.assertEqual(h.get(JUMPING), 0, f"{label} timer={incoming_timer}")
+                self.assertEqual(h.get(0x012E), 0, f"{label} timer={incoming_timer}")
 
 
 if __name__ == "__main__":
