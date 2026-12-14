@@ -262,6 +262,7 @@ def _assemble_dream_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "D8Farore_Stage: RTL\n"
         "D3Prison_BladeStage: RTL\n"
         "D3Prison_ThiefStage: RTL\n"
+        "KydreeokGraphics = $578000\n"  # Dream 3 heads loader (data not needed here)
         # Bank $30 real dream sources
         "org $308000\n"
         'incsrc "Sprites/NPCs/maple.asm"\n'

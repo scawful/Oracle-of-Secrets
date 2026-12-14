@@ -216,12 +216,16 @@ Sprite_HyruleDream_Draw:
     db $14, $16, $18, $1A
     db $1C, $1D
     db $23 ; 13 Dream 0 Zelda (MC sheet in slot 3: head $C6, body $E6)
+    db $25, $29, $2D ; 14-16 Kydreeok heads: up, mid, down (Dream 3)
+    db $31 ; 17 Ocarina still (Dream 3): HUD tile art in slot 3, chars $C0/$C1/$D0/$D1
   .nbr_of_tiles
   db 2, 3, 2
     db 2, 1, 1, 2
     db 1, 1, 1, 1
     db 0, 5
     db 1
+    db 3, 3, 3
+    db 0
   .x_offsets
   dw -8, 8, 0
   dw -8, 8, -8, 8
@@ -237,6 +241,10 @@ Sprite_HyruleDream_Draw:
     dw 0
     dw -8, 8, 8, -8, -8, 8
     dw 0, 0
+    dw -28, -28, 28, 28
+    dw -28, -28, 28, 28
+    dw -28, -28, 28, 28
+    dw 0
   .y_offsets
   dw -4, -4, -14
   dw -16, -16, 0, 0
@@ -252,6 +260,10 @@ Sprite_HyruleDream_Draw:
     dw 240
     dw -12, -12, 4, 4, 20, 20
     dw -12, -4 ; the sheet's body tile repeats the head's lower 8 rows
+    dw -36, -20, -36, -20
+    dw -16, 0, -16, 0
+    dw 4, 20, 4, 20
+    dw -24
   .chr
   db $A8, $A8, $84
   db $8E, $8E, $AE, $AE
@@ -267,6 +279,10 @@ Sprite_HyruleDream_Draw:
     db $00
     db $4C, $4E, $6E, $6C, $68, $6A
     db $C6, $E6
+    db $40, $60, $40, $60
+    db $42, $62, $42, $62
+    db $44, $64, $44, $64
+    db $C0
   .properties
   db $39, $79, $39
   db $39, $79, $39, $79
@@ -282,6 +298,10 @@ Sprite_HyruleDream_Draw:
     db $3B
     db $3D, $3D, $3D, $3D, $3D, $3D
     db $39, $39 ; OBJ palette 4 = the sheet's palette (dream_wisdom.asm)
+    db $3D, $3D, $7D, $7D
+    db $3D, $3D, $7D, $7D
+    db $3D, $3D, $7D, $7D
+    db $3D
   .sizes
   db $02, $02, $02
   db $02, $02, $02, $02
@@ -297,4 +317,8 @@ Sprite_HyruleDream_Draw:
     db $00
     db $02, $02, $02, $02, $02, $02
     db $02, $02
+    db $02, $02, $02, $02
+    db $02, $02, $02, $02
+    db $02, $02, $02, $02
+    db $02
 }
