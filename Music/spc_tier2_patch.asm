@@ -19,6 +19,7 @@
 ;   - ROM $1A897E (ARAM $15B0): call $0C66 -> call Tier2_ResumeCleanup
 ;   - ROM $1A8A1B/$2D/$37     : SFX1 volume WriteToDSP -> call Tier3_WriteSfx1Vol (auto-duck)
 ;   - ROM $1A8B18 (ARAM $174A): SFXControl.change_instrument -> jmp Tier2_ChangeSfxInstrument
+;   - ROM $1A86F1 (ARAM $1323): InitSFX1 1-voice claim -> call Tier2_Sfx1ClaimV7 (F5)
 ;
 ; VxSRCN flag convention for SFX instruments ($3E00, 9 bytes each):
 ;   - Bit 7 ($80): Hardware DSP Noise (FLG.NCK = SRCN & $1F, NON |= voice_bit)
@@ -42,6 +43,7 @@ assert read1($1A8A1B) == $3F && read2($1A8A1C) == $09F7, "SPC SFX1 volL WriteToD
 assert read1($1A8A2D) == $3F && read2($1A8A2E) == $09F7, "SPC SFX1 volR1 WriteToDSP moved"
 assert read1($1A8A37) == $3F && read2($1A8A38) == $09F7, "SPC SFX1 volR2 WriteToDSP moved"
 assert read1($1A8B18) == $CD && read1($1A8B19) == $00,   "SPC SFXControl.change_instrument moved"
+assert read1($1A86F1) == $C5 && read2($1A86F2) == $03CF, "SPC InitSFX1 1-voice $03CF claim moved"
 
 ; -----------------------------------------------------------------------------
 ; 2. Cold-boot warm uploader + SPC upload chain in Bank $6C ($6C8400..$6C86FF)
@@ -194,7 +196,7 @@ Tier2_ResumeCleanup:
   mov.w A, $03C1
   and.w A, Tier2_SfxEchoMask
   beq .not_sfx_echo
-  mov.w A, $03C1
+  ; $03C1 is a single voice bit, so A already equals $03C1 here.
   tclr.w Tier2_SfxEchoMask, A
   tclr.w $004A, A
 .not_sfx_echo:
@@ -240,8 +242,7 @@ Tier3_SongCommandExt:
   bcc .do_new_jam
   cmp.b A, #$FC
   bcc .set_fir_preset
-  cmp.b A, #$FC
-  beq .duck_on
+  beq .duck_on ; Z is still from cmp #$FC
   cmp.b A, #$FD
   beq .duck_off
 .do_new_jam:
@@ -278,16 +279,30 @@ Tier3_SongCommandExt:
 Tier3_WriteSfx1Vol:
   ; Softly halve SFX1 volume when menu/dialogue half-volume ($03E1 != 0)
   ; or explicit $FC duck (Tier3_AmbientDuck != 0) is active. Preserves X & Y.
+  ; POP A leaves the flags alone, so BEQ still tests the OR result.
   push A
   mov.w A, $03E1
   or.w A, Tier3_AmbientDuck
+  pop A
   beq .full_vol
-  pop A
   lsr A
-  jmp $09F7 ; WriteToDSP
 .full_vol:
-  pop A
   jmp $09F7 ; WriteToDSP
+
+Tier2_Sfx1ClaimV7:
+  ; Called from InitSFX1's 1-voice path (ARAM $1323) with A = $80.
+  ; Vanilla claims Voice 7 for SFX1 without clearing an SFX2/SFX3 already
+  ; playing there (the 2-voice path does clear them, ARAM $135C..$1369).
+  ; Two handlers then share Voice 7. When the SFX2 sound ends, ResumeMusic
+  ; zeroes the SFX1 ID; the next SFX2 sound (e.g. low-HP beep SFX2.$2B)
+  ; takes Voice 7 again, and the ambient loop's $FF restart reads
+  ; SFX1_Pointers[$2B] = $0016 (zero page). The SPC700 then loops in
+  ; SFXControl forever and stops answering port 0 (blocker F5, 2026-12-14).
+  ; All Oracle ambient loops are 1-voice, so release Voice 7 the same way.
+  mov.w $03CF, A
+  tclr.w $03CB, A
+  tclr.w $03CD, A
+  ret
 
 Tier3_EchoFilterPresets:
   ; 8 FIR echo filter presets ($00..$07), 8 bytes each (sum(|c|) <= 127):
@@ -305,6 +320,7 @@ Tier3_EchoFilterPresets:
   base off
   arch 65816
 Tier2SpcCodeEnd:
+assert $040F+(Tier2SpcCodeEnd-Tier2SpcCodeStart) <= !UWPermAram, "Tier 2 SPC code overruns permanent UW song ARAM"
 
   ; --- Block B: ARAM $3EE1..$3F1F (SFX instruments $19..$1F, 9 bytes each) ---
   ; Format: VOLL, VOLR, PITCHL, PITCHH, SRCN(bit7=noise, bit6=echo), ADSR1, ADSR2, GAIN, MULT
@@ -381,5 +397,7 @@ org $1A8A37
 
 org $1A8B18
   db $5F : dw Tier2_ChangeSfxInstrument
+org $1A86F1
+  db $3F : dw Tier2_Sfx1ClaimV7
 
 pullpc
