@@ -249,8 +249,8 @@ class TwinrovaGbcWarpAndSequenceTest(unittest.TestCase):
         h = self._harness(db=0x01)
         h.put16(0xA0, 0x00AC); h.put(0x7EF3CA, 0x40)
         h.call_jsl(self.syms["Oracle_Twinrova_PrizeWorldCheck"], db=0x01, max_steps=200)
-        self.assertEqual(h.cpu.a & 0xFF, 0x00)
-        self.assertTrue(h.cpu.z)
+        self.assertEqual(h.cpu.a & 0xFF, 0x40)  # dark-world branch: Crystals, not pendants
+        self.assertFalse(h.cpu.z)
         h.put16(0xA0, 0x0004)  # Other Abyss dungeon keeps $40
         h.call_jsl(self.syms["Oracle_Twinrova_PrizeWorldCheck"], db=0x01, max_steps=200)
         self.assertEqual(h.cpu.a & 0xFF, 0x40)
