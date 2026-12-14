@@ -29,6 +29,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_nmi_arbiter_perf import CycleSnesHarness, find_asar, get_lakesnes_lib  # noqa: E402
+import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -97,6 +98,23 @@ def build_full_shadow_rom(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
     z3ed = find_z3ed()
     if z3ed is None:
         raise unittest.SkipTest("z3ed binary required for shadow generator steps")
+
+    if oosx_t._detect_native_ow_revision(ro_rom) == 5:
+        # Revision5 base (Roms/oos168.sfc since 2026-12-06): the ordinary
+        # native-overworld stage below refuses it (lyra_native_loaders.py
+        # "Ordinary Build requires the installed revision3 or revision4
+        # special-overworld format"). Build through the shared harness, which
+        # binds a .yazeproj copy and passes --experimental-page-tile16 like a
+        # Yaze Build (row 573, d5fa38ade; as 2b98c09d6/9bcbb406d).
+        shadow_rom = tmp_dir / "shadow.sfc"
+        sym_path = tmp_dir / "shadow.sym"
+        _stdout, _shadow, shadow_td = oosx_t._shadow_assemble(
+            ro_rom, shadow_rom, sym_path, asar, str(z3ed)
+        )
+        try:
+            return shadow_rom.read_bytes(), parse_wla_symbols(sym_path)
+        finally:
+            shadow_td.cleanup()
 
     repo = tmp_dir / "repo"
     repo.mkdir(parents=True, exist_ok=True)
