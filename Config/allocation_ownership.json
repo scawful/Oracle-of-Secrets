@@ -59,6 +59,14 @@
       "source_set": "shared",
       "path": "Items/magic_rings.asm"
     },
+    "shared:Dungeons/shrine_power_lava.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/shrine_power_lava.asm"
+    },
+    "shared:Items/lens_power_floor.asm": {
+      "source_set": "shared",
+      "path": "Items/lens_power_floor.asm"
+    },
     "pending_rc:Core/sram.asm": {
       "source_set": "pending_rc",
       "path": "Core/sram.asm"
@@ -5302,6 +5310,78 @@
         "symbol": "Lens_RoomMode",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "lens_power_floor_wram_7ecf3e",
+      "owner": "Shrine of Power ($074) Lens BG2 landing stripe visibility flag ($7ECF3E)",
+      "space": "wram",
+      "base": 8310590,
+      "size": 1,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 1-byte WRAM state inside UNUSED_7EC900 holding Lens_PowerFloorShown ($7ECF3E); 1 while Room $074 BG2 landing stripe is shown in VRAM, 0 when hidden or outside Room $074.",
+      "reset": "Cleared on Col21Items_OnFileLoad and whenever leaving Room $074 or deactivating Lens.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/lens_power_floor.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "Lens_PowerFloorShown        = $7ECF3E ; room $074 BG2 landing stripe is visible"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Lens_PowerFloorShown",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "shrine_power_lava_bank69",
+      "owner": "Shrine of Power animated molten lava remap & 3-frame LC-LZ2 sheet ($698800-$698CFF)",
+      "space": "snes_rom",
+      "base": 6916096,
+      "size": 1280,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "1,280-byte lower slice of the Bank $69 $698800-$698FFF slot strictly before Items/lens_power_floor.asm at $698D00 holding ShrinePower_RemapLavaAnim, Dodongo_LavaPalette, and ShrinePower_LavaAnimSheet.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $698D00.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Dungeons/shrine_power_lava.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $698800 ; @manifest-org-bank=$69",
+        "ShrinePower_LavaAnimSheet:",
+        "assert pc() <= $698D00, \"Shrine lava animation overlaps the Lens landing stripes at $698D00\""
+      ]
+    },
+    {
+      "id": "lens_power_floor_bank69",
+      "owner": "Shrine of Power ($074) Lens BG2 landing stripe reveal routines ($698D00-$698FFF)",
+      "space": "snes_rom",
+      "base": 6917376,
+      "size": 768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "768-byte upper slice of the Bank $69 $698800-$698FFF slot strictly between ShrinePower_LavaAnimSheet ($698D00) and AbyssGbcSprites ($699000) holding Items/lens_power_floor.asm (Lens_SyncPowerFloor).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $699000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/col21_items.asm",
+        "shared:Items/lens_power_floor.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $698D00 ; @manifest-org-bank=$69",
+        "incsrc \"Items/lens_power_floor.asm\"",
+        "assert pc() <= $699000, \"Power Glove Lens code overlaps Abyss sprite data\""
+      ]
     },
     {
       "id": "rings_polish_wram_7ecf40",
