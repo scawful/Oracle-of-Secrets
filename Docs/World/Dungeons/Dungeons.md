@@ -24,7 +24,7 @@ Reference for dungeon systems, room tags, collision layers, and verified live-RO
 | # | Shrine | Live Patched Chests (Physical Verified) | Notes |
 |---|---|---|---|
 | S0 | **Shrine of Origins** | `0x005` (sm, Ent `0x76` on `OW 0x40`): **Moon Pearl** (`0x1F`) | Early Abyss Minish tutorial *(Sky Elder fallback in `Rm 0x0F7` via `Sprites/NPCs/shrine_caretaker.asm`)* |
-| S1 | **Shrine of Wisdom** | `0x07A` (BIG): **Pendant of Wisdom** (`0x38`); `0x09A` (BIG): **Piece of Heart** (`0x17`, patched in `Core/patches.asm:62`) | Live Ent `0x81` (`OW 0x91` -> `Rm 0x0CA`); Sea Zora NPC grants **Flippers** + **KORL** (`Sprites/NPCs/zora.asm`) |
+| S1 | **Shrine of Wisdom** | `0x07A` (BIG): **Pendant of Wisdom** (`0x38`); `0x09A` (BIG): **Piece of Heart** (`0x17`, patched in `Core/patches.asm:62`) | Live Ent `0x81` (`OW 0x91` -> `Rm 0x0CA`); Sea Zora keeper in `Rm 0x09A` grants **Flippers** (`0x1E`, `Sprites/NPCs/zora.asm`); **KORL** unlocks later at Farore's post-D7 Lyra Ship meeting (`Dungeons/d7_cove_ship.asm`) |
 | S2 | **Shrine of Power** | `0x073` (BIG): **Pendant of Power** (`0x39`) + Small Key; `0x074` (sm): **Power Glove** (`0x1B`) | Live Ent `0x09` (`OW 0xB0` -> `Rm 0x084`); precedes D6, no Hammer required |
 | S3 | **Shrine of Courage** | `0x007` (BIG): **Pendant of Courage** (`0x37`); `0x053` (BIG, Ent `0x0C` on `OW 0xA6`): **Lamp** (`0x12`) | Post-D7 (requires Somaria); `0x053` historically held **Mirror Shield (`0x06`)** before a D1/S3 room-list mixup put Lamp here — leaving D1/early game without Lamp and Mirror Shield without a chest |
 
