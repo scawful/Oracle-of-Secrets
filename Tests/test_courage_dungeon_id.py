@@ -138,6 +138,56 @@ class CourageEditableRomTests(unittest.TestCase):
                 self.assertFalse(COURAGE_ROOMS & rooms, f"slot {slot} lists Courage rooms {sorted(COURAGE_ROOMS & rooms)}")
 
 
+class CourageIsolatedKeyRoutineTests(unittest.TestCase):
+    """Assemble the real OOSD key routines alone (Asar) and execute them (LakeSNES).
+
+    Synthetic image, no game ROM: proves this checkout's source, independent of a cart.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.asar = pb1.find_asar()
+        cls.lib = pb1.get_lakesnes_lib()
+        if not cls.asar or not cls.lib:
+            raise unittest.SkipTest("asar or LakeSNES unavailable")
+        src = (ROOT / "Core/oosx_expansion.asm").read_text(encoding="utf-8")
+        bodies = "".join(
+            f"{label}:\n{{{_routine_body(src, label)}}}\n"
+            for label in ("OOSD_LoadDungeonKeys", "OOSD_SaveDungeonKeys")
+        )
+        asm = ("lorom\nKeysDungeon1C = $7EF450\nKeysDungeon1E = $7EF451\n"
+               "ExtendedDungeonKeys = $7EF46B\norg $6C9A00\n" + bodies)
+        with tempfile.TemporaryDirectory(prefix="oos-courage-asm-") as td:
+            tdir = Path(td)
+            (tdir / "k.asm").write_text(asm, encoding="utf-8")
+            rom = tdir / "k.sfc"
+            rom.write_bytes(bytes(0x400000))
+            r = subprocess.run([cls.asar, "--no-title-check", "--fix-checksum=off", "--symbols=wla",
+                                f"--symbols-path={tdir / 'k.sym'}", str(tdir / "k.asm"), str(rom)],
+                               capture_output=True, text=True)
+            if r.returncode:
+                raise AssertionError(r.stdout + r.stderr)
+            cls.rom = rom.read_bytes()
+            cls.labels = pb1.parse_wla_symbols(tdir / "k.sym")
+
+    def test_every_even_id_below_1c_owns_its_byte(self) -> None:
+        c = oosx.SramFullRomCpu(self.lib, self.rom, self.labels)
+        try:
+            c.clear_ram()
+            save, load = self.labels["OOSD_SaveDungeonKeys"], self.labels["OOSD_LoadDungeonKeys"]
+            for did in range(0x00, 0x1C, 2):
+                c.put(0x7E040C, did)
+                c.put(0x7EF36F, 0x10 + did)
+                c.call(save, m8=True, x8=True, db=0x02, long_call=True)
+            for did in range(0x00, 0x1C, 2):
+                self.assertEqual(c.get(COURAGE_KEY_SLOT + did // 2), 0x10 + did, f"slot for ${did:02X}")
+                c.put(0x7E040C, did)
+                c.call(load, m8=True, x8=True, db=0x02, long_call=True)
+                self.assertEqual(c.cpu.a & 0xFF, 0x10 + did, f"load ${did:02X}")
+        finally:
+            c.close()
+
+
 class CourageCompiledKeySlotTests(unittest.TestCase):
     """lakesnes-indicative pending Mesen confirmation."""
 
