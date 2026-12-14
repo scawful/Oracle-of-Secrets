@@ -455,6 +455,7 @@ def check(lib,rom,labels,candidate):
     results['valve_controls']=5
     for state in (9,6,0):
         f=fresh();f.spr('SprState',state);f.put(0xFE,1)
+        f.put(0x03F0, 0x80)
         for n,v in (('SprState',9),('SprType',0xB8),('SprSubtype',2)):f.spr(n,v,12)
         f.spr('SprMiscA',1,12);f.call('D4Zora_ProtectorMain',x=12)
         assert f.get(0x7EF302)==0

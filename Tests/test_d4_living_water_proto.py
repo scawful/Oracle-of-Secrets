@@ -338,7 +338,7 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             f.call("D4Warden_UpdatePaletteCue")
             self.assertEqual(f.get(0x7EC6A4) | (f.get(0x7EC6A5) << 8), 0x5BBE)
 
-            # Healing Princess clears Zora Baby follower (9 -> 0) and completes ZoraMaskQuestDone.
+            # A fresh Healing cast at the Protector completes ZoraMaskQuestDone.
             if f.addr("SongTint_Start"):
                 f.stubs[f.addr("SongTint_Start")] = "SongTint_Start"
             f.spr("SprState", 0)
@@ -346,6 +346,11 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
                 f.spr(name, v, slot=12)
             f.put(0xFE, 1)
             f.put(0x7EF3CC, 9)
+            for hold in (0, 0x7F):
+                f.put(0x03F0, hold)
+                f.call("D4Zora_ProtectorMain", x=12)
+                self.assertEqual((f.get(0xFE), f.spr("SprAction", slot=12), f.get(0x7EF3CC)), (1, 0, 9))
+            f.put(0x03F0, 0x80)
             f.call("D4Zora_ProtectorMain", x=12)
             self.assertEqual((f.spr("SprAction", slot=12), f.spr("SprTimerD", slot=12)), (1, 96))
             f.spr("SprTimerD", 0, slot=12)
