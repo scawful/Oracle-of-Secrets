@@ -211,6 +211,9 @@ D6CrewSystems_ExpressLeverOn:  ; mask-only fixture has no D6 crew systems: refus
   RTL
 D6CrewSystems_ExpressLeverOff:
   RTL
+D6FormSwitch_PunchGuard:  ; no stakes/bumpers here: every $AF is an ordinary lever
+  CLC
+  RTL
 
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
 !FORM_ABILITIES_DEFINED = 1
