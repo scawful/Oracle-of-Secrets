@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "room": 8,
+  "rom_sha256": "3b12f89364d8d63c1a054c2aa0d7be582608f8e5c6a37b7191884c5cb87d8c78",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 5,
+      "before": {"id": 3, "x": 11, "y": 39, "size": 4, "list": 0},
+      "object": {"id": 3, "x": 11, "y": 39, "size": 5, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 6,
+      "before": {"id": 27, "x": 21, "y": 39, "size": 0, "list": 0},
+      "object": {"id": 27, "x": 22, "y": 39, "size": 0, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 9,
+      "before": {"id": 4, "x": 9, "y": 55, "size": 6, "list": 0},
+      "object": {"id": 4, "x": 9, "y": 55, "size": 7, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 10,
+      "before": {"id": 267, "x": 23, "y": 55, "size": 0, "list": 0},
+      "object": {"id": 267, "x": 24, "y": 55, "size": 0, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 11,
+      "before": {"id": 100, "x": 23, "y": 45, "size": 4, "list": 0},
+      "object": {"id": 100, "x": 24, "y": 45, "size": 4, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 51,
+      "before": {"id": 170, "x": 20, "y": 39, "size": 3, "list": 2},
+      "object": {"id": 170, "x": 20, "y": 39, "size": 4, "list": 2}
+    },
+    {
+      "op": "remove",
+      "index": 3,
+      "before": {"id": 98, "x": 26, "y": 45, "size": 2, "list": 0}
+    },
+    {
+      "op": "append",
+      "object": {"id": 98, "x": 26, "y": 45, "size": 2, "list": 0}
+    }
+  ]
+}
