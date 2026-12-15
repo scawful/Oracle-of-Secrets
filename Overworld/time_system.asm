@@ -585,6 +585,9 @@ TimeSystem_UpdatePalettes:
       endif
     endif
     JSL PaletteBufferToEffective	; update effective palette
+    if defined("COLORSUB_LUT_DEFINED")
+      JSL Weather_SyncSprLowDim|$800000
+    endif
     if !DISABLE_MASKS == 0
       ; Hourly dusk/dawn transitions: OverworldLoadScreensPaletteSet ($02C692)
       ; already ran Palette_ArmorAndGloves ($1BEDF9); for GBC Link ($06),
@@ -792,7 +795,10 @@ pullpc
 AbyssFastRom_PalSubColor = $7F5F42 ; 2B scratch within W3 WRAM $7F5F42..$7F5F51
 AbyssFastRom_BatchFlag   = $7F5F44 ; 2B batch-tint bypass flag ($0001 during UpdatePalettes)
 AbyssFastRom_PalStage    = $7F5F46 ; 1B staged hourly palette pipeline (0=idle, 2..4=pending)
-assert AbyssFastRom_PalStage+1 <= $7F5F52
+Weather_SprLowDimMode    = $7F5F47 ; 1B active SP0..SP3 weather dim mode (0=clear, 1=half $72, 2=overcast $B3)
+Weather_SprLowDimHash    = $7F5F48 ; 2B expected XOR sentinel of SP0..SP3 live CGRAM ($7EC602^$622^$642^$662^$67E)
+!WEATHER_SPR_LOW_DIM_DEFINED = 1
+assert Weather_SprLowDimHash+2 <= $7F5F52
 
 LoadDayNightPaletteEffect:
 {
@@ -1081,6 +1087,7 @@ TimeSystem_PalStage4:
   LDA.b #$00 : STA.l AbyssFastRom_PalStage
   JSL BatchTintAuxBuffer_Half2|$800000
   JSL PaletteBufferToEffective
+  JSL Weather_SyncSprLowDim|$800000
   if !DISABLE_MASKS == 0
     LDA.l $7E02B2 : BEQ .skip_mask_tint
     CMP.b #$09 : BEQ .skip_mask_tint
@@ -1094,6 +1101,103 @@ TimeSystem_PalStage4:
   JSL RefreshOverworldBackdrop|$800000
   LDA.b #$01 : STA.l TimeState.GfxDirty
   INC.b $15
+  RTL
+}
+
+; Synchronize SP0..SP3 live CGRAM ($7EC600..$7EC67F) with active SNES CGADSUB ($9A)
+; weather/overlay darkening (Rain $72, Fog $97/$9D, Canopy $9E, Overcast $B3)
+; because S-PPU2 hardware strictly exempts OAM palettes 0..3 from OBJ color math.
+; Source of truth stays lossless ToD-tinted PALB ($7EC400..$7EC47F), so Lightning
+; flashes ($32) and Rain-end restore 100% exact 5-bit BGR555 colors.
+; Entry/Exit: any M/X, any DBR. Preserves A, X, Y, P, DBR, DP (0 DP writes).
+Weather_SyncSprLowDim:
+{
+  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  SEP #$30
+
+  LDA.b $1B : BEQ .outdoors
+    LDA.b #$00 : STA.l Weather_SprLowDimMode
+    BRL .exit
+.outdoors
+  LDA.b $10
+  CMP.b #$09 : BEQ .mode_ok
+  CMP.b #$0B : BEQ .mode_ok
+    BRL .exit
+.mode_ok
+  LDA.l $7EC005 : ORA.l $7EC007 : BEQ .no_fade
+    LDA.b #$00 : STA.l Weather_SprLowDimMode
+    BRL .exit
+.no_fade
+  ; Mode 1 (Half-Add OBJ): any overlay with Half ($40) + OBJ ($10) set ($72/$73/$F2/$F3).
+  ; Lightning flash ($32) clears bit 6 ($40) -> automatically selects Mode 0 (restore full ToD)!
+  LDA.b $9A : AND.b #$50 : CMP.b #$50 : BEQ .want_half
+  ; Mode 2 (Tier 1 Overcast): exact $9A=$B3 + COLDATA R-4/G-3/B-1 ($24/$43/$81).
+  LDA.b $9A : CMP.b #$B3 : BNE .want_clear
+  LDA.b $9C : CMP.b #$24 : BNE .want_clear
+  LDA.b $9D : CMP.b #$43 : BNE .want_clear
+  LDA.b $9E : CMP.b #$81 : BNE .want_clear
+    LDY.b #$02 : BRA .have_want
+.want_half
+  LDY.b #$01 : BRA .have_want
+.want_clear
+  LDY.b #$00
+
+.have_want
+  TYA : CMP.l Weather_SprLowDimMode : BNE .apply
+  CPY.b #$00 : BNE +
+    BRL .exit
+  +
+  REP #$20
+  LDA.l $7EC602
+  EOR.l $7EC622
+  EOR.l $7EC642
+  EOR.l $7EC662
+  EOR.l $7EC67E
+  CMP.l Weather_SprLowDimHash : BNE +
+    BRL .exit
+  +
+  SEP #$20
+
+.apply
+  TYA : STA.l Weather_SprLowDimMode
+  PEA.w $7E7E : PLB : PLB
+  REP #$30
+  LDX.w #$007E
+  CPY.w #$0001 : BEQ .loop_half
+  CPY.w #$0002 : BEQ .loop_overcast
+
+.loop_clear
+  LDA.w $C400, X : STA.w $C600, X
+  DEX : DEX : BPL .loop_clear
+  BRA .finish_hash
+
+.loop_half
+  LDA.w $C400, X : LSR A : AND.w #$3DEF : STA.w $C600, X
+  DEX : DEX : BPL .loop_half
+  BRA .finish_hash
+
+.loop_overcast
+  PHA
+.ov_next
+  LDA.w $C400, X : AND.w #$001F : SEC : SBC.w #$0004 : BPL + : LDA.w #$0000 : + : STA $01, S
+  LDA.w $C400, X : AND.w #$03E0 : SEC : SBC.w #$0060 : BPL + : LDA.w #$0000 : + : ORA $01, S : STA $01, S
+  LDA.w $C400, X : AND.w #$7C00 : SEC : SBC.w #$0400 : BPL + : LDA.w #$0000 : + : ORA $01, S : STA.w $C600, X
+  DEX : DEX : BPL .ov_next
+  PLA
+
+.finish_hash
+  LDA.w $C602
+  EOR.w $C622
+  EOR.w $C642
+  EOR.w $C662
+  EOR.w $C67E
+  STA.l Weather_SprLowDimHash
+  SEP #$20
+  INC.b $15
+
+.exit
+  REP #$30
+  PLB : PLY : PLX : PLA : PLP
   RTL
 }
 TimeSystem_Bank68SplitEnd:

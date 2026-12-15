@@ -112,15 +112,35 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     LDA.b $10
     CMP.b #$07 : BEQ .module_ok
     CMP.b #$09 : BEQ .module_ok
-    if defined("BLADE_BROTHERS_NMI")
-      ; Spotlight open ($10=$10) after leaving a building: only the Blade
-      ; first load may stream, so Swiftblade is resident before control returns.
-      CMP.b #$10 : BNE +
-        LDA.l Blade_Pending : BEQ .vanilla_continue
-        JSL Blade_SwiftTimingUpload|$800000
-        BCC .vanilla_continue
-        BRL .done_custom_dma
-      +
+    if defined("BLADE_BROTHERS_NMI") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+      ; Spotlight open ($10=$10) after leaving a building, or room/area load ($06/$08):
+      ; let Blade first-load and Cucco/Cat 4BPP stream finish BEFORE control/fade-in completes.
+      CMP.b #$10 : BEQ .preload_ok
+      CMP.b #$06 : BEQ .preload_cats_cuccos
+      CMP.b #$08 : BEQ .preload_cats_cuccos
+      BRA .chk_mod_0b
+    .preload_ok
+      if defined("BLADE_BROTHERS_NMI")
+        LDA.l Blade_Pending : BEQ .preload_cats_cuccos
+          JSL Blade_SwiftTimingUpload|$800000
+          BCC .preload_cats_cuccos
+          BRL .done_custom_dma
+      endif
+    .preload_cats_cuccos
+      if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+        LDA.l Cucco_VramState : BPL +
+          JSL Cucco_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+        LDA.l Cat_VramState : BPL +
+          JSL Cat_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
+      BRL .vanilla_continue
+    .chk_mod_0b
     endif
     CMP.b #$0B : BNE .vanilla_continue
   .module_ok

@@ -488,7 +488,7 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         h.call_jsl(cucco_draw, x=0, dbr=0x06)
         self.assertEqual(h.get(CUCCO_VRAM_STATE), 0x80)
         self.assertEqual(h.get(CUCCO_LAYOUT_MODE), 0x01)
-        self.assertEqual(h.single_large_calls, [0])  # staged frame falls back until live
+        self.assertEqual(h.single_large_calls, [])  # hides during staging (zero wrong-color vanilla Cucco flash)
         self.assertEqual(h.cpu.a & 0xFF, 0x05)
 
         for _ in range(4):
@@ -541,7 +541,7 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         h23.call_jsl(cucco_draw, x=1, dbr=0x06)
         self.assertEqual(h23.get(CUCCO_LAYOUT_MODE), 0x04)
         self.assertEqual(h23.get(CUCCO_VRAM_STATE), 0x80)
-        self.assertEqual(h23.single_large_calls, [1])  # Mode 4 preserves vanilla $EA/$EC during staging
+        self.assertEqual(h23.single_large_calls, [])  # hides during staging (zero wrong-color vanilla Cucco flash)
         for _ in range(4):
             h23.call_jsl(cucco_nmi, mf=True, xf=False)
             self.assertTrue(h23.cpu.c)
@@ -774,11 +774,11 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         h5.put16(0x0ADC, 0x1E00)
         h5.call_jsl(cucco_draw, x=0, dbr=0x06)
         self.assertEqual(h5.get(CUCCO_LAYOUT_MODE), 0x03)
-        self.assertEqual(h5.single_large_calls, [0])  # Stage $80 still clean vanilla fallback
+        self.assertEqual(h5.single_large_calls, [])  # Stage $80 suppresses wrong-color vanilla Cucco fallback!
         h5.call_jsl(cucco_nmi, mf=True, xf=False)
         self.assertEqual(h5.get(CUCCO_VRAM_STATE), 0x81)
         h5.call_jsl(cucco_draw, x=0, dbr=0x06)
-        self.assertEqual(h5.single_large_calls, [0])  # Stage >= $81 suppresses partial fallback!
+        self.assertEqual(h5.single_large_calls, [])  # Stage >= $81 suppresses partial fallback too!
         for _ in range(3):
             h5.call_jsl(cucco_nmi, mf=True, xf=False)
             self.assertTrue(h5.cpu.c)

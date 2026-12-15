@@ -139,7 +139,9 @@ GirlMaku_ScenePalette:
     PHX : TYX
     LDA.l GirlMakuPal, X
     PLX
-    STA.l $7EC300, X
+    PHY
+    JSL LoadDayNightPaletteEffect
+    PLY
     INX #2 : INY #2
     CPY.w #$0020 : BNE .next
 

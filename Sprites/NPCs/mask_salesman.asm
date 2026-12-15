@@ -435,17 +435,22 @@ MmHms_Bank66Start:
 ; ---------------------------------------------------------
 MmHms_SyncPalette_Near:
 {
-  PHX
+  PHX : PHY
   REP #$30
-  LDX.w #$0000
+  LDY.w #$0000
 .loop
+  TYX
   LDA.l MmHms_PaletteStart, X
-  STA.l !MmHms_PalBufSp6+2, X
+  PHA
+  TYA : CLC : ADC.w #$01C2 : TAX
+  PLA
+  JSL LoadDayNightPaletteEffect
+  TYX
   STA.l !MmHms_PalCgramSp6+2, X
-  INX : INX
-  CPX.w #$001E : BCC .loop
+  INY : INY
+  CPY.w #$001E : BCC .loop
   SEP #$30
-  PLX
+  PLY : PLX
   LDA.b #$01 : STA.l MmHms_PalSynced
   LDA.l $7E0015 : INC : STA.l $7E0015
   RTS

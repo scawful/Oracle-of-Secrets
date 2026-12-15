@@ -552,7 +552,18 @@ endif
   LDA.l KORL_Palette+12 : LDX.w #$017E
   JSL LoadDayNightPaletteEffect
   REP #$30
+  PHA
+  SEP #$20
+  LDA.l $7F5F47 : BNE .dock_chk_buf
+  REP #$30
+  PLA
   CMP.l $7EC67E : BEQ .dock_pal_ok
+  BRA .dock_pal_load
+.dock_chk_buf
+  REP #$30
+  PLA
+  CMP.l $7EC47E : BEQ .dock_pal_ok
+.dock_pal_load
     SEP #$30
     LDA.b #$01 : STA.l KORL_PalLoaded
     JSL KORL_LoadPalette|$800000
@@ -692,7 +703,18 @@ endif
   LDA.l KORL_Palette+12 : LDX.w #$017E
   JSL LoadDayNightPaletteEffect
   REP #$30
+  PHA
+  SEP #$20
+  LDA.l $7F5F47 : BNE .mnt_chk_buf
+  REP #$30
+  PLA
   CMP.l $7EC67E : BEQ .pal_ok
+  BRA .mnt_pal_load
+.mnt_chk_buf
+  REP #$30
+  PLA
+  CMP.l $7EC47E : BEQ .pal_ok
+.mnt_pal_load
     SEP #$30
     JSL KORL_LoadPalette
   .pal_ok
