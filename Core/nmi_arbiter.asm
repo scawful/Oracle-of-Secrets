@@ -147,10 +147,12 @@ NmiArbiter_BeginVBlank:
   ; dialogue open, menu close HUD bursts, and OW scroll strips.
   ; Pure $15 CGRAM-only frames (hourly palette rollover) keep Link running and
   ; fit cleanly <= 261 vpos.
-  ; Never skip Link DMA on Title/FileSelect/Copy/Erase/NameEntry ($10 < $05):
-  ; FileSelect sets $14=1 every frame and relies on NMI_UpdateChr_Link ($008A0C)
-  ; to upload Link's standing tiles into VRAM $4000.
-  LDA.b $10 : CMP.b #$05 : BCC .calc_budget
+  ; Never skip Link DMA on Title/FileSelect/Copy/Erase ($10 < $04):
+  ; FileSelect/Copy/Erase set $14=1 every frame and rely on NMI_UpdateChr_Link
+  ; ($008A0C) to upload Link's standing tiles into VRAM $4000. Name Entry ($04)
+  ; does not render file-slot Link sprites and uploads 2.4 KB via Stripes14
+  ; ($04/$03), so allowing Link-skip on $04 eliminates its 38-scanline overrun.
+  LDA.b $10 : CMP.b #$04 : BCC .calc_budget
   LDA.w $0710 : BNE .calc_budget
   LDA.b $14 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BEQ .calc_budget
   LDA.b #$80 : STA.w VBlank_LinkAdjusted&$FFFF
@@ -616,6 +618,14 @@ NmiArbiter_RunSlot1:
   SEP #$20
   LDA.b #$00 : PHA : PLB                ; DBR = $00 for LowRAM & DMA IO
 
+  ; Restrict Slot-1 & chained Korok VRAM streaming to active gameplay ($07/$09/$0B).
+  ; Prevents stale Slot-1 / Korok_VramState ($80..$97) from firing on Boot/Title/FileSelect.
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_gate_ok
+  CMP.b #$09 : BEQ .mod_gate_ok
+  CMP.b #$0B : BEQ .mod_gate_ok
+    BRL .exit_rtl
+.mod_gate_ok
+
   ; Fast verify Slot1_Stage/ActiveOwner against legacy *_VramState (handles external
   ; resets such as ZSCustomOverworld OW transitions zeroing HylianGuard/WaywardNpc_VramState).
   LDA.l Slot1_Stage : BPL .scan_legacy
@@ -705,12 +715,7 @@ NmiArbiter_RunSlot1:
   STA.l Slot1_LaneVramMirror, X
 
 .have_owner
-  ; Restrict Slot-1 VRAM streaming to steady active gameplay ($11==0, $19==0; $07/$09/$0B).
-  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
-  CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BEQ .mod_ok
-    BRL .idle_chain_korok
-
+  ; Module gate ($07/$09/$0B) already verified at NmiArbiter_RunSlot1 entry.
 .mod_ok
   LDA.b $11 : ORA.b $19 : BNE .yield
   ; Respect Priority-2 mutual exclusion & VBlank budget.
@@ -947,6 +952,7 @@ HUD_NMIUpload_Dispatch:
     JML HUD_NMIUpload_Staged|$800000
 .unstaged
   LDA.b $16 : CMP.b #$02 : BNE .full
+  LDA.b $10 : CMP.b #$06 : BCC .full
 if defined("HUD_DIRTY_WRAM_DEFINED")
   LDA.l HudBufferDirty : BNE .full
   LDA.b $10 : CMP.l HudNmiLastMode : BNE .full

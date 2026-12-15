@@ -204,6 +204,8 @@ WolfDig_ResolvePoseStep:
 WolfDig_SelectBodyDma:
 {
   SEP #$20
+  ; Never redirect Link body DMA to Mole Mitts during Boot/Title/FileSelect ($00..$05).
+  LDA.l $7E0010 : CMP.b #$06 : BCC .vanilla
   LDA.l $7E02B2 : CMP.b #$03 : BNE .vanilla
   LDA.l $7E0354 : CMP.b #$0C : BNE .vanilla
   LDA.l $7E002F

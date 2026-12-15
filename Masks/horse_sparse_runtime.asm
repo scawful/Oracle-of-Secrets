@@ -138,15 +138,20 @@ Horse_LinkDmaPrefix:
   JSL Horse_IsSafeOverlay : BCS .eligible
   .native
   LDA.b #$00 : STA.l Horse_ArrowVramLoaded
+  ; During Boot/Title/FileSelect/Copy/Erase/NameEntry/LoadFile ($00..$05),
+  ; bypass the entire custom Link DMA chain (KORL -> FeatherFlip -> RocsCape ->
+  ; TapRoll -> Mermaid -> Goron) straight to vanilla $008A12 so stale gameplay
+  ; mask/item state across soft-reset can never hijack File Select Link VRAM.
+  LDA.b $10 : CMP.b #$06 : BCC .vanilla_link
   ; No Slingshot_VramTier reset here: this path runs every unmounted NMI, so a
   ; reset would re-queue the pebble upload each frame. (The old defined() guard
   ; on that label was always false.)
 if defined("KORL_MOUNT_DEFINED")
   JML KORL_LinkDmaPrefix
-else
+endif
+  .vanilla_link
   LDY.w #$4100 : STY.w $2116
   JML $008A12
-endif
 
   .eligible
   ; Single-pass DBR=$00 slot check (replaces JSL Horse_SlotsBusy + second
@@ -439,6 +444,8 @@ endif
   BRL .replay_skip_anim ; skip 1KB animated tiles on horse upload frame
 
   .not_mounted
+  ; Never run Horse item/NPC restore DMAs on Boot/Title/FileSelect/Copy/Erase/NameEntry ($00..$04).
+  LDA.b $10 : CMP.b #$05 : BCS + : BRL .replay : +
   ; DP $04 low byte tracks whether any Horse/NPC/restore DMA ran this NMI.
   STZ.b $04
   LDA.w Horse_UploadedFrame&$FFFF : CMP.b #$FF : BEQ .npc
@@ -527,8 +534,19 @@ endif
 
   .replay
 if defined("KORL_MOUNT_DEFINED")
+  ; Cold-boot / soft-reset guard: KORL_UploadedFrame in Bank $7F is uninitialized
+  ; on power-on (0x00 != 0xFF) and can persist across soft-reset. Only dispatch
+  ; KORL_NmiUpload when KORL_Marker == $4B4C ('KL') and in gameplay ($07/$09/$0B/$0E).
+  LDA.b $10 : CMP.b #$07 : BEQ .korl_mod_ok
+  CMP.b #$09 : BEQ .korl_mod_ok
+  CMP.b #$0B : BEQ .korl_mod_ok
+  CMP.b #$0E : BNE .skip_korl
+  .korl_mod_ok
+  REP #$20 : LDA.l KORL_Marker : CMP.w #$4B4C : SEP #$20
+  BNE .skip_korl
   JSL KORL_NmiUpload
   BCS .replay_skip_anim
+  .skip_korl
 endif
   LDA.w Horse_DismountCooldown&$FFFF : BNE .replay_skip_anim
   JSL Horse_AnimBgShouldSkip

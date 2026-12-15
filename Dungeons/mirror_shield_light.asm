@@ -1074,7 +1074,13 @@ MirrorLight_NmiUpload:
 {
   LDA.l MirrorLight_NmiStage : BEQ .fast_exit
   BMI .fast_exit
-  CMP.b #$08 : BEQ .run
+  CMP.b #$08 : BNE .not_stage8
+  ; Stage 8 restores dungeon OBJ tiles on room/overworld exit ($10 >= $06);
+  ; on Boot/Title/FileSelect ($00..$05), drop stale Stage 8 without DMA.
+  LDA.l $7E0010 : CMP.b #$06 : BCS .run
+    LDA.b #$00 : STA.l MirrorLight_NmiStage : STA.l MirrorLight_ObjUploaded
+    RTL
+.not_stage8
   LDA.l $7E0010 : CMP.b #$07 : BEQ .run
 .fast_exit
   RTL
