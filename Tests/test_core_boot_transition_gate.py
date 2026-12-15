@@ -773,6 +773,11 @@ class TestCoreBootTransitionGate(unittest.TestCase):
                 r"WolfDig_SelectBodyDma:.*?LDA\.l \$7E0010 : CMP\.b #\$06 : BCC \.vanilla",
                 "WolfDig_SelectBodyDma must gate Mole Mitts body redirect on $10 >= $06",
             ),
+            (
+                "Core/title/file_select.asm",
+                r"org \$0CE8AD : dw \$35AE.*?org \$0CE8DF : dw \$75AE.*?org \$0CE9BF : dw \$147F.*?LDA\.b \$10 : CMP\.b #\$04 : BEQ \.name_entry.*?OracleFS_NameHdmaRG:",
+                "file_select.asm must preserve Name Entry ($04) Maku Hollow frame, divider clear, and shifted HDMA",
+            ),
         ]
         for rel, pattern, msg in checks:
             src = (ROOT / rel).read_text(encoding="utf-8", errors="ignore")
