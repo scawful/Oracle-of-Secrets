@@ -167,7 +167,8 @@ EstateDoor_FindTerrain:
   LDA.b $04 : STA.l !EstateDoor_Records,X
   LDA.b $0A : STA.l !EstateDoor_Records+2,X
   LDA.b $0C : STA.l !EstateDoor_Records+4,X
-  LDA.w #$FFFF : BRA .ready
+  LDA.w #$FFFF : STA.l !EstateDoor_Records+6,X
+  BRA .ready
 .found
   LDA.w #0
 .ready
@@ -192,6 +193,12 @@ EstateDoor_RestoreTerrain:
   STZ.b $00
 .record
   LDX.b $00
+  LDA.l !EstateDoor_Records+6,X : CMP.w #$0004 : BCS .no_lip
+    PHA
+    TXA : CLC : ADC.w #104 : STA.b $04
+    PLA : JSR EstateDoor_ClearSolidLip
+    LDX.b $00
+.no_lip
   LDA.l !EstateDoor_Records,X : STA.b $08
   LDA.l !EstateDoor_Records+2,X : STA.b $0A
   LDA.l !EstateDoor_Records+4,X : STA.b $0C
@@ -318,10 +325,13 @@ EstateDoor_Finish:
   endif
   ; Room-facing lip pair (N/S/W/E): 4-tile MC kits whose room-facing wall
   ; row/col has tile_type $01 leave a solid wall orig in those 2 cells,
-  ; sealing exits (e.g. $0113 Royal Crypt, Hall of Secrets $0011..$0042) and
-  ; breakable walls. Clear solid ($01) lip orig to $01EF (walkable $00);
-  ; native door attributes on the inner throat row/col still gate locks.
-  LDA $0F,S : JSR EstateDoor_ClearSolidLip
+  ; sealing exits (e.g. $0113 Royal Crypt, Hall of Secrets $0011..$0042, D8
+  ; $90/$92/$A0/$A6) and breakable walls. Defer EstateDoor_ClearSolidLip to
+  ; EstateDoor_RestoreTerrain (after Underworld_LoadCustomTileTypes loads the
+  ; current room's $7EFE00 table) so file-load / first entry never inspects a
+  ; stale table. Native door attributes on the inner throat still gate locks.
+  LDA.b $04 : SEC : SBC.w #104 : TAX
+  LDA $0F,S : AND.w #$0003 : STA.l !EstateDoor_Records+6,X
 .done
   %estate_restore_dp()
   PLA : PLY : PLX : RTS
