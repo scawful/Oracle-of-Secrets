@@ -331,7 +331,11 @@ class AuditW4P1P2Tests(unittest.TestCase):
     def test_sh2_f9_bank5f_headroom_and_bank2b_zero_delta(self) -> None:
         m2b = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m2b, self.build_stdout)
-        self.assertGreaterEqual(int(m2b.group(1)), 516, "Bank $2B headroom shrank below 516 B baseline")
+        # Growth tripwire, not the ceiling (all_items.asm asserts the hard limits).
+        # Rebaselined 516 -> 491 on master feacf6bc1 (2026-12-15): 506 before
+        # ab8202ba8 (b102 Discord ports + Zora bird pin, -66 B), +51 B from the
+        # Goldstar fix 90104dda7. Rebaseline only with the consuming commit named.
+        self.assertGreaterEqual(int(m2b.group(1)), 491, "Bank $2B headroom shrank below 491 B baseline")
 
         m5f = re.search(r"Bank5F Transition Code End:\s*([0-9A-Fa-f]+)\s*\((\d+)\s+B free\)", self.build_stdout)
         self.assertIsNotNone(m5f, self.build_stdout)
@@ -391,6 +395,11 @@ class AuditW4P1P2Tests(unittest.TestCase):
         self.assertIn("exit77_py not in (0x03D8, 0x03E8)", grave_src)
         self.assertTrue(hasattr(p_grave, "_apply_bundle_c_kalyxo_polish"))
 
+    @unittest.skip(
+        "Frozen legacy Python stager (AGENTS.md rule 1): written for the Nov 22 rev3/4 base; "
+        "Roms/oos168.sfc is OOSOW192 rev5 since 2026-12-06 (see 08074c2d0). Not run by the "
+        "build; not to be extended."
+    )
     def test_s3_06_post_b1_missing_items_dynamic_chest_resolution(self) -> None:
         # 1. Protected path refusal (rc=3)
         rc = p_missing.main(["--rom", str(self.base_rom), "--stage-dir", str(ROOT / "Roms")])
@@ -600,6 +609,11 @@ class AuditW4P1P2Tests(unittest.TestCase):
         c.call("Sprite_BeanVendor_Long", long_call=True, x=1)
         self.assertEqual(alloc_seen[-1] & 0x1F, 0x06)
 
+    @unittest.skip(
+        "Frozen legacy Python stager (AGENTS.md rule 1): written for the Nov 22 rev3/4 base; "
+        "Roms/oos168.sfc is OOSOW192 rev5 since 2026-12-06 (see 08074c2d0). Not run by the "
+        "build; not to be extended."
+    )
     def test_p1_2_3_9_staged_sprite_placements_proposal(self) -> None:
         # Guard refuses protected destinations (rc=3)
         rc = p_stage.main(["--rom", str(self.base_rom), "--stage-dir", str(ROOT / "Roms")])
