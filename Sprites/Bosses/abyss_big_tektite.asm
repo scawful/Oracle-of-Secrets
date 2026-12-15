@@ -451,24 +451,27 @@ BigTektite_Main:
 
   ; Sword / Weapon interaction (armored bounce vs open-eye damage)
   LDA.w SprAction, X : CMP.b #!BT_Act_Dying : BEQ .skip_dmg
-    LDA.w SprDefl, X : PHA
-    LDA.w SprHealth, X : STA.b $0D
+    LDA.w SprHealth, X : PHA ; 2,S = prev_hp (Sprite_CheckDamageFromPlayer clobbers $0D)
+    LDA.w SprDefl, X : PHA   ; 1,S = prev_defl
     JSL Sprite_CheckDamageFromPlayer
     PLA : AND.b #$04 : BNE .armored_check
       ; Vulnerable Eye-Open phase: check if HP dropped!
       LDA.w SprHealth, X : BEQ .trigger_death : BMI .trigger_death
-      CMP.b $0D : BEQ .skip_dmg
+      CMP.b 1, S : BEQ .pop_skip_dmg
         ; Credited hit! Flash + recoil + pain SFX + cut vulnerable window short on 2nd hit
         LDA.b #$18 : STA.w SprDeath, X
         LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-        BRA .skip_dmg
+      .pop_skip_dmg
+      PLA
+      BRA .skip_dmg
 
     .armored_check
     ; Ensure HP cannot drop during armored phase even if hit
-    LDA.b $0D : STA.w SprHealth, X
+    PLA : STA.w SprHealth, X
     BRA .skip_dmg
 
   .trigger_death
+    PLA
     STZ.w SprHealth, X
     LDA.b #!BT_Act_Dying : STA.w SprAction, X
     LDA.b #$28 : STA.w SprTimerA, X
