@@ -52,6 +52,57 @@ org $0CE216 : dw $3587                ; header row 4 fill ($347F)
 org $0CE250 : dw $35AE                ; header row 6, col 2 ($35AB)
 org $0CE276 : dw $75AE                ; header row 6, col 21 ($75AC)
 
+; Name Entry ($04) stripe table ($0CE819..$0CE9C0):
+; - Complete REGISTER YOUR NAME bottom corners (R08 C02/C27) to match PLAYER SELECT.
+; - Restyle Name Box (R10..R14) & Keyboard Box (R14..R25) to Maku Hollow gold bevel
+;   frame ($3583..$3596, Priority 1) instead of vanilla studded-brick chars ($187/$1AE/$1AF
+;   were repurposed by OracleFS_LoadGfx, causing missing studs & backwards L-corners).
+; - Clear leftover JP Hiragana/Katakana center divider ($158D -> $147F) at R15..R23 C16.
+assert read2($0CE8AD) == $15AB && read2($0CE8DF) == $15AC, "Name Entry R08 corners moved"
+org $0CE8AD : dw $35AE                ; @hook module=Core name=OracleFS_NameHeaderBL kind=data
+org $0CE8DF : dw $75AE                ; @hook module=Core name=OracleFS_NameHeaderBR kind=data
+
+assert read2($0CE8E5) == $1587 && read2($0CE901) == $1587, "Name Entry R10 top bar moved"
+org $0CE8E5                           ; @hook module=Core name=OracleFS_NameBoxTop kind=data
+  dw $3583
+  dw $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585
+  dw $3584
+assert pc() == $0CE903
+
+assert read2($0CE907) == $15AF && read2($0CE921) == $15A7, "Name Entry C02 left wall moved"
+org $0CE907                           ; @hook module=Core name=OracleFS_NameBoxLeft kind=data
+  dw $3586, $3586, $3586, $3583, $3586, $3586, $3586
+  dw $3586, $3586, $3586, $3586, $3586, $3586, $3586
+assert pc() == $0CE923
+
+assert read2($0CE927) == $15A8 && read2($0CE92B) == $15A8, "Name Entry C16 right wall moved"
+org $0CE927                           ; @hook module=Core name=OracleFS_NameBoxRight kind=data
+  dw $3596, $3596, $3596
+assert pc() == $0CE92D
+
+assert read2($0CE931) == $1588 && read2($0CE965) == $1588, "Name Entry R14 divider moved"
+org $0CE931                           ; @hook module=Core name=OracleFS_NameMidBar kind=data
+  dw $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585
+  dw $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585, $3585
+  dw $3584
+assert pc() == $0CE967
+
+assert read2($0CE96B) == $15A8 && read2($0CE97D) == $15AE, "Name Entry C29 right wall moved"
+org $0CE96B                           ; @hook module=Core name=OracleFS_NameKeyRight kind=data
+  dw $3596, $3596, $3596, $3596, $3596, $3596, $3596, $3596, $3596, $3596
+assert pc() == $0CE97F
+
+assert read2($0CE983) == $1597 && read2($0CE9B9) == $1598, "Name Entry R25 bottom bar moved"
+org $0CE983                           ; @hook module=Core name=OracleFS_NameKeyBot kind=data
+  dw $3593
+  dw $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595
+  dw $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595, $3595
+  dw $3594
+assert pc() == $0CE9BB
+
+assert read2($0CE9BF) == $158D, "Name Entry C16 divider RLE moved"
+org $0CE9BF : dw $147F                ; @hook module=Core name=OracleFS_NameClearDivider kind=data
+
 org $598000
 OracleFS_Tiles:
   incbin "fs_tiles.bin"
@@ -89,12 +140,27 @@ OracleFS_Linoleum:
   INX : INX : CPX.w #$0800 : BNE -
   ; Backdrop: add the fixed colour, set per line by HDMA channels 6-7
   ; (the NMI copies $9B to HDMAEN and $99/$9A/$9C-$9E to colour math).
+  ; Module $04 (Name Entry) places REGISTER YOUR NAME 16px lower (y=37..66)
+  ; and exposes bark rows R02..R03 & R09..R13: use the shifted HDMA tables
+  ; and replace repeating left-edge vine placeholders with organic bark.
   LDA.w #$3202 : STA.l $004360        ; mode 2, B bus $2132
-  LDA.w #OracleFS_HdmaRG : STA.l $004362
   LDA.w #$3200 : STA.l $004370        ; mode 0, B bus $2132
+  SEP #$20
+  LDA.b $10 : CMP.b #$04 : BEQ .name_entry
+  REP #$20
+  LDA.w #OracleFS_HdmaRG : STA.l $004362
   LDA.w #OracleFS_HdmaB : STA.l $004372
   SEP #$20
   LDA.b #OracleFS_HdmaRG>>16 : STA.l $004364 : STA.l $004374
+  BRA .hdma_common
+.name_entry
+  JSL OracleFS_PatchNameBark
+  REP #$20
+  LDA.w #OracleFS_NameHdmaRG : STA.l $004362
+  LDA.w #OracleFS_NameHdmaB : STA.l $004372
+  SEP #$20
+  LDA.b #OracleFS_NameHdmaRG>>16 : STA.l $004364 : STA.l $004374
+.hdma_common
   STZ.b $99                           ; CGWSEL: math always on, add fixed colour
   LDA.b #$20 : STA.b $9A              ; CGADSUB: add on the backdrop only
   STA.b $9C                           ; COLDATA mirrors: black
@@ -159,6 +225,118 @@ OracleFS_LoadGfx:
 }
 
 assert pc() <= $59AB00, "File Select overlaps the Syrup room pages"
+
+; =========================================================
+; Name Entry ($04) Visual Polish (Bank $58 slice $58D600..$58D7FF,
+; directly after Core/title/title_screen.asm and before $58D800 Wind Tribe art).
+; - Exact 30-scanline gold gradient shifted +16 scanlines (y=37..66) for
+;   REGISTER YOUR NAME (R04..R08), plus exact 8-line heartwood grain (y=88..199).
+; - Replaces repeating left-edge vine placeholders in exposed Name Entry bark
+;   rows (R02..R03 cols 2..21, R09 cols 2..29, R10..R13 cols 17..29) using
+;   organic vine-free bark columns (cols 22..29) already in OracleFS_Map.
+; =========================================================
+org $58D600 ; @manifest-org-bank=$58
+
+OracleFS_NameHdmaRG:
+  db 37, $26, $43                     ; y=  0.. 36 (bark/top bevel)
+  db  3, $3F, $5C                     ; y= 37.. 39 gold ramp (matches fs_hdma_rg y=21..50)
+  db  2, $3F, $5B                     ; y= 40.. 41
+  db  3, $3E, $5B                     ; y= 42.. 44
+  db  4, $3E, $5A                     ; y= 45.. 48
+  db  1, $3E, $59                     ; y= 49
+  db  2, $3D, $59                     ; y= 50.. 51
+  db  2, $3D, $58                     ; y= 52.. 53
+  db  1, $3C, $58                     ; y= 54
+  db  3, $3C, $57                     ; y= 55.. 57
+  db  1, $3C, $56                     ; y= 58
+  db  3, $3B, $56                     ; y= 59.. 61
+  db  2, $3B, $55                     ; y= 62.. 63
+  db  1, $3A, $55                     ; y= 64
+  db  2, $3A, $54                     ; y= 65.. 66
+  db 21, $26, $43                     ; y= 67.. 87 (bark/frame)
+  db  7, $26, $43 : db 1, $27, $43    ; y= 88.. 95 heartwood grain
+  db  7, $26, $43 : db 1, $27, $43    ; y= 96..103
+  db  7, $26, $43 : db 1, $27, $43    ; y=104..111
+  db  7, $26, $43 : db 1, $27, $43    ; y=112..119
+  db  7, $26, $43 : db 1, $27, $43    ; y=120..127
+  db  7, $26, $43 : db 1, $27, $43    ; y=128..135
+  db  7, $26, $43 : db 1, $27, $43    ; y=136..143
+  db  7, $26, $43 : db 1, $27, $43    ; y=144..151
+  db  7, $26, $43 : db 1, $27, $43    ; y=152..159
+  db  7, $26, $43 : db 1, $27, $43    ; y=160..167
+  db  7, $26, $43 : db 1, $27, $43    ; y=168..175
+  db  7, $26, $43 : db 1, $27, $43    ; y=176..183
+  db  7, $26, $43 : db 1, $27, $43    ; y=184..191
+  db  7, $26, $43 : db 1, $27, $43    ; y=192..199
+  db 24, $26, $43                     ; y=200..223
+  db $00
+
+OracleFS_NameHdmaB:
+  db 37, $81                          ; y=  0.. 36
+  db  2, $92                          ; y= 37.. 38 gold B ramp (matches fs_hdma_b y=21..50)
+  db  2, $91                          ; y= 39.. 40
+  db  3, $90                          ; y= 41.. 43
+  db  2, $8F                          ; y= 44.. 45
+  db  2, $8E                          ; y= 46.. 47
+  db  3, $8D                          ; y= 48.. 50
+  db  2, $8C                          ; y= 51.. 52
+  db  3, $8B                          ; y= 53.. 55
+  db  3, $8A                          ; y= 56.. 58
+  db  5, $89                          ; y= 59.. 63
+  db  3, $88                          ; y= 64.. 66
+  db 127, $81                         ; y= 67..193
+  db 30, $81                          ; y=194..223
+  db $00
+
+OracleFS_PatchNameBark:
+{
+  PHB : PHK : PLB
+  LDY.w #$0000
+  .row_loop
+    SEP #$20
+    LDA.w .rows+0, Y : BEQ .done      ; dst row (0 = end)
+    REP #$20
+    AND.w #$00FF
+    PHA
+    ASL #6                            ; dst_row * 64
+    STA.b $00
+    LDA.w .rows+1, Y : AND.w #$00FF : ASL A : CLC : ADC.b $00 : TAX
+    PLA                               ; src row: R02->2, R03->3, R09..13->4+(row&1)
+    CMP.w #$0004 : BCC +
+      AND.w #$0001 : CLC : ADC.w #$0004
+    +
+    ASL #6 : CLC : ADC.w #44 : STA.b $00  ; src base = src_row*64 + 22*2
+    LDA.w .rows+2, Y : AND.w #$00FF : STA.b $02
+    PHY
+    LDY.w #$0000
+    .col_loop
+      PHX
+      TYA : AND.w #$000E : CLC : ADC.b $00 : TAX
+      LDA.l OracleFS_Map, X
+      PLX
+      STA.l $7E1006, X
+      INX : INX : INY : INY
+      CPY.b $02 : BCC .col_loop
+    PLY
+    INY #3
+    BRA .row_loop
+  .done
+  REP #$20
+  PLB
+  RTL
+  ; db dst_row, start_col, byte_count
+  .rows
+    db  2,  2, 40                     ; R02 cols  2..21 <- R02 cols 22..29
+    db  3,  2, 40                     ; R03 cols  2..21 <- R03 cols 22..29
+    db  9,  2, 56                     ; R09 cols  2..29 <- R05 cols 22..29
+    db 10, 17, 26                     ; R10 cols 17..29 <- R04 cols 22..29
+    db 11, 17, 26                     ; R11 cols 17..29 <- R05 cols 22..29
+    db 12, 17, 26                     ; R12 cols 17..29 <- R04 cols 22..29
+    db 13, 17, 26                     ; R13 cols 17..29 <- R05 cols 22..29
+    db  0
+}
+
+assert pc() <= $58D800, "Name Entry HDMA/bark exceeded Bank $58 slice ($58D600..$58D7FF)"
 
 ; =========================================================
 ; File Select Clear-File Badge (Bank $6A slice $6A9240..$6A931F,
