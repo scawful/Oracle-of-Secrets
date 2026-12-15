@@ -6,6 +6,7 @@ under LakeSnes's 65816 CPU core without writing to any project or scratch files.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -941,6 +942,48 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             self.assertEqual(f.get(0x4B), 0x0C)
         finally:
             f.close()
+
+    def test_room45_sluice_guard_matches_restore_plan(self) -> None:
+        """The $045 south swim stair runs only with the matched sluice-study room.
+
+        D4Sluice_Tick assumes the 0xFB3 stair at x36..39/y46..49 with a dry
+        0xC4 foot at (36,50), so the guard cell Map A (37,50) reads $00. The
+        author placement (36,51) leaves (37,50) shallow water ($09) and the
+        stair foot on the outer wall: the tick must stay inert there.
+        """
+        plan = json.loads((ROOT / "Data/dungeons/d4_restore_1214/room_045_sluice_matched.plan.json").read_text())
+        appended = [(e["object"]["id"], e["object"]["x"], e["object"]["y"], e["object"]["size"])
+                    for e in plan["edits"] if e["op"] == "append"]
+        self.assertEqual(plan["room"], 0x45)
+        self.assertIn((0xFB3, 36, 46, 12), appended)  # stair rows 46..49, the code's x36..39/y46..49
+        self.assertIn((0x0C4, 36, 50, 0), appended)    # dry foot: guard cell (37,50) = $00
+        self.assertIn((0x0C9, 36, 45, 8), appended)    # deep basin the class table covers
+        basin = appended.index((0x0C9, 36, 45, 8))
+        for x in (35, 39, 43, 47):  # blocks stay drawn over the basin
+            self.assertGreater(appended.index((0x05E, x, 45, 0)), basin)
+
+        guard = 0x7F2000 + 50 * 64 + 37
+        cheek = 0x7F2000 + 47 * 64 + 39
+        alcove = 0x7F2000 + 42 * 64 + 39
+        for foot, expect_cheek, expect_alcove in ((0x00, 0x08, 0x00), (0x09, 0x02, 0x09)):
+            f = self._fresh()
+            try:
+                f.put(0x1B, 1)
+                f.word(0xA0, 0x0045)
+                f.word(0x22, 0x0080)  # Link far from the bridge and the stair
+                f.word(0x20, 0x0080)
+                f.put(0x5D, 0x04)     # swimming, no recoil: AdjustWaterHop idle
+                f.put(0x0AAB, 0)
+                f.put(0x0345, 1)
+                f.put(guard, foot)
+                f.put(cheek, 0x02)    # stair cheek as the room loads it (dry)
+                f.put(alcove, 0x09)    # swimmers get $00 here, divers $02
+                f.call("DiveGate_Room45_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(cheek), expect_cheek, f"foot ${foot:02X}")
+                self.assertEqual(f.get(alcove), expect_alcove, f"foot ${foot:02X}")
+                self.assertEqual(f.get(guard), foot)
+            finally:
+                f.close()
 
     def test_rotunda_room12b_option_b1_shutter_sync(self) -> None:
         f = self._fresh()
