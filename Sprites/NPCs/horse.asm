@@ -136,11 +136,18 @@ endif
   ; Keep SP-3[9..15] synced to Epona's day/night-tinted HorsePalette[6] at full
   ; brightness ($13=$0F), catching non-uniform overrides (e.g. $1BD264 Impa
   ; SheikBluePalLW) and outdoor hourly shifts. Mirrors HorseForm check cleanly.
+  ; When Weather_SprLowDimMode ($7F5F47) is active (Rain/Overcast), compare PALB
+  ; ($7EC47E) so live CGRAM rain-dimming at $7EC67E never triggers a bright reload.
   LDA.b $13 : CMP.b #$0F : BNE .pal_ok
   LDA.l Horse_PalCacheValid : BEQ .pal_recompute
   LDA.l TimeState.Hours : CMP.l Horse_PalCachedHour : BNE .pal_recompute
+  LDA.l $7F5F47 : BNE .pal_chk_buf
   REP #$20
   LDA.l $7EC67E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
+  BRA .pal_recompute
+.pal_chk_buf
+  REP #$20
+  LDA.l $7EC47E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
 .pal_recompute
   REP #$30
   PHX
@@ -151,8 +158,14 @@ endif
   SEP #$20
   LDA.l TimeState.Hours : STA.l Horse_PalCachedHour
   LDA.b #$01 : STA.l Horse_PalCacheValid
+  LDA.l $7F5F47 : BNE .pal_cmp_buf
   REP #$20
   LDA.l Horse_PalCachedColor : CMP.l $7EC67E : BEQ .pal_pop_ok
+  BRA .pal_do_load
+.pal_cmp_buf
+  REP #$20
+  LDA.l Horse_PalCachedColor : CMP.l $7EC47E : BEQ .pal_pop_ok
+.pal_do_load
     SEP #$30
     JSL Horse_LoadNpcPalette
 .pal_pop_ok

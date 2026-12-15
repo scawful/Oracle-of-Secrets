@@ -463,14 +463,19 @@ endif
   JSL HorseGame_KidStartCheck
   JSL Horse_PreMoveControlTick
 
-  ; Refresh SP-3[9..15] + SP-7 whenever SP-3[15] ($7EC67E) no longer matches
-  ; Epona's day/night-tinted HorsePalette[6] ($239F) at full brightness.
-  ; Catches BOTH LW uniform $14A5 fills AND non-uniform SW/DW palettes ($B0).
+  ; Refresh SP-3[9..15] + SP-7 whenever SP-3[15] ($7EC67E, or $7EC47E under active
+  ; Rain/Overcast SP0..SP3 dimming) no longer matches Epona's day/night-tinted
+  ; HorsePalette[6] ($239F) at full brightness.
   LDA.b $13 : CMP.b #$0F : BNE .pal_ok
   LDA.l Horse_PalCacheValid : BEQ .pal_recompute
   LDA.l !Horse_TimeHours : CMP.l Horse_PalCachedHour : BNE .pal_recompute
+  LDA.l $7F5F47 : BNE .pal_chk_buf
   REP #$20
   LDA.l $7EC67E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
+  BRA .pal_recompute
+  .pal_chk_buf
+  REP #$20
+  LDA.l $7EC47E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
   .pal_recompute
   REP #$30
   LDA.l HorsePalette+12 : LDX.w #$017E
@@ -480,9 +485,16 @@ endif
   SEP #$20
   LDA.l !Horse_TimeHours : STA.l Horse_PalCachedHour
   LDA.b #$01 : STA.l Horse_PalCacheValid
+  LDA.l $7F5F47 : BNE .pal_cmp_buf
   REP #$20
   LDA.l Horse_PalCachedColor
   CMP.l $7EC67E : BEQ .pal_ok
+  BRA .pal_do_load
+  .pal_cmp_buf
+  REP #$20
+  LDA.l Horse_PalCachedColor
+  CMP.l $7EC47E : BEQ .pal_ok
+  .pal_do_load
     SEP #$30
     JSL Palette_ArmorAndGloves
   .pal_ok

@@ -262,12 +262,19 @@ LwSquirrel_SyncPal:
 {
   LDA.w $02B2 : CMP.b #$06 : BEQ .done
   LDA.b $10 : CMP.b #$09 : BNE .done
-  LDA.b $13 : AND.b #$0F : CMP.b #$0F : BNE .done
+  LDA.l $7EC005 : ORA.l $7EC007 : BNE .done
 
   LDA.b OWSCR : CMP.l LwSquirrel_PalArea : BNE .sync
   LDA.l TimeState.Hours : CMP.l LwSquirrel_PalHour : BNE .sync
+  LDA.l $7F5F47 : BNE .chk_buf
   REP #$20
   LDA.l PAL_SPRA+$0E : CMP.l LwSquirrel_PalC7
+  SEP #$20
+  BNE .sync
+  BRA .done
+.chk_buf:
+  REP #$20
+  LDA.l $7EC40E : CMP.l LwSquirrel_PalC7 ; PALB_SPRA+$0E (base ToD color under active Rain/Canopy dim)
   SEP #$20
   BNE .sync
 .done:

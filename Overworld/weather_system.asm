@@ -311,10 +311,22 @@ Weather_OverworldTail:
     LDA.b $E1 : CLC : ADC.l $02A46D, X : STA.b $E1
     LDA.b $E7 : CLC : ADC.l $02A471, X : STA.b $E7
 .light_done:
-  RTL
+  if defined("COLORSUB_LUT_DEFINED")
+    JML Weather_SyncSprLowDim|$800000
+  else
+    RTL
+  endif
 
 .vanilla_rain:
-  JML $02A4CD ; RainAnimation (exits Module09_Overworld via $02A52C RTL)
+  if defined("COLORSUB_LUT_DEFINED")
+    PHK
+    PER .after_rain-1
+    JML $02A4CD ; RainAnimation updates $9A ($72/$32) and RTLs back here
+.after_rain:
+    JML Weather_SyncSprLowDim|$800000
+  else
+    JML $02A4CD ; RainAnimation (exits Module09_Overworld via $02A52C RTL)
+  endif
 }
 
 assert pc() <= $6BB880, "weather_system.asm Bank $6B slice crossed $6BB880 (FrogChoir)"

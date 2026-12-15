@@ -349,6 +349,9 @@ AbyssGbcNpc_SyncPalettes:
   LDY.b #$00
 .cmp5:
   LDA.l AbyssGbcNpc_Pal7Tables, X
+  if defined("COLORSUB_LUT_DEFINED")
+    JSR .expected_color
+  endif
   CMP.w $C6A0+2, Y
   BNE .write_pal5_pop
   INX
@@ -365,6 +368,9 @@ AbyssGbcNpc_SyncPalettes:
   LDY.b #$00
 .p5_lp:
   LDA.l AbyssGbcNpc_Pal7Tables, X
+  if defined("COLORSUB_LUT_DEFINED")
+    JSR .expected_color
+  endif
   STA.w $C4A0+2, Y
   STA.w $C6A0+2, Y
   INX
@@ -393,6 +399,9 @@ endif
   LDY.b #$00
 .cmp6:
   LDA.l AbyssGbcNpc_Pal7Tables, X
+  if defined("COLORSUB_LUT_DEFINED")
+    JSR .expected_color
+  endif
   CMP.w $C6C0+2, Y
   BNE .write_pal6_pop
   INX
@@ -409,6 +418,9 @@ endif
   LDY.b #$00
 .p6_lp:
   LDA.l AbyssGbcNpc_Pal7Tables, X
+  if defined("COLORSUB_LUT_DEFINED")
+    JSR .expected_color
+  endif
   STA.w $C4C0+2, Y
   STA.w $C6C0+2, Y
   INX
@@ -425,6 +437,24 @@ endif
   PLB
   PLP
   RTL
+
+if defined("COLORSUB_LUT_DEFINED")
+; M=16, X=8: Input A = raw BGR555 -> Output A = outdoor Day/Night-tinted BGR555
+; (matching LoadDayNightPaletteEffect outdoors in modules $05..$11). Preserves X, Y.
+.expected_color:
+  STA.l TimeState.SubColor
+  LDA.b $1B : AND.w #$00FF : BNE .exp_raw
+  LDA.b $10 : AND.w #$00FF
+  SEC : SBC.w #$0005
+  CMP.w #$000D : BCS .exp_raw
+    PHX
+    JSL ColorSubEffect_Full64KLUT|$800000
+    PLX
+    RTS
+.exp_raw:
+  LDA.l TimeState.SubColor
+  RTS
+endif
 
 ; M=8, X=8: Input A = pal_id (0..4) -> returns X = A * 14
 .calc_pal_off:

@@ -578,23 +578,9 @@ Cucco_Draw4BppHook:
   +
   JSL Cucco_EnsureVramLoaded|$800000
   LDA.l Cucco_VramState : CMP.b #$01 : BEQ .draw_4bpp
-    ; Avoid flashing garbled vanilla $EA/$EC tiles if Slot 3 high half was already
-    ; overwritten (OW $00 RunningMan live, Mode 3 >= $81, or Mode 0 >= $85).
-    LDA.l Cucco_LayoutMode
-    CMP.b #$01 : BEQ .chk_ow00_rm
-    CMP.b #$03 : BEQ .chk_m3_partial
-    CMP.b #$00 : BNE .do_fallback ; Modes 2 & 4 never touch vanilla $EA/$EC
-      LDA.l Cucco_VramState : CMP.b #$85 : BCS .hide_partial
-      BRA .do_fallback
-  .chk_m3_partial
-    LDA.l Cucco_VramState : CMP.b #$81 : BCS .hide_partial
-    BRA .do_fallback
-  .chk_ow00_rm
-    if defined("RUNNING_MAN_WRAM_DEFINED")
-      LDA.l RunningMan_VramState : BNE .hide_partial
-    endif
-  .do_fallback
-    BRL .fallback
+    ; Active 4BPP Cucco context still streaming ($80..$87) or awaiting room-entry
+    ; settle ($00): hide the body tile rather than flashing the wrong-color vanilla
+    ; 3BPP Cucco before snapping into 4BPP White/Yellow/Gold!
   .hide_partial
     JSL Sprite_PrepOamCoord|$800000
     BRL .skip_tile
