@@ -853,12 +853,13 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
     def test_zora_quest_progression_dialogue_stages(self) -> None:
         f = self._fresh()
         try:
-            # 1. Stage ladder check
+            # 1. Stage ladder check (!Crystal_D3_KalyxoCastle=$40, !Crystal_D4_ZoraTemple=$20; D5=$04 must NOT count as D3)
             for crystals, mask_done, expected_stage in (
                 (0x00, 0x00, 0),
-                (0x04, 0x00, 1),
-                (0x24, 0x00, 2),
-                (0x24, 0x01, 3),
+                (0x04, 0x00, 0),  # D5 Glacia Estate alone is NOT D3!
+                (0x40, 0x00, 1),  # D3 Kalyxo Castle -> Post-D3 / Pre-D4
+                (0x60, 0x00, 2),  # D3 + D4 -> Post-D4 without Zora Mask
+                (0x60, 0x01, 3),  # D3 + D4 + Zora Mask
             ):
                 f.put(0x7EF37A, crystals)
                 f.put(0x7EF302, mask_done)
@@ -870,9 +871,10 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
             assert msg_addr is not None
             for area, crystals, expected_id in (
                 (0x1E, 0x00, 0x01A4),
-                (0x1E, 0x04, 0x01A5),
-                (0x1E, 0x24, 0x01A6),
-                (0x90, 0x04, 0x01A5),
+                (0x1E, 0x04, 0x01A4),  # D5 alone must stay pre-D3 ($01A4)
+                (0x1E, 0x40, 0x01A5),  # D3 Kalyxo Castle advances to $01A5
+                (0x1E, 0x60, 0x01A6),  # D4 Zora Temple advances to $01A6
+                (0x90, 0x40, 0x01A5),
             ):
                 f.put(0x7E001B, 0x00)
                 f.put(0x7E008A, area)

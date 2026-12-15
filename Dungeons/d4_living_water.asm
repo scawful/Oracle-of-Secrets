@@ -814,16 +814,16 @@ D4LivingWater_DrawDivingBaby:
 ; D4Quest_GetZoraStage
 ; Returns progression stage for Sea/River Zora NPCs (placeholder dialogue IDs only).
 ; Exit: M=8, preserves X/Y/DBR.
-;   A = 0: Pre-D3 (Crystals & $04 == 0)
-;   A = 1: Post-D3 / Pre-D4 (Crystals & $04 != 0, Crystals & $20 == 0)
-;   A = 2: Post-D4 without Zora Mask (Crystals & $20 != 0, $7EF302 & $01 == 0)
+;   A = 0: Pre-D3 (Crystals & !Crystal_D3_KalyxoCastle == 0)
+;   A = 1: Post-D3 / Pre-D4 (Crystals & !Crystal_D3_KalyxoCastle != 0, Crystals & !Crystal_D4_ZoraTemple == 0)
+;   A = 2: Post-D4 without Zora Mask (Crystals & !Crystal_D4_ZoraTemple != 0, $7EF302 & $01 == 0)
 ;   A = 3: Post-D4 with Zora Mask ($7EF302 & $01 != 0)
 ; ---------------------------------------------------------
 D4Quest_GetZoraStage:
 {
   SEP #$20
-  LDA.l Crystals : AND.b #$20 : BNE .post_d4
-  LDA.l Crystals : AND.b #$04 : BNE .post_d3
+  LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BNE .post_d4
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .post_d3
   LDA.b #$00
   RTL
 .post_d3

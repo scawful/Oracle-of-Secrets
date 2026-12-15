@@ -229,6 +229,7 @@ Sprite_Tingle_Main:
         LDA.l TingleMaps
         ORA.w .dungeon, Y
         STA.l TingleMaps
+        LDA.l SideQuestProg2 : ORA.b #!SideQuest2_TingleMet : STA.l SideQuestProg2
         LDA.l TingleId : INC A : STA.l TingleId
         %ShowUnconditionalMessage($018E) ; Purchased
         STZ.w SprAction, X
@@ -283,6 +284,7 @@ Sprite_Tingle_Main:
       STA.l DungeonMapSet1
       SEP #$20
       LDA.l TingleMaps : ORA.b #!Tingle_FortressMapBit : STA.l TingleMaps
+      LDA.l SideQuestProg2 : ORA.b #!SideQuest2_TingleMet : STA.l SideQuestProg2
       %ShowUnconditionalMessage($018E) ; Purchased
       STZ.w SprAction, X
       RTS
@@ -308,6 +310,7 @@ Sprite_Tingle_Main:
 Sprite_Tingle_TrackPlayer:
 {
   %ShowSolicitedMessage($018D) : BCC +
+    LDA.l SideQuestProg2 : ORA.b #!SideQuest2_TingleMet : STA.l SideQuestProg2
     %GotoAction(3)
     RTS
   +

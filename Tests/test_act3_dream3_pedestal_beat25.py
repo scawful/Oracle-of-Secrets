@@ -333,9 +333,10 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             self.assertEqual(h.get(0x7E0DD0 + slot), 0x00)
 
             # Positive flow: post-D7 + all 3 Pendants + heavy sword owned ($81)
+            # Even with VillageElderMet ($10) set from Act I, Beat 25 must NOT be skipped!
             h.put(0x7EF3C5, 0x03)
             h.put(0x7EF374, 0x07)
-            h.put(0x7EF3D6, 0x00)  # StoryProgress
+            h.put(0x7EF3D6, 0x10)  # StoryProgress: !Story_VillageElderMet already set
             h.put(0x7EF359, 0x02)  # Meadow Blade
             h.put(0x7EF3BC, 0x02)  # SwordStoryBlade
             h.put(0x7EF3BD, 0x81)  # Heavy sword owned + initialized
@@ -356,14 +357,15 @@ class Wave2Compiled65816Tests(unittest.TestCase):
             h.put(0x7E0DF0 + slot, 0x05)
             h.call("Farore_Beat25Pedestal_Main_Long", x=slot, long_return=True, db=0x30)
             self.assertEqual(h.get(0x7E0D80 + slot), 0x0A)
-            self.assertEqual(h.get(0x7EF3D6) & 0x10, 0x00)
+            self.assertEqual(h.get(0x7EF3D6) & 0x20, 0x00)
             self.assertEqual(h.get(0x7E012F), 0x00)
 
-            # Channel state timer == 0: fires SFX $27, sets !Story_MasterSword, preserves SwordSlotFlags=$81
+            # Channel state timer == 0 (after CsDir_Active finishes): fires SFX $1B, sets !Story_MasterSword ($20), preserves VillageElderMet ($10) & SwordSlotFlags=$81
+            h.put(0x7FF780, 0x00)  # CsDir_Active = 0 (cutscene script completed)
             h.put(0x7E0DF0 + slot, 0x00)
             h.call("Farore_Beat25Pedestal_Main_Long", x=slot, long_return=True, db=0x30)
-            self.assertEqual(h.get(0x7E012F), 0x27)
-            self.assertEqual(h.get(0x7EF3D6) & 0x10, 0x10)
+            self.assertEqual(h.get(0x7E012F), 0x1B)
+            self.assertEqual(h.get(0x7EF3D6) & 0x30, 0x30)
             self.assertEqual(h.get(0x7E0D80 + slot), 0x0B)  # Done
             self.assertEqual(h.get(0x7EF359), 0x02)  # does not prematurely force Sword=4 before pull
             self.assertEqual(h.get(0x7EF3BD), 0x81)  # heavy sword untouched

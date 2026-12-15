@@ -209,8 +209,10 @@ assert pc() == $028196
 ; [W3 owner: Overworld] USDASM Module05_LoadFile ($0281E2): check GoldstarOwned ($7EF3A9 >= #$01, matching abyss_spawn_menu.asm) for mountain spawn so Hookshot/Switch Hook trade-back stays stable.
 org $0281E2 : LDA.l GoldstarOwned : CMP.b #$01
 
-; [W3 owner: Overworld] USDASM Module05_LoadFile ($0281CD): check Hall of Secrets spawn bit ($7EF3D6 == #$04, was GameState >= #$02).
-org $0281CD : LDA.l $7EF3D6 : CMP.b #$04
+; [W3 owner: Overworld] USDASM Module05_LoadFile ($0281CD): test Hall of Secrets spawn bit ($7EF3D6 & !Story_PendantQuest, bit 2 = $04; was whole-byte CMP #$04 / BCC which Village Elder bit 4 $10 satisfied prematurely).
+assert read2($0281D3) == $3390, "Module05_LoadFile Hall of Secrets BCC $028208 moved"
+org $0281CD : LDA.l $7EF3D6 : AND.b #!Story_PendantQuest : db $F0 ; BCC -> BEQ $028208 (keeps +$33 displacement)
+assert pc() == $0281D4
 
 ; [W3 owner: Overworld] USDASM GameOver_FadeAndRevive ($09F520): compare GameState == #$02 (was $7EF3C5 == #$03) so GameState 2/3 follow $7EF3CA.
 org $09F520 : LDA.l GameState : CMP.b #$02
