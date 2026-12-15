@@ -376,15 +376,27 @@ class D8RiskTests(unittest.TestCase):
 
     def test_upper_quadrant_after_file_load_row26_allows_descent(self):
         """File-load entry (first room after Module05_LoadFile / Continue): walking down from the
-        upper quadrant passes row 26 and enters the N-door transition in $90/$A0/$A6, and in $92
-        passes row 26 (stopped by closed MirrorLight N8 shutter until opened, then enters)."""
-        for room, prev in ((0x90, 0x91), (0xA0, 0x95), (0xA6, 0xA0)):
+        upper quadrant passes row 26 and enters the N-door transition in $90/$A0, passes row 26
+        in $92 (stopped by closed MirrorLight N8 shutter until opened), and passes row 26 in $A6
+        (stopped by locked Small Key Door N8 until Link holds a small key)."""
+        for room, prev in ((0x90, 0x91), (0xA0, 0x95)):
             with self.subTest(room=f"{room:02X}"):
                 r = self.room(room, prev, (376, 170), entry="file_load")
                 r.c.put(0xA9, 1)
                 r.c.put(0xAA, 0)
                 (x, y), mod = self.walk(r, 0x04, 50)
                 self.assertNotEqual(mod, 0, f"${room:02X} file_load: Link enters N-door transition, at ({x},{y})")
+        with self.subTest(room="A6"):
+            r = self.room(0xA6, 0xA0, (376, 170), entry="file_load")
+            r.c.put(0xA9, 1)
+            r.c.put(0xAA, 0)
+            r.c.put(0x7EF36F, 0)
+            (x, y), mod = self.walk(r, 0x04, 50)
+            self.assertEqual(mod, 0, f"$A6 file_load keyless: locked N8 small-key door blocks Link, at ({x},{y})")
+            self.assertGreater(y, 184, f"$A6 file_load: Link passed row 26 before locked N8 door, y={y}")
+            r.c.put(0x7EF36F, 1)
+            (x2, y2), mod2 = self.walk(r, 0x04, 50)
+            self.assertEqual(mod2, 0x04, f"$A6 file_load with key: N8 unlocks ($11=0x04), at ({x2},{y2}) mod={mod2}")
         with self.subTest(room="92"):
             r = self.room(0x92, 0x91, (376, 170), entry="file_load")
             r.c.put(0xA9, 1)
@@ -412,14 +424,26 @@ class D8RiskTests(unittest.TestCase):
 
     def test_upper_quadrant_down_into_n_door(self):
         """Transition entry: walking down from the upper quadrant enters the N-door transition
-        in $A0/$A6 and control $B0; in $92, N8 is shutter-closed until MirrorLight solves."""
-        for room, prev in ((0xA0, 0x95), (0xA6, 0xA0), (0xB0, 0xA0)):
+        in $A0 and control $B0; in $A6, N8 is a Small Key Door (0x1C); in $92, N8 is a
+        MirrorLight shutter."""
+        for room, prev in ((0xA0, 0x95), (0xB0, 0xA0)):
             with self.subTest(room=f"{room:02X}"):
                 r = self.room(room, prev, (376, 170))
                 r.c.put(0xA9, 1)
                 r.c.put(0xAA, 0)
                 (x, y), mod = self.walk(r, 0x04, 50)
                 self.assertNotEqual(mod, 0, f"${room:02X}: Link enters the door transition, at ({x},{y})")
+        with self.subTest(room="A6"):
+            r = self.room(0xA6, 0xA0, (376, 170))
+            r.c.put(0xA9, 1)
+            r.c.put(0xAA, 0)
+            r.c.put(0x7EF36F, 0)
+            (x, y), mod = self.walk(r, 0x04, 50)
+            self.assertEqual(mod, 0, f"$A6 keyless: locked N8 small-key door blocks Link, at ({x},{y})")
+            self.assertGreater(y, 184, f"$A6: Link passed row 26 before locked N8 door, y={y}")
+            r.c.put(0x7EF36F, 1)
+            (x2, y2), mod2 = self.walk(r, 0x04, 50)
+            self.assertEqual(mod2, 0x04, f"$A6 with key: N8 unlocks ($11=0x04), at ({x2},{y2}) mod={mod2}")
         with self.subTest(room="92"):
             r = self.room(0x92, 0x91, (376, 170))
             r.c.put(0xA9, 1)
