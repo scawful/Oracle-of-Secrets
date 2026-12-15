@@ -133,8 +133,10 @@ MirrorLight_RoomTable:
   db $00, $00, $00, $00, $00, $00, $00
 
   ; Entry 3: D8 $0093 B1 Fractured Spire — First Open-Sky Room (Case 3 OAM Sun-Crystal)
+  ; Link stands on $93 TR south platform (tx=45..50, ty=22..25) and reflects North across
+  ; the open-sky chasm (ty=19..21, tile $20 light-passable) onto receptor (47.5, 17).
   dw $0093 : db $03, $08, $03, $00,  0,  0, 0, 0
-  dw $0164, $0098, $00E0, $0108 : db ($0084>>1), ($00AC>>1), $00 : dw $0000, $0000
+  dw $017C, $0088, $0168, $0190 : db ($00B4>>1), ($00D4>>1), $00 : dw $0000, $0000
   db $00, $00, $00, $00, $00, $00, $00
 
   dw $FFFF
@@ -972,6 +974,18 @@ MirrorLight_FrameTick:
       SEP #$10
       JSR MirrorLight_DisableHdmaCh4
 .gate_unchanged
+  ; Re-derive 16-bit room table offset unconditionally (PopulateBg1Buffer clobbers X;
+  ; DisableHdmaCh4 runs after SEP #$10) so RoomIdx >= 8 (>256B) and gate transitions stay safe.
+  REP #$30
+  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #5 : TAX
+  SEP #$20
+  ; Keep solved MirrorLight shutters open if vanilla intra-room quadrant scroll
+  ; ($0289F8) incremented $0468 (e.g. $92 TR->BR or $93 TR->BR after solving).
+  LDA.l MirrorLight_RoomTable+3, X
+  AND.l MirrorLight_SolvedMask : BEQ .shutter_ok
+    LDA.w $0468 : BEQ .shutter_ok
+      JSR MirrorLight_OpenRoomShutters
+.shutter_ok
   SEP #$30
 
   LDA.l MirrorLight_Mode
