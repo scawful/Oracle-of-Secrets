@@ -430,6 +430,11 @@ Storybook_PaletteFilter:
 ; ----------------------------------------------------------------------------
 Storybook_NmiStream:
 {
+  ; Only stream Storybook CHR/tilemap during Module $14 (Attract); never during
+  ; Boot/Title/FileSelect ($00..$05) or active gameplay even if state is stale.
+  LDA.b $10
+  CMP.b #$14
+  BNE .fast_exit
   LDA.l !Storybook_Active
   CMP.b #!Storybook_ActiveMarker
   BNE .fast_exit

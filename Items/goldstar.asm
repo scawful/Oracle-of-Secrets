@@ -971,6 +971,8 @@ BeginGoldstarOrHookshot:
 
 MaybeUploadBirdGraphicsToOam:
 {
+  ; Never hijack vanilla Bird/Item VRAM ($40E0/$41E0) during Boot/Title/FileSelect ($00..$05).
+  LDA.b $10 : CMP.b #$06 : BCC .vanilla
   LDY.w $037A : CPY.w #$0104 : BNE .check_abyss
     JMP .here
   .check_abyss

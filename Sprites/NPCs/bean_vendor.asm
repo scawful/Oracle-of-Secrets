@@ -1380,6 +1380,11 @@ MagicBean_NmiUpload_Long:
   SEP #$30 ; M=8, X=8
   LDA.b #$00 : PHA : PLB
 
+  ; Never touch VRAM during Boot/Title/FileSelect/Copy/Erase/NameEntry/LoadFile ($00..$05).
+  LDA.b $10 : CMP.b #$06 : BCS +
+    JMP .exit
+  +
+
   REP #$20
   LDA.l MagicBean_Magic : CMP.w #!MAGIC_BEAN_MAGIC_SIG
   SEP #$20
