@@ -1,0 +1,21 @@
+# D6 Engineer bridge (SwitchRam ch5) - room 0xB9 NW plateau - PLAN ONLY, live ROM not written
+# Base: live ROM sha256 3b12f89364d8d63c1a054c2aa0d7be582608f8e5c6a37b7191884c5cb87d8c78
+# Z=~/.local/yaze/dev/current/z3ed  M=<yazeproj>/source-native/Roms/hack_manifest.json  F=--experimental-page-tile16
+# Run each line WITHOUT --write first (dry-run), then with --write on a private copy.
+# Switch tile $D3 = BR: tee N,W,E. ch5 OFF: westbound straight (as today). ch5 ON: westbound turns N.
+# Sprite $B0 subtype 5 is picked up by D6CrewSystems_EngineerChannelSync (follows Engineer rescue).
+# Art: existing 0x31 size 6 (UpDownFloor), junction 0x31 size 12, end block 0x5E. Nothing drawn.
+#
+# ---- OPTION A (recommended): junction (18,22), dock (18,16), block (18,14), B0 at sprite (9,11)
+$Z dungeon-minecart-draw-rail --rom R --room 0xB9 --path "18,22;18,16" --style floor --crossing junction --cap-endpoints --manifest $M $F
+# then in --write: remove the generated 0x5A object (list-objects -> index; dungeon-remove-object --index N --expect-id 0x5A --expect-x 18 --expect-y 16 --expect-size 2 --expect-layer 0)
+# because the yaze renderer does not draw 0x5A; replace with 0x31 size 6 at y=20,18,16:
+$Z dungeon-place-object --rom R --room 0xB9 --id 0x31 --x 18 --y 20 --size 6 --manifest $M $F   # also y=18, y=16
+$Z dungeon-set-collision-tile --rom R --room 0xB9 --tiles "18,22,0xD3" $F
+$Z dungeon-place-sprite --rom R --room 0xB9 --id 0xB0 --x 9 --y 11 --subtype 5 --manifest $M $F
+$Z dungeon-place-object --rom R --room 0xB9 --id 0x5E --x 18 --y 14 --size 0 --manifest $M $F
+# ---- OPTION B: junction (20,22), dock (20,14), block (20,12), B0 at sprite (10,11); spur 0x31 size 6 y=20..14
+# same sequence with x=20, path "20,22;20,14", remove 0x5A (20,14) size 3, block y=12, sprite x=10.
+# Collision after: Data/dungeons/plans/d6_engineer_track_1214_opt{A,B}_collision.json (room 0xB9 export).
+# Not merged into Data/dungeons/custom_collision.json: live not written. Merge with the live save (AGENTS rule 5).
+# Verify: dungeon-minecart-route --room 0xB9 --trace --switch-mask 0x1 (end 16,22) / 0x21 (A end 18,16; B end 20,14)
