@@ -47,9 +47,14 @@ Twinrova_RetryContinue = $7FF39C ; BossDir_Var+6: $A5 armed on $AC Continue -> $
 
 Sprite_Twinrova_Long:
 {
+  ; Execute Bank $32 Twinrova boss draw/AI via FastROM mirror ($B2: 6 mc vs 8 mc).
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
   JSR Sprite_Twinrova_Draw
-  JSL Sprite_DrawShadow
+  BCS .skip_shadow
+    JSL Sprite_DrawShadow
+  .skip_shadow
   ; Native boss explosions still draw through this entry, but state $04
   ; skips the active action table. Restore before that gate, retaining the
   ; native Draw/Shadow scratch, frame, timers and explosion/prize dispatch.
@@ -1015,7 +1020,10 @@ Ganon_SpawnFallingTilesOverlord:
 
 Sprite_Twinrova_Draw:
 {
-    JSL Sprite_PrepOamCoord
+    JSL Sprite_PrepOamCoord : BCC .on_screen
+      SEC
+      RTS
+    .on_screen
     JSL Sprite_OAM_AllocateDeferToPlayer
 
     LDA.w SprSubtype, X : BEQ .main_draw
@@ -1067,7 +1075,6 @@ Sprite_Twinrova_Draw:
 
     TYA : LSR #2 : TAY
 
-    SEP #$20 ;set A back to 8bit but not X and Y
     LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
 
     PLY : INY
@@ -1077,7 +1084,7 @@ Sprite_Twinrova_Draw:
     SEP #$30
 
     PLX
-
+    CLC
     RTS
 
   .subsprite_draw
@@ -1121,6 +1128,7 @@ Sprite_Twinrova_Draw:
     LDA $08 : STA ($90), Y
     LDA.b #$02 : ORA $0F : STA ($92)
     SEP #$30
+    CLC
     RTS
 
   .start_index
