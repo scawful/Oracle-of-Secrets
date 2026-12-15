@@ -303,26 +303,28 @@ CaptainPhantom_SetArmor:
 ; Phase 2 ("Phantom Commander") when HP crosses <= 14.
 CaptainPhantom_TakeHits:
 {
-  LDA.w SprHealth, X : STA.b $0C ; saved prev_hp
+  LDA.w SprHealth, X : PHA ; saved prev_hp on stack (1,S) — Sprite_CheckDamageFromPlayer clobbers $0C
   JSL Sprite_CheckDamageFromPlayer
   LDA.w SprState, X : CMP.b #$06 : BNE .not_dead_yet
   ; Guard against >6 HP overkill skipping Phase 2 or one-shotting from >6 HP.
-  LDA.b $0C : CMP.b #(!Cap_MaxHitDamage+1) : BCC .real_death
+  LDA.b 1, S : CMP.b #(!Cap_MaxHitDamage+1) : BCC .real_death
   SEC : SBC.b #!Cap_MaxHitDamage : STA.w SprHealth, X
   LDA.b #$09 : STA.w SprState, X
   BRA .damaged
   .real_death
+  PLA
   RTS
 
   .not_dead_yet
-  LDA.b $0C : CMP.w SprHealth, X : BEQ .no_damage
+  LDA.b 1, S : CMP.w SprHealth, X : BEQ .no_damage
   BCC .no_damage ; defensive: HP increased
   SEC : SBC.w SprHealth, X
   CMP.b #(!Cap_MaxHitDamage+1) : BCC .damaged
   ; Clamp single-hit delta to !Cap_MaxHitDamage (e.g. Spin Attack = 6 HP).
-  LDA.b $0C : SEC : SBC.b #!Cap_MaxHitDamage : STA.w SprHealth, X
+  LDA.b 1, S : SEC : SBC.b #!Cap_MaxHitDamage : STA.w SprHealth, X
 
   .damaged
+  PLA ; pop saved prev_hp before Phase 2 / stagger dispatch
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   LDA.w SprMiscD, X : AND.b #($FF-!Cap_FlagComboBeat2) : STA.w SprMiscD, X
   ; Check Phase 2 transition (HP <= 14 and not yet in Phase 2).
@@ -342,7 +344,10 @@ CaptainPhantom_TakeHits:
   LDA.b #!Cap_PoseStagger : STA.w SprMiscA, X
   LDA.b #!Cap_StaggerFrames : STA.w SprTimerA, X
   LDA.b #$0F : STA.w SprFlash, X
+  RTS
+
   .no_damage
+  PLA
   RTS
 }
 

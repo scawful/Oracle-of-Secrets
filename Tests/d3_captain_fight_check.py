@@ -304,6 +304,10 @@ class CaptainFixture:
             f.contact_hits.append(f.pos())
 
         def stub_dmg_from_player(f: CaptainFixture) -> None:
+            # Real vanilla Sprite_CheckDamageFromPlayer ($06F128) clobbers DP scratch $0C
+            # (e.g. to $FF). Mirror that clobber unconditionally so any caller relying on
+            # $0C surviving across JSL Sprite_CheckDamageFromPlayer fails immediately!
+            f.put(0x7E000C, 0xFF)
             if f.pending_hit is None:
                 f.cpu.c = False
                 return
