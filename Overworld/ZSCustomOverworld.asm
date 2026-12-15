@@ -6469,6 +6469,12 @@ LoadSpecialOverworld_Interupt:
     if !SPECIAL_OVERWORLD_NATIVE == 1
     LyraCall_SpecialPalette_0 = pc()
     JSL.l Lyra_ReadSpecialPalette
+    ; D8 return bypasses the scroll cache. Supply the same green OBJ5
+    ; on $87 only when the native palette row is still unset.
+    BNE +
+    CPX.b #$07 : BNE +
+      LDA.b #$01
+    +
     else
     LDA.l Pool_LoadSpecialOverworld_palette_prop_b, X
     endif

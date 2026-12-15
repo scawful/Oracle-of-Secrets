@@ -208,7 +208,7 @@ Stub_DrawShadow:
 Stub_DrawShadowCustom:
   RTL
 Stub_DirectionToFacePlayer:
-  LDY.b #$02 : RTL
+  LDY.b #$03 : RTL ; player north of the trailing actor
 Stub_PlayerCantPassThrough:
   RTL
 
@@ -217,6 +217,7 @@ org $06E416 : JML Stub_PrepOamCoord
 org $06F864 : JML Stub_OamAllocDefer
 org $06DC54 : JML Stub_DrawShadow
 org $06EAA0 : JML Stub_DirectionToFacePlayer
+org $06EB30 : JML Stub_DirectionToFacePlayer
 org $1EF4F3 : JML Stub_PlayerCantPassThrough
 org $0DA18E : RTL
 
@@ -260,6 +261,8 @@ SeaZoraCast_Bank67End = $679600
 org $34F000
 SeaZoraRegion_DoorCell:
   CLC : RTL
+TravelDest_VisitZoraApproach:
+  RTL
 ; The Castle/Keep gate chain allows the Sky entrances exercised here.
 OverworldEntrance_GateAllowed:
   SEC : RTL
@@ -289,6 +292,7 @@ Sprite_HyruleDream_Prep:
 incsrc "{ROOT / 'Sprites/NPCs/sky_loomi.asm'}"
 incsrc "{ROOT / 'Sprites/NPCs/sky_wind_tribe.asm'}"
 incsrc "{ROOT / 'Sprites/NPCs/farore.asm'}"
+incsrc "{ROOT / 'Sprites/NPCs/farore_sky_follow.asm'}"
 assert pc() <= $330000
 
 org $65E000
@@ -865,24 +869,66 @@ class TestSkyProgressionAndGate(unittest.TestCase):
         fix.write(0x7E0010, 0x09)
         fix.write(0x7E0011, 0x00)
         fix.write(0x7EF303, 0x00)
-        fix.run_proc("Drive_FaroreLong", x=0x00)
+        # The map coordinate loads a slot. Only real steps make it visible.
+        fix.write16(0x7E0022, 0x0EF8)
+        for y in range(0xB0, 0xA0, -1):
+            fix.write16(0x7E0020, y)
+            fix.run_proc("Drive_FaroreLong", x=0)
+        self.assertEqual(fix.read(0x7E0D00), 0xB0)
+        self.assertEqual(fix.read(0x7E0D10), 0xF8)
+        self.assertEqual(fix.read(0x7E0D30), 0x0E)
         self.assertEqual(fix.read(0x7EF303), 0x00)
         self.assertEqual(fix.read(GATE_BEAT_PENDING), 0x00)
         self.assertEqual(fix.read(TEST_UNCOND_COUNT), 0x01)
         self.assertEqual(fix.read16(TEST_UNCOND_LO), 0x0285)
 
-        # Solicited talk with gate open ($0285) and sealed ($0284)
-        fix.write(TEST_SOLICIT_ALLOW, 0x01)
-        fix.write(TEST_SOLICIT_COUNT, 0x00)
+        # Facing away with fresh A does nothing, then face back toward her.
+        fix.write(0x7E00F6, 0x80)
+        fix.write(0x7E002F, 0)
         fix.run_proc("Drive_FaroreLong", x=0x00)
-        self.assertEqual(fix.read(TEST_SOLICIT_COUNT), 0x01)
-        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0285)
+        self.assertEqual(fix.read(TEST_UNCOND_COUNT), 1)
+        fix.write(0x7E002F, 2)
+        fix.run_proc("Drive_FaroreLong", x=0)
+        self.assertEqual(fix.read(TEST_UNCOND_COUNT), 2)
+        self.assertEqual(fix.read16(TEST_UNCOND_LO), 0x0285)
 
         fix.write(SKY_QUEST_FLAGS, 0x00)
         fix.write(0x7E0010, 0x09)
         fix.run_proc("Drive_FaroreLong", x=0x00)
-        self.assertEqual(fix.read(TEST_SOLICIT_COUNT), 0x02)
-        self.assertEqual(fix.read16(TEST_SOLICIT_LO), 0x0284)
+        self.assertEqual(fix.read(TEST_UNCOND_COUNT), 3)
+        self.assertEqual(fix.read16(TEST_UNCOND_LO), 0x0284)
+
+    def test_08_sky_trail_turn_stop_and_other_follower(self) -> None:
+        fix = self._new_fx()
+        fix.write(0x7E0010, 9)
+        fix.write(0x7E008A, 0x87)
+        fix.write(0x7E0DD0, 9)
+        fix.run_proc("Drive_FarorePrep", x=0)
+        track = [(3824, 270-i, 0) for i in range(24)]
+        track += [(3825+i, 247, 6) for i in range(20)]
+        for i, (x, y, face) in enumerate(track):
+            fix.write16(0x7E0022, x)
+            fix.write16(0x7E0020, y)
+            fix.write(0x7E002F, face)
+            fix.run_proc("Drive_FaroreLong", x=0)
+            if i >= 15:
+                self.assertEqual(fix.read16(0x7E0FD8), track[i-15][0])
+                self.assertEqual(fix.read16(0x7E0FDA), track[i-15][1])
+                self.assertEqual(fix.read(0x7E0DE0), track[i-15][2] // 2)
+        for _ in range(24):
+            fix.run_proc("Drive_FaroreLong", x=0)
+        self.assertEqual(fix.read16(0x7E0FD8), track[-16][0])
+        fix.write(0x7EF3CC, 1)
+        fix.write(0x7E02CF, 4)
+        fix.write(0x7E02D3, 7)
+        trail = range(0x7E1A00, 0x7E1A78)
+        before = bytes(map(fix.read, trail))
+        for x in range(3810, 3830):
+            fix.write16(0x7E0022, x)
+            fix.run_proc("Drive_FaroreLong", x=0)
+        self.assertEqual(bytes(map(fix.read, trail)), before)
+        self.assertEqual([fix.read(a) for a in (0x7EF3CC, 0x7E02CF, 0x7E02D3)], [1, 4, 7])
+        self.assertEqual(fix.read(0x7E0DA0), 0)
 
 
     def test_09_seal_draws_the_visible_part_of_each_edge_sprite(self) -> None:

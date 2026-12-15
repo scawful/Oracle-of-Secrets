@@ -680,6 +680,9 @@ endif
 if defined("CASTLE_DARKNUT_LAYOUT")
   incsrc "Sprites/Enemies/castle_darknut.asm"
 endif
+if defined("SKY_D8_GATE_DEFINED")
+  incsrc "Sprites/NPCs/farore_sky_follow.asm"
+endif
 Bank79SpriteOverflow_End:
   assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
   print "Bank79 sprite overflow used: ", dec(Bank79SpriteOverflow_End-Bank79SpriteOverflow_Start), " bytes"
