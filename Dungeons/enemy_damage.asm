@@ -35,7 +35,10 @@ org $0DB266+$53
   db $13
 
 org $0DB1C6 ;  0x53 - ARMOS KNIGHT health
-  db 64
+  ; 1215 D3 pacing: vanilla 48 restored (was a 2024 override of 64). Meadow Blade (Sword 2)
+  ; slashes an Armos for 2 (Fighter does 4), so 64 HP = 32 slashes per knight, 192 for six.
+  ; Arrows do 16. Also applies to the FOS Ice Armos room $1C.
+  db 48
 
 ; Firebar
 org $0DB44C+$7F
