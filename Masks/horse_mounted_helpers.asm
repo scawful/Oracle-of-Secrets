@@ -1508,6 +1508,48 @@ Horse_RestoreSp3Palette:
   RTL
 }
 
+; Refresh SP-3[9..15] + SP-7 whenever SP-3[15] ($7EC67E, or $7EC47E under active
+; Rain/Overcast SP0..SP3 dimming) no longer matches Epona's day/night-tinted
+; HorsePalette[6] ($239F) at full brightness. Hosted in Bank $5E ($5EF000 tail)
+; to keep Bank $53 ($538000-$53CFFF) roomy. Entry/Exit: M=8, X=8, DBR=$00.
+HorseForm_SyncSp3Palette:
+{
+  LDA.b $13 : CMP.b #$0F : BNE .pal_ok
+  LDA.l Horse_PalCacheValid : BEQ .pal_recompute
+  LDA.l $7EE000 : CMP.l Horse_PalCachedHour : BNE .pal_recompute ; TimeState.Hours
+  LDA.l $7F5F47 : BNE .pal_chk_buf
+  REP #$20
+  LDA.l $7EC67E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
+  BRA .pal_recompute
+.pal_chk_buf
+  REP #$20
+  LDA.l $7EC47E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
+.pal_recompute
+  REP #$30
+  LDA.l HorsePalette+12 : LDX.w #$017E
+  JSL LoadDayNightPaletteEffect
+  REP #$30
+  STA.l Horse_PalCachedColor
+  SEP #$20
+  LDA.l $7EE000 : STA.l Horse_PalCachedHour ; TimeState.Hours
+  LDA.b #$01 : STA.l Horse_PalCacheValid
+  LDA.l $7F5F47 : BNE .pal_cmp_buf
+  REP #$20
+  LDA.l Horse_PalCachedColor
+  CMP.l $7EC67E : BEQ .pal_ok
+  BRA .pal_do_load
+.pal_cmp_buf
+  REP #$20
+  LDA.l Horse_PalCachedColor
+  CMP.l $7EC47E : BEQ .pal_ok
+.pal_do_load
+    SEP #$30
+    JSL Palette_ArmorAndGloves
+.pal_ok
+  SEP #$30
+  RTL
+}
+
 ; Symmetric -2px vertical suspension bob for North/South gallop stride frames (0..5).
 Horse_NsStrideLift:
   db $00, $01, $02, $00, $01, $02
