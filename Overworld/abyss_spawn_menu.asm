@@ -71,9 +71,10 @@ AbyssSpawnMenu_Select:
   ; Normal Link form: no GBC hook runs before the underworld entrance.
   LDA.b #$10 : STA.b $BC
   STZ.w $02B2
-  ; Hall of Secrets flag ($0281CD) and GoldstarOwned ($7EF3A9) for Mountain Cave
-  ; so Hookshot <-> Switch Hook trade ($7EF342 == 2) never alters spawn unlocks.
-  LDA.l $7EF3D6 : CMP.b #$04 : BCC .house_only
+  ; Hall of Secrets bit ($0281CD, !Story_PendantQuest = $04) and GoldstarOwned ($7EF3A9)
+  ; for Mountain Cave so Hookshot <-> Switch Hook trade ($7EF342 == 2) and unrelated
+  ; StoryProgress bits (e.g. VillageElderMet $10) never alter spawn unlocks.
+  LDA.l $7EF3D6 : AND.b #$04 : BEQ .house_only
   REP #$10
   LDX.w #$0185 ; MESSAGE 0185 (House / Hall of Secrets / Mountain Cave)
   LDA.l GoldstarOwned : BNE .show_light_world

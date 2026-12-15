@@ -81,8 +81,8 @@ endmacro
 !Story_IntroComplete       = $01  ; bit 0 - Met Maku Tree
 !Story_HallOfSecrets       = $02  ; bit 1 - Hall of Secrets flag
 !Story_PendantQuest        = $04  ; bit 2 - Shrine access
-!Story_VillageElderMet     = $10  ; bit 4 - Elder met (no reader)
-!Story_MasterSword         = $10  ; bit 4 - alias; not a Master Sword gate
+!Story_VillageElderMet     = $10  ; bit 4 - Elder met (village_elder.asm)
+!Story_MasterSword         = $20  ; bit 5 - Beat 25 Master Sword pedestal handoff (farore.asm; separated from bit 4 VillageElderMet)
 !Story_FortressComplete    = $80  ; bit 7 - Final dungeon done
 
 ; ---------------------------------------------------------
@@ -124,9 +124,8 @@ endmacro
 ; bit 7 - D8 Sky essence. No RoomTagPrizeChecks entry (IDs $00-$18) is $80;
 ;   ID $1A reads past the table ($02A1B1 = $AD, includes $80), so it needs a
 ;   real entry before any crystal award there. Legacy readers mask it out (#$7F) or test
-;   single bits, except Sprites/NPCs/eon_owl.asm, which compares the whole byte
-;   (CMP.b #$77); migrate it before enabling any D8 award. GetCrystalCount
-;   counts bits 0-6 only. Count all eight with GetEssenceCount (Core/progression.asm).
+;   single bits. GetCrystalCount counts bits 0-6 only. Count all eight with
+;   GetEssenceCount (Core/progression.asm).
 !Crystal_D8_Sky            = $80  ; bit 7 - no vanilla slot
 
 ; ---------------------------------------------------------
@@ -150,7 +149,7 @@ endmacro
 !SideQuest2_SongOfHealing  = $04  ; bit 2 - Mask Salesman taught
 !SideQuest2_FortuneTeller  = $08  ; bit 3 - Any fortune shown
 !SideQuest2_DekuSoulFreed  = $10  ; bit 4 - Before mask given
-!SideQuest2_TingleMet      = $20  ; bit 5 - Any map purchased
+!SideQuest2_TingleMet      = $20  ; bit 5 - Met Tingle / any map purchased (tingle.asm, menu_journal.asm)
 !SideQuest2_BeanstalkGrown = $40  ; bit 6 - Final bean stage
 
 ; ---------------------------------------------------------
