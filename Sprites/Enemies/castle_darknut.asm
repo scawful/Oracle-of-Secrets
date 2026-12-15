@@ -312,6 +312,7 @@ CaptainPhantom_DrawDarknut:
 .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer|$800000
   LDA.w SprFlash, X : ASL A : AND.b #$0E : STA.b $08
+  LDA.b $05 : STA.b $0A ; preserve Sprite_PrepOamCoord priority byte across $05 reuse
   PHX
   JSL CastleDarknut_IsRoom : BCS .room_ok
   PLX : RTL
@@ -470,8 +471,29 @@ CaptainPhantom_DrawDarknut:
   CPY.b $07 : BCC .extra_loop
 
 .draw_shadow
+  ; 3. Emit grounded 16x16 vanilla shadow tile ($6C) directly after body tiles
+  ;    so higher OAM index draws strictly BEHIND boots and Priority >= 2 draws
+  ;    strictly IN FRONT OF Room $29's BG2 floor (SP4 palette $08 stays dark
+  ;    even when SprFlash flashes Captain Phantom's armor!).
+  REP #$20
+  LDA.b $00 : STA ($90), Y
+  AND.w #$0100 : STA.b $0E
+  INY
+  LDA.b $02 : CLC : ADC.w #$000A : STA ($90), Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20 : BCC +
+    LDA.b #$F0 : STA ($90), Y
+  +
+  INY
+  LDA.b #$6C : STA ($90), Y : INY ; vanilla 16x16 oval shadow tile ($6C)
+  LDA.b $0A : AND.b #$30 : BNE +
+    LDA.b #$20                    ; guarantee Priority 2+ above BG2 floor
+  +
+  ORA.b #$08 : STA ($90), Y       ; SP4 vanilla dark shadow palette
+  PHY : TYA : LSR #2 : TAY
+  LDA.b #$02 : ORA.b $0F : STA ($92), Y ; 16x16 size + X-hi bit
+  PLY
   PLX
-  JSL Sprite_DrawShadow|$800000
   RTL
 }
 

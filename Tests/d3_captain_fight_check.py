@@ -55,8 +55,14 @@ POSE_PHASE = 5
 
 # Boss flags (SprMiscD,X)
 FLAG_PHASE2 = 0x01
-FLAG_COMBO_BEAT2 = 0x02
+FLAG_PHASE3 = 0x02
 FLAG_SHIELD_UP = 0x04
+FLAG_WINDUP_LOCKED = 0x08
+FLAG_STRAFE_NEG = 0x10
+FLAG_COMBO_PIVOT = 0x20
+FLAG_FRONTAL_CLINK1 = 0x40
+
+CAP_MAX_HP = 32
 
 # Arena bounds (Room $29 BR quadrant)
 MIN_X, MAX_X = 0x30, 0xC0
@@ -84,6 +90,8 @@ SPR_RAM = {
     "SprTimerA": 0x0DF0,
     "SprTimerB": 0x0E00,
     "SprTimerC": 0x0E10,
+    "SprTimerD": 0x0EE0,
+    "SprTimerE": 0x0F10,
     "SprType": 0x0E20,
     "SprSubtype": 0x0E30,
     "SprNbrOAM": 0x0E40,
@@ -319,6 +327,9 @@ class CaptainFixture:
             imp_swd = bool(f.spr("SprDefl") & 0x04)
             if imp_all:
                 f.clinks += 1
+                if kind == "sword" and f.get(0x7E0047) == 0:
+                    f.put(0x7E0046, 0x10)
+                    f.put(0x7E0047, 0x10)
                 f.cpu.c = False
                 return
             if kind == "arrow" and (defl_arr or imp_arr):
@@ -327,6 +338,9 @@ class CaptainFixture:
                 return
             if kind == "sword" and imp_swd:
                 f.clinks += 1
+                if f.get(0x7E0047) == 0:
+                    f.put(0x7E0046, 0x10)
+                    f.put(0x7E0047, 0x10)
                 f.cpu.c = False
                 return
             dmg = f._damage_from_rom_table(dmg_class)
@@ -431,11 +445,15 @@ class CaptainFixture:
         raise AssertionError(f"Step cap {max_steps} exceeded calling {symbol} at ${cpu.k:02X}:{cpu.pc:04X}")
 
     def tick_frame(self) -> None:
-        # Mirror vanilla Sprite_TimersAndOAM ($068421) auto-decrements on Timers A/B/C
-        for k in ("SprTimerA", "SprTimerB", "SprTimerC"):
+        # Mirror vanilla Sprite_TimersAndOAM ($068421) auto-decrements on Timers A..E
+        for k in ("SprTimerA", "SprTimerB", "SprTimerC", "SprTimerD", "SprTimerE"):
             v = self.spr(k)
             if v:
                 self.spr(k, v - 1)
+        for z in (0x7E0046, 0x7E0047):
+            zv = self.get(z)
+            if zv:
+                self.put(z, zv - 1)
         self.put(0x7E001A, (self.get(0x7E001A) + 1) & 0xFF)
         self.call("Sprite_CaptainPhantom_Long", long_return=True)
 
@@ -456,10 +474,10 @@ def make_fresh(
     f.put(0x7E0403, 0x00)
     f.spr("SprState", 9)
     f.spr("SprType", 0xB9)
-    f.spr("SprHealth", 28)
+    f.spr("SprHealth", CAP_MAX_HP)
     f.spr("SprGfxProps", 0x40)
     f.spr("SprTileDie", 0x0A)
-    f.spr("SprDefl", 0x42)
+    f.spr("SprDefl", 0x62)
     f.set_pos(*boss_xy)
     f.set_link(*link_xy)
     return f
@@ -478,13 +496,18 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
         "native_runtime_qualified": False,
     }
 
-    # 1. Prep & hardware-exact DMGTABLE against vanilla $0DB8F1
+    # 1. Prep, ROM property table (!NbrTiles=09, !Health=32, !Statue=01), & DMGTABLE
+    assert (rom[snes_to_pc(0x0DB080 + 0xB9)] & 0x1F) == 9, "NbrTiles must be 09 (10 OAM slots)"
+    assert rom[snes_to_pc(0x0DB173 + 0xB9)] == CAP_MAX_HP, "Health must be 32"
+    assert rom[snes_to_pc(0x0DB725 + 0xB9)] & 0x20, "Statue bit ($20) must be set to prevent Gust Jar swallow"
+
     f = make_fresh(lib, rom, labels)
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     assert f.spr("SprState") == 9
     assert f.spr("SprAction") == ACT_STALK
     assert f.spr("SprMiscA") == POSE_STALK
     assert f.spr("SprMiscC") == 2  # South
+    assert f.get(0x7E011A) == 0 and f.get(0x7E011C) == 0, "Prep must clear quake offsets"
     row = [f.get(0x7F6B90 + i) for i in range(16)]
     assert row == [0, 0, 1, 1, 3, 3, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], row
     assert f._damage_from_rom_table(1) == 0, "Fighter sword must deal 0"
@@ -535,43 +558,78 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
                     shield_cases += 1
     out["results"]["directional_shield_cases"] = shield_cases
 
-    # Also prove frontal sword & arrow clink while flank/back sword & arrow damage!
+    # Also prove frontal sword & arrow clink, 2-clink counter-Windup, & flank Bow!
     f = make_fresh(lib, rom, labels, boss_xy=(0x1370, 0x0570), link_xy=(0x1370, 0x05A0))
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     # Facing S (2), Link is S (2) -> frontal
     f.pending_hit = (2, "sword")
     f.tick_frame()
-    assert f.spr("SprHealth") == 28 and f.clinks == 1, "Frontal sword must clink"
+    assert f.spr("SprHealth") == CAP_MAX_HP and f.clinks == 1, "Frontal sword must clink"
+    assert f.spr("SprMiscD") & FLAG_FRONTAL_CLINK1, "1st frontal sword clink must set clink flag"
+    assert f.spr("SprAction") == ACT_STALK
     f.pending_hit = (6, "arrow")
     f.tick_frame()
-    assert f.spr("SprHealth") == 28 and f.clinks == 2, "Frontal arrow must deflect"
-    # Link circles behind him (North, dir=3) while facing is still locked South (2)!
+    assert f.spr("SprHealth") == CAP_MAX_HP and f.clinks == 2, "Frontal arrow must deflect"
+    # Let $47 decay to 0, then 2nd frontal sword clink -> immediate counter-Windup!
+    f.put(0x7E0047, 0)
+    f.spr("SprTimerC", 25)  # cooldown still active, proving counter-Windup bypasses cooldown
+    f.pending_hit = (2, "sword")
+    f.tick_frame()
+    assert f.spr("SprAction") == ACT_WINDUP, "2nd frontal clink must snap into counter-Windup!"
+    assert not (f.spr("SprMiscD") & FLAG_FRONTAL_CLINK1)
+    f.close()
+
+    # Flank Bow arrow bypasses directional shield
+    f = make_fresh(lib, rom, labels, boss_xy=(0x1370, 0x0570), link_xy=(0x1370, 0x05A0))
+    f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     f.spr("SprTimerB", 10)
     f.set_link(0x1370, 0x0540)
     f.pending_hit = (6, "arrow")  # Bow Lv1 flank hit!
     f.tick_frame()
-    assert f.spr("SprHealth") == 24 and f.spr("SprAction") == ACT_STAGGER, "Flank Bow arrow must deal 4 dmg + stagger"
+    assert f.spr("SprHealth") == CAP_MAX_HP - 4 and f.spr("SprAction") == ACT_STAGGER, "Flank Bow arrow must deal 4 dmg + stagger"
     f.close()
-    out["results"]["frontal_clink_vs_flank_bow"] = "ok"
+    out["results"]["frontal_clink_counter_and_flank_bow"] = "ok"
 
-    # 3. Phase 1 full loop, 4-direction dash distances, blade reach, invisible-draw guard
+    # 3. Phase 1 full loop, tactical strafe, windup coil-back + lock glint, 4-dir dash, invisible guard
     f = make_fresh(lib, rom, labels, boss_xy=(0x1370, 0x0558), link_xy=(0x1370, 0x05A0))
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     seq = [f.spr("SprAction")]
     poses = {f.spr("SprMiscA")}
-    stalk_moved = False
-    y_start = f.pos()[1]
+    stalk_moved_y = False
+    stalk_strafed_x = False
+    x_start, y_start = f.pos()
+    windup_y0 = None
+    windup_coiled_back = False
+    windup_locked_seen = False
+    windup_glint_seen = False
     for _ in range(300):
         f.tick_frame()
         a = f.spr("SprAction")
         poses.add(f.spr("SprMiscA"))
-        if a == ACT_STALK and f.pos()[1] != y_start:
-            stalk_moved = True
+        if a == ACT_STALK:
+            if f.pos()[1] != y_start:
+                stalk_moved_y = True
+            if f.pos()[0] != x_start:
+                stalk_strafed_x = True
+        if a == ACT_WINDUP:
+            if windup_y0 is None:
+                windup_y0 = f.pos()[1]
+            elif f.pos()[1] < windup_y0:
+                windup_coiled_back = True  # facing S -> coils N (-Y)
+            if f.spr("SprMiscD") & FLAG_WINDUP_LOCKED:
+                windup_locked_seen = True
+                if f.spr("SprFlash") > 0:
+                    windup_glint_seen = True
         if a != seq[-1]:
             seq.append(a)
         if len(seq) >= 5:
             break
-    assert stalk_moved, "Captain Phantom must actively stalk during Stalk state"
+    assert stalk_moved_y, "Captain Phantom must actively stalk toward Link"
+    assert stalk_strafed_x, "Captain Phantom must add tactical perpendicular strafe during Stalk"
+    assert windup_coiled_back, "Windup must coil back opposite facing"
+    assert windup_locked_seen and windup_glint_seen, "Windup must lock facing at midpoint with glint flash"
+    assert ("sfx3", 0x25) in f.sfx, "Windup entry must play blade-draw SFX $25"
+    assert ("sfx2", 0x26) in f.sfx, "Windup midpoint must play facing-lock cue SFX $26"
     assert seq[:5] == [ACT_STALK, ACT_WINDUP, ACT_DASH, ACT_RECOVER, ACT_STALK], seq
     assert {POSE_STALK, POSE_WINDUP, POSE_DASH, POSE_RECOVER} <= poses
     # Blade reach + body contact: 2 contact probes per visible Dash frame, 0 when invisible!
@@ -619,7 +677,7 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
         f.close()
     out["results"]["phase1_loop_and_dash"] = dash_deltas
 
-    # 4. Arena bounds clamp stress test (dash into all 4 walls + 16 blink positions)
+    # 4. Arena bounds clamp + Wall-Slam bonus stun & micro-quake clear + 16 blink positions
     for d, start in (
         (0, (0x13BC, 0x0578)),
         (1, (0x1334, 0x0578)),
@@ -630,15 +688,70 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
         f.call("Sprite_CaptainPhantom_Prep", long_return=True)
         f.spr("SprAction", ACT_DASH)
         f.spr("SprMiscC", d)
+        f.spr("SprMiscB", 2)  # queued combo beats must be cancelled by wall-slam!
         f.spr("SprTimerA", 28)
         f.call("CaptainPhantom_SetDashSpeed", long_return=False)
-        for _ in range(10):
+        saw_quake = False
+        slam_recover_tmr = 0
+        for _ in range(25):
             f.tick_frame()
             x, y = f.pos()
             assert (x >> 8) == 0x13 and MIN_X <= (x & 0xFF) <= MAX_X, hex(x)
             assert (y >> 8) == 0x05 and MIN_Y <= (y & 0xFF) <= MAX_Y, hex(y)
+            if f.get(0x7E011C) != 0:
+                saw_quake = True
+            if f.spr("SprAction") == ACT_RECOVER and slam_recover_tmr == 0:
+                slam_recover_tmr = f.spr("SprTimerA")
         assert f.spr("SprAction") == ACT_RECOVER, "Wall clamp must cleanly transition to Recover"
+        assert f.spr("SprMiscB") == 0, "Wall-slam must cancel remaining combo beats"
+        assert slam_recover_tmr == 54 + 16, f"Expected +16f wall-slam bonus (70f), got {slam_recover_tmr}"
+        assert ("sfx2", 0x21) in f.sfx, "Wall-slam must play heavy thud SFX $21"
+        assert saw_quake, "Wall-slam must trigger brief $011C micro-quake"
+        assert f.get(0x7E011A) == 0 and f.get(0x7E011C) == 0, "Quake must zero cleanly when timer ends"
         f.close()
+
+    # 4b. Gust Jar Synergy: Inhale Shimmer + Blast Wave Guard-Break across Stalk/Windup/Dash!
+    # Inhale shimmer without state interruption
+    f = make_fresh(lib, rom, labels, boss_xy=(0x1378, 0x0568), link_xy=(0x1378, 0x0590))
+    f.call("Sprite_CaptainPhantom_Prep", long_return=True)
+    f.put(0x7E0273, 1)  # GustJarState = Inhale
+    f.put(0x7E001A, 0x07)  # next tick -> $1A=8 ($1A & 7 == 0)
+    f.spr("SprFlash", 0)
+    f.tick_frame()
+    assert f.spr("SprAction") == ACT_STALK, "Inhale must not interrupt or swallow boss"
+    assert f.spr("SprFlash") == 3, "Nearby inhale must trigger subtle spectral shimmer"
+    f.close()
+
+    # Blast Wave guard-break in Stalk, Windup, and DashThrust
+    for test_act, gust_dir, expect_dx, expect_dy in (
+        (ACT_STALK, 0, 0, -12),   # Blast Up -> knocks boss North (-12)
+        (ACT_WINDUP, 6, 12, 0),   # Blast Right -> knocks boss East (+12)
+        (ACT_DASH, 4, -12, 0),    # Blast Left -> knocks boss West (-12)
+    ):
+        f = make_fresh(lib, rom, labels, boss_xy=(0x1378, 0x0578), link_xy=(0x1378, 0x05A0))
+        f.call("Sprite_CaptainPhantom_Prep", long_return=True)
+        f.spr("SprAction", test_act)
+        f.spr("SprTimerA", 20)
+        f.spr("SprMiscB", 2)
+        x0, y0 = f.pos()
+        # Fire Gust Jar Blast Wave directly at boss center (x0+8, y0+8)
+        f.put(0x7E0273, 2)  # Blast wave
+        f.put(0x7E0277, gust_dir)
+        f.put(0x7E027A, 10)  # active wave timer
+        f.put16(0x7E027B, x0 + 8)
+        f.put16(0x7E027D, y0 + 8)
+        f.tick_frame()
+        x1, y1 = f.pos()
+        assert f.spr("SprAction") == ACT_RECOVER, f"Blast Wave must shatter guard from act {test_act}"
+        assert f.spr("SprMiscA") == POSE_RECOVER
+        assert f.spr("SprTimerA") == 48, f"Expected 48f guard-break Recover, got {f.spr('SprTimerA')}"
+        assert f.spr("SprMiscB") == 0, "Guard-break must cancel queued combo"
+        assert not (f.spr("SprMiscD") & FLAG_SHIELD_UP), "Guard-break must drop shield immediately!"
+        assert (x1 - x0, y1 - y0) == (expect_dx, expect_dy), ((x1 - x0, y1 - y0), (expect_dx, expect_dy))
+        assert ("sfx2", 0x27) in f.sfx, "Guard-break must play stagger clang SFX $27"
+        assert f.get(0x7E027A) == 1, "Wave timer must burst to 1 on impact"
+        f.close()
+    out["results"]["gust_jar_synergy"] = "inhale_shimmer_and_3state_guard_break_ok"
 
     blink_checked = 0
     for lx in (0x1328, 0x1340, 0x1378, 0x13B8):
@@ -654,48 +767,72 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
             blink_checked += 1
     out["results"]["arena_clamp_and_blinks"] = {"wall_dashes": 4, "blink_positions": blink_checked}
 
-    # 5. Full 2-Phase Fight: Spin cap (6 HP), Phase 2 trigger at <=14 HP, PhaseStep blink flicker,
-    #    2-Beat Double Dash-Thrust, full 7-hit defeat, %SetBossDefeated(), and defeated remnant.
-    # 5a. Spin attack single-hit cap check (28 -> 22, NOT 20)
+    # 5. True 3-Phase Fight (32 -> 21 -> 10 -> 0):
+    #    Spin cap (6 HP), Phase 2 (2-Beat Double Dash + safe pushback),
+    #    Phase 3 (3-Beat Relentless Dash Combo + generous 58f exhausted Recover),
+    #    full 8-hit defeat, quake zero on death, %SetBossDefeated(), and defeated remnant.
+    # 5a. Spin attack single-hit cap check (32 -> 26, NOT 24)
     f = make_fresh(lib, rom, labels, sword=2)
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     f.spr("SprAction", ACT_RECOVER)
     f.spr("SprTimerA", 40)
     f.pending_hit = (3, "sword")  # Sword 2 Spin -> raw 8, must cap to 6!
     f.tick_frame()
-    assert f.spr("SprHealth") == 22, f"Spin attack must cap at 6 dmg (got {28 - f.spr('SprHealth')})"
+    assert f.spr("SprHealth") == CAP_MAX_HP - 6, f"Spin attack must cap at 6 dmg (got {CAP_MAX_HP - f.spr('SprHealth')})"
     f.close()
 
-    # 5b. Full 7-hit Meadow Blade fight (28 -> 24 -> 20 -> 16 -> [12: PHASE 2!] -> 8 -> 4 -> 0)
-    f = make_fresh(lib, rom, labels, boss_xy=(0x1378, 0x0568), link_xy=(0x1378, 0x0598), sword=2)
+    # 5a2. Pre-frame external HP subtraction regression (mirrors real ALTTP Ancilla/Sword check
+    #      running BEFORE Sprite_CaptainPhantom_Long — persistent !Cap_PrevHp MUST catch it!)
+    f = make_fresh(lib, rom, labels, sword=2)
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
-    for hit_num, want_hp in ((1, 24), (2, 20), (3, 16)):
+    f.spr("SprAction", ACT_RECOVER)
+    f.spr("SprTimerA", 40)
+    f.spr("SprHealth", 20)  # external pre-frame hit from 32 -> 20 (overkill > 6 HP!)
+    f.tick_frame()
+    assert f.spr("SprHealth") == 26, f"Pre-frame overkill must cap to 6 HP (got {f.spr('SprHealth')})"
+    assert f.spr("SprAction") == ACT_STAGGER, "Pre-frame damage must trigger Stagger"
+    # Now drop from 26 -> 20 (exact 6 HP cap crossing Phase 2 <= 21!)
+    f.spr("SprAction", ACT_RECOVER)
+    f.spr("SprTimerA", 40)
+    f.spr("SprHealth", 20)
+    f.tick_frame()
+    assert f.spr("SprHealth") == 20
+    assert f.spr("SprMiscD") & FLAG_PHASE2, "Pre-frame drop <= 21 MUST trigger Phase 2!"
+    assert f.spr("SprAction") == ACT_PHASE_SHIFT
+    f.close()
+
+    # 5b. Full 8-hit 3-Phase fight (32 -> 28 -> 24 -> [20: PHASE 2!] -> 16 -> 12 -> [8: PHASE 3!] -> 4 -> 0)
+    f = make_fresh(lib, rom, labels, boss_xy=(0x1378, 0x0568), link_xy=(0x1378, 0x0578), sword=2)
+    f.call("Sprite_CaptainPhantom_Prep", long_return=True)
+    for hit_num, want_hp in ((1, 28), (2, 24)):
         f.spr("SprAction", ACT_RECOVER)
         f.spr("SprTimerA", 40)
         f.pending_hit = (2, "sword")
         f.tick_frame()
         assert f.spr("SprHealth") == want_hp, (hit_num, f.spr("SprHealth"))
         assert f.spr("SprAction") == ACT_STAGGER
-        assert not (f.spr("SprMiscD") & FLAG_PHASE2)
+        assert not (f.spr("SprMiscD") & (FLAG_PHASE2 | FLAG_PHASE3))
 
-    # Hit 4: 16 -> 12 HP triggers Phase 2!
+    # Hit 3: 24 -> 20 HP (<= 21) triggers Phase 2 + safe close-range pushback!
     f.spr("SprAction", ACT_RECOVER)
     f.spr("SprTimerA", 40)
     f.pending_hit = (2, "sword")
     f.tick_frame()
-    assert f.spr("SprHealth") == 12
-    assert f.spr("SprMiscD") & FLAG_PHASE2, "HP <= 14 must activate Phase 2"
+    assert f.spr("SprHealth") == 20
+    assert (f.spr("SprMiscD") & FLAG_PHASE2) and not (f.spr("SprMiscD") & FLAG_PHASE3), "HP <= 21 -> Phase 2 only"
     assert f.spr("SprAction") == ACT_PHASE_SHIFT
     assert f.spr("SprMiscA") == POSE_PHASE
+    assert f.get(0x7E0029) == 8 and f.get(0x7E0027) == 0x18, "PhaseShift must safely push hugging Link away"
 
-    # Trace PhaseShift -> PhaseStep (flicker + 0 contact + blink) -> Windup -> Dash 1 -> Windup 2 -> Dash 2 -> Recover
+    # Move Link clear of walls so Dash 1/2 don't wall-slam prematurely, trace full 2-Beat sequence!
+    f.set_link(0x1378, 0x0598)
     p2_seq = [ACT_PHASE_SHIFT]
     step_draws = 0
     step_frames = 0
     step_contacts = 0
     pre_blink_pos = f.pos()
     blink_moved = False
-    for _ in range(260):
+    for _ in range(300):
         draws_before = len(f.draws)
         contacts_before = len(f.contact_hits)
         act_before = f.spr("SprAction")
@@ -720,21 +857,77 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
         ACT_WINDUP,
         ACT_DASH,
         ACT_RECOVER,
-    ], f"Expected 2-Beat Double Dash-Thrust sequence, got {p2_seq}"
+    ], f"Expected Phase 2 2-Beat Double Dash-Thrust sequence, got {p2_seq}"
     assert blink_moved, "Spectral PhaseStep must reposition Captain Phantom"
     assert step_contacts == 0, "PhaseStep blink must never deal unfair contact damage"
     assert 0 < step_draws < step_frames, f"PhaseStep must flicker visibility ({step_draws}/{step_frames})"
 
-    # Finish hits 5, 6 (Meadow Blade) & 7 (Bow Lv1 finishing shot!) -> Defeat & SetBossDefeated
-    for hit_kind, dmg_cls, want_hp in (("sword", 2, 8), ("sword", 2, 4), ("arrow", 6, 0)):
+    # Hits 4 & 5: 20 -> 16 -> 12 (still Phase 2)
+    for want_hp in (16, 12):
+        f.spr("SprAction", ACT_RECOVER)
+        f.spr("SprTimerA", 40)
+        f.pending_hit = (2, "sword")
+        f.tick_frame()
+        assert f.spr("SprHealth") == want_hp
+        assert f.spr("SprAction") == ACT_STAGGER
+        assert not (f.spr("SprMiscD") & FLAG_PHASE3)
+
+    # Hit 6: 12 -> 8 HP (<= 10) triggers Phase 3 ("Spectral Overdrive")!
+    f.set_pos(0x1378, 0x0578)
+    f.set_link(0x1378, 0x0578)
+    f.spr("SprAction", ACT_RECOVER)
+    f.spr("SprTimerA", 40)
+    f.pending_hit = (2, "sword")
+    f.tick_frame()
+    assert f.spr("SprHealth") == 8
+    assert (f.spr("SprMiscD") & FLAG_PHASE3) and (f.spr("SprMiscD") & FLAG_PHASE2), "HP <= 10 -> Phase 3!"
+    assert f.spr("SprAction") == ACT_PHASE_SHIFT
+    assert f.spr("SprTimerA") == 24
+
+    # Trace Phase 3 3-Beat Relentless Dash-Thrust Combo! Keep Link alternating center/flank
+    # so Captain Phantom dashes across the open center without hitting arena walls early.
+    p3_seq = [ACT_PHASE_SHIFT]
+    p3_recover_tmr = 0
+    for tick_i in range(360):
+        bx, by = f.pos()
+        # Aim Link toward arena center relative to boss so 3-beat combo stays inside open floor!
+        lx = 0x13B0 if (bx & 0xFF) < 0x78 else 0x1340
+        ly = 0x0578
+        f.set_link(lx, ly)
+        f.tick_frame()
+        a = f.spr("SprAction")
+        if a != p3_seq[-1]:
+            p3_seq.append(a)
+            if a == ACT_RECOVER and p3_recover_tmr == 0:
+                p3_recover_tmr = f.spr("SprTimerA")
+        if len(p3_seq) >= 9:
+            break
+    assert p3_seq[:9] == [
+        ACT_PHASE_SHIFT,
+        ACT_PHASE_STEP,
+        ACT_WINDUP,
+        ACT_DASH,
+        ACT_WINDUP,
+        ACT_DASH,
+        ACT_WINDUP,
+        ACT_DASH,
+        ACT_RECOVER,
+    ], f"Expected Phase 3 3-Beat Relentless Dash-Thrust Combo, got {p3_seq}"
+    assert p3_recover_tmr == 58, f"Expected generous 58f Phase 3 exhausted Recover, got {p3_recover_tmr}"
+
+    # Finish hits 7 (Meadow Blade) & 8 (Bow Lv1 finishing shot!) -> Defeat, quake cleared, SetBossDefeated
+    f.spr("SprTimerE", 5)  # simulate active quake on lethal blow -> MUST zero on death!
+    f.put(0x7E011C, 2)
+    for hit_kind, dmg_cls, want_hp in (("sword", 2, 4), ("arrow", 6, 0)):
         f.spr("SprAction", ACT_RECOVER)
         f.spr("SprTimerA", 40)
         f.pending_hit = (dmg_cls, hit_kind)
         f.tick_frame()
         assert f.spr("SprHealth") == want_hp, (hit_kind, f.spr("SprHealth"))
     assert f.spr("SprState") == 6, "0 HP must enter dying state 6"
-    f.tick_frame()  # dying frame runs %SetBossDefeated()
+    f.tick_frame()  # dying frame clears quake & runs %SetBossDefeated()
     assert f.get(0x7E0403) & 0x80, "%SetBossDefeated must set $0403 bit 7"
+    assert f.get(0x7E011A) == 0 and f.get(0x7E011C) == 0, "Dying frame must clear micro-quake offsets"
     f.close()
 
     # Defeated remnant on re-entry
@@ -743,10 +936,13 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
     f.call("Sprite_CaptainPhantom_Prep", long_return=True)
     assert f.spr("SprAction") == 0xFF and (f.spr("SprHitbox") & 0x40), "Defeated remnant expected"
     f.close()
-    out["results"]["phase2_and_defeat"] = {
+    out["results"]["three_phase_and_defeat"] = {
         "p2_sequence": p2_seq[:7],
+        "p3_sequence": p3_seq[:9],
+        "p3_exhausted_recover": p3_recover_tmr,
         "blink_flicker": f"{step_draws}/{step_frames}",
-        "hits_to_kill": 7,
+        "hits_to_kill": 8,
+        "max_hp": CAP_MAX_HP,
         "spin_cap_hp": 6,
     }
 
@@ -812,7 +1008,7 @@ class NmiHardwareFixture:
     def _stub_prep_oam(self, _f) -> None:
         self.put16(0x7E0000, 0x0080)  # screen X = 128
         self.put16(0x7E0002, 0x0080)  # screen Y = 128
-        self.put(0x7E0005, 0x00)
+        self.put(0x7E0005, getattr(self, "prep_oam_pri", 0x20))
         self.cpu.c = False
 
     def _stub_alloc_oam(self, _f) -> None:
@@ -1033,13 +1229,26 @@ def run_variant_a_nmi_oam_checks(lib, rom: bytes, labels: dict[str, int]) -> dic
     f.call("CaptainPhantom_DarknutDrawReady", x=0, long_return=True)
     assert f.cpu.c, "DrawReady must be True once Plume + Pose 0 are live in VRAM"
 
-    # Frame 6: Draw Pose 0 (South Stalk) -> verify Plume OAM tile (CHR $40) + 7 body tiles + Shadow!
+    # Frame 6: Draw Pose 0 (South Stalk) -> verify Plume OAM tile (CHR $40) + 7 body tiles + Grounded Shadow!
     f.put(0x7E001A, 6)
-    f.shadow_calls = 0
+    f.prep_oam_pri = 0x20
     f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
     assert f.ram[0x0802] == 0x40, f"Expected Front Plume CHR $40 at OAM slot 0, got 0x{f.ram[0x0802]:02X}"
     assert f.ram[0x0803] == 0x31, f"Expected OAM prop $31 (OBJ0, NT1, Pri3), got 0x{f.ram[0x0803]:02X}"
-    assert f.shadow_calls == 1
+    # Grounded 16x16 vanilla shadow ($6C) emitted at slot 8 (bytes 32..35), strictly AFTER plume+body!
+    assert f.ram[0x0800 + 32] == 0x80, f"Shadow X expected 0x80, got 0x{f.ram[0x0820]:02X}"
+    assert f.ram[0x0800 + 33] == 0x8A, f"Shadow Y expected 0x8A (screenY+10), got 0x{f.ram[0x0821]:02X}"
+    assert f.ram[0x0800 + 34] == 0x6C, f"Shadow CHR expected 0x6C, got 0x{f.ram[0x0822]:02X}"
+    assert f.ram[0x0800 + 35] == 0x28, f"Shadow prop expected 0x28 (Pri2, SP4), got 0x{f.ram[0x0823]:02X}"
+    assert f.ram[0x0A20 + 8] == 0x02, f"Shadow size expected 16x16 (0x02), got 0x{f.ram[0x0A28]:02X}"
+    assert f.ram[0x0800 + 36 + 1] == 0xF0, "Slot 9 after shadow must remain unused (0xF0)"
+
+    # Also prove Pri 3 ($05=$30 -> prop $38) and fallback Pri 2 ($05=$00 -> prop $28) never hide behind BG2!
+    for in_pri, expect_prop in ((0x30, 0x38), (0x00, 0x28)):
+        f.prep_oam_pri = in_pri
+        f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+        assert f.ram[0x0800 + 35] == expect_prop, (hex(in_pri), hex(f.ram[0x0823]))
+    f.prep_oam_pri = 0x20
 
     # 4. Stream Pose 14 (South Charged Lightning Guard Tell) & Pose 15 (Side Guard Tell, E flipped)
     for pose_name, misc_a, misc_c, expect_pose, expect_flip, art_slice in (
@@ -1058,12 +1267,13 @@ def run_variant_a_nmi_oam_checks(lib, rom: bytes, labels: dict[str, int]) -> dic
         assert ((live & 0x78) >> 3) == expect_pose, (pose_name, hex(live))
         assert bool(live & 0x04) == bool(expect_flip), (pose_name, hex(live))
         f.put(0x7E001A, (f.get(0x7E001A) + 1) & 0xFF)
-        f.shadow_calls = 0
         f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
-        # Baked guard poses omit extra plume overlay (slot 0 is body CHR >= $A0, 7 tiles total!)
+        # Baked guard poses omit extra plume overlay (slot 0..6 = 7 body tiles, slot 7 = grounded shadow $6C!)
         assert f.ram[0x0802] >= 0xA0, f"{pose_name}: slot 0 must be baked body CHR, got 0x{f.ram[0x0802]:02X}"
-        assert f.ram[0x0800 + 28 + 1] == 0xF0, f"{pose_name}: must emit exactly 7 body OAM tiles"
-        assert f.shadow_calls == 1
+        assert f.ram[0x0800 + 28] == 0x80 and f.ram[0x0800 + 29] == 0x8A, f"{pose_name}: shadow XY mismatch"
+        assert f.ram[0x0800 + 30] == 0x6C and f.ram[0x0800 + 31] == 0x28, f"{pose_name}: shadow CHR/prop mismatch"
+        assert f.ram[0x0A20 + 7] == 0x02, f"{pose_name}: shadow 16x16 size mismatch"
+        assert f.ram[0x0800 + 32 + 1] == 0xF0, f"{pose_name}: slot 8 after shadow must remain unused (0xF0)"
         # Plume VRAM at $5400/$5500 MUST remain bit-exact untouched!
         assert f.vram[0xA800:0xA880] == plume_expected[:128]
         assert f.vram[0xAA00:0xAA80] == plume_expected[128:256]
