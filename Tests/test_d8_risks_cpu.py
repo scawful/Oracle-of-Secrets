@@ -376,14 +376,31 @@ class D8RiskTests(unittest.TestCase):
 
     def test_upper_quadrant_after_file_load_row26_allows_descent(self):
         """File-load entry (first room after Module05_LoadFile / Continue): walking down from the
-        upper quadrant passes row 26 and enters the N-door transition in $90/$92/$A0/$A6."""
-        for room, prev in ((0x90, 0x91), (0x92, 0x91), (0xA0, 0x95), (0xA6, 0xA0)):
+        upper quadrant passes row 26 and enters the N-door transition in $90/$A0/$A6, and in $92
+        passes row 26 (stopped by closed MirrorLight N8 shutter until opened, then enters)."""
+        for room, prev in ((0x90, 0x91), (0xA0, 0x95), (0xA6, 0xA0)):
             with self.subTest(room=f"{room:02X}"):
                 r = self.room(room, prev, (376, 170), entry="file_load")
                 r.c.put(0xA9, 1)
                 r.c.put(0xAA, 0)
                 (x, y), mod = self.walk(r, 0x04, 50)
                 self.assertNotEqual(mod, 0, f"${room:02X} file_load: Link enters N-door transition, at ({x},{y})")
+        with self.subTest(room="92"):
+            r = self.room(0x92, 0x91, (376, 170), entry="file_load")
+            r.c.put(0xA9, 1)
+            r.c.put(0xAA, 0)
+            (x, y), mod = self.walk(r, 0x04, 50)
+            self.assertEqual(mod, 0, f"$92 file_load unsolved: closed N8 shutter blocks Link, at ({x},{y})")
+            self.assertGreater(y, 184, f"$92 file_load: Link passed row 26 before closed N8 shutter, y={y}")
+            # Open shutters (MirrorLight Entry 2 solved: $0468=0 -> Module07 $11=5 OperateShutterDoors)
+            r.c.put16(0x0468, 0)
+            r.c.put(0x11, 0x05)
+            for _ in range(40):
+                r.frame()
+                if r.c.get(0x11) == 0:
+                    break
+            (x2, y2), mod2 = self.walk(r, 0x04, 50)
+            self.assertNotEqual(mod2, 0, f"$92 file_load solved: Link enters open N8 shutter, at ({x2},{y2})")
 
     def test_a0_link_walks_out_open_s_shutter(self):
         stand, link = plate_stand(PLATES[0xA0][2])
@@ -395,14 +412,28 @@ class D8RiskTests(unittest.TestCase):
 
     def test_upper_quadrant_down_into_n_door(self):
         """Transition entry: walking down from the upper quadrant enters the N-door transition
-        in $92/$A0/$A6 (as earned play did in $92, f401832) and in the control $B0."""
-        for room, prev in ((0x92, 0x91), (0xA0, 0x95), (0xA6, 0xA0), (0xB0, 0xA0)):
+        in $A0/$A6 and control $B0; in $92, N8 is shutter-closed until MirrorLight solves."""
+        for room, prev in ((0xA0, 0x95), (0xA6, 0xA0), (0xB0, 0xA0)):
             with self.subTest(room=f"{room:02X}"):
                 r = self.room(room, prev, (376, 170))
                 r.c.put(0xA9, 1)
                 r.c.put(0xAA, 0)
                 (x, y), mod = self.walk(r, 0x04, 50)
                 self.assertNotEqual(mod, 0, f"${room:02X}: Link enters the door transition, at ({x},{y})")
+        with self.subTest(room="92"):
+            r = self.room(0x92, 0x91, (376, 170))
+            r.c.put(0xA9, 1)
+            r.c.put(0xAA, 0)
+            (x, y), mod = self.walk(r, 0x04, 50)
+            self.assertEqual(mod, 0, f"$92 unsolved: closed N8 shutter blocks Link, at ({x},{y})")
+            r.c.put16(0x0468, 0)
+            r.c.put(0x11, 0x05)
+            for _ in range(40):
+                r.frame()
+                if r.c.get(0x11) == 0:
+                    break
+            (x2, y2), mod2 = self.walk(r, 0x04, 50)
+            self.assertNotEqual(mod2, 0, f"$92 solved: Link enters open N8 shutter, at ({x2},{y2})")
 
     def test_a0_control_without_farore_s_shutter_blocks(self):
         r = self.room(0xA0, 0x95, SHUTTER[0xA0]["walk_from"])
