@@ -182,6 +182,32 @@ class TestRouteEvaluation(unittest.TestCase):
         self.assertEqual(statuses, {"bf_corridor": "missing_portal", "ce_chest": "unreachable"})
 
 
+class TestLockedDoorGate(unittest.TestCase):
+    """dungeon-path-audit treats locked doors as solid; intact vanilla 0x39 flags the same way."""
+
+    @staticmethod
+    def _finding(room_hex: str, pid: str) -> dict:
+        return {"code": "unreachable_portal", "room_id_hex": room_hex, "from_portal_id": pid,
+                "location": "", "message": "isolated"}
+
+    def test_key_door_and_chest_behind_it_are_annotated(self) -> None:
+        door = "0xB0:door_W_pos8_0x1C(34,47)"
+        chest = "0xB0:chest_0(14,44)"
+        room = _make_room("0xB0", [], [self._finding("0xB0", door), self._finding("0xB0", chest)])
+        room["portals"] = [{"id": door, "kind": "door", "door_type": "0x1C"}, {"id": chest, "kind": "chest"}]
+        got = {f["portal_id"]: f for f in prewalk.collect_unreachable_portal_findings(_make_audit([room]))}
+        self.assertEqual(got[door]["gate"], "locked_door")
+        self.assertEqual(got[chest]["gate"], "behind_locked_door?")
+        self.assertEqual(got[chest]["locked_doors"], [door])
+
+    def test_control_room_without_locked_door_has_no_gate(self) -> None:
+        chest = "0xCE:chest_0(10,10)"
+        room = _make_room("0xCE", [], [self._finding("0xCE", chest)])
+        room["portals"] = [{"id": "0xCE:door_N_pos2_0x00(46,4)", "kind": "door", "door_type": "0x00"}, {"id": chest, "kind": "chest"}]
+        got = prewalk.collect_unreachable_portal_findings(_make_audit([room]))
+        self.assertNotIn("gate", got[0])
+
+
 class TestDungeonDiff(unittest.TestCase):
     def test_detects_capability_regression_and_new_unreachable_portal(self) -> None:
         old_doc = _make_audit(

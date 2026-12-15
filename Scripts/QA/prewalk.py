@@ -188,7 +188,33 @@ def collect_unreachable_portal_findings(
     for room in audit.get("rooms", []):
         for fn in room.get("findings", []):
             _add(fn)
+    _annotate_locked_door_gates(out, audit)
     return out
+
+
+# yaze door table: 0x1C Small Key Door, 0x1E Big Key Door. dungeon-path-audit
+# treats a locked door as solid (it has no key capability), so the door itself
+# and anything only reachable through it is reported `unreachable`. Intact
+# vanilla rooms 0x0B/0x16/0x39/0x56/0x7D (door 0x1C) are flagged identically.
+_LOCKED_DOOR_TYPES = ("0x1C", "0x1E")
+
+
+def _annotate_locked_door_gates(findings: list[dict[str, Any]], audit: dict[str, Any]) -> None:
+    """Add `gate` advisory: `locked_door` (the portal is one) or `behind_locked_door?`
+    (non-door portal in a room that has a locked door). Advisory only; never changes pass/fail."""
+    locked_by_room: dict[str, list[str]] = {}
+    for room in audit.get("rooms", []):
+        rh = normalize_hex(room.get("room_id_hex", room.get("room_id", 0)))
+        for portal in room.get("portals", []):
+            if portal.get("kind") == "door" and str(portal.get("door_type", "")).upper().replace("0X", "0x") in _LOCKED_DOOR_TYPES:
+                locked_by_room.setdefault(rh, []).append(str(portal.get("id", "")))
+    for f in findings:
+        pid = f["portal_id"]
+        if any(f":door_" in pid and pid.endswith(")") and f"_{t}(" in pid for t in _LOCKED_DOOR_TYPES):
+            f["gate"] = "locked_door"
+        elif f["room"] in locked_by_room and ":door_" not in pid:
+            f["gate"] = "behind_locked_door?"
+            f["locked_doors"] = locked_by_room[f["room"]]
 
 
 def resolve_route_path(route_arg: str) -> Path:
@@ -770,7 +796,8 @@ def _format_route_text(result: dict[str, Any]) -> str:
     if result["unreachable_portals"]:
         lines.append("  Unreachable portals in dungeon rooms:")
         for f in result["unreachable_portals"]:
-            lines.append(f"    - {f['room']} {f['portal_id']}: {f['message']}")
+            gate = f" [gate: {f['gate']}; audit has no key capability]" if f.get("gate") else ""
+            lines.append(f"    - {f['room']} {f['portal_id']}: {f['message']}{gate}")
     return "\n".join(lines)
 
 
