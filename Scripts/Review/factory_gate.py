@@ -295,8 +295,26 @@ def inspect_progression_claims(
     if qa_dir not in sys.path:
         sys.path.insert(0, qa_dir)
     from d4_route_regression import evaluate as evaluate_d4
-    from d7_route_regression import evaluate as evaluate_d7
-    from progression_intent import CONTRACTS, load_d4_intent, load_intent
+    # The multi-contract progression_intent (CONTRACTS, load_intent) and
+    # Scripts/QA/d7_route_regression.py are uncommitted D7 WIP in the main
+    # checkout (MASTER_WIP_OWNERS_1214.md, "D7 leftovers"). Until they land,
+    # keep D4 promotion working and leave other contracts unverified.
+    try:
+        from progression_intent import CONTRACTS, load_d4_intent, load_intent
+    except ImportError:
+        from progression_intent import CONTRACT, load_d4_intent
+
+        CONTRACTS = {"d4_key_origin": {"path": str(CONTRACT)}}
+
+        def load_intent(contract_id: str) -> dict:
+            if contract_id == "d4_key_origin":
+                return load_d4_intent()
+            raise ValueError(f"progression contract {contract_id} is not on this branch")
+    try:
+        from d7_route_regression import evaluate as evaluate_d7
+    except ImportError:
+        def evaluate_d7(check_id: str, rom_sha256: str, receipt: dict) -> dict:
+            raise ValueError("D7 route verifier (Scripts/QA/d7_route_regression.py) is not on this branch")
 
     contract_id = playtest.get("progression_contract")
     if isinstance(contract_id, str) and contract_id in CONTRACTS:

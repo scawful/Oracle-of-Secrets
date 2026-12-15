@@ -71,6 +71,7 @@ jobs:
           printf '\x6E\xE9\x01' | dd of=test.sfc bs=1 seek=$((0xEBFB)) conv=notrunc 2>/dev/null  # $01EBFB RoomData_ChestItems ptr -> $01E96E
           printf '\x02' | dd of=test.sfc bs=1 seek=$((0x716AE)) conv=notrunc 2>/dev/null  # $0E96AE tile $055 type (vanilla $02)
           printf '\x00' | dd of=test.sfc bs=1 seek=$((0x716D5)) conv=notrunc 2>/dev/null  # $0E96D5 tile $07C type (vanilla $00)
+          printf '\x38\x00' | dd of=test.sfc bs=1 seek=$((0x16AEF)) conv=notrunc 2>/dev/null  # $02EAEF TravelDest_ScreenIDs+10, Soaring stop 5 = OW $38 (vanilla)
           # Sky overworld route (sky_tile_types.asm hook preimages, vanilla bytes)
           printf '\xBF\x59\x94\x0E' | dd of=test.sfc bs=1 seek=$((0x86E)) conv=notrunc 2>/dev/null  # $00886E LDA.l $0E9459,X
           printf '\xBF\x59\x94\x0E' | dd of=test.sfc bs=1 seek=$((0xDBEFD)) conv=notrunc 2>/dev/null  # $1BBEFD LDA.l $0E9459,X

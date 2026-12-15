@@ -65,6 +65,7 @@ DEFAULT_FLIPS_CANDIDATES = (
 DEFAULT_BETA_ENABLE_FLAGS = (
     "beta1_temp_unlocks,"
     "crash_handler,"
+    "d4_living_water_rooms,"
     "d8_farore_graphics,"
     "horse_form,"
     "horse_park_anywhere,"
