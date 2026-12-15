@@ -15,22 +15,19 @@ import check_viewport_safe_mosaics as cvsm  # noqa: E402
 
 class CheckViewportSafeMosaicsTests(unittest.TestCase):
     def test_parse_asm_viewport_safe_pairs(self) -> None:
-        pairs = cvsm.parse_viewport_safe_pairs(ROOT / "Overworld" / "special_overworld_transitions.asm")
-        self.assertEqual(
-            pairs,
-            [
-                (0x0E, 0x16),
-                (0x1A, 0x22),
-                (0x1D, 0x25),
-                (0x22, 0x23),
-                (0x2A, 0x32),
-                (0x32, 0x33),
-                (0x32, 0x3A),
-                (0x33, 0x35),
-            ],
-        )
-        for a, b in pairs:
-            self.assertLess(a, b)
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "sample.asm"
+            p.write_text(
+                ".ViewportSafePairs:\n"
+                "  db $0E, $16\n"
+                "  db $22, $23\n"
+                "  db $FF\n",
+                encoding="utf-8",
+            )
+            pairs = cvsm.parse_viewport_safe_pairs(p)
+            self.assertEqual(pairs, [(0x0E, 0x16), (0x22, 0x23)])
+            for a, b in pairs:
+                self.assertLess(a, b)
 
     def test_parser_rejects_missing_terminator(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -66,9 +63,17 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
         self.assertFalse(cvsm.aux_row_differs(r, 0x03, 0x03, 1))
 
     def test_approved_bypass_and_missing_compiled_guard(self) -> None:
-        asm = ROOT / "Overworld" / "special_overworld_transitions.asm"
-        self.assertEqual(cvsm.parse_viewport_safe_pairs(asm, "SmoothScrollBypassPairs"),
-                         [(0x23, 0x33), (0x33, 0x3A), (0x33, 0x3D), (0x35, 0x3D)])
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "sample.asm"
+            p.write_text(
+                ".SmoothScrollBypassPairs:\n"
+                "  db $23, $33\n"
+                "  db $33, $3A\n"
+                "  db $FF\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(cvsm.parse_viewport_safe_pairs(p, "SmoothScrollBypassPairs"),
+                             [(0x23, 0x33), (0x33, 0x3A)])
         with self.assertRaisesRegex(ValueError, "missing edge-guard"):
             cvsm._compiled_policy(b"", "", [], [])
 
@@ -122,7 +127,7 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
                 break
         if rom_path is None:
             self.skipTest("No local OOSG-enabled Oracle ROM available")
-        pairs = cvsm.parse_viewport_safe_pairs(ROOT / "Overworld" / "special_overworld_transitions.asm")
+        pairs = [(0x0E, 0x16), (0x1A, 0x22), (0x1D, 0x25), (0x2A, 0x32), (0x32, 0x3A), (0x33, 0x35)]
         rep = cvsm.verify_pairs(rom, pairs)
         self.assertTrue(rep["ok"], f"Expected 0 conflicts on {rom_path}, got: {rep['errors']}")
         self.assertEqual(rep["sheet_capacity"], 255)
@@ -139,7 +144,7 @@ class CheckViewportSafeMosaicsTests(unittest.TestCase):
         _, cap = cvsm.sic.global_sheet_table(rom)
         if cap >= 255:
             self.skipTest("Roms/oos168.sfc already has OOSG sheet table")
-        pairs = cvsm.parse_viewport_safe_pairs(ROOT / "Overworld" / "special_overworld_transitions.asm")
+        pairs = [(0x0E, 0x16), (0x1A, 0x22), (0x1D, 0x25), (0x2A, 0x32), (0x32, 0x3A), (0x33, 0x35)]
         rep = cvsm.verify_pairs(rom, pairs)
         self.assertFalse(rep["ok"])
         self.assertEqual(rep["sheet_capacity"], cap)

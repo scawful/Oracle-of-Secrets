@@ -586,57 +586,46 @@ class SpecialOverworldQualityTests(unittest.TestCase):
         self.assertEqual(f.cpu.a & 0xFF, 0x01)
 
     # ------------------------------------------------------------------
-    # 3. ShouldMosaic Resident Transfer / Resident Palette Compatibility
+    # 3. ShouldMosaic Follows Explicit MosaicTable Only (Not Resident Ptrs)
     # ------------------------------------------------------------------
 
-    def test_should_mosaic_detects_resident_transfer_and_palette_diffs(self) -> None:
+    def test_should_mosaic_ignores_resident_ptrs_and_uses_mosaic_table(self) -> None:
         addr = self.q_labels["Oracle_SpecialOverworld_ShouldMosaic"]
 
-        # Same legacy main_pal & gfx0/1/2/7, DIFFERENT resident transfer ptr ($A0 -> $A2) -> Mosaic!
+        # Differing resident transfer ptr ($A0 -> $A2) without MosaicTable bit -> smooth (A=0)
         f = self._fresh_q()
         f.word(0x7F3000 + 0xA0 * 2, 0x8100)
         f.word(0x7F3000 + 0xA2 * 2, 0x8400)
         f.put(0x7E008A, 0xA2)
-        f.put(0x7E0418, 0x00)
+        f.put(0x7E0416, 0x01)
+        f.put(0x7E0418, 0x03)
         _run_call(f, addr, x=0xA0)
-        self.assertEqual(f.cpu.a & 0xFF, 0x01, "$A0 -> $A2 with differing resident Transfer must force Mosaic")
+        self.assertEqual(f.cpu.a & 0xFF, 0x00, "$A0 -> $A2 without MosaicTable bit must smooth-scroll")
 
-        # Same resident Transfer ptr, DIFFERENT resident Palette ptr ($A8 -> $B0) -> Mosaic!
+        # Differing resident Palette ptr ($A8 -> $B0) without MosaicTable bit -> smooth (A=0),
+        # WITH explicit MosaicTable Down bit ($04) on $A8 -> mosaic (A=1).
         f2 = self._fresh_q()
         f2.word(0x7F3000 + 0xA8 * 2, 0x9000)
         f2.word(0x7F3000 + 0xB0 * 2, 0x9000)
-        # Palette dir indexed by (area - $80) * 3
         p_a8 = 0x7F3400 + (0xA8 - 0x80) * 3
         p_b0 = 0x7F3400 + (0xB0 - 0x80) * 3
         f2.put(p_a8, 0x10); f2.put(p_a8 + 1, 0x80); f2.put(p_a8 + 2, 0xD0)
         f2.put(p_b0, 0x20); f2.put(p_b0 + 1, 0x80); f2.put(p_b0 + 2, 0xD0)
         f2.put(0x7E008A, 0xB0)
+        f2.put(0x7E0416, 0x04)
+        f2.put(0x7E0418, 0x01)
         _run_call(f2, addr, x=0xA8)
-        self.assertEqual(f2.cpu.a & 0xFF, 0x01, "$A8 -> $B0 with differing resident Palette must force Mosaic")
+        self.assertEqual(f2.cpu.a & 0xFF, 0x00, "$A8 -> $B0 without MosaicTable bit must smooth-scroll")
 
-        # Identical Transfer & Palette ptrs -> smooth scroll (A=0)
-        f3 = self._fresh_q()
-        f3.word(0x7F3000 + 0xA0 * 2, 0x8100)
-        f3.word(0x7F3000 + 0xA1 * 2, 0x8100)
-        for m in (0xA0, 0xA1):
-            p = 0x7F3400 + (m - 0x80) * 3
-            f3.put(p, 0x40); f3.put(p + 1, 0x90); f3.put(p + 2, 0xD0)
-        f3.put(0x7E008A, 0xA1)
-        _run_call(f3, addr, x=0xA0)
-        self.assertEqual(f3.cpu.a & 0xFF, 0x00, "$A0 -> $A1 identical resident Transfer & Palette should smooth scroll")
+        # Arm outgoing Down bit ($04) in stubbed MosaicTable ($7F0200) -> mosaic!
+        f2.put(0x7F0200 + 0xA8, 0x04)
+        _run_call(f2, addr, x=0xA8)
+        self.assertEqual(f2.cpu.a & 0xFF, 0x01, "$A8 -> $B0 with explicit MosaicTable $04 must mosaic")
 
-        # Sky-to-Sky chain ($87 -> $8F, $8C -> $8D) stays smooth even with different Transfer/Palette ptrs!
-        for src, dst in ((0x87, 0x8F), (0x8C, 0x8D)):
-            f4 = self._fresh_q()
-            f4.word(0x7F3000 + src * 2, 0x8100)
-            f4.word(0x7F3000 + dst * 2, 0x8900)
-            p_src = 0x7F3400 + (src - 0x80) * 3
-            p_dst = 0x7F3400 + (dst - 0x80) * 3
-            f4.put(p_src, 0x10); f4.put(p_src + 1, 0x80); f4.put(p_src + 2, 0xD0)
-            f4.put(p_dst, 0x50); f4.put(p_dst + 1, 0x88); f4.put(p_dst + 2, 0xD1)
-            f4.put(0x7E008A, dst)
-            _run_call(f4, addr, x=src)
-            self.assertEqual(f4.cpu.a & 0xFF, 0x00, f"Sky-to-Sky ${src:02X} -> ${dst:02X} must remain smooth")
+        # Same-parent self-loop ($A8 -> $A8) with MosaicTable bit set -> smooth (A=0)
+        f2.put(0x7E008A, 0xA8)
+        _run_call(f2, addr, x=0xA8)
+        self.assertEqual(f2.cpu.a & 0xFF, 0x00, "Same-parent self-loop must stay smooth")
 
     # ------------------------------------------------------------------
     # 4. SpecialPaletteSelectors Aux Extension ($14..$33 accepted)

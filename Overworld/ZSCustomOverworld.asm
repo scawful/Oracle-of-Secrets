@@ -5638,8 +5638,8 @@ OverworldHandleTransitions:
         ; d - Down
         ; l - Left
         ; r - Right
-        ; Check if the area transition needs a mosaic (two-sided symmetric check
-        ; across all worlds + Special Overworld graphics/overlay compatibility).
+        ; Check if the area transition needs a mosaic (explicit directional
+        ; MosaicTable bit via Lyra_ReadMosaic + same-parent self-loop guard).
         PLX
         if !SPECIAL_OVERWORLD_NATIVE == 1
         LyraCall_Mosaic = pc()

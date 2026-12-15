@@ -637,7 +637,7 @@ SpecialOverworld_ReadByScreen:
 }
 
 ; ---------------------------------------------------------
-; Two-Sided Mosaic Decision (All 192 maps)
+; Overworld Mosaic Decision (All 192 maps, MosaicTable-only)
 ; ---------------------------------------------------------
 ; Called from OverworldHandleTransitions (ZSCustomOverworld.asm) with:
 ;   M=8, X=8, X = old_parent, $8A = new_parent,
@@ -645,267 +645,23 @@ SpecialOverworld_ReadByScreen:
 ; Exit: M=8, X=8, A = $01 (Z=0) if Mosaic needed, A = $00 (Z=1) for smooth scroll.
 ;       X, Y, DBR preserved. Does not write $8A, $040A, or $0418.
 ;
-; Hardware (why a mismatch cannot ride $11=$01-$08):
-;   Smooth scroll never calls Overworld_ReloadSubscreenOverlay. That reload is
-;   the mosaic path ($11=$0D start, $0E silence, $0F Module09_LoadAuxGFX) and
-;   the mirror path ($11=$23). Until then BG1, $1C/$1D, and COLDATA stay on
-;   the outgoing picture.
-;   Overlay: any overlay mismatch mosaics across all 192 maps ($00-$BF) so
-;   Overworld_ReloadSubscreenOverlay runs cleanly (Docks_ShouldHideSubscreen
-;   still hides $9F on post-storm $30-$32 and restores $9E on $28/$29).
-;   Palette: the smooth branch writes MainPalette and PaletteSet (aux BG
-;   palette) straight into live CGRAM (Palette_OverworldBgMain2 +
-;   SpecialPaletteLoadCompleteBoth/Overworld_LoadPalettes) before the scroll
-;   starts. Any MainPalette or PaletteSet mismatch mosaics on every world.
-;   BG sheets (0..7): BlockGFXCheck uploads Gfx3..6 (aux) into live VRAM
-;   $2000-$2FFF at $11=$02 before $11=$04 scrolls off the old screen, while
-;   LoadTransMainGFX + PrepTransMainGFX overwrite Gfx0/1/2/7. Any resolved
-;   mismatch across slots 0..7 ($FF resolved via Pool_DefaultGFXGroups)
-;   mosaics on every world.
-;   Animated: ReadAnimatedTable turns $00 and $FF into Pool_DefaultGFXGroups
-;   sheet 7 for that world (LW $5B at $288987, DW $59 at $28898F, SW $5B at
-;   $288997). A resolved mismatch mosaics because CheckForChangeGraphicsTransitionLoad
-;   decompresses the new set while the old screen is still showing.
-;   Resident Transfer / packed palette pointers are $80-$BF only. Sky hosts
-;   $87 and $8C-$8F still smooth-scroll a resident-pointer change when the
-;   sky overlay profile is on (sky_overlay_transition.asm rebuilds BG1 at
-;   stage $08). Main palette, aux palette set, sheets, and animated still
-;   mosaic there.
+; Reverted 2026-12-15 per scawful ruling: matches original ZSCustomOverworld
+; Pool_MosaicTable[old_parent] & $0416 behavior across all 192 maps ($00-$BF)
+; via Lyra_ReadMosaic, plus the same-parent self-loop guard (Lost Woods $29 /
+; Lost Sea $A5). Agent-added dynamic auto-mosaic heuristics (30b656ee2,
+; 035c6da13, 5faeb99fa) and allowlist band-aids are removed so ONLY maps with
+; explicit directional MosaicTable bits mosaic.
 SpecialOverworld_ShouldMosaic:
 {
   PHX : PHY
   ; 0. Same parent is one camera area (including Lost Woods / Lost Sea self-loops).
   ;    Always smooth-scroll even if the map's outgoing MosaicTable bit is set.
   LDA $02,S
-  CMP.b $8A : BNE .diff_parent
-    JMP .no
-  .diff_parent
+  CMP.b $8A : BEQ .no
 
-  ; 1. Source map requests mosaic in the outgoing direction (all worlds).
+  ; 1. Source map explicitly requests mosaic in the outgoing direction (all worlds $00-$BF).
   JSL Lyra_ReadMosaic
-  AND.w $0416 : BEQ .check_dest_mosaic
-    JMP .yes
-  .check_dest_mosaic
-
-  ; 2. Destination map requests mosaic in the opposite direction.
-  LDX.b $8A
-  JSL Lyra_ReadMosaic
-  LDX.w $0418
-  AND.l .OppDirBit, X : BEQ .check_overlay
-    JMP .yes
-
-  .check_overlay
-  ; 3. Effective overlay, every world, both directions.
-  ; Stack: 1,S = saved Y, 2,S = saved X (old parent).
-  ; Normalize Zora Falls ($1E) rain ($009F) -> $00FF post-D4 so clear-sky
-  ; crossings compare effective overlays rather than raw table entries.
-  REP #$30
-  LDA $02,S : AND.w #$00FF
-  JSR .read_effective_overlay
-  PHA                                 ; 1,S = old effective overlay word
-  LDA.b $8A : AND.w #$00FF
-  JSR .read_effective_overlay         ; A = new effective overlay word
-  CMP $01,S : BEQ .overlay_done
-    PLA
-    SEP #$30
-    JMP .yes
-  .overlay_done
-  PLA
-  SEP #$30
-
-  ; 3b. Explicit scawful-approved smooth-scroll pairs (bypass MainPal/Aux/GFX).
-  LDA $02,S
-  CMP.b $8A : BCC .bypass_ordered
-    TAY : LDA.b $8A : BRA .bypass_scan
-  .bypass_ordered
-    LDY.b $8A
-  .bypass_scan
-  PHA
-  LDX.b #$00
-  .bypass_loop
-    LDA.l .SmoothScrollBypassPairs, X
-    CMP.b #$FF : BEQ .bypass_miss
-    CMP $01,S : BNE .bypass_next
-    TYA : CMP.l .SmoothScrollBypassPairs+1, X : BNE .bypass_next
-      PLA
-      JMP .no
-  .bypass_next
-    INX : INX
-    BRA .bypass_loop
-  .bypass_miss
-  PLA
-
-  .check_palette
-  ; 4. Main palette, every world, both directions.
-  LDA $02,S : TAX
-  JSL Lyra_ReadMainPalette
-  PHA
-  LDX.b $8A
-  JSL Lyra_ReadMainPalette
-  CMP $01,S : BEQ .same_main_pal
-    PLA
-    JMP .yes
-  .same_main_pal
-  PLA
-
-  ; 4a. Viewport-safe allowlist (only reached when neither map requests
-  ; explicit mosaic and both share identical effective overlay & MainPalette).
-  ; Verified by Scripts/Build/check_viewport_safe_mosaics.py to have 0
-  ; conflicting AuxPal/GFX tiles in either 16x14 (+1 deadzone) crossing viewport.
-  LDA $02,S
-  CMP.b $8A : BCC .vp_ordered
-    TAY : LDA.b $8A : BRA .vp_scan    ; A = min ($8A), Y = max (old)
-  .vp_ordered
-    LDY.b $8A                         ; A = min (old), Y = max ($8A)
-  .vp_scan
-  PHA                                 ; 1,S = min, 2,S = saved Y, 3,S = old_parent
-  LDX.b #$00
-  .vp_loop
-    LDA.l .ViewportSafePairs, X
-    CMP.b #$FF : BEQ .vp_miss
-    CMP $01,S : BNE .vp_next
-    TYA : CMP.l .ViewportSafePairs+1, X : BNE .vp_next
-      PLA
-      JMP .no
-  .vp_next
-    INX : INX
-    BRA .vp_loop
-  .vp_miss
-  PLA
-
-  ; 4b. Aux palette set (PSet), every world, both directions.
-  LDA $02,S : TAX
-  JSL Lyra_ReadPaletteSet
-  PHA
-  LDX.b $8A
-  JSL Lyra_ReadPaletteSet
-  CMP $01,S : BEQ .same_pal_set
-    PLA
-    JMP .yes
-  .same_pal_set
-  PLA
-
-  ; 5. All 8 BG sheets (0..7: main 0/1/2/7 and aux 3/4/5/6).
-  ; Resolves $FF -> Pool_DefaultGFXGroups[world*8 + slot] ($288980).
-  REP #$30
-  LDA $02,S : AND.w #$00FF : ASL #3 : PHA ; $05,S inside loop = old*8
-  LDA.b $8A : AND.w #$00FF : ASL #3 : PHA ; $03,S inside loop = new*8
-  LDA.w #$0007                            ; slot 7 down to 0
-  .gfx_loop
-    PHA                                   ; $01,S = slot
-    TAX
-    LDA $05,S
-    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved old
-    PHA                                   ; $01,S = old_sh (1B)
-    REP #$20
-    LDA $02,S : TAX                       ; X = slot
-    LDA $04,S                             ; A = new*8
-    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved new
-    CMP $01,S : BNE .gfx_loop_diff
-    PLA
-    REP #$20
-    PLA
-    DEC : BPL .gfx_loop
-  PLA : PLA
-  SEP #$20
-  BRA .check_anim
-
-  .gfx_loop_diff
-  PLA
-  REP #$20
-  PLA : PLA : PLA
-  SEP #$30
-  JMP .yes
-
-  .check_anim
-
-  ; 6. Animated sheet. $00 and $FF resolve like ReadAnimatedTable.
-  REP #$30
-  LDA $02,S : AND.w #$00FF : TAX
-  SEP #$20
-  JSL Lyra_ReadAnimated
-  JSR .resolve_anim
-  PHA
-  REP #$20
-  LDA.b $8A : AND.w #$00FF : TAX
-  SEP #$20
-  JSL Lyra_ReadAnimated
-  JSR .resolve_anim
-  CMP $01,S : BEQ +
-    JMP .gfx_diff
-  +
-  PLA
-  SEP #$30
-  BRA .check_resident
-
-  .gfx_diff
-  PLA
-  SEP #$30
-  JMP .yes
-
-  .check_resident
-if defined("SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT")
-if !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT > 0
-  ; Sky-to-sky may differ in resident pointers. Palette and sheets already
-  ; returned above when those bytes differ.
-  LDA $02,S : JSR .is_sky : BCC .not_both_sky
-  LDA.b $8A : JSR .is_sky : BCC .not_both_sky
-    JMP .no
-  .not_both_sky
-endif
-endif
-
-  ; Resident directories are indexed only for $80-$BF.
-  ; JMP, not BCC/BCS: the resident blocks below sit past a short branch.
-  LDA $02,S : AND.b #$C0 : CMP.b #$80 : BEQ +
-    JMP .no
-  +
-  LDA.b $8A : AND.b #$C0 : CMP.b #$80 : BEQ +
-    JMP .no
-  +
-
-if defined("SPECIAL_OVERWORLD_RESOURCES_ENABLED")
-if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
-  ; Different resident Transfer pointers overwrite the outgoing screen's
-  ; live tiles from $2000+ during a smooth scroll.
-  REP #$30
-  LDA $02,S : AND.w #$00FF : ASL : TAX
-  LDA.l !SPECIAL_OVERWORLD_TRANSFER_DIRECTORY, X : PHA
-  LDA.b $8A : AND.w #$00FF : ASL : TAX
-  LDA.l !SPECIAL_OVERWORLD_TRANSFER_DIRECTORY, X
-  CMP $01,S : BEQ .same_transfer
-    PLA
-    SEP #$30
-    JMP .yes
-  .same_transfer
-  PLA
-  SEP #$30
-endif
-endif
-
-if defined("SPECIAL_OVERWORLD_PALETTE_ENABLED")
-if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
-  ; Different packed 256B palette pointers flash the wrong BG colors.
-  REP #$30
-  LDA $02,S : AND.w #$003F : PHA
-  ASL : CLC : ADC $01,S : TAX : PLA
-  LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY, X : PHA
-  LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY+2, X : AND.w #$00FF : PHA
-  LDA.b $8A : AND.w #$003F : PHA
-  ASL : CLC : ADC $01,S : TAX : PLA
-  LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY+2, X : AND.w #$00FF
-  CMP $01,S : BNE .respal_diff
-  LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY, X
-  CMP $03,S : BEQ .same_respal
-  .respal_diff
-    PLA : PLA
-    SEP #$30
-    JMP .yes
-  .same_respal
-  PLA : PLA
-  SEP #$30
-endif
-endif
+  AND.w $0416 : BNE .yes
 
   .no
   PLY : PLX
@@ -916,103 +672,6 @@ endif
   PLY : PLX
   LDA.b #$01
   RTL
-
-  ; M=8, X=16 parent. A = raw Animated byte in, resolved sheet out. X kept.
-  ; $00 and $FF match ReadAnimatedTable: world sheet 7 at $288987 + (world<<3).
-  .resolve_anim
-  CMP.b #$00 : BEQ .anim_default
-  CMP.b #$FF : BNE .anim_keep
-  .anim_default
-  PHX
-  REP #$20
-  TXA : AND.w #$00C0 : LSR #3 : TAX
-  SEP #$20
-  LDA.l $288987, X
-  PLX
-  .anim_keep
-  RTS
-
-  ; Entry: M=16, X=16, X = slot (0..7), A = area*8 ($0000..$05F8).
-  ; Exit:  M=8,  X=16, A = sheet byte ($FF resolved via $288980 + world*8 + slot).
-  .read_and_resolve
-  PHX : PHA
-  CLC : ADC $03,S : TAX                   ; X = area*8 + slot
-  SEP #$20
-  JSL Lyra_ReadGfx0
-  CMP.b #$FF : BNE .rr_done
-    REP #$20
-    LDA $01,S : AND.w #$0600 : XBA : ASL #2 ; A = world*8 (0, 8, 16)
-    CLC : ADC $03,S : TAX                 ; X = world*8 + slot
-    SEP #$20
-    LDA.l $288980, X
-  .rr_done
-  PLX : PLX
-  RTS
-
-if defined("SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT")
-if !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT > 0
-  ; Returns C set if A is a Sky route host ($87 or $8C-$8F), M=8.
-  .is_sky
-  CMP.b #$87 : BEQ .sky_yes
-  CMP.b #$8C : BCC .sky_no
-  CMP.b #$90 : BCC .sky_yes
-  .sky_no
-  CLC : RTS
-  .sky_yes
-  SEC : RTS
-endif
-endif
-
-  ; Entry: M=16, X=16, A = parent area ($0000..$00BF).
-  ; Exit:  M=16, X=16, A = effective overlay word ($009F -> $00FF on post-D4 $1E).
-  .read_effective_overlay
-  PHA                                 ; 1,S = parent area word
-  ASL : TAX
-  JSL Lyra_ReadOverlay
-  CMP.w #$009F : BNE .reo_done
-    PHA                               ; 1,S = $009F, 3,S = parent area word
-    LDA $03,S
-    JSL ZoraFalls_ShouldHideRainForArea : BCC .reo_keep
-      PLA : PLA
-      LDA.w #$00FF
-      RTS
-    .reo_keep
-    PLA
-  .reo_done
-  PLX                                 ; discard saved parent area word (A intact)
-  RTS
-
-  ; Opposite direction bit indexed by $0418 (0=Up->$04, 1=Down->$08, 2=Left->$01, 3=Right->$02)
-  .OppDirBit:
-  db $04, $08, $01, $02
-
-  ; Explicit scawful-approved smooth-scroll pairs (bypass MainPal/Aux/GFX).
-  .SmoothScrollBypassPairs:
-  db $23, $33   ; Wayward Village <-> Loom Beach (scawful OK 2026-12-07)
-  db $33, $3A   ; Loom Beach SW page $3B <-> Lost Sea, shared coast (2026-12-10)
-  ; Loom Beach -> desert road, one beach region: $3C (parent $33) <-> $3D <-> $35.
-  ; scawful 2026-12-13: "too many mosaic transitions around loom beach".
-  ; Same main palette/overlay/animated; 0 decoded CHR differences on either seam
-  ; (check_viewport_safe_mosaics.py --discover); only palette selectors differ.
-  ; $35 <-> $36 (desert) and $2D <-> $35 (Tail Pond) keep their mosaics.
-  db $33, $3D   ; Loom Beach SE page $3C <-> south beach $3D
-  db $35, $3D   ; Beach road $35 <-> south beach $3D
-  db $FF
-
-  ; Sorted Light World parent-ID pairs (min, max) verified 0-conflict across
-  ; both 16x14 (+1 deadzone) crossing viewports (checked by CI guardrail
-  ; Scripts/Build/check_viewport_safe_mosaics.py).
-  ; Note: ($33, $35) covers physical seam $34 <-> $35 (Loom Beach NE parent $33).
-  .ViewportSafePairs:
-  db $0E, $16   ; Hall of Secrets <-> Path of Secrets
-  db $1A, $22   ; Crossroads S <-> Swordsmiths
-  db $1D, $25   ; Crossroads E <-> Village Road E
-  db $22, $23   ; Swordsmiths <-> Wayward Village NW
-  db $2A, $32   ; Village Road <-> Secret Beach
-  db $32, $33   ; Secret Beach <-> Loom Beach W
-  db $32, $3A   ; Secret Beach <-> Lost Sea
-  db $33, $35   ; Loom Beach NE ($34, parent $33) <-> Beach Path
-  db $FF
 }
 
 ; ---------------------------------------------------------

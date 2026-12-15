@@ -573,163 +573,80 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
         finally:
             f.close()
 
-    def test_two_sided_mosaic_and_special_compatibility(self) -> None:
+    def test_mosaic_table_only_and_wayward_glade_smooth(self) -> None:
+        """SpecialOverworld_ShouldMosaic follows ONLY outgoing MosaicTable bits + self-loop guard."""
         f = self._fresh()
         try:
-            # Seed one-sided East mosaic bits matching Q319 audit ($02->$03, $40->$42, $81->$83)
-            f.put(0x7F0200 + 0x02, 0x01)
-            f.put(0x7F0200 + 0x40, 0x01)
-            f.put(0x7F0200 + 0x81, 0x01)
-            # Korok Cove ($81) has fog overlay $0097; North Reef ($92) has $00FF
-            f.word(0x7F0400 + 0x81 * 2, 0x0097)
-            f.word(0x7F0400 + 0x92 * 2, 0x00FF)
-            # Shrine of Courage ($A6) has main_palette $05 and gfx0=$69
+            # Explicit outgoing MosaicTable bits across LW, DW, SW (including Justin's original entries
+            # and approved Goron boundary entries).
+            f.put(0x7F0200 + 0x02, 0x01)  # $02 -R-> $03
+            f.put(0x7F0200 + 0x29, 0x01)  # Lost Woods $29 -R-> $2A
+            f.put(0x7F0200 + 0x2A, 0x02)  # Forest Crossroads $2A -L-> $29 (NOT -R-> $23!)
+            f.put(0x7F0200 + 0x35, 0x01)  # Beach Path $35 -R-> $36
+            f.put(0x7F0200 + 0x36, 0x0A)  # Goron $36 -U-> $2E, -L-> $35
+            f.put(0x7F0200 + 0x40, 0x01)  # Temporal Pyramid $40 -R-> $42
+            f.put(0x7F0200 + 0x81, 0x01)  # Korok Cove $81 -R-> $83
+            f.put(0x7F0200 + 0xB0, 0x09)  # SW Goron $B0 -U-> $A8, -R-> $B2
+            f.put(0x7F0200 + 0xB2, 0x02)  # SW $B2 -L-> $B0
+            f.put(0x7F0200 + 0xA4, 0x09)  # Self-loop control (armed E/N on $A4; $A5 stays $00)
+
+            # Populate heavy MainPal / PSet / GFX / Overlay / Animated differences on Wayward Village ($23)
+            # vs Forest Crossroads ($2A), Smithy ($22), Castle ($1B), Loom Beach ($33), Tail Pond ($2D),
+            # and on DW/SW seams — NONE of these may force a mosaic without an explicit MosaicTable bit!
+            f.put(0x7F0300 + 0x23, 0x0A)  # Wayward Village custom MainPal $0A vs $2A $00
+            f.put(0x7F1400 + 0x23, 0x16)  # Wayward Village PSet $16 vs $2A $08
+            for k, b in enumerate((0xFB, 0xF8, 0xF7, 0xF3, 0xF0, 0xF1, 0xF5, 0x5B)):
+                f.put(0x7F0600 + 0x23 * 8 + k, b)
+            f.put(0x7F0300 + 0x2A, 0x00)
+            f.put(0x7F1400 + 0x2A, 0x08)
+            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0xFF, 0x2F, 0x30, 0xFF, 0x5B)):
+                f.put(0x7F0600 + 0x2A * 8 + k, b)
+            f.word(0x7F0400 + 0x29 * 2, 0x009E)  # Lost Woods canopy overlay
+            f.word(0x7F0400 + 0x04 * 2, 0x0095)  # Snow overlay
+            f.word(0x7F0400 + 0x81 * 2, 0x0097)  # Korok Cove fog overlay
             f.put(0x7F0300 + 0xA6, 0x05)
             f.put(0x7F0600 + 0xA6 * 8, 0x69)
-            # Sea Zora ($90) has gfx0=$5E
-            f.put(0x7F0600 + 0x90 * 8, 0x5E)
-            # Native Sky hosts ($87, $8C-$8F) share overlay $0094; $8C<->$8D share native
-            # main_palette ($01)/gfx, whereas $87 differs ($05/gfx1 $F2 vs $01/gfx1 $F5).
-            for sky in (0x87, 0x8C, 0x8D, 0x8E, 0x8F):
-                f.word(0x7F0400 + sky * 2, 0x0094)
-            f.put(0x7F0300 + 0x87, 0x05)
-            for sky_isle in (0x8C, 0x8D, 0x8E, 0x8F):
-                f.put(0x7F0300 + sky_isle, 0x01)
-                f.put(0x7F0600 + sky_isle * 8, 0x3A)
-                f.put(0x7F0600 + sky_isle * 8 + 1, 0x3B)
-            f.put(0x7F0600 + 0x87 * 8, 0xEB)
-            f.put(0x7F0600 + 0x8F * 8, 0xEB)
-            f.put(0x7F0600 + 0x87 * 8 + 1, 0xF2)
-            f.put(0x7F0600 + 0x8F * 8 + 1, 0xF5)
-            # $03<->$0B: main palette only. $05<->$0D: unsafe sky backdrop $95 vs $FF.
-            # $05 animated $00 and $06 animated $FF both resolve to LW sheet 7 $5B.
-            f.put(0x7F0300 + 0x0B, 0x04)
-            f.word(0x7F0400 + 0x0D * 2, 0x0095)
-            f.put(0x7F1300 + 0x06, 0xFF)
-            # Docks canopy/rain ($9E/$9F <-> $FF) and other overlays now mosaic in
-            # both directions so Overworld_ReloadSubscreenOverlay runs cleanly.
-            f.word(0x7F0400 + 0x28 * 2, 0x009E)
-            f.word(0x7F0400 + 0x29 * 2, 0x009E)
-            f.word(0x7F0400 + 0x32 * 2, 0x009F)
-            # Wayward ($23) <-> Tail Pond ($2D) & Castle ($1B): aux sheets Gfx4/5 + PSet differ.
-            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x2F, 0x30, 0x3E, 0x5B)):
-                f.put(0x7F0600 + 0x23 * 8 + k, b)
-                f.put(0x7F0600 + 0x25 * 8 + k, b)
-            f.put(0x7F1400 + 0x23, 0x08)
-            f.put(0x7F1400 + 0x25, 0x08)
-            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x51, 0x4E, 0x3E, 0x5B)):
-                f.put(0x7F0600 + 0x2D * 8 + k, b)
-            f.put(0x7F1400 + 0x2D, 0x0B)
-            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x52, 0x49, 0x3E, 0x5B)):
-                f.put(0x7F0600 + 0x1B * 8 + k, b)
-                f.put(0x7F0600 + 0x1C * 8 + k, b)
-            f.put(0x7F1400 + 0x1B, 0x02)
-            f.put(0x7F1400 + 0x1C, 0x02)
-            # PSet-only mismatch: $35 (PSet $08) <-> $3D (PSet $01), identical
-            # Gfx0..7/MPal/Ov. Smooth since 2026-12-13 via .SmoothScrollBypassPairs
-            # (Loom Beach road). $38 <-> $39 keeps the non-allowlisted PSet-only control.
-            f.put(0x7F1400 + 0x35, 0x08)
-            f.put(0x7F1400 + 0x3D, 0x01)
-            f.put(0x7F1400 + 0x38, 0x08)
-            f.put(0x7F1400 + 0x39, 0x01)
-            # Pyramid $96 cannot rebuild on $11=$01-$08.
-            f.word(0x7F0400 + 0x2A * 2, 0x0096)
-            # DW: $50 main sheet 0, $43 explicit animated, $5E main sheet 7.
-            f.put(0x7F0600 + 0x50 * 8, 0x42)
             f.put(0x7F1300 + 0x43, 0x11)
-            f.put(0x7F0600 + 0x5E * 8 + 7, 0x59)
-            # Aux sheet 3 (Gfx3) differs on $A3 and must mosaic against $A2.
-            f.put(0x7F0600 + 0xA3 * 8 + 3, 0x99)
 
-            # The coast uses different palette sets and an unused graphics slot.
-            # Keep the forest/potion shop boundary as a contrasting resource change.
-            f.put(0x7F1400 + 0x3A, 0x01)
-            f.put(0x7F0600 + 0x3A * 8 + 3, 0x45)
-            f.put(0x7F0600 + 0x18 * 8 + 3, 0x51)
             # (old_parent, new_parent, dir_bit, dir_idx_0418, expect_mosaic)
-            # $0418: 0=Up($08), 1=Down($04), 2=Left($02), 3=Right($01)
             cases = [
-                # LW MosaicTable, palette, overlay. $05<->$06 stays smooth.
-                (0x02, 0x03, 0x01, 3, True),
-                (0x03, 0x02, 0x02, 2, True),
-                (0x03, 0x0B, 0x04, 1, True),
-                (0x0B, 0x03, 0x08, 0, True),
-                (0x05, 0x0D, 0x04, 1, True),
-                (0x0D, 0x05, 0x08, 0, True),
-                (0x05, 0x06, 0x01, 3, False),
-                (0x33, 0x3A, 0x02, 2, False),
-                (0x3A, 0x33, 0x01, 3, False),
-                (0x18, 0x22, 0x01, 3, True),
-                (0x22, 0x18, 0x02, 2, True),
-                (0x06, 0x05, 0x02, 2, False),
-                # Docks $9E/$9F overlay mismatches mosaic in both directions.
-                (0x28, 0x30, 0x04, 1, True),
-                (0x30, 0x28, 0x08, 0, True),
-                (0x29, 0x30, 0x04, 1, True),
-                (0x30, 0x29, 0x08, 0, True),
-                (0x30, 0x32, 0x01, 3, True),
-                (0x32, 0x30, 0x02, 2, True),
-                # Wayward <-> Tail Pond & Castle N/S, plus PSet-only mismatch.
-                (0x23, 0x2D, 0x01, 3, True),
-                (0x2D, 0x23, 0x02, 2, True),
-                (0x23, 0x1B, 0x08, 0, True),
-                (0x1B, 0x23, 0x04, 1, True),
-                (0x38, 0x39, 0x01, 3, True),
-                (0x39, 0x38, 0x02, 2, True),
-                # Loom Beach road bypass pairs (scawful 2026-12-13).
-                (0x35, 0x3D, 0x04, 1, False),
-                (0x3D, 0x35, 0x08, 0, False),
-                # Pyramid backdrop still mosaics.
-                (0x2A, 0x2B, 0x01, 3, True),
-                (0x2B, 0x2A, 0x02, 2, True),
-                # DW/Eon Abyss: mosaic bit, main sheet, animated, sheet 7.
-                (0x40, 0x42, 0x01, 3, True),
-                (0x42, 0x40, 0x02, 2, True),
-                (0x40, 0x50, 0x04, 1, True),
-                (0x50, 0x40, 0x08, 0, True),
-                (0x42, 0x43, 0x01, 3, True),
-                (0x43, 0x42, 0x02, 2, True),
-                (0x56, 0x5E, 0x04, 1, True),
-                (0x5E, 0x56, 0x08, 0, True),
-                # SW MosaicTable, fog overlay, palette, sky gfx, aux sheet 3.
-                (0x81, 0x83, 0x01, 3, True),
-                (0x83, 0x81, 0x02, 2, True),
-                (0x81, 0x92, 0x04, 1, True),
-                (0x92, 0x81, 0x08, 0, True),
-                (0x86, 0x87, 0x01, 3, True),
-                (0x87, 0x86, 0x02, 2, True),
-                (0x87, 0x8F, 0x04, 1, True),
-                (0x8F, 0x87, 0x08, 0, True),
-                # Main palette & main BG sheet mismatch ($A5 <-> $A6, $90 <-> $A0)
-                (0xA5, 0xA6, 0x01, 3, True),
-                (0xA6, 0xA5, 0x02, 2, True),
-                (0x90, 0xA0, 0x04, 1, True),
-                (0xA0, 0x90, 0x08, 0, True),
-                # Aux sheet 3 mismatch ($A2 <-> $A3) now mosaics cleanly.
-                (0xA2, 0xA3, 0x01, 3, True),
-                (0xA3, 0xA2, 0x02, 2, True),
-                # Cross-world LW <-> SW: $90 gfx0=$5E, $1E gfx0=$3A.
-                (0x1E, 0x90, 0x01, 3, True),
-                (0x90, 0x1E, 0x02, 2, True),
-                # Matching-biome smooth-scroll controls. Must not mosaic.
+                # Wayward Village ($23) <-> Forest Crossroads/Glade ($2A) MUST smooth-scroll both ways!
+                (0x23, 0x2A, 0x02, 2, False),
+                (0x2A, 0x23, 0x01, 3, False),
+                # All other Wayward exits ($22, $1B, $25, $2D, $33) smooth-scroll when MosaicTable[$23]==0!
+                (0x23, 0x22, 0x02, 2, False),
+                (0x22, 0x23, 0x01, 3, False),
+                (0x23, 0x1B, 0x08, 0, False),
+                (0x1B, 0x23, 0x04, 1, False),
                 (0x23, 0x25, 0x01, 3, False),
-                (0x25, 0x23, 0x02, 2, False),
-                (0x1B, 0x1C, 0x01, 3, False),
-                (0x1C, 0x1B, 0x02, 2, False),
-                (0xA0, 0xA2, 0x01, 3, False),
-                (0xA8, 0xB0, 0x04, 1, False),
-                (0x8C, 0x8D, 0x01, 3, False),
-                (0x8D, 0x8C, 0x02, 2, False),
-                # Same-parent self-loops (Lost Woods $29 W, Lost Sea $A5 E) MUST smooth-scroll
+                (0x23, 0x2D, 0x01, 3, False),
+                (0x23, 0x33, 0x04, 1, False),
+                # Explicit outgoing MosaicTable bits DO mosaic in the flagged direction only:
+                (0x02, 0x03, 0x01, 3, True),
+                (0x03, 0x02, 0x02, 2, False),  # $03 has MosaicTable=0 (one-sided, matches vanilla ZSCO)
+                (0x29, 0x2A, 0x01, 3, True),
+                (0x2A, 0x29, 0x02, 2, True),
+                (0x35, 0x36, 0x01, 3, True),
+                (0x36, 0x35, 0x02, 2, True),
+                (0x36, 0x2E, 0x08, 0, True),
+                (0x40, 0x42, 0x01, 3, True),
+                (0x42, 0x40, 0x02, 2, False),
+                (0x81, 0x83, 0x01, 3, True),
+                (0x83, 0x81, 0x02, 2, False),
+                (0xB0, 0xB2, 0x01, 3, True),
+                (0xB2, 0xB0, 0x02, 2, True),
+                (0xB0, 0xA8, 0x08, 0, True),
+                # Overlay / MainPal / PSet / GFX / Animated mismatches WITHOUT MosaicTable bit stay smooth:
+                (0x04, 0x03, 0x02, 2, False),
+                (0x81, 0x92, 0x04, 1, False),
+                (0xA5, 0xA6, 0x01, 3, False),
+                (0x42, 0x43, 0x01, 3, False),
+                # Same-parent self-loops (Lost Woods $29 E, SW $A4 E/N) MUST smooth-scroll
                 # even when MosaicTable has the outgoing direction bit set!
-                (0x29, 0x29, 0x02, 2, False),
-                (0xA5, 0xA5, 0x01, 3, False),
-                (0xA5, 0xA5, 0x08, 0, False),
+                (0x29, 0x29, 0x01, 3, False),
+                (0xA4, 0xA4, 0x01, 3, False),
+                (0xA4, 0xA4, 0x08, 0, False),
             ]
-            # Arm outgoing MosaicTable bits on $29 (West=$02) and $A5 (East=$01, North=$08)
-            # to prove same-parent self-loops bypass MosaicTable.
-            f.put(0x7F0200 + 0x29, 0x02)
-            f.put(0x7F0200 + 0xA5, 0x09)
             for old_p, new_p, dbit, didx, expect in cases:
                 with self.subTest(old=f"${old_p:02X}", new=f"${new_p:02X}", dbit=dbit):
                     f.word(0x8A, new_p)
@@ -869,150 +786,55 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
         finally:
             f.close()
 
-    def test_gfx_slot_ff_default_resolution_across_all_worlds(self) -> None:
+    def test_should_mosaic_exhaustive_192_maps_matches_table(self) -> None:
+        """All 192 maps ($00-$BF) x 4 directions match outgoing MosaicTable bit strictly."""
         f = self._fresh()
         try:
-            # $05 explicit LW defaults (all 8 slots 0..7) vs $06 all-$FF defaults
-            for i, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x53, 0x4D, 0x3E, 0x5B)):
-                f.put(0x7F0600 + 0x05 * 8 + i, sh)
-                f.put(0x7F0600 + 0x06 * 8 + i, 0xFF)
+            # Seed Justin's original 18-map table across LW, DW, SW.
+            orig = {
+                0x02: 0x01, 0x05: 0x01, 0x18: 0x01, 0x1E: 0x01,
+                0x29: 0x01, 0x2A: 0x02, 0x2D: 0x01,
+                0x40: 0x01, 0x42: 0x01, 0x4A: 0x01, 0x4B: 0x01,
+                0x5E: 0x01, 0x76: 0x01,
+                0x80: 0x01, 0x81: 0x01, 0x83: 0x01, 0x84: 0x02, 0x88: 0x01,
+            }
+            for m, val in orig.items():
+                f.put(0x7F0200 + m, val)
+            # Also vary MainPal/PSet/Gfx/Overlay on every map to prove they never cause false mosaics.
+            for m in range(0xC0):
+                f.put(0x7F0300 + m, m & 0x0F)
+                f.put(0x7F1400 + m, (m * 3) & 0x1F)
+                f.word(0x7F0400 + m * 2, 0x0095 if (m & 1) else 0x00FF)
+                f.put(0x7F0600 + m * 8, (m + 0x3A) & 0xFF)
 
-            # $50 explicit DW defaults (all 8 slots 0..7) vs $51 all-$FF defaults
-            for i, sh in enumerate((0x42, 0x43, 0x44, 0x45, 0x2F, 0x30, 0x3F, 0x59)):
-                f.put(0x7F0600 + 0x50 * 8 + i, sh)
-                f.put(0x7F0600 + 0x51 * 8 + i, 0xFF)
-
-            # $92 explicit SW defaults vs $93 all-$FF defaults; $1E LW <-> $9F SW cross-world
-            for area in (0x92, 0x9F):
-                for i, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x47, 0x48, 0x3E, 0x5B)):
-                    f.put(0x7F0600 + area * 8 + i, sh)
-            for i in range(8):
-                f.put(0x7F0600 + 0x93 * 8 + i, 0xFF)
-            # $1E all-$FF resolves aux slots 4/5 to LW defaults ($53/$4D) vs SW $9F ($47/$48) -> mosaic!
-            for i in range(8):
-                f.put(0x7F0600 + 0x1E * 8 + i, 0xFF)
-            # $1F with $FF main slots (0,1,2,7) + matching aux (3..6 = 3D,47,48,3E) vs SW $9F -> smooth!
-            for i in (0, 1, 2, 7):
-                f.put(0x7F0600 + 0x1F * 8 + i, 0xFF)
-
-            # $90 genuine custom slot0 ($5E != $3A default) vs $93 ($FF -> $3A) MUST still mosaic
-            f.put(0x7F0600 + 0x90 * 8 + 0, 0x5E)
-            for i in range(1, 8):
-                f.put(0x7F0600 + 0x90 * 8 + i, 0xFF)
-
-            for old_p, new_p, dbit, didx, expect in (
-                (0x05, 0x06, 0x01, 3, False),
-                (0x06, 0x05, 0x02, 2, False),
-                (0x50, 0x51, 0x01, 3, False),
-                (0x51, 0x50, 0x02, 2, False),
-                (0x92, 0x93, 0x01, 3, False),
-                (0x93, 0x92, 0x02, 2, False),
-                (0x1E, 0x9F, 0x01, 3, True),
-                (0x9F, 0x1E, 0x02, 2, True),
-                (0x1F, 0x9F, 0x01, 3, False),
-                (0x9F, 0x1F, 0x02, 2, False),
-                (0x90, 0x93, 0x01, 3, True),
-                (0x93, 0x90, 0x02, 2, True),
-            ):
-                with self.subTest(old=f"${old_p:02X}", new=f"${new_p:02X}"):
-                    f.word(0x8A, new_p)
+            for m in range(0xC0):
+                dst = (m + 1) % 0xC0
+                expected_bits = orig.get(m, 0)
+                for didx, dbit in ((0, 0x08), (1, 0x04), (2, 0x02), (3, 0x01)):
+                    f.word(0x8A, dst)
                     f.put(0x0416, dbit)
                     f.put(0x0418, didx)
-                    _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x77)
-                    self.assertEqual(bool(f.cpu.a & 0xFF), expect)
+                    _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=m, y=0x55)
+                    self.assertEqual(
+                        bool(f.cpu.a & 0xFF),
+                        bool(expected_bits & dbit),
+                        f"map ${m:02X}->${dst:02X} bit ${dbit:02X}",
+                    )
+                    self.assertEqual(f.cpu.x & 0xFF, m)
+                    self.assertEqual(f.cpu.y & 0xFF, 0x55)
         finally:
             f.close()
 
-    def test_viewport_safe_pairs_allowlist_and_guards(self) -> None:
+    def test_zora_falls_post_d4_rain_hide(self) -> None:
         f = self._fresh()
         try:
-            # Default: all overlays $00FF, all MainPal $00, no MosaicTable bits
-            for a in range(0xC0):
-                f.word(0x7F0400 + a * 2, 0x00FF)
-                f.put(0x7F0300 + a, 0x00)
-                f.put(0x7F0200 + a, 0x00)
-
-            allowlisted = (
-                (0x0E, 0x16),
-                (0x1A, 0x22),
-                (0x1D, 0x25),
-                (0x22, 0x23),
-                (0x2A, 0x32),
-                (0x32, 0x33),
-                (0x32, 0x3A),
-                (0x33, 0x35),
-            )
-            # Give every allowlisted pair distinct PSet & Gfx4/5/6 so it ONLY smooths via .ViewportSafePairs
-            for a, b in allowlisted:
-                f.put(0x7F1400 + a, 0x01)
-                f.put(0x7F1400 + b, 0x08)
-                f.put(0x7F0600 + a * 8 + 4, 0x2F)
-                f.put(0x7F0600 + b * 8 + 4, 0x52)
-
-            for a, b in allowlisted:
-                for old_p, new_p, dbit, didx in ((a, b, 0x01, 3), (b, a, 0x02, 2)):
-                    with self.subTest(pair=f"${old_p:02X}->${new_p:02X}"):
-                        f.word(0x8A, new_p)
-                        f.put(0x0416, dbit)
-                        f.put(0x0418, didx)
-                        _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x55)
-                        self.assertFalse(bool(f.cpu.a & 0xFF))
-                        self.assertEqual(f.cpu.x & 0xFF, old_p)
-                        self.assertEqual(f.cpu.y & 0xFF, 0x55)
-
-            # Guards: allowlisted ($22, $23) MUST still mosaic if MainPal, Overlay, or MosaicBit differs!
-            f.word(0x8A, 0x23)
-            f.put(0x0416, 0x01)
-            f.put(0x0418, 3)
-
-            f.put(0x7F0300 + 0x23, 0x05)  # MainPal mismatch
-            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
-            self.assertTrue(bool(f.cpu.a & 0xFF), "MainPal mismatch must override ViewportSafePairs")
-            f.put(0x7F0300 + 0x23, 0x00)
-
-            f.word(0x7F0400 + 0x23 * 2, 0x009E)  # Overlay mismatch
-            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
-            self.assertTrue(bool(f.cpu.a & 0xFF), "Overlay mismatch must override ViewportSafePairs")
-            f.word(0x7F0400 + 0x23 * 2, 0x00FF)
-
-            f.put(0x7F0200 + 0x22, 0x01)  # Explicit outgoing MosaicBit
-            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
-            self.assertTrue(bool(f.cpu.a & 0xFF), "Explicit MosaicBit must override ViewportSafePairs")
-        finally:
-            f.close()
-
-    def test_zora_falls_post_d4_rain_hide_and_mosaic_step3(self) -> None:
-        f = self._fresh()
-        try:
-            for a in range(0xC0):
-                f.word(0x7F0400 + a * 2, 0x00FF)
-                f.put(0x7F0300 + a, 0x00)
-                f.put(0x7F1400 + a, 0x09)
-                for k, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x55, 0x4A, 0x3E, 0x5B)):
-                    f.put(0x7F0600 + a * 8 + k, sh)
-
-            # $1E (Zora Falls) and $2E (City Road) author $009F rain; $25 (Village Rd) has $00FF
-            f.word(0x7F0400 + 0x1E * 2, 0x009F)
-            f.word(0x7F0400 + 0x2E * 2, 0x009F)
-            f.word(0x7F0400 + 0x25 * 2, 0x00FF)
-            # $1D differs in PSet/GFX4/5 vs $1E -> must STILL mosaic post-D4
-            f.put(0x7F1400 + 0x1D, 0x02)
-            f.put(0x7F0600 + 0x1D * 8 + 4, 0x52)
-
-            # 1. Pre-D4: ZoraFalls_ShouldHideRain C=0; $25 <-> $1E mosaics ($00FF != $009F)
+            # 1. Pre-D4: ZoraFalls_ShouldHideRain returns C=0
             f.put(0x7EF37A, 0x00)
             f.put(0x7EE00E, 0x00)
             f.put(0x7EF3C6, 0x00)
             f.put(0x8A, 0x1E)
             _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
             self.assertFalse(f.cpu.c)
-
-            for old_p, new_p, dbit, didx in ((0x25, 0x1E, 0x01, 3), (0x1E, 0x25, 0x02, 2)):
-                f.word(0x8A, new_p)
-                f.put(0x0416, dbit)
-                f.put(0x0418, didx)
-                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
-                self.assertTrue(bool(f.cpu.a & 0xFF), "Pre-D4 $25<->$1E must mosaic")
 
             # 2. Post-D4 (clear weather): $1E hides rain (C=1), other areas keep (C=0)
             f.put(0x7EF37A, 0x20)  # !Crystal_D4_ZoraTemple
@@ -1023,23 +845,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
             self.assertFalse(f.cpu.c)
 
-            # Post-D4: $25 <-> $1E (matching PSet/GFX) smooth-scrolls!
-            for old_p, new_p, dbit, didx in ((0x25, 0x1E, 0x01, 3), (0x1E, 0x25, 0x02, 2)):
-                f.word(0x8A, new_p)
-                f.put(0x0416, dbit)
-                f.put(0x0418, didx)
-                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
-                self.assertFalse(bool(f.cpu.a & 0xFF), "Post-D4 $25<->$1E must smooth-scroll")
-
-            # Post-D4: $1D <-> $1E still mosaics (PSet/GFX diff), $1E <-> $2E still mosaics ($00FF != $009F)!
-            for old_p, new_p, dbit, didx in ((0x1D, 0x1E, 0x01, 3), (0x1E, 0x2E, 0x04, 1)):
-                f.word(0x8A, new_p)
-                f.put(0x0416, dbit)
-                f.put(0x0418, didx)
-                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
-                self.assertTrue(bool(f.cpu.a & 0xFF))
-
-            # 3. Song of Storms or Part 0 Storm overrides Post-D4 hide -> C=0 and $25<->$1E mosaics!
+            # 3. Song of Storms or Part 0 Storm overrides Post-D4 hide -> C=0
             for ram_addr, val in ((0x7EE00E, 0x01), (0x7EF3C6, 0x80)):
                 f.put(0x7EE00E, 0x00)
                 f.put(0x7EF3C6, 0x00)
@@ -1047,11 +853,6 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 f.put(0x8A, 0x1E)
                 _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
                 self.assertFalse(f.cpu.c)
-                f.word(0x8A, 0x1E)
-                f.put(0x0416, 0x01)
-                f.put(0x0418, 3)
-                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x25, y=0x33)
-                self.assertTrue(bool(f.cpu.a & 0xFF))
         finally:
             f.close()
 
