@@ -125,15 +125,15 @@ endif
       JSR Sprite_HyruleDream_Main
       JMP .SpriteIsNotActive
   .outdoors
+if defined("SKY_D8_GATE_DEFINED")
+  LDA.b OWSCR : CMP.b #$87 : BNE .normal_outdoor
+    JSL SkyFarore_Frame
+    BRA .SpriteIsNotActive
+  .normal_outdoor
+endif
   JSR Sprite_Farore_Draw
   JSR Farore_DrawOutdoorShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
-if defined("SKY_D8_GATE_DEFINED")
-    LDA.b OWSCR : CMP.b #$87 : BNE .normal_outdoor
-      JSL SkyD8Gate_FaroreMain|$800000
-      BRA .SpriteIsNotActive
-  .normal_outdoor
-endif
     LDA.b OWSCR : CMP.b #!FarorePedestal_Area : BNE .normal_farore
       JSL Farore_Beat25Pedestal_Main_Long
       BRA .SpriteIsNotActive
@@ -143,6 +143,11 @@ endif
   PLB
   RTL
 }
+
+Farore_DrawOutdoorAndShadow_Long:
+  JSR Sprite_Farore_Draw
+  JSR Farore_DrawOutdoorShadow
+  RTL
 
 Farore_DrawOutdoorShadow:
 {

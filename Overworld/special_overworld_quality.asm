@@ -109,29 +109,40 @@ assert (.TailMusicDefaults&$FFFF) >= $80A0, "TailMusicDefaults-$A0 crosses bank 
 ; sheets $DF-$E2) while clamping any uninitialized >= $90 byte to $01.
 ; Also applies runtime override for OW $B6 ph1 ($1B -> $32, loading [$BE,$BC,$7F,$84] so
 ; Collectible_Pineapple $52 at (19,15) gets slot 3 $84; no-op once ROM table 36 is updated).
-; Entry/Exit: M=8, X=8, A = resolved spriteset ID (N/Z from A), X/Y/DB preserved.
+; Entry/Exit: M=8, X=8, A = resolved spriteset ID, X/Y/DB preserved.
+; On $87 only, fill an unset $7EFD40+$87 after sprite phase sync.
 SpecialOverworld_ReadSpriteGfxByArea:
 {
   JSL Lyra_ReadSpriteGfxByArea
-  CPX.b #$B6 : BNE .check_bounds
-  CMP.b #$1B : BNE .check_bounds
-    LDA.b #$32
-    RTL
-  .check_bounds:
-  CMP.b #$90 : BCC .done
-    LDA.b #$01
-  .done:
-  RTL
+  ; Grand stair scroll. The empty $87 profile ($10) lacks outdoor Farore's
+  ; slot 2 sheet $C8. Respect any later authored replacement for that set.
+  CPX.b #$87 : BEQ SpecialOverworld_SkyGateSet
+  CPX.b #$B6 : BEQ SpecialOverworld_PineappleSet
+  BRA SpecialOverworld_CheckSet
 }
 
 SpecialOverworld_ReadSpecialSpriteGfx:
 {
   JSL Lyra_ReadSpecialSpriteGfx
-  CPX.b #$36 : BNE .check_bounds
-  CMP.b #$1B : BNE .check_bounds
-    LDA.b #$32
-    RTL
-  .check_bounds:
+  ; The D8 door return uses the same area indexed relative to $80.
+  CPX.b #$07 : BEQ SpecialOverworld_SkyGateSet
+  CPX.b #$36 : BNE SpecialOverworld_CheckSet
+}
+SpecialOverworld_PineappleSet:
+  CMP.b #$1B : BNE SpecialOverworld_CheckSet
+  LDA.b #$32
+  RTL
+SpecialOverworld_SkyGateSet:
+  CMP.b #$10 : BNE SpecialOverworld_CheckSet
+  ; Green OBJ5 for Farore. The direct special entrance also reads the
+  ; palette ROM independently in LoadSpecialOverworld_Interupt.
+  LDA.l $7EFDC7 : BNE +
+    INC : STA.l $7EFDC7
+  +
+  LDA.b #$09
+  RTL
+SpecialOverworld_CheckSet:
+{
   CMP.b #$90 : BCC .done
     LDA.b #$01
   .done:

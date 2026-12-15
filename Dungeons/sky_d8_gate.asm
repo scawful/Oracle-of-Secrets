@@ -31,7 +31,7 @@
 ;          release; near Ent 0x29 on OW $87, plays chime + gale + tremor,
 ;          latches !SkyQuest_D8GateOpen, and queues Farore reaction beat
 ;        - `SkyD8Gate_FrameTick`: shatter/tremor + ceremony halo countdowns
-;        - `SkyD8Gate_FaroreMain`: OW $87 Farore idle facing, automatic
+;        - `SkyD8Gate_FaroreMain`: OW $87 Farore trail interaction, automatic
 ;          post-unseal reaction beat (`SkyD8Gate_BeatPending`), and [A] talk
 ;
 ; Memory / Bank contract:
@@ -400,7 +400,11 @@ SkyD8Gate_OnTempestStrike:
 
   LDA.l SkyQuestFlags : ORA.b #!SkyQuest_D8GateOpen : STA.l SkyQuestFlags
   LDA.b #!SkyGate_ShatterLen : STA.l SkyD8Gate_ShatterTmr
-  LDA.b #$01 : STA.l SkyD8Gate_BeatPending
+  ; An occupied follower slot suppresses the exterior actor. Never defer
+  ; her reaction into a later visit after the other follower leaves.
+  LDA.l $7EF3CC : BNE +
+    LDA.b #$01 : STA.l SkyD8Gate_BeatPending
+  +
 
   LDA.b #!SkySfx_StormWind  : STA.w $012D ; gale
   LDA.b #!SkySfx_Medallion  : STA.w $012E ; chime
@@ -416,25 +420,20 @@ SkyD8Gate_OnTempestStrike:
 
 ; -----------------------------------------------------------------------------
 ; SkyD8Gate_FaroreMain
-; Entry: M8/X8, DBR < $40 (Bank $32/$06), X = sprite slot.
+; Entry: M8/X8, DBR = outdoor sprite bank, X = sprite slot.
 ; Runs on OW $87 for Farore ($73) instead of vanilla intro cutscene:
-;   - Solid talkable NPC facing toward Link
+;   - Passable trailing actor supplied by SkyFarore_Frame
 ;   - Automatically fires post-unseal reaction beat once shatter/Tempest ends
 ;   - [A]-talk state lines before/after !SkyQuest_D8GateOpen
 ; -----------------------------------------------------------------------------
 SkyD8Gate_FaroreMain:
 {
-  JSL Sprite_PlayerCantPassThrough
-  JSL Sprite_DirectionToFacePlayer ; Y = 0:R, 1:L, 2:D, 3:U
-
-  STZ.w $0D90, X
-  PHX : PHY
-  TYA : TAX
-  LDA.l SkyGate_FaroreDirFrame, X
-  PLY : PLX
-  STA.w SprFrame, X
-
   PHB : PEA $0000 : PLB : PLB
+if defined("CUTSCENE_DIRECTOR_DEFINED")
+  LDA.l CsDir_Active : BEQ +
+    PLB : RTL
+  +
+endif
 
   LDA.l SkyD8Gate_BeatPending : BEQ .talk_check
   LDA.l SkyD8Gate_ShatterTmr  : BNE .talk_check
@@ -455,16 +454,7 @@ endif
     PLB : RTL
 
 .talk_check
-  LDA.l SkyQuestFlags : BIT.b #!SkyQuest_D8GateOpen : BNE .is_open
-    LDY.b #(!SkyMsg_FaroreSealed>>8)
-    LDA.b #(!SkyMsg_FaroreSealed&$FF)
-    BRA .show_talk
-.is_open
-  LDY.b #(!SkyMsg_FaroreOpen>>8)
-  LDA.b #(!SkyMsg_FaroreOpen&$FF)
-.show_talk
-  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
-  PLB : RTL
+  PLB : JML SkyFarore_Talk
 }
 
 ; -----------------------------------------------------------------------------
@@ -792,7 +782,8 @@ SkyWindTribe_MsgHi:
   db (!SkyMsg_WindTribeF7_0>>8), (!SkyMsg_WindTribeF7_1>>8), (!SkyMsg_WindTribeF7_2>>8), (!SkyMsg_WindTribeF7_3>>8), (!SkyMsg_WindTribeF7_4>>8)
   db (!SkyMsg_WindTribeSanct0>>8), (!SkyMsg_WindTribeSanct1>>8), (!SkyMsg_WindTribeSanct2>>8), (!SkyMsg_WindTribeSanct3>>8), (!SkyMsg_WindTribeSanct4>>8)
 
-; Sprite_DirectionToFacePlayer Y (0:R, 1:L, 2:D, 3:U) -> Farore SprFrame (6=right, 7=left, 0=front, 5=back)
+
+; Sprite_DirectionToFacePlayer (right, left, down, up) to outdoor pose.
 SkyGate_FaroreDirFrame:
   db $06, $07, $00, $05
 
