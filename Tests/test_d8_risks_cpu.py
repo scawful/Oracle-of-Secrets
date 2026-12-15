@@ -265,7 +265,7 @@ def plate_stand(cell):
 
 # Plates (top-left cell) and shutters on the game-built maps; door index from $1980.
 PLATES = {0x91: [(40, 53), (52, 53)], 0xA0: [(16, 52), (41, 20), (46, 45)]}
-SHUTTER = {0x91: {"index": 4, "cells": [(x, y) for x in range(59, 64) for y in (48, 49)],
+SHUTTER = {0x91: {"index": 3, "cells": [(x, y) for x in range(59, 64) for y in (48, 49)],
                   "walk_from": (424, 376), "pad": 0x01},
            0xA0: {"index": 1, "cells": [(x, y) for x in (47, 48) for y in (59, 60)],
                   "walk_from": (376, 420), "pad": 0x04}}
@@ -349,11 +349,10 @@ class D8RiskTests(unittest.TestCase):
                 self.assertFalse(any(v >= 0xF0 or v in SOLID for v in cells), f"S door cells open: {cells}")
                 self.assertTrue(r.holding(), "Farore holds")
 
-    def test_door_lane_cells_depend_on_entry(self):
-        """Control: the room build reads the tile-type table the previous load left, so the
-        door-frame lane cells differ by entry. Transition (the normal way into these rooms):
-        floor. File load (LoadDefaultTileTypes, only in Module05_LoadFile): $01. Earned play on
-        541ceb0d walked $92 row 26 down (f401832) and $A0 row 58 out to $B0 (f405971)."""
+    def test_door_lane_cells_clear_on_both_entries(self):
+        """EstateDoor_RestoreTerrain defers EstateDoor_ClearSolidLip until after
+        Underworld_LoadCustomTileTypes ($0E942A), so door-frame lane cells resolve to floor
+        ($00) on BOTH transition entry AND file-load (Continue / first room after LoadFile)."""
         lanes = {0x90: ((47, 26), (48, 26)), 0x92: ((47, 26), (48, 26)),
                  0xA0: ((47, 26), (48, 26), (47, 58), (48, 58)), 0xA6: ((47, 26), (48, 26), (15, 39), (16, 39))}
         prev = {0x90: 0x91, 0x92: 0x91, 0xA0: 0x95, 0xA6: 0xA0}
@@ -362,7 +361,7 @@ class D8RiskTests(unittest.TestCase):
                 _, tr, _ = real_room_state(self.wlib, self.rom, room, prev[room], entry="transition")
                 _, fl, _ = real_room_state(self.wlib, self.rom, room, prev[room], entry="file_load")
                 self.assertEqual({tr[y * 64 + x] for x, y in cells}, {0x00}, "transition entry: floor")
-                self.assertEqual({fl[y * 64 + x] for x, y in cells}, {0x01}, "file-load entry: wall")
+                self.assertEqual({fl[y * 64 + x] for x, y in cells}, {0x00}, "file-load entry: floor")
 
     def test_explicit_door_frame_cells_below_90_keep_custom_value(self):
         """Negative control: rooms < $90 with DoorFrame_ExplicitCells keep their custom value in
@@ -375,15 +374,16 @@ class D8RiskTests(unittest.TestCase):
                     _, up, _ = real_room_state(self.wlib, self.rom, room, prev, entry=entry)
                     self.assertEqual({c: up[c] for c in want}, want)
 
-    def test_90_after_file_load_row26_blocks_descent(self):
-        """RISK evidence: in the file-load state (first room after a file load, e.g. Continue into
-        $90) $90 row 26 is $01 and Link coming down from the NE Small Key quadrant stops at y=184.
-        Whether a real Continue/first entry reaches this state is not proved by play."""
-        r = self.room(0x90, 0x91, (376, 170), entry="file_load")
-        r.c.put(0xA9, 1)
-        r.c.put(0xAA, 0)
-        (x, y), mod = self.walk(r, 0x04, 50)
-        self.assertEqual((y, mod), (184, 0))
+    def test_upper_quadrant_after_file_load_row26_allows_descent(self):
+        """File-load entry (first room after Module05_LoadFile / Continue): walking down from the
+        upper quadrant passes row 26 and enters the N-door transition in $90/$92/$A0/$A6."""
+        for room, prev in ((0x90, 0x91), (0x92, 0x91), (0xA0, 0x95), (0xA6, 0xA0)):
+            with self.subTest(room=f"{room:02X}"):
+                r = self.room(room, prev, (376, 170), entry="file_load")
+                r.c.put(0xA9, 1)
+                r.c.put(0xAA, 0)
+                (x, y), mod = self.walk(r, 0x04, 50)
+                self.assertNotEqual(mod, 0, f"${room:02X} file_load: Link enters N-door transition, at ({x},{y})")
 
     def test_a0_link_walks_out_open_s_shutter(self):
         stand, link = plate_stand(PLATES[0xA0][2])
@@ -431,18 +431,30 @@ class D8RiskTests(unittest.TestCase):
                 (x, y), mod = self.walk(r, SHUTTER[0x91]["pad"], 60)
                 self.assertLess(x, 470, "closed E shutter blocks Link")
 
-    def test_91_e_shutter_is_open_on_entry_without_farore(self):
-        """Current cart: door slot 4 starts flagged open ($068C |= $0F00 at $01:B6DF), so the lesson
-        shutter is open before Farore holds a plate. Documented defect, see the expected-failure test."""
-        r = self.room(0x91, 0x90, SHUTTER[0x91]["walk_from"])
-        self.assertEqual(self.shutter_open(r, 0x91), (True, {0x83}))
-        (x, y), mod = self.walk(r, SHUTTER[0x91]["pad"], 80)
-        self.assertTrue(x >= 500 or mod != 0, f"Link walks out E with no hold, at ({x},{y})")
-
-    @unittest.expectedFailure
     def test_91_e_shutter_closed_on_entry(self):
+        """$91 E shutter is in door slot 3 (< 4, so vanilla $01:B6DF does NOT pre-open it); without
+        Farore holding a plate, the lesson shutter starts closed and blocks Link."""
         r = self.room(0x91, 0x90, SHUTTER[0x91]["walk_from"])
-        self.assertFalse(self.shutter_open(r, 0x91)[0], "lesson shutter closed until Farore holds")
+        bit, cells = self.shutter_open(r, 0x91)
+        self.assertFalse(bit, "E shutter door-open bit clear on entry (slot 3)")
+        self.assertIn(0xF3, cells, f"closed E shutter cells carry $F3: {cells}")
+        (x, y), mod = self.walk(r, SHUTTER[0x91]["pad"], 80)
+        self.assertTrue(x < 470 and mod == 0, f"closed E shutter blocks Link without hold, at ({x},{y}) $11={mod}")
+
+    def test_91_link_walks_out_open_e_shutter(self):
+        """Latching Farore on a $91 plate opens the slot-3 E shutter and lets Link exit East."""
+        stand, link = plate_stand(PLATES[0x91][0])
+        r = self.room(0x91, 0x90, link)
+        bit, cells = self.shutter_open(r, 0x91)
+        self.assertFalse(bit, "E shutter starts closed on entry")
+        self.assertIn(0xF3, cells, f"closed E shutter cells carry $F3: {cells}")
+        self.latch(r, stand)
+        bit, cells = self.shutter_open(r, 0x91)
+        self.assertTrue(bit, "door 3 flagged open")
+        self.assertFalse(any(v >= 0xF0 or v in SOLID for v in cells), f"E door cells open: {cells}")
+        r.set_link(*SHUTTER[0x91]["walk_from"])
+        (x, y), mod = self.walk(r, SHUTTER[0x91]["pad"], 80)
+        self.assertTrue(x >= 500 or mod != 0, f"Link walked out E after Farore hold, at ({x},{y}) $11={mod}")
 
     def _big_key_door_try(self):
         r = self.room(0xA6, 0xA0, (120, 340))

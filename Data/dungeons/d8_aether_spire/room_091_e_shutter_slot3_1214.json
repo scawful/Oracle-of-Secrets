@@ -1,0 +1,52 @@
+{
+  "schema": "oracle-z3ed-door-reorder-plan-v1",
+  "title": "D8 Sky Tower Room 0x91 East Shutter Reorder (Slot 4 -> Slot 3)",
+  "bug_ref": "MASTER_PICKUP_QUEUE Bug Group 2A (D8 $91 E shutter pre-open on entry)",
+  "room_id": "0x91",
+  "pinned_live_rom": {
+    "path": "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom",
+    "sha256": "5fb5617ddd0ed7d6be3886092b2e8d952271faed7714ebaf835cf9588f46be4b",
+    "sha1": "1a876fdd78303a3e27b640141f23ff6fdec3cd35"
+  },
+  "expected_before_doors": [
+    {"index": 0, "dir": "north", "pos": 8, "x": 46, "y": 36, "type": "0x00", "name": "Normal Door"},
+    {"index": 1, "dir": "west",  "pos": 8, "x": 34, "y": 47, "type": "0x00", "name": "Normal Door"},
+    {"index": 2, "dir": "north", "pos": 6, "x": 14, "y": 36, "type": "0x00", "name": "Normal Door"},
+    {"index": 3, "dir": "west",  "pos": 2, "x": 2,  "y": 47, "type": "0x00", "name": "Normal Door"},
+    {"index": 4, "dir": "east",  "pos": 8, "x": 58, "y": 47, "type": "0x18", "name": "Double-Sided Shutter"}
+  ],
+  "expected_after_doors": [
+    {"index": 0, "dir": "west",  "pos": 8, "x": 34, "y": 47, "type": "0x00", "name": "Normal Door"},
+    {"index": 1, "dir": "north", "pos": 6, "x": 14, "y": 36, "type": "0x00", "name": "Normal Door"},
+    {"index": 2, "dir": "west",  "pos": 2, "x": 2,  "y": 47, "type": "0x00", "name": "Normal Door"},
+    {"index": 3, "dir": "east",  "pos": 8, "x": 58, "y": 47, "type": "0x18", "name": "Double-Sided Shutter"},
+    {"index": 4, "dir": "north", "pos": 8, "x": 46, "y": 36, "type": "0x00", "name": "Normal Door"}
+  ],
+  "native_z3ed_steps": [
+    {
+      "step": 1,
+      "command": "dungeon-remove-door",
+      "args": ["--room=0x91", "--x=46", "--y=36", "--expect-type=0x00", "--manifest=Roms/hack_manifest.json", "--write", "--format", "json"],
+      "dry_run_first": true,
+      "rationale": "Remove door slot 0 (North pos 8 Normal Door) so remaining doors shift left by 1, moving East Shutter (58,47) from slot 4 to slot 3 (< 4, not pre-opened by vanilla $01:B6DF $068C |= $0F00)."
+    },
+    {
+      "step": 2,
+      "command": "dungeon-place-door",
+      "args": ["--room=0x91", "--dir", "north", "--pos", "8", "--type", "0x00", "--manifest=Roms/hack_manifest.json", "--write", "--format", "json"],
+      "dry_run_first": true,
+      "rationale": "Re-append North pos 8 Normal Door at slot 4; normal doors are unaffected by $068C shutter bits."
+    }
+  ],
+  "rehearsal_receipt": {
+    "rehearsed_on": "2026-12-15",
+    "z3ed_version": "0.9.0+gef6d32f37 (daily)",
+    "changed_bytes": 7,
+    "changed_rom_offsets": "0x14A1D1..0x14A1DA (in-place $91 door tail)",
+    "rehearsed_base_rom_sha256": "80a98a2fd72a0a5ea405023e0d32f4ed5c1d36de9f8a23cc5584c45c4b3e6349",
+    "rehearsed_base_rom_sha1": "f790ed28d447d966ff6ea6b3eb2b029ce4800972",
+    "dungeon_room_diff_all_changes": 0,
+    "dungeon_doctor_all": "307/19/10 (39 findings, identical to live)",
+    "authoring_render_pixel_diff_0x91": 0
+  }
+}
