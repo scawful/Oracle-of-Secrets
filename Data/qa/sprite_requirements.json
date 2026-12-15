@@ -3951,7 +3951,22 @@
         ]
       },
       "scope": "ow",
-      "overrides": [],
+      "overrides": [
+        {
+          "when": {
+            "scope": "dungeon",
+            "context_ids": [
+              "0x0029"
+            ]
+          },
+          "name": "CaptainPhantom",
+          "slot": 1,
+          "allowed_sheets": [
+            "0xBC"
+          ],
+          "note": "D3 Kalyxo Castle boss Captain's Phantom ($B9 in room $0029) draws via Royal Elite Hylian Guard Sheet $BC (spriteset 0x21 Slot 1 raw $49) until Mighty Darknut 4bpp art binds."
+        }
+      ],
       "palette_row": null,
       "oam_tiles_max": null
     },

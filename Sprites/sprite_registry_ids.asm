@@ -84,6 +84,7 @@ Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GB
 Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)
 Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Hand-grab A+pull or Gust Jar -> 3-4 tile chasm launch; Slot 2 $80-$9F LW SP4)
 Sprite_BladeBrother = $87 ; Outdoor sword demonstration
+Sprite_CaptainPhantom = $B9 ; D3 Kalyxo Castle Captain Phantom 2-phase Darknut Commander boss (room $0029)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -220,6 +221,7 @@ Sprite_BladeBrother = $87 ; Outdoor sword demonstration
 !Sub_Zora_RefugeRiverWitness = $04 ; $B8 D4 Refuge River Witness [UW / Room $0105]
 !Sub_Zora_RefugeCaretaker = $05 ; $B8 D4 Refuge Sea Caretaker [UW / Room $0105]
 !Sub_Zora_RefugeWaterKeeper = $06 ; $B8 D4 Refuge Sea Water Keeper [UW / Room $0105]
+!Sub_Captain_Duel = $00 ; $B9 Captain Phantom (D3 Boss) [UW / Room $0029]
 !Sub_AbyssBoss_BigTektite = $00 ; $BE Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
 !Sub_AbyssBoss_GbcDodongo = $01 ; $BE GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
 !Sub_AbyssBoss_GbcKholdstare = $02 ; $BE GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]

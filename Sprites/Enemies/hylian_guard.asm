@@ -491,6 +491,21 @@ HylianGuard_TryDraw:
   RTL
 }
 
+; JSL, M8/X8, preserves X and DBR. C=1 only when HylianGuard_TryDrawCore would
+; emit the guard this frame (slot-1 sheet $49 loaded and the 8-stage upload
+; finished). Captain Phantom's contact damage requires it, so an invisible
+; Captain cannot hurt Link.
+HylianGuard_DrawReady:
+{
+  JSR HylianGuard_IsHylianSheet : BCC .no
+  LDA.l HylianGuard_VramState : CMP.b #$01 : BNE .no
+  SEC
+  RTL
+  .no
+  CLC
+  RTL
+}
+
 ; ------------------------------------------------------------------------------
 ; Core Multi-Tier Hylian Spear Guard Renderer (internal RTS).
 ; Local DP usage ($04 saved/restored; $06-$0F scratch; $00-$03, $05, $90-$93 untouched!):

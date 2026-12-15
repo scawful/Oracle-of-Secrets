@@ -183,6 +183,10 @@ Bank79SpriteOverflow_Start:
   %log_start("vampire_bat", !LOG_SPRITES)
   incsrc "Sprites/Bosses/vampire_bat.asm"
   %log_end("vampire_bat", !LOG_SPRITES)
+
+  %log_start("captain_phantom", !LOG_SPRITES)
+  incsrc "Sprites/Bosses/captain_phantom.asm"
+  %log_end("captain_phantom", !LOG_SPRITES)
 Bank79SpriteOverflow_KeeseEnd:
   assert pc() <= $79F060, "Bank $79 sprite overflow reached the D8 storm tail at $79F060"
 pullpc
