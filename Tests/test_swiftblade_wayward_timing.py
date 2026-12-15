@@ -223,7 +223,8 @@ class SwiftbladeWaywardTimingTests(unittest.TestCase):
                 h_fast, "Blade_SwiftTimingUpload", resident=start_pose, pending=end_pose
             )
 
-            self.assertEqual(len(stock_calls), 1)
+            self.assertEqual(sum(int(c["tiles"]) for c in stock_calls), 6)
+            self.assertTrue(all(int(c["tiles"]) <= 3 for c in stock_calls))
             self.assertEqual(len(fast_calls), 1, "Idle swap should complete atomically in 1 VBlank")
             self.assertEqual(fast_calls[0]["tiles"], 6)
             self.assertEqual(fast_calls[0]["spent"], 480)
@@ -234,7 +235,11 @@ class SwiftbladeWaywardTimingTests(unittest.TestCase):
                 self._snapshot_blade_vram(h_stock),
                 f"VRAM mismatch on idle {start_pose}->{end_pose}",
             )
-            self.assertGreater(int(stock_calls[0]["mc"]), 30000)
+            self.assertLess(
+                max(int(c["mc"]) for c in stock_calls),
+                14000,
+                f"Bounded Blade_NmiUpload idle {start_pose}->{end_pose} exceeded ceiling",
+            )
             self.assertLess(
                 int(fast_calls[0]["mc"]),
                 10500,
@@ -281,7 +286,7 @@ class SwiftbladeWaywardTimingTests(unittest.TestCase):
             )
             stock_peak = max(int(c["mc"]) for c in stock_calls)
             fast_peak = max(int(c["mc"]) for c in fast_calls)
-            self.assertGreater(stock_peak, 25000)
+            self.assertLess(stock_peak, 11000, f"Bounded Blade_NmiUpload first load peak {stock_peak} mc too high")
             self.assertLess(fast_peak, 9500, f"First load peak {fast_peak} mc exceeds safe headroom")
 
     def test_constrained_budget_palette_and_custom_dma_controls(self) -> None:
@@ -522,6 +527,102 @@ class SwiftbladeWaywardTimingTests(unittest.TestCase):
             self.assertEqual(h.get(BLADE_RESIDENT), pend)
             self.assertEqual(h.get(BLADE_PENDING), 0)
             self.assertEqual(h.get(BLADE_CURSOR), 0)
+
+    def _ref_vram_for_pose(self, pose: int) -> list[bytes]:
+        poses_pc = _lorom_pc(self._lookup("Blade_Poses"))
+        rim_pc = _lorom_pc(self._lookup("Blade_RimIds"))
+        is_wave = pose >= 11
+        chr_pc = _lorom_pc(self._lookup("Blade_WaveChr" if is_wave else "Blade_SwiftChr"))
+        pose_off = (pose - 1) * 32
+        rim_off = 16 if is_wave else 0
+        tiles: list[bytes] = []
+        for i in range(32):
+            tid = self.rom[poses_pc + pose_off + i]
+            tiles.append(self.rom[chr_pc + tid * 32 : chr_pc + (tid + 1) * 32])
+        for i in range(16):
+            tid = self.rom[rim_pc + rim_off + i]
+            tiles.append(self.rom[chr_pc + tid * 32 : chr_pc + (tid + 1) * 32])
+        return tiles
+
+    def test_spin_demo_and_waveblade_bounded_timing_and_vram_parity(self) -> None:
+        """Row 614 regression: spin poses (1->10, 2..10->1) and Waveblade ($A0) stay bounded.
+
+        Unfixed b102 Blade_NmiUpload burned 27,416-38,304 mc (9 tiles/call, 720 units)
+        on spin poses and Waveblade transitions, causing 1-17 black top scanlines.
+        Bounded Blade_NmiUpload caps at <= 3 tiles/VBlank, charges 160 units/tile
+        (<= 480 units), keeps every call strictly < 14,000 mc (spin 1<->10 < 11,000 mc),
+        and preserves byte-exact 48-tile VRAM parity + arbiter deny stack hygiene.
+        """
+        swift_seq = (
+            (1, 10), (10, 1), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10),
+        )
+        wave_seq = (
+            (0, 11), (11, 12), (12, 13), (18, 19), (19, 20), (20, 11), (11, 20),
+        )
+        for area, seq in ((0x23, swift_seq), (0xA0, wave_seq)):
+            for res, pend in seq:
+                with self.subTest(area=f"${area:02X}", transition=f"{res}->{pend}"):
+                    h = self._make_harness(area=area)
+                    if res != 0:
+                        self._drain_transition(h, "Blade_NmiUpload", resident=0, pending=res)
+                    calls = self._drain_transition(
+                        h, "Blade_SwiftTimingUpload", resident=res, pending=pend
+                    )
+                    peak_mc = max(int(c["mc"]) for c in calls)
+                    max_tiles = max(int(c["tiles"]) for c in calls)
+                    self.assertLessEqual(max_tiles, 3, f"{res}->{pend} exceeded 3-tile cap ({max_tiles})")
+                    for c in calls:
+                        self.assertEqual(
+                            int(c["spent"]),
+                            int(c["tiles"]) * 160,
+                            f"{res}->{pend} arbiter spend mismatch: {c}",
+                        )
+                        self.assertLessEqual(int(c["spent"]), 480)
+                    limit_mc = 11000 if (res, pend) in ((1, 10), (10, 1), (11, 20), (20, 11)) else 14000
+                    self.assertLess(
+                        peak_mc,
+                        limit_mc,
+                        f"Row 614 VBlank overrun on {res}->{pend}: {peak_mc} mc >= {limit_mc} mc",
+                    )
+                    self.assertEqual(
+                        self._snapshot_blade_vram(h),
+                        self._ref_vram_for_pose(pend),
+                        f"VRAM mismatch on {res}->{pend}",
+                    )
+
+        # Arbiter deny / congestion controls directly on Blade_NmiUpload diff path (1 -> 10):
+        # 1) Palette rollover ($15=1) denies after scan and cleanly unwinds pushed stack words.
+        h_pal = self._make_harness(area=0x23, palette_flag=1)
+        h_pal.put(BLADE_RESIDENT, 1)
+        h_pal.put(BLADE_PENDING, 10)
+        h_pal.put(BLADE_CURSOR, 0)
+        mc_pal, carry_pal, n_pal = self._call_upload(h_pal, "Blade_NmiUpload", budget=736)
+        self.assertFalse(carry_pal)
+        self.assertEqual(n_pal, 0)
+        self.assertEqual(h_pal.get(BLADE_CURSOR), 0)
+        self.assertEqual(h_pal.get(BLADE_PENDING), 10)
+        self.assertLess(mc_pal, 8000)
+
+        # 2) Budget < 160 denies early without DMA or cursor mutation.
+        h_low = self._make_harness(area=0x23, budget=159)
+        h_low.put(BLADE_RESIDENT, 1)
+        h_low.put(BLADE_PENDING, 10)
+        h_low.put(BLADE_CURSOR, 0)
+        _, carry_low, n_low = self._call_upload(h_low, "Blade_NmiUpload", budget=159)
+        self.assertFalse(carry_low)
+        self.assertEqual(n_low, 0)
+        self.assertEqual(h_low.get(BLADE_CURSOR), 0)
+
+        # 3) Nmi_CustomDmaUsed=1 clamps spin batch to 1 tile (160 < 256) so it never starves.
+        h_cdu = self._make_harness(area=0x23, custom_dma_used=1)
+        self._drain_transition(h_cdu, "Blade_NmiUpload", resident=0, pending=1)
+        calls_cdu = self._drain_transition(
+            h_cdu, "Blade_NmiUpload", resident=1, pending=10, budget=736, custom_dma_used=1
+        )
+        self.assertTrue(all(int(c["tiles"]) <= 1 for c in calls_cdu))
+        self.assertTrue(all(int(c["spent"]) <= 160 for c in calls_cdu))
+        self.assertLess(max(int(c["mc"]) for c in calls_cdu), 9000)
+        self.assertEqual(self._snapshot_blade_vram(h_cdu), self._ref_vram_for_pose(10))
 
 
 if __name__ == "__main__":

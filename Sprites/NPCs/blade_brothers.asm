@@ -29,6 +29,8 @@
 %Set_Sprite_Properties(Blade_Prep, Blade_Main)
 
 !BLADE_BROTHERS_NMI = 1
+!Blade_NmiMaxBatch   = 3    ; hard cap per VBlank -> ~9.6k mc on spin 1<->10, <= 12.2k worst-case
+!Blade_NmiTileBudget = 160  ; accurate arbiter units/tile (3*160=480 <= 736; 1*160=160 < 256)
 ; Three bytes between the Puffstool cache and Slot1_LaneIndCache.
 Blade_Pending = $7F5ABD ; requested pose + 1, or zero
 Blade_Resident = $7F5ABE ; acknowledged pose + 1
@@ -64,6 +66,30 @@ Blade_SyncRim:
 Blade_RimIds:
   incbin "Data/graphics/npcs/blade_brothers/swiftblade.rim"
   incbin "Data/graphics/npcs/blade_brothers/waveblade.rim"
+; Budget compute helper for Blade_NmiUpload (Bank $6B tail, FastROM $EB).
+; In: M=16, X=16, DBR=$00. Out: M=16, X=16, C=0 -> $08=max_tiles (1..4); C=1 -> denied.
+Blade_NmiUpload_Budget:
+{
+  LDA.w #!Blade_NmiMaxBatch : STA.b $08
+  SEP #$20
+  LDA.l Slot1_ArbiterActive : BEQ .ok
+  LDA.l Nmi_CustomDmaUsed : BEQ .fit
+    LSR.b $08                             ; 3 -> 1 (1 * 160 = 160 < 256)
+.fit
+  REP #$20
+  LDA.l VBlank_BudgetRem : BMI .deny
+  LDX.w #0
+.loop
+  SEC : SBC.w #!Blade_NmiTileBudget : BMI .done
+  INX : CPX.b $08 : BCC .loop
+.done
+  TXA : BEQ .deny : STA.b $08
+.ok
+  REP #$20 : CLC : RTL
+.deny
+  LDA.w #!Blade_NmiTileBudget
+  JML NmiArbiter_TrySpend|$800000
+}
 assert pc() <= $6C0000
 org $6DE300 ; @manifest-org-bank=$6D
 Blade_SwiftChr: incbin "Data/graphics/npcs/blade_brothers/swiftblade.4bpp"
@@ -230,7 +256,10 @@ Blade_Draw:
 }
 
 ; Update the actor's eight 16x16 OBJ cells, skipping every 8x8 character
-; shared with the resident pose. The interrupted direct-page scratch is restored.
+; shared with the resident pose. Bounded to <= !Blade_NmiMaxBatch (4) tiles per
+; VBlank with one hoisted NmiArbiter_TrySpend call (120 units/tile) and a FastROM
+; DBR=$ED diff scan so spin poses (3..10, 11..20) and Waveblade loads never overrun
+; VBlank. The interrupted direct-page scratch ($04..$09), X, Y, and DBR are restored.
 Blade_NmiUpload:
 {
   LDA.b $1B : BNE .cancel
@@ -246,7 +275,10 @@ Blade_NmiUpload:
   LDA.b $8A : CMP.b #$A0 : BNE .cancel
   REP #$20 : LDA.w #Blade_WaveChr&$FFFF
 .source
-  PHX : TAX : LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA : STX.b $04 : SEP #$20
+  PHX : PHY
+  TAX
+  LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA
+  STX.b $04
   BRA .upload
 .cancel
   LDA.l Blade_Cursor : BEQ .clear_pending
@@ -255,8 +287,71 @@ Blade_NmiUpload:
 .clear_pending
   LDA.b #$00 : STA.l Blade_Pending : STA.l Blade_Cursor
   CLC : RTL
+
 .upload
-  PHY
+  ; M=16, X=16, DBR=$00, $04 = chr_base.
+  ; Step 1: Compute max_tiles (1..4) that fits VBlank_BudgetRem & Nmi_CustomDmaUsed.
+  JSL Blade_NmiUpload_Budget|$800000 : BCC .dispatch_mode
+  BRL .restore_none
+.dispatch_mode
+  LDA.l Blade_Resident : AND.w #$00FF : BEQ + : BRL Blade_NmiUpload_DiffBody : +
+
+  ; ---- First load (Blade_Resident == 0): stream up to $08 sequential tiles (0..47) ----
+  LDA.l Blade_Cursor : AND.w #$00FF : STA.b $06
+  LDA.w #48 : SEC : SBC.b $06 : BEQ + : BPL ++ : + BRL .complete_zero : ++
+  CMP.b $08 : BCS +
+    STA.b $08
+  +
+  ; Hoisted single TrySpend for exact batch ($08 * 120).
+  LDA.b $08 : ASL : TAX
+  LDA.l .cost_tbl|$800000,X : JSL NmiArbiter_TrySpend|$800000 : BCC +
+    BRL .restore_none
+  +
+  ; Setup DMA channel 0 once for the batch.
+  JSR .init_dma
+  ; $08 = end_word ((cursor + count) * 2), Y = cur_word (cursor * 2), $06 = pose_base.
+  LDA.b $06 : CLC : ADC.b $08 : ASL : STA.b $08
+  LDA.b $06 : ASL : TAY
+  LDA.l Blade_Pending : AND.w #$00FF : DEC A : ASL #5 : STA.b $06
+.first_loop
+  TYX
+  LDA.l .dest|$800000,X : STA.w $2116
+  CPY.w #64 : BCS .first_rim
+  TYA : LSR : CLC : ADC.b $06 : TAX
+  LDA.l Blade_Poses|$800000,X : BRA .first_dma
+.first_rim
+  TYA : SEC : SBC.w #64 : LSR : TAX
+  LDA.l Blade_Pending : AND.w #$00FF : CMP.w #11 : BCC +
+    TXA : CLC : ADC.w #16 : TAX
+  +
+  LDA.l Blade_RimIds|$800000,X
+.first_dma
+  AND.w #$00FF : ASL #5
+  JSR .fire_dma : REP #$20
+  INY #2
+  CPY.b $08 : BCC .first_loop
+  TYA : LSR : CMP.w #48 : BCS .complete_xfer
+  SEP #$20 : STA.l Blade_Cursor
+  BRA .restore_xfer
+
+.diff_setup
+  TXA : SEC : SBC.b $06 : CLC : ADC.w #32 ; A = next_cursor (1..32)
+  SEP #$20 : STA.b $08                    ; 8-bit store -> preserves $09 (hits)!
+  BRA .init_dma
+
+.diff_after_dma
+  LDA.b $08 : CMP.b #32 : BCS .complete_xfer
+  STA.l Blade_Cursor
+  BRA .restore_xfer
+
+.fire_dma
+  CLC : ADC.b $04 : STA.w $4302
+  LDA.w #32 : STA.w $4305
+  SEP #$20 : LDA.b #$01 : STA.w $420B
+  RTS
+
+.init_dma
+  SEP #$20
   LDA.l Blade_Pending : CMP.b #11 : BCS +
     LDA.b #Blade_SwiftChr>>16 : BRA ++
   + LDA.b #Blade_WaveChr>>16
@@ -264,58 +359,34 @@ Blade_NmiUpload:
   LDA.b #$80 : STA.w $2115
   REP #$20
   LDA.w #$1801 : STA.w $4300
-  LDA.l Blade_Pending : AND.w #$00FF : DEC A : ASL #5 : TAX
-  LDA.l Blade_Resident : AND.w #$00FF : BEQ .unknown
-  DEC A : ASL #5 : TAY : BRA .begin
-.unknown
-  LDY.w #640  ; sentinel row is outside both pose tables
-.begin
-  LDA.l Blade_Cursor : AND.w #$00FF : ASL : STA.b $06
-  LSR : PHA : TXA : CLC : ADC 1,S : TAX
-  TYA : CLC : ADC 1,S : TAY : PLA
-  STZ.b $08
-.loop
-  LDA.b $06 : CMP.w #64 : BCC .ordinary
-  SEC : SBC.w #64 : LSR : PHX : TAX : SEP #$20
-  LDA.l Blade_Pending : CMP.b #11 : BCC + : REP #$20 : TXA : CLC : ADC.w #16 : TAX : SEP #$20 : +
-  LDA.l Blade_RimIds,X : PLX : STA.b $08 : BRA .write
-.ordinary
-  SEP #$20
-  LDA.l Blade_Poses,X : STA.b $08
-  CPY.w #640 : BCS .write
-  PHX : TYX : CMP.l Blade_Poses,X : BNE +
-    PLX : BRA .next
-  + PLX
-.write
+  RTS
+
+.complete_xfer
+  JSR .finish_pose
+.restore_xfer
+  LDA.b #$7E : STA.w $4304
+  REP #$20 : LDA.w $0ADC : STA.w $4302
+  SEC : BRA .epilogue
+
+.complete_zero
+  JSR .finish_pose
   REP #$20
-  ; Reserve each changed tile individually (32 B DMA + loop/setup margin) for both
-  ; initial load and pose transitions so 16-22 tile spin frames never overrun VBlank.
-  LDA.w #80 : JSL NmiArbiter_TrySpend|$800000 : BCS .partial
-  LDA.b $08 : AND.w #$00FF : ASL #5 : CLC : ADC.b $04 : STA.w $4302
-  PHX : LDX.b $06 : LDA.l .dest,X : PLX : STA.w $2116
-  LDA.w #32 : STA.w $4305
-  SEP #$20 : LDA.b #$01 : STA.w $420B : STA.b $09
-.next
-  INX : INY
-  REP #$20 : INC.b $06 : INC.b $06 : LDA.b $06 : CMP.w #64 : BCS +
-  BRL .loop
-  + LDA.l Blade_Resident : AND.w #$00FF : BNE .complete
-  LDA.b $06 : CMP.w #96 : BCS .complete : BRL .loop
-.complete
+.restore_none
+  CLC
+.epilogue
+  PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04
+  PLY : PLX
+  SEP #$20 : RTL
+
+.finish_pose
   SEP #$20
   JSL Blade_SyncRim|$800000
   LDA.l Blade_Pending : STA.l Blade_Resident
   LDA.b #0 : STA.l Blade_Pending : STA.l Blade_Cursor
-  BRA .restore
-.partial
-  LDA.b $06 : LSR : SEP #$20 : STA.l Blade_Cursor
-.restore
-  LDA.b #$7E : STA.w $4304
-  REP #$20 : LDA.w $0ADC : STA.w $4302
-  SEP #$20 : PLY
-  LDA.b $09 : LSR ; carry = this NMI transferred at least one tile
-  REP #$20 : PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04 : PLX
-  SEP #$20 : RTL
+  RTS
+
+.cost_tbl
+  dw 0, 160, 320, 480
 .dest
   dw $5840,$5850,$5860,$5870,$58A0,$58B0,$58E0,$58F0
   dw $5940,$5950,$5960,$5970,$59A0,$59B0,$59E0,$59F0
@@ -569,6 +640,64 @@ Blade_SwiftTimingUpload:
 .deltaDest
   dw $5870, $58A0, $5970, $59A0, $5A70, $5AA0
   dw $5870, $58A0, $5970, $59A0, $5A70, $5AA0
+}
+
+; Pose-transition diff body for Blade_NmiUpload (same Bank $6D, FastROM $ED).
+; Entry: M=16, X=16, DBR=$00, $04 = chr_base, $08 = max_tiles (1..4).
+; Exits via BRL into Blade_NmiUpload epilogues.
+Blade_NmiUpload_DiffBody:
+{
+  LDA.l Blade_Cursor : AND.w #$00FF : CMP.w #32 : BCC + : BRL Blade_NmiUpload_complete_zero : +
+  STA.b $06
+  LDA.l Blade_Pending : AND.w #$00FF : DEC A : ASL #5
+  PHA : CLC : ADC.b $06 : TAX
+  PLA : CLC : ADC.w #32 : PHA             ; temp end_x = pending_base + 32
+  LDA.l Blade_Resident : AND.w #$00FF : DEC A : ASL #5
+  CLC : ADC.b $06 : TAY
+  PLA : STA.b $06                         ; $06 = end_x (pending_base + 32)
+  SEP #$20
+  STZ.b $09                               ; hits = 0
+  ; Switch DBR to current program bank ($ED FastROM / $6D) for tight 132 mc/tile scan.
+  PHK : PLB
+.scan
+  LDA.w Blade_Poses&$FFFF,X
+  CMP.w Blade_Poses&$FFFF,Y
+  BEQ .skip
+    XBA                                   ; B = new tile_id
+    TXA : AND.b #$1F : ASL                ; A = slot_idx * 2 (0..62)
+    REP #$20 : PHA : SEP #$20             ; push (tile_id << 8) | (slot_idx * 2)
+    INC.b $09
+    INX : INY
+    LDA.b $09 : CMP.b $08 : BCS .scan_done
+    CPX.b $06 : BCC .scan
+    BRA .scan_done
+.skip
+  INX : INY
+  CPX.b $06 : BCC .scan
+.scan_done
+  LDA.b #$00 : PHA : PLB                  ; restore DBR=$00 without popping hit words
+  LDA.b $09 : BNE + : BRL Blade_NmiUpload_complete_zero : +
+  ; Hoisted single TrySpend for exact hits ($09 * 120).
+  REP #$20
+  PHX                                     ; preserve scan end X across TrySpend/DMA
+  LDA.b $09 : AND.w #$00FF : ASL : TAX
+  LDA.l Blade_NmiUpload_cost_tbl|$800000,X : JSL NmiArbiter_TrySpend|$800000 : BCC .dma_setup
+  ; Arbiter denied (e.g. $15=1): X still holds hits*2; unwind pushed words + saved X cleanly.
+  STX.b $08 : PLX
+  TSC : CLC : ADC.b $08 : TCS
+  BRL Blade_NmiUpload_restore_none
+.dma_setup
+  PLX
+  JSR Blade_NmiUpload_diff_setup
+.dma_loop
+  PLA                                     ; lo = slot_idx*2, hi = tile_id
+  TAY
+  AND.w #$00FF : TAX
+  LDA.l Blade_NmiUpload_dest|$800000,X : STA.w $2116
+  TYA : AND.w #$FF00 : LSR #3
+  JSR Blade_NmiUpload_fire_dma
+  DEC.b $09 : BNE + : BRL Blade_NmiUpload_diff_after_dma : +
+  REP #$20 : BRA .dma_loop
 }
 Blade_SwiftTimingEnd:
 assert pc() <= $6E0000
