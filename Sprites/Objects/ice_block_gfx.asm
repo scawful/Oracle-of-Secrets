@@ -121,7 +121,11 @@ IceBlock_OverlayVram:
 
 .done
   PLB : REP #$30 : PLY : PLX : PLA : PLP
+if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+  JML Cucco_PreloadForcedBlank|$800000
+else
   RTL
+endif
 }
 
 if !ENABLE_D8_FARORE_GRAPHICS == 0

@@ -342,6 +342,65 @@ class RainTodSpritePaletteTests(unittest.TestCase):
         self.assertIn(bytes([0xC9, 0x06, 0xF0]), body)
         self.assertIn(bytes([0xC9, 0x08, 0xF0]), body)
 
+    def test_07_cucco_forced_blank_preload_visible_on_iris_open_f1(self) -> None:
+        """Entering Room $0108 / $0119 preloads 4BPP Cuccos in forced blank so F1 of Iris Open draws visible 4BPP Cuccos (0 invisible shadows!), and Spotlight Open ($10=$10, $11=$01) streams OW Cuccos."""
+        preload = self.syms["Cucco_PreloadForcedBlank"] | 0x800000
+        cucco_draw = self.syms["Cucco_Draw4BppHook"] | 0x800000
+        cucco_nmi = self.syms["Cucco_NmiUpload"] | 0x800000
+
+        for room, exp_mode in ((0x0108, 0x00), (0x0119, 0x03)):
+            with self.subTest(room=hex(room)):
+                fx = CycleSnesHarness(self.lib, self.rom, self.syms)
+                fx.put(0x0010, 0x06)   # Module06_UnderworldLoad
+                fx.put(0x0013, 0x80)   # Forced blank (INIDISP=$80)
+                fx.put(0x009B, 0x00)   # HDMA0 inactive
+                fx.put(0x001B, 0x01)   # Indoors
+                fx.put16(0x00A0, room)
+                fx.put(0x7EF3CA, 0x00)
+                fx.run_jsl(preload, a=0, x=0, y=0, db=0x02, mf=True, xf=True)
+                self.assertEqual(fx.ram[CUCCO_VRAM_STATE - 0x7E0000], 0x01, "Must be $01 before Iris Open F1")
+                self.assertEqual(fx.ram[CUCCO_LAYOUT - 0x7E0000], exp_mode)
+
+                # Simulate Iris Open F1 ($10=$10, $11=$01, brightness $0F): Cucco MUST draw visible 4BPP immediately!
+                fx.put(0x0010, 0x10)
+                fx.put(0x0011, 0x01)
+                fx.put(0x0013, 0x0F)
+                fx.put16(0x00E2, 0x0400)
+                fx.put16(0x00E8, 0x0400)
+                fx.put16(0x0090, 0x0800)
+                fx.put16(0x0092, 0x0A20)
+                for off in range(16):
+                    fx.put(0x0800 + off, 0xF0)
+                fx.put(0x0FA0, 1)
+                fx.put(0x0DD0 + 1, 0x09)
+                fx.put(0x0E20 + 1, 0x0B)
+                fx.put(0x0D10 + 1, 0x78)
+                fx.put(0x0D30 + 1, 0x04)
+                fx.put(0x0D00 + 1, 0x78)
+                fx.put(0x0D20 + 1, 0x04)
+                fx.put16(0x0FD8, 0x0478)
+                fx.put16(0x0FDA, 0x0478)
+                fx.run_jsl(cucco_draw, a=0, x=1, y=0, db=0x06, mf=True, xf=True)
+                self.assertEqual(fx.ram[0x0801], 0x78, f"Room {room:#06x} F1 Cucco MUST be visible at Y=$78, not hidden shadow!")
+                self.assertEqual(fx.ram[0x0803] & 0x0F, 0x09, "F1 Cucco must draw with 4BPP SP4 ($09)")
+
+        # OW $23 house exit during Spotlight Open ($10=$10, $11=$01): arms & streams cleanly during iris open!
+        fx_ow = CycleSnesHarness(self.lib, self.rom, self.syms)
+        fx_ow.put(0x0010, 0x10)
+        fx_ow.put(0x0011, 0x01)
+        fx_ow.put(0x0019, 0x00)
+        fx_ow.put(0x001B, 0x00)
+        fx_ow.put(0x008A, 0x23)
+        fx_ow.put(0x7EF3CA, 0x00)
+        fx_ow.run_jsl(self.syms["Cucco_EnsureVramLoaded"] | 0x800000, a=0, x=0, y=0, db=0x06, mf=True, xf=True)
+        self.assertEqual(fx_ow.ram[CUCCO_VRAM_STATE - 0x7E0000], 0x80, "Must arm during Spotlight Open $10=$10,$11=$01")
+        for _ in range(4):
+            fx_ow.put16(self.syms["NmiArbiter_Budget"] if "NmiArbiter_Budget" in self.syms else 0x7F5F20, 0x0400)
+            fx_ow.put(0x7F5F22, 0x00)
+            fx_ow.run_jsl(cucco_nmi, a=0, x=0, y=0, db=0x00, mf=True, xf=False)
+            self.assertTrue(fx_ow.cpu.c, "Must stream during Spotlight Open $10=$10,$11=$01")
+        self.assertEqual(fx_ow.ram[CUCCO_VRAM_STATE - 0x7E0000], 0x01)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

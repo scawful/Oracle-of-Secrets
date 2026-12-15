@@ -265,9 +265,11 @@ Cucco_EnsureVramLoaded:
   PHK : PLB
   SEP #$30
 
-  ; Never arm mid-transition ($11 != 0) or during vanilla incremental sprite GFX upload ($19 != 0)
-  ; so early stages cannot be overwritten by a screen-transition sprite sheet reload.
-  LDA.l $7E0011 : BNE .done
+  ; Defer during transitions ($11 != 0) EXCEPT Spotlight Open ($10 == #$10, where $11 == $01
+  ; while the iris opens and vanilla is NOT reloading sprite sheets); always defer on $19 != 0.
+  LDA.l $7E0011 : BEQ .sub_ok
+    LDA.l $7E0010 : CMP.b #$10 : BNE .done
+.sub_ok
   LDA.l $7E0019 : BNE .done
 
   JSR Cucco_IsActiveContext : BCC .done
@@ -308,10 +310,11 @@ Cat_EnsureVramLoaded:
   PHK : PLB
   SEP #$30
 
-  ; Never arm mid-transition ($11 != 0) or during vanilla incremental sprite GFX upload ($19 != 0).
-  LDA.l $7E0011 : BEQ +
-    BRL .done
-  +
+  ; Defer during transitions ($11 != 0) EXCEPT Spotlight Open ($10 == #$10); always defer on $19 != 0.
+  LDA.l $7E0011 : BEQ .cat_sub_ok
+    LDA.l $7E0010 : CMP.b #$10 : BEQ .cat_sub_ok
+      BRL .done
+.cat_sub_ok
   LDA.l $7E0019 : BEQ +
     BRL .done
   +
@@ -378,8 +381,10 @@ Cucco_NmiUpload:
 .ctx_ok
   ; Abort to $00 if vanilla incremental sprite GFX reload ($19) is active so we restart cleanly from stage 0.
   LDA.b $19 : BNE .abort_near
-  ; Defer during screen transitions/scrolls/submodules ($11 != 0) without clobbering armed state.
-  LDA.b $11 : BNE .ret_near
+  ; Defer during screen transitions/scrolls ($11 != 0) EXCEPT Spotlight Open ($10 == #$10).
+  LDA.b $11 : BEQ .sub_ok
+    LDA.b $10 : CMP.b #$10 : BNE .ret_near
+.sub_ok
   LDA.l Cucco_VramState : BPL .ret_near
 
   ; Mode 4 (OW $23 tile-carved Slot 3 cols 4..15): 4 stages (256+256+128+128 = 768 B)
@@ -489,7 +494,9 @@ Cat_NmiUpload:
 
 .ctx_ok
   LDA.b $19 : BNE .abort_near
-  LDA.b $11 : BNE .ret_near
+  LDA.b $11 : BEQ .cat_nmi_sub_ok
+    LDA.b $10 : CMP.b #$10 : BNE .ret_near
+.cat_nmi_sub_ok
   LDA.l Cat_VramState : BPL .ret_near
 
   REP #$20
@@ -916,5 +923,49 @@ Cuccos_GfxEnd:
 
 assert Cuccos_GfxEnd-Cuccos_GfxStart == $0800, "village_cuccos_4bpp.4bpp must be 2048 bytes"
 assert (Cuccos_GfxStart>>16) == ((Cuccos_GfxEnd-1)>>16), "Cuccos GFX DMA source crossed bank"
+
+; Forced-Blank Indoor Cucco Preload ($73FE00..$73FFFF tail, 512 B free after Cuccos_GfxEnd).
+; Called from IceBlock_OverlayVram tail ($028286 / $029BA7 / $0AEF48) while INIDISP=$80
+; so Room $0108 (Chicken House) and Room $0119 (Town Hall) have Cucco_VramState == $01
+; BEFORE Frame 1 of the Iris Open! Entry/Exit: any M/X, any DBR. Preserves A, X, Y, P, DBR.
+Cucco_PreloadForcedBlank:
+{
+  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  PHK : PLB
+  SEP #$30
+
+  LDA.l $7E0013 : AND.b #$80 : BEQ .done
+  LDA.l $7E009B : AND.b #$01 : BNE .done
+  LDA.l $7E001B : BEQ .done
+  JSR Cucco_IsActiveContext : BCC .done
+  TAY                                    ; Y = layout mode (0 for $0108, 3 for $0119)
+
+  LDA.b #$80 : STA.l $002115             ; VMAIN = word-inc
+  LDA.b #Cuccos_GfxStart>>16 : STA.l $004304
+  REP #$20
+  LDA.w #$1801 : STA.l $004300           ; DMA0 -> VMDATAL
+  LDA.w #Cuccos_GfxStart&$FFFF : STA.l $004302
+  CPY.b #$03 : BEQ .mode3
+    LDA.w #$5C00 : STA.l $002116         ; Mode 0 ($0108): 2,048 B -> $5C00..$5FFF
+    LDA.w #$0800 : STA.l $004305
+    BRA .kick
+.mode3
+  LDA.w #$5E00 : STA.l $002116           ; Mode 3 ($0119): 1,024 B -> $5E00..$5FFF
+  LDA.w #$0400 : STA.l $004305
+.kick
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  TYA : STA.l Cucco_LayoutMode
+  LDA.l $7E001B : STA.l Cucco_LastInd
+  LDA.l $7E00A0 : STA.l Cucco_LastArea
+  LDA.b #$01 : STA.l Cucco_VramState
+
+.done
+  REP #$30
+  PLB : PLY : PLX : PLA
+  PLP
+  RTL
+}
 assert pc() <= $740000, "Cuccos_GfxStart exceeded Bank $73 tail ($73F600..$73FFFF)"
 pullpc
