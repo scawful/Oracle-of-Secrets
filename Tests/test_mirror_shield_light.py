@@ -523,11 +523,22 @@ Test_InvokeNmiUpload_Done:
         self.assertEqual(rig.vram_word(0x1000 + 8 * 32 + 6), 0x01E9)
 
         # Bomb wall blows open ($0400 |= $0080): SourceLit flips 0->1, diagonal shaft starts strictly at src_ty=8 (row 7 stays blank!)
+        # Regression check (RoomIdx=10, PopulateBg1Buffer -> .gate_unchanged): seed Entry 1's solved bit ($02)
+        # while Entry 10 ($00B0, solved_bit=$10) is UNSOLVED and $0468=1; X must be re-derived cleanly so
+        # PopulateBg1Buffer's clobbered X=$0020 never falsely opens Entry 10's shutter!
+        rig.write(ext_labels["MirrorLight_SolvedMask"], 0x02)
+        rig.write16(0x0468, 1)
         rig.write16(0x0400, 0x0080)
         rig.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig.read(ext_labels["MirrorLight_SourceLit"]), 1)
         self.assertEqual(rig.read(ext_labels["MirrorLight_Active"]), 1)  # shaft_layer=2 accepts $EE=1
         self.assertEqual(rig.read(ext_labels["MirrorLight_NmiStage"]), 2)
+        self.assertEqual(rig.read16(0x0468), 1, "clobbered X after PopulateBg1Buffer must NOT falsely open unsolved Entry 10 shutter")
+        # Now mark Entry 10's own solved_bit ($10) and confirm .gate_unchanged re-opens $0468=1 -> 0 cleanly (>256B X16)!
+        rig.write(ext_labels["MirrorLight_SolvedMask"], 0x12)
+        rig.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig.read16(0x0468), 0, "solved Entry 10 (>256B table offset) must re-open closed shutter after intraroom scroll")
+        rig.write(0x11, 0x00)
         self.assertEqual(rig.step_nmi_stages(20), 16)  # 16x512B quarter-quadrants ($02..$07,$09..$12)
         self.assertEqual(rig.vram_word(0x1000 + 7 * 32 + 5), 0x01E9)   # row 7 above Blind window blank!
         self.assertEqual(rig.vram_word(0x1000 + 8 * 32 + 6), 0x1D32)   # !ML_DL starts at (src_tx=6, src_ty=8)

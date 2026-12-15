@@ -974,6 +974,11 @@ MirrorLight_FrameTick:
       SEP #$10
       JSR MirrorLight_DisableHdmaCh4
 .gate_unchanged
+  ; Re-derive 16-bit room table offset unconditionally (PopulateBg1Buffer clobbers X;
+  ; DisableHdmaCh4 runs after SEP #$10) so RoomIdx >= 8 (>256B) and gate transitions stay safe.
+  REP #$30
+  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #5 : TAX
+  SEP #$20
   ; Keep solved MirrorLight shutters open if vanilla intra-room quadrant scroll
   ; ($0289F8) incremented $0468 (e.g. $92 TR->BR or $93 TR->BR after solving).
   LDA.l MirrorLight_RoomTable+3, X
