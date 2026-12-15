@@ -138,6 +138,7 @@ incsrc "Sprites/Enemies/goriya.asm"
 %log_start("darknut", !LOG_SPRITES)
 if defined("WIND_TRIBE_WRAM_DEFINED")
   !CASTLE_DARKNUT_LAYOUT = 1
+  !CAPTAIN_PHANTOM_DARKNUT_ART = 1
 endif
 incsrc "Sprites/Enemies/darknut.asm"
 %log_end("darknut", !LOG_SPRITES)

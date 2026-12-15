@@ -3959,12 +3959,17 @@
               "0x0029"
             ]
           },
+          "exempt": true,
           "name": "CaptainPhantom",
-          "slot": 1,
-          "allowed_sheets": [
-            "0xBC"
-          ],
-          "note": "D3 Kalyxo Castle boss Captain's Phantom ($B9 in room $0029) draws via Royal Elite Hylian Guard Sheet $BC (spriteset 0x21 Slot 1 raw $49) until Mighty Darknut 4bpp art binds."
+          "dynamic_vram": {
+            "reads_slots": [],
+            "vram_slots": [
+              1,
+              2,
+              3
+            ]
+          },
+          "note": "D3 Kalyxo Castle boss Captain Phantom ($B9 in room $0029, spriteset 0x21 / table $61) streams Variant A Spectral Commander poses via CastleFull into $5A00-$5FFF + 256B plume into Slot 1 $5400/$5500."
         }
       ],
       "palette_row": null,

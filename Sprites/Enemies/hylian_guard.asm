@@ -151,6 +151,8 @@ HylianGuard_IsHylianSheet:
   SEP #$10
   PLX
   CMP.b #$49 : BNE .no
+  ; Yield Slot 1 ($5400/$5500) to Captain Phantom's Spectral Plume in Room $0029.
+  JSR HylianGuard_IsCaptainRoom : BCS .no
 if defined("WAYWARD_WRAM_DEFINED")
   ; Yield Slot 1 ($5400-$57FF) cleanly whenever a live Wayward Traveler ($30,
   ; or Ranch Girl $3D on OW $00) is active outdoors (live scan, never stale area cache).
@@ -491,19 +493,16 @@ HylianGuard_TryDraw:
   RTL
 }
 
-; JSL, M8/X8, preserves X and DBR. C=1 only when HylianGuard_TryDrawCore would
-; emit the guard this frame (slot-1 sheet $49 loaded and the 8-stage upload
-; finished). Captain Phantom's contact damage requires it, so an invisible
-; Captain cannot hurt Link.
-HylianGuard_DrawReady:
+; Out: C=1 when indoors in D3 Captain Phantom boss chamber (Room $0029).
+; Preserves X, Y, DBR; entry/exit M=8.
+HylianGuard_IsCaptainRoom:
 {
-  JSR HylianGuard_IsHylianSheet : BCC .no
-  LDA.l HylianGuard_VramState : CMP.b #$01 : BNE .no
-  SEC
-  RTL
-  .no
-  CLC
-  RTL
+  LDA.b $1B : BEQ .no
+  LDA.b $A0 : CMP.b #$29 : BNE .no
+  LDA.b $A1 : BNE .no
+  SEC : RTS
+.no
+  CLC : RTS
 }
 
 ; ------------------------------------------------------------------------------
@@ -944,7 +943,9 @@ HylianGuard_ArbiterStage:
 endif
 {
 if defined("NMI_ARBITER_DEFINED")
-  LDA.b $11 : ORA.b $19 : BEQ .arb_ok
+  LDA.b $11 : ORA.b $19 : BNE .arb_clear
+  JSR HylianGuard_IsCaptainRoom : BCC .arb_ok
+.arb_clear
     LDA.b #$00 : STA.l HylianGuard_VramState
     RTL
 .arb_ok

@@ -45,7 +45,7 @@
 ; =============================================================================
 
 !SPRID              = Sprite_CaptainPhantom
-!NbrTiles           = 07  ; 8 OAM slots (ready for 24x30 Mighty Darknut + shadow)
+!NbrTiles           = 08  ; 9 OAM slots (1 plume + 7 body + 1 shadow for Variant A Darknut)
 !Harmless           = 00
 !HVelocity          = 00
 !Health             = 28  ; Phase 1: 28->15 HP, Phase 2: 14->0 HP (7 slashes @ 4 dmg)
@@ -222,6 +222,11 @@ else
   PLA : STA.w SprAction, X
 endif
   .skip_draw
+if defined("CAPTAIN_PHANTOM_DARKNUT_ART")
+  ; Keep CastleFull NMI session alive across odd-frame PhaseStep blink so
+  ; Variant A palette & Slot 1 plume never release mid-blink!
+  LDA.b $1A : STA.l CastleSeen
+endif
   RTS
 }
 

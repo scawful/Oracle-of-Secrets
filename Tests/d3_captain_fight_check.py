@@ -272,6 +272,9 @@ class CaptainFixture:
         def stub_guard_draw(f: CaptainFixture) -> None:
             f.draws.append((f.spr("SprAction"), f.spr("SprMiscA"), f.spr("SprMiscC"), f.spr("SprType")))
 
+        def stub_draw_darknut(f: CaptainFixture) -> None:
+            f.draws.append((f.spr("SprAction"), f.spr("SprMiscA"), f.spr("SprMiscC"), f.spr("SprType")))
+
         def stub_draw_ready(f: CaptainFixture) -> None:
             f.cpu.c = f.draw_ready
 
@@ -348,7 +351,8 @@ class CaptainFixture:
             sym_addr(self.labels, "Sprite_CheckActive"): stub_check_active,
             sym_addr(self.labels, "Sprite_DirectionToFacePlayer"): stub_dir_to_player,
             0x05C676: stub_guard_draw,
-            sym_addr(self.labels, "HylianGuard_DrawReady"): stub_draw_ready,
+            sym_addr(self.labels, "CaptainPhantom_DrawDarknut"): stub_draw_darknut,
+            sym_addr(self.labels, "CaptainPhantom_DarknutDrawReady"): stub_draw_ready,
             sym_addr(self.labels, "Sprite_Move"): stub_move,
             sym_addr(self.labels, "Sprite_CheckTileCollision"): stub_tile_col,
             sym_addr(self.labels, "Sprite_CheckDamageToPlayer"): stub_dmg_to_player,
@@ -760,7 +764,323 @@ def run_all_checks(rom_path: Path, sym_path: Path, lakesnes_path: str | None = N
     f.close()
     assert control_failed
     out["results"]["armos_hp_48_and_control"] = {"armos_hp": armos_hp, "control": "failed as intended"}
+
+    # 7. Real 65816 CastleFull_Nmi + CaptainPhantom_DrawDarknut + HylianGuard Slot-1 Exclusion Proof
+    out["results"]["variant_a_dma_oam_and_nmi"] = run_variant_a_nmi_oam_checks(lib, rom, labels)
     return out
+
+
+class NmiHardwareFixture:
+    """Minimal 65816 PPU/DMA/OAM simulator executing REAL CastleFull_Nmi,
+    CastleFull_OrWindTribe_Nmi, CaptainPhantom_DrawDarknut, and HylianGuard_ArbiterStage."""
+
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        self.lib = lib
+        self.rom = rom
+        self.labels = labels
+        self.ram = bytearray(0x20000)
+        self.vram = bytearray(0x10000)  # 64 KB VRAM (word-addressed by $2116)
+        self.cgram = bytearray(0x200)   # 512 B CGRAM (word-indexed by $2121)
+        self.mmio = bytearray(0x6000)   # $2100..$44FF mirror
+        self.vram_addr = 0
+        self.cgram_addr = 0
+        self.dma_events: list[tuple[str, int, int, int]] = []
+        self.shadow_calls = 0
+
+        self.stubs: dict[int, object] = {
+            sym_addr(labels, "NmiArbiter_TrySpend"): lambda f: setattr(f.cpu, "c", False),
+            sym_addr(labels, "Sprite_PrepOamCoord"): self._stub_prep_oam,
+            sym_addr(labels, "Sprite_OAM_AllocateDeferToPlayer"): self._stub_alloc_oam,
+            sym_addr(labels, "Sprite_DrawShadow"): self._stub_shadow,
+            sym_addr(labels, "WindTribe_NmiUpload"): lambda f: setattr(f.cpu, "c", False),
+        }
+        self._rcb = READ_CB(self._read)
+        self._wcb = WRITE_CB(self._write)
+        self._icb = IDLE_CB(lambda _s, _w: None)
+        self.ptr = lib.cpu_init(None, self._rcb, self._wcb, self._icb)
+        self.cpu = ctypes.cast(self.ptr, ctypes.POINTER(Cpu)).contents
+
+    def close(self) -> None:
+        if self.ptr:
+            self.lib.cpu_free(self.ptr)
+            self.ptr = None
+
+    def _stub_prep_oam(self, _f) -> None:
+        self.put16(0x7E0000, 0x0080)  # screen X = 128
+        self.put16(0x7E0002, 0x0080)  # screen Y = 128
+        self.put(0x7E0005, 0x00)
+        self.cpu.c = False
+
+    def _stub_alloc_oam(self, _f) -> None:
+        self.put16(0x7E0090, 0x0800)  # OAM low table scratch at $0800
+        self.put16(0x7E0092, 0x0A20)  # OAM high table scratch at $0A20
+        for i in range(64):
+            self.ram[0x0800 + i] = 0xF0
+        for i in range(16):
+            self.ram[0x0A20 + i] = 0x00
+
+    def _stub_shadow(self, _f) -> None:
+        self.shadow_calls += 1
+
+    def get(self, addr: int) -> int:
+        if 0x7E0000 <= addr < 0x800000:
+            return self.ram[addr - 0x7E0000]
+        return 0
+
+    def put(self, addr: int, val: int) -> None:
+        val &= 0xFF
+        if 0x7E0000 <= addr < 0x800000:
+            self.ram[addr - 0x7E0000] = val
+
+    def put16(self, addr: int, val: int) -> None:
+        self.put(addr, val & 0xFF)
+        self.put(addr + 1, (val >> 8) & 0xFF)
+
+    def _read_bus(self, addr: int) -> int:
+        bank = (addr >> 16) & 0xFF
+        off = addr & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            return self.ram[addr - 0x7E0000]
+        if (bank < 0x40 or 0x80 <= bank < 0xC0) and off < 0x2000:
+            return self.ram[off]
+        if off >= 0x8000:
+            pc = snes_to_pc(addr)
+            if 0 <= pc < len(self.rom):
+                return self.rom[pc]
+        return 0
+
+    def _read(self, _snes, addr: int) -> int:
+        if addr in self.stubs or (addr & 0x7FFFFF) in self.stubs:
+            return 0x6B  # RTL
+        return self._read_bus(addr)
+
+    def _exec_dma(self, ch: int) -> None:
+        base = 0x4300 + ch * 0x10
+        mode = self.mmio[base - 0x2000]
+        bbus = self.mmio[base + 1 - 0x2000]
+        src_lo = self.mmio[base + 2 - 0x2000]
+        src_hi = self.mmio[base + 3 - 0x2000]
+        src_bk = self.mmio[base + 4 - 0x2000]
+        cnt = self.mmio[base + 5 - 0x2000] | (self.mmio[base + 6 - 0x2000] << 8)
+        if cnt == 0:
+            cnt = 0x10000
+        src = (src_bk << 16) | (src_hi << 8) | src_lo
+        if bbus == 0x22:  # CGRAM
+            dst = self.cgram_addr
+            for i in range(cnt):
+                self.cgram[(dst + i) & 0x1FF] = self._read_bus(src + i)
+            self.cgram_addr = (dst + cnt) & 0x1FF
+            self.dma_events.append(("cgram", dst, src, cnt))
+        elif bbus == 0x18:  # VRAM
+            dst_word = self.vram_addr
+            dst_byte = (dst_word * 2) & 0xFFFF
+            for i in range(cnt):
+                self.vram[(dst_byte + i) & 0xFFFF] = self._read_bus(src + i)
+            self.vram_addr = (dst_word + cnt // 2) & 0x7FFF
+            self.dma_events.append(("vram", dst_word, src, cnt))
+        # Advance source pointer just like SNES DMA
+        nxt = (src_hi << 8 | src_lo) + cnt
+        self.mmio[base + 2 - 0x2000] = nxt & 0xFF
+        self.mmio[base + 3 - 0x2000] = (nxt >> 8) & 0xFF
+
+    def _write(self, _snes, addr: int, val: int) -> None:
+        bank = (addr >> 16) & 0xFF
+        off = addr & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            self.ram[addr - 0x7E0000] = val
+            return
+        if (bank < 0x40 or 0x80 <= bank < 0xC0) and off < 0x2000:
+            self.ram[off] = val
+            return
+        if 0x2000 <= off < 0x5000:
+            self.mmio[off - 0x2000] = val
+            if off == 0x2116:
+                self.vram_addr = (self.vram_addr & 0xFF00) | val
+            elif off == 0x2117:
+                self.vram_addr = (self.vram_addr & 0x00FF) | (val << 8)
+            elif off == 0x2121:
+                self.cgram_addr = (val * 2) & 0x1FF
+            elif off == 0x420B:
+                for ch in range(8):
+                    if val & (1 << ch):
+                        self._exec_dma(ch)
+
+    def call(
+        self,
+        symbol: str,
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        x16: bool = False,
+        long_return: bool = True,
+        max_steps: int = 12000,
+    ) -> int:
+        entry = sym_addr(self.labels, symbol)
+        cpu = self.cpu
+        cpu.a = a & 0xFFFF
+        cpu.x = x & 0xFFFF
+        cpu.y = y & 0xFFFF
+        cpu.dp = 0
+        cpu.e = False
+        cpu.mf = True
+        cpu.xf = not x16
+        cpu.d = False
+        cpu.i = True
+        cpu.c = False
+        cpu.z = False
+        cpu.n = False
+        cpu.v = False
+        cpu.db = 0x00
+        cpu.k = (entry >> 16) & 0xFF
+        cpu.pc = entry & 0xFFFF
+
+        if long_return:
+            self.ram[SP] = 0x7F
+            self.ram[SP - 1] = 0x7F
+            self.ram[SP - 2] = 0xFF
+            cpu.sp = SP - 3
+            stop = SENTINEL_RTL
+        else:
+            self.ram[SP] = 0x6F
+            self.ram[SP - 1] = 0xFF
+            cpu.sp = SP - 2
+            stop = (entry & 0xFF0000) | 0x7000
+
+        for step in range(max_steps):
+            pc = (cpu.k << 16) | cpu.pc
+            if pc == stop:
+                return step
+            if pc in self.stubs:
+                self.stubs[pc](self)
+            elif (pc & 0x7FFFFF) in self.stubs:
+                self.stubs[pc & 0x7FFFFF](self)
+            self.lib.cpu_runOpcode(self.ptr)
+        raise AssertionError(f"Step cap exceeded calling {symbol} at ${cpu.k:02X}:{cpu.pc:04X}")
+
+
+def run_variant_a_nmi_oam_checks(lib, rom: bytes, labels: dict[str, int]) -> dict:
+    pal_expected = (ROOT / "Data/graphics/enemies/captain_phantom/captain_phantom_pal.bin").read_bytes()[2:32]
+    plume_expected = (ROOT / "Data/graphics/enemies/captain_phantom/captain_phantom_plume.bin").read_bytes()
+    extra_expected = (ROOT / "Data/graphics/enemies/captain_phantom/captain_phantom_extra_poses.bin").read_bytes()
+
+    f = NmiHardwareFixture(lib, rom, labels)
+    # Configure Room $0029 indoor state (spriteset 0x21 -> $0AA3=$61, Slot 3 $7EC2FF=$52)
+    f.put(0x7E0010, 0x07)  # dungeon gameplay module
+    f.put(0x7E0011, 0x00)
+    f.put(0x7E001B, 0x01)  # indoors
+    f.put(0x7EF3CA, 0x00)  # Light World
+    f.put16(0x7E00A0, 0x0029)
+    f.put(0x7E0AA3, 0x61)
+    f.put(0x7EC2FF, 0x52)
+    # Seed original OBJ0 palette mirror ($7E:C602..$C61F) for exit restore proof
+    orig_pal = bytes((0xA0 + i) & 0xFF for i in range(30))
+    for i, b in enumerate(orig_pal):
+        f.put(0x7EC602 + i, b)
+
+    # 1. CastleDarknut_IsRoom accepts $0029 ($61/$52), $0071 ($61/$52), $0070 ($41/$52), rejects $0054
+    f.call("CastleDarknut_IsRoom", long_return=True)
+    assert f.cpu.c, "CastleDarknut_IsRoom must accept Room $0029 with $0AA3=$61 & $7EC2FF=$52"
+    f.put16(0x7E00A0, 0x0054)
+    f.call("CastleDarknut_IsRoom", long_return=True)
+    assert not f.cpu.c, "CastleDarknut_IsRoom must reject Room $0054"
+    f.put16(0x7E00A0, 0x0029)
+
+    # 2. HylianGuard Slot-1 exclusion: MUST reject Room $0029 & abort stale HylianGuard_VramState
+    hg_state_addr = sym_addr(labels, "HylianGuard_VramState")
+    f.put(hg_state_addr, 0x80)
+    f.call("HylianGuard_ArbiterStage", x16=True, long_return=True)
+    assert f.get(hg_state_addr) == 0, "HylianGuard_ArbiterStage must clear state in Room $0029"
+    assert len(f.dma_events) == 0, "HylianGuard_ArbiterStage must emit 0 VRAM DMA in Room $0029"
+    f.call("HylianGuard_IsHylianSheet", long_return=False)
+    assert not f.cpu.c, "HylianGuard_IsHylianSheet must return C=0 in Room $0029"
+
+    # 3. Run CaptainPhantom_DrawDarknut + CastleFull_OrWindTribe_Nmi across room entry -> Plume + Pose 0 live!
+    wind_state = sym_addr(labels, "WindTribe_VramState")
+    nmi_used = sym_addr(labels, "Nmi_CustomDmaUsed")
+    castle_actor = sym_addr(labels, "CastleActor")
+    castle_live = sym_addr(labels, "CastleLive")
+
+    f.put(0x7E001A, 1)
+    f.put(0x7E0DA0, POSE_STALK)  # SprMiscA = 0 (Stalk)
+    f.put(0x7E0DE0, 2)           # SprMiscC = 2 (South -> Pose 0)
+    f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+    assert f.get(wind_state) == 0xFE
+    f.call("CaptainPhantom_DarknutDrawReady", x=0, long_return=True)
+    assert not f.cpu.c, "DrawReady must be False before plume + 4-stage pose DMA finish"
+
+    # VBlank 1: one-shot 30 B Variant A palette + 256 B Spectral Plume -> $5400/$5500!
+    f.put(nmi_used, 0)
+    f.call("CastleFull_OrWindTribe_Nmi", a=0xFE, x16=True, long_return=True)
+    assert f.cpu.c
+    assert f.cgram[0x102:0x120] == pal_expected, "Variant A OBJ0 palette mismatch at CGRAM $81..$8F"
+    assert f.vram[0xA800:0xA880] == plume_expected[:128], "Plume top half mismatch at VRAM $5400"
+    assert f.vram[0xAA00:0xAA80] == plume_expected[128:256], "Plume bottom half mismatch at VRAM $5500"
+    assert f.get(castle_actor) & 0x80, "PlumeUploaded bit 7 must be set after VBlank 1"
+
+    # VBlanks 2..5: 4 stages stream Pose 0 into active window -> DrawReady becomes True!
+    for frame_i in range(2, 6):
+        f.put(0x7E001A, frame_i)
+        f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+        f.put(nmi_used, 0)
+        f.call("CastleFull_OrWindTribe_Nmi", a=0xFE, x16=True, long_return=True)
+        assert f.cpu.c
+    assert not (f.get(castle_live) & 0x80), "CastleLive[0] must commit after 4 DMA stages"
+    f.call("CaptainPhantom_DarknutDrawReady", x=0, long_return=True)
+    assert f.cpu.c, "DrawReady must be True once Plume + Pose 0 are live in VRAM"
+
+    # Frame 6: Draw Pose 0 (South Stalk) -> verify Plume OAM tile (CHR $40) + 7 body tiles + Shadow!
+    f.put(0x7E001A, 6)
+    f.shadow_calls = 0
+    f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+    assert f.ram[0x0802] == 0x40, f"Expected Front Plume CHR $40 at OAM slot 0, got 0x{f.ram[0x0802]:02X}"
+    assert f.ram[0x0803] == 0x31, f"Expected OAM prop $31 (OBJ0, NT1, Pri3), got 0x{f.ram[0x0803]:02X}"
+    assert f.shadow_calls == 1
+
+    # 4. Stream Pose 14 (South Charged Lightning Guard Tell) & Pose 15 (Side Guard Tell, E flipped)
+    for pose_name, misc_a, misc_c, expect_pose, expect_flip, art_slice in (
+        ("pose14_south_guard", POSE_WINDUP, 2, 14, 0, extra_expected[:896]),
+        ("pose15_east_guard", POSE_WINDUP, 0, 15, 1, extra_expected[896:1792]),
+    ):
+        f.put(0x7E0DA0, misc_a)
+        f.put(0x7E0DE0, misc_c)
+        for step_i in range(4):
+            f.put(0x7E001A, (f.get(0x7E001A) + 1) & 0xFF)
+            f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+            f.put(nmi_used, 0)
+            f.call("CastleFull_OrWindTribe_Nmi", a=0xFE, x16=True, long_return=True)
+            assert f.cpu.c
+        live = f.get(castle_live)
+        assert ((live & 0x78) >> 3) == expect_pose, (pose_name, hex(live))
+        assert bool(live & 0x04) == bool(expect_flip), (pose_name, hex(live))
+        f.put(0x7E001A, (f.get(0x7E001A) + 1) & 0xFF)
+        f.shadow_calls = 0
+        f.call("CaptainPhantom_DrawDarknut", x=0, long_return=True)
+        # Baked guard poses omit extra plume overlay (slot 0 is body CHR >= $A0, 7 tiles total!)
+        assert f.ram[0x0802] >= 0xA0, f"{pose_name}: slot 0 must be baked body CHR, got 0x{f.ram[0x0802]:02X}"
+        assert f.ram[0x0800 + 28 + 1] == 0xF0, f"{pose_name}: must emit exactly 7 body OAM tiles"
+        assert f.shadow_calls == 1
+        # Plume VRAM at $5400/$5500 MUST remain bit-exact untouched!
+        assert f.vram[0xA800:0xA880] == plume_expected[:128]
+        assert f.vram[0xAA00:0xAA80] == plume_expected[128:256]
+
+    # 5. Room exit ($0029 -> $0039): verify automatic 30 B CGRAM restore from $7E:C602!
+    f.put16(0x7E00A0, 0x0039)
+    f.put(0x7E0015, 0x00)
+    f.put(nmi_used, 0)
+    f.call("CastleFull_OrWindTribe_Nmi", a=0xFE, x16=True, long_return=True)
+    assert f.cpu.c
+    assert f.cgram[0x102:0x120] == orig_pal, "Room exit must restore original OBJ0 palette from $7E:C602"
+    assert f.get(wind_state) == 0, "Room exit must clear WindTribe_VramState"
+    f.close()
+    return {
+        "is_room_29_and_exclusion": "ok",
+        "hylian_guard_slot1_blocked": "ok",
+        "variant_a_palette_30b_cgram81": "ok",
+        "plume_256b_vram_5400_5500": "ok",
+        "poses_0_14_15_oam_and_shadow": "ok",
+        "room_exit_palette_restore": "ok",
+    }
 
 
 class TestCaptainPhantomCpu(unittest.TestCase):
