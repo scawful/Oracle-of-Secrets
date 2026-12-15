@@ -433,19 +433,21 @@ GbcDodongo_Main:
 {
   LDA.w SprAction, X : CMP.b #$03 : BEQ .skip_combat
     JSL Sprite_CheckDamageToPlayer
-    LDA.w SprDefl, X : PHA
-    LDA.w SprHealth, X : STA.b $0D
+    LDA.w SprHealth, X : PHA ; 2,S = prev_hp (Sprite_CheckDamageFromPlayer clobbers $0D)
+    LDA.w SprDefl, X : PHA   ; 1,S = prev_defl
     JSL Sprite_CheckDamageFromPlayer
-    PLA : AND.b #$04 : BNE .armored_hit
+    PLA : AND.b #$04 : BNE .armored_hit ; preserves C
       ; Bloated stun phase: sword deals full damage!
       LDA.w SprHealth, X : BEQ .die : BMI .die
-      CMP.b $0D : BEQ .skip_combat
+      CMP.b 1, S : BEQ .pop_skip_combat
         LDA.b #$14 : STA.w SprDeath, X
         LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-        BRA .skip_combat
+      .pop_skip_combat
+      PLA
+      BRA .skip_combat
 
     .armored_hit
-    LDA.b $0D : STA.w SprHealth, X
+    PLA : STA.w SprHealth, X ; restores prev_hp while preserving C from Sprite_CheckDamageFromPlayer
     BCC .skip_combat
       ; 3 armored hits stagger/bloat Dodongo open for punish!
       LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
@@ -458,6 +460,7 @@ GbcDodongo_Main:
         LDA.b #$22 : JSL SpriteSFX_QueueSFX3WithPan
         RTS
   .die
+    PLA
     STZ.w SprHealth, X
     LDA.b #$03 : STA.w SprAction, X
     LDA.b #$20 : STA.w SprTimerA, X
@@ -611,19 +614,21 @@ GbcKholdstare_Main:
     JMP .skip_combat
   +
     JSL Sprite_CheckDamageToPlayer
-    LDA.w SprDefl, X : PHA
-    LDA.w SprHealth, X : STA.b $0D
+    LDA.w SprHealth, X : PHA ; 2,S = prev_hp (Sprite_CheckDamageFromPlayer clobbers $0D)
+    LDA.w SprDefl, X : PHA   ; 1,S = prev_defl
     JSL Sprite_CheckDamageFromPlayer
-    PLA : AND.b #$04 : BNE .shell_hit
+    PLA : AND.b #$04 : BNE .shell_hit ; preserves C
       ; Vulnerable puff: check HP
       LDA.w SprHealth, X : BEQ .die : BMI .die
-      CMP.b $0D : BEQ .skip_combat
+      CMP.b 1, S : BEQ .pop_skip_combat
         LDA.b #$14 : STA.w SprDeath, X
         LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-        BRA .skip_combat
+      .pop_skip_combat
+      PLA
+      BRA .skip_combat
 
     .shell_hit
-    LDA.b $0D : STA.w SprHealth, X
+    PLA : STA.w SprHealth, X ; restores prev_hp while preserving C from Sprite_CheckDamageFromPlayer
     BCC .skip_combat
       LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
       CMP.b #$02 : BNE +
@@ -639,6 +644,7 @@ GbcKholdstare_Main:
         LDA.b #$22 : JSL SpriteSFX_QueueSFX3WithPan
         RTS
   .die
+    PLA
     STZ.w SprHealth, X
     LDA.b #$02 : STA.w SprAction, X
     LDA.b #$24 : STA.w SprTimerA, X
@@ -747,13 +753,14 @@ GbcGleeok_Main:
 {
   LDA.w SprAction, X : BNE .dying
     JSL Sprite_CheckDamageToPlayer
-    LDA.w SprHealth, X : STA.b $0D
+    LDA.w SprHealth, X : PHA ; 1,S = prev_hp (Sprite_CheckDamageFromPlayer clobbers $0D)
     JSL Sprite_CheckDamageFromPlayer
     LDA.w SprHealth, X : BEQ .go_die : BMI .go_die
-    CMP.b $0D : BEQ +
+    CMP.b 1, S : BEQ .pop_no_hit
       LDA.b #$14 : STA.w SprDeath, X
       LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-    +
+    .pop_no_hit
+    PLA
     ; Sway left/right & periodically breathe fireballs toward Link
     LDA.b $1A : AND.b #$3F : BNE .no_fire
       LDA.b #$1C : JSL Sprite_ProjectSpeedTowardsPlayer
@@ -772,6 +779,7 @@ GbcGleeok_Main:
     JMP AbyssMiniBoss_MoveAndBounce
 
   .go_die
+    PLA
     STZ.w SprHealth, X
     LDA.b #$01 : STA.w SprAction, X
     LDA.b #$24 : STA.w SprTimerA, X
