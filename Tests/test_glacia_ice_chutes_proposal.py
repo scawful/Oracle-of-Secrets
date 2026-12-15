@@ -15,6 +15,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_post_b1_progression_and_fixes as pb1  # noqa: E402
 from test_bosses_sfx_polish import get_lakesnes_lib  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGER = ROOT / "Scripts" / "Proposals" / "stage_glacia_ice_chutes.py"
@@ -209,7 +210,7 @@ class GlaciaIceChutesTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", res.stdout)
             self.assertIsNotNone(m)
-            self.assertGreaterEqual(int(m.group(1)), 516)
+            self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR)
 
             labels = pb1.parse_wla_symbols(sym_path)
             rom_bytes = compiled_rom.read_bytes()

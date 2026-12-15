@@ -26,6 +26,7 @@ ROOT = TESTS_DIR.parent
 sys.path.insert(0, str(TESTS_DIR))
 
 import test_post_b1_progression_and_fixes as pb1  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 OOSX_HEADER_SNES = 0x68A000
@@ -610,9 +611,6 @@ def _shadow_assemble(
         raise
 
 
-# Items/all_items.asm "Bank2B Free Space" must not drop below this.
-BANK2B_FREE_FLOOR = 1388
-
 class SramFullRomCpu(pb1.FullRomCpu):
     """pb1.FullRomCpu extended with $70:0000..$70:1FFF SRAM and stop_pcs runner."""
 
@@ -778,7 +776,7 @@ class OOSXStageAExpansionTests(unittest.TestCase):
         # Bank $2B free space floor (no regression)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m)
-        # Regression floor: master beefc496 measures 1388 B free.
+        # Shared growth tripwire: Tests/bank_budgets.py.
         self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR)
 
         # Initial exit $2E keeps Ranch coordinates and $4F..$FF are clean deleted ($FFFF)

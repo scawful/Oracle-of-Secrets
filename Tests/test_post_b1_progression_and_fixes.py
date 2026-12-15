@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
 
 from d4_compiled_fight_check import Cpu  # noqa: E402
 import apply_post_b1_missing_items as proposal  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 # Shared WRAM / SRAM constants (from Core/ram.asm & Core/sram.asm)
@@ -200,9 +201,6 @@ def parse_wla_symbols(sym_path: Path) -> dict[str, int]:
             labels[name] = (int(bank_s, 16) << 16) | int(off_s, 16)
     return labels
 
-
-# Items/all_items.asm "Bank2B Free Space" must not drop below this.
-BANK2B_FREE_FLOOR = 1388
 
 class FullRomCpu:
     """Minimal 65816 execution wrapper over a compiled ROM image and symbol map."""
@@ -696,10 +694,10 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
         self.assertNotIn("WallSel_RefreshSub0EPalette", self.labels)
         self.assertNotIn("Oracle_WallSel_RefreshSub0EPalette", self.labels)
 
-        # 2. Zero Bank $2B regressions vs b7634cb6 (392 B free -> 516 B free after midframe/guards savings)
+        # 2. Zero Bank $2B regressions vs b7634cb6 (floor: Tests/bank_budgets.py)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m, f"Bank2B Free Space line missing:\n{self.build_stdout}")
-        # Regression floor: master beefc496 measures 1388 B free.
+        # Shared growth tripwire: Tests/bank_budgets.py.
         self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR, "Bank $2B free space shrank")
 
         # 3. ZScream overlap check passes against this temporary .sym. Shadow

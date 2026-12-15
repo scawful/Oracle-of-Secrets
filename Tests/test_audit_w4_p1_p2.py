@@ -39,6 +39,7 @@ from test_post_b1_progression_and_fixes import (  # noqa: E402
     parse_wla_symbols,
 )
 import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 # Shared engine & project addresses (from Core/symbols.asm & Core/sram.asm)
 INDOORS = 0x001B
@@ -335,7 +336,7 @@ class AuditW4P1P2Tests(unittest.TestCase):
         # Rebaselined 516 -> 491 on master feacf6bc1 (2026-12-15): 506 before
         # ab8202ba8 (b102 Discord ports + Zora bird pin, -66 B), +51 B from the
         # Goldstar fix 90104dda7. Rebaseline only with the consuming commit named.
-        self.assertGreaterEqual(int(m2b.group(1)), 491, "Bank $2B headroom shrank below 491 B baseline")
+        self.assertGreaterEqual(int(m2b.group(1)), BANK2B_FREE_FLOOR, "Bank $2B headroom shrank below shared floor")
 
         m5f = re.search(r"Bank5F Transition Code End:\s*([0-9A-Fa-f]+)\s*\((\d+)\s+B free\)", self.build_stdout)
         self.assertIsNotNone(m5f, self.build_stdout)

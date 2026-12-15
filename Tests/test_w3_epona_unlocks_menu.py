@@ -52,6 +52,7 @@ from build_receipt import EXCLUDED_DIRS, SOURCE_DIRS  # noqa: E402
 from check_org_overlap import extract_slices as _extract_org_slices, snes_to_lorom_pc as _snes_to_lorom_pc  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 def stage_test_build_sources(root: Path, destination: Path) -> None:
@@ -92,7 +93,7 @@ class TestBuildSourceStaging(unittest.TestCase):
 
 BANK2B_FREE_RE = re.compile(r"Bank2B Free Space:\s*(-?\d+)\s*bytes")
 RECEIPT_BANK2B_RE = re.compile(r"\$2B\s+(-?\d+)\s+B\b")
-BANK2B_MIN_FREE_BYTES = 516
+BANK2B_MIN_FREE_BYTES = BANK2B_FREE_FLOOR
 BANK2B_STREAM_START_PC = _snes_to_lorom_pc(0x2B, 0x8000)
 BANK2B_STREAM_LIMIT_PC = _snes_to_lorom_pc(0x2B, 0xE000)
 LEGACY_OW11_STATUE_TILES: tuple[tuple[int, int, int], ...] = (

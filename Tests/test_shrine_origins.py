@@ -43,6 +43,7 @@ from d4_compiled_fight_check import Cpu  # noqa: E402
 import stage_shrine_origins as staging  # noqa: E402
 import validate_custom_collision_source as vcc  # noqa: E402
 import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 # Shared WRAM / SRAM addresses (verified in Core/symbols.asm, Core/sram.asm, Core/ram.asm, Masks/all_masks.asm)
@@ -497,10 +498,10 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         return int.from_bytes(self.rom_bytes[pc : pc + n], "little")
 
     def test_bank2b_frozen_bank62_low_half_and_build_guards(self):
-        # 1. Bank $2B delta <= 0 (baseline headroom 516 bytes).
+        # 1. Bank $2B delta <= 0 (shared BANK2B_FREE_FLOOR).
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m, f"Missing Bank2B Free Space print:\n{self.build_stdout}")
-        self.assertGreaterEqual(int(m.group(1)), 516, "Bank $2B free space shrank!")
+        self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR, "Bank $2B free space shrank!")
 
         # 2. All Shrine of Origins runtime symbols stay inside $628000..$6297FF.
         origins_syms = (

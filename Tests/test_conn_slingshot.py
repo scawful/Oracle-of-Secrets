@@ -4,7 +4,7 @@
 Covers:
   1. Asset & manifest integrity: slingshot.2bpp (64 B), Yaze-editable 4bpp
      receipt/hand/pebbles payloads, tunic-invariance of SlingshotHandGfx,
-     Bank $2B 0 B delta (`516 B` free), Bank $68 `$689000..$689FFF` headroom,
+     Bank $2B 0 B delta (shared `BANK2B_FREE_FLOOR`, Tests/bank_budgets.py), Bank $68 `$689000..$689FFF` headroom,
      and ZScream/bank/org/menu validators.
   2. Compiled 65816 CPU verification (`FullRomCpu` over full Asar-built ROM):
      - Slingshot_GetActiveTier (0/1/2/3 + legacy `$7EF3C3==0` migration)
@@ -59,6 +59,7 @@ import generate_showcase_srm as gsrm  # noqa: E402
 from test_w3_epona_unlocks_menu import FullRomCpu, stage_test_build_sources  # noqa: E402
 import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 SNES_HARNESS_C = r"""
@@ -632,10 +633,10 @@ class ConnSlingshotTests(unittest.TestCase):
         # Verify Game Over $69 protection patch (f8c99b43) at $009038: STZ $0710 : RTS
         self.assertEqual(self._rom[_lorom_pc(0x009038) : _lorom_pc(0x009038) + 4], bytes((0x9C, 0x10, 0x07, 0x60)))
 
-        # Bank $2B delta MUST remain <= 0 B (>= 516 B free baseline; 578 B after colorsub reclaim)
+        # Bank $2B delta MUST remain <= 0 B (>= BANK2B_FREE_FLOOR, Tests/bank_budgets.py)
         m_2b = re.search(r"Bank2B Free Space:\s*(\d+)\s*bytes", self._build_log)
         self.assertIsNotNone(m_2b, self._build_log)
-        self.assertGreaterEqual(int(m_2b.group(1)), 516)
+        self.assertGreaterEqual(int(m_2b.group(1)), BANK2B_FREE_FLOOR)
 
         # Bank $68 bounds and overlap scripts
         self.assertGreaterEqual(self._labels["Oracle_Slingshot_CodeStart"], 0x689000)

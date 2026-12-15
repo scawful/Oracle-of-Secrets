@@ -29,6 +29,7 @@ from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 from check_org_overlap import extract_slices as _extract_org_slices  # noqa: E402
 import test_oosx_stage_a_expansion as oosx  # noqa: E402
 import test_post_b1_progression_and_fixes as pb1  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 def snes_to_pc(addr: int) -> int:
@@ -37,7 +38,7 @@ def snes_to_pc(addr: int) -> int:
 
 BANK2B_FREE_RE = re.compile(r"Bank2B Free Space:\s*(-?\d+)\s*bytes")
 RECEIPT_BANK2B_RE = re.compile(r"\$2B\s+(-?\d+)\s+B\b")
-BANK2B_MIN_FREE_BYTES = 1000
+BANK2B_MIN_FREE_BYTES = BANK2B_FREE_FLOOR
 BANK2B_STREAM_START_PC = snes_to_pc(0x2B8000)
 BANK2B_STREAM_LIMIT_PC = snes_to_pc(0x2BE000)
 _SYM_SOURCE_ANCHORS = (
@@ -269,7 +270,7 @@ class ExtendedReceiptsOOSITests(unittest.TestCase):
         self.assertEqual(base_id, 0x4C)
         self.assertEqual(count, len(self.registry["receipts"]))
 
-        # Bank $2B reclaimed headroom (> 1000 B free, well above 516 B baseline!)
+        # Bank $2B reclaimed headroom (>= BANK2B_FREE_FLOOR, Tests/bank_budgets.py)
         raw_sym = self.sym_path.read_text(encoding="utf-8", errors="ignore")
         norm_sym = _normalize_sym_source_files(raw_sym, ROOT)
         nsym = Path(self._tmp.name) / "norm.sym"

@@ -27,10 +27,14 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LAKESNES = Path("/Users/scawful/src/hobby/lakesnes")
 SCRIPTS_BUILD_DIR = REPO_ROOT / "Scripts" / "Build"
+TESTS_DIR = REPO_ROOT / "Tests"
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
 if str(SCRIPTS_BUILD_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_BUILD_DIR))
 
 from check_org_overlap import extract_slices as _extract_org_slices  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 # Controller bitmask matching lakesnes/snes/input.h
 BTN_B = 0
@@ -406,7 +410,7 @@ def read_rom24(rom: bytes, snes_addr: int) -> int:
 
 BANK2B_FREE_RE = re.compile(r"Bank2B Free Space:\s*(-?\d+)\s*bytes")
 RECEIPT_BANK2B_RE = re.compile(r"\$2B\s+(-?\d+)\s+B\b")
-BANK2B_MIN_FREE_BYTES = 516
+BANK2B_MIN_FREE_BYTES = BANK2B_FREE_FLOOR
 BANK2B_STREAM_START_PC = lorom_pc(0x2B8000)
 BANK2B_STREAM_LIMIT_PC = lorom_pc(0x2BE000)
 _SYM_SOURCE_ANCHORS = (
@@ -973,7 +977,7 @@ class TestAbyssFastRomPerf(unittest.TestCase):
         print(f"[FastROM Bus] fastMem={h.fastmem()} $00={mc_00}mc $28={mc_28}mc $A8={mc_a8}mc $E8={mc_e8}mc $EE={mc_ee}mc")
 
     def test_02_fastrom_mirrors_wram_bank2b_overlap_and_lut_parity(self) -> None:
-        # 1. Bank $2B must have 0 bytes added (>= 516 B free; colorsub reclaim frees +62 B -> 578 B)
+        # 1. Bank $2B must have 0 bytes added (>= BANK2B_FREE_FLOOR; see Tests/bank_budgets.py)
         raw_sym = self.sym_path.read_text(encoding="utf-8", errors="ignore")
         norm_sym = _normalize_sym_source_files(raw_sym, REPO_ROOT)
         nsym = Path(self.tmpdir.name) / "norm.sym"

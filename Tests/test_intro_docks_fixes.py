@@ -40,6 +40,7 @@ import scene_intent_common as sic  # noqa: E402
 import stage_intro_docks_fixes as sidf  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT / "Tests"))
 import test_oosx_stage_a_expansion as oosx_t  # noqa: E402
+from bank_budgets import BANK2B_FREE_FLOOR  # noqa: E402
 
 
 CPU_SHIM_C = r"""
@@ -257,9 +258,6 @@ void ls_get_ppu_state(LsCtx* ctx, LsPpuState* out) {
 }
 """
 
-
-# Items/all_items.asm "Bank2B Free Space" must not drop below this.
-BANK2B_FREE_FLOOR = 1388
 
 class LsPpuState(C.Structure):
     _fields_ = [
@@ -774,7 +772,7 @@ class TestIntroDocksFixes(unittest.TestCase):
     def test_01_bank_headroom_and_clean_allocations(self):
         m2b = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.log_wt)
         self.assertIsNotNone(m2b, "Missing Bank2B Free Space line")
-        # Regression floor: master beefc496 measures 1388 B free (was 516 B at 9846d8ac).
+        # Shared growth tripwire: Tests/bank_budgets.py.
         self.assertGreaterEqual(int(m2b.group(1)), BANK2B_FREE_FLOOR, "Bank $2B free space shrank")
         # Verify Bank $69 $698800..$69BFFF wasn't consumed unnecessarily (all base ROM zeros/pad)
         self.assertNotIn("Impa_ConvertFollowerGfx", self.labels_wt)
