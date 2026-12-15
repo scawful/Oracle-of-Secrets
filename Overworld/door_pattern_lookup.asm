@@ -80,21 +80,28 @@ OverworldDoor_ExitOpen:
   JML $02EF26 ; STZ $0696
 }
 
-; Wayward $23, M=16/X=16. Link can probe the arch or the open row below it
-; at the Sick Boy cottage. Both halves resolve to the registered $40 cell.
-; Only the open palette-7 door pair qualifies. FindEntrance still checks
+; Wayward $23, M=16/X=16. Link can probe the open palette-7 door row
+; ($03F6/$05F5) directly below the registered arch cell at any blue house
+; (Sick Boy $40, Tavern $42, Village Shop $46). Both halves resolve up one
+; row (-$80) to the registered left arch cell. FindEntrance still checks
 ; the intro and follower gates. A miss leaves Y unchanged.
 Wayward_CheckSickBoyDoor:
 {
-  CPY.w #$0652 : BEQ .check_open
-  CPY.w #$0654 : BEQ .check_open
-  CPY.w #$06D2 : BEQ .check_open
-  CPY.w #$06D4 : BNE .miss
-.check_open
-  LDA.l $7E26D2 : CMP.w #$03F6 : BNE .miss
-  LDA.l $7E26D4 : CMP.w #$05F5 : BNE .miss
-  LDY.w #$0652
-  SEC : RTL
+  CPY.w #$0080 : BCC .miss
+  TYX
+  LDA.l $7E2000, X
+  CMP.w #$03F6 : BEQ .left_open
+  CMP.w #$05F5 : BEQ .right_open
 .miss
   CLC : RTL
+.left_open
+  TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss
+  LDA.l $7E2002, X : CMP.w #$05F5 : BNE .miss
+  TYA : SEC : SBC.w #$0080 : TAY
+  SEC : RTL
+.right_open
+  TYA : AND.w #$007E : BEQ .miss
+  LDA.l $7E2000-2, X : CMP.w #$03F6 : BNE .miss
+  TYA : SEC : SBC.w #$0082 : TAY
+  SEC : RTL
 }

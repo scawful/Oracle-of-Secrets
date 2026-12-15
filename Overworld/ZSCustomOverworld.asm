@@ -3526,6 +3526,9 @@ CheckForChangeGraphicsTransitionLoad:
                         ; Run the modified routine that loads the buffer
                         ; and normal color ram.
                         JSL.l Palette_OverworldBgMain2|$800000
+                        ; Smooth scroll stays unblanked; schedule immediate
+                        ; CGRAM DMA so PPU never shows the outgoing MainPal.
+                        INC.b $15
 
                 .dontUpdateMain1
 
@@ -3537,10 +3540,9 @@ CheckForChangeGraphicsTransitionLoad:
 
                     SEP #$30 ; Set A, X, and Y in 8bit mode.
 
-                    ; Don't update the CRAM until later when the overlays are
-                    ; loaded so that way the BG overlays have a chance to hide
-                    ; the cracks.
-                    ;INC.b $15
+                    ; Smooth scroll does not reload mosaic overlays; commit
+                    ; updated backdrop color to CGRAM on the next VBlank.
+                    INC.b $15
                 
                 .dontUpdateBGColor1
 
