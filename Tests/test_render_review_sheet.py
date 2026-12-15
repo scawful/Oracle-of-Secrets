@@ -174,6 +174,32 @@ class RenderReviewSheet(unittest.TestCase):
         rc, _ = self.run_sheet("--room", "0x11", "--callout", "floor:1,1")
         self.assertEqual(rc, 2)
 
+    def test_change_role_is_neutral_and_reports_no_missing_height_callouts(self):
+        # A non-stair edit (Courage $33 peg swap) marks the object with `change`; no height check is
+        # attempted, so the sheet must not claim lower/upper are missing.
+        rc, manifest = self.run_sheet("--room", "0x11", "--graphics-entrance", "0x81",
+                                      "--callout", "change:19,33:peg #236 0xFD3 Orange peg -> 0xFD2 Blue peg",
+                                      "--callout", "arrival:52,45:stair to $32")
+        self.assertEqual(rc, 0)
+        self.assertEqual(manifest["callouts"]["change"]["note"], "peg #236 0xFD3 Orange peg -> 0xFD2 Blue peg")
+        self.assertEqual(manifest["missing_callouts"], [])
+        self.assertEqual(manifest["auto_check"]["status"], "NOT_MEASURED")
+        colors = set(sheet.ROLE_COLORS.values())
+        self.assertEqual(len(colors), len(sheet.ROLE_COLORS), "every role needs its own colour")
+        r, g, b = sheet.ROLE_COLORS["change"]
+        self.assertLess(max(r, g, b) - min(r, g, b), 16, "change colour is a neutral grey/white")
+
+    def test_missing_callouts_only_when_half_a_height_pair_is_given(self):
+        rc, manifest = self.run_sheet("--room", "0x11", "--callout", "lower:13,47")
+        self.assertEqual(rc, 0)
+        self.assertEqual(manifest["missing_callouts"], ["upper"])
+        rc, manifest = self.run_sheet("--room", "0x11", "--callout", "lower:13,47", "--callout", "upper:10,24")
+        self.assertEqual(manifest["missing_callouts"], [])
+        rc, manifest = self.run_sheet("--room", "0x11", "--callout", "mouth:12,37")
+        self.assertEqual(manifest["missing_callouts"], [])
+        rc, manifest = self.run_sheet("--room", "0x11")
+        self.assertEqual(manifest["missing_callouts"], [])
+
     def test_z3ed_discovery_falls_back_to_local_bin_and_errors_when_missing(self):
         fake_home = self.dir / "home"
         local_z3ed = fake_home / ".local" / "bin" / "z3ed"

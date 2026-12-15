@@ -17,7 +17,7 @@ The sheet uses the channel selected by `oracle-render which`. A bundle ROM uses 
 ## Outputs (in `--out`)
 
 - `sheet.png`: title + graphics provenance, BEFORE and AFTER at 2x with callouts
-  (lower floor, upper floor, mouth, arrival), a 12x (768px) crop per `--contact`, derived
+  (lower floor, upper floor, mouth, arrival; `change` marks any other edited object), a 12x (768px) crop per `--contact`, derived
   BG1/BG2 plane views when `.tiles.json` is given, a native panel when `--native`
   is given, the auto metric, and the reviewer's self-check sentence.
 - `manifest.json`: sha256 of every input (ROM, z3ed, PNGs, tiles), render mode,
