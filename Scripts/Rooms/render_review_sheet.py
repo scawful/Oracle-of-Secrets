@@ -35,9 +35,13 @@ except ImportError as exc:  # pragma: no cover - exercised only on a partial cop
         "or run the script from the repo checkout.")
 
 
-ROLES = ("lower", "upper", "mouth", "arrival")
+# lower/upper/mouth/arrival describe a height change (stair or ledge); "change" marks any other
+# edited object or tile (a swapped peg, a moved block) without implying a stair.
+ROLES = ("lower", "upper", "mouth", "arrival", "change")
+HEIGHT_ROLES = ("lower", "upper")
 ROLE_COLORS = {"lower": (40, 120, 255), "upper": (255, 140, 0),
-               "mouth": (230, 30, 200), "arrival": (0, 200, 90)}
+               "mouth": (230, 30, 200), "arrival": (0, 200, 90),
+               "change": (235, 235, 235)}
 TILE = 8
 ROOM_PX = 512
 CONTACT_TILES = 8          # 64 px window; zoomed until the panel reaches MIN_PANEL_PX
@@ -460,7 +464,10 @@ def build(args: argparse.Namespace) -> dict:
         callouts[role], notes[role] = (x, y, note), note
     contacts = [parse_point(s) for s in args.contact]
     manifest["callouts"] = {r: {"tile": [v[0], v[1]], "note": v[2]} for r, v in callouts.items()}
-    manifest["missing_callouts"] = [r for r in ROLES if r not in callouts]
+    # Only the height check needs a callout pair; report the missing half when exactly one is given.
+    height_given = [r for r in HEIGHT_ROLES if r in callouts]
+    manifest["missing_callouts"] = ([r for r in HEIGHT_ROLES if r not in callouts]
+                                    if len(height_given) == 1 else [])
     manifest["contacts"] = [{"name": n, "tile": [x, y], "note": note} for n, x, y, note in contacts]
 
     scale = args.scale
@@ -527,7 +534,7 @@ def build(args: argparse.Namespace) -> dict:
     if metric.get("sentence"):
         footer.append(metric["sentence"])
     footer.append("Self-check: " + manifest["self_check"])
-    if manifest["missing_callouts"] and callouts:
+    if manifest["missing_callouts"]:
         footer.append("Missing callouts: " + ", ".join(manifest["missing_callouts"]))
     width = 20 + sum(i.width for i in top) + 10 * (len(top) - 1)
     sheet = compose(rows, wrap(header, width), wrap(footer, width))
