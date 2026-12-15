@@ -1044,14 +1044,16 @@ pushpc
 org $6DD780 ; @manifest-org-bank=$6D
 ; Input: M=16, X=16, Y=entrance cell offset ($7E2000 index).
 ; Wayward Village ($23) R24 Minish Cap buildings use custom stone/timber arch
-; lintels above the standard $00FB/$00FC -> $0126/$01A9 house door pair, so the
-; arch row does not carry vanilla $00C4/$00C5 ValidDoorTypesExpanded words.
+; lintels above the standard $00FB/$00FC -> $0126/$01A9 (pal-2) and
+; $05D8/$05D9 -> $03F6/$05F5 (pal-7) house door pairs, so the arch row does not
+; carry vanilla $00C4/$00C5 ValidDoorTypesExpanded words.
 ; Match any Wayward arch cell directly above an opened house door pair
-; ($0126/$01A9 at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
+; (at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
 ; Output: C=1 with Y normalized to the entrance cell; C=0 preserves Y.
 Wayward_OpenDoorPairs:
   dw $0B06, $0BD4
   dw $0126, $01A9
+  dw $03F6, $05F5
 Wayward_OpenDoorPairs_end:
 
 Wayward_CheckR7Doors_Long:

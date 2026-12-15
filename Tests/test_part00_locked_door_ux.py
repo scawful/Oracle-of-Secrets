@@ -317,6 +317,63 @@ class Part00LockedDoorUxTests(unittest.TestCase):
                 self.assertEqual(self._get16(cpu, 0x7E2082 + arch), right_tile)
                 self.assertEqual(cpu.cpu.sp, 0x01FF)
 
+    def test_wayward_pal7_tavern_and_shop_open_and_enter_all_halves(self):
+        """E42 Tavern (45,39) and E46 Village Shop (6,41) use real $05D8/$05D9 -> $03F6/$05F5."""
+        entry = self._label("Overworld_UseEntranceEntry")
+        for label, ax, ay, arch_l, arch_r, expected_eid in (
+            ("Tavern_E42", 45, 39, 0x07F4, 0x07F9, 0x42),
+            ("VillageShop_E46", 6, 41, 0x066A, 0x07DC, 0x46),
+        ):
+            # Step 1: Closed $05D8/$05D9 at (ax, ay+1) opens to $03F6/$05F5 at GameState >= 2
+            cpu = self._cpu()
+            mpos = self._setup_closed_door(
+                cpu,
+                area=0x0023,
+                game_state=2,
+                ax=ax,
+                ay=ay + 1,
+                left_tid=0x05D8,
+                right_tid=0x05D9,
+                joy=0x08,
+            )
+            cpu.call(entry)
+            self.assertEqual(self._get16(cpu, 0x7E2000 + mpos), 0x03F6, f"{label} left must open to $03F6")
+            self.assertEqual(self._get16(cpu, 0x7E2000 + mpos + 2), 0x05F5, f"{label} right must open to $05F5")
+            self.assertEqual(cpu.get(0x012F), 0x15)
+            self.assertEqual(cpu.get(0x0014), 0x01)
+
+            # Step 2: All 4 probe cells (arch L/R + open-door row L/R) enter expected_eid;
+            # GameState=1, neutral joypad, and mismatched right half must NOT enter.
+            for row, col, gs, right_tid, joy, want in (
+                (ay, ax, 2, 0x05F5, 0x08, expected_eid),
+                (ay, ax + 1, 2, 0x05F5, 0x08, expected_eid),
+                (ay + 1, ax, 2, 0x05F5, 0x08, expected_eid),
+                (ay + 1, ax + 1, 2, 0x05F5, 0x08, expected_eid),
+                (ay, ax, 1, 0x05F5, 0x08, 0xFF),
+                (ay, ax, 2, 0x05F5, 0x00, 0xFF),
+                (ay, ax, 2, 0x0000, 0x08, 0xFF),
+            ):
+                with self.subTest(door=label, row=row, col=col, gs=gs, right=hex(right_tid), joy=joy):
+                    cpu = self._cpu()
+                    arch = self._setup_closed_door(
+                        cpu,
+                        area=0x0023,
+                        game_state=gs,
+                        ax=ax,
+                        ay=ay,
+                        left_tid=arch_l,
+                        right_tid=arch_r,
+                        joy=joy,
+                    )
+                    self._put16(cpu, 0x7E2080 + arch, 0x03F6)
+                    self._put16(cpu, 0x7E2082 + arch, right_tid)
+                    self._put16(cpu, 0x0020, row * 16 - 7)
+                    self._put16(cpu, 0x0022, col * 16 + 4)
+                    cpu.call(entry)
+                    self.assertEqual(cpu.get(0x010E), want)
+                    self.assertEqual(cpu.get(0x0010), 0x0F if want == expected_eid else 0x09)
+                    self.assertEqual(cpu.cpu.sp, 0x01FF)
+
 
 if __name__ == "__main__":
     unittest.main()
