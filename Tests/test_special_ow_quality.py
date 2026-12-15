@@ -536,6 +536,30 @@ class SpecialOverworldQualityTests(unittest.TestCase):
             _run_call(f, addr, db=0x0E)
             self.assertEqual(f.cpu.x & 0xFF, 0x02, f"OOB ${oob:02X} must clamp to $01 -> X=$02")
 
+    def test_sky_gate_farore_scroll_and_d8_return(self) -> None:
+        for label, base, bias in (
+            ("Oracle_SpecialOverworld_ReadSpriteGfxByArea", 0x7F2800, 0),
+            ("Oracle_SpecialOverworld_ReadSpecialSpriteGfx", 0x7F2900, 0x80),
+        ):
+            for area, current, expected in (
+                (0x86, 0x10, 0x10), (0x87, 0x10, 0x09), (0x88, 0x10, 0x10),
+                (0x8F, 0x10, 0x10), (0x87, 0x3E, 0x3E), (0x87, 0xFF, 1),
+                (0xB6, 0x1B, 0x32),
+            ):
+                with self.subTest(reader=label, area=area, current=current):
+                    f = self._fresh_q()
+                    index = area - bias
+                    f.put(base + index, current)
+                    f.put(0x7EFDC7, 0)
+                    _run_call(f, self.q_labels[label], x=index)
+                    self.assertEqual((f.cpu.a & 0xFF, f.cpu.x & 0xFF), (expected, index))
+                    self.assertEqual(f.get(0x7EFDC7), int(area == 0x87 and current == 0x10))
+            f = self._fresh_q()
+            f.put(base + 0x87 - bias, 0x10)
+            f.put(0x7EFDC7, 8)
+            _run_call(f, self.q_labels[label], x=0x87 - bias)
+            self.assertEqual(f.get(0x7EFDC7), 8)
+
     def test_special_overworld_read_sprite_gfx_clamps_oob_and_preserves_8e_8f(self) -> None:
         by_area = self.q_labels["Oracle_SpecialOverworld_ReadSpriteGfxByArea"]
         special = self.q_labels["Oracle_SpecialOverworld_ReadSpecialSpriteGfx"]
@@ -861,6 +885,8 @@ org $1BC983
 org $0EDD40
   RTL
 org $0FFDAA
+  RTL
+TravelDest_VisitZoraApproach:
   RTL
 
 org $358000

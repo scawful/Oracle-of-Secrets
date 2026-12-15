@@ -1,0 +1,27 @@
+{
+  "task": "agy-fos-2d-stairs-1214",
+  "room": "0x2D",
+  "room_label": "Fortress of Secrets (D9) $02D pit connector between $03D (below) and $01D Final Hallway (above)",
+  "bound_to_live_rom": {
+    "sha256": "17067644dcf4e239bf96db019dace6ec94a83ff5a511c6935a5db8bcac6c3b47",
+    "sha1": "f4e7b135a58f88f18405c591fb16e8b628541088",
+    "note": "live after the 22:22Z Windmill/Deku pass 3 promotion"
+  },
+  "header_before": {"pc": "0x1104F6", "holewarp": "0x3D", "stair1": "0x3D", "stair2": "0x1D"},
+  "header_after": {"pc": "0x1104F6", "holewarp": "0x3D", "stair1": "0x1D", "stair2": "0x3D"},
+  "changed_pc_bytes": {"0x110500": ["0x3D", "0x1D"], "0x110501": ["0x1D", "0x3D"]},
+  "result_rom_sha256": "bcdf5a14d36faea6fe89da454b79f78334a998a2f4276a815a880ae8ed197afc",
+  "result_rom_sha1": "7ac9c83e66a9b81f4ab77e200c7f3edcf813c5cf",
+  "ops_dry_run": [
+    "z3ed dungeon-set-room-property --rom=<live> --room 0x2D --property stair1 --value 0x1D --dry-run --manifest Roms/hack_manifest.json --format json",
+    "z3ed dungeon-set-room-property --rom=<live> --room 0x2D --property stair2 --value 0x3D --dry-run --manifest Roms/hack_manifest.json --format json"
+  ],
+  "ops_write": "same two commands without --dry-run, in this order; each reports changed_bytes 1",
+  "readback": [
+    "z3ed dungeon-room-header --rom=<live> --room 0x2D --format json  # stair1_room 29 ($1D), stair2_room 61 ($3D), holewarp 61",
+    "z3ed dungeon-room-diff --rom=<live> --baseline=<pre-write copy> --all --format json  # changed_rooms [\"0x2D\"], categories [\"header\"]",
+    "z3ed dungeon-design-audit --rom=<live> --rooms 0x1D,0x2D,0x3D --format json  # 0 spiral_stair_anchor_mismatch pairing warnings (was 4)"
+  ],
+  "rollback": "same two commands with --value 0x3D (stair1) and --value 0x1D (stair2)",
+  "protected": "objects, doors, sprites, chests, holewarp and every other room unchanged (room-diff --all: only 0x2D header)"
+}

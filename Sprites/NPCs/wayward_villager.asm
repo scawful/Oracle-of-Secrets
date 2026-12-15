@@ -410,6 +410,8 @@ WaywardNpc_CalcScreenXY:
 ; ==============================================================================
 WaywardNpc_EnsureAndDrawMalon:
 {
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
   SEP #$30
   ; Pack coherence: if Pack 3 (ranch_mc_cast) is already active/streaming
@@ -433,6 +435,8 @@ WaywardNpc_EnsureAndDrawMalon:
 
 WaywardNpc_EnsureAndDrawElder:
 {
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
   SEP #$30
   LDA.b #!WaywardPack_Wave2
@@ -1040,6 +1044,9 @@ Sprite_WaywardVillager_Prep:
 
 Sprite_WaywardVillager_Long:
 {
+  ; Execute Bank $34 Wayward NPC dispatch/drawers via FastROM mirror ($B4: 6 mc vs 8 mc).
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
   SEP #$30
   LDA.w SprSubtype, X
@@ -2668,6 +2675,9 @@ WaywardNpc_FaceLinkIfNear:
 ; nearest Link: the anchor moves there for this frame only and is put back after.
 Sprite_WaywardVillager_Main_Long:
 {
+  ; Execute Bank $6B Wayward AI/talk logic via FastROM mirror ($EB: 6 mc vs 8 mc; DBR=$00).
+  JML .fast_entry|$800000
+.fast_entry
   PHB
   PEA.w $0000 : PLB : PLB
 

@@ -83,6 +83,9 @@
 
 Sprite_Korok_Long:
 {
+  ; Execute Bank $30 Korok draw/AI via FastROM mirror ($B0: 6 mc vs 8 mc).
+  JML .fast_entry|$800000
+.fast_entry
   PHB : PHK : PLB
     ; Load the sheets before the first draw, and again after the world map
     ; replaced them (FixMaskPaletteOnExit clears $0AA5, world_map.asm).
@@ -199,36 +202,38 @@ Sprite_Korok_PolishMain:
     ;     - Unfound SW $81 Hide-and-Seek Korok expands radar radius to $60px.
     ;     - Otherwise (or already found) hops excitedly within $30px and chirps.
     ;   - Shy Rown (Sub 2) unmasked within 1..$30px: turn toward approaching Link.
-    JSL GetDistance8bit_Long
-    LDY.w $02B2 : CPY.b #$01 : BNE .not_deku_mask
-      PHA
-      JSR Sprite_Korok_GetCoveBit : BCC .radar_default
-      AND.l KorokCoveQuestFlags : BNE .radar_default
-        PLA
-        CMP.b #$61 : BCS .clear_excited
-        BRA .deku_excited
-      .radar_default
-      PLA
-      CMP.b #$31 : BCS .clear_excited
-      .deku_excited
-        LDA.b #$01 : STA.w SprMiscD, X
-        JSL Sprite_DirectionToFacePlayer
-        LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
-        LDA.w SprTimerD, X : BNE .done_flavor
-          PHX
-          LDA.b #$2A : JSL SpriteSFX_QueueSFX2WithPan
-          PLX
-          LDA.b #$60 : STA.w SprTimerD, X
-        .done_flavor
-        RTS
-    .not_deku_mask
+    ; Fast-skip GetDistance8bit_Long for unmasked Makar/Hollo (4/5 SW $81 Koroks).
+    LDY.w $02B2 : CPY.b #$01 : BEQ .deku_prox
       STZ.w SprMiscD, X
-      CMP.b #$00 : BEQ .use_flavor
-      CMP.b #$31 : BCS .use_flavor
       LDA.w SprSubtype, X : CMP.b #$02 : BNE .use_flavor
-        JSL Sprite_DirectionToFacePlayer
-        LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
-        RTS
+        JSL GetDistance8bit_Long
+        CMP.b #$00 : BEQ .use_flavor
+        CMP.b #$31 : BCS .use_flavor
+          JSL Sprite_DirectionToFacePlayer
+          LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
+          RTS
+    .deku_prox
+    JSL GetDistance8bit_Long
+    PHA
+    JSR Sprite_Korok_GetCoveBit : BCC .radar_default
+    AND.l KorokCoveQuestFlags : BNE .radar_default
+      PLA
+      CMP.b #$61 : BCS .clear_excited
+      BRA .deku_excited
+    .radar_default
+    PLA
+    CMP.b #$31 : BCS .clear_excited
+    .deku_excited
+      LDA.b #$01 : STA.w SprMiscD, X
+      JSL Sprite_DirectionToFacePlayer
+      LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
+      LDA.w SprTimerD, X : BNE .done_flavor
+        PHX
+        LDA.b #$2A : JSL SpriteSFX_QueueSFX2WithPan
+        PLX
+        LDA.b #$60 : STA.w SprTimerD, X
+      .done_flavor
+      RTS
     .clear_excited
       STZ.w SprMiscD, X
     .use_flavor

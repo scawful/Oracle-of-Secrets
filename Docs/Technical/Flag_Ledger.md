@@ -36,8 +36,8 @@
 | Story_IntroComplete | $7EF3D6 | $01 | TBD | TBD | Met Maku Tree (per sram.asm) | Core/sram.asm | 2026-01-23 (code) | Setter not located; Maku Tree sets bit 1, not bit 0 |
 | Story_HallOfSecrets | $7EF3D6 | $02 | MakuTree_MeetLink (Sprite_MakuTree) | TBD | Hall of Secrets unlocked | Sprites/NPCs/maku_tree.asm | 2026-01-23 (code) | Bit 1 |
 | Story_PendantQuest | $7EF3D6 | $04 | Impa_SetSpawnPointFlag | TBD | Intro progress / sanctuary | Sprites/NPCs/impa.asm | 2026-01-23 (code) | Bit 2 |
-| Story_VillageElderMet | $7EF3D6 | $10 | Sprite_VillageElder_Main | TBD | Elder met flag | Sprites/NPCs/village_elder.asm | 2026-01-23 (code) | Bit 4 |
-| Story_MasterSword | $7EF3D6 | $10 | Sprite_VillageElder_Main | TBD | Master Sword (alias) | Sprites/NPCs/village_elder.asm | 2026-01-23 (code) | Alias of bit 4 |
+| Story_VillageElderMet | $7EF3D6 | $10 | Sprite_VillageElder_Main | TBD | Elder met flag | Sprites/NPCs/village_elder.asm | 2026-12-14 (code) | Bit 4 |
+| Story_MasterSword | $7EF3D6 | $20 | Farore_Beat25Pedestal_Main_Long | never | Beat 25 Master Sword pedestal handoff | Sprites/NPCs/farore.asm | 2026-12-14 (code) | Bit 5 (separated from bit 4 VillageElderMet) |
 | Story_FortressComplete | $7EF3D6 | $80 | TBD | TBD | Final dungeon done | Core/sram.asm | 2026-01-23 (code) | Setter not located |
 | Story2_ImpaIntro | $7EF3C6 | $01 | TBD | TBD | Impa intro complete | Core/sram.asm | 2026-01-23 (code) | Setter not located |
 | Story2_SanctuaryVisit | $7EF3C6 | $02 | TBD | TBD | Sanctuary post-kidnap | Core/sram.asm | 2026-01-23 (code) | Setter not located |
@@ -67,7 +67,7 @@
 | SideQuest2_SongOfHealing | $7EF3D8 | $04 | TeachLinkSong (Sprite_MaskSalesman) | TBD | Song of Healing taught | Sprites/NPCs/mask_salesman.asm | 2026-01-23 (code) | Bit 2 |
 | SideQuest2_FortuneTeller | $7EF3D8 | $08 | TBD | TBD | Any fortune shown | Core/sram.asm; Sprites/NPCs/fortune_teller.asm | 2026-01-23 (code) | No setter found; fortune_teller.asm has no SideQuestProg2 writes |
 | SideQuest2_DekuSoulFreed | $7EF3D8 | $10 | QuiereCuracion (DekuScrub) | TBD | Main quest: Deku Scrub soul freed | Sprites/NPCs/deku_scrub.asm | 2026-01-24 (design) | Bit 4; Tail Pond (OW 0x2D); between D1 and D2; Song of Healing required |
-| SideQuest2_TingleMet | $7EF3D8 | $20 | TBD | TBD | Any map purchased | Core/sram.asm; Sprites/NPCs/tingle.asm | 2026-01-23 (code) | No setter found; Tingle uses TingleMaps bitfield instead |
+| SideQuest2_TingleMet | $7EF3D8 | $20 | Sprite_Tingle_TrackPlayer; Tingle_MapSales; Tingle_FortressSale | never | Met Tingle / any map purchased | Core/sram.asm; Sprites/NPCs/tingle.asm; Menu/menu_journal.asm | 2026-12-14 (code) | Bit 5; latched on first intro talk ($018D) and on LW/Abyss map purchases; drives Journal .q_tingle discovery hook |
 | SideQuest2_BeanstalkGrown | $7EF3D8 | $40 | MagicBean_MarkBeanstalkGrown (Sprite_BeanVendor_Prep / MagicBean_RanchFlower / MagicBean_Finished) | never | Final bean stage | Core/sram.asm; Sprites/NPCs/bean_vendor.asm; Menu/menu_journal.asm | 2026-11-18 (code + Mesen2) | Set once any bean spot reaches grown state ($3F/$7F); Spots 0-3 tracked in $7EF39B and $7EF3C0-$7EF3C2 |
 | Dream_Wisdom | $7EF410 | $01 | TBD | TBD | Dream progress (Wisdom) | Core/sram.asm | 2026-01-23 (code) | Setter not located |
 | Dream_Power | $7EF410 | $02 | TBD | TBD | Dream progress (Power) | Core/sram.asm | 2026-01-23 (code) | Setter not located |
