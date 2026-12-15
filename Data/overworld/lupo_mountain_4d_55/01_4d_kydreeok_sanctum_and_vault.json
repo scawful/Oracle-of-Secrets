@@ -1,233 +1,1469 @@
 {
-  "description": "Lupo Mountain $4D overhaul (pinned to live 2daa4b9f): transforms Kydreeok Dragon Boss Pit (0x7B -> Rm $0002) into a 6x6 pillared ancient flagstone sanctum, connects Cliff Cave (0x36 -> Rm $0010) via a 2-wide flagstone causeway with symmetric gateposts, repairs the bypassed 0x020F Power Glove Treasure Vault for Collectible (27,5), replaces all olive-cornered stump/rock clutter with clean slate-blue volcanic pines (328-331), groups lonely bushes (fixing PROP-001), and opens a dead-centered 4-wide (x=16..19) Grand Central Royal Avenue into $55's formerly dead-end Left 3-Tier Ladder Tower. 100% existing dw-lupo-fortress Tile16s, 0 outer seam changes, 0 new Tile16s.",
+  "description": "Lupo Mountain $4D Pass 2 (pinned to live 2318e2a4): addresses Justin's tile-reuse feedback by reserving golden flagstone (0x0190) strictly for the 12-tile Kydreeok Boss Pit (0x7B) focal rim, replacing dome-tree spam with compact 0x21B volcanic boulder cairns, crisp warm packed-dirt mountain trails (0xAE5), paired alpine shrubs (0x036), and a framed smooth-slate altar (0x09E..0x0C6) for Collectible (27,5) inside the repaired 0x020F Power Glove Vault. 100% native existing Tile16s, 0 new Tile16s, 0 outer seam edits.",
   "changes": [
-    {"map": "0x4D", "x": 0,  "y": 2,  "before": "0x0320", "after": "0x0329", "note": "NW slate pine replacing olive-cornered stump"},
-    {"map": "0x4D", "x": 1,  "y": 2,  "before": "0x0321", "after": "0x0328", "note": "NW slate pine replacing olive-cornered stump"},
-    {"map": "0x4D", "x": 0,  "y": 3,  "before": "0x031B", "after": "0x0330", "note": "NW slate pine trunk"},
-    {"map": "0x4D", "x": 1,  "y": 3,  "before": "0x031C", "after": "0x0331", "note": "NW slate pine trunk"},
-
-    {"map": "0x4D", "x": 12, "y": 2,  "before": "0x0307", "after": "0x0329", "note": "Seal 2-tile Power Glove vault bypass at (13,2..3) with slate pine"},
-    {"map": "0x4D", "x": 13, "y": 2,  "before": "0x0307", "after": "0x0328", "note": "Seal 2-tile Power Glove vault bypass at (13,2..3) with slate pine"},
-    {"map": "0x4D", "x": 12, "y": 3,  "before": "0x0307", "after": "0x0330", "note": "Seal 2-tile Power Glove vault bypass trunk"},
-    {"map": "0x4D", "x": 13, "y": 3,  "before": "0x0307", "after": "0x0331", "note": "Seal 2-tile Power Glove vault bypass trunk"},
-
-    {"map": "0x4D", "x": 16, "y": 2,  "before": "0x0320", "after": "0x0329", "note": "Vault NW slate pine"},
-    {"map": "0x4D", "x": 17, "y": 2,  "before": "0x0321", "after": "0x0328", "note": "Vault NW slate pine"},
-    {"map": "0x4D", "x": 16, "y": 3,  "before": "0x031B", "after": "0x0330", "note": "Vault NW slate pine trunk"},
-    {"map": "0x4D", "x": 17, "y": 3,  "before": "0x031C", "after": "0x0331", "note": "Vault NW slate pine trunk"},
-
-    {"map": "0x4D", "x": 26, "y": 2,  "before": "0x0506", "after": "0x0307", "note": "Clear stray olive-cornered rock in Treasure Vault"},
-    {"map": "0x4D", "x": 28, "y": 2,  "before": "0x0307", "after": "0x0329", "note": "Vault NE framing slate pine"},
-    {"map": "0x4D", "x": 29, "y": 2,  "before": "0x0307", "after": "0x0328", "note": "Vault NE framing slate pine"},
-    {"map": "0x4D", "x": 27, "y": 3,  "before": "0x0320", "after": "0x0307", "note": "Clear olive-cornered stump above Collectible (27,5)"},
-    {"map": "0x4D", "x": 28, "y": 3,  "before": "0x0321", "after": "0x0330", "note": "Vault NE framing slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 3,  "before": "0x0307", "after": "0x0331", "note": "Vault NE framing slate pine trunk"},
-    {"map": "0x4D", "x": 27, "y": 4,  "before": "0x031B", "after": "0x0190", "note": "Treasure Vault shrine dais N"},
-    {"map": "0x4D", "x": 28, "y": 4,  "before": "0x031C", "after": "0x0190", "note": "Treasure Vault shrine dais NE"},
-
-    {"map": "0x4D", "x": 4,  "y": 4,  "before": "0x0320", "after": "0x0329", "note": "Upper ridge W slate pine grove"},
-    {"map": "0x4D", "x": 5,  "y": 4,  "before": "0x0321", "after": "0x0328", "note": "Upper ridge W slate pine grove"},
-    {"map": "0x4D", "x": 4,  "y": 5,  "before": "0x031B", "after": "0x0330", "note": "Upper ridge W slate pine trunk"},
-    {"map": "0x4D", "x": 5,  "y": 5,  "before": "0x031C", "after": "0x0331", "note": "Upper ridge W slate pine trunk"},
-    {"map": "0x4D", "x": 6,  "y": 4,  "before": "0x0506", "after": "0x0329", "note": "Replace olive-cornered rock wall with slate pine"},
-    {"map": "0x4D", "x": 7,  "y": 4,  "before": "0x0506", "after": "0x0328", "note": "Replace olive-cornered rock wall with slate pine"},
-    {"map": "0x4D", "x": 6,  "y": 5,  "before": "0x0506", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 7,  "y": 5,  "before": "0x0506", "after": "0x0331", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 8,  "y": 4,  "before": "0x0506", "after": "0x0307", "note": "Open clean ridge pass"},
-    {"map": "0x4D", "x": 9,  "y": 4,  "before": "0x0506", "after": "0x0307", "note": "Open clean ridge pass"},
-    {"map": "0x4D", "x": 10, "y": 4,  "before": "0x0506", "after": "0x0307", "note": "Open clean ridge pass"},
-    {"map": "0x4D", "x": 9,  "y": 5,  "before": "0x0506", "after": "0x0307", "note": "Open clean ridge pass"},
-    {"map": "0x4D", "x": 10, "y": 5,  "before": "0x0506", "after": "0x0307", "note": "Open clean ridge pass"},
-    {"map": "0x4D", "x": 11, "y": 4,  "before": "0x0320", "after": "0x0329", "note": "Slate pine W of Vault wall"},
-    {"map": "0x4D", "x": 12, "y": 4,  "before": "0x0321", "after": "0x0328", "note": "Slate pine W of Vault wall"},
-    {"map": "0x4D", "x": 11, "y": 5,  "before": "0x031B", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 12, "y": 5,  "before": "0x031C", "after": "0x0331", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 14, "y": 4,  "before": "0x0320", "after": "0x0329", "note": "Vault inner slate pine"},
-    {"map": "0x4D", "x": 15, "y": 4,  "before": "0x0321", "after": "0x0328", "note": "Vault inner slate pine"},
-    {"map": "0x4D", "x": 14, "y": 5,  "before": "0x031B", "after": "0x0330", "note": "Vault inner slate pine trunk"},
-    {"map": "0x4D", "x": 15, "y": 5,  "before": "0x031C", "after": "0x0331", "note": "Vault inner slate pine trunk"},
-
-    {"map": "0x4D", "x": 26, "y": 4,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais NW"},
-    {"map": "0x4D", "x": 26, "y": 5,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais W"},
-    {"map": "0x4D", "x": 27, "y": 5,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais center (Collectible 27,5 walkable)"},
-    {"map": "0x4D", "x": 28, "y": 5,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais E"},
-    {"map": "0x4D", "x": 21, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Flagstone walk from 0x20F Power Glove Gate to Vault Dais"},
-    {"map": "0x4D", "x": 22, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Flagstone walk from 0x20F Power Glove Gate to Vault Dais"},
-    {"map": "0x4D", "x": 23, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Flagstone walk to Vault Dais"},
-    {"map": "0x4D", "x": 24, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Flagstone walk to Vault Dais"},
-    {"map": "0x4D", "x": 25, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Flagstone walk to Vault Dais"},
-    {"map": "0x4D", "x": 26, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais SW"},
-    {"map": "0x4D", "x": 27, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais S"},
-    {"map": "0x4D", "x": 28, "y": 6,  "before": "0x0307", "after": "0x0190", "note": "Treasure Vault shrine dais SE"},
-
-    {"map": "0x4D", "x": 4,  "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Remove redundant west prison-fence stub"},
-    {"map": "0x4D", "x": 5,  "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Remove redundant west prison-fence stub"},
-    {"map": "0x4D", "x": 6,  "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Remove redundant west prison-fence stub"},
-    {"map": "0x4D", "x": 10, "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Open west ridge approach cleanly up to Vault gatehouse"},
-    {"map": "0x4D", "x": 11, "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Open west ridge approach cleanly up to Vault gatehouse"},
-    {"map": "0x4D", "x": 12, "y": 7,  "before": "0x0441", "after": "0x0307", "note": "Open west ridge approach cleanly up to Vault gatehouse"},
-    {"map": "0x4D", "x": 20, "y": 7,  "before": "0x0441", "after": "0x06A0", "note": "Tall ruin gatepost framing W side of 0x20F Power Glove Gate"},
-    {"map": "0x4D", "x": 23, "y": 7,  "before": "0x0441", "after": "0x06A0", "note": "Tall ruin gatepost framing E side of 0x20F Power Glove Gate"},
-    {"map": "0x4D", "x": 20, "y": 8,  "before": "0x0307", "after": "0x0190", "note": "Flagstone approach pad before Power Glove Gate"},
-    {"map": "0x4D", "x": 21, "y": 8,  "before": "0x0307", "after": "0x0190", "note": "Flagstone approach pad before Power Glove Gate"},
-    {"map": "0x4D", "x": 22, "y": 8,  "before": "0x0307", "after": "0x0190", "note": "Flagstone approach pad before Power Glove Gate"},
-    {"map": "0x4D", "x": 23, "y": 8,  "before": "0x0307", "after": "0x0190", "note": "Flagstone approach pad before Power Glove Gate"},
-
-    {"map": "0x4D", "x": 21, "y": 11, "before": "0x0320", "after": "0x0329", "note": "Cliff overlook slate pine replacing olive-cornered stump"},
-    {"map": "0x4D", "x": 22, "y": 11, "before": "0x0321", "after": "0x0328", "note": "Cliff overlook slate pine replacing olive-cornered stump"},
-    {"map": "0x4D", "x": 21, "y": 12, "before": "0x031B", "after": "0x0330", "note": "Cliff overlook slate pine trunk"},
-    {"map": "0x4D", "x": 22, "y": 12, "before": "0x031C", "after": "0x0331", "note": "Cliff overlook slate pine trunk"},
-
-    {"map": "0x4D", "x": 11, "y": 17, "before": "0x0341", "after": "0x0036", "note": "Pair cave-mouth bush (12,17) into 2-bush cluster (fixes PROP-001)"},
-    {"map": "0x4D", "x": 14, "y": 16, "before": "0x032B", "after": "0x0190", "note": "Ancient flagstone threshold outside Cave 0x36 (Rm $010)"},
-    {"map": "0x4D", "x": 15, "y": 16, "before": "0x032B", "after": "0x0190", "note": "Ancient flagstone threshold outside Cave 0x36"},
-    {"map": "0x4D", "x": 14, "y": 17, "before": "0x0172", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 15, "y": 17, "before": "0x0172", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 17, "y": 17, "before": "0x02FE", "after": "0x0036", "note": "Pair cave-mouth bush (16,17) into 2-bush cluster (fixes PROP-001)"},
-    {"map": "0x4D", "x": 14, "y": 18, "before": "0x0305", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 15, "y": 18, "before": "0x0305", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 13, "y": 19, "before": "0x0441", "after": "0x06A0", "note": "Symmetric cave gatepost W"},
-    {"map": "0x4D", "x": 14, "y": 19, "before": "0x0307", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 15, "y": 19, "before": "0x0307", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 16, "y": 19, "before": "0x0441", "after": "0x06A0", "note": "Symmetric cave gatepost E"},
-    {"map": "0x4D", "x": 17, "y": 19, "before": "0x0441", "after": "0x0307", "note": "Remove asymmetric extra fence post"},
-
-    {"map": "0x4D", "x": 26, "y": 16, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rock clutter in E alcove"},
-    {"map": "0x4D", "x": 27, "y": 16, "before": "0x0506", "after": "0x0329", "note": "E alcove slate pine"},
-    {"map": "0x4D", "x": 28, "y": 16, "before": "0x0506", "after": "0x0328", "note": "E alcove slate pine"},
-    {"map": "0x4D", "x": 29, "y": 16, "before": "0x0506", "after": "0x0329", "note": "E alcove slate pine"},
-    {"map": "0x4D", "x": 30, "y": 16, "before": "0x0506", "after": "0x0328", "note": "E alcove slate pine"},
-    {"map": "0x4D", "x": 26, "y": 17, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rock clutter"},
-    {"map": "0x4D", "x": 27, "y": 17, "before": "0x0506", "after": "0x0330", "note": "E alcove slate pine trunk"},
-    {"map": "0x4D", "x": 28, "y": 17, "before": "0x0307", "after": "0x0331", "note": "E alcove slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 17, "before": "0x0506", "after": "0x0330", "note": "E alcove slate pine trunk"},
-    {"map": "0x4D", "x": 30, "y": 17, "before": "0x0506", "after": "0x0331", "note": "E alcove slate pine trunk"},
-    {"map": "0x4D", "x": 26, "y": 18, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rock clutter"},
-    {"map": "0x4D", "x": 30, "y": 18, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rock clutter"},
-
-    {"map": "0x4D", "x": 14, "y": 20, "before": "0x0307", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 15, "y": 20, "before": "0x0307", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 19, "y": 20, "before": "0x0320", "after": "0x0329", "note": "Clean slate pine flanking N Sanctum"},
-    {"map": "0x4D", "x": 20, "y": 20, "before": "0x0321", "after": "0x0328", "note": "Clean slate pine flanking N Sanctum"},
-    {"map": "0x4D", "x": 19, "y": 21, "before": "0x031B", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 20, "y": 21, "before": "0x031C", "after": "0x0331", "note": "Slate pine trunk"},
-
-    {"map": "0x4D", "x": 14, "y": 21, "before": "0x0307", "after": "0x0190", "note": "Cave-to-Sanctum flagstone causeway"},
-    {"map": "0x4D", "x": 15, "y": 21, "before": "0x0320", "after": "0x0190", "note": "Clear olive-cornered stump blocking Sanctum north causeway"},
-    {"map": "0x4D", "x": 16, "y": 21, "before": "0x0321", "after": "0x0190", "note": "Join Cave causeway cleanly into Kydreeok Sanctum"},
-    {"map": "0x4D", "x": 17, "y": 21, "before": "0x0307", "after": "0x0190", "note": "Join Cave causeway cleanly into Kydreeok Sanctum"},
-    {"map": "0x4D", "x": 18, "y": 21, "before": "0x0307", "after": "0x0190", "note": "Join Cave causeway cleanly into Kydreeok Sanctum"},
-    {"map": "0x4D", "x": 15, "y": 22, "before": "0x031B", "after": "0x0307", "note": "Clear stump trunk"},
-    {"map": "0x4D", "x": 16, "y": 22, "before": "0x031C", "after": "0x0190", "note": "Sanctum N approach flagstone"},
-    {"map": "0x4D", "x": 17, "y": 22, "before": "0x0307", "after": "0x0190", "note": "Sanctum N approach flagstone"},
-    {"map": "0x4D", "x": 18, "y": 22, "before": "0x0307", "after": "0x0190", "note": "Sanctum N approach flagstone"},
-    {"map": "0x4D", "x": 19, "y": 22, "before": "0x0307", "after": "0x0190", "note": "Sanctum N approach flagstone"},
-
-    {"map": "0x4D", "x": 28, "y": 21, "before": "0x0320", "after": "0x0329", "note": "E ridge slate pine replacing olive-cornered stump"},
-    {"map": "0x4D", "x": 29, "y": 21, "before": "0x0321", "after": "0x0328", "note": "E ridge slate pine"},
-    {"map": "0x4D", "x": 28, "y": 22, "before": "0x031B", "after": "0x0330", "note": "E ridge slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 22, "before": "0x031C", "after": "0x0331", "note": "E ridge slate pine trunk"},
-    {"map": "0x4D", "x": 28, "y": 24, "before": "0x0320", "after": "0x0329", "note": "E ridge slate pine"},
-    {"map": "0x4D", "x": 29, "y": 24, "before": "0x0321", "after": "0x0328", "note": "E ridge slate pine"},
-    {"map": "0x4D", "x": 28, "y": 25, "before": "0x031B", "after": "0x0330", "note": "E ridge slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 25, "before": "0x031C", "after": "0x0331", "note": "E ridge slate pine trunk"},
-    {"map": "0x4D", "x": 28, "y": 27, "before": "0x0320", "after": "0x0329", "note": "E ridge slate pine"},
-    {"map": "0x4D", "x": 29, "y": 27, "before": "0x0321", "after": "0x0328", "note": "E ridge slate pine"},
-    {"map": "0x4D", "x": 28, "y": 28, "before": "0x031B", "after": "0x0330", "note": "E ridge slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 28, "before": "0x031C", "after": "0x0331", "note": "E ridge slate pine trunk"},
-
-    {"map": "0x4D", "x": 15, "y": 23, "before": "0x0307", "after": "0x06A0", "note": "Kydreeok Dragon Sanctum NW ritual pillar"},
-    {"map": "0x4D", "x": 16, "y": 23, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Dragon Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 17, "y": 23, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Dragon Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 18, "y": 23, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Dragon Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 19, "y": 23, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Dragon Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 20, "y": 23, "before": "0x0307", "after": "0x06A0", "note": "Kydreeok Dragon Sanctum NE ritual pillar"},
-
-    {"map": "0x4D", "x": 15, "y": 24, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 16, "y": 24, "before": "0x0506", "after": "0x0190", "note": "Replace olive-cornered rock at Pit NW with flagstone"},
-    {"map": "0x4D", "x": 17, "y": 24, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone rim N of Pit"},
-    {"map": "0x4D", "x": 18, "y": 24, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone rim N of Pit"},
-    {"map": "0x4D", "x": 19, "y": 24, "before": "0x0506", "after": "0x0190", "note": "Replace olive-cornered rock at Pit NE with flagstone"},
-    {"map": "0x4D", "x": 20, "y": 24, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone arena"},
-
-    {"map": "0x4D", "x": 15, "y": 25, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone W of Pit"},
-    {"map": "0x4D", "x": 16, "y": 25, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone W of Pit"},
-    {"map": "0x4D", "x": 19, "y": 25, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone E of Pit"},
-    {"map": "0x4D", "x": 20, "y": 25, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone E of Pit"},
-
-    {"map": "0x4D", "x": 15, "y": 26, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone W of Pit"},
-    {"map": "0x4D", "x": 16, "y": 26, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone W of Pit"},
-    {"map": "0x4D", "x": 19, "y": 26, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone E of Pit"},
-    {"map": "0x4D", "x": 20, "y": 26, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone E of Pit"},
-
-    {"map": "0x4D", "x": 15, "y": 27, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone arena"},
-    {"map": "0x4D", "x": 16, "y": 27, "before": "0x0506", "after": "0x0190", "note": "Replace olive-cornered rock at Pit SW with flagstone"},
-    {"map": "0x4D", "x": 17, "y": 27, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone rim S of Pit"},
-    {"map": "0x4D", "x": 18, "y": 27, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone rim S of Pit"},
-    {"map": "0x4D", "x": 19, "y": 27, "before": "0x0506", "after": "0x0190", "note": "Replace olive-cornered rock at Pit SE with flagstone"},
-    {"map": "0x4D", "x": 20, "y": 27, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum flagstone arena"},
-
-    {"map": "0x4D", "x": 15, "y": 28, "before": "0x0307", "after": "0x06A0", "note": "Kydreeok Dragon Sanctum SW ritual pillar"},
-    {"map": "0x4D", "x": 16, "y": 28, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum S grand stairs"},
-    {"map": "0x4D", "x": 17, "y": 28, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum S grand stairs"},
-    {"map": "0x4D", "x": 18, "y": 28, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum S grand stairs"},
-    {"map": "0x4D", "x": 19, "y": 28, "before": "0x0307", "after": "0x0190", "note": "Kydreeok Sanctum S grand stairs"},
-    {"map": "0x4D", "x": 20, "y": 28, "before": "0x0307", "after": "0x06A0", "note": "Kydreeok Dragon Sanctum SE ritual pillar"},
-
-    {"map": "0x4D", "x": 11, "y": 24, "before": "0x0172", "after": "0x0036", "note": "Group W moss bush (10,24) into 2-bush cluster (fixes PROP-001)"},
-    {"map": "0x4D", "x": 13, "y": 24, "before": "0x0036", "after": "0x0172", "note": "Remove lonely symmetric twin bush"},
-    {"map": "0x4D", "x": 23, "y": 23, "before": "0x0172", "after": "0x0036", "note": "Group E moss bush (22,23) into 2-bush cluster (fixes PROP-001)"},
-    {"map": "0x4D", "x": 25, "y": 23, "before": "0x0036", "after": "0x0172", "note": "Remove lonely symmetric twin bush"},
-
-    {"map": "0x4D", "x": 25, "y": 28, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rocks on SE ascent road"},
-    {"map": "0x4D", "x": 26, "y": 28, "before": "0x0506", "after": "0x0307", "note": "Clear olive-cornered rocks on SE ascent road"},
-
-    {"map": "0x4D", "x": 7,  "y": 29, "before": "0x0320", "after": "0x0329", "note": "S border slate pine grove"},
-    {"map": "0x4D", "x": 8,  "y": 29, "before": "0x0321", "after": "0x0328", "note": "S border slate pine grove"},
-    {"map": "0x4D", "x": 9,  "y": 29, "before": "0x0320", "after": "0x0329", "note": "S border slate pine grove"},
-    {"map": "0x4D", "x": 10, "y": 29, "before": "0x0321", "after": "0x0328", "note": "S border slate pine grove"},
-    {"map": "0x4D", "x": 7,  "y": 30, "before": "0x031B", "after": "0x0330", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 8,  "y": 30, "before": "0x031C", "after": "0x0331", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 9,  "y": 30, "before": "0x031B", "after": "0x0330", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 10, "y": 30, "before": "0x031C", "after": "0x0331", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 11, "y": 30, "before": "0x0320", "after": "0x0329", "note": "S border slate pine flanking Grand Central Pass W"},
-    {"map": "0x4D", "x": 12, "y": 30, "before": "0x0321", "after": "0x0328", "note": "S border slate pine flanking Grand Central Pass W"},
-    {"map": "0x4D", "x": 13, "y": 30, "before": "0x0320", "after": "0x0329", "note": "S border slate pine flanking Grand Central Pass W"},
-    {"map": "0x4D", "x": 14, "y": 30, "before": "0x0321", "after": "0x0328", "note": "S border slate pine flanking Grand Central Pass W"},
-    {"map": "0x4D", "x": 11, "y": 31, "before": "0x031B", "after": "0x0330", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 12, "y": 31, "before": "0x031C", "after": "0x0331", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 13, "y": 31, "before": "0x031B", "after": "0x0330", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 14, "y": 31, "before": "0x031C", "after": "0x0331", "note": "S border slate pine trunk"},
-    {"map": "0x4D", "x": 7,  "y": 31, "before": "0x0320", "after": "0x0329", "note": "S seam slate pine top (matches $55 y=0)"},
-    {"map": "0x4D", "x": 8,  "y": 31, "before": "0x0321", "after": "0x0328", "note": "S seam slate pine top (matches $55 y=0)"},
-    {"map": "0x4D", "x": 9,  "y": 31, "before": "0x0320", "after": "0x0329", "note": "S seam slate pine top (matches $55 y=0)"},
-    {"map": "0x4D", "x": 10, "y": 31, "before": "0x0321", "after": "0x0328", "note": "S seam slate pine top (matches $55 y=0)"},
-
-    {"map": "0x4D", "x": 15, "y": 31, "before": "0x0506", "after": "0x0307", "note": "Open Grand Central Pass W shoulder"},
-    {"map": "0x4D", "x": 16, "y": 29, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone (centered on Pit x=17..18)"},
-    {"map": "0x4D", "x": 17, "y": 29, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 18, "y": 29, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 19, "y": 29, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 16, "y": 30, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 17, "y": 30, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 18, "y": 30, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 19, "y": 30, "before": "0x0307", "after": "0x0190", "note": "Grand Central Royal Avenue flagstone"},
-    {"map": "0x4D", "x": 16, "y": 31, "before": "0x0320", "after": "0x0190", "note": "Grand Central Royal Avenue seam-matched flagstone into $55 (fixes dead-end tower)"},
-    {"map": "0x4D", "x": 17, "y": 31, "before": "0x0321", "after": "0x0190", "note": "Grand Central Royal Avenue seam-matched flagstone into $55"},
-    {"map": "0x4D", "x": 18, "y": 31, "before": "0x0692", "after": "0x0190", "note": "Remove dead-end fence post; seam-matched flagstone into $55"},
-    {"map": "0x4D", "x": 19, "y": 31, "before": "0x0320", "after": "0x0190", "note": "Grand Central Royal Avenue seam-matched flagstone into $55"},
-
-    {"map": "0x4D", "x": 20, "y": 30, "before": "0x0307", "after": "0x0329", "note": "Double slate pine flanking Royal Avenue E (mirrors x=11..14 W)"},
-    {"map": "0x4D", "x": 21, "y": 30, "before": "0x0307", "after": "0x0328", "note": "Double slate pine flanking Royal Avenue E"},
-    {"map": "0x4D", "x": 20, "y": 31, "before": "0x0321", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 21, "y": 31, "before": "0x0506", "after": "0x0331", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 22, "y": 30, "before": "0x0320", "after": "0x0329", "note": "Slate pine flanking East Pass W"},
-    {"map": "0x4D", "x": 23, "y": 30, "before": "0x0321", "after": "0x0328", "note": "Slate pine flanking East Pass W"},
-    {"map": "0x4D", "x": 22, "y": 31, "before": "0x031B", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 23, "y": 31, "before": "0x031C", "after": "0x0331", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 29, "y": 30, "before": "0x0320", "after": "0x0329", "note": "Slate pine flanking East Pass E"},
-    {"map": "0x4D", "x": 30, "y": 30, "before": "0x0321", "after": "0x0328", "note": "Slate pine flanking East Pass E"},
-    {"map": "0x4D", "x": 29, "y": 31, "before": "0x031B", "after": "0x0330", "note": "Slate pine trunk"},
-    {"map": "0x4D", "x": 30, "y": 31, "before": "0x031C", "after": "0x0331", "note": "Slate pine trunk"}
+    {
+      "map": "0x4D",
+      "x": 0,
+      "y": 2,
+      "before": "0x0320",
+      "after": "0x0329",
+      "note": "NW upper ridge pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 1,
+      "y": 2,
+      "before": "0x0321",
+      "after": "0x0328",
+      "note": "NW upper ridge pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 2,
+      "before": "0x0307",
+      "after": "0x0329",
+      "note": "Seal Power Glove Vault bypass with pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 2,
+      "before": "0x0307",
+      "after": "0x0328",
+      "note": "Seal Power Glove Vault bypass with pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 2,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump on upper vault rim"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 2,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear olive stump on upper vault rim"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 2,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 2,
+      "before": "0x0307",
+      "after": "0x021B",
+      "note": "NE vault corner volcanic boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 0,
+      "y": 3,
+      "before": "0x031B",
+      "after": "0x0330",
+      "note": "NW upper ridge pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 1,
+      "y": 3,
+      "before": "0x031C",
+      "after": "0x0331",
+      "note": "NW upper ridge pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 3,
+      "before": "0x0307",
+      "after": "0x0330",
+      "note": "Seal Power Glove Vault bypass with pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 3,
+      "before": "0x0307",
+      "after": "0x0331",
+      "note": "Seal Power Glove Vault bypass with pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 3,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump on upper vault rim"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 3,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump on upper vault rim"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 3,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump at treasure dais"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 3,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear olive stump at treasure dais"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 3,
+      "before": "0x062A",
+      "after": "0x021B",
+      "note": "NE vault corner volcanic boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 4,
+      "y": 4,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 5,
+      "y": 4,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "Upper ridge volcanic boulder cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 6,
+      "y": 4,
+      "before": "0x0506",
+      "after": "0x021B",
+      "note": "Upper ridge volcanic boulder cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 7,
+      "y": 4,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 8,
+      "y": 4,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 9,
+      "y": 4,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 4,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 4,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 4,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 4,
+      "before": "0x0320",
+      "after": "0x021B",
+      "note": "Vault inner stone cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 4,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "Vault inner stone cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 4,
+      "before": "0x0307",
+      "after": "0x009E",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (0,0)"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 4,
+      "before": "0x031B",
+      "after": "0x009F",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (1,0)"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 4,
+      "before": "0x031C",
+      "after": "0x00A0",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (2,0)"
+    },
+    {
+      "map": "0x4D",
+      "x": 4,
+      "y": 5,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 5,
+      "y": 5,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 6,
+      "y": 5,
+      "before": "0x0506",
+      "after": "0x021B",
+      "note": "Upper ridge volcanic boulder cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 7,
+      "y": 5,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 9,
+      "y": 5,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 5,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 5,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 5,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock clutter on upper ridge"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 5,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump inside upper vault W"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 5,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump inside upper vault W"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 5,
+      "before": "0x0307",
+      "after": "0x00A9",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (0,1)"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 5,
+      "before": "0x0307",
+      "after": "0x00C6",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (1,1)"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 5,
+      "before": "0x0307",
+      "after": "0x0179",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (2,1)"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Vault dirt trail to slate altar"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Vault dirt trail to slate altar"
+    },
+    {
+      "map": "0x4D",
+      "x": 23,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Vault dirt trail to slate altar"
+    },
+    {
+      "map": "0x4D",
+      "x": 24,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Vault dirt trail to slate altar"
+    },
+    {
+      "map": "0x4D",
+      "x": 25,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Vault dirt trail to slate altar"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x00AD",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (0,2)"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x00A5",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (1,2)"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 6,
+      "before": "0x0307",
+      "after": "0x00A6",
+      "note": "Power Glove Vault ancient slate altar for Collectible (27,5) (2,2)"
+    },
+    {
+      "map": "0x4D",
+      "x": 4,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 5,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 6,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Remove stray prison fence stub"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x06A0",
+      "note": "Power Glove gate pillar W"
+    },
+    {
+      "map": "0x4D",
+      "x": 23,
+      "y": 7,
+      "before": "0x0441",
+      "after": "0x06A0",
+      "note": "Power Glove gate pillar E"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 8,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Power Glove gate warm dirt approach"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 8,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Power Glove gate warm dirt approach"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 11,
+      "before": "0x0320",
+      "after": "0x0329",
+      "note": "Overlook bastion sentinel pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 11,
+      "before": "0x0321",
+      "after": "0x0328",
+      "note": "Overlook bastion sentinel pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 12,
+      "before": "0x031B",
+      "after": "0x0330",
+      "note": "Overlook bastion sentinel pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 12,
+      "before": "0x031C",
+      "after": "0x0331",
+      "note": "Overlook bastion sentinel pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 16,
+      "before": "0x032B",
+      "after": "0x0AE5",
+      "note": "Cave 0x36 doorway dirt threshold"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 16,
+      "before": "0x032B",
+      "after": "0x0AE5",
+      "note": "Cave 0x36 doorway dirt threshold"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 16,
+      "before": "0x0506",
+      "after": "0x021B",
+      "note": "E alcove volcanic boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 16,
+      "before": "0x0506",
+      "after": "0x021B",
+      "note": "E alcove volcanic boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 16,
+      "before": "0x0506",
+      "after": "0x0329",
+      "note": "E alcove sentinel pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 16,
+      "before": "0x0506",
+      "after": "0x0328",
+      "note": "E alcove sentinel pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 16,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 17,
+      "before": "0x0341",
+      "after": "0x0036",
+      "note": "Pair cave forecourt bush W (fixes PROP-001)"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 17,
+      "before": "0x02FE",
+      "after": "0x0036",
+      "note": "Pair cave forecourt bush E (fixes PROP-001)"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 17,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 27,
+      "y": 17,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 17,
+      "before": "0x0307",
+      "after": "0x0330",
+      "note": "E alcove sentinel pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 17,
+      "before": "0x0506",
+      "after": "0x0331",
+      "note": "E alcove sentinel pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 17,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 18,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 18,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive rock clutter in E alcove"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 19,
+      "before": "0x0441",
+      "after": "0x06A0",
+      "note": "Symmetric cave gatepost W"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 19,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Natural mountain dirt path from Cave 0x36"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 19,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Natural mountain dirt path from Cave 0x36"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 19,
+      "before": "0x0441",
+      "after": "0x06A0",
+      "note": "Symmetric cave gatepost E"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 19,
+      "before": "0x0441",
+      "after": "0x0307",
+      "note": "Clear asymmetric cave fence post"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 20,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Natural mountain dirt path from Cave 0x36"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 20,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Natural mountain dirt path from Cave 0x36"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 20,
+      "before": "0x0320",
+      "after": "0x021B",
+      "note": "Boulder cairn N of Sanctum"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 20,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "Boulder cairn N of Sanctum"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 21,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Natural mountain dirt path from Cave 0x36"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 21,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 21,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 21,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 21,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 21,
+      "before": "0x0320",
+      "after": "0x021B",
+      "note": "E rim boulder cluster"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 21,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "E rim boulder cluster"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 22,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 22,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 22,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Dirt path bend toward Kydreeok Sanctum"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 22,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Dirt path bend toward Kydreeok Sanctum"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 22,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 22,
+      "before": "0x031C",
+      "after": "0x021B",
+      "note": "E rim boulder cluster"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 23,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Dirt path approach to Kydreeok Sanctum N"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 23,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Dirt path approach to Kydreeok Sanctum N"
+    },
+    {
+      "map": "0x4D",
+      "x": 23,
+      "y": 23,
+      "before": "0x0172",
+      "after": "0x0036",
+      "note": "Pair E moss bush (22,23) (fixes PROP-001)"
+    },
+    {
+      "map": "0x4D",
+      "x": 25,
+      "y": 23,
+      "before": "0x0036",
+      "after": "0x0172",
+      "note": "Remove isolated twin bush"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 24,
+      "before": "0x0172",
+      "after": "0x0036",
+      "note": "Pair W moss bush (10,24) (fixes PROP-001)"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 24,
+      "before": "0x0036",
+      "after": "0x0172",
+      "note": "Remove isolated twin bush"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 24,
+      "before": "0x0307",
+      "after": "0x06A0",
+      "note": "Kydreeok Sanctum corner pillar"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 24,
+      "before": "0x0506",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 24,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 24,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 24,
+      "before": "0x0506",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 24,
+      "before": "0x0307",
+      "after": "0x06A0",
+      "note": "Kydreeok Sanctum corner pillar"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 24,
+      "before": "0x0320",
+      "after": "0x0329",
+      "note": "E rim landmark pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 24,
+      "before": "0x0321",
+      "after": "0x0328",
+      "note": "E rim landmark pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 25,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 25,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 25,
+      "before": "0x031B",
+      "after": "0x0330",
+      "note": "E rim landmark pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 25,
+      "before": "0x031C",
+      "after": "0x0331",
+      "note": "E rim landmark pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 26,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 26,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 27,
+      "before": "0x0307",
+      "after": "0x06A0",
+      "note": "Kydreeok Sanctum corner pillar"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 27,
+      "before": "0x0506",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 27,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 27,
+      "before": "0x0307",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 27,
+      "before": "0x0506",
+      "after": "0x0190",
+      "note": "Kydreeok Pit focal ceremonial stone rim (only 0x190 on both maps)"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 27,
+      "before": "0x0307",
+      "after": "0x06A0",
+      "note": "Kydreeok Sanctum corner pillar"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 27,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 27,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "SE volcanic boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 28,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 28,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 25,
+      "y": 28,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 28,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 28,
+      "y": 28,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 28,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear olive stump/rock in lower arena"
+    },
+    {
+      "map": "0x4D",
+      "x": 7,
+      "y": 29,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 8,
+      "y": 29,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 9,
+      "y": 29,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 29,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 29,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 29,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 7,
+      "y": 30,
+      "before": "0x031B",
+      "after": "0x0329",
+      "note": "SW seam landmark pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 8,
+      "y": 30,
+      "before": "0x031C",
+      "after": "0x0328",
+      "note": "SW seam landmark pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 9,
+      "y": 30,
+      "before": "0x031B",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 30,
+      "before": "0x031C",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 30,
+      "before": "0x0320",
+      "after": "0x021B",
+      "note": "W pass boulder cairn"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 30,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 30,
+      "before": "0x0320",
+      "after": "0x0329",
+      "note": "Central Pass W sentinel pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 30,
+      "before": "0x0321",
+      "after": "0x0328",
+      "note": "Central Pass W sentinel pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0329",
+      "note": "Central Pass E sentinel pine NW"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0328",
+      "note": "Central Pass E sentinel pine NE"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 30,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 23,
+      "y": 30,
+      "before": "0x0321",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 25,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "East Pass dirt trail from Right Tower"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 30,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "East Pass dirt trail from Right Tower"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 30,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 30,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "SE corner boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 7,
+      "y": 31,
+      "before": "0x0320",
+      "after": "0x0330",
+      "note": "SW seam landmark pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 8,
+      "y": 31,
+      "before": "0x0321",
+      "after": "0x0331",
+      "note": "SW seam landmark pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 9,
+      "y": 31,
+      "before": "0x0320",
+      "after": "0x021B",
+      "note": "SW ridge seam boulder (matches $55 9,0)"
+    },
+    {
+      "map": "0x4D",
+      "x": 10,
+      "y": 31,
+      "before": "0x0321",
+      "after": "0x021B",
+      "note": "SW ridge seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 11,
+      "y": 31,
+      "before": "0x031B",
+      "after": "0x021B",
+      "note": "W pass seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 12,
+      "y": 31,
+      "before": "0x031C",
+      "after": "0x021B",
+      "note": "W pass seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 13,
+      "y": 31,
+      "before": "0x031B",
+      "after": "0x0330",
+      "note": "Central Pass W sentinel pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 14,
+      "y": 31,
+      "before": "0x031C",
+      "after": "0x0331",
+      "note": "Central Pass W sentinel pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 15,
+      "y": 31,
+      "before": "0x0506",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 16,
+      "y": 31,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 17,
+      "y": 31,
+      "before": "0x0321",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 18,
+      "y": 31,
+      "before": "0x0692",
+      "after": "0x0AE5",
+      "note": "Central Pass natural mountain dirt trail"
+    },
+    {
+      "map": "0x4D",
+      "x": 19,
+      "y": 31,
+      "before": "0x0320",
+      "after": "0x0307",
+      "note": "Clear S border olive clutter / dead-end fence"
+    },
+    {
+      "map": "0x4D",
+      "x": 20,
+      "y": 31,
+      "before": "0x0321",
+      "after": "0x0330",
+      "note": "Central Pass E sentinel pine SW"
+    },
+    {
+      "map": "0x4D",
+      "x": 21,
+      "y": 31,
+      "before": "0x0506",
+      "after": "0x0331",
+      "note": "Central Pass E sentinel pine SE"
+    },
+    {
+      "map": "0x4D",
+      "x": 22,
+      "y": 31,
+      "before": "0x031B",
+      "after": "0x021B",
+      "note": "Mid-ridge seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 23,
+      "y": 31,
+      "before": "0x031C",
+      "after": "0x021B",
+      "note": "Mid-ridge seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 25,
+      "y": 31,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "East Pass dirt trail from Right Tower"
+    },
+    {
+      "map": "0x4D",
+      "x": 26,
+      "y": 31,
+      "before": "0x0307",
+      "after": "0x0AE5",
+      "note": "East Pass dirt trail from Right Tower"
+    },
+    {
+      "map": "0x4D",
+      "x": 29,
+      "y": 31,
+      "before": "0x031B",
+      "after": "0x021B",
+      "note": "SE seam boulder"
+    },
+    {
+      "map": "0x4D",
+      "x": 30,
+      "y": 31,
+      "before": "0x031C",
+      "after": "0x021B",
+      "note": "SE seam boulder"
+    }
   ]
 }

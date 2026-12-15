@@ -1,20 +1,26 @@
-# Lupo Mountain (`$4D` + `$55`) Overhaul Plans
+# Lupo Mountain (`$4D` + `$55`) Overhaul Plans (Pass 2 — Natural Alpine Variety)
 
 Authoring branch: `agy/lupo-mountain-1214` (base `master` `90104dda7`).
 Pinned live ROM baseline verified by read-only dry-runs:
-`08668d7947612d5e8b4232bc5841a5ad651bbcb78feae176379d9f76391f3e74` (`~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom`).
+`2318e2a41efe5fefb0de7080a06c249ff46612365d3cbac8635525a8b20c924e` (`~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom`).
 
 ## Scope & Reserved Space Protection
 - **Edited screens:** ONLY **`$4D`** (Lupo Summit — Kydreeok Dragon Boss Pit `0x7B -> Rm $0002`, Cliff Cave `0x36 -> Rm $0010`, Upper Ridge Power Glove Vault) and **`$55`** (Lupo Ascent — Singing Eon Goron `(4,14)` + Twin Volcanic Ladder Towers).
 - **Zero overlap with reserved Fortress of Secrets space:** Per AFS `scawful-fortress-space-reserved.md` and `dw-42-is-pyramid-not-lupo.md`, **`$4B/$4C/$53/$54`** are reserved scawful WIP space and have **0 tiles / 0 pixels modified**.
-- **Palette & kit purity:** 100% native `dw-lupo-fortress` Tile16 IDs (`0x0190` warm flagstone, `0x0328..0x0331` slate-blue volcanic pines, `0x06A0` stone pillars, `0x0624..0x0628` stepped cliff corners, `0x0036` volcanic shrub). **0 new Tile16s**, **0 Tile16 definition edits**, **0 drawn art**, **0 outer screen border edits** (`x=0`, `x=31`, `$55 y=31`, `$4D y=0` untouched).
+- **Palette & kit purity:** 100% native existing ROM Tile16 IDs verified palette-clean in `$4D/$55` (`0x0190` focal Sanctum rim, `0x09E..0x0C6` framed smooth-slate terraces, `0x0AE5` warm packed mountain dirt, `0x0034` slate-cobble ladder pads, `0x021B` volcanic boulders, `0x0328..0x0331` slate alpine pines, `0x06A0` pillars, `0x0624..0x0628` stepped cliff corners, `0x0036` purple volcanic shrubs). **0 new Tile16s**, **0 Tile16 definition edits**, **0 drawn art**, **0 outer screen border edits**.
 
-## Design Improvements (Addressing Justin's "kind of boring" Feedback)
-1. **Kydreeok Dragon Boss Sanctum (`$4D`, Pit `0x7B` at `(17..18, 25..26) -> Rm $0002`):** Framed the boss pit in a symmetric 6×6 ancient stone flagstone ritual sanctum (`0x0190` at `(15..20, 23..28)`) anchored by 4 corner obelisks (`0x06A0`) and connected to Cliff Cave `0x36` (`(14,15) -> Rm $0010`) via a 2-wide flagstone causeway with symmetric gateposts.
-2. **Unblocked Left 3-Tier Ladder Tower & Centered 4-Wide Royal Avenue (`$55 <-> $4D`):** Cleared the dead-end stump wall and fence (`(18, 0..5)`) at the top of `$55`'s dramatic 3-tier ladder climb, replacing them with a dead-centered 4-wide (`x=16..19`) flagstone Royal Avenue flanked by mirrored 2×2 slate-pine groves (`x=11..14` West, `x=20..23` East) that crosses `$55 y=0 <-> $4D y=31` 1:1 straight into Kydreeok's Sanctum.
-3. **Repaired Power Glove Treasure Vault (`$4D` Upper Ridge):** Sealed the 2-tile bypass at `(12..13, 2..3)` with a slate pine so the existing `0x020F` Power Glove boulders at `(21..22, 7)` (now framed by `0x06A0` gate pillars and flagstone approach pads) genuinely gate **Collectible `(27,5)`** resting on a 3×3 ancient stone shrine dais (`(26..28, 4..6)`), while removing the 25-tile prison fence stubs.
-4. **Singing Eon Goron Ceremonial Hearth (`$55` `(4,14)`):** Built a 3×3 flagstone singing hearth (`(3..5, 13..15)`) with twin stone bollards (`(2,14)/(6,14)`) and paired purple shrubs for the Singing Eon Goron (`Sprites/NPCs/goron.asm:123`).
-5. **Palette Harmony & Grammar Fixes:** Replaced jarring olive-yellow-cornered stumps (`320/321/31B/31C`) and rocks (`506`) across both arenas/towers/foothills with slate-blue volcanic pines (`328..331`, zero yellow bleed), stepped the flat 18-tile `$55 y=28` cliff wall at `(12..16, 27..28)` (`CURV-002` fixed), and grouped all lonely bushes into pairs (`PROP-001` fixed).
+## Pass 2 Redesign (Addressing Justin's *"too much reuse of that tile type"* Feedback)
+1. **Slashed golden waffle (`0x0190`) by ~90% (`115` -> ONLY `12` tiles total across BOTH screens):**
+   - Reserved **exclusively** as a tight 12-tile sacred stone rim hugging **Kydreeok Boss Pit `0x7B`** (`(16..19, 24..27)` minus the 2×2 pit), anchored by 4 carved pillars (`0x06A0`), and **`0` tiles of `0x0190` on `$55`**.
+2. **Slashed identical dome-tree (`0x0328..0x0331`) spam (`~36` -> `8` per screen):**
+   - Replaced monotonous dome-tree rows and stuffed tower gorges with **compact 2–3 boulder volcanic rockfalls (`0x021B`, zero yellow bleed)**, open rocky mountain vistas, paired alpine shrubs (`0x0036`), and sparse landmark pines.
+3. **Distinct Natural Alpine Surfaces & Architectural Landmarks:**
+   - **Framed Smooth-Slate Terraces (`0x09E/09F/0A0 / 0A9/0C6/179 / 0AD/0A5/0A6`):** Carved brown-rimmed stone stages for **Singing Eon Goron's Amphitheater (`$55 (3..5, 13..15)`)** and **Collectible `(27,5)`'s Treasure Altar (`$4D (26..28, 4..6)`)** inside the repaired Power Glove Vault.
+   - **Warm Packed-Dirt Mountain Footpaths (`0x0AE5`) + 2-Tile Slate-Cobble Ladder Landings (`0x0034`):** Replaces the sprawling waffle highway with a natural alpine dirt trail leading from the **unblocked Left 3-Tier Tower** & Right 2-Tier Tower across the 1:1 matched `$55 <-> $4D` seam straight into Kydreeok's Sanctum and Cliff Cave `0x36`.
+4. **All Mechanical & Grammar Wins Preserved:**
+   - Power Glove Vault (`0x020F` boulders at `(21..22, 7)`) sealed against bypass & verified Pre/Post-Glove.
+   - Left 3-Tier Tower dead-end fence/stump wall cleared into `$4D` Central Pass.
+   - Flat 18-tile `$55 y=28` cliff wall stepped at `(12..16, 27..28)` (`CURV-002` fixed); all lonely bushes paired (`PROP-001` fixed).
 
 ## Guarded Native `z3ed` Apply Commands (for Approved Live Promotion)
 
@@ -42,16 +48,16 @@ z3ed overworld-set-tiles --rom "$LIVE" \
   --check-placements --fail-on-placement-error --summary-only --write --allow-project-rom
 ```
 
-## Verification Summary (Rehearsed Scratch Cart `3d041a37e207...`)
-- **Plans:** `01` (`205` tiles on `$4D`) + `02` (`219` tiles on `$55`) = **`424` tiles** (`0` problems, `0` placement errors, `0` bytes outside save ranges, `readback_mismatches: 0`).
+## Verification Summary (Rehearsed Scratch Cart `0e4e3f561d47...`)
+- **Plans:** `01` (`183` tiles on `$4D`) + `02` (`220` tiles on `$55`) = **`403` tiles** (`0` problems, `0` placement errors, `0` bytes outside save ranges, `readback_mismatches: 0`).
 - **`overworld-map-diff --all`:** `192` maps compared; ONLY `['0x4D', '0x55']` (`tile16` only); `0` foreign diffs across 190 other maps.
 - **Neighbor pixel-exact check:** `0px` diff on `$4B`, `$4C`, `$53`, `$54`, `$56`, `$5D`.
 - **`overworld-doctor`:** `has_problems: False`.
 - **`overworld-validate --include-tail --check-tile16`:** `192/192` valid, `0` invalid, `0` pointer/decompress failures.
 - **`check_overworld_seams.py --region abyss`:** `80` seams checked, `0` error seams (`0` error tiles).
-- **`check_ow_grammar.py --maps 4D,55`:** `CURV-002` (`0`), `PROP-001` (`0`), `0` new errors/warnings.
+- **`check_ow_grammar.py --maps 4D,55`:** `LANE-002` (`0`), `CURV-002` (`0`), `PROP-001` (`0`), `0` new errors/warnings.
 - **`check_placement_ground.py --maps 4D,55`:** `4/4 OK, 0 ERROR, 0 WARN`.
 - **Dual-phase `overworld-walk`:**
-  - `$4D` Pre-Glove (`00,22,48,64`): seals Collectible `(27,5)` in isolated Vault component (`256` cells, `edges=[]`) while keeping Octorok `(16,8)`, Cave `0x36`, Kydreeok Pit `0x7B`, and all 3 south passes open.
-  - `$4D` Post-Glove (`+52`): merges Vault (`556 + 256 + 8 = 820` cells), unlocking Collectible `(27,5)`.
-  - `$4D S` <-> `$55 N` edge runs: 100% 1:1 identical `[[4,13], [30,39], [48,57]]` (three 10-tile8-wide passes including the new centered Royal Avenue).
+  - `$4D` Pre-Glove (`00,22,48,64`): seals Collectible `(27,5)` in isolated Vault component (`308` cells, `edges=[]`).
+  - `$4D` Post-Glove (`+52`): merges Vault (`592 + 308 + 8 = 908` cells), unlocking Collectible `(27,5)`.
+  - `$4D S` <-> `$55 N` edge runs: 100% 1:1 identical `[[4,13], [30,39], [48,57]]`.
