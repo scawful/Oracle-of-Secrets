@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "room": 84,
+  "rom_sha256": "5fb5617ddd0ed7d6be3886092b2e8d952271faed7714ebaf835cf9588f46be4b",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 44,
+      "before": {"id": 4017, "x": 14, "y": 9, "size": 4, "list": 0},
+      "object": {"id": 4017, "x": 46, "y": 9, "size": 4, "list": 0}
+    },
+    {
+      "op": "remove",
+      "index": 32,
+      "before": {"id": 297, "x": 14, "y": 15, "size": 0, "list": 0}
+    }
+  ]
+}

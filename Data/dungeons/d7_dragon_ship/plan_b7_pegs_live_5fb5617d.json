@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "room": 183,
+  "rom_sha256": "5fb5617ddd0ed7d6be3886092b2e8d952271faed7714ebaf835cf9588f46be4b",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 28,
+      "before": {"id": 184, "x": 12, "y": 51, "size": 4, "list": 0},
+      "object": {"id": 185, "x": 12, "y": 51, "size": 4, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 29,
+      "before": {"id": 185, "x": 12, "y": 24, "size": 4, "list": 0},
+      "object": {"id": 184, "x": 12, "y": 24, "size": 4, "list": 0}
+    }
+  ]
+}
