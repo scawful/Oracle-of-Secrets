@@ -3049,6 +3049,28 @@
       "aliases": []
     },
     {
+      "id": "native_special_resident_page_tile16_spill4",
+      "owner": "Native special-overworld derived atlas; freed Bank $FE spill ($FE8000-$FEEFFF) for 1536-row rev5",
+      "space": "snes_rom",
+      "base": 16678912,
+      "size": 28672,
+      "status": "proposed",
+      "condition": {
+        "SPECIAL_OVERWORLD_SEMANTIC_ENABLED": 1
+      },
+      "lifetime": "Derived Build storage for revision5-1536 resident atlas; FastROM Bank $FE $FE8000-$FEEFFF (PC 0x3F0000-0x3F7000, 28 KiB), freed by the wardrobe cut (73653c041, Tetra). Leaves $FEF000-$FEF05F clear ahead of d8_boss_bankfe_tail ($FEF060-$FEFFFF). Banks $56-$7D stay excluded.",
+      "reset": "Editable source must keep the measured zero preimage (special_overworld_native_build.py checks it). Bank-bound emission and all allowed-gap checks remain mandatory.",
+      "save": "No SRAM or editor publication permission. Build owns derived data; normal Save preserves the editable source preimage.",
+      "provenance": [
+        "shared:Scripts/Build/lyra_native_loaders.py"
+      ],
+      "anchors": [
+        "RESIDENT_PAGE_TILE16_1536_SPILL4_PC = 0x3F0000",
+        "RESIDENT_PAGE_TILE16_1536_SPILL4_END = 0x3F7000"
+      ],
+      "aliases": []
+    },
+    {
       "id": "d8_farore_graphics_support",
       "owner": "Default-off D8 Farore graphics, bounded presence/recovery and native Low4bpp blob",
       "space": "snes_rom",
@@ -5018,29 +5040,6 @@
         "org $7A8000 ; @manifest-org-bank=$7A",
         "WardrobeSheet_06_classic_zelda:",
         "WardrobePal_06_classic_zelda:"
-      ]
-    },
-    {
-      "id": "wardrobe_sheet_bankfe",
-      "owner": "Wardrobe Slot 07 (TETRA) 4BPP sheet + 3x32 B SP-7 mail palettes ($FE8000-$FEF05F)",
-      "space": "snes_rom",
-      "base": 16678912,
-      "size": 32768,
-      "status": "shared",
-      "condition": {
-        "DISABLE_MENU": 0
-      },
-      "lifetime": "Read-only ROM Bank $FE (PC 0x3F0000..0x3F7FFF): $7000 B 4BPP Link graphics sheet at $FE8000..$FEEFFF + 3x32 B Green/Blue/Red SP-7 palettes at $FEF000..$FEF05F.",
-      "reset": "Read-only ROM.",
-      "save": "Not persisted.",
-      "provenance": [
-        "shared:Core/Generated/wardrobe_sheets.asm"
-      ],
-      "aliases": [],
-      "anchors": [
-        "org $FE8000 ; @manifest-org-bank=$FE",
-        "WardrobeSheet_07_tetra:",
-        "WardrobePal_07_tetra:"
       ]
     },
     {

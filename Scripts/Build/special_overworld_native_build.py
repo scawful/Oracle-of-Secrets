@@ -186,6 +186,10 @@ def prepare_native_compilation(source, exported, *, data_pc, capacity,
             spill0 = source[native.RESIDENT_PAGE_TILE16_1536_SPILL0_PC:native.RESIDENT_PAGE_TILE16_1536_SPILL0_END]
             _require(spill0 in (bytes(len(spill0)), b'\xFF' * len(spill0)),
                      'NATIVE_BUILD_RESIDENT_PAGE_TILE16_SPILL0_PREIMAGE_CHANGED')
+            first, end = (native.RESIDENT_PAGE_TILE16_1536_SPILL4_PC,
+                          native.RESIDENT_PAGE_TILE16_1536_SPILL4_END)
+            _require(source[first:end] == bytes(end - first),
+                     'NATIVE_BUILD_RESIDENT_PAGE_TILE16_SPILL4_PREIMAGE_CHANGED')
         spill1_first = (
             native.RESIDENT_PAGE_TILE16_1536_SPILL_PC
             if is_1536 and entries.get(413) == (native.PAGE_TILE16_BASE, native.PAGE_TILE16_ROW_CAPACITY_1536)

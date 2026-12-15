@@ -70,12 +70,22 @@ RESIDENT_PAGE_TILE16_SPILL_PC = 0x28C000
 RESIDENT_PAGE_TILE16_SPILL_END = 0x290000
 PAGE_TILE16_ROW_CAPACITY_1536 = 1536
 RESIDENT_PAGE_TILE16_1536_DATA_PC = 0x261000
-RESIDENT_PAGE_TILE16_1536_CAPACITY = 0x4F000
+# Extends to PC 0x3F7000 ($FE:EFFF) to admit SPILL4 (freed Tetra wardrobe bank $FE);
+# banks $56-$7D (PC 0x2B0000-0x3F0000) stay strictly excluded.
+RESIDENT_PAGE_TILE16_1536_CAPACITY = 0x196000
 RESIDENT_PAGE_TILE16_1536_EXCLUDED_PC = (
-    (0x268000, 0x270000), (0x280000, 0x282000), (0x288000, 0x28D800), (0x298000, 0x2A8000))
+    (0x268000, 0x270000), (0x280000, 0x282000), (0x288000, 0x28D800),
+    (0x298000, 0x2A8000), (0x2B0000, 0x3F0000))
 RESIDENT_PAGE_TILE16_1536_SPILL0_PC = 0x261000
 RESIDENT_PAGE_TILE16_1536_SPILL0_END = 0x268000
 RESIDENT_PAGE_TILE16_1536_SPILL_PC = 0x28D800
+# Freed Wardrobe Slot 07 (Tetra) block in FastROM Bank $FE ($FE:8000-$FE:EFFF,
+# PC 0x3F0000-0x3F7000, 28 KiB), freed by commit 73653c041 (scawful 2026-12-08).
+# Leaves $FE:F000-$FE:F05F clear ahead of d8_boss_bankfe_tail at $FE:F060.
+# Admitted 2026-12-14 (scawful Option A) after live ROM 2318e2a4 reached 720 B
+# free in Bank $55 and Goron $B0-$B9 Pass 2 required +880 B (+160 B overflow).
+RESIDENT_PAGE_TILE16_1536_SPILL4_PC = 0x3F0000
+RESIDENT_PAGE_TILE16_1536_SPILL4_END = 0x3F7000
 # All of bank $52 ($528000-$52FFFF). scawful 2026-11-17 admitted
 # $528000-$529FFF: no code orgs there (the D3 prison sequence named it but
 # lives in $01/$05/$08/$2C). Measured zero preimage in the editable source.
