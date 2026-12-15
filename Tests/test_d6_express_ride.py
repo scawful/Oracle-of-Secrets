@@ -239,9 +239,10 @@ class D6ExpressRideTests(unittest.TestCase):
         self.assertEqual(self.cell(0x87, *STOP87), 0xBA)
         self.assertEqual(self.cell(0x87, *CORNER), 0xB2)
         self.assertEqual({self.cell(0x87, 62, 26), self.cell(0x87, 63, 26)}, {0xB0}, "$87 east mouth on y=26")
-        # The bug: the suspended straight at (44,42) lost its top row to carpet trim 0x034, so
-        # MinecartTrack_StampFixedStraight does not normalise it and the bottom row stays BC.
-        self.assertEqual((self.cell(0x87, 44, 42), self.cell(0x87, 44, 43), self.cell(0x87, 45, 43)), (0x00, 0xBC, 0xBC))
+        # Carpet trim 0x034 at (44,42) overwrites the suspended straight's top row, so
+        # MinecartTrack_StampFixedStraight leaves the bottom row as BC (South T). $87 custom
+        # collision overrides (44,43)/(45,43) to B1 so a southbound cart keeps going to the T.
+        self.assertEqual((self.cell(0x87, 44, 43), self.cell(0x87, 45, 43)), (0xB1, 0xB1))
 
     def test_88_express_west_over_the_pit_to_the_edge(self):
         r = self.board88()
@@ -291,23 +292,18 @@ class D6ExpressRideTests(unittest.TestCase):
         self.assertLessEqual(s["y"], 4, "reaches $87 north edge (toward $77)")
         self.assertEqual(steps(r.trace, "y", NORTH), {EXPRESS})
 
-    def test_87_south_leg_real_map_leaves_the_rail_at_44_43(self):
-        """BUG (real map): southbound, no input, the cart turns EAST at (44,43) and never reaches (44,48)."""
+    def test_87_south_leg_real_map_reaches_the_t(self):
+        """Real map: southbound with no input, the cart passes (44,43) and turns at the T (44,48)."""
         r = self.enter87(sw2=1)
         s = r.run(until=lambda s: s["act"] in (0, 1, 6) or s["y"] >= 384)
         t = turns(r.trace)
-        self.assertIn((DIVERT, EAST), t, f"turns: {t}")
-        self.assertNotIn(T_CELL, [c for c, _ in t])
-        self.assertLess(max(x["y"] for x in r.trace), 384 - 8, "never reached row 48")
+        self.assertNotIn((DIVERT, EAST), t, f"turns: {t}")
+        self.assertIn(T_CELL, [c for c, _ in t], f"turns: {t}")
         print(f"\n$87 S (real map): turns {t}; end cart ({s['x']},{s['y']}) act {s['act']} "
               f"cell {s['cell']} link {s['link']} riding {s['riding']}")
-        held = self.enter87(sw2=1)
-        held.run(pad=lambda s: PAD_DOWN if s["dir"] == SOUTH else 0,
-                 until=lambda s: s["act"] in (0, 1, 6) or s["y"] >= 384)
-        self.assertIn((DIVERT, EAST), turns(held.trace), "holding Down does not help: BC filters Down")
         slow = self.enter87(sw2=1, crew=RESCUED_OFF)
         slow.run(until=lambda s: s["act"] in (0, 1, 6) or s["y"] >= 384)
-        self.assertIn((DIVERT, EAST), turns(slow.trace), "ordinary speed diverts too: not caused by the express")
+        self.assertNotIn((DIVERT, EAST), turns(slow.trace), "ordinary speed passes (44,43) too")
 
     def test_87_fixture_south_leg_t_default_east_to_stop(self):
         r = self.enter87(sw2=1, maps=self.fixed87())
